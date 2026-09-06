@@ -26,6 +26,34 @@
 // 対象になり、main の外側にある divider は一切 inert 化されない — hit-test が
 // 素通りしない、CSS の見た目どおりの検証になる。ダイアログは uncontrolled の
 // `dlg.open()` で開く (トリガー要素を経由しないので、上記の入れ子構成と両立する)。
+//
+// ⚠️ 追記 (App-E alpha.9 追検証、指摘 A): 上記の portalTo 回避は「splitter が portal の
+// 兄弟にならない」構成に作り替えることで inert の巻き添えを避けているが、App-E の実構造は
+// portalTo を使わず、splitter とダイアログを同じ `createApp` から素で描画するもの
+// だった (= splitter は target 直下 = ダイアログの自前 portal と兄弟)。つまり App-E が
+// 実機で踏んだのは、まさに上で「回避した」側の構造 (splitter が inert 化対象) そのもの
+// であり、そちらは上記の 2 テストでは一切カバーされていなかった。App-E はこの構造を
+// capturePage() で実際に画面をピクセル比較して検証した (ダイアログの上に divider の
+// ピクセルが乗っていることを目視・差分の両方で確認)。
+// 下の 3 つ目のテストがこの構造を補う変種: splitter を portal の兄弟のまま (portalTo を
+// 使わない) にして dialog を main 内のトリガーから開き、setInert(true) で splitter が
+// inert 化されるところまでは実機と同じにする。そのうえで **テスト側が inert を外して
+// から** elementFromPoint を呼ぶ — `inert` 仕様はヒットテスト (ポインタイベント/
+// elementFromPoint) からの除外だけを行い、要素の描画順 (stacking / z-index の適用結果)
+// には一切影響しない (https://html.spec.whatwg.org/multipage/interaction.html#inert) ため、
+// 外してから測っても「CSS がどう重ねて描いているか」はそのまま観測できる。
+// 実際に確認した内容 (修正前 CSS = `git show 686accf:src/ui/cssTemplates.ts` を一時的に
+// `src/ui/cssTemplates.ts` に上書きして走らせた):
+//   - この 3 つ目のテスト (inert を外してから hit-test): 赤。elementFromPoint(cx, cy) が
+//     divider 自身を返し、`divider.contains(hit)).toBe(false)` が失敗した
+//     (= 修正前は実際に divider がダイアログより前面に描かれていることを、この変種は
+//     正しく検知できる)。
+//   - 同じ構成から「inert を外す」行だけを削った素朴版 (splitterEl.inert = false を
+//     呼ばない版): 修正前 CSS でも緑になった — inert によって divider が hit-test
+//     対象から丸ごと除外され、elementFromPoint が (実際の重なり順に関わらず) ダイアログ
+//     側を返してしまうため。これは 1 つ目のテストの注記で述べた偽陽性と同じ罠が
+//     「splitter が portal の兄弟」構成でもそのまま起きることの確認であり、
+//     素朴な構成のままではこの App-E の実構造を検証したことにならない。
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
@@ -114,6 +142,77 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     // (z-index 無し = auto) より前面に描かれ、ここで divider が返っていた
     // (ファイルヘッダの注記のとおり、素朴な構成だとこの巻き戻しでも green になって
     // しまう罠があったため、上記の portalTo 構成を採用している)。
+    const hit = document.elementFromPoint(cx, cy);
+    expect(divider.contains(hit)).toBe(false);
+    expect(dialogEl === hit || dialogEl.contains(hit)).toBe(true);
+  });
+
+  it('App-E の実構造 (splitter が portal の兄弟) の変種: dialog の inert を外せば実際の描画順が観測できる', async () => {
+    const app = setupApp();
+    app.style.position = 'fixed';
+    app.style.inset = '0';
+
+    // portalTo を指定しない (省略) → dialog の portal は target (#app) 直下の末尾に
+    // 自前生成される (app.ts の ownPortal 経路)。splitter も同じ target の直下に描画する
+    // ので、splitter (root) と portal センチネルは兄弟になる — これが App-E の実構造:
+    // setInert(true) が「portal の兄弟要素」全部を inert にする対象に、splitter 全体が
+    // 入ってしまう構成そのもの。ダイアログのトリガーは main の中に置く (実操作の導線と
+    // 同じ — main 内のボタンをクリックして開く)。
+    let split: ReturnType<typeof createSplitter>;
+    let dlg: ReturnType<typeof createDialog>;
+    const handle = createApp('#app', {}, () => {
+      if (!split || !dlg) return null;
+      return split({
+        side: [{ tag: 'div', children: ['side'] }],
+        main: [dlg({ triggerChildren: ['開く'], title: 't', children: ['本文'] })],
+      });
+    });
+    split = handle.use(createSplitter({ size: Math.round(window.innerWidth / 2) }));
+    dlg = handle.use(createDialog());
+    await flush();
+
+    const trigger = app.querySelector('button.ric-button') as HTMLButtonElement;
+    expect(trigger).not.toBeNull();
+    trigger.click();
+    await new Promise((r) => setTimeout(r, 300)); // entrance animationend を待つ (他 dialog テストと同じ待ち方)
+
+    const splitterEl = app.querySelector('.ric-splitter') as HTMLElement;
+    const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
+    const dialogEl = document.querySelector('[role="dialog"]') as HTMLElement;
+    expect(splitterEl).not.toBeNull();
+    expect(divider).not.toBeNull();
+    expect(dialogEl).not.toBeNull();
+
+    // 1 つ目のテストとの違いはここ: この構成では splitter (= portal の兄弟) が
+    // setInert(true) の対象そのものになっている前提を確認する (App-E の実構造の再現)。
+    expect(splitterEl.inert).toBe(true);
+
+    // `inert` はヒットテスト (pointer-events / elementFromPoint 等) からの除外だけを
+    // 行う仕様で、要素の描画順 (stacking / z-index の適用結果) には影響しない
+    // (https://html.spec.whatwg.org/multipage/interaction.html#inert)。テスト側で外して
+    // から elementFromPoint を呼べば、「inert によってポインタが素通りする」副作用を
+    // 取り除いたうえで、実際に画面がどう重なって描かれているか (CSS の効果) だけを
+    // 観測できる (ファイルヘッダの注記も参照)。
+    splitterEl.inert = false;
+
+    // dialog は viewport 中央に固定表示されるので、viewport 中央の点は必ずダイアログの
+    // 内側にある。divider も (side 幅を半分にしたことで) viewport 中央近くに来ているはず
+    // ── その前提をまず明示的に確認する (1 つ目のテストと同じ理由)。
+    const cx = window.innerWidth / 2;
+    const cy = window.innerHeight / 2;
+    const dialogRect = dialogEl.getBoundingClientRect();
+    const dividerRect = divider.getBoundingClientRect();
+    expect(cx).toBeGreaterThanOrEqual(dialogRect.left);
+    expect(cx).toBeLessThanOrEqual(dialogRect.right);
+    expect(cy).toBeGreaterThanOrEqual(dialogRect.top);
+    expect(cy).toBeLessThanOrEqual(dialogRect.bottom);
+    expect(cx).toBeGreaterThanOrEqual(dividerRect.left);
+    expect(cx).toBeLessThanOrEqual(dividerRect.right);
+
+    // 修正前 (z-index 未指定): divider の z-index:1 だけが有効で、ダイアログ本体
+    // (z-index 無し = auto) より前面に描かれ、ここで divider が返っていた (ファイル
+    // ヘッダの注記のとおり実測済み — inert を外さない素朴版は修正前 CSS でも green に
+    // なってしまう偽陽性であることも合わせて確認済み)。
     const hit = document.elementFromPoint(cx, cy);
     expect(divider.contains(hit)).toBe(false);
     expect(dialogEl === hit || dialogEl.contains(hit)).toBe(true);
