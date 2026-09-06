@@ -3,11 +3,13 @@
 // v1 (ric_ui/control/ui_separator.js) の camelCase 移植。水平区切り線 (装飾要素)。
 // rest スプレッド契約 (v1 A15 継承): id/data-*/aria-*/style 等の任意属性を透過する。
 
-import type { ClassValue, RicElementNode, RicNode } from '../types.js';
+import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 
 export interface UiSeparatorProps {
   class?: ClassValue;
+  /** rest スプレッド経由で常に透過されていたが、型に無かった (App-E の指摘、2.0.0-alpha.9)。 */
+  style?: StyleValue;
   [key: string]: unknown;
 }
 

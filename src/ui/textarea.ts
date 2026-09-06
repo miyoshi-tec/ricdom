@@ -12,7 +12,7 @@
 //   (コア側の編集中ガード (設計書 §3.2) は focus 中の value FORCE_REAPPLY を止めるが、
 //   IME 変換中に oninput 経由で state → value を書き戻す setState 自体は防げない)。
 
-import type { ClassValue, RicElementNode, RicNode } from '../types.js';
+import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 
 export interface UiTextareaAutoResize {
@@ -31,6 +31,8 @@ export interface UiTextareaProps {
   /** 内容量に応じて高さを自動調整する (v1 の auto_resize) */
   autoResize?: UiTextareaAutoResize;
   class?: ClassValue;
+  /** rest スプレッド経由で常に透過されていたが、型に無かった (App-E の指摘、2.0.0-alpha.9)。 */
+  style?: StyleValue;
   oninput?: (ev: Event) => void;
   onkeydown?: (ev: KeyboardEvent) => void;
   [key: string]: unknown;

@@ -13,7 +13,7 @@
 // (src/dom.ts、`tag === 'select' && 'value' in attrs` の特別扱い) ため、部品側は素直に
 // value を渡すだけでよい (設計書「options、value/option 構築順はコアが解決済み」)。
 
-import type { ClassValue, RicElementNode, RicNode } from '../types.js';
+import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 
 export interface UiSelectOption {
@@ -27,6 +27,8 @@ export interface UiSelectProps {
   placeholder?: string;
   disabled?: boolean;
   class?: ClassValue;
+  /** rest スプレッド経由で常に透過されていたが、型に無かった (App-E の指摘、2.0.0-alpha.9)。 */
+  style?: StyleValue;
   onchange?: (ev: Event) => void;
   [key: string]: unknown;
 }
