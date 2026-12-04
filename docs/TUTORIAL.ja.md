@@ -112,13 +112,27 @@ HTML タグの属性は、同じオブジェクトの **キー**として書き�
 
 ### (1) 読み込み
 
-まず、ricdom を読み込みます。`<script>` 1 本です。ビルドは要りません。
+まず、ricdom を読み込みます。`<script>` 1 本です。あなたのページにビルドは要りません。
 
-```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom.iife.min.js"></script>
+ただし、ricdom は **まだ npm に公開していない** ので、読み込める CDN がまだありません。いまは、ソースを取得して
+ricdom 自体を 1 回だけビルドします (Node.js 18 以上が必要です)。
+
+```sh
+git clone --depth 1 https://github.com/miyoshi-tec/ricdom.git
+cd ricdom
+npm ci
+npm run build
 ```
 
-(npm 公開前は、リポジトリの tag から `npm ci && npm run build` して `dist/ricdom.iife.min.js` を自分のサイトに置いてください。)
+これで `dist/` フォルダができます。取得した `ricdom` フォルダの直下に自分の `.html` を置いて、こう読み込みます。
+
+```html
+<script src="dist/ricdom.iife.min.js"></script>
+```
+
+(別の場所にページを置くときは、`dist/ricdom.iife.min.js` をコピーして、`src` をそれに合わせてください。
+npm 公開後は、同じファイルを `https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom.iife.min.js` から読み込めるようになります。
+この URL は、いまは 404 を返します。)
 
 ### (2) 表示位置
 

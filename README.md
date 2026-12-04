@@ -9,16 +9,36 @@
   just an object literal (`{ tag: 'div', children: [...] }`), typed end to end.
 - **Proxy state, no ceremony.** `app.count += 1` re-renders. No store, no reducer, no
   subscription to wire up by hand.
-- **No build step, ever, for consumers.** One `<script>` tag or one `import` and it runs —
+- **No build step for your app.** One `<script>` tag or one `import` and it runs —
   TypeScript is how *ricdom itself* is built, not something you're required to adopt.
 
 日本語版: [README.ja.md](README.ja.md)
 
 ## Quick start
 
+ricdom is **not on npm yet** (`2.0.0-alpha`), so there is no CDN to load it from. Until the
+npm release, get the source and build ricdom once. After that, the pages you write need
+no build step.
+
+```sh
+git clone --depth 1 https://github.com/miyoshi-tec/ricdom.git
+cd ricdom
+npm ci
+npm run build
+```
+
+This needs [Node.js](https://nodejs.org/) 18 or newer, and creates the `dist/` folder. The
+default branch always holds the latest released alpha. To pin an exact version instead, add
+`--branch v2.0.0-alpha.N` with a tag from the
+[tags page](https://github.com/miyoshi-tec/ricdom/tags).
+
+Now open **`examples/01-hello.html`** in a browser (double-clicking the file is enough). It shows
+a counter: press **+** and `0` becomes `1`. Without the docs-site navigation around it, the
+page is this:
+
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom.iife.min.js"></script>
 <div id="app"></div>
+<script src="../dist/ricdom.iife.min.js"></script>
 <script>
   ricdom.createApp('#app', { count: 0 }, (s) => ({
     tag: 'div',
@@ -31,14 +51,22 @@
 </script>
 ```
 
-Or with native ESM / a bundler:
+For a page of your own, copy `dist/ricdom.iife.min.js` next to your `.html` file and change
+the `src` to match. While developing, use `dist/ricdom.iife.js` (unminified, dev-mode warnings
+enabled) instead; ship `.iife.min.js`.
+
+### After the npm release (not available yet)
+
+Once ricdom is published, the same file will come from a CDN and the package will be
+importable. **These URLs return 404 today** — they are shown so you know what is planned:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom.iife.min.js"></script>
+```
 
 ```js
 import { createApp } from 'https://esm.sh/ricdom@2';
 ```
-
-While developing, use `dist/ricdom.iife.js` (unminified, dev-mode warnings enabled) instead
-of `dist/ricdom.iife.min.js`; ship `.iife.min.js`.
 
 ## Where ricdom sits
 
@@ -52,10 +80,11 @@ of `dist/ricdom.iife.min.js`; ship `.iife.min.js`.
 | Preact + htm | tagged templates | VDOM diff (+ Signals) | ~4KB | yes | yes | npm/CDN |
 | Solid.js | JSX | signals (no VDOM) | ~7.6KB | **no** | first-class | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM diff, manual redraw | ~8.8KB | yes | bundled | npm/CDN |
-| **ricdom** | **hand-written plain objects** | **Proxy (shallow + dev warnings)** | **≤ 5.1KB (core)** | yes | first-class | npm/jsDelivr |
+| **ricdom** | **hand-written plain objects** | **Proxy (shallow + dev warnings)** | **≤ 5.1KB (core)** | yes | first-class | git tag today; npm/jsDelivr planned |
 
 Nothing else in this space combines a hand-written plain-object tree, Proxy-driven
-re-rendering, and zero required build step for the consumer.
+re-rendering, and zero required build step for the consumer. (The other rows list how each
+library is distributed today. ricdom is not on npm yet — see [Quick start](#quick-start).)
 
 ## What's in the box
 
@@ -82,7 +111,8 @@ re-rendering, and zero required build step for the consumer.
 
 `2.0.0-alpha` — API-complete and under active testing, not yet published to npm. Every alpha
 is tagged (`v2.0.0-alpha.N`, annotated); pin a tag and build `dist/` with
-`npm ci && npm run build` until the npm release.
+`npm ci && npm run build` until the npm release ([Quick start](#quick-start) has the exact
+commands).
 
 This is the successor to [RicDOM v1](https://github.com/miyoshi-tec/RicDOM-v1) (now in
 maintenance mode), rebuilt in TypeScript with camelCase APIs, real accessibility, and a
@@ -99,6 +129,8 @@ License: [MIT](LICENSE). A few bundled icons derive from Lucide (ISC); see
 - [GUIDE.md](docs/GUIDE.md) — task-oriented chapters: components, themes and CSS, Electron, moving from v1
 - [SPEC.md](docs/SPEC.md) — the full contract: diffing rules, reactivity, every
   component's props and ARIA behavior
-- [examples/](examples/index.html) — numbered, build-free sample pages
+- [examples/](examples/) — 16 numbered sample pages. Build ricdom once (Quick start); after that
+  each page opens straight from your clone with no further build. On GitHub these links show
+  the page source, not the running page — open `examples/index.html` from your clone.
 - [CHANGELOG.md](CHANGELOG.md) — release history
 - [CONTRIBUTING.md](CONTRIBUTING.md) — developing ricdom itself
