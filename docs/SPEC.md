@@ -472,8 +472,8 @@ gap found while auditing the shipped `.iife.min.js`):
 - **ESM/CJS** (the `import`/`require` entry points) do not inline `__RICDOM_DEV__`; they
   defer to whatever `process.env.NODE_ENV` your bundler (Vite, webpack, etc.) substitutes,
   matching the convention used by React and other major libraries.
-- Loading the ESM build directly with **no bundler** (e.g. from `esm.sh` or another CDN, or
-  a plain `<script type="module">` import) has neither `__RICDOM_DEV__` nor a `process`
+- Loading the ESM build directly with **no bundler** (a plain `<script type="module">` import
+  of `dist/index.js`, or — once ricdom is on npm — from `esm.sh` or another CDN) has neither `__RICDOM_DEV__` nor a `process`
   global, so it falls back to dev mode (warnings on) — the library treats "can't tell" as
   dev mode rather than silently hiding the problem.
 
@@ -1341,10 +1341,12 @@ correctly-structured, silently-unstyled DOM that still passed DOM-shape tests. I
 CSS either is loaded (everything is styled) or is not (nothing is, obviously) — there is
 no partially-styled state to fall into by accident.
 
-Load it either way:
+Load it either way (the path is to your built `dist/` folder; ricdom is not on npm yet, so
+the CDN form `https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom-ui.css` only starts to work
+with the npm release — see the README's Quick start):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom-ui.css">
+<link rel="stylesheet" href="dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
