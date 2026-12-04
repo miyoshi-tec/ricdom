@@ -10,16 +10,36 @@
   最初から最後まで型が付く。
 - **儀式のいらない Proxy state。** `app.count += 1` で再描画される。ストアもリデューサも
   手書きの購読も不要。
-- **利用側にビルド不要。** `<script>` 1 本、または `import` 1 本で動く — TypeScript は
+- **あなたのアプリにビルドは不要。** `<script>` 1 本、または `import` 1 本で動く — TypeScript は
   *ricdom 自身* を作るための道具であり、利用者に強制するものではない。
 
 English version: [README.md](README.md)
 
 ## Quick start
 
+ricdom は **まだ npm に公開していません** (`2.0.0-alpha`)。そのため、読み込める CDN はまだありません。
+npm 公開までは、ソースを取得して、ricdom を 1 回だけビルドしてください。その後は、
+あなたが書くページにビルドは要りません。
+
+```sh
+git clone --depth 1 https://github.com/miyoshi-tec/ricdom.git
+cd ricdom
+npm ci
+npm run build
+```
+
+[Node.js](https://nodejs.org/) 18 以上が必要です。これで `dist/` フォルダができます。既定の
+ブランチは、いつも最新のリリース版 (alpha) です。特定の版に固定したいときは、
+[タグの一覧](https://github.com/miyoshi-tec/ricdom/tags) にあるタグを `--branch v2.0.0-alpha.N` の形で
+足してください。
+
+次に、**`examples/hello.html`** をブラウザで開きます (ファイルをダブルクリックするだけです)。
+カウンターが表示され、**+** を押すと `0` が `1` になります。数行の CSS を除けば、ページの中身は
+これだけです。
+
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom.iife.min.js"></script>
 <div id="app"></div>
+<script src="../dist/ricdom.iife.min.js"></script>
 <script>
   ricdom.createApp('#app', { count: 0 }, (s) => ({
     tag: 'div',
@@ -32,14 +52,22 @@ English version: [README.md](README.md)
 </script>
 ```
 
-ネイティブ ESM / バンドラー経由なら:
+自分のページで使うときは、`dist/ricdom.iife.min.js` を自分の `.html` の隣にコピーして、`src` を
+それに合わせてください。開発中は `dist/ricdom.iife.js` (非 minify、dev 警告あり) を、配布には
+`.iife.min.js` を使います。
+
+### npm 公開後 (まだ使えません)
+
+公開後は、同じファイルを CDN から読み込めるようになり、パッケージとして import もできるように
+なります。**下の URL は、いまは 404 を返します**。予定を示すために載せています。
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom.iife.min.js"></script>
+```
 
 ```js
 import { createApp } from 'https://esm.sh/ricdom@2';
 ```
-
-開発中は `dist/ricdom.iife.min.js` の代わりに `dist/ricdom.iife.js` (非 minify、dev 警告あり) を、
-配布には `.iife.min.js` を使ってください。
 
 ## 競合との位置づけ
 
@@ -53,10 +81,11 @@ import { createApp } from 'https://esm.sh/ricdom@2';
 | Preact + htm | タグ付きテンプレート | VDOM 差分 (+Signals) | ~4KB | 可 | あり | npm/CDN |
 | Solid.js | JSX | signal (VDOM なし) | ~7.6KB | **不可** | 一級 | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM 差分、手動 redraw | ~8.8KB | 可 | 同梱 | npm/CDN |
-| **ricdom** | **手書き plain object** | **Proxy (浅い + dev 警告)** | **≤ 5.1KB (コア)** | 可 | 一級 | npm/jsDelivr |
+| **ricdom** | **手書き plain object** | **Proxy (浅い + dev 警告)** | **≤ 5.1KB (コア)** | 可 | 一級 | いまは git のタグ。npm/jsDelivr は予定 |
 
 「手書きの plain object ツリー × Proxy 再描画 × 利用側ビルド不要」を同時に満たす
-組み合わせは、この領域では他に見当たらない。
+組み合わせは、この領域では他に見当たらない。(「導線」の列は、ほかの行は現在の配布方法です。
+ricdom はまだ npm に公開していません → [Quick start](#quick-start))
 
 ## 中身
 
@@ -84,7 +113,7 @@ import { createApp } from 'https://esm.sh/ricdom@2';
 
 `2.0.0-alpha` — API は確定し活発にテスト中、npm には未公開。alpha ごとに annotated tag
 (`v2.0.0-alpha.N`) を打っているので、npm 公開までは tag で pin して `npm ci && npm run build` で
-`dist/` を生成してください。
+`dist/` を生成してください (コマンドは [Quick start](#quick-start) にあります)。
 
 本パッケージは [RicDOM v1](https://github.com/miyoshi-tec/RicDOM-v1) (現在は保守モード)
 の後継として、TypeScript・camelCase API・本物のアクセシビリティ・ブラウザテスト付き
@@ -96,9 +125,11 @@ CI パイプラインで一から作り直したもの。v1 とのソース互�
 
 ## 詳しく知る
 
-- [docs/TUTORIAL.md](docs/TUTORIAL.md) — 10 章構成、コード先行のチュートリアル (英語)
+- [docs/TUTORIAL.md](docs/TUTORIAL.md) — 11 章構成、コード先行のチュートリアル (英語)
 - [docs/SPEC.md](docs/SPEC.md) — 契約全体: 差分パッチの規則・リアクティビティ・各部品の
   props と ARIA 契約 (英語)
-- [examples/](examples/index.html) — ビルド不要のデモ 7 本
+- [examples/](examples/) — デモ 7 本。ricdom を 1 回ビルドすれば (Quick start)、各デモは追加の
+  ビルドなしで、取得したフォルダからそのまま開けます。GitHub 上のリンクで見えるのはページの
+  ソースで、動く画面ではありません。取得したフォルダの `examples/index.html` を開いてください。
 - [CHANGELOG.md](CHANGELOG.md) — リリース履歴
 - [CONTRIBUTING.md](CONTRIBUTING.md) — ricdom 自体の開発 (英語)
