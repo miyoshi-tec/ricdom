@@ -130,14 +130,28 @@ Now, let's look at some actual code.
 
 ### (1) Loading
 
-First, load ricdom. It takes one `<script>` tag. No build is needed.
+First, load ricdom. It takes one `<script>` tag. Your page needs no build.
 
-```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom.iife.min.js"></script>
+ricdom is **not on npm yet**, though, so there is no CDN to load it from. For now, get the source
+and build ricdom itself once (this needs Node.js 18 or newer).
+
+```sh
+git clone --depth 1 https://github.com/miyoshi-tec/ricdom.git
+cd ricdom
+npm ci
+npm run build
 ```
 
-(Until it is published on npm, run `npm ci && npm run build` from a tag of the repository and put
-`dist/ricdom.iife.min.js` on your own site.)
+That creates the `dist/` folder. Put your own `.html` file in the `ricdom` folder you just cloned,
+and load ricdom like this.
+
+```html
+<script src="dist/ricdom.iife.min.js"></script>
+```
+
+(If you keep your page somewhere else, copy `dist/ricdom.iife.min.js` and change `src` to match.
+After the npm release, the same file will be available from
+`https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom.iife.min.js`. That URL returns 404 today.)
 
 ### (2) Where to display
 

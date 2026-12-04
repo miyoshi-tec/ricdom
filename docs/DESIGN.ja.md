@@ -176,6 +176,26 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **追報 4 (alpha.4 取り込み) で第 2 号は完了**: 再現スクリプト 5→5→5→5→5、E2E 10/10、回避策ゼロ。初報 10 + 追報 5 = 15 件が同日中に公式 API で閉じた
 - ~~観察 (対応なし)~~ → **§23 で実バグ (#14) と判明**。DPI 150% の実機で右端密着トリガーの dropdown body の `right` が `innerWidth` を 0.33px 超えた件、統括は「`clampLeft` が右端も収めるので最終位置では起き得ない、実測フェーズの rect を拾ったのでは」と判断したが誤り。consumer が再計測後 (200ms / 600ms) の inline `left` / `offsetWidth` / 本来幅を取り直し、**測った幅そのものが位置依存で過小**になっていることを示した (§23)。教訓: 「式は正しい」で止めず、式に入る実測値の取り方まで疑う
 
+## 59. 初めての人が Quick start で止まる: npm 公開前なのに CDN を案内していた (2026-12-04、外部レビューの指摘、main `6f1cc15`)
+
+- **指摘 (ChatGPT による GitHub のレビュー、オーナー経由「確認して、修正してください」)**: ①日英 README とチュートリアルの導入が、npm 未公開なのに jsDelivr / esm.sh の `ricdom@2` を案内している (どちらも 404)。SPEC にも同じ参照。比較表の `npm/jsDelivr` も現状と予定が区別されていない ②チュートリアルの目次に 10 章 (Markdown) が無く、Next steps が 10 章のまま。README の「10 章」も古い ③GitHub 上の `examples/index.html` は実行画面ではなくソース表示。「1 回ビルドすれば、各デモは追加のビルドなしで開ける」が見える位置に無い。Markdown の例文の `ricdom.dev` が開けない
+- **確認**: 3 点とも事実。`cdn.jsdelivr.net/npm/ricdom@2/…`・`esm.sh/ricdom@2`・`registry.npmjs.org/ricdom` はどれも 404、`ricdom.dev` は接続できない。目次は 9 章の次が「10. Next steps」で、本文は「10. Markdown-colored textarea」「11. Next steps」。ほかに「Ten short chapters」「six build-free demo pages」(実際は 7 本) も古かった
+- **なぜ起きたか**: README と TUTORIAL は「npm 公開後の姿」で書いてあり、「いまは tag を取得してビルドする」は README の下のほうの Status にしか無かった。統括もアプリの AI も、いつも clone → build の手順で使うので、**先頭の Quick start を上から順に実行する読み手の目で見たことが無かった**。テスト (examplesSmoke) はビルド済みの `dist/` を前提にするので、この穴は検査に出ない
+- **修正 (main、文書とサンプルだけ。ライブラリは変えていない)**:
+  - README (英・日): Quick start の先頭を「取得 → `npm ci` → `npm run build` → `examples/hello.html` を開く → + で 0 が 1 になる」に。CDN と import は「npm 公開後 (まだ使えません)」の節へ移し、「いまは 404」と明記。比較表の導線は「いまは git のタグ。npm/jsDelivr は予定」
+  - **取得は既定ブランチ (`git clone --depth 1 …`)、タグの指定は「固定したいとき」の補足に**: タグを先頭に書くと、そのタグより後に直した案内とサンプル (まさに今回の修正) が、初めての人に届かない。main は「最新のリリース + 文書の修正」しか入らない運用なので、既定ブランチで足りる
+  - TUTORIAL: 1 章を同じ手順に。`<script>` / `<link>` の例を、取得したフォルダの `dist/` への相対パスに (CDN の URL を読む例は無くした)。目次に 10 章を足し、Next steps を 11 章に。章と本数の数え間違いも直した
+  - SPEC: CSS の読み込み例を `dist/` への相対パスにし、CDN は npm 公開後と注記
+  - `examples/index.html`: 「ricdom を 1 回ビルドすれば、どのデモも開ける」を枠つきで見える位置に。真っ白なら `dist/` が無い、GitHub でソースとして読んでいる人は取得して開く、も書いた。`examples/hello.html` のコメントにも `dist/` の作り方
+  - Markdown の例文の `ricdom.dev` → `example.com` (予約された、必ず開ける見本用のドメイン)
+- **develop への取り込み (同じ修正を、公開準備中のサイト側の対応する場所に)**: GUIDE.md (main の TUTORIAL.md の改名先) に同じ修正、新しいチュートリアル (英・日) の「読み込み」を取得 → ビルド → `dist/` の相対パスに、`examples/09-markdown.html` の URL、README の入口は `examples/01-hello.html`。**サンプル一覧は ricdom 自身が描くので、`dist/` が無いと真っ白になる** → `#app` の中に「まだビルドされていません」の文 (英・日) を置いた (`createApp` は最初の描画で中身を置き換えるので、読み込めたときは消える)
+- **確認 (修正後)**:
+  - main: 手元のコミットを別フォルダに取得 → README のとおり `npm ci` → `npm run build` → 23 項目 (hello のカウンター 0 → 1、TUTORIAL 1 章の try.html、4 章と 10 章の読み込み例、デモ 7 本がエラーなしで開く、一覧の注意書き、README・TUTORIAL・SPEC の相対リンクとページ内リンク、目次 11 項目と章の見出しの一致)。push 後、**GitHub から README のコマンドそのままで取得し直して同じ 23 項目**
+  - develop: 22 項目 (01-hello のカウンター、一覧の注意書き (英・日)、`dist/` の読み込みを止めると「未ビルド」の文が見える、文書 6 本のリンク、CDN を読む例が「npm 公開後」の節の外に残っていない)
+  - 文書に残る外部 URL のうち 404 は、「npm 公開後」として載せた CDN の 3 つだけ
+- **npm に公開するときにやること (忘れない)**: README の Quick start を CDN 先頭に戻す (「npm 公開後」の節を本文に上げる)、TUTORIAL / GUIDE / SPEC の `dist/` の例に CDN の形を併記、比較表の導線、サンプル一覧の「まだ npm に公開していません」。公開の直後に、CDN の URL が 200 になったことを確かめてから直す
+- **教訓**: 文書の導入は、「何も持っていない読み手が、上から順にそのまま実行する」形で確かめる。今回の確認スクリプト (別フォルダに取得して README どおりに進める) を、リリース前の確認に入れる
+
 ## 58. CSS の読み込み順を 2 件目のアプリが踏んだ → `@layer` の再検討 (2026-11-18、結論は見送り継続、オーナー確認待ち)
 
 - **きっかけ (App-E の alpha.36 取り込み報告)**: App-E は v1 → v2 の移行のとき、`ricdom-ui.css` の `<link>` を既存の並びの末尾に足したので、アプリ → ライブラリの順になっていた。alpha.22 までは衝突が少なく気づかなかったが、alpha.36 で `.ric-textarea--auto` が `min-height` / `max-height` を持ち、`.lcp-textarea` の px 指定が完全に負けた (同じ詳細度は後勝ち)。回避策を外す前に computed style を測って、「上書きの大半が効いていなかった」ことに気づいた。壊れてはいない (見た目が ricdom の既定になっていただけ)。App-E は `<link>` を並べ替えて是正
