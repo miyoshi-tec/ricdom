@@ -1,9 +1,9 @@
 # ricdom GUIDE
 
 A practical, task-oriented guide: components, themes and CSS, Electron, islands, and moving an
-app from RicDOM v1. Every chapter has runnable code and only uses `<script>` tags, so once
-ricdom itself is built (chapter 1, a one-time step until the npm release) you can copy any
-snippet into an `.html` file and open it in a browser — your own pages need no build step.
+app from RicDOM v1. Every chapter has runnable code and only uses `<script>` tags that load
+ricdom from a CDN, so you can copy any snippet into an `.html` file and open it in a
+browser — there is nothing to install and no build step.
 
 New to ricdom? Start with the [tutorial](TUTORIAL.md) ([日本語](TUTORIAL.ja.md)), which
 introduces the core from the first button on. For the full contract behind everything shown
@@ -25,25 +25,11 @@ here, see [SPEC.md](SPEC.md).
 
 ## 1. Setup
 
-ricdom is **not on npm yet**, so there is no CDN to load it from. Until the npm release, get
-the source and build it once (Node.js 18 or newer):
-
-```sh
-git clone --depth 1 https://github.com/miyoshi-tec/ricdom.git
-cd ricdom
-npm ci
-npm run build
-```
-
-That creates the `dist/` folder. To check it worked, open `examples/01-hello.html` in a
-browser: a counter appears, and **+** turns `0` into `1`.
-
-From here on, one `<script>` tag is enough. Save this as `try.html` **in the `ricdom` folder
-you just cloned** (so that `dist/` is next to it) and open it in a browser:
+One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 
 ```html
 <div id="app"></div>
-<script src="dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
 <script>
   ricdom.createApp('#app', { count: 0 }, (s) => ({
     tag: 'div',
@@ -52,18 +38,24 @@ you just cloned** (so that `dist/` is next to it) and open it in a browser:
 </script>
 ```
 
-Every `<script src>` and `<link href>` in this guide is written that way, relative to the
-cloned folder. If you keep your page somewhere else, copy the files you load out of `dist/`
-and adjust the paths.
+Every `<script src>` and `<link href>` in this guide loads from that CDN (jsDelivr, which
+serves the files of the npm package). The version is written out in full on purpose: ricdom
+is in alpha, and a range such as `ricdom@2` does not match a pre-release.
 
-While developing, load `dist/ricdom.iife.js` instead — the unminified build with dev-mode
-warnings (deep-assignment misses, duplicate keys, invalid theme names) enabled. Ship
-`.iife.min.js`, which has that code removed. The same pair exists for `ricdom-ui`.
+While developing, load `ricdom.iife.js` instead (the same URL without `.min`) — the unminified
+build with dev-mode warnings (deep-assignment misses, duplicate keys, invalid theme names)
+enabled. Ship `.iife.min.js`, which has that code removed. The same pair exists for `ricdom-ui`.
 
-**After the npm release (not available yet)**, the same files will come from a CDN —
-`https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom.iife.min.js` — and a bundler or native ESM
-will be able to import the package (`import { createApp } from 'ricdom'`, or from
-`https://esm.sh/ricdom@2`). Those URLs return 404 today.
+With a bundler, install the package (`npm install ricdom@alpha`) and import it
+(`import { createApp } from 'ricdom'`). Native ES modules work without a bundler too, from
+`https://esm.sh/ricdom@2.0.0-alpha.39`.
+
+To work offline, or to keep your own copy of the files, get the source and build it — the
+README's [From source](../README.md#from-source) has the commands — and load the same files
+from your `dist/` folder.
+
+To run the sample pages in `examples/`, get the source and build it once: see the
+README's [From source](../README.md#from-source).
 
 Both forms give you exactly the same API — `ricdom` (the global) and the module's exports are
 the same functions. The code below is written as ESM `import`s to show where each name comes
@@ -170,9 +162,9 @@ warning is for.
 two-way case. Add the UI package:
 
 ```html
-<link rel="stylesheet" href="dist/ricdom-ui.css">
-<script src="dist/ricdom.iife.min.js"></script>
-<script src="dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.iife.min.js"></script>
 ```
 
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
@@ -739,10 +731,10 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 `ricdom/ui`:
 
 ```html
-<link rel="stylesheet" href="dist/ricdom-ui.css">
-<script src="dist/ricdom.iife.min.js"></script>
-<script src="dist/ricdom-ui.iife.min.js"></script>
-<script src="dist/ricdom-md-editor.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-md-editor.iife.min.js"></script>
 ```
 
 `ricdomMdEditor.createMdEditor` is then available as its own global — see

@@ -1,0 +1,48 @@
+// 文書に書いた CDN の URL が、package.json の version と同じ版を指していることを確かめる
+// (2.0.0-alpha.39、npm への最初の公開の準備、設計書 §60)。
+//
+// なぜ要るか:
+//  - 2.0.0 までは pre-release (alpha) しか npm に無い。`ricdom@2` のような範囲指定は
+//    pre-release に一致しないので、CDN の URL には版を全部書く必要がある。
+//  - 版を全部書くと、版を上げるたびに文書の URL も直す必要がある。直し忘れると、
+//    「README のとおりに書いたのに古い版が読み込まれる」ことになる。このテストがそれを止める。
+//  - 2026-12 に「npm に無いのに CDN を案内していて、初めての人が Quick start で止まる」という
+//    指摘を受けた (設計書 §59)。範囲指定の URL が文書に戻ってくるのも、ここで止める。
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+// vitest はプロジェクトルートから実行される (tests/version.test.ts と同じ読み方)。
+const read = (path: string): string => readFileSync(join(process.cwd(), path), 'utf-8');
+const pkg = JSON.parse(read('package.json')) as { version: string };
+
+// 利用者が読んで、そのまま貼り付ける文書。CHANGELOG と設計書は「過去の版の記録」なので対象外。
+const DOCS = ['README.md', 'README.ja.md', 'docs/TUTORIAL.md', 'docs/TUTORIAL.ja.md', 'docs/GUIDE.md', 'docs/SPEC.md'];
+
+// `cdn.jsdelivr.net/npm/ricdom@<版>/…` と `esm.sh/ricdom@<版>` の <版> を取り出す。
+// 版の終わりは `/` か、URL の終わり (引用符・空白・バッククォート・閉じ括弧)。
+const CDN_VERSION = /(?:cdn\.jsdelivr\.net\/npm|unpkg\.com|esm\.sh)\/ricdom@([^/'"`\s)]+)/g;
+
+describe('文書の CDN の URL', () => {
+  for (const doc of DOCS) {
+    it(`${doc}: 版はすべて package.json の version (${pkg.version}) と同じ`, () => {
+      const versions = [...read(doc).matchAll(CDN_VERSION)].map((m) => m[1]);
+      expect(versions.filter((v) => v !== pkg.version)).toEqual([]);
+    });
+  }
+
+  it('README・TUTORIAL (英・日) と GUIDE は、CDN から読む例を少なくとも 1 つ持つ', () => {
+    for (const doc of ['README.md', 'README.ja.md', 'docs/TUTORIAL.md', 'docs/TUTORIAL.ja.md', 'docs/GUIDE.md']) {
+      expect([...read(doc).matchAll(CDN_VERSION)].length, doc).toBeGreaterThan(0);
+    }
+  });
+
+  it('「npm に未公開」という古い案内が残っていない', () => {
+    for (const doc of [...DOCS, 'SECURITY.md', 'examples/index.html']) {
+      const text = read(doc);
+      expect(/not on npm yet|not yet published to npm|until the npm release|After the npm release|returns? 404 today/i.test(text), doc).toBe(false);
+      expect(/まだ npm に公開していない|まだ npm に公開していません|npm には未公開|npm 公開後|npm 公開まで|いまは 404 を返します/.test(text), doc).toBe(false);
+    }
+  });
+});
