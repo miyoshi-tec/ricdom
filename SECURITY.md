@@ -2,19 +2,19 @@
 
 ## Supported versions
 
-`ricdom` is currently pre-1.0 (`2.0.0-alpha`, not yet published to npm). Security fixes
-land on the latest `2.x` release only — there is no long-term-support branch at this
+`ricdom` is currently in alpha (`2.0.0-alpha`, published to npm under the `alpha` tag).
+Security fixes land on the latest `2.x` release only — there is no long-term-support branch at this
 stage.
 
-The predecessor project, [RicDOM v1](https://github.com/miyoshi-tec/RicDOM)
-(`miyoshi-tec/RicDOM`, versions `0.x`/`0.4.x`), is in maintenance mode. Security reports
+The predecessor project, [RicDOM v1](https://github.com/miyoshi-tec/RicDOM-v1)
+(`miyoshi-tec/RicDOM-v1`, versions `0.x`/`0.4.x`), is in maintenance mode. Security reports
 against v1 are still accepted; see that repository, or report via the same contact below.
 
 ## Reporting a vulnerability
 
 Please **do not** open a public GitHub issue for a suspected security vulnerability.
 
-Email **info@miyoshi-seisakusyo.jp** with:
+Email **support@miyoshi-seisakusyo.jp** with:
 
 - A description of the issue and its potential impact.
 - Steps to reproduce, ideally as a minimal standalone HTML file using the IIFE build (see

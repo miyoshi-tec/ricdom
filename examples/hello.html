@@ -13,11 +13,11 @@
 <!--
   利用側はビルド不要 (設計書 G1)。<script src> 1 本で動くことの証明。
   このページ自身には npm install も webpack/vite の設定も不要 — ブラウザで開くだけで動く。
-  ただし下の <script> が読む ../dist/ は、ricdom を 1 回ビルドして作る (npm 公開までの手順):
+  ただし下の <script> が読む ../dist/ は、ricdom を 1 回ビルドして作る:
   取得したフォルダで `npm ci` → `npm run build`。画面が真っ白なら dist/ がまだ無い。
 
   This page needs no build step of its own. The <script> below loads ../dist/, which you create
-  by building ricdom once (until the npm release): run `npm ci` and `npm run build` in the cloned
+  by building ricdom once: run `npm ci` and `npm run build` in the cloned
   folder. A blank page means dist/ does not exist yet.
 -->
 <div id="app"></div>

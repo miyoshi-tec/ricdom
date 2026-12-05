@@ -17,29 +17,12 @@ English version: [README.md](README.md)
 
 ## Quick start
 
-ricdom は **まだ npm に公開していません** (`2.0.0-alpha`)。そのため、読み込める CDN はまだありません。
-npm 公開までは、ソースを取得して、ricdom を 1 回だけビルドしてください。その後は、
-あなたが書くページにビルドは要りません。
-
-```sh
-git clone --depth 1 https://github.com/miyoshi-tec/ricdom.git
-cd ricdom
-npm ci
-npm run build
-```
-
-[Node.js](https://nodejs.org/) 18 以上が必要です。これで `dist/` フォルダができます。既定の
-ブランチは、いつも最新のリリース版 (alpha) です。特定の版に固定したいときは、
-[タグの一覧](https://github.com/miyoshi-tec/ricdom/tags) にあるタグを `--branch v2.0.0-alpha.N` の形で
-足してください。
-
-次に、**`examples/hello.html`** をブラウザで開きます (ファイルをダブルクリックするだけです)。
-カウンターが表示され、**+** を押すと `0` が `1` になります。数行の CSS を除けば、ページの中身は
-これだけです。
+下の内容を `.html` ファイルとして保存し、ブラウザで開いてください。カウンターが表示され、
+**+** を押すと `0` が `1` になります。インストールもビルドも要りません。
 
 ```html
 <div id="app"></div>
-<script src="../dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
 <script>
   ricdom.createApp('#app', { count: 0 }, (s) => ({
     tag: 'div',
@@ -52,22 +35,46 @@ npm run build
 </script>
 ```
 
-自分のページで使うときは、`dist/ricdom.iife.min.js` を自分の `.html` の隣にコピーして、`src` を
-それに合わせてください。開発中は `dist/ricdom.iife.js` (非 minify、dev 警告あり) を、配布には
+開発中は、同じフォルダの `ricdom.iife.js` (非 minify、dev 警告あり) を読み込み、配布には
 `.iife.min.js` を使います。
 
-### npm 公開後 (まだ使えません)
+bundler を使う場合は、パッケージをインストールして import します。
 
-公開後は、同じファイルを CDN から読み込めるようになり、パッケージとして import もできるように
-なります。**下の URL は、いまは 404 を返します**。予定を示すために載せています。
-
-```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom.iife.min.js"></script>
+```sh
+npm install ricdom@alpha
 ```
 
 ```js
-import { createApp } from 'https://esm.sh/ricdom@2';
+import { createApp } from 'ricdom';
 ```
+
+bundler なしで、ブラウザの ES モジュールとして読み込むこともできます。
+
+```js
+import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.39';
+```
+
+**ricdom は alpha 版です。CDN の URL には、上のように版を全部書いてください。** `ricdom@2` のような
+範囲の指定は alpha 版に一致しません (`2.0.0` を出してから使えるようになります)。npm では、
+alpha 版を `alpha` タグで公開しています (`ricdom@alpha`)。
+
+### ソースから
+
+[examples/](examples/) のデモを動かすとき、または ricdom 自体を開発するときは、ソースを取得して
+1 回だけビルドします ([Node.js](https://nodejs.org/) 18 以上が必要です)。
+
+```sh
+git clone --depth 1 https://github.com/miyoshi-tec/ricdom.git
+cd ricdom
+npm ci
+npm run build
+```
+
+これで、デモが読み込む `dist/` フォルダができます。**`examples/hello.html`** をブラウザで
+開くと (ファイルをダブルクリックするだけです)、同じカウンターが表示されます。既定のブランチは、
+いつも最新のリリース版 (alpha) です。特定の版に固定したいときは、
+[タグの一覧](https://github.com/miyoshi-tec/ricdom/tags) にあるタグを `--branch v2.0.0-alpha.N` の形で
+足してください。
 
 ## 競合との位置づけ
 
@@ -81,11 +88,11 @@ import { createApp } from 'https://esm.sh/ricdom@2';
 | Preact + htm | タグ付きテンプレート | VDOM 差分 (+Signals) | ~4KB | 可 | あり | npm/CDN |
 | Solid.js | JSX | signal (VDOM なし) | ~7.6KB | **不可** | 一級 | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM 差分、手動 redraw | ~8.8KB | 可 | 同梱 | npm/CDN |
-| **ricdom** | **手書き plain object** | **Proxy (浅い + dev 警告)** | **≤ 5.1KB (コア)** | 可 | 一級 | いまは git のタグ。npm/jsDelivr は予定 |
+| **ricdom** | **手書き plain object** | **Proxy (浅い + dev 警告)** | **≤ 5.1KB (コア)** | 可 | 一級 | npm/jsDelivr (alpha) |
 
 「手書きの plain object ツリー × Proxy 再描画 × 利用側ビルド不要」を同時に満たす
-組み合わせは、この領域では他に見当たらない。(「導線」の列は、ほかの行は現在の配布方法です。
-ricdom はまだ npm に公開していません → [Quick start](#quick-start))
+組み合わせは、この領域では他に見当たらない。(ricdom は alpha 版です。npm では `alpha` タグで
+公開しています → [Quick start](#quick-start))
 
 ## 中身
 
@@ -111,9 +118,10 @@ ricdom はまだ npm に公開していません → [Quick start](#quick-start)
 
 ## 現在の状態
 
-`2.0.0-alpha` — API は確定し活発にテスト中、npm には未公開。alpha ごとに annotated tag
-(`v2.0.0-alpha.N`) を打っているので、npm 公開までは tag で pin して `npm ci && npm run build` で
-`dist/` を生成してください (コマンドは [Quick start](#quick-start) にあります)。
+`2.0.0-alpha` — API は確定し、活発にテスト中です。`2.0.0-alpha.39` からは、alpha ごとに npm の
+`alpha` タグで公開し、annotated tag (`v2.0.0-alpha.N`) も打っています。`2.0.0` までは、alpha で
+API の名前を変えたり削ったりすることがあるので、版を固定して使ってください。変更点は
+[CHANGELOG.md](CHANGELOG.md) にあります。
 
 本パッケージは [RicDOM v1](https://github.com/miyoshi-tec/RicDOM-v1) (現在は保守モード)
 の後継として、TypeScript・camelCase API・本物のアクセシビリティ・ブラウザテスト付き
@@ -123,12 +131,20 @@ CI パイプラインで一から作り直したもの。v1 とのソース互�
 ライセンス: [MIT](LICENSE)。同梱アイコンの一部は Lucide (ISC) 由来 →
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
+## 作者と連絡先
+
+ricdom は、**三好製作所** (Miyoshi Seisakusyo) が開発・運営しています。
+問い合わせ先: <support@miyoshi-seisakusyo.jp>
+
+不具合の報告と質問は [GitHub の issue](https://github.com/miyoshi-tec/ricdom/issues) へお願いします。
+脆弱性の疑いがあるときは、公開の issue ではなく [SECURITY.md](SECURITY.md) の手順で連絡してください。
+
 ## 詳しく知る
 
 - [docs/TUTORIAL.md](docs/TUTORIAL.md) — 11 章構成、コード先行のチュートリアル (英語)
 - [docs/SPEC.md](docs/SPEC.md) — 契約全体: 差分パッチの規則・リアクティビティ・各部品の
   props と ARIA 契約 (英語)
-- [examples/](examples/) — デモ 7 本。ricdom を 1 回ビルドすれば (Quick start)、各デモは追加の
+- [examples/](examples/) — デモ 7 本。ricdom を 1 回ビルドすれば ([ソースから](#ソースから))、各デモは追加の
   ビルドなしで、取得したフォルダからそのまま開けます。GitHub 上のリンクで見えるのはページの
   ソースで、動く画面ではありません。取得したフォルダの `examples/index.html` を開いてください。
 - [CHANGELOG.md](CHANGELOG.md) — リリース履歴
