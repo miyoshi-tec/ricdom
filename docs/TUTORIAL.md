@@ -132,26 +132,14 @@ Now, let's look at some actual code.
 
 First, load ricdom. It takes one `<script>` tag. Your page needs no build.
 
-ricdom is **not on npm yet**, though, so there is no CDN to load it from. For now, get the source
-and build ricdom itself once (this needs Node.js 18 or newer).
-
-```sh
-git clone --depth 1 https://github.com/miyoshi-tec/ricdom.git
-cd ricdom
-npm ci
-npm run build
-```
-
-That creates the `dist/` folder. Put your own `.html` file in the `ricdom` folder you just cloned,
-and load ricdom like this.
-
 ```html
-<script src="dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
 ```
 
-(If you keep your page somewhere else, copy `dist/ricdom.iife.min.js` and change `src` to match.
-After the npm release, the same file will be available from
-`https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom.iife.min.js`. That URL returns 404 today.)
+(This loads the file from jsDelivr, a CDN that serves the files of the npm package. There is
+nothing to install. The version is written out in full on purpose: ricdom is in alpha, and a range
+such as `ricdom@2` does not match a pre-release. To work without a network connection, download
+that file and point `src` at your copy.)
 
 ### (2) Where to display
 

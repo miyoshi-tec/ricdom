@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.39] — the first version published to npm
+
+Packaging and documentation only. The library code is the same as `2.0.0-alpha.38`; no API
+was added, renamed or removed. (Versions up to `2.0.0-alpha.38` exist as git tags only.)
+
+### Changed
+
+- **ricdom is on npm, under the `alpha` tag.** Install with `npm install ricdom@alpha`, or load a
+  file from a CDN with the full version, for example
+  `https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js`. A range such as
+  `ricdom@2` does not match a pre-release, so it only starts to work with `2.0.0`.
+  `package.json` sets `publishConfig.tag` to `alpha`, so a pre-release cannot be published as
+  `latest` by mistake.
+- **Source maps are no longer built or shipped.** The package shrinks from 43 files / 4.1 MB
+  unpacked to 29 files / 1.1 MB (277 kB packed); 14 `.map` files made up the difference. The
+  `//# sourceMappingURL=` line at the end of each bundle is gone as well, so copying a bundle
+  somewhere without its map no longer makes browser dev tools report a missing file. To step
+  through readable code, load `.iife.js` (or the ESM/CJS files), which are not minified.
+- **README (English and Japanese), TUTORIAL and SPEC lead with the CDN and npm forms.** The
+  clone-and-build steps moved to a "From source" section; they are still what the demo pages
+  in `examples/` need.
+- **Contact address.** `SECURITY.md`, `CODE_OF_CONDUCT.md` and the new "Author and contact"
+  section of the README use `support@miyoshi-seisakusyo.jp`; `package.json` `author` carries
+  the same address.
+
+### Added
+
+- `npm run check:package` (run by `prepublishOnly` and by CI after the build): every file that
+  `package.json` points to exists, no source map is in `dist/`, the version baked into the
+  bundles matches `package.json`, and the version and the publish tag agree (a pre-release
+  needs its tag; a final release must not have one).
+- A unit test that every CDN URL in README, TUTORIAL and SPEC names the version in
+  `package.json`, and that no "not on npm yet" wording is left.
+
+### Fixed
+
+- `package-lock.json` still recorded the package itself as `2.0.0-alpha.0`.
+- `SECURITY.md` linked to the v1 repository under its old name.
+
+### Sizes
+
+Only the source-map comment line is gone from each bundle. Core IIFE (gzip -9) 5,028 →
+4,998 B (ceiling 5,200). ui IIFE 28,470 → 28,436 B. md-editor IIFE 4,900 → 4,869 B.
+
 ## [2.0.0-alpha.38] — not yet published
 
 A core fix found through an application's report after it took in `2.0.0-alpha.36`

@@ -176,6 +176,33 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **追報 4 (alpha.4 取り込み) で第 2 号は完了**: 再現スクリプト 5→5→5→5→5、E2E 10/10、回避策ゼロ。初報 10 + 追報 5 = 15 件が同日中に公式 API で閉じた
 - ~~観察 (対応なし)~~ → **§23 で実バグ (#14) と判明**。DPI 150% の実機で右端密着トリガーの dropdown body の `right` が `innerWidth` を 0.33px 超えた件、統括は「`clampLeft` が右端も収めるので最終位置では起き得ない、実測フェーズの rect を拾ったのでは」と判断したが誤り。consumer が再計測後 (200ms / 600ms) の inline `left` / `offsetWidth` / 本来幅を取り直し、**測った幅そのものが位置依存で過小**になっていることを示した (§23)。教訓: 「式は正しい」で止めず、式に入る実測値の取り方まで疑う
 
+## 60. npm への最初の公開の準備 (2026-12-05、2.0.0-alpha.39、オーナー指示「おすすめの内容で、公開の準備を進めてください」)
+
+- **きっかけ**: §59 の指摘 (npm に無いのに CDN を案内していた) の根本は、npm に公開していないこと。名前 `ricdom` は npm で空いている (2026-12-04 に確認)。統括のおすすめ 3 点をオーナーが採用した: ①いまの alpha を公開する ②CDN の URL には版を全部書く ③ソースマップは外す
+- **この版でライブラリのコードは変えていない** (alpha.38 と同じ)。変えたのは、配布物の中身・文書・連絡先・公開前の検査
+- **決めたこと**:
+  - **alpha は `alpha` タグで公開する**。`package.json` に `publishConfig.tag: "alpha"` を書いた。`npm publish` に `--tag alpha` を付け忘れても、alpha が「最新の安定版」(latest) にならない
+  - **CDN の URL は版を全部書く** (`ricdom@2.0.0-alpha.39`)。`ricdom@2` のような範囲は pre-release に一致しない。版を上げるたびに文書の URL も変わるので、`tests/docsCdnVersion.test.ts` が「文書の URL の版 = package.json の版」を確かめる (直し忘れるとテストが落ちる)
+  - **ソースマップは作らない** (`tsup.config.ts`)。パッケージは 43 ファイル・展開後 4.1MB → 29 ファイル・1.1MB (圧縮後 277kB)。末尾の `sourceMappingURL` の行も消えるので、コア 5,028 → 4,998B、ui 28,470 → 28,436B、md-editor 4,900 → 4,869B (gzip -9)。再検討の条件: 「minify 版のスタックトレースを元のソースに対応づけたい」という要望が来たとき
+  - **公開前の検査 `npm run check:package`** (`scripts/checkPackage.mjs`、`prepublishOnly` と CI から): exports などが指すファイルがある / .map が混ざっていない / 焼き込んだ版が package.json と同じ / 版と配布タグの組み合わせ。公開した版は同じ番号で出し直せないので、公開してからでは直せない間違いだけを見る
+  - **問い合わせ先は `support@miyoshi-seisakusyo.jp` に揃える** (オーナー指示)。SECURITY.md・CODE_OF_CONDUCT.md・package.json の author・README の「作者と連絡先」(新設、英・日)。作者・運営元は三好製作所 (Miyoshi Seisakusyo)
+  - **コミットのアドレスは GitHub の noreply** (オーナー指示、このリポジトリだけの設定。グローバル設定と過去の履歴は変えない)。この版のコミットから
+- **README を「公開後の形」で先に書く、という順番の問題**: npm のページに出る README は、公開するパッケージの中身で決まる。だから公開する版の README は、公開後に正しい内容 (CDN が先頭) でなければならない。一方、それを公開の前に GitHub に push すると、公開までの間は §59 と同じ「案内どおりにやると 404」になる。**順番: 手元で alpha.39 を作る → オーナーが npm に公開する → CDN と npm の URL が開けることを確かめる → main を push して tag を打つ**。公開するのは、手元で検査を通した .tgz そのもの (公開するものと検査したものを同じにする)
+- **公開の前に手元で確かめたこと**: .tgz を空のフォルダに入れて、ESM の import と CJS の require (4 つの入口)、型、CSS、`ricdom-icon` コマンド。README とチュートリアルの例は、CDN の URL への要求を .tgz の中身に差し替えて、実ブラウザで動かした (公開前は本物の URL が 404 なので)
+- **手元のにせレジストリで分かった npm (11.19.1) の挙動 2 件** (`127.0.0.1` で PUT を受けて中身を表示するだけのサーバーに `npm publish --registry` した。本物には何も送っていない):
+  - **表示は「with tag latest」でも、実際に送る配布タグは `alpha`**。フォルダから公開しても、.tgz を公開しても、`publishConfig.tag` が効く (送られた `dist-tags` は 3 通りとも `{"alpha": "2.0.0-alpha.39"}`)。表示のほうが古い値を出している。`--tag alpha` を付ければ表示も `alpha` になるので、**公開のコマンドには `--tag alpha` を付ける** (見た目で不安にならないように)
+  - **`bin` の指す先に `./` を付けると、「script name … was invalid and removed」と警告が出る**。実際は `./` を外して残すだけで、消されない (npm の `normalize.js` を読んで確認)。警告の文が誤解を招くので、`./` を外した。`check:package` にも足した
+- **公開した直後に確かめること** (まだ確かめられない): jsDelivr と esm.sh の URL が 200 を返す / `npm view ricdom dist-tags` / npm のページの README。**`latest` タグがどうなるかは未確認** (最初の公開が `alpha` タグだけのとき、npm が `latest` も同じ版に向けるかどうか。公開後に `dist-tags` を見て、README の `npm install ricdom@alpha` の説明が合っているかを確かめる)
+- **develop 側で残っていること** (公開と push の後、main を取り込むときに): GUIDE.md・新しいチュートリアル (英・日)・SPEC の読み込み例を CDN の形に、サンプル一覧の「まだ npm に公開していません」、サイトのフッターに作者と連絡先
+- **2.0.0 を出すときにやること (忘れない)**: `publishConfig.tag` を外す (残っていると `check:package` が止める)。文書の URL は `ricdom@2` の形に戻せる (テストの条件も変える)。`npm dist-tag` で `alpha` タグをどうするかを決める
+- **教訓**: `package-lock.json` の自分自身の版が `2.0.0-alpha.0` のまま 39 回置き去りだった。`npm ci` は依存だけを見るので、誰も気づかない。版を上げる手順に入れる (README・TUTORIAL・SPEC の URL と同じく、機械で確かめられるものは確かめる)
+- **公開した結果 (2026-12-05、オーナーが手元で実行)**: `ricdom@2.0.0-alpha.39` を npm に公開した。公開した .tgz の照合値はレジストリの値と同じ。確認 (`after_publish_check`) は 15 項目すべて通過: レジストリの版・配布タグ・`bin`・作者・ライセンス、jsDelivr の 5 つの URL、README (英・日) の最初の例を本物の CDN から読んで実ブラウザで動かす、esm.sh からの `import`。そのあとで main を push し、tag `v2.0.0-alpha.39` を打った (決めた順番どおり)
+  - **未確認だった点の答え: 最初の公開は、`alpha` タグだけを指定しても `latest` が付く** (`dist-tags` は `{"latest": "2.0.0-alpha.39", "alpha": "2.0.0-alpha.39"}`)。以後の alpha を `alpha` タグで出すと、`latest` は alpha.39 に残る。文書は `ricdom@alpha` を案内しているので記述は正しいまま。alpha を出すたびに `latest` も動かすかは、次の alpha のときに決める
+  - **npm は、2 段階認証を設定したアカウントからの公開しか受け付けない** (未設定だと E403)。選べる方法は Security key だけだった (Windows Hello を登録できる)。`npm login` が出すリンクは数分で切れる
+  - **公開直後の数分は、確認を走らせない。** レジストリは仮の状態 (`dist-tags: {"latest": "0.0.0-stage"}`、版の一覧に新しい版が無い) を返し、jsDelivr も 404 を返した。その間に esm.sh を見に行ったため、esm.sh が「見つからない」を覚えて (`Cache-Control: max-age=600`)、ほかが直ったあとも 10 分以上 404 のままだった。**次回は公開から 5 分ほど待ってから 1 回だけ走らせる**
+  - **確認のスクリプトは、公開した版と同じ文書を読む。** 作業ツリーが develop (README が公開前の形) のまま走らせて、「README の例が動かない」という偽の失敗を出した。`git show main:README.md` から読むように直した
+  - **develop 側の文書も公開後の形にした** (main を取り込み): README (英・日)・新チュートリアル (英・日)・GUIDE・サンプル一覧。版をそろえるテスト (`docsCdnVersion`) の対象に、新チュートリアル (日) と GUIDE を足した
+
 ## 59. 初めての人が Quick start で止まる: npm 公開前なのに CDN を案内していた (2026-12-04、外部レビューの指摘、main `79c714f`)
 
 - **指摘 (ChatGPT による GitHub のレビュー、オーナー経由「確認して、修正してください」)**: ①日英 README とチュートリアルの導入が、npm 未公開なのに jsDelivr / esm.sh の `ricdom@2` を案内している (どちらも 404)。SPEC にも同じ参照。比較表の `npm/jsDelivr` も現状と予定が区別されていない ②チュートリアルの目次に 10 章 (Markdown) が無く、Next steps が 10 章のまま。README の「10 章」も古い ③GitHub 上の `examples/index.html` は実行画面ではなくソース表示。「1 回ビルドすれば、各デモは追加のビルドなしで開ける」が見える位置に無い。Markdown の例文の `ricdom.dev` が開けない

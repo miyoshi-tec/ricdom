@@ -25,6 +25,14 @@ const versionDefine = { __RICDOM_VERSION__: JSON.stringify(pkgVersion) };
 // dev/prod の分岐 (深い代入警告など、§3.3) は process.env.NODE_ENV を tsup の
 // define で差し替えることで実現する。production ビルド (このコマンド) では
 // 'production' を注入し、テスト実行時 (vitest) は素の process.env.NODE_ENV を使う。
+// ソースマップ (.map) は、どの成果物にも出さない (2.0.0-alpha.39、npm への最初の公開の準備、設計書 §60)。
+//  - 出していたときは、npm パッケージの展開後 4.1MB のうち約 3MB が .map だった。
+//  - ESM / CJS と `.iife.js` は minify していないので、そのまま読める。動きを追うときは
+//    `.iife.js` を読み込む (README)。元の TypeScript は GitHub にある。
+//  - 各ファイルの末尾の `//# sourceMappingURL=` の行も消える。.map を置いていない場所へ
+//    ファイルだけコピーしても、ブラウザの開発者ツールが .map の 404 を出さない。
+// 再検討の条件: 「minify 版のスタックトレースを元のソースに対応づけたい」という要望が来たとき
+// (そのときは、.map をパッケージに戻す前に、GitHub の Release に置く案から検討する)。
 export default defineConfig([
   {
     // ESM/CJS は npm 経由でバンドラーを使う consumer 向け。process.env.NODE_ENV は
@@ -34,7 +42,7 @@ export default defineConfig([
     entry: { index: 'src/index.ts' },
     format: ['esm', 'cjs'],
     dts: true,
-    sourcemap: true,
+    sourcemap: false,
     minify: false,
     clean: true,
     target: 'es2020',
@@ -57,7 +65,7 @@ export default defineConfig([
     format: ['iife'],
     globalName: 'ricdom',
     dts: false,
-    sourcemap: true,
+    sourcemap: false,
     minify: true,
     clean: false,
     target: 'es2020',
@@ -106,7 +114,7 @@ export default defineConfig([
     format: ['iife'],
     globalName: 'ricdom',
     dts: false,
-    sourcemap: true,
+    sourcemap: false,
     minify: false,
     clean: false,
     target: 'es2020',
@@ -125,7 +133,7 @@ export default defineConfig([
     entry: { ui: 'src/ui/index.ts' },
     format: ['esm', 'cjs'],
     dts: true,
-    sourcemap: true,
+    sourcemap: false,
     minify: false,
     clean: false,
     target: 'es2020',
@@ -142,7 +150,7 @@ export default defineConfig([
     format: ['iife'],
     globalName: 'ricdomUI',
     dts: false,
-    sourcemap: true,
+    sourcemap: false,
     minify: true,
     clean: false,
     target: 'es2020',
@@ -163,7 +171,7 @@ export default defineConfig([
     format: ['iife'],
     globalName: 'ricdomUI',
     dts: false,
-    sourcemap: true,
+    sourcemap: false,
     minify: false,
     clean: false,
     target: 'es2020',
@@ -185,7 +193,7 @@ export default defineConfig([
     entry: { 'md-editor': 'src/mdEditor/index.ts' },
     format: ['esm', 'cjs'],
     dts: true,
-    sourcemap: true,
+    sourcemap: false,
     minify: false,
     clean: false,
     target: 'es2020',
@@ -199,7 +207,7 @@ export default defineConfig([
     format: ['iife'],
     globalName: 'ricdomMdEditor',
     dts: false,
-    sourcemap: true,
+    sourcemap: false,
     minify: true,
     clean: false,
     target: 'es2020',
@@ -221,7 +229,7 @@ export default defineConfig([
     format: ['iife'],
     globalName: 'ricdomMdEditor',
     dts: false,
-    sourcemap: true,
+    sourcemap: false,
     minify: false,
     clean: false,
     target: 'es2020',
@@ -241,7 +249,7 @@ export default defineConfig([
     entry: { icons: 'src/icons/index.ts' },
     format: ['esm', 'cjs'],
     dts: true,
-    sourcemap: true,
+    sourcemap: false,
     minify: false,
     clean: false,
     target: 'es2020',

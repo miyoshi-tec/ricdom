@@ -52,8 +52,8 @@
     'Sample pages. Each one is a single .html file that loads ricdom with plain <script> tags: no bundler, no build step of its own.':
       'サンプルのページ集です。どれも .html 1 枚で、ricdom を <script> タグで読み込むだけです (bundler も、ページごとのビルドも不要)。',
     'Build ricdom once, then open any sample.': 'ricdom を 1 回ビルドすれば、どのサンプルも開けます。',
-    'The pages load ../dist/, which exists after you run npm ci and npm run build in the cloned folder (ricdom is not on npm yet). After that, every sample opens straight from disk with no further build.':
-      'サンプルは ../dist/ を読み込みます。取得したフォルダで npm ci と npm run build を実行すると作られます (ricdom はまだ npm に公開していません)。その後は、どのサンプルも追加のビルドなしで、そのまま開けます。',
+    'The pages load ../dist/, which exists after you run npm ci and npm run build in the cloned folder. After that, every sample opens straight from disk with no further build.':
+      'サンプルは ../dist/ を読み込みます。取得したフォルダで npm ci と npm run build を実行すると作られます。その後は、どのサンプルも追加のビルドなしで、そのまま開けます。',
   });
 
   const app = ricdom.createApp('#app', {}, () => {
@@ -69,7 +69,7 @@
           children: [
             { tag: 'strong', children: [t('Build ricdom once, then open any sample.')] },
             ' ',
-            t('The pages load ../dist/, which exists after you run npm ci and npm run build in the cloned folder (ricdom is not on npm yet). After that, every sample opens straight from disk with no further build.'),
+            t('The pages load ../dist/, which exists after you run npm ci and npm run build in the cloned folder. After that, every sample opens straight from disk with no further build.'),
           ],
         },
         {
