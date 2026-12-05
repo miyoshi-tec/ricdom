@@ -39,3 +39,7 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # npm に公開する中身の検査 (exports の指す先がある / .map が混ざっていない / 版と配布タグの組み合わせ)
+      - name: Package check
+        run: npm run check:package

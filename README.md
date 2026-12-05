@@ -16,28 +16,12 @@
 
 ## Quick start
 
-ricdom is **not on npm yet** (`2.0.0-alpha`), so there is no CDN to load it from. Until the
-npm release, get the source and build ricdom once. After that, the pages you write need
-no build step.
-
-```sh
-git clone --depth 1 https://github.com/miyoshi-tec/ricdom.git
-cd ricdom
-npm ci
-npm run build
-```
-
-This needs [Node.js](https://nodejs.org/) 18 or newer, and creates the `dist/` folder. The
-default branch always holds the latest released alpha. To pin an exact version instead, add
-`--branch v2.0.0-alpha.N` with a tag from the
-[tags page](https://github.com/miyoshi-tec/ricdom/tags).
-
-Now open **`examples/hello.html`** in a browser (double-clicking the file is enough). It shows
-a counter: press **+** and `0` becomes `1`. Apart from a few lines of CSS, the page is this:
+Save this as an `.html` file and open it in a browser. It shows a counter: press **+** and
+`0` becomes `1`. There is nothing to install and nothing to build.
 
 ```html
 <div id="app"></div>
-<script src="../dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
 <script>
   ricdom.createApp('#app', { count: 0 }, (s) => ({
     tag: 'div',
@@ -50,22 +34,46 @@ a counter: press **+** and `0` becomes `1`. Apart from a few lines of CSS, the p
 </script>
 ```
 
-For a page of your own, copy `dist/ricdom.iife.min.js` next to your `.html` file and change
-the `src` to match. While developing, use `dist/ricdom.iife.js` (unminified, dev-mode warnings
-enabled) instead; ship `.iife.min.js`.
+While developing, load `ricdom.iife.js` from the same folder instead (unminified, dev-mode
+warnings enabled); ship `.iife.min.js`.
 
-### After the npm release (not available yet)
+With a bundler, install the package and import it:
 
-Once ricdom is published, the same file will come from a CDN and the package will be
-importable. **These URLs return 404 today** — they are shown so you know what is planned:
-
-```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2/dist/ricdom.iife.min.js"></script>
+```sh
+npm install ricdom@alpha
 ```
 
 ```js
-import { createApp } from 'https://esm.sh/ricdom@2';
+import { createApp } from 'ricdom';
 ```
+
+Native ES modules work without a bundler too:
+
+```js
+import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.39';
+```
+
+**ricdom is in alpha, so write the full version** in a CDN URL, as above. A range such as
+`ricdom@2` does not match a pre-release; it starts to work with `2.0.0`. On npm, the alphas
+are published under the `alpha` tag (`ricdom@alpha`).
+
+### From source
+
+To run the demo pages in [examples/](examples/), or to work on ricdom itself, get the source
+and build it once ([Node.js](https://nodejs.org/) 18 or newer):
+
+```sh
+git clone --depth 1 https://github.com/miyoshi-tec/ricdom.git
+cd ricdom
+npm ci
+npm run build
+```
+
+This creates the `dist/` folder, which the demo pages load. Open **`examples/hello.html`**
+in a browser (double-clicking the file is enough): the same counter appears. The default
+branch always holds the latest released alpha. To pin an exact version instead, add
+`--branch v2.0.0-alpha.N` with a tag from the
+[tags page](https://github.com/miyoshi-tec/ricdom/tags).
 
 ## Where ricdom sits
 
@@ -79,11 +87,11 @@ import { createApp } from 'https://esm.sh/ricdom@2';
 | Preact + htm | tagged templates | VDOM diff (+ Signals) | ~4KB | yes | yes | npm/CDN |
 | Solid.js | JSX | signals (no VDOM) | ~7.6KB | **no** | first-class | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM diff, manual redraw | ~8.8KB | yes | bundled | npm/CDN |
-| **ricdom** | **hand-written plain objects** | **Proxy (shallow + dev warnings)** | **≤ 5.1KB (core)** | yes | first-class | git tag today; npm/jsDelivr planned |
+| **ricdom** | **hand-written plain objects** | **Proxy (shallow + dev warnings)** | **≤ 5.1KB (core)** | yes | first-class | npm/jsDelivr (alpha) |
 
 Nothing else in this space combines a hand-written plain-object tree, Proxy-driven
-re-rendering, and zero required build step for the consumer. (The other rows list how each
-library is distributed today. ricdom is not on npm yet — see [Quick start](#quick-start).)
+re-rendering, and zero required build step for the consumer. (ricdom is in alpha: on npm it
+is published under the `alpha` tag — see [Quick start](#quick-start).)
 
 ## What's in the box
 
@@ -108,10 +116,10 @@ library is distributed today. ricdom is not on npm yet — see [Quick start](#qu
 
 ## Status
 
-`2.0.0-alpha` — API-complete and under active testing, not yet published to npm. Every alpha
-is tagged (`v2.0.0-alpha.N`, annotated); pin a tag and build `dist/` with
-`npm ci && npm run build` until the npm release ([Quick start](#quick-start) has the exact
-commands).
+`2.0.0-alpha` — API-complete and under active testing. From `2.0.0-alpha.39`, each alpha is
+published to npm under the `alpha` tag and is also an annotated git tag (`v2.0.0-alpha.N`).
+Until `2.0.0`, an alpha may still rename or remove an API, so pin an exact version;
+[CHANGELOG.md](CHANGELOG.md) lists what changed.
 
 This is the successor to [RicDOM v1](https://github.com/miyoshi-tec/RicDOM-v1) (now in
 maintenance mode), rebuilt in TypeScript with camelCase APIs, real accessibility, and a
@@ -122,12 +130,21 @@ app.
 License: [MIT](LICENSE). A few bundled icons derive from Lucide (ISC); see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## Author and contact
+
+ricdom is developed and maintained by **Miyoshi Seisakusyo** (三好製作所).
+Contact: <support@miyoshi-seisakusyo.jp>.
+
+For bugs and questions, please use
+[GitHub issues](https://github.com/miyoshi-tec/ricdom/issues). For a suspected security
+vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+
 ## Learn more
 
 - [TUTORIAL.md](docs/TUTORIAL.md) — an 11-chapter, code-first walkthrough
 - [SPEC.md](docs/SPEC.md) — the full contract: diffing rules, reactivity, every
   component's props and ARIA behavior
-- [examples/](examples/) — 7 demo pages. Build ricdom once (Quick start); after that each
+- [examples/](examples/) — 7 demo pages. Build ricdom once ([From source](#from-source)); after that each
   page opens straight from your clone with no further build. On GitHub these links show
   the page source, not the running demo — open `examples/index.html` from your clone.
 - [CHANGELOG.md](CHANGELOG.md) — release history

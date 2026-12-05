@@ -1,10 +1,13 @@
 {
   "name": "ricdom",
-  "version": "2.0.0-alpha.38",
+  "version": "2.0.0-alpha.39",
   "description": "Write UI as plain objects. Assign to state. The real DOM updates. No build step, typed, accessible.",
   "type": "module",
   "license": "MIT",
-  "author": "Miyoshi Seisakusyo",
+  "author": {
+    "name": "Miyoshi Seisakusyo",
+    "email": "support@miyoshi-seisakusyo.jp"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/miyoshi-tec/ricdom.git"
@@ -22,7 +25,10 @@
     "reactive",
     "proxy",
     "typescript",
-    "no-build"
+    "no-build",
+    "components",
+    "accessibility",
+    "cdn"
   ],
   "sideEffects": [
     "**/*.css"
@@ -76,12 +82,15 @@
   "unpkg": "./dist/ricdom.iife.min.js",
   "jsdelivr": "./dist/ricdom.iife.min.js",
   "bin": {
-    "ricdom-icon": "./dist/cli/ricdom-icon.cjs"
+    "ricdom-icon": "dist/cli/ricdom-icon.cjs"
   },
   "files": [
     "dist",
     "THIRD_PARTY_NOTICES.md"
   ],
+  "publishConfig": {
+    "tag": "alpha"
+  },
   "scripts": {
     "build": "tsup && node scripts/build-css.mjs",
     "test": "vitest run --project unit",
@@ -89,7 +98,9 @@
     "test:browser": "vitest run --project browser",
     "pretest:examples": "npm run build",
     "test:examples": "node scripts/examplesSmoke.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:package": "node scripts/checkPackage.mjs",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test && npm run check:package"
   },
   "devDependencies": {
     "@types/node": "^26.4.1",
