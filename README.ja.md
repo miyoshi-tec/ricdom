@@ -125,7 +125,7 @@ npm run build
 
 ## 現在の状態
 
-`2.0.0-alpha` — API は確定し、活発にテスト中です。`2.0.0-alpha.39` からは、alpha ごとに npm の
+`2.0.0-alpha` — API は確定し、活発にテスト中です。`2.0.0-alpha.40` からは、alpha ごとに npm の
 `alpha` タグで公開し、annotated tag (`v2.0.0-alpha.N`) も打っています。`2.0.0` までは、alpha で
 API の名前を変えたり削ったりすることがあるので、版を固定して使ってください。変更点は
 [CHANGELOG.md](CHANGELOG.md) にあります。

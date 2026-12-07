@@ -122,7 +122,7 @@ is published under the `alpha` tag — see [Quick start](#quick-start).)
 
 ## Status
 
-`2.0.0-alpha` — API-complete and under active testing. From `2.0.0-alpha.39`, each alpha is
+`2.0.0-alpha` — API-complete and under active testing. From `2.0.0-alpha.40`, each alpha is
 published to npm under the `alpha` tag and is also an annotated git tag (`v2.0.0-alpha.N`).
 Until `2.0.0`, an alpha may still rename or remove an API, so pin an exact version;
 [CHANGELOG.md](CHANGELOG.md) lists what changed.

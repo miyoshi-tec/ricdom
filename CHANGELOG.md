@@ -96,6 +96,10 @@ core IIFE 4,998 → 5,049 B (ceiling 5,200), ui IIFE 28,436 → 26,434 B, md-edi
 Packaging and documentation only. The library code is the same as `2.0.0-alpha.38`; no API
 was added, renamed or removed. (Versions up to `2.0.0-alpha.38` exist as git tags only.)
 
+This version was withdrawn from npm on `2026-12-07`, after `2.0.0-alpha.40` was published:
+its distributed files contained development comments that should not have been published.
+Install `2.0.0-alpha.40` or later; the git tag remains.
+
 ### Changed
 
 - **ricdom is on npm, under the `alpha` tag.** Install with `npm install ricdom@alpha`, or load a
