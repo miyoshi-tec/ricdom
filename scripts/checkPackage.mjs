@@ -18,10 +18,19 @@
 //     `<script>` 用のファイルだけをアプリの中にコピーして配る使い方が多く、そのとき LICENSE を
 //     写し忘れても、名前・版・ライセンス・著作権者がファイルと一緒に動くようにする。
 //     版と著作権者は package.json と LICENSE から求めるので、書き写しの間違いもここで止まる。
-//  6. パッケージに入る文書と dist/ の改行が LF (CRLF が混ざっていない)。
-//     alpha.39 は Windows の作業フォルダから作ったので、LICENSE・README・THIRD_PARTY_NOTICES.md だけ
-//     CRLF だった (dist/ は LF)。作る PC によって中身が変わらないようにする (.gitattributes と対)。
+//  6. 実際にパッケージに入るファイル (`npm pack --dry-run` の一覧) を、1 つ残らず調べる。
+//     - 入ってよい場所と名前だけである (dist/ の中、LICENSE、README、THIRD_PARTY_NOTICES.md、CHANGELOG.md、package.json)。
+//       下書きや設定のファイルが混ざったまま公開すると、取り消せない。
+//     - 改行が LF (CRLF が混ざっていない)。alpha.39 は Windows の作業フォルダから作ったので、
+//       LICENSE・README・THIRD_PARTY_NOTICES.md だけ CRLF だった (dist/ は LF)。
+//       作る PC によって中身が変わらないようにする (.gitattributes と対)。
+//     名前を並べた一覧で調べると、並べ忘れたファイルは調べられない (alpha.40 の準備で、package.json の
+//     CRLF を見落とした)。だから、npm が実際に入れる一覧から調べる。
+//  7. CHANGELOG.md がパッケージに入り、いちばん上の見出しが、公開する版と同じ (2.0.0-alpha.40、設計書 §61)。
+//     古い版から上げるアプリは、入れた場所 (node_modules/ricdom/) で変更点を読む。
+//     版を上げて、変更点を書かずに公開することも、ここで止まる。
 
+import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -90,10 +99,29 @@ for (const file of files) {
   if (first !== banner) errors.push(`ライセンスの 1 行で始まっていない: ${file} (期待: ${banner})`);
 }
 
-// --- 6. 改行は LF
-const packedDocs = ['package.json', 'LICENSE', 'README.md', 'README.ja.md', ...(pkg.files ?? []).filter((f) => f !== 'dist')];
-for (const file of [...packedDocs, ...files]) {
-  if (existsSync(file) && readFileSync(file, 'utf-8').includes('\r\n')) errors.push(`改行が CRLF: ${file}`);
+// --- 6. 実際にパッケージに入るファイル
+// `npm pack --dry-run --json` は、.tgz を作らずに「入れるファイルの一覧」だけを返す。
+let packed = [];
+try {
+  packed = JSON.parse(execSync('npm pack --dry-run --json', { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }))[0].files.map((f) => f.path);
+} catch (e) {
+  errors.push(`npm pack --dry-run が失敗した: ${e.message}`);
+}
+if (packed.length === 0) errors.push('パッケージに入るファイルの一覧が空');
+const ALLOWED = /^(dist\/.+|LICENSE|README\.md|README\.ja\.md|THIRD_PARTY_NOTICES\.md|CHANGELOG\.md|package\.json)$/;
+for (const file of packed) {
+  if (!ALLOWED.test(file)) errors.push(`パッケージに入ってはいけないファイル: ${file}`);
+  else if (readFileSync(file, 'utf-8').includes('\r\n')) errors.push(`改行が CRLF: ${file}`);
+}
+// dist/ の中身は、ビルドの結果と同じ数だけ入る (古いファイルが残っていない、入れ忘れが無い)。
+const packedDist = packed.filter((f) => f.startsWith('dist/')).length;
+if (packed.length > 0 && packedDist !== files.length) errors.push(`dist/ のファイル数が合わない: パッケージ ${packedDist}、ビルドの結果 ${files.length}`);
+
+// --- 7. CHANGELOG.md
+if (!(pkg.files ?? []).includes('CHANGELOG.md')) errors.push('package.json の files に CHANGELOG.md が無い');
+const firstHeading = /^## \[([^\]]+)\]/m.exec(readFileSync('CHANGELOG.md', 'utf-8'));
+if (!firstHeading || firstHeading[1] !== pkg.version) {
+  errors.push(`CHANGELOG.md のいちばん上の見出しが ${pkg.version} ではない (いまは ${firstHeading ? firstHeading[1] : '見出しなし'})`);
 }
 
 if (errors.length > 0) {
@@ -101,4 +129,4 @@ if (errors.length > 0) {
   for (const e of errors) console.error('  - ' + e);
   process.exit(1);
 }
-console.log(`check:package: OK (${pkg.name}@${pkg.version}、配布タグ ${tag ?? 'latest'}、dist ${files.length} ファイル、指す先 ${targets.size} 個)`);
+console.log(`check:package: OK (${pkg.name}@${pkg.version}、配布タグ ${tag ?? 'latest'}、パッケージ ${packed.length} ファイル (うち dist ${files.length})、指す先 ${targets.size} 個)`);

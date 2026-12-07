@@ -32,10 +32,15 @@ runs is the same as `2.0.0-alpha.39`. Nothing to change in an app; upgrading is 
   eight apps moving to npm (copy with a script and test that the copies match, `LICENSE`,
   `--save-dev`, Electron without a bundler). It replaces the old advice to clone and build
   for offline use. Both READMEs point to it.
+- **`CHANGELOG.md` is in the npm package** (`node_modules/ricdom/CHANGELOG.md`), so an app
+  moving up from an older version can read what changed where it installed the package,
+  without going to GitHub. The package grows from 278 kB to about 346 kB packed.
 - An npm version badge in both READMEs.
 - `npm run check:package` also checks the license line in every distributed `.js`/`.css`
-  file (built from `package.json` and `LICENSE`, so a mismatch stops the publish) and that no
-  packaged text file has CRLF line endings.
+  file (built from `package.json` and `LICENSE`, so a mismatch stops the publish), every file
+  that `npm pack` would include (only expected locations and names, LF line endings, the same
+  number of `dist/` files as the build produced), and that the first heading of
+  `CHANGELOG.md` is the version being published.
 - Unit tests: the version on every `npm install` line in the docs matches `package.json`;
   the new section exists and the READMEs link to it; the old offline advice is gone.
 

@@ -1,6 +1,7 @@
 # npm のパッケージに入る文書は、どの PC で作っても改行を LF にする (2.0.0-alpha.40、設計書 §61)。
-# alpha.39 は Windows の作業フォルダ (core.autocrlf=true) から作ったので、この 4 つだけ CRLF で公開された
-# (dist/ はビルドの出力なので LF)。package.json も、作業フォルダの改行のままパッケージに入るので、同じく固定する。`npm run check:package` も、CRLF が混ざっていないことを確かめる。
+# alpha.39 は Windows の作業フォルダ (core.autocrlf=true) から作ったので、LICENSE・README (英・日)・THIRD_PARTY_NOTICES.md だけ CRLF で公開された
+# (dist/ はビルドの出力なので LF)。package.json と、alpha.40 から入れる CHANGELOG.md も、作業フォルダの改行のままパッケージに入るので、同じく固定する。`npm run check:package` も、CRLF が混ざっていないことを確かめる。
+/CHANGELOG.md text eol=lf
 /LICENSE text eol=lf
 /package.json text eol=lf
 /README.md text eol=lf
