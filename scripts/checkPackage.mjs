@@ -13,6 +13,14 @@
 //       これが無いと、alpha 版が「最新の安定版」(latest) として公開される。
 //     - 正式版 (2.0.0 など) は、publishConfig.tag を持たない。
 //       残っていると、正式版が alpha タグで公開され、`npm install ricdom` で入らない。
+//  5. 配布する JS と CSS が、どれも 1 行のライセンス表記で始まる (2.0.0-alpha.40、設計書 §61)。
+//     `/*! ricdom <版> | MIT License | (c) <LICENSE の著作権者> */`。
+//     `<script>` 用のファイルだけをアプリの中にコピーして配る使い方が多く、そのとき LICENSE を
+//     写し忘れても、名前・版・ライセンス・著作権者がファイルと一緒に動くようにする。
+//     版と著作権者は package.json と LICENSE から求めるので、書き写しの間違いもここで止まる。
+//  6. パッケージに入る文書と dist/ の改行が LF (CRLF が混ざっていない)。
+//     alpha.39 は Windows の作業フォルダから作ったので、LICENSE・README・THIRD_PARTY_NOTICES.md だけ
+//     CRLF だった (dist/ は LF)。作る PC によって中身が変わらないようにする (.gitattributes と対)。
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -67,6 +75,25 @@ if (preRelease && tag !== preRelease) {
 }
 if (!preRelease && tag) {
   errors.push(`正式版 (${pkg.version}) なのに publishConfig.tag ("${tag}") が残っている。外してから公開する`);
+}
+
+// --- 5. ライセンスの 1 行
+// LICENSE の「Copyright (c) 2026 Miyoshi Seisakusyo」から「(c) 2026 Miyoshi Seisakusyo」を作る。
+const copyright = /^Copyright (\(c\) .+)$/m.exec(readFileSync('LICENSE', 'utf-8').replace(/\r/g, ''));
+if (!copyright) errors.push('LICENSE に「Copyright (c) …」の行が無い');
+const banner = `/*! ${pkg.name} ${pkg.version} | MIT License | ${copyright ? copyright[1] : ''} */`;
+for (const file of files) {
+  if (!/\.(js|cjs|css)$/.test(file)) continue;
+  const lines = readFileSync(file, 'utf-8').split('\n');
+  // CLI (dist/cli/…) は 1 行目が `#!/usr/bin/env node` なので、表記は 2 行目。
+  const first = lines[0].startsWith('#!') ? lines[1] : lines[0];
+  if (first !== banner) errors.push(`ライセンスの 1 行で始まっていない: ${file} (期待: ${banner})`);
+}
+
+// --- 6. 改行は LF
+const packedDocs = ['package.json', 'LICENSE', 'README.md', 'README.ja.md', ...(pkg.files ?? []).filter((f) => f !== 'dist')];
+for (const file of [...packedDocs, ...files]) {
+  if (existsSync(file) && readFileSync(file, 'utf-8').includes('\r\n')) errors.push(`改行が CRLF: ${file}`);
 }
 
 if (errors.length > 0) {

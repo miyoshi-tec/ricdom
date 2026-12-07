@@ -25,7 +25,7 @@ One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom.iife.min.js"></script>
 <script>
   ricdom.createApp('#app', { count: 0 }, (s) => ({
     tag: 'div',
@@ -44,16 +44,63 @@ enabled. Ship `.iife.min.js`, which has that code removed. The same pair exists 
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
 (`import { createApp } from 'ricdom'`). Native ES modules work without a bundler too, from
-`https://esm.sh/ricdom@2.0.0-alpha.39`.
+`https://esm.sh/ricdom@2.0.0-alpha.40`.
 
-To work offline, or to keep your own copy of the files, get the source and build it — the
-README's [From source](../README.md#from-source) has the commands — and load the same files
-from your `dist/` folder.
+For an app that has to work offline, or that should not depend on a CDN, keep your own copy
+of the files: see [Which way to load ricdom](#which-way-to-load-ricdom) below.
 
 Both forms give you exactly the same API — `ricdom` (the global) and the module's exports are
 the same functions. The code below is written as ESM `import`s to show where each name comes
 from. **With the `<script>` tags, leave the `import` line out** and use the `ricdom.` /
 `ricdomUI.` global prefix instead (`ricdom.createApp(...)`, `ricdomUI.uiButton(...)`).
+
+### Which way to load ricdom
+
+All of these load the same code. Choose by where the page runs:
+
+| Where it runs | Load it this way |
+|---|---|
+| Trying it out, a demo, a snippet in a post | **From a CDN**: one `<script>` line, nothing to install |
+| An app people rely on: an Electron app, a kiosk, an intranet tool, a site with a strict CSP | **From your own copy**: install from npm, copy the files into the app |
+| A project that already uses a bundler (Vite, webpack, esbuild) | **With `import`**: install from npm and import |
+
+A CDN is the quickest start, but the page then needs the network, and the CDN, every time it
+opens. An app that has to work offline, or that should keep working when a CDN is slow or
+down, should carry its own copy.
+
+**Keeping your own copy.** Install the exact version, then copy the files you load out of
+`node_modules/ricdom/dist/`:
+
+```sh
+npm install --save-dev --save-exact ricdom@2.0.0-alpha.40
+```
+
+| File | What it is |
+|---|---|
+| `ricdom.iife.min.js` | the core (`ricdom.iife.js` while developing) |
+| `ricdom-ui.iife.min.js` and `ricdom-ui.css` | the components (`ricdom-ui.iife.js` while developing) |
+| `ricdom-md-editor.iife.min.js` | the Markdown editor (§10) |
+
+Then point `<script src>` and `<link href>` at your copies.
+
+- **Copy with a script, and keep one test that the copies match** the files in
+  `node_modules/ricdom/dist/` byte for byte. If you raise the version in `package.json` and
+  forget to copy, the app keeps running the old files and nothing tells you. (Where git
+  converts line endings, `core.autocrlf=true`, mark the copied files `-text` in
+  `.gitattributes`; otherwise the comparison fails after a checkout.)
+- **Copy `node_modules/ricdom/LICENSE` too** when you distribute the app. Each `.js` and `.css`
+  file starts with a one-line notice (name, version, license, copyright holder), so a copied
+  file still says what it is; the full license text is in `LICENSE`. `THIRD_PARTY_NOTICES.md`
+  concerns only the bundled icons of `ricdom/icons`.
+- `--save-dev` is enough, because the app does not read `node_modules` at run time. In an
+  Electron app, it also keeps the packager from shipping `node_modules/ricdom` a second time.
+- `--save-exact` writes the version without `^`. Until `2.0.0`, an alpha may rename or remove
+  things, so move to a new version on purpose.
+
+**An Electron app without a bundler** can also skip the copy and point at the package
+directly (`<script src="../node_modules/ricdom/dist/ricdom.iife.min.js">`). In that case put
+ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.40`): packagers such as
+electron-builder leave `devDependencies` out of the app.
 
 ---
 
@@ -155,9 +202,9 @@ warning is for.
 two-way case. Add the UI package:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom-ui.iife.min.js"></script>
 ```
 
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
@@ -720,10 +767,10 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 `ricdom/ui`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-md-editor.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom-md-editor.iife.min.js"></script>
 ```
 
 `ricdomMdEditor.createMdEditor` is then available as its own global — see

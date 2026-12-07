@@ -1,6 +1,7 @@
 # ricdom
 
 [![CI](https://github.com/miyoshi-tec/ricdom/actions/workflows/ci.yml/badge.svg)](https://github.com/miyoshi-tec/ricdom/actions/workflows/ci.yml)
+[![npm (alpha)](https://img.shields.io/npm/v/ricdom/alpha?label=npm)](https://www.npmjs.com/package/ricdom)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **UI をオブジェクトで書く。state に代入する。実 DOM が更新される。**
@@ -22,7 +23,7 @@ English version: [README.md](README.md)
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom.iife.min.js"></script>
 <script>
   ricdom.createApp('#app', { count: 0 }, (s) => ({
     tag: 'div',
@@ -51,12 +52,18 @@ import { createApp } from 'ricdom';
 bundler なしで、ブラウザの ES モジュールとして読み込むこともできます。
 
 ```js
-import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.39';
+import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.40';
 ```
 
 **ricdom は alpha 版です。CDN の URL には、上のように版を全部書いてください。** `ricdom@2` のような
 範囲の指定は alpha 版に一致しません (`2.0.0` を出してから使えるようになります)。npm では、
 alpha 版を `alpha` タグで公開しています (`ricdom@alpha`)。
+
+**どれを選ぶか。** CDN の 1 行は、試すのにいちばん早い方法です。ネットワークなしで動かすアプリや、
+CDN に頼りたくないアプリ (Electron のアプリ、展示用の端末、社内ツール) では、パッケージを
+インストールして、`node_modules/ricdom/dist/` のファイルをアプリの中にコピーして読み込みます。
+選び方は、チュートリアルの [Which way to load ricdom](docs/TUTORIAL.md#which-way-to-load-ricdom) (英語) に
+まとめています。
 
 ### ソースから
 
@@ -128,7 +135,8 @@ API の名前を変えたり削ったりすることがあるので、版を固�
 CI パイプラインで一から作り直したもの。v1 とのソース互換性は無い — 既存 v1 アプリを
 移行する場合の破壊的変更は [CHANGELOG.md](CHANGELOG.md) を参照。
 
-ライセンス: [MIT](LICENSE)。同梱アイコンの一部は Lucide (ISC) 由来 →
+ライセンス: [MIT](LICENSE)。`dist/` の `.js` と `.css` は、どれも 1 行の表記 (名前・版・ライセンス・著作権者) で
+始まります。同梱アイコンの一部は Lucide (ISC) 由来 →
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 作者と連絡先

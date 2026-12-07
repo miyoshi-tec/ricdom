@@ -5,6 +5,45 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.40] — a license line in every distributed file, and which way to load ricdom
+
+Packaging and documentation only. No API was added, renamed or removed, and the code that
+runs is the same as `2.0.0-alpha.39`. Nothing to change in an app; upgrading is optional.
+
+### Changed
+
+- **Every `.js` and `.css` file in `dist/` starts with a one-line license notice**:
+  `/*! ricdom 2.0.0-alpha.40 | MIT License | (c) 2026 Miyoshi Seisakusyo */`. Most apps copy
+  only the `<script>` files into their own folder; until now a copied file did not say what
+  it was or under which license. The `/*!` form is the one bundlers and minifiers keep. The
+  full license text is still `LICENSE`, so copy that too when you distribute an app. The CSS
+  injected at run time (`injectStyles()`) is unchanged.
+- **Text files in the package use LF line endings.** In `2.0.0-alpha.39`, `LICENSE`, the two
+  READMEs and `THIRD_PARTY_NOTICES.md` were published with CRLF (the package was built on
+  Windows); `dist/` was already LF. A `.gitattributes` entry now fixes them, so the package no
+  longer depends on the machine that builds it. If you compare your copy of `LICENSE` with
+  the one in `node_modules`, re-copy it once.
+
+### Added
+
+- **Tutorial §1, "Which way to load ricdom"**: a CDN to try it, your own copy (installed from
+  npm) for an app people rely on — Electron, kiosks, intranet tools, sites with a strict CSP —
+  and `import` where a bundler is already in use; with the practical notes that came out of
+  eight apps moving to npm (copy with a script and test that the copies match, `LICENSE`,
+  `--save-dev`, Electron without a bundler). It replaces the old advice to clone and build
+  for offline use. Both READMEs point to it.
+- An npm version badge in both READMEs.
+- `npm run check:package` also checks the license line in every distributed `.js`/`.css`
+  file (built from `package.json` and `LICENSE`, so a mismatch stops the publish) and that no
+  packaged text file has CRLF line endings.
+- Unit tests: the version on every `npm install` line in the docs matches `package.json`;
+  the new section exists and the READMEs link to it; the old offline advice is gone.
+
+### Sizes
+
+The license line adds about 50 bytes to each bundle. Core IIFE (gzip -9) 4,998 → 5,049 B
+(ceiling 5,200). ui IIFE 28,436 → 28,489 B. md-editor IIFE 4,869 → 4,925 B.
+
 ## [2.0.0-alpha.39] — the first version published to npm
 
 Packaging and documentation only. The library code is the same as `2.0.0-alpha.38`; no API

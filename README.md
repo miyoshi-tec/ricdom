@@ -1,6 +1,7 @@
 # ricdom
 
 [![CI](https://github.com/miyoshi-tec/ricdom/actions/workflows/ci.yml/badge.svg)](https://github.com/miyoshi-tec/ricdom/actions/workflows/ci.yml)
+[![npm (alpha)](https://img.shields.io/npm/v/ricdom/alpha?label=npm)](https://www.npmjs.com/package/ricdom)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Write UI as plain objects. Assign to state. The real DOM updates.**
@@ -21,7 +22,7 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom.iife.min.js"></script>
 <script>
   ricdom.createApp('#app', { count: 0 }, (s) => ({
     tag: 'div',
@@ -50,12 +51,17 @@ import { createApp } from 'ricdom';
 Native ES modules work without a bundler too:
 
 ```js
-import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.39';
+import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.40';
 ```
 
 **ricdom is in alpha, so write the full version** in a CDN URL, as above. A range such as
 `ricdom@2` does not match a pre-release; it starts to work with `2.0.0`. On npm, the alphas
 are published under the `alpha` tag (`ricdom@alpha`).
+
+**Which one to use.** The CDN line is the quickest way to try ricdom. For an app that has to
+work offline, or that should not depend on a CDN (an Electron app, a kiosk, an intranet tool),
+install the package and copy the files from `node_modules/ricdom/dist/` into your app. The
+tutorial's [Which way to load ricdom](docs/TUTORIAL.md#which-way-to-load-ricdom) compares the options.
 
 ### From source
 
@@ -127,7 +133,8 @@ browser-tested CI pipeline. It is not source-compatible with v1 — see
 [CHANGELOG.md](CHANGELOG.md) for the breaking changes if you're migrating an existing v1
 app.
 
-License: [MIT](LICENSE). A few bundled icons derive from Lucide (ISC); see
+License: [MIT](LICENSE). Every `.js` and `.css` file in `dist/` starts with a one-line notice
+(name, version, license, copyright holder). A few bundled icons derive from Lucide (ISC); see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Author and contact
