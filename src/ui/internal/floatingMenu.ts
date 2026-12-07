@@ -139,7 +139,14 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
 
   const exclusiveSelf: Exclusive = { close };
 
+  // 閉じている途中はキーを拾わない (App-B の報告、2026-12-07、設計書 §62)。本体は閉じるアニメーションが
+  // 終わるまで DOM に残り、このリスナーも付いたままになる。外側の pointerdown と scroll は
+  // 閉じている途中を見ていたが、ここだけ見ていなかった。その間に利用者が次の場所 (項目を選んで
+  // 出てきた入力欄など) でキーを押すと、矢印・Home・End は閉じかけの項目へフォーカスを移し
+  // (preventDefault もするので、入力欄のカーソルも動かない)、Escape は「開いた元へフォーカスを
+  // 戻す」だけが走ってフォーカスを奪っていた。
   const handleKeydown = (ev: KeyboardEvent): void => {
+    if (isClosing) return;
     if (ev.key === 'Escape') {
       closeAndRestoreFocus();
       return;
