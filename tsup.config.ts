@@ -9,6 +9,18 @@ import { defineConfig } from 'tsup';
 const pkgVersion = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string }).version;
 const versionDefine = { __RICDOM_VERSION__: JSON.stringify(pkgVersion) };
 
+// 配布する JS の先頭に置く、1 行のライセンス表記 (2.0.0-alpha.40、設計書 §61)。
+//  - なぜ要るか: アプリの多くは、`<script>` 用のファイルだけを自分のフォルダにコピーして配る
+//    (alpha.39 への切り替えの報告 8 件のうち 7 件)。ファイルの中に表記が無いと、LICENSE を
+//    写し忘れたときに、誰の何というライブラリで、どのライセンスかが、配布物から分からなくなる。
+//  - `/*!` で始めるのは、利用側の bundler や圧縮の道具が「消してはいけないコメント」として残すため。
+//  - ライセンスの全文は LICENSE にある。この 1 行は全文の代わりではない (文書は「LICENSE も写す」と案内する)。
+//  - 著作権者の書き方は LICENSE の「Copyright (c) 2026 Miyoshi Seisakusyo」と同じにする。
+//    食い違いは `npm run check:package` が止める (LICENSE と package.json から期待する 1 行を作って比べる)。
+//  - CSS (dist/ricdom-ui.css) には scripts/build-css.mjs が同じ 1 行を付ける (dist の JS から読み取るので、書式はここだけ)。
+//  - コアの gzip は約 80 バイト増える (天井 5,200 バイトの内側、実測は設計書 §61)。
+const licenseBanner = `/*! ricdom ${pkgVersion} | MIT License | (c) 2026 Miyoshi Seisakusyo */`;
+
 // ビルド構成 (Phase 2 で ricdom/ui サブパスを追加、設計書 §4/§6):
 //  - コア: ESM (dist/index.js) + CJS (dist/index.cjs) + 型宣言 (.d.ts / .d.cts)
 //    → package.json の exports 条件分岐に対応 (制作側は TS、利用側はビルド不要)
@@ -46,6 +58,7 @@ export default defineConfig([
     minify: false,
     clean: true,
     target: 'es2020',
+    banner: { js: licenseBanner },
     define: versionDefine,
   },
   {
@@ -69,6 +82,7 @@ export default defineConfig([
     minify: true,
     clean: false,
     target: 'es2020',
+    banner: { js: licenseBanner },
     outExtension: () => ({ js: '.iife.min.js' }),
     define: {
       'process.env.NODE_ENV': JSON.stringify('production'),
@@ -118,6 +132,7 @@ export default defineConfig([
     minify: false,
     clean: false,
     target: 'es2020',
+    banner: { js: licenseBanner },
     outExtension: () => ({ js: '.iife.js' }),
     define: {
       __RICDOM_DEV__: 'true',
@@ -137,6 +152,7 @@ export default defineConfig([
     minify: false,
     clean: false,
     target: 'es2020',
+    banner: { js: licenseBanner },
     define: versionDefine,
   },
   {
@@ -154,6 +170,7 @@ export default defineConfig([
     minify: true,
     clean: false,
     target: 'es2020',
+    banner: { js: licenseBanner },
     outExtension: () => ({ js: '.iife.min.js' }),
     define: {
       'process.env.NODE_ENV': JSON.stringify('production'),
@@ -175,6 +192,7 @@ export default defineConfig([
     minify: false,
     clean: false,
     target: 'es2020',
+    banner: { js: licenseBanner },
     outExtension: () => ({ js: '.iife.js' }),
     define: {
       __RICDOM_DEV__: 'true',
@@ -197,6 +215,7 @@ export default defineConfig([
     minify: false,
     clean: false,
     target: 'es2020',
+    banner: { js: licenseBanner },
     define: versionDefine,
   },
   {
@@ -211,6 +230,7 @@ export default defineConfig([
     minify: true,
     clean: false,
     target: 'es2020',
+    banner: { js: licenseBanner },
     outExtension: () => ({ js: '.iife.min.js' }),
     define: {
       'process.env.NODE_ENV': JSON.stringify('production'),
@@ -233,6 +253,7 @@ export default defineConfig([
     minify: false,
     clean: false,
     target: 'es2020',
+    banner: { js: licenseBanner },
     outExtension: () => ({ js: '.iife.js' }),
     define: {
       __RICDOM_DEV__: 'true',
@@ -253,6 +274,7 @@ export default defineConfig([
     minify: false,
     clean: false,
     target: 'es2020',
+    banner: { js: licenseBanner },
   },
   {
     // ricdom-icon CLI (package.json の `bin`)。Node 向け単体 CJS バイナリとして
@@ -268,6 +290,7 @@ export default defineConfig([
     sourcemap: false,
     minify: false,
     clean: false,
-    banner: { js: '#!/usr/bin/env node' },
+    // 1 行目は shebang のまま、ライセンスの 1 行は 2 行目に置く。
+    banner: { js: `#!/usr/bin/env node\n${licenseBanner}` },
   },
 ]);

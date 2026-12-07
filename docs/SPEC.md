@@ -1344,7 +1344,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 ricdom is in alpha, so the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
@@ -1676,6 +1676,12 @@ completes even without `ricdom-ui.css` present, it just skips the animation.
   is inside the body when `close()` is called (the usual case: a button in the body calls it),
   focus goes back to the element that opened the body, as `Escape` does. If focus is elsewhere,
   `close()` does not move it.
+- **A closing `createPopup` / `createDropdown` does not handle keys.** The body stays in the DOM
+  until its closing animation ends (about 0.2 s). During that time `ArrowUp`/`ArrowDown`/`Home`/
+  `End` and `Escape` are left alone, so they reach whatever has focus now — for example an input
+  that the chosen item has just opened. In `2.0.0-alpha.39` and earlier the closing menu still
+  took them: the arrow keys, `Home` and `End` moved focus into the closing menu (and the caret in
+  the input did not move), and `Escape` pulled focus back to the element that had opened it.
 - **`toast()` need not be called in `render`.** Registering with `app.use(createToast())` is
   enough for `toast.show()`; the call form exists only for symmetry with the other components
   and renders nothing.

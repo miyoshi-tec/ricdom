@@ -29,7 +29,7 @@ One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom.iife.min.js"></script>
 <script>
   ricdom.createApp('#app', { count: 0 }, (s) => ({
     tag: 'div',
@@ -48,7 +48,7 @@ enabled. Ship `.iife.min.js`, which has that code removed. The same pair exists 
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
 (`import { createApp } from 'ricdom'`). Native ES modules work without a bundler too, from
-`https://esm.sh/ricdom@2.0.0-alpha.39`.
+`https://esm.sh/ricdom@2.0.0-alpha.40`.
 
 For an app that has to work offline, or that should not depend on a CDN, keep your own copy
 of the files: see [Which way to load ricdom](#which-way-to-load-ricdom) below.
@@ -76,7 +76,7 @@ down, should carry its own copy.
 `node_modules/ricdom/dist/`:
 
 ```sh
-npm install --save-dev --save-exact ricdom@2.0.0-alpha.39
+npm install --save-dev --save-exact ricdom@2.0.0-alpha.40
 ```
 
 | File | What it is |
@@ -92,9 +92,10 @@ Then point `<script src>` and `<link href>` at your copies.
   forget to copy, the app keeps running the old files and nothing tells you. (Where git
   converts line endings, `core.autocrlf=true`, mark the copied files `-text` in
   `.gitattributes`; otherwise the comparison fails after a checkout.)
-- **Copy `node_modules/ricdom/LICENSE` too** when you distribute the app. The `.js` and `.css`
-  files carry no license notice of their own. `THIRD_PARTY_NOTICES.md` concerns only the
-  bundled icons of `ricdom/icons`.
+- **Copy `node_modules/ricdom/LICENSE` too** when you distribute the app. Each `.js` and `.css`
+  file starts with a one-line notice (name, version, license, copyright holder), so a copied
+  file still says what it is; the full license text is in `LICENSE`. `THIRD_PARTY_NOTICES.md`
+  concerns only the bundled icons of `ricdom/icons`.
 - `--save-dev` is enough, because the app does not read `node_modules` at run time. In an
   Electron app, it also keeps the packager from shipping `node_modules/ricdom` a second time.
 - `--save-exact` writes the version without `^`. Until `2.0.0`, an alpha may rename or remove
@@ -102,7 +103,7 @@ Then point `<script src>` and `<link href>` at your copies.
 
 **An Electron app without a bundler** can also skip the copy and point at the package
 directly (`<script src="../node_modules/ricdom/dist/ricdom.iife.min.js">`). In that case put
-ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.39`): packagers such as
+ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.40`): packagers such as
 electron-builder leave `devDependencies` out of the app.
 
 To run the sample pages in `examples/`, get the source and build it once: see the
@@ -208,9 +209,9 @@ warning is for.
 two-way case. Add the UI package:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom-ui.iife.min.js"></script>
 ```
 
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
@@ -777,10 +778,10 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 `ricdom/ui`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-ui.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom-md-editor.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom-md-editor.iife.min.js"></script>
 ```
 
 `ricdomMdEditor.createMdEditor` is then available as its own global — see

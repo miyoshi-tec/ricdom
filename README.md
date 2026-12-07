@@ -1,6 +1,7 @@
 # ricdom
 
 [![CI](https://github.com/miyoshi-tec/ricdom/actions/workflows/ci.yml/badge.svg)](https://github.com/miyoshi-tec/ricdom/actions/workflows/ci.yml)
+[![npm (alpha)](https://img.shields.io/npm/v/ricdom/alpha?label=npm)](https://www.npmjs.com/package/ricdom)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Write UI as plain objects. Assign to state. The real DOM updates.**
@@ -21,7 +22,7 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.39/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom.iife.min.js"></script>
 <script>
   ricdom.createApp('#app', { count: 0 }, (s) => ({
     tag: 'div',
@@ -50,7 +51,7 @@ import { createApp } from 'ricdom';
 Native ES modules work without a bundler too:
 
 ```js
-import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.39';
+import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.40';
 ```
 
 **ricdom is in alpha, so write the full version** in a CDN URL, as above. A range such as
@@ -121,7 +122,7 @@ is published under the `alpha` tag — see [Quick start](#quick-start).)
 
 ## Status
 
-`2.0.0-alpha` — API-complete and under active testing. From `2.0.0-alpha.39`, each alpha is
+`2.0.0-alpha` — API-complete and under active testing. From `2.0.0-alpha.40`, each alpha is
 published to npm under the `alpha` tag and is also an annotated git tag (`v2.0.0-alpha.N`).
 Until `2.0.0`, an alpha may still rename or remove an API, so pin an exact version;
 [CHANGELOG.md](CHANGELOG.md) lists what changed.
@@ -132,7 +133,8 @@ browser-tested CI pipeline. It is not source-compatible with v1 — see
 [CHANGELOG.md](CHANGELOG.md) for the breaking changes if you're migrating an existing v1
 app.
 
-License: [MIT](LICENSE). A few bundled icons derive from Lucide (ISC); see
+License: [MIT](LICENSE). Every `.js` and `.css` file in `dist/` starts with a one-line notice
+(name, version, license, copyright holder). A few bundled icons derive from Lucide (ISC); see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Author and contact

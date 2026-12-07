@@ -7,14 +7,21 @@
 //
 // `npm run build` = `tsup && node scripts/build-css.mjs` (package.json)。
 // tsup が先に dist/ui.js (ricdom/ui サブパスの ESM ビルド) を生成している前提。
+//
+// ファイルの先頭には、JS と同じ 1 行のライセンス表記を置く (2.0.0-alpha.40、設計書 §61)。
+// 書式は tsup.config.ts の licenseBanner だけに書き、ここではビルド済みの dist/ui.js の 1 行目から読み取る
+// (2 か所に書くと、片方だけ直して食い違う)。実行時に注入する CSS (injectStyles) には付けない:
+// 表記は「配るファイル」に付けるもので、<style> の中身は buildStylesheet() のままにする。
 
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const distUiUrl = new URL('../dist/ui.js', import.meta.url);
 const outUrl = new URL('../dist/ricdom-ui.css', import.meta.url);
 
 const { buildStylesheet } = await import(distUiUrl.href);
-await writeFile(fileURLToPath(outUrl), buildStylesheet(), 'utf8');
+const banner = (await readFile(fileURLToPath(distUiUrl), 'utf8')).split('\n')[0];
+if (!banner.startsWith('/*! ricdom ')) throw new Error(`[build-css] dist/ui.js がライセンスの 1 行で始まっていない: ${banner.slice(0, 60)}`);
+await writeFile(fileURLToPath(outUrl), `${banner}\n${buildStylesheet()}`, 'utf8');
 
 console.log(`[build-css] wrote ${fileURLToPath(outUrl)}`);

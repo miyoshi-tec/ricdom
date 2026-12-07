@@ -5,10 +5,100 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.40] — a license line in every distributed file, no development comments in them, and one fix
+
+Mostly packaging and documentation. No API was added, renamed or removed. One line of code
+that runs changed (the fix below). Nothing to change in an app; upgrading is optional.
+
+### Fixed
+
+- **A closing `createPopup` / `createDropdown` no longer handles keys** (reported by App-B).
+  The body stays in the DOM until its closing animation ends (about 0.2 s), and its `keydown`
+  listener stayed active for that time. If the chosen item opened an input and the user
+  pressed `End`, `Home` or an arrow key right away, focus moved into the closing menu and the
+  caret in the input did not move; `Escape` pulled focus back to the element that had opened
+  the menu. The outside-click and scroll handlers already ignored a closing menu; the key
+  handler now does too. Nothing changes while the menu is open.
+
+### Changed
+
+- **The distributed files no longer contain development comments.** Until now:
+  - 12 CSS comments written inside the CSS templates went into `ricdom-ui.css` and into every
+    file that carries the CSS, minified or not (minifying does not touch text inside a
+    string). They were notes for maintainers.
+  - The files that are not minified (ESM, CJS and the `.iife.js` development builds) kept
+    more than 100 source comments, the ones the bundler happens to preserve.
+
+  Now a build step removes them and `npm run check:package` verifies it for every file. What
+  stays: the license line, `/* @__PURE__ */` marks (bundlers need them to drop unused code)
+  and the `// src/…` lines that show which source file a part came from. Comments in the type
+  definitions (`.d.ts`) stay as well: those are the descriptions your editor shows. The CSS
+  rules are identical to `2.0.0-alpha.39` (compared mechanically, ignoring comments and
+  whitespace), and the build compares each file before and after, minified, to prove that only
+  comments were removed.
+- The marker comment `/*! ricdom-ui */` at the top of the stylesheet is gone. It was never
+  used for detection (that looks for the rules themselves). The license line marks
+  `ricdom-ui.css`, and the injected `<style>` has `data-ricdom-role="styles"`.
+
+- **Every `.js` and `.css` file in `dist/` starts with a one-line license notice**:
+  `/*! ricdom 2.0.0-alpha.40 | MIT License | (c) 2026 Miyoshi Seisakusyo */`. Most apps copy
+  only the `<script>` files into their own folder; until now a copied file did not say what
+  it was or under which license. The `/*!` form is the one bundlers and minifiers keep. The
+  full license text is still `LICENSE`, so copy that too when you distribute an app. The CSS
+  injected at run time (`injectStyles()`) does not get the line.
+- **Text files in the package use LF line endings.** In `2.0.0-alpha.39`, `LICENSE`, the two
+  READMEs and `THIRD_PARTY_NOTICES.md` were published with CRLF (the package was built on
+  Windows); `dist/` was already LF. A `.gitattributes` entry now fixes them, so the package no
+  longer depends on the machine that builds it. If you compare your copy of `LICENSE` with
+  the one in `node_modules`, re-copy it once.
+
+### Repository
+
+- **The git history of this repository was rewritten on `2026-12-07`.** The names of the
+  applications that sent reports were replaced by placeholders (`App-A`, `App-B`, …) in
+  comments, documents, commit messages and tag messages, and all commits now carry one author
+  address. Every commit id and every `v2.0.0-alpha.N` tag object changed. Dates, the order of
+  commits and the file names did not, and no line without such a name changed. For this
+  version, the package built before and after the rewrite differs only in this file. Packages
+  on npm are not affected. If you have a clone, run `git fetch --tags --force` and reset your
+  branches, or clone again; a pin to an old commit id no longer resolves.
+
+### Added
+
+- **Tutorial §1, "Which way to load ricdom"**: a CDN to try it, your own copy (installed from
+  npm) for an app people rely on — Electron, kiosks, intranet tools, sites with a strict CSP —
+  and `import` where a bundler is already in use; with the practical notes that came out of
+  eight apps moving to npm (copy with a script and test that the copies match, `LICENSE`,
+  `--save-dev`, Electron without a bundler). It replaces the old advice to clone and build
+  for offline use. Both READMEs point to it.
+- **`CHANGELOG.md` is in the npm package** (`node_modules/ricdom/CHANGELOG.md`), so an app
+  moving up from an older version can read what changed where it installed the package,
+  without going to GitHub. The package grows from 278 kB to about 346 kB packed.
+- An npm version badge in both READMEs.
+- `npm run check:package` also checks the license line in every distributed `.js`/`.css`
+  file (built from `package.json` and `LICENSE`, so a mismatch stops the publish), every file
+  that `npm pack` would include (only expected locations and names, LF line endings, the same
+  number of `dist/` files as the build produced), that the first heading of
+  `CHANGELOG.md` is the version being published, and that no distributed `.js`/`.css` file
+  contains a development comment.
+- Unit tests: the version on every `npm install` line in the docs matches `package.json`;
+  the new section exists and the READMEs link to it; the old offline advice is gone.
+
+### Sizes
+
+The license line adds about 50 bytes to each bundle; removing the CSS comments takes about
+2,000 bytes off the ui bundle and the stylesheet. gzip -9, `2.0.0-alpha.39` → this version:
+core IIFE 4,998 → 5,049 B (ceiling 5,200), ui IIFE 28,436 → 26,434 B, md-editor IIFE
+4,869 → 4,925 B, `ricdom-ui.css` 7,700 → 5,630 B. Unminified `ui.js` 171 → 151 kB.
+
 ## [2.0.0-alpha.39] — the first version published to npm
 
 Packaging and documentation only. The library code is the same as `2.0.0-alpha.38`; no API
 was added, renamed or removed. (Versions up to `2.0.0-alpha.38` exist as git tags only.)
+
+This version was withdrawn from npm on `2026-12-07`, after `2.0.0-alpha.40` was published:
+its distributed files contained development comments that should not have been published.
+Install `2.0.0-alpha.40` or later; the git tag remains.
 
 ### Changed
 

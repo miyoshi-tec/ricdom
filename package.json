@@ -1,6 +1,6 @@
 {
   "name": "ricdom",
-  "version": "2.0.0-alpha.39",
+  "version": "2.0.0-alpha.40",
   "description": "Write UI as plain objects. Assign to state. The real DOM updates. No build step, typed, accessible.",
   "type": "module",
   "license": "MIT",
@@ -86,13 +86,14 @@
   },
   "files": [
     "dist",
-    "THIRD_PARTY_NOTICES.md"
+    "THIRD_PARTY_NOTICES.md",
+    "CHANGELOG.md"
   ],
   "publishConfig": {
     "tag": "alpha"
   },
   "scripts": {
-    "build": "tsup && node scripts/build-css.mjs",
+    "build": "tsup && node scripts/strip-dist-comments.mjs && node scripts/build-css.mjs",
     "test": "vitest run --project unit",
     "pretest:browser": "npm run build",
     "test:browser": "vitest run --project browser",
