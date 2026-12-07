@@ -54,6 +54,9 @@
     'Build ricdom once, then open any sample.': 'ricdom を 1 回ビルドすれば、どのサンプルも開けます。',
     'The pages load ../dist/, which exists after you run npm ci and npm run build in the cloned folder. After that, every sample opens straight from disk with no further build.':
       'サンプルは ../dist/ を読み込みます。取得したフォルダで npm ci と npm run build を実行すると作られます。その後は、どのサンプルも追加のビルドなしで、そのまま開けます。',
+    'To use ricdom in your own page, you do not build anything: load it from a CDN to try it, or install it from npm and copy the files into your app.':
+      '自分のページで ricdom を使うときは、ビルドは要りません。試すなら CDN から読み込み、アプリで使うなら npm からインストールして、ファイルをアプリの中にコピーします。',
+    'Which way to load ricdom (guide)': 'どの読み込み方を選ぶか (ガイド、英語)',
   });
 
   const app = ricdom.createApp('#app', {}, () => {
@@ -70,6 +73,14 @@
             { tag: 'strong', children: [t('Build ricdom once, then open any sample.')] },
             ' ',
             t('The pages load ../dist/, which exists after you run npm ci and npm run build in the cloned folder. After that, every sample opens straight from disk with no further build.'),
+          ],
+        },
+        {
+          tag: 'p',
+          children: [
+            t('To use ricdom in your own page, you do not build anything: load it from a CDN to try it, or install it from npm and copy the files into your app.'),
+            ' ',
+            { tag: 'a', href: '../guide.html#which-way-to-load-ricdom', children: [t('Which way to load ricdom (guide)')] },
           ],
         },
         {

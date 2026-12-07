@@ -57,6 +57,11 @@ import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.39';
 `ricdom@2` does not match a pre-release; it starts to work with `2.0.0`. On npm, the alphas
 are published under the `alpha` tag (`ricdom@alpha`).
 
+**Which one to use.** The CDN line is the quickest way to try ricdom. For an app that has to
+work offline, or that should not depend on a CDN (an Electron app, a kiosk, an intranet tool),
+install the package and copy the files from `node_modules/ricdom/dist/` into your app. The
+guide's [Which way to load ricdom](docs/GUIDE.md#which-way-to-load-ricdom) compares the options.
+
 ### From source
 
 To run the sample pages in [examples/](examples/), or to work on ricdom itself, get the source

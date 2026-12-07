@@ -138,8 +138,10 @@ First, load ricdom. It takes one `<script>` tag. Your page needs no build.
 
 (This loads the file from jsDelivr, a CDN that serves the files of the npm package. There is
 nothing to install. The version is written out in full on purpose: ricdom is in alpha, and a range
-such as `ricdom@2` does not match a pre-release. To work without a network connection, download
-that file and point `src` at your copy.)
+such as `ricdom@2` does not match a pre-release. This is the quickest way to try ricdom. For an app
+that has to work without a network connection, install the package from npm, copy the file from
+`node_modules/ricdom/dist/` into your app, and point `src` at your copy:
+see [Which way to load ricdom](GUIDE.md#which-way-to-load-ricdom) in the guide.)
 
 ### (2) Where to display
 

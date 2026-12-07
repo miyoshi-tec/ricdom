@@ -58,6 +58,12 @@ import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.39';
 範囲の指定は alpha 版に一致しません (`2.0.0` を出してから使えるようになります)。npm では、
 alpha 版を `alpha` タグで公開しています (`ricdom@alpha`)。
 
+**どれを選ぶか。** CDN の 1 行は、試すのにいちばん早い方法です。ネットワークなしで動かすアプリや、
+CDN に頼りたくないアプリ (Electron のアプリ、展示用の端末、社内ツール) では、パッケージを
+インストールして、`node_modules/ricdom/dist/` のファイルをアプリの中にコピーして読み込みます。
+選び方は、ガイドの [Which way to load ricdom](docs/GUIDE.md#which-way-to-load-ricdom) (英語) に
+まとめています。
+
 ### ソースから
 
 [examples/](examples/) のデモを動かすとき、または ricdom 自体を開発するときは、ソースを取得して

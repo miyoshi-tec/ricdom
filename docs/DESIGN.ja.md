@@ -202,6 +202,14 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
   - **公開直後の数分は、確認を走らせない。** レジストリは仮の状態 (`dist-tags: {"latest": "0.0.0-stage"}`、版の一覧に新しい版が無い) を返し、jsDelivr も 404 を返した。その間に esm.sh を見に行ったため、esm.sh が「見つからない」を覚えて (`Cache-Control: max-age=600`)、ほかが直ったあとも 10 分以上 404 のままだった。**次回は公開から 5 分ほど待ってから 1 回だけ走らせる**
   - **確認のスクリプトは、公開した版と同じ文書を読む。** 作業ツリーが develop (README が公開前の形) のまま走らせて、「README の例が動かない」という偽の失敗を出した。`git show main:README.md` から読むように直した
   - **develop 側の文書も公開後の形にした** (main を取り込み): README (英・日)・新チュートリアル (英・日)・GUIDE・サンプル一覧。版をそろえるテスト (`docsCdnVersion`) の対象に、新チュートリアル (日) と GUIDE を足した
+- **切り替えの報告 8 件から分かったこと (2026-12-05〜07)**: App-G v3・App-H・App-K・App-L・App-J v8・App-C・App-D・App-F。どれも問題なく切り替わった。7 件が「npm から入れて、`<script>` 用のファイルをアプリの中にコピーする」形、1 件 (App-C、bundler のない Electron) が `node_modules/ricdom/dist/` を直接指す形。CDN を選んだアプリは無い。alpha.37 (md-editor の警告) と alpha.38 (並べ替えでフォーカスが外れない) は、App-C と App-D が実アプリで確認した (App-D は alpha.36 と比べて: 上の順位へ移る 4 通りで body に落ちていたのが、6 通りとも残る)
+  - **「どの読み込み方を選ぶか」を文書に書いた (2026-12-07、オーナーの指摘「どう使うのがよいのかを書いておくべきではないか」)**: 公開後の文書は読み込み方を並べるだけで、選び方が無かった。GUIDE には「ネットワークなしで使うなら、ソースを取得してビルドする」が残っていた (アプリに「やめてください」と頼んだ手順そのもの)。GUIDE §1 に節「Which way to load ricdom」を足した: 試す・人に見せる = CDN / 人が頼るアプリ (Electron・展示用の端末・社内ツール・厳しい CSP のサイト) = npm から入れてコピー / bundler のある所 = `import`。README (英・日)・チュートリアル (英・日)・サンプル一覧から、その節を指す
+  - **コピーする形の注意は、報告で出たものをそのまま書いた**: スクリプトで写し、npm の物と byte で同じことを確かめるテストを持つ (版だけ上げてコピーを忘れても、アプリは古いファイルで動き続けて気づけない) / `core.autocrlf=true` の PC では、写したファイルを `.gitattributes` で `-text` にする / `LICENSE` も写す (**配布ファイルの `.js` と `.css` には、ライセンスの表記が入っていない**) / `--save-dev` でよい (Electron の梱包で `node_modules/ricdom` が二重に入らない) / 直接指す形は `dependencies`
+  - **`THIRD_PARTY_NOTICES.md` が要るのは `ricdom/icons` を使うアプリだけ** (npm の実物で確認: 他者由来のアイコン `contrast` の図形のデータは `dist/icons.js` と `dist/icons.cjs` にだけあり、ui の IIFE 2 本と `ui.js` には無い)
+  - **確認した範囲**: `import` と bundler の形は、オーナーのアプリに 1 つも無いので報告は来ない。統括が npm の実物を esbuild で 1 本にまとめて (`ricdom`・`ricdom/ui`・`ricdom/icons`・`ricdom/ui.css`)、実ブラウザで動かした (警告 0 件)。**Vite・webpack と、Electron の梱包の道具で作った配布物は、まだ確かめていない**
+  - **テスト (`docsCdnVersion`)**: 選び方の節があること、README とチュートリアルがそこを指すこと、古い案内が戻ってこないこと、`npm install` の行の版も `package.json` と同じこと
+  - **見送り: CHANGELOG を npm のパッケージに入れる (App-L の担当の指摘、オーナー確認待ち)**: 188 kB (圧縮して 68 kB) で、パッケージが 2 割ほど大きくなる。全部のアプリの `node_modules` に入る物なので入れない。**再検討の条件**: ネットワークの無い場所で版を上げる必要があり、変更点を読めずに困った、という報告
+  - **次の alpha の候補 (オーナー判断待ち)**: ①配布ファイルの先頭に 1 行のライセンス表記を入れる (コピーする形の 7 件すべてで「`LICENSE` も写す」対応が要った。コアが 90 B ほど増える見込み、いま 4,998 B、天井 5,200 B) ②パッケージの `LICENSE`・`README`・`THIRD_PARTY_NOTICES.md` の改行が CRLF (Windows の作業ツリーから作ったため。`dist/` と `package.json` は LF、リポジトリの中は LF。App-D の指摘) → LF に固定し、`check:package` で確かめる
 
 ## 59. 初めての人が Quick start で止まる: npm 公開前なのに CDN を案内していた (2026-12-04、外部レビューの指摘、main `6f1cc15`)
 
