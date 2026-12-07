@@ -52,7 +52,11 @@
     'Source code and issues': 'ソースコードと issue',
     'Changelog': '変更履歴',
     'What changed in every release': '各リリースの変更点',
+    'npm': 'npm',
+    'The published package: install it, or load its files from a CDN': '公開しているパッケージ。インストールするか、CDN からファイルを読み込みます',
     'MIT licensed. Core is about 5 KB gzipped.': 'MIT ライセンス。コアは gzip で約 5 KB。',
+    'Developed and maintained by Miyoshi Seisakusyo.': '開発と保守: 三好製作所 (Miyoshi Seisakusyo)。',
+    'Contact:': '連絡先:',
   });
 
   const link = (href, label, sub) => ({
@@ -115,10 +119,23 @@
           link('spec.html', 'Spec', 'Every rule and FACT, in English'),
           link('icons.html', 'Icons', 'Icon playground and copy-ready snippets'),
           link('https://github.com/miyoshi-tec/ricdom', 'GitHub', 'Source code and issues'),
+          link('https://www.npmjs.com/package/ricdom', 'npm', 'The published package: install it, or load its files from a CDN'),
           link('https://github.com/miyoshi-tec/ricdom/blob/main/CHANGELOG.md', 'Changelog', 'What changed in every release'),
         ],
       },
-      { tag: 'p', class: 'site-footer', children: [t('MIT licensed. Core is about 5 KB gzipped.')] },
+      {
+        tag: 'p',
+        class: 'site-footer',
+        children: [
+          t('MIT licensed. Core is about 5 KB gzipped.'),
+          ' ',
+          t('Developed and maintained by Miyoshi Seisakusyo.'),
+          ' ',
+          t('Contact:'),
+          ' ',
+          { tag: 'a', href: 'mailto:support@miyoshi-seisakusyo.jp', children: ['support@miyoshi-seisakusyo.jp'] },
+        ],
+      },
     ],
   }));
 
