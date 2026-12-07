@@ -118,6 +118,15 @@ const CONTROL_BASE_CSS = `
   letter-spacing: inherit;
 }`;
 
+// 下のテンプレートの「.ric-button--link」についてのメモ (配布する CSS に入れないよう、外に置く):
+//   v1 ric_ui/control/ui_button.js の 'link' variant を復活 (App-B からの報告、
+//   2.0.0-alpha.8、設計書 §20「v1 で正式 prop だったものは復活が原則」)。背景・枠・
+//   高さ制限を全部外したテキスト風ボタン (breadcrumb / inline link 用途)。size (sm/md/lg)
+//   の高さ指定より後ろに置かず、hover/active で height:auto を再上書きされないよう
+//   sm/md/lg より先に定義する (CSS 内の記述順は詳細度が同じ場合の後勝ちに影響するため、
+//   v1 (css_templates.js) と同じ並び順を踏襲)。
+// 下のテンプレートの「translate: 0」についてのメモ (配布する CSS に入れないよう、外に置く):
+//   link variant: テキスト風なので press-jump (translate/filter) はさせない
 const BUTTON_CSS = `
 .ric-button {
   display: inline-flex;
@@ -172,12 +181,6 @@ const BUTTON_CSS = `
   border-color: ${fm};
   background: ${bd};
 }
-/* v1 ric_ui/control/ui_button.js の 'link' variant を復活 (App-B からの報告、
-   2.0.0-alpha.8、設計書 §20「v1 で正式 prop だったものは復活が原則」)。背景・枠・
-   高さ制限を全部外したテキスト風ボタン (breadcrumb / inline link 用途)。size (sm/md/lg)
-   の高さ指定より後ろに置かず、hover/active で height:auto を再上書きされないよう
-   sm/md/lg より先に定義する (CSS 内の記述順は詳細度が同じ場合の後勝ちに影響するため、
-   v1 (css_templates.js) と同じ並び順を踏襲)。 */
 .ric-button--link {
   border-color: transparent;
   background: transparent;
@@ -193,7 +196,6 @@ const BUTTON_CSS = `
   border-color: transparent;
 }
 .ric-button--link:active:not(:disabled) {
-  /* link variant: テキスト風なので press-jump (translate/filter) はさせない */
   translate: 0;
   filter: none;
   background: color-mix(in srgb, ${fg} 14%, transparent);
@@ -307,17 +309,18 @@ const DIALOG_CSS = `
 // 前面になる」という v1 のコメントをそのまま踏襲)。dropdown 本体 (.ric-dropdown__body、
 // DROPDOWN_CSS 側) も createPopup/createDropdown が同じ overlay クラスを共有するため、
 // そちらも 401 に揃える。
+// 下のテンプレートの「.ric-popup__overlay { position: fixed; inset: 0; z-index: 401; pointer-events: none; }」についてのメモ (配布する CSS に入れないよう、外に置く):
+//   light dismiss (#A、2.0.0-alpha.12、パイロット第 10 号・App-F からの報告): alpha.11 以前は
+//   pointer-events:auto (既定値) + onclick で閉じており、viewport 全面を覆うこの要素が
+//   外側クリックを吸ってしまっていた (「1 回目のクリックは閉じるだけ」)。HTML の
+//   popover="auto" と同じ「外側の pointerdown で閉じつつ、そのクリックは下の要素に
+//   届く」挙動にするため pointer-events:none にする — role (popup-overlay) と見た目用の
+//   要素として残すのみで、閉じる判定は popup.ts/dropdown.ts 側の document pointerdown
+//   監視 (handleOutsidePointerDown) が担う。
 const POPUP_CSS = `
 @keyframes ric-popup-in  { from { opacity:0; transform:scaleY(0.6); } to { opacity:1; transform:scaleY(1); } }
 @keyframes ric-popup-out { from { opacity:1; transform:scaleY(1); }   to { opacity:0; transform:scaleY(0.6); } }
 
-/* light dismiss (#A、2.0.0-alpha.12、パイロット第 10 号・App-F からの報告): alpha.11 以前は
-   pointer-events:auto (既定値) + onclick で閉じており、viewport 全面を覆うこの要素が
-   外側クリックを吸ってしまっていた (「1 回目のクリックは閉じるだけ」)。HTML の
-   popover="auto" と同じ「外側の pointerdown で閉じつつ、そのクリックは下の要素に
-   届く」挙動にするため pointer-events:none にする — role (popup-overlay) と見た目用の
-   要素として残すのみで、閉じる判定は popup.ts/dropdown.ts 側の document pointerdown
-   監視 (handleOutsidePointerDown) が担う。 */
 .ric-popup__overlay { position: fixed; inset: 0; z-index: 401; pointer-events: none; }
 
 .ric-popup__body {
@@ -1187,6 +1190,9 @@ const COLLAPSE_BOX_CSS = `
   display: block;
 }`;
 
+// 下のテンプレートの「.ric-splitter--horizontal > .ric-splitter__divider { cursor: col-resize; }」についてのメモ (配布する CSS に入れないよう、外に置く):
+//   variant クラスは直接の divider にのみ効かせる (子孫セレクタだと、外側 vertical
+//   splitter の中の内側 horizontal splitter の divider にも漏れるため > で 1 階層に限定)
 const SPLITTER_CSS = `
 .ric-splitter { overflow: hidden; }
 .ric-splitter__side {
@@ -1204,8 +1210,6 @@ const SPLITTER_CSS = `
   z-index: 1;
 }
 .ric-splitter__divider:focus-visible { outline: 2px solid ${ac}; outline-offset: -2px; }
-/* variant クラスは直接の divider にのみ効かせる (子孫セレクタだと、外側 vertical
-   splitter の中の内側 horizontal splitter の divider にも漏れるため > で 1 階層に限定) */
 .ric-splitter--horizontal > .ric-splitter__divider { cursor: col-resize; }
 .ric-splitter--vertical   > .ric-splitter__divider { cursor: row-resize; }
 .ric-splitter--collapsed  > .ric-splitter__divider { cursor: pointer; }
@@ -1241,6 +1245,9 @@ const SPLITTER_CSS = `
   border-color: ${af};
 }`;
 
+// 下のテンプレートの「.ric-accordion__body」についてのメモ (配布する CSS に入れないよう、外に置く):
+//   grid-template-rows のトリックで auto 高さに対してアニメーションする。
+//   閉じ: 0fr → 開き: 1fr (子要素は min-height:0 + overflow:hidden が必須)
 const ACCORDION_CSS = `
 .ric-accordion {
   display: flex; flex-direction: column;
@@ -1264,8 +1271,6 @@ const ACCORDION_CSS = `
 .ric-accordion__title { flex: 1; text-align: left; }
 .ric-accordion__arrow { color: ${fm}; margin-left: ${g}; transition: transform ${da}; }
 .ric-accordion__header--open .ric-accordion__arrow { transform: rotate(180deg); }
-/* grid-template-rows のトリックで auto 高さに対してアニメーションする。
-   閉じ: 0fr → 開き: 1fr (子要素は min-height:0 + overflow:hidden が必須) */
 .ric-accordion__body {
   display: grid;
   grid-template-rows: 0fr;
@@ -1342,6 +1347,14 @@ const TABS_CSS = `
 // 本体の開閉アニメ (@keyframes ric-popup-in/out) とオーバーレイ (.ric-popup__overlay) は
 // POPUP_CSS で既に定義済みのものをそのまま再利用する (buildStylesheet が両方を結合する
 // ため、同じスタイルシート内で参照できる。重複定義しない)。
+// 下のテンプレートの「box-sizing: border-box」についてのメモ (配布する CSS に入れないよう、外に置く):
+//   createDropdown 新設時 (Phase 3b) からの欠落。.ric-popup__body は position:fixed を
+//   持つが、こちらは持たないまま inline の top/left/bottom (dropdown.ts の computePos)
+//   を当てていたため static のまま無視され、本体が portal 内の通常フローに並んでいた —
+//   target が display:flex; flex-direction:column だとページ本体がその分押し込まれる
+//   実機バグ (#9)。alpha.3 で .ric-popup__body と揃えて修正。
+// 下のテンプレートの「z-index: 401」についてのメモ (配布する CSS に入れないよう、外に置く):
+//   App-E #1、2.0.0-alpha.9: .ric-popup__body/overlay と同じ序列に揃える
 const DROPDOWN_CSS = `
 .ric-dropdown__trigger {
   padding: 0;
@@ -1368,14 +1381,9 @@ const DROPDOWN_CSS = `
 .ric-dropdown__chevron { transition: transform 0.2s ${eas}; opacity: 0.7; }
 .ric-dropdown__chevron--open { transform: rotate(180deg); }
 .ric-dropdown__body {
-  /* createDropdown 新設時 (Phase 3b) からの欠落。.ric-popup__body は position:fixed を
-     持つが、こちらは持たないまま inline の top/left/bottom (dropdown.ts の computePos)
-     を当てていたため static のまま無視され、本体が portal 内の通常フローに並んでいた —
-     target が display:flex; flex-direction:column だとページ本体がその分押し込まれる
-     実機バグ (#9)。alpha.3 で .ric-popup__body と揃えて修正。 */
   box-sizing: border-box;
   position: fixed;
-  z-index: 401; /* App-E #1、2.0.0-alpha.9: .ric-popup__body/overlay と同じ序列に揃える */
+  z-index: 401;
   min-width: 160px;
   background: ${ct};
   border: ${b1};
@@ -1397,6 +1405,18 @@ const DROPDOWN_CSS = `
 // (2.0.0-alpha.20、PANEL_CSS 直前のコメント参照。専用トークンを新設せず既存の
 // --ric-panel-bg を再利用する — tweak は見た目・役割とも panel と同種の「囲われた
 // コンテンツ面」であり、別トークンにする理由が無い)。
+// 下のテンプレートの「.ric-tweak-row--checkbox .ric-checkbox」についてのメモ (配布する CSS に入れないよう、外に置く):
+//   checkbox 行は ui_checkbox 内蔵ラベルを使うため __label を持たない。
+//   通常行とトーンを揃えるため、内部の .ric-checkbox にも同じ色・サイズを適用する。
+// 下のテンプレートの「.ric-tweak-row--radiobutton」についてのメモ (配布する CSS に入れないよう、外に置く):
+//   radiobutton 行は <fieldset> (a11y 上、複数選択肢のグループ化は <label> ではなく
+//   fieldset/legend が正しい、tweakPanel.ts 参照)
+// 下のテンプレートの「.ric-tweak-folder__label { flex: 0 1 auto; text-align: left; }」についてのメモ (配布する CSS に入れないよう、外に置く):
+//   ラベルは自然幅 (収まらなければ従来どおり折り返しで縮む)、要約は flex-basis 0 で残り幅を
+//   すべて引き受けて省略記号で切れる — 長い要約でもラベルと矢印は欠けない。要約が無いときは
+//   header の space-between が矢印を右端に置く (ラベルの flex:1 を外した分の補い)。
+// 下のテンプレートの「.ric-tweak-folder__body」についてのメモ (配布する CSS に入れないよう、外に置く):
+//   grid-template-rows のトリックで auto 高さに対してアニメーションする (createAccordion と同じ)
 const TWEAK_CSS = `
 .ric-tweak {
   display: flex;
@@ -1442,14 +1462,10 @@ const TWEAK_CSS = `
   white-space: nowrap;
   padding: 0;
 }
-/* checkbox 行は ui_checkbox 内蔵ラベルを使うため __label を持たない。
-   通常行とトーンを揃えるため、内部の .ric-checkbox にも同じ色・サイズを適用する。 */
 .ric-tweak-row--checkbox .ric-checkbox {
   font-size: 0.85em;
   color: ${fm};
 }
-/* radiobutton 行は <fieldset> (a11y 上、複数選択肢のグループ化は <label> ではなく
-   fieldset/legend が正しい、tweakPanel.ts 参照) */
 .ric-tweak-row--radiobutton {
   align-items: flex-start;
 }
@@ -1489,9 +1505,6 @@ const TWEAK_CSS = `
   transition: background ${da};
 }
 .ric-tweak-folder__header:hover, .ric-tweak-folder__header--open { background: color-mix(in srgb, ${fg} 6%, transparent); }
-/* ラベルは自然幅 (収まらなければ従来どおり折り返しで縮む)、要約は flex-basis 0 で残り幅を
-   すべて引き受けて省略記号で切れる — 長い要約でもラベルと矢印は欠けない。要約が無いときは
-   header の space-between が矢印を右端に置く (ラベルの flex:1 を外した分の補い)。 */
 .ric-tweak-folder__label { flex: 0 1 auto; text-align: left; }
 .ric-tweak-folder__summary {
   flex: 1 1 0; min-width: 0; margin-left: ${g};
@@ -1500,7 +1513,6 @@ const TWEAK_CSS = `
 }
 .ric-tweak-folder__arrow { color: ${fm}; margin-left: ${g}; transition: transform ${da}; }
 .ric-tweak-folder__header--open .ric-tweak-folder__arrow { transform: rotate(180deg); }
-/* grid-template-rows のトリックで auto 高さに対してアニメーションする (createAccordion と同じ) */
 .ric-tweak-folder__body {
   display: grid;
   grid-template-rows: 0fr;
@@ -1598,14 +1610,13 @@ const MD_EDITOR_CSS = `
 .ric-md-hr { color: ${mdm}; }
 .ric-md-meta { color: ${mdmeta}; }`;
 
-// CSS 読込検知 (`warnIfStylesMissing`、パイロット第 9 号 = App-A からの報告、
-// 2.0.0-alpha.10) 用の識別コメント。`buildStylesheet()` の出力先頭に固定で入る。
-// 検知の本体は `document.styleSheets` を走査して `.ric-button` 規則の実在を見る方式
-// (injectStyles.ts 参照) — こちらはあくまで人間が生 CSS を眺めたときの目印。
-// minify で消えないよう `/*! ... */` 形式にする (多くの minifier は `!` 付きコメントを
-// 保持する規約に従う。buildStylesheet の出力自体は本プロジェクトでは minify しないが、
-// consumer 側が自前で CSS を minify して単一ファイルに埋め込むケースを想定した保険)。
-const STYLESHEET_MARKER_COMMENT = '/*! ricdom-ui */';
+// 配布する CSS にはコメントを入れない (2.0.0-alpha.40、設計書 §62)。このファイルのテンプレートの中に
+// CSS コメントを書くと、`ricdom-ui.css` と、CSS を含む配布用の .js のすべてに入る (minify しても
+// 文字列の中身は消えない)。メモは、テンプレートの外に TypeScript のコメントで書く。
+// 以前は出力の先頭に目印のコメント `/*! ricdom-ui */` を置いていた (2.0.0-alpha.10)。人が CSS を
+// 眺めたときの目印で、読み込みの検知には使っていなかった (検知は injectStyles.ts が規則の実在を見る)。
+// いまは `ricdom-ui.css` の 1 行目のライセンス表記と、注入した <style> の `data-ricdom-role="styles"`
+// が同じ役をするので、外した。`tests/cssNoComments.test.ts` と `check:package` が見張る。
 
 /**
  * ricdom/ui の CSS 1 枚分の文字列を組み立てる。
@@ -1614,7 +1625,6 @@ const STYLESHEET_MARKER_COMMENT = '/*! ricdom-ui */';
  */
 export const buildStylesheet = (): string =>
   [
-    STYLESHEET_MARKER_COMMENT,
     CONTROL_BASE_CSS,
     BUTTON_CSS,
     INPUT_CSS,

@@ -93,7 +93,7 @@
     "tag": "alpha"
   },
   "scripts": {
-    "build": "tsup && node scripts/build-css.mjs",
+    "build": "tsup && node scripts/strip-dist-comments.mjs && node scripts/build-css.mjs",
     "test": "vitest run --project unit",
     "pretest:browser": "npm run build",
     "test:browser": "vitest run --project browser",

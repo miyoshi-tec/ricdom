@@ -29,10 +29,17 @@
 //  7. CHANGELOG.md がパッケージに入り、いちばん上の見出しが、公開する版と同じ (2.0.0-alpha.40、設計書 §61)。
 //     古い版から上げるアプリは、入れた場所 (node_modules/ricdom/) で変更点を読む。
 //     版を上げて、変更点を書かずに公開することも、ここで止まる。
+//  8. 配布する JS と CSS に、開発用のコメントが入っていない (2.0.0-alpha.40、設計書 §62)。
+//     残してよいのは、ライセンスの 1 行、`@__PURE__` の印、bundler が付ける元のファイルの印だけ
+//     (scripts/lib/distComments.mjs)。alpha.39 までは、CSS のテンプレートの中のコメント 12 個が
+//     `ricdom-ui.css` と ui の全ファイルに入り、minify していないファイルにはソースのメモが 100 個以上
+//     残っていた (報告元の名前や経緯を含む)。消すのは strip-dist-comments.mjs とソースの書き方で、
+//     ここは「消えていること」を、配布する全ファイルについて確かめる。
 
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { findComments, findCssCommentsInStrings, isAllowedComment } from './lib/distComments.mjs';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf-8'));
 const errors = [];
@@ -122,6 +129,25 @@ if (!(pkg.files ?? []).includes('CHANGELOG.md')) errors.push('package.json の f
 const firstHeading = /^## \[([^\]]+)\]/m.exec(readFileSync('CHANGELOG.md', 'utf-8'));
 if (!firstHeading || firstHeading[1] !== pkg.version) {
   errors.push(`CHANGELOG.md のいちばん上の見出しが ${pkg.version} ではない (いまは ${firstHeading ? firstHeading[1] : '見出しなし'})`);
+}
+
+// --- 8. 開発用のコメント
+// 型定義 (.d.ts / .d.cts) は調べない: そこのコメントは、エディタに出る利用者向けの説明。
+for (const file of files) {
+  const shown = file.replace(/\\/g, '/');
+  if (/\.css$/.test(file)) {
+    // CSS: 1 行目 (ライセンスの 1 行) の後ろに、コメントが 1 つも無い
+    const body = readFileSync(file, 'utf-8').split('\n').slice(1).join('\n');
+    const found = body.match(/\/\*[\s\S]*?\*\//);
+    if (found) errors.push(`CSS に開発用のコメントが残っている: ${shown}: ${found[0].slice(0, 60).replace(/\s+/g, ' ')}`);
+  } else if (/\.(js|cjs)$/.test(file)) {
+    const text = readFileSync(file, 'utf-8');
+    const extra = findComments(text).filter((c) => !isAllowedComment(c.text));
+    if (extra.length > 0) errors.push(`JS に開発用のコメントが残っている: ${shown}: ${extra.length} 個 (例: ${extra[0].text.slice(0, 60).replace(/\s+/g, ' ')})`);
+    // CSS を含む .js: 文字列の中の CSS コメント (minify しても消えない)
+    const inStrings = findCssCommentsInStrings(text);
+    if (inStrings.length > 0) errors.push(`JS の文字列の中に CSS のコメントが残っている: ${shown}: ${inStrings.length} 個 (例: ${inStrings[0].slice(0, 60).replace(/\s+/g, ' ')})`);
+  }
 }
 
 if (errors.length > 0) {
