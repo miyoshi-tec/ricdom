@@ -52,6 +52,17 @@ that runs changed (the fix below). Nothing to change in an app; upgrading is opt
   longer depends on the machine that builds it. If you compare your copy of `LICENSE` with
   the one in `node_modules`, re-copy it once.
 
+### Repository
+
+- **The git history of this repository was rewritten on `2026-12-07`.** The names of the
+  applications that sent reports were replaced by placeholders (`App-A`, `App-B`, …) in
+  comments, documents, commit messages and tag messages, and all commits now carry one author
+  address. Every commit id and every `v2.0.0-alpha.N` tag object changed. Dates, the order of
+  commits and the file names did not, and no line without such a name changed. For this
+  version, the package built before and after the rewrite differs only in this file. Packages
+  on npm are not affected. If you have a clone, run `git fetch --tags --force` and reset your
+  branches, or clone again; a pin to an old commit id no longer resolves.
+
 ### Added
 
 - **Tutorial §1, "Which way to load ricdom"**: a CDN to try it, your own copy (installed from
