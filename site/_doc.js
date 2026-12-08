@@ -116,6 +116,8 @@
   //     version" link at the top of the Japanese tutorial) -> the same page in that language
   //   - ../examples/…                     -> the running samples on the site, not their source
   //   - anything else above docs/ (CHANGELOG.md, CONTRIBUTING.md, …) -> the file on GitHub
+  //   - any other file in docs/ -> the file on GitHub (the site only carries the four documents
+  //     its pages draw: TUTORIAL.md, TUTORIAL.ja.md, GUIDE.md and SPEC.md)
   var GITHUB = 'https://github.com/miyoshi-tec/ricdom/blob/main/';
   var rewriteHref = function (href, langFiles) {
     if (!href || /^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(href)) return null;
@@ -133,11 +135,13 @@
       return (/\/$/.test(sample) ? sample + 'index.html' : sample) + hash;
     }
     if (path.indexOf('../') === 0) return GITHUB + path.replace(/^(\.\.\/)+/, '') + hash;
-    if (/\.md$/.test(path)) return 'docs/' + path + hash;
+    if (/\.md$/.test(path)) return GITHUB + 'docs/' + path + hash;
     return null;
   };
 
   window.ricdomDoc = {
+    // Exposed so the site check (scripts/examplesSmoke.mjs) can ask where a link would go.
+    rewriteHref: rewriteHref,
     mount: function (opts) {
       var token = 0;
       var app = ricdom.createApp(

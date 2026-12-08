@@ -409,6 +409,31 @@ const checkStaticEntry = async (browser, baseUrl) => {
   return { label: 'JavaScript なしの入口', issues, note: `${Object.keys(STATIC_LINKS).length} pages` };
 };
 
+// サイトに出す文書は、サイトのページが描く 4 本だけ (2026-12-08、設計書 §64)。
+// docs/ には設計の記録や調査の記録も入っている。それらは GitHub で読める物で、サイトには置かない
+// (置いた覚えのない文書が自動で公開されないように、また、過去の記録が「今の使い方」として読まれないように)。
+//   - _site/docs/ にあるのは、ちょうどこの 4 本
+//   - サイトのページが指す docs/*.md は、どれもこの 4 本の中にある
+//   - 文書の中から、サイトに無い .md へのリンクは GitHub へ向く (サイトの中で 404 にならない)
+const SITE_DOCS = ['GUIDE.md', 'SPEC.md', 'TUTORIAL.ja.md', 'TUTORIAL.md'];
+const checkSiteDocs = async (browser, baseUrl) => {
+  const issues = [];
+  const served = (await readdir(join(siteDir, 'docs'))).sort();
+  if (JSON.stringify(served) !== JSON.stringify(SITE_DOCS)) issues.push(`_site/docs/ の中身が 4 本ではない: ${served.join(', ')}`);
+  for (const file of (await readdir(siteDir)).filter((n) => /\.(html|js)$/.test(n))) {
+    const text = await readFile(join(siteDir, file), 'utf8');
+    for (const m of text.matchAll(/docs\/([\w.-]+\.md)/g)) {
+      if (!SITE_DOCS.includes(m[1])) issues.push(`${file}: サイトに置いていない docs/${m[1]} を指している`);
+    }
+  }
+  const { page, context } = await openPage(browser, baseUrl, 'guide.html', { lang: 'en' });
+  const hrefs = await page.evaluate(() => ['DESIGN.ja.md', 'DESIGN.ja.md#64', 'SPEC.md#3'].map((h) => window.ricdomDoc.rewriteHref(h)));
+  const want = ['https://github.com/miyoshi-tec/ricdom/blob/main/docs/DESIGN.ja.md', 'https://github.com/miyoshi-tec/ricdom/blob/main/docs/DESIGN.ja.md#64', 'spec.html#3'];
+  if (JSON.stringify(hrefs) !== JSON.stringify(want)) issues.push(`文書の中のリンクの向き先が違う: ${JSON.stringify(hrefs)}`);
+  await context.close();
+  return { label: 'サイトに出す文書', issues, note: `${served.length} files` };
+};
+
 // README (英・日) に書いたコードが、書いたとおりに動くこと。初めての人が最初に貼るコードなので、
 // 版を上げたり文を直したりしたときに壊れていないかを、毎回ここで確かめる (2026-12-08、設計書 §64)。
 //   - Quick start: 保存して開くと数が出て、+ を押すと 0 が 1 になる
@@ -568,6 +593,7 @@ const main = async () => {
     report(await checkDocPage(browser, baseUrl, 'guide.html', 'ja'));
     report(await checkLangParam(browser, baseUrl));
     report(await checkStaticEntry(browser, baseUrl));
+    report(await checkSiteDocs(browser, baseUrl));
     report(await checkReadmeExamples(browser, baseUrl));
     report(await checkIcons(browser, baseUrl));
   } finally {
