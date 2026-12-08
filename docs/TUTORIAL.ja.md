@@ -115,7 +115,7 @@ HTML タグの属性は、同じオブジェクトの **キー**として書き�
 まず、ricdom を読み込みます。`<script>` 1 本です。あなたのページにビルドは要りません。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.41/dist/ricdom.iife.min.js"></script>
 ```
 
 (jsDelivr という CDN から読み込んでいます。npm のパッケージの中のファイルを、そのまま配っているサービスです。

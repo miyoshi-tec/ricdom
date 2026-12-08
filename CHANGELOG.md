@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.41] — documentation only: a docs site, a guide, and a safer way to run the icon command
+
+No API was added, renamed or removed, and no code that runs changed: the distributed files
+are those of `2.0.0-alpha.40` with the new version number. **If you install from npm, move to
+this version**: `2.0.0-alpha.40` is being withdrawn from npm (see "npm" below).
+
+### Fixed (documentation)
+
+- **`npx ricdom-icon <name>` outside a project that has ricdom installed.** There, npm looks
+  for a separate package called `ricdom-icon`, and that name is not ricdom's. The
+  specification (§12) and the icon page now also give the form that works anywhere:
+  `npx --package=ricdom@alpha ricdom-icon <name>`. Inside a project that has ricdom
+  installed, `npx ricdom-icon` was and is correct.
+
+### Added (documentation)
+
+- **A documentation site**, built from this repository (`site/`, `examples/`, `docs/`): a
+  landing page with a "Get started" section, the tutorial in English and Japanese, a guide,
+  the specification, an icon browser and 16 numbered sample pages. Every page has a
+  plain-HTML entry for readers that do not run JavaScript, and `?lang=en` / `?lang=ja` in the
+  URL selects the language.
+- **`docs/GUIDE.md`**, a practical guide: which way to load ricdom, components, themes and
+  CSS, Electron, moving from RicDOM v1. **`docs/TUTORIAL.ja.md`**, the tutorial in Japanese.
+  `docs/TUTORIAL.md` was rewritten as its English counterpart. The README points to all three.
+
+### npm
+
+- `2.0.0-alpha.40` is being withdrawn from npm. Its registry entry recorded the folder it
+  had been published from; the package contents were not affected. From this version on, the
+  package is published in a way that records no such path.
+
 ## [2.0.0-alpha.40] — a license line in every distributed file, no development comments in them, and one fix
 
 Mostly packaging and documentation. No API was added, renamed or removed. One line of code

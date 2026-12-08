@@ -22,7 +22,7 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.41/dist/ricdom.iife.min.js"></script>
 <script>
   ricdom.createApp('#app', { count: 0 }, (s) => ({
     tag: 'div',
@@ -51,7 +51,7 @@ import { createApp } from 'ricdom';
 Native ES modules work without a bundler too:
 
 ```js
-import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.40';
+import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.41';
 ```
 
 **ricdom is in alpha, so write the full version** in a CDN URL, as above. A range such as
