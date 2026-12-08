@@ -1,9 +1,20 @@
 # ricdom GUIDE
 
 A practical, task-oriented guide: components, themes and CSS, Electron, islands, and moving an
-app from RicDOM v1. Every chapter has runnable code and only uses `<script>` tags that load
-ricdom from a CDN, so you can copy any snippet into an `.html` file and open it in a
-browser — there is nothing to install and no build step.
+app from RicDOM v1.
+
+**How to read the code.** There are two kinds of code block in this guide:
+
+- A block that loads ricdom with `<script src>` (the first one in chapter 1) is a **complete
+  page**. Save it as an `.html` file, open it in a browser, and it runs: there is nothing to
+  install and no build step.
+- Every other block is a **fragment**: it shows only the part being discussed, and most are
+  written with ESM `import`s so you can see where each name comes from. To run one in a plain
+  HTML page, put it inside the `<script>` of the chapter 1 page, leave the `import` line out,
+  and use the globals instead (`ricdom.createApp`, `ricdomUI.uiButton`); fragments that use
+  `ricdom/ui` also need the three lines shown in chapter 4. Chapter 1 explains both forms.
+
+For whole pages that run as they are, see the numbered samples in [`examples/`](../examples/).
 
 New to ricdom? Start with the [tutorial](TUTORIAL.md) ([日本語](TUTORIAL.ja.md)), which
 introduces the core from the first button on. For the full contract behind everything shown

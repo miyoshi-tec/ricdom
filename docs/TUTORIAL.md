@@ -180,6 +180,11 @@ ricdom.createApp('#app', {}, () => ({ tag: 'button', children: ['Hello ricdom'] 
 </script>
 ```
 
+> **How to read the code from here on.** A block that starts with `<div id="app"></div>` is a
+> whole example; on the docs site it runs right below its code. To run one yourself, save it as an
+> `.html` file with the loading line from (1) above it. The shorter blocks show one part of the
+> example next to them, and do not run on their own.
+
 I think it is rather impressive that an HTML button can be displayed this simply, but nobody praises
 me for it, so I will praise myself.
 

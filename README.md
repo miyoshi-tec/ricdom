@@ -7,13 +7,23 @@
 **Write UI as plain objects. Assign to state. The real DOM updates.**
 
 - **Plain-object UI tree.** No JSX, no template compiler, no DSL to learn — a component is
-  just an object literal (`{ tag: 'div', children: [...] }`), typed end to end.
-- **Proxy state, no ceremony.** `app.count += 1` re-renders. No store, no reducer, no
-  subscription to wire up by hand.
-- **No build step for your app.** One `<script>` tag or one `import` and it runs —
-  TypeScript is how *ricdom itself* is built, not something you're required to adopt.
+  just an object literal (`{ tag: 'div', children: [...] }`). In TypeScript it is
+  type-checked and autocompleted; in plain JavaScript it runs as it is.
+- **Assign to state, and the screen follows.** `app.count += 1` re-renders. No store, no
+  reducer, no subscription to wire up by hand.
+- **No build step for your app.** One `<script>` tag or one `import` and it runs. ricdom
+  itself is written in TypeScript, but your app does not have to be.
 
 日本語版: [README.ja.md](README.ja.md)
+
+**Where to start**
+
+- **Try it in your own HTML** → [Quick start](#quick-start), right below.
+- **Add it to an existing app** → [Which way to load ricdom](docs/GUIDE.md#which-way-to-load-ricdom)
+  in the guide, then [Two rules to know first](#two-rules-to-know-first).
+- **Move an app from RicDOM v1** → v2 is not source-compatible with v1. The
+  [guide](docs/GUIDE.md) notes what differs from v1 where it matters, and
+  [CHANGELOG.md](CHANGELOG.md) lists every change.
 
 ## Quick start
 
@@ -66,7 +76,10 @@ guide's [Which way to load ricdom](docs/GUIDE.md#which-way-to-load-ricdom) compa
 ### From source
 
 To run the sample pages in [examples/](examples/), or to work on ricdom itself, get the source
-and build it once ([Node.js](https://nodejs.org/) 18 or newer):
+and build it once. Building needs [Node.js](https://nodejs.org/) 22.12 or newer (the version
+the build tools require; CI runs Node.js 22). This is only for building from source: using the
+published package needs no Node.js in the browser, and its `ricdom-icon` command runs on
+Node.js 18 or newer.
 
 ```sh
 git clone --depth 1 https://github.com/miyoshi-tec/ricdom.git
@@ -106,9 +119,9 @@ is published under the `alpha` tag — see [Quick start](#quick-start).)
   Core bundle is ≤ 5,200B gzipped.
 - **`ricdom/ui`** — 29 components (buttons, inputs, layout, markdown/code display, dialog,
   popup, toast, tooltip, dropdown, splitter, tabs, accordion, a dat.GUI-style tweak panel,
-  and more), each with a real WAI-ARIA APG accessibility contract (focus trap, roving
-  tabindex, keyboard navigation — not bolted on after the fact), distributed as one CSS
-  file (`ricdom-ui.css`). 7 themes, incl. frosted glass for transparent Electron windows.
+  and more). The interactive ones follow the WAI-ARIA APG patterns (focus trap, roving
+  tabindex, keyboard navigation), and that behavior is tested in a real browser. The styles
+  are distributed as one CSS file (`ricdom-ui.css`). 7 themes, incl. frosted glass for transparent Electron windows.
 - **`ricdom/icons`** + `ricdom-icon` CLI — a small bundled icon set as tree-shakable
   named exports, plus a CLI that fetches and converts any [Lucide](https://lucide.dev/)
   icon on demand. Icon path data is never meant to be hand-written.
@@ -122,16 +135,16 @@ is published under the `alpha` tag — see [Quick start](#quick-start).)
 
 ## Status
 
-`2.0.0-alpha` — API-complete and under active testing. From `2.0.0-alpha.40`, each alpha is
+`2.0.0-alpha` — the main features are in place and under active testing, but the API can
+still change before `2.0.0`: an alpha may rename or remove something. Pin an exact version;
+[CHANGELOG.md](CHANGELOG.md) lists what changed. From `2.0.0-alpha.40`, each alpha is
 published to npm under the `alpha` tag and is also an annotated git tag (`v2.0.0-alpha.N`).
-Until `2.0.0`, an alpha may still rename or remove an API, so pin an exact version;
-[CHANGELOG.md](CHANGELOG.md) lists what changed.
 
 This is the successor to [RicDOM v1](https://github.com/miyoshi-tec/RicDOM-v1) (now in
-maintenance mode), rebuilt in TypeScript with camelCase APIs, real accessibility, and a
-browser-tested CI pipeline. It is not source-compatible with v1 — see
-[CHANGELOG.md](CHANGELOG.md) for the breaking changes if you're migrating an existing v1
-app.
+maintenance mode), rebuilt in TypeScript with camelCase APIs, keyboard and focus behavior
+that is tested in a real browser, and a CI pipeline that runs those tests. It is not
+source-compatible with v1 — see [CHANGELOG.md](CHANGELOG.md) for the breaking changes if
+you're migrating an existing v1 app.
 
 License: [MIT](LICENSE). Every `.js` and `.css` file in `dist/` starts with a one-line notice
 (name, version, license, copyright holder). A few bundled icons derive from Lucide (ISC); see
@@ -145,6 +158,39 @@ Contact: <support@miyoshi-seisakusyo.jp>.
 For bugs and questions, please use
 [GitHub issues](https://github.com/miyoshi-tec/ricdom/issues). For a suspected security
 vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+
+## Two rules to know first
+
+Most "why did this not work" questions come down to one of these two. The
+[guide](docs/GUIDE.md) (chapters 3 and 5) and [SPEC.md](docs/SPEC.md) (§3 and §6) have the
+details.
+
+**1. State is tracked two levels deep. Below that, replace the parent.**
+
+```js
+app.count = 1;              // tracked: re-renders
+app.user.name = 'Rin';      // tracked: one level into an object
+app.user.address.city = 'Kyoto';   // NOT tracked: nothing re-renders
+
+// To change something deeper, assign a copy of the parent:
+app.user = { ...app.user, address: { ...app.user.address, city: 'Kyoto' } };
+```
+
+**2. A component that keeps its own state is registered once with `use()`.** Plain
+components (`uiButton`, `uiInput`, …) are functions you call inside `render`. A dialog, a
+popup, a toast, tabs and the like (`createDialog`, `createPopup`, `createToast`,
+`createTabs`, …) keep state of their own, such as open or closed. Register them in `setup`
+and use the handle that `use()` returns; without `use()` they draw nothing and log one error:
+
+```js
+let toast;
+ricdom.createApp(
+  '#app',
+  {},
+  () => ricdomUI.uiButton({ children: ['Save'], onclick: () => toast.show('Saved!') }),
+  { setup: (app) => { toast = app.use(ricdomUI.createToast()); } },
+);
+```
 
 ## Learn more
 

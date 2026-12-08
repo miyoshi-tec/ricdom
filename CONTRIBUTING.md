@@ -5,10 +5,14 @@ conventions the codebase follows, and how changes get tested and merged.
 
 ## Development setup
 
+You need [Node.js](https://nodejs.org/) 22.12 or newer (the build and test tools require it; CI
+runs Node.js 22).
+
 ```sh
 git clone https://github.com/miyoshi-tec/ricdom.git
 cd ricdom
 npm install
+npx playwright install chromium   # once: the browser that the browser tests and the site test drive
 ```
 
 Useful scripts:
@@ -18,10 +22,12 @@ Useful scripts:
 | `npm run typecheck` | `tsc --noEmit` — type-check everything, including tests |
 | `npm test` | Unit tests (Vitest, jsdom) |
 | `npm run test:browser` | Real-browser tests (Vitest browser mode, Playwright/Chromium) — runs `npm run build` first |
+| `npm run test:examples` | Builds the docs site and opens every page and sample in headless Chromium (see [Docs site](#docs-site)) |
 | `npm run build` | Produces `dist/` (ESM, CJS, IIFE, `.d.ts`, and `ricdom-ui.css`) |
+| `npm run check:package` | Checks what would be published to npm (files, entry points, version and tag) |
 
-Run `npm run typecheck`, `npm test`, `npm run test:browser`, and `npm run build` before
-opening a PR — CI runs all four.
+Run `npm run typecheck`, `npm test`, `npm run test:browser`, `npm run test:examples`,
+`npm run build` and `npm run check:package` before opening a PR — CI runs all of them.
 
 ## Code conventions
 
@@ -46,7 +52,8 @@ opening a PR — CI runs all four.
   expected on every exported function/type in `src/index.ts`, `src/ui/index.ts`, and
   `src/icons/index.ts`.
 - **Never hand-write icon path data.** Get a descriptor via `import { x } from
-  'ricdom/icons'` or `npx ricdom-icon <name>` — see [SPEC.md §12](docs/SPEC.md#12-icons).
+  'ricdom/icons'` or `npx ricdom-icon <name>` (in this repository, after `npm run build`) —
+  see [SPEC.md §12](docs/SPEC.md#12-icons).
   This applies to AI agents working on this codebase as much as to humans.
 
 ## Tests

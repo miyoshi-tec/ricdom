@@ -19,8 +19,22 @@ this version**: `2.0.0-alpha.40` is being withdrawn from npm (see "npm" below).
   `npx --package=ricdom@alpha ricdom-icon <name>`. Inside a project that has ricdom
   installed, `npx ricdom-icon` was and is correct.
 
+- **Node.js version for building from source.** The README said 18 or newer; the build tools
+  need 22.12 or newer. This is only about building ricdom itself: the published package and
+  its `ricdom-icon` command still run on Node.js 18 or newer.
+- **The guide no longer says that every snippet runs when pasted into an `.html` file.** Most
+  of its code blocks are fragments written with `import`. The guide and the tutorial now start
+  by saying which blocks are complete pages and how to run a fragment.
+- **README: the status paragraph.** "API-complete" stood next to "an alpha may still rename or
+  remove an API". It now says that the main features are in place and that the API can still
+  change before `2.0.0`.
+
 ### Added (documentation)
 
+- **README: where to start, and two rules to know first.** Three entry points (try it in your
+  own HTML, add it to an existing app, move from RicDOM v1) and a short section with the two
+  rules behind most "why did this not work" questions: state is tracked two levels deep, and
+  components that keep state are registered with `use()`. CI now runs the README's code.
 - **A documentation site**, built from this repository (`site/`, `examples/`, `docs/`): a
   landing page with a "Get started" section, the tutorial in English and Japanese, a guide,
   the specification, an icon browser and 16 numbered sample pages. Every page has a

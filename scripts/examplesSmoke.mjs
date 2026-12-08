@@ -409,6 +409,104 @@ const checkStaticEntry = async (browser, baseUrl) => {
   return { label: 'JavaScript なしの入口', issues, note: `${Object.keys(STATIC_LINKS).length} pages` };
 };
 
+// README (英・日) に書いたコードが、書いたとおりに動くこと。初めての人が最初に貼るコードなので、
+// 版を上げたり文を直したりしたときに壊れていないかを、毎回ここで確かめる (2026-12-08、設計書 §64)。
+//   - Quick start: 保存して開くと数が出て、+ を押すと 0 が 1 になる
+//   - 「最初に知っておく 2 つの規則」の 1: 2 段目までの代入は再描画され、3 段目は再描画されず、親の差し替えで再描画される
+//   - 同 2: use() で登録したトーストが、ボタンを押すと出る
+// CDN の URL は、いまビルドした dist/ に読み替える (ネットワークに頼らず、公開前の版でも確かめられるように)。
+const fences = (markdown, lang) => {
+  const out = [];
+  const re = new RegExp('^```' + lang + '\\n([\\s\\S]*?)\\n```[ \\t]*$', 'gm');
+  let m;
+  while ((m = re.exec(markdown.replace(/\r\n/g, '\n'))) !== null) out.push(m[1]);
+  return out;
+};
+const checkReadmeExamples = async (browser, baseUrl) => {
+  const issues = [];
+  const context = await browser.newContext({ locale: 'en-US' });
+  const run = async (html) => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(`pageerror: ${String(e)}`));
+    page.on('console', (msg) => { if (msg.type() === 'error') errors.push(`console error: ${msg.text()}`); });
+    await page.route(`${baseUrl}/__readme.html`, (route) => route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' }));
+    await page.goto(`${baseUrl}/__readme.html`, { waitUntil: 'load' });
+    await page.waitForTimeout(150);
+    return { page, errors };
+  };
+  const local = (code) => code.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/ricdom@[^/]+\/dist\//g, `${baseUrl}/dist/`);
+  const quick = {};
+  for (const doc of ['README.md', 'README.ja.md']) {
+    const text = await readFile(join(repoRoot, doc), 'utf8');
+
+    // Quick start = 最初の html の枠
+    const html = fences(text, 'html')[0] ?? '';
+    quick[doc] = html;
+    if (!/cdn\.jsdelivr\.net\/npm\/ricdom@/.test(html)) issues.push(`${doc}: 最初の html の枠が、CDN から ricdom を読み込む Quick start ではない`);
+    {
+      const { page, errors } = await run(local(html));
+      const before = await page.locator('#app output').innerText().catch(() => '(描かれない)');
+      await page.getByRole('button', { name: '+' }).click().catch(() => {});
+      await page.waitForTimeout(300);
+      const after = await page.locator('#app output').innerText().catch(() => '(描かれない)');
+      if (before !== '0' || after !== '1' || errors.length > 0) issues.push(`${doc} の Quick start: ${before} → ${after} (期待: 0 → 1)、${errors.join(' / ') || 'エラーなし'}`);
+      await page.close();
+    }
+
+    // 2 つの規則 = js の枠のうち、app.user.address を書いているものと、use( を書いているもの
+    const js = fences(text, 'js');
+    const deep = js.find((code) => code.includes('app.user.address.city'));
+    const use = js.find((code) => code.includes('.use('));
+    if (!deep || !use) {
+      issues.push(`${doc}: 「2 つの規則」の例が見つからない (深い代入: ${Boolean(deep)}、use(): ${Boolean(use)})`);
+      continue;
+    }
+    {
+      // 例の行を 1 つずつ実行して、そのたびに画面が変わったかを見る
+      const lines = deep.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim()).filter(Boolean);
+      const { page, errors } = await run(
+        `<div id="app"></div><script src="${baseUrl}/dist/ricdom.iife.min.js"></script><script>
+          window.app = ricdom.createApp('#app', { count: 0, user: { name: '', address: { city: '' } } },
+            (s) => ({ tag: 'output', children: [s.count + '/' + s.user.name + '/' + s.user.address.city] }));
+        </script>`,
+      );
+      const seen = [];
+      for (const line of lines) {
+        await page.evaluate((code) => { new Function('app', code)(window.app); }, line);
+        await page.waitForTimeout(350); // rAF、または 200ms の予備のタイマーで描かれるのを待つ
+        seen.push(await page.locator('#app output').innerText());
+      }
+      const expected = ['1//', '1/Rin/', '1/Rin/', '1/Rin/Kyoto'];
+      if (JSON.stringify(seen) !== JSON.stringify(expected) || errors.length > 0) {
+        issues.push(`${doc} の規則 1 (深い代入): 行ごとの画面 ${JSON.stringify(seen)} (期待: ${JSON.stringify(expected)})、${errors.join(' / ') || 'エラーなし'}`);
+      }
+      await page.close();
+    }
+    {
+      const { page, errors } = await run(
+        `<link rel="stylesheet" href="${baseUrl}/dist/ricdom-ui.css"><div id="app"></div>
+        <script src="${baseUrl}/dist/ricdom.iife.min.js"></script><script src="${baseUrl}/dist/ricdom-ui.iife.min.js"></script>
+        <script>${use}</script>`,
+      );
+      await page.getByRole('button', { name: 'Save' }).click().catch(() => {});
+      await page.waitForTimeout(300);
+      const toast = (await page.locator('[data-ricdom-role="toast"], .ric-toast').first().textContent().catch(() => '')) ?? '';
+      if (!toast.includes('Saved!') || errors.length > 0) issues.push(`${doc} の規則 2 (use()): トーストが「${toast}」(期待: Saved! を含む)、${errors.join(' / ') || 'エラーなし'}`);
+      await page.close();
+    }
+  }
+  // README (英・日) とサイトのトップは、同じ Quick start を載せている (3 か所で食い違わないように)。
+  const top = await readFile(join(repoRoot, 'site', 'index.html'), 'utf8');
+  const pre = /<pre><code>([\s\S]*?)<\/code><\/pre>/.exec(top.replace(/\r\n/g, '\n'));
+  const unescaped = pre ? pre[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : '';
+  if (quick['README.md'] !== quick['README.ja.md']) issues.push('README.md と README.ja.md の Quick start のコードが違う');
+  if (quick['README.md'] !== unescaped) issues.push('README.md の Quick start と、サイトのトップ (site/index.html) の例が違う');
+  await context.close();
+  return { label: 'README のコード (Quick start、2 つの規則)', issues, note: 'README.md, README.ja.md, site/index.html' };
+};
+
 // _samples.js の一覧と NN-*.html の 1 対 1 対応 (どちらかだけ増やし忘れるのを防ぐ)。
 const checkSamplesConsistency = async (files) => {
   const issues = [];
@@ -470,6 +568,7 @@ const main = async () => {
     report(await checkDocPage(browser, baseUrl, 'guide.html', 'ja'));
     report(await checkLangParam(browser, baseUrl));
     report(await checkStaticEntry(browser, baseUrl));
+    report(await checkReadmeExamples(browser, baseUrl));
     report(await checkIcons(browser, baseUrl));
   } finally {
     await browser.close();

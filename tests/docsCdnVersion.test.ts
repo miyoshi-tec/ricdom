@@ -76,6 +76,48 @@ describe('文書の CDN の URL', () => {
     }
   });
 
+  // 2026-12-08 の GitHub のレビュー (設計書 §64): README は「ソースからのビルドに Node.js 18 以上」と
+  // 書いていたが、開発用の道具 (Vite) は 18 で動かない。パッケージを使う側の要件 (package.json の engines) と、
+  // ソースからビルドする側の要件は別なので、分けて書く。書いた版が、道具の要件と CI の版に合っていることを確かめる。
+  it('ソースからのビルドに要る Node.js の版は、開発用の道具の要件と CI の版に合っている (README 英・日、CONTRIBUTING)', () => {
+    const lock = JSON.parse(read('package-lock.json')) as { packages: Record<string, { engines?: { node?: string } }> };
+    const vite = lock.packages['node_modules/vite']?.engines?.node ?? '';
+    const ci = /node-version: (\d+)/.exec(read('.github/workflows/ci.yml'))?.[1];
+    for (const doc of ['README.md', 'README.ja.md', 'CONTRIBUTING.md']) {
+      const stated = /\[Node\.js\]\(https:\/\/nodejs\.org\/\) (\d+)\.(\d+)/.exec(read(doc));
+      expect(stated, `${doc}: Node.js の版 (例: 22.12) を書いている`).not.toBeNull();
+      const [major, minor] = [Number(stated![1]), Number(stated![2])];
+      // CI と同じ系列で、Vite の要件 (`>=<major>.<minor>.0`) を満たす
+      expect(String(major), doc).toBe(ci);
+      const need = new RegExp(`>=${major}\\.(\\d+)\\.0`).exec(vite);
+      expect(need, `${doc}: Vite の engines (${vite}) に、${major} 系の下限がある`).not.toBeNull();
+      expect(minor, doc).toBeGreaterThanOrEqual(Number(need![1]));
+      expect(/Node\.js\]\(https:\/\/nodejs\.org\/\) 18/.test(read(doc)), doc).toBe(false);
+    }
+  });
+
+  it('README (英・日) は、α 版の説明が食い違わず、3 つの入口と 2 つの規則を持つ', () => {
+    const en = read('README.md');
+    const ja = read('README.ja.md');
+    // 「API は確定」と「名前を変えることがある」を並べない。
+    expect(en).not.toContain('API-complete');
+    expect(ja).not.toContain('API は確定');
+    for (const heading of ['**Where to start**', '## Two rules to know first']) expect(en, heading).toContain(heading);
+    for (const heading of ['**どこから始めるか**', '## 最初に知っておく 2 つの規則']) expect(ja, heading).toContain(heading);
+    // 入口から指す先が、同じ文書の中にある
+    expect(en).toContain('(#two-rules-to-know-first)');
+    expect(ja).toContain('(#最初に知っておく-2-つの規則)');
+  });
+
+  it('GUIDE とチュートリアルは、「そのまま動く完全な例」と「断片」の区別を冒頭で説明している', () => {
+    const guide = read('docs/GUIDE.md');
+    // 「どのコードも貼れば動く」とは書かない (import で書いた断片が大半なので)。
+    expect(/copy any snippet/i.test(guide)).toBe(false);
+    expect(guide).toContain('**How to read the code.**');
+    expect(read('docs/TUTORIAL.md')).toContain('**How to read the code from here on.**');
+    expect(read('docs/TUTORIAL.ja.md')).toContain('**ここから先のコードの読み方。**');
+  });
+
   it('GUIDE に「どの読み込み方を選ぶか」の節があり、README・TUTORIAL (英・日) がそこを指す', () => {
     const guide = read('docs/GUIDE.md');
     expect(guide).toContain('### Which way to load ricdom');

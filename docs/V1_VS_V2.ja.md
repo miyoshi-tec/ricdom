@@ -1,5 +1,7 @@
 # RicDOM v1 と ricdom v2 の違い (2026-09-02 時点)
 
+> **過去の記録です。** 書いた時点の判断と調査を残したもので、その後の変更は反映していないことがあります。現在の使い方は [README](../README.ja.md) と [SPEC.md](SPEC.md) を参照してください。
+
 > v1 = [miyoshi-tec/RicDOM-v1](https://github.com/miyoshi-tec/RicDOM-v1) (v0.4.4、保守モード)、v2 = このリポジトリ (2.0.0-alpha)。移行ガイドの土台。
 
 ## 基盤・配布

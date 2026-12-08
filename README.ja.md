@@ -7,14 +7,22 @@
 **UI をオブジェクトで書く。state に代入する。実 DOM が更新される。**
 
 - **オブジェクトで書く UI ツリー。** JSX もテンプレートコンパイラも専用構文も不要 —
-  コンポーネントはただのオブジェクトリテラル (`{ tag: 'div', children: [...] }`) で、
-  最初から最後まで型が付く。
-- **儀式のいらない Proxy state。** `app.count += 1` で再描画される。ストアもリデューサも
-  手書きの購読も不要。
-- **あなたのアプリにビルドは不要。** `<script>` 1 本、または `import` 1 本で動く — TypeScript は
-  *ricdom 自身* を作るための道具であり、利用者に強制するものではない。
+  コンポーネントはただのオブジェクトリテラル (`{ tag: 'div', children: [...] }`) です。
+  TypeScript で書けば型チェックと補完が効き、素の JavaScript でもそのまま動きます。
+- **代入するだけで画面が更新される。** `app.count += 1` で再描画されます。ストアもリデューサも
+  手書きの購読も不要です。
+- **あなたのアプリにビルドは不要。** `<script>` 1 本、または `import` 1 本で動きます。ricdom 自身は
+  TypeScript で書いていますが、使う側は JavaScript のままで構いません。
 
 English version: [README.md](README.md)
+
+**どこから始めるか**
+
+- **自分の HTML で試す** → すぐ下の [Quick start](#quick-start)。
+- **既存のアプリに組み込む** → ガイドの [Which way to load ricdom](docs/GUIDE.md#which-way-to-load-ricdom) (英語)。
+  そのあとで [最初に知っておく 2 つの規則](#最初に知っておく-2-つの規則)。
+- **RicDOM v1 のアプリを移行する** → v2 は v1 とソース互換ではありません。v1 と違う点は
+  [ガイド](docs/GUIDE.md) (英語) の該当する章に書いてあり、変更の全部は [CHANGELOG.md](CHANGELOG.md) にあります。
 
 ## Quick start
 
@@ -68,7 +76,9 @@ CDN に頼りたくないアプリ (Electron のアプリ、展示用の端末�
 ### ソースから
 
 [examples/](examples/) のデモを動かすとき、または ricdom 自体を開発するときは、ソースを取得して
-1 回だけビルドします ([Node.js](https://nodejs.org/) 18 以上が必要です)。
+1 回だけビルドします。ビルドには [Node.js](https://nodejs.org/) 22.12 以上が必要です (ビルドの道具が求める版です。
+CI は Node.js 22 で動かしています)。これはソースからビルドするときだけの話です。公開しているパッケージを
+使うだけなら、ブラウザの側に Node.js は要りません。同梱の `ricdom-icon` コマンドは Node.js 18 以上で動きます。
 
 ```sh
 git clone --depth 1 https://github.com/miyoshi-tec/ricdom.git
@@ -91,11 +101,11 @@ npm run build
 | Alpine.js | HTML 属性 (`x-data`) | Proxy | 7〜15KB | 可 | 限定的 | CDN 中心 |
 | petite-vue | HTML 属性 (`v-`/`@`/`:`) | Vue3 型 Proxy | ~6KB | 可 | あり | CDN |
 | htmx | HTML 属性 (`hx-*`) | なし (サーバー主導) | ~14KB | 可 | 補助的 | CDN/npm |
-| Lit | タグ付きテンプレート + Web Components | `@property` 宣言 | 5〜6KB | 概ね可 | 一級 | npm/CDN |
+| Lit | タグ付きテンプレート + Web Components | `@property` 宣言 | 5〜6KB | 概ね可 | 型定義を同梱 (TS 製) | npm/CDN |
 | Preact + htm | タグ付きテンプレート | VDOM 差分 (+Signals) | ~4KB | 可 | あり | npm/CDN |
-| Solid.js | JSX | signal (VDOM なし) | ~7.6KB | **不可** | 一級 | npm |
+| Solid.js | JSX | signal (VDOM なし) | ~7.6KB | **不可** | 型定義を同梱 (TS 製) | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM 差分、手動 redraw | ~8.8KB | 可 | 同梱 | npm/CDN |
-| **ricdom** | **手書き plain object** | **Proxy (浅い + dev 警告)** | **≤ 5.1KB (コア)** | 可 | 一級 | npm/jsDelivr (alpha) |
+| **ricdom** | **手書き plain object** | **Proxy (浅い + dev 警告)** | **≤ 5.1KB (コア)** | 可 | 型定義を同梱 (TS 製) | npm/jsDelivr (alpha) |
 
 「手書きの plain object ツリー × Proxy 再描画 × 利用側ビルド不要」を同時に満たす
 組み合わせは、この領域では他に見当たらない。(ricdom は alpha 版です。npm では `alpha` タグで
@@ -108,8 +118,8 @@ npm run build
   コアバンドルは gzip ≤ 5,200B。
 - **`ricdom/ui`** — 29 部品 (ボタン・入力・レイアウト・Markdown/コード表示・dialog・
   popup・toast・tooltip・dropdown・splitter・tabs・accordion・dat.GUI 風パラメータ調整
-  パネル 他)。それぞれが後付けではない本物の WAI-ARIA APG アクセシビリティ契約
-  (focus trap・roving tabindex・キーボード操作) を持ち、CSS は 1 ファイル
+  パネル 他)。操作する部品は WAI-ARIA APG のパターン (focus trap・roving tabindex・
+  キーボード操作) に沿って作り、その動きを実ブラウザのテストで確かめている。CSS は 1 ファイル
   (`ricdom-ui.css`) として配布される。テーマは 7 種 (Electron の透明ウィンドウ向けの
   フロストガラス風テーマを含む)。
 - **`ricdom/icons`** + `ricdom-icon` CLI — 少数の同梱アイコンセットを tree-shakable な
@@ -125,14 +135,14 @@ npm run build
 
 ## 現在の状態
 
-`2.0.0-alpha` — API は確定し、活発にテスト中です。`2.0.0-alpha.40` からは、alpha ごとに npm の
-`alpha` タグで公開し、annotated tag (`v2.0.0-alpha.N`) も打っています。`2.0.0` までは、alpha で
-API の名前を変えたり削ったりすることがあるので、版を固定して使ってください。変更点は
-[CHANGELOG.md](CHANGELOG.md) にあります。
+`2.0.0-alpha` — 主な機能は揃っていて、活発にテスト中です。ただし `2.0.0` までは API が変わることが
+あります (alpha で名前を変えたり削ったりすることがあります)。版を固定して使ってください。変更点は
+[CHANGELOG.md](CHANGELOG.md) にあります。`2.0.0-alpha.40` からは、alpha ごとに npm の `alpha` タグで
+公開し、annotated tag (`v2.0.0-alpha.N`) も打っています。
 
 本パッケージは [RicDOM v1](https://github.com/miyoshi-tec/RicDOM-v1) (現在は保守モード)
-の後継として、TypeScript・camelCase API・本物のアクセシビリティ・ブラウザテスト付き
-CI パイプラインで一から作り直したもの。v1 とのソース互換性は無い — 既存 v1 アプリを
+の後継として、TypeScript・camelCase API・実ブラウザで確かめたキーボード操作とフォーカスの動き・
+そのテストを毎回走らせる CI で、一から作り直したもの。v1 とのソース互換性は無い — 既存 v1 アプリを
 移行する場合の破壊的変更は [CHANGELOG.md](CHANGELOG.md) を参照。
 
 ライセンス: [MIT](LICENSE)。`dist/` の `.js` と `.css` は、どれも 1 行の表記 (名前・版・ライセンス・著作権者) で
@@ -146,6 +156,37 @@ ricdom は、**三好製作所** (Miyoshi Seisakusyo) が開発・運営して�
 
 不具合の報告と質問は [GitHub の issue](https://github.com/miyoshi-tec/ricdom/issues) へお願いします。
 脆弱性の疑いがあるときは、公開の issue ではなく [SECURITY.md](SECURITY.md) の手順で連絡してください。
+
+## 最初に知っておく 2 つの規則
+
+「なぜ動かないのか」という疑問の多くは、この 2 つのどちらかです。詳しくは [ガイド](docs/GUIDE.md) の
+3 章と 5 章、[SPEC.md](docs/SPEC.md) の §3 と §6 (どちらも英語) にあります。
+
+**1. state を追いかけるのは 2 段目まで。それより深いところは、親を差し替える。**
+
+```js
+app.count = 1;              // 追いかける: 再描画される
+app.user.name = 'Rin';      // 追いかける: オブジェクトの 1 段下まで
+app.user.address.city = 'Kyoto';   // 追いかけない: 再描画されない
+
+// もっと深いところを変えるときは、親のコピーを代入する:
+app.user = { ...app.user, address: { ...app.user.address, city: 'Kyoto' } };
+```
+
+**2. 自分で状態を持つ部品は、`use()` で 1 回だけ登録する。** ふつうの部品 (`uiButton`・`uiInput` など) は、
+`render` の中で呼ぶだけの関数です。ダイアログ・ポップアップ・トースト・タブなど (`createDialog`・`createPopup`・
+`createToast`・`createTabs` など) は、開いているか閉じているかといった状態を自分で持ちます。`setup` の中で登録して、
+`use()` が返すものを使ってください。`use()` を通さないと何も描かれず、エラーが 1 回だけ出ます。
+
+```js
+let toast;
+ricdom.createApp(
+  '#app',
+  {},
+  () => ricdomUI.uiButton({ children: ['Save'], onclick: () => toast.show('Saved!') }),
+  { setup: (app) => { toast = app.use(ricdomUI.createToast()); } },
+);
+```
 
 ## 詳しく知る
 
