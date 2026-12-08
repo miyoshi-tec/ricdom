@@ -2,49 +2,109 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>ricdom examples</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ricdom — Examples</title>
+<link rel="stylesheet" href="../dist/ricdom-ui.css">
+<link rel="stylesheet" href="_fonts.css">
 <style>
-  body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 640px; }
-  h1 { font-size: 1.2rem; }
-  p.lede { color: #555; }
-  p.build { background: #fff8e1; border: 1px solid #f0d98a; border-radius: 6px; padding: 0.6rem 0.8rem; }
-  ul { padding-left: 1.2rem; }
-  li { margin: 0.6rem 0; }
-  code { background: #f2f2f2; padding: 0.1rem 0.3rem; border-radius: 4px; }
+  main { padding: 2rem; max-width: 720px; }
+  h1 { font-size: 1.3rem; }
+  ol { padding-left: 0; list-style: none; }
+  li { margin: 0.9rem 0; display: flex; gap: 0.8rem; align-items: baseline; }
+  .num { font-variant-numeric: tabular-nums; color: var(--ric-color-fg-muted); min-width: 2ch; }
+  .blurb { display: block; color: var(--ric-color-fg-muted); font-size: 0.9rem; }
+  a { color: var(--ric-color-accent); }
+  .build { border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius); padding: 0.6rem 0.8rem; }
 </style>
 </head>
 <body>
 <!--
-  Every demo below opens directly in a browser, no build step: each one loads
-  ../dist/ricdom.iife.min.js (and, where used, ../dist/ricdom-ui.iife.min.js +
-  ../dist/ricdom-ui.css) via a plain <script>/<link> tag. Run `npm run build`
-  once first so dist/ exists, then open any .html file here directly.
+  Every sample is a single .html file with no build step of its own: each loads
+  ../dist/ricdom.iife.min.js (and, where used, ../dist/ricdom-ui.iife.min.js + ../dist/ricdom-ui.css)
+  with plain <script>/<link> tags. Build ricdom once (`npm ci`, then `npm run build`) so that dist/
+  exists; after that, any page opens straight from disk.
+
+  This list is rendered from _samples.js, the same source the nav bar uses for previous/next.
+  `Home` points at the docs-site landing page, which exists in the output of `npm run build:site`.
 -->
-<h1>ricdom examples</h1>
-<p class="lede">Seven demo pages. Each one is a single <code>.html</code> file that loads
-  ricdom with plain <code>&lt;script&gt;</code> tags — no bundler, no build step of its own.</p>
-<p class="build"><strong>Build ricdom once, then open any demo.</strong> The pages load
-  <code>../dist/</code>, which exists after you run <code>npm ci</code> and
-  <code>npm run build</code> in the cloned folder. After that, every
-  demo opens straight from disk with no further build. If a demo shows a blank page,
-  <code>dist/</code> is missing: run the two commands. Reading this as source code on GitHub?
-  Clone the repository and open this file in a browser to run the demos.</p>
-<ul>
-  <li><a href="hello.html">hello.html</a> — the smallest possible app: one
-    <code>&lt;script&gt;</code> tag and a counter (<code>ricdom</code> core only).</li>
-  <li><a href="controls.html">controls.html</a> — every stateless control, layout, and
-    text component (<code>ricdom/ui</code>, no <code>app.use()</code> needed).</li>
-  <li><a href="ui.html">ui.html</a> — dialog, popup, toast, and tooltip (stateful
-    components registered via <code>app.use()</code>).</li>
-  <li><a href="composite.html">composite.html</a> — splitter, scroll pane, collapse box,
-    accordion, tabs, dropdown, and the inline menu.</li>
-  <li><a href="tweak.html">tweak.html</a> — <code>createTweakPanel</code>, a dat.GUI-style
-    parameter panel with live-updating output.</li>
-  <li><a href="md-editor.html">md-editor.html</a> — <code>ricdom/md-editor</code>
-    (opt-in subpath, its own IIFE): a real <code>&lt;textarea&gt;</code> with Markdown
-    syntax colors.</li>
-  <li><a href="glass.html">glass.html</a> — the <code>glass</code>/<code>glass-dark</code>
-    frosted-glass themes over a CSS-only wallpaper background, all 7 bundled themes.</li>
-</ul>
+<main>
+  <!-- Shown only while ricdom has not loaded: createApp() replaces the content of #app on its first render.
+       ricdom が読み込めていない間だけ見える文です。createApp() は最初の描画で #app の中身を置き換えます。 -->
+  <div id="app">
+    <p><strong>ricdom has not been built yet.</strong> These pages load <code>../dist/</code>. In the cloned folder, run
+      <code>npm ci</code> and then <code>npm run build</code> once, and reload this page.</p>
+    <p><strong>ricdom がまだビルドされていません。</strong> このページは <code>../dist/</code> を読み込みます。取得したフォルダで
+      <code>npm ci</code> と <code>npm run build</code> を 1 回実行してから、このページを読み込み直してください。</p>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+<script src="../dist/ricdom.iife.min.js"></script>
+<script src="../dist/ricdom-ui.iife.min.js"></script>
+<script src="_i18n.js"></script><script src="_samples.js"></script>
+<script>window.RICDOM_NAV_OPTIONS = { links: [{ href: '../index.html', label: 'Home' }], source: false, samples: false };</script>
+<script src="_nav.js"></script>
+<script>
+  const { t, addDict, onLangChange, getLang } = ricdomI18n;
+
+  addDict('ja', {
+    'ricdom examples': 'ricdom サンプル',
+    'Sample pages. Each one is a single .html file that loads ricdom with plain <script> tags: no bundler, no build step of its own.':
+      'サンプルのページ集です。どれも .html 1 枚で、ricdom を <script> タグで読み込むだけです (bundler も、ページごとのビルドも不要)。',
+    'Build ricdom once, then open any sample.': 'ricdom を 1 回ビルドすれば、どのサンプルも開けます。',
+    'The pages load ../dist/, which exists after you run npm ci and npm run build in the cloned folder. After that, every sample opens straight from disk with no further build.':
+      'サンプルは ../dist/ を読み込みます。取得したフォルダで npm ci と npm run build を実行すると作られます。その後は、どのサンプルも追加のビルドなしで、そのまま開けます。',
+    'To use ricdom in your own page, you do not build anything: load it from a CDN to try it, or install it from npm and copy the files into your app.':
+      '自分のページで ricdom を使うときは、ビルドは要りません。試すなら CDN から読み込み、アプリで使うなら npm からインストールして、ファイルをアプリの中にコピーします。',
+    'Which way to load ricdom (guide)': 'どの読み込み方を選ぶか (ガイド、英語)',
+  });
+
+  const app = ricdom.createApp('#app', {}, () => {
+    const lang = getLang();
+    return {
+      tag: 'div',
+      children: [
+        { tag: 'h1', children: [t('ricdom examples')] },
+        { tag: 'p', children: [t('Sample pages. Each one is a single .html file that loads ricdom with plain <script> tags: no bundler, no build step of its own.')] },
+        {
+          tag: 'p',
+          class: 'build',
+          children: [
+            { tag: 'strong', children: [t('Build ricdom once, then open any sample.')] },
+            ' ',
+            t('The pages load ../dist/, which exists after you run npm ci and npm run build in the cloned folder. After that, every sample opens straight from disk with no further build.'),
+          ],
+        },
+        {
+          tag: 'p',
+          children: [
+            t('To use ricdom in your own page, you do not build anything: load it from a CDN to try it, or install it from npm and copy the files into your app.'),
+            ' ',
+            { tag: 'a', href: '../guide.html#which-way-to-load-ricdom', children: [t('Which way to load ricdom (guide)')] },
+          ],
+        },
+        {
+          tag: 'ol',
+          children: RICDOM_SAMPLES.map((sample) => ({
+            tag: 'li',
+            key: sample.file,
+            children: [
+              { tag: 'span', class: 'num', children: [sample.file.slice(0, 2)] },
+              {
+                tag: 'span',
+                children: [
+                  { tag: 'a', href: sample.file, children: [sample.title[lang] || sample.title.en] },
+                  { tag: 'span', class: 'blurb', children: [sample.blurb[lang] || sample.blurb.en] },
+                ],
+              },
+            ],
+          })),
+        },
+      ],
+    };
+  });
+
+  onLangChange(() => app.renderNow());
+</script>
 </body>
 </html>

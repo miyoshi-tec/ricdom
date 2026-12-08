@@ -61,11 +61,11 @@ are published under the `alpha` tag (`ricdom@alpha`).
 **Which one to use.** The CDN line is the quickest way to try ricdom. For an app that has to
 work offline, or that should not depend on a CDN (an Electron app, a kiosk, an intranet tool),
 install the package and copy the files from `node_modules/ricdom/dist/` into your app. The
-tutorial's [Which way to load ricdom](docs/TUTORIAL.md#which-way-to-load-ricdom) compares the options.
+guide's [Which way to load ricdom](docs/GUIDE.md#which-way-to-load-ricdom) compares the options.
 
 ### From source
 
-To run the demo pages in [examples/](examples/), or to work on ricdom itself, get the source
+To run the sample pages in [examples/](examples/), or to work on ricdom itself, get the source
 and build it once ([Node.js](https://nodejs.org/) 18 or newer):
 
 ```sh
@@ -75,7 +75,7 @@ npm ci
 npm run build
 ```
 
-This creates the `dist/` folder, which the demo pages load. Open **`examples/hello.html`**
+This creates the `dist/` folder, which the sample pages load. Open **`examples/01-hello.html`**
 in a browser (double-clicking the file is enough): the same counter appears. The default
 branch always holds the latest released alpha. To pin an exact version instead, add
 `--branch v2.0.0-alpha.N` with a tag from the
@@ -148,11 +148,12 @@ vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening a public iss
 
 ## Learn more
 
-- [TUTORIAL.md](docs/TUTORIAL.md) — an 11-chapter, code-first walkthrough
+- [TUTORIAL.md](docs/TUTORIAL.md) — the introduction: from the first button to data binding, with live code
+- [GUIDE.md](docs/GUIDE.md) — task-oriented chapters: components, themes and CSS, Electron, moving from v1
 - [SPEC.md](docs/SPEC.md) — the full contract: diffing rules, reactivity, every
   component's props and ARIA behavior
-- [examples/](examples/) — 7 demo pages. Build ricdom once ([From source](#from-source)); after that each
-  page opens straight from your clone with no further build. On GitHub these links show
-  the page source, not the running demo — open `examples/index.html` from your clone.
+- [examples/](examples/) — 16 numbered sample pages. Build ricdom once ([From source](#from-source)); after that
+  each page opens straight from your clone with no further build. On GitHub these links show
+  the page source, not the running page — open `examples/index.html` from your clone.
 - [CHANGELOG.md](CHANGELOG.md) — release history
 - [CONTRIBUTING.md](CONTRIBUTING.md) — developing ricdom itself

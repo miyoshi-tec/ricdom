@@ -3,8 +3,8 @@
 This document states the **contract** of `ricdom` (core), `ricdom/ui`, `ricdom/icons` and
 `ricdom/md-editor`:
 what is guaranteed to be true, and what is guaranteed to stay true across patch/minor
-releases. It contains facts, not recipes — for task-oriented walkthroughs see
-[TUTORIAL.md](TUTORIAL.md); for design rationale see the (Japanese) internal design
+releases. It contains facts, not recipes — for an introduction see
+[TUTORIAL.md](TUTORIAL.md), for task-oriented walkthroughs [GUIDE.md](GUIDE.md); for design rationale see the (Japanese) internal design
 record `docs/DESIGN.ja.md`.
 
 Everything here describes **current, released behavior**. Where v1 (`RicDOM`) behaved
@@ -1004,7 +1004,7 @@ renders translucent as normal, rather than failing.
 subscription. An app that wants to react to the user changing this OS setting while the
 page is open must re-call `applyTheme` itself, e.g. from a
 `matchMedia(...).addEventListener('change', ...)` handler (see
-[TUTORIAL.md §6](TUTORIAL.md#6-theme-and-css) for a snippet).
+[GUIDE.md §6](GUIDE.md#6-theme-and-css) for a snippet).
 
 ### FACT: `--ric-color-bg: transparent` works, for Electron's transparent-window themes
 
@@ -1015,7 +1015,7 @@ paint is `color`/`font-size` (§ below) — there is no other opaque background 
 the attribute selector that would block it. This is the mechanism a `glass`/`glass-dark`
 consumer uses to let an Electron `BrowserWindow`'s own transparency (`backgroundMaterial:
 'acrylic'`/`'mica'`, `vibrancy`, or `transparent: true`) show through instead of the
-theme's built-in wallpaper-gradient `--ric-color-bg` — see TUTORIAL.md §6. `backgroundColor`
+theme's built-in wallpaper-gradient `--ric-color-bg` — see GUIDE.md §6. `backgroundColor`
 must also be transparent (e.g. `'#00000000'`) — an opaque `backgroundColor` on the
 `BrowserWindow` (even Electron's own default) blocks acrylic/mica outright on Windows,
 independent of anything `--ric-color-bg` does.
@@ -1574,6 +1574,20 @@ select is cut with "…" and the arrow stays visible. The outer height is always
   pins that button with `all: unset !important; display: contents !important`, so the shown text
   inherits from the `<select>` whatever the page says about buttons. To style the shown text on
   its own, target the text box: `.ric-select selectedcontent { … }`.
+  The one page rule that still gets through is one that is itself `!important`, at least as
+  specific as `.ric-select > button` (0,1,1), and loaded after `ricdom-ui.css` — for example
+  `[data-ricdom-role="dialog-footer"] button { font-size: 1.05em !important; }`. A select placed
+  where such a rule matches shows its text at that size. Narrow the page rule so it leaves the
+  select's button out: `… button:not(.ric-select > button) { … }`.
+- **A click in the opened list happens inside the `<select>`, even where the list is drawn
+  outside it.** Where the browser supports `appearance: base-select`, the opened list is made of
+  the select's own `<option>` elements, drawn in the top layer, so a click on one has that
+  option as its target. Code that decides "outside" with `element.contains(event.target)` sees
+  it as inside: ricdom's dropdown, popup and dialog do this, and a select inside them can be used
+  without closing them, also when the list extends past their box (checked with real clicks).
+  Code that decides "outside" by the pointer position against a box would see it as outside.
+  Without `base-select` the list is drawn by the operating system and no pointer event reaches
+  the page at all.
 - **A label change of the selected option shows in the same render, focused or not**
   (`2.0.0-alpha.35`; a known limit in `2.0.0-alpha.30`–`34`, where a focused select kept the old
   label until a render after focus had left). Typical case: a language picker that translates
@@ -2289,9 +2303,14 @@ practice. Get a descriptor one of two ways:
   `ICON_NAMES` maps the camelCase export name back to Lucide's original kebab-case name;
   `ICONS_BY_NAME` maps kebab-case → descriptor.
 - `npx ricdom-icon <name> [--json] [--search TERM] [--names]` — returns a bundled
-  descriptor instantly, or fetches and converts one from Lucide if not bundled. No
-  `ricdom/icons` install required; paste the output directly into your own code. This is
-  also how `ricdom/icons` itself is generated/verified.
+  descriptor instantly, or fetches and converts one from Lucide if not bundled. Paste the
+  output directly into your own code; nothing has to be imported from `ricdom/icons`. This
+  is also how `ricdom/icons` itself is generated/verified.
+  - In a project that has ricdom installed, `npx ricdom-icon` runs the installed copy.
+  - Anywhere else, name the package: `npx --package=ricdom@alpha ricdom-icon <name>`.
+    **FACT**: without ricdom installed, a bare `npx ricdom-icon` makes npm look for a
+    separate package called `ricdom-icon`. That name is not ricdom's; the command ships
+    inside the `ricdom` package.
 
 `ricdom/icons` also exports `svgToDescriptor(svg)`, converting an arbitrary SVG string's
 `circle`/`rect`/`polygon`/`line`/`ellipse`/`path` shapes into a single descriptor's path

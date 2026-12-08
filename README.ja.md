@@ -62,7 +62,7 @@ alpha 版を `alpha` タグで公開しています (`ricdom@alpha`)。
 **どれを選ぶか。** CDN の 1 行は、試すのにいちばん早い方法です。ネットワークなしで動かすアプリや、
 CDN に頼りたくないアプリ (Electron のアプリ、展示用の端末、社内ツール) では、パッケージを
 インストールして、`node_modules/ricdom/dist/` のファイルをアプリの中にコピーして読み込みます。
-選び方は、チュートリアルの [Which way to load ricdom](docs/TUTORIAL.md#which-way-to-load-ricdom) (英語) に
+選び方は、ガイドの [Which way to load ricdom](docs/GUIDE.md#which-way-to-load-ricdom) (英語) に
 まとめています。
 
 ### ソースから
@@ -77,7 +77,7 @@ npm ci
 npm run build
 ```
 
-これで、デモが読み込む `dist/` フォルダができます。**`examples/hello.html`** をブラウザで
+これで、デモが読み込む `dist/` フォルダができます。**`examples/01-hello.html`** をブラウザで
 開くと (ファイルをダブルクリックするだけです)、同じカウンターが表示されます。既定のブランチは、
 いつも最新のリリース版 (alpha) です。特定の版に固定したいときは、
 [タグの一覧](https://github.com/miyoshi-tec/ricdom/tags) にあるタグを `--branch v2.0.0-alpha.N` の形で
@@ -149,11 +149,12 @@ ricdom は、**三好製作所** (Miyoshi Seisakusyo) が開発・運営して�
 
 ## 詳しく知る
 
-- [docs/TUTORIAL.md](docs/TUTORIAL.md) — 11 章構成、コード先行のチュートリアル (英語)
+- [docs/TUTORIAL.ja.md](docs/TUTORIAL.ja.md) — 入門: 最初のボタンからデータバインディングまで (英語版は [TUTORIAL.md](docs/TUTORIAL.md))
+- [docs/GUIDE.md](docs/GUIDE.md) — 実践ガイド: 部品・テーマと CSS・Electron・v1 からの移行 (英語)
 - [docs/SPEC.md](docs/SPEC.md) — 契約全体: 差分パッチの規則・リアクティビティ・各部品の
   props と ARIA 契約 (英語)
-- [examples/](examples/) — デモ 7 本。ricdom を 1 回ビルドすれば ([ソースから](#ソースから))、各デモは追加の
-  ビルドなしで、取得したフォルダからそのまま開けます。GitHub 上のリンクで見えるのはページの
+- [examples/](examples/) — 番号つきのサンプル 16 本。ricdom を 1 回ビルドすれば ([ソースから](#ソースから))、各サンプルは
+  追加のビルドなしで、取得したフォルダからそのまま開けます。GitHub 上のリンクで見えるのはページの
   ソースで、動く画面ではありません。取得したフォルダの `examples/index.html` を開いてください。
 - [CHANGELOG.md](CHANGELOG.md) — リリース履歴
 - [CONTRIBUTING.md](CONTRIBUTING.md) — ricdom 自体の開発 (英語)

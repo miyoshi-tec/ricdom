@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ricdom — 10 Tweak panel (no build step)</title>
+<!-- ricdom-ui.css styles ricdom's UI components (load it before your own CSS). _fonts.css only sets this site's fonts.
+     ricdom-ui.css は ricdom の UI 部品の見た目です (自分の CSS より先に読み込みます)。_fonts.css はこのサイトのフォント設定だけです。 -->
+<link rel="stylesheet" href="../dist/ricdom-ui.css">
+<link rel="stylesheet" href="_fonts.css">
+<style>
+  h1 { font-size: 1.1rem; }
+  .app-shell { max-width: 900px; margin: 2rem auto; }
+  .demo-row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .stage {
+    width: 260px; height: 260px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius);
+    background: color-mix(in srgb, var(--ric-color-bg) 92%, var(--ric-color-fg) 8%);
+    overflow: hidden;
+  }
+  .shape { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 600; user-select: none; }
+</style>
+</head>
+<body>
+<!--
+  10 Tweak panel: createTweakPanel builds a parameter panel from a plain data object.
+  Change a number, colour or option in the panel and the shape on the right follows at once.
+  No build step: two scripts (ricdom, then ricdom/ui) and one stylesheet.
+
+  10 tweak パネル: createTweakPanel は、普通のデータのオブジェクトからパラメータ調整パネルを作ります。
+  パネルで数値・色・選択肢を変えると、右の図形がその場で変わります。
+  ビルド不要: <script> 2 本 (ricdom → ricdom/ui) と CSS 1 本で動きます。
+-->
+<div id="app"></div>
+
+<!-- Optional: highlight.js colours the code in this site's Source view. ricdom does not need it.
+     任意: highlight.js はこのサイトの「ソース」表示を色分けします。ricdom 自体には不要です。 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+<!-- ricdom itself: the core first, then the UI components. They define the globals ricdom and ricdomUI.
+     ricdom 本体: コア → UI 部品の順に読み込みます。グローバル変数 ricdom と ricdomUI ができます。 -->
+<script src="../dist/ricdom.iife.min.js"></script>
+<script src="../dist/ricdom-ui.iife.min.js"></script>
+<!-- Docs-site helpers, not part of ricdom: the nav bar (theme, language, previous / next page) and t() for translations.
+     このサイト専用の補助で、ricdom の一部ではありません: ナビバー (テーマ・言語・前後のページ) と翻訳用の t() です。 -->
+<script src="_i18n.js"></script><script src="_samples.js"></script><script src="_nav.js"></script>
+<script>
+  // A short name for the UI components.
+  // UI 部品を短い名前で呼べるようにします。
+  const U = ricdomUI;
+
+  // Site helper: t(text, { ja: '...' }) returns the text in the chosen language. Every string on this
+  // page is used once, so its Japanese is written right where it is used.
+  // サイトの補助: t(文字列, { ja: '…' }) は選択中の言語の文字列を返します。このページの文字列は
+  // どれも 1 回しか使わないので、使う場所に日本語を書いています。
+  const { t, onLangChange } = ricdomI18n;
+
+  // The starting values. A function, so "Reset to defaults" can make a fresh copy every time.
+  // 初期値です。「既定値に戻す」で毎回新しい複製を作れるように、関数にしています。
+  const defaults = () => ({
+    size: 120,
+    color: '#4f8ef7',
+    rotation: 0,
+    rounded: 16,
+    mode: 'square',
+    showLabel: true,
+    label: 'ricdom',
+    border: { width: 2, color: '#1e293b' },
+    extra: { opacity: 100, shadow: false },
+  });
+
+  // `params` is the data handed to the panel. Tier 1 makes one row per property from its type:
+  // number -> number field, string -> text field (or a colour picker for colours),
+  // boolean -> checkbox, plain object -> folder. Tier 2 (`keys` below) changes some of them:
+  // size, rotation and rounded become sliders, and mode becomes radio buttons.
+  // `params` はパネルに渡すデータです。Tier 1 では、プロパティの型から 1 行ずつ自動で作ります:
+  // 数値 → 数値欄、文字列 → テキスト欄 (色なら色の選択)、真偽値 → チェックボックス、オブジェクト → フォルダ。
+  // Tier 2 (下の `keys`) で一部を変えています: size・rotation・rounded はスライダーに、mode はラジオボタンにします。
+  const state = { params: defaults() };
+
+  // The panel keeps state (which folders are open), so it is registered with app.use() in `setup`
+  // (createApp's 4th argument), which runs once right before the first render.
+  // パネルは状態 (どのフォルダが開いているか) を持つので、`setup` (createApp の 4 番目の引数) で app.use() を使って登録します。
+  // setup は最初の描画の直前に 1 回だけ実行されます。
+  let tweak;
+
+  // The shape on the right, drawn straight from the parameters.
+  // 右側の図形です。パラメータからそのまま描きます。
+  const shapeNode = (p) => ({
+    tag: 'div',
+    class: 'shape',
+    style: {
+      width: `${p.size}px`,
+      height: `${p.size}px`,
+      background: p.color,
+      borderRadius: p.mode === 'circle' ? '50%' : `${p.rounded}px`,
+      border: `${p.border.width}px solid ${p.border.color}`,
+      transform: `rotate(${p.rotation}deg)`,
+      transition: 'all 60ms linear',
+    },
+    children: [p.showLabel ? p.label : ''],
+  });
+
+  const app = ricdom.createApp(
+    '#app',
+    state,
+    (s) =>
+      U.uiPanel({
+        class: 'app-shell',
+        children: [
+          { tag: 'h1', children: [t('ricdom — tweak panel', { ja: 'ricdom — tweak パネル' })] },
+          U.uiText({
+            children: [t(
+              'Pass only data and the rows are generated from the types (tier 1); override a few with keys (tier 2). Change a value in the panel and the shape on the right changes at once.',
+              { ja: 'data だけ渡すと型から行が自動生成され (Tier 1)、keys で一部だけ上書きできる (Tier 2)。パネルの値を変えると、右の図形がその場で変わる。' },
+            )],
+          }),
+          {
+            tag: 'div',
+            class: 'demo-row',
+            children: [
+              tweak({
+                title: t('Parameters', { ja: 'パラメータ' }),
+                width: 260,
+                data: s.params,
+                keys: {
+                  size: { type: 'range', min: 40, max: 220, step: 2 },
+                  rotation: { type: 'range', min: 0, max: 360, step: 5 },
+                  rounded: { type: 'range', min: 0, max: 60 },
+                  mode: { type: 'radiobutton', options: ['square', 'circle'] },
+                  // A folder can be given a label and start open.
+                  // フォルダには見出しを付け、最初から開いておくこともできます。
+                  border: {
+                    label: t('Border', { ja: '枠線' }),
+                    open: true,
+                    keys: { width: { type: 'range', min: 0, max: 10 } },
+                  },
+                  // `summary` is shown in the folder header only while it is closed, so a collapsed
+                  // folder still shows its current values.
+                  // `summary` はフォルダが閉じている間だけ見出しに表示されます。閉じていても今の値がわかります。
+                  extra: {
+                    label: t('Details', { ja: '詳細' }),
+                    summary: `${s.params.extra.opacity}% / ${s.params.extra.shadow ? t('shadow', { ja: '影あり' }) : t('no shadow', { ja: '影なし' })}`,
+                  },
+                  // A row that is not in `data`: `get` computes the area from size. It is display-only
+                  // and never stored in s.params.
+                  // `data` に無い行です: `get` が size から面積を計算します。表示するだけで、s.params には保存されません。
+                  area: { label: t('Area (approx.)', { ja: '面積 (概算)' }), get: () => Math.round(s.params.size * s.params.size) },
+                },
+                // Tier 3: your own rows (here a reset button) after the generated ones.
+                // Tier 3: 自動で作られた行の後ろに、自分の行 (ここではリセットボタン) を足せます。
+                rows: [
+                  U.uiButton({
+                    children: [t('Reset to defaults', { ja: '既定値に戻す' })],
+                    onclick: () => {
+                      s.params = defaults();
+                    },
+                  }),
+                ],
+              }),
+              { tag: 'div', class: 'stage', children: [shapeNode(s.params)] },
+            ],
+          },
+        ],
+      }),
+    { setup: (a) => { tweak = a.use(U.createTweakPanel()); } },
+  );
+
+  // Site helper: t() returns a plain string, so draw again once when the language changes.
+  // サイトの補助: t() の戻り値はただの文字列なので、言語が変わったら 1 回描き直します。
+  onLangChange(() => app.renderNow());
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ricdom — Tutorial</title>
+<link rel="stylesheet" href="dist/ricdom-ui.css">
+<link rel="stylesheet" href="_site.css">
+<link rel="stylesheet" href="examples/_fonts.css">
+<meta name="description" content="The ricdom tutorial: from the first button to data binding, with live examples. English and Japanese.">
+<!-- Readers that do not run JavaScript get the .site-static block below. This line hides it for everyone else. -->
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<!--
+  The tutorial is the Markdown file in docs/, fetched and drawn with uiMdPre (dogfooding).
+  English -> docs/TUTORIAL.md, Japanese -> docs/TUTORIAL.ja.md, switched by the nav bar's
+  language selector or by ?lang=en / ?lang=ja in the URL. ```html live fences become a code block plus a running sandboxed iframe
+  (see _doc.js).
+-->
+<main class="site-main">
+<!-- Plain HTML for readers that do not run JavaScript: where the text of this page lives. -->
+<div class="site-static">
+  <h1>ricdom tutorial</h1>
+  <p>This page draws the tutorial from a Markdown file with JavaScript. The same text, as Markdown:</p>
+  <ul>
+    <li><a href="docs/TUTORIAL.md">Tutorial (English)</a></li>
+    <li><a href="docs/TUTORIAL.ja.md" lang="ja" hreflang="ja">チュートリアル (日本語)</a></li>
+  </ul>
+  <p><a href="index.html">ricdom home</a></p>
+</div>
+<div id="app"></div></main>
+
+<!-- highlight.js (same cdnjs build as the v1 docs). Optional: uiMdPre / uiCodePre colour fences when window.hljs exists; _nav.js swaps its colour sheet with the theme. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+<script src="dist/ricdom.iife.min.js"></script>
+<script src="dist/ricdom-ui.iife.min.js"></script>
+<script src="examples/_i18n.js"></script>
+<script src="_site.js"></script>
+<script src="examples/_nav.js"></script>
+<script src="_doc.js"></script>
+<script>
+  ricdomDoc.mount({
+    target: '#app',
+    url: (lang) => (lang === 'ja' ? 'docs/TUTORIAL.ja.md' : 'docs/TUTORIAL.md'),
+    // A link to the other file inside the text ("the Japanese version is TUTORIAL.ja.md") switches
+    // this page to that language: tutorial.html?lang=ja.
+    langFiles: { 'TUTORIAL.md': 'en', 'TUTORIAL.ja.md': 'ja' },
+  });
+</script>
+</body>
+</html>
