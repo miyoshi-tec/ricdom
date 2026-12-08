@@ -21,14 +21,17 @@ const read = (path: string): string => readFileSync(join(process.cwd(), path), '
 const pkg = JSON.parse(read('package.json')) as { version: string };
 
 // 利用者が読んで、そのまま貼り付ける文書。CHANGELOG と設計書は「過去の版の記録」なので対象外。
-const DOCS = ['README.md', 'README.ja.md', 'docs/TUTORIAL.md', 'docs/TUTORIAL.ja.md', 'docs/GUIDE.md', 'docs/SPEC.md'];
+// site/index.html はサイトのトップで、「まず動かす」の例を HTML にそのまま書いている (設計書 §64)。
+const DOCS = ['README.md', 'README.ja.md', 'docs/TUTORIAL.md', 'docs/TUTORIAL.ja.md', 'docs/GUIDE.md', 'docs/SPEC.md', 'site/index.html'];
 
 // `cdn.jsdelivr.net/npm/ricdom@<版>/…` と `esm.sh/ricdom@<版>` の <版> を取り出す。
 // 版の終わりは `/` か、URL の終わり (引用符・空白・バッククォート・閉じ括弧)。
 const CDN_VERSION = /(?:cdn\.jsdelivr\.net\/npm|unpkg\.com|esm\.sh)\/ricdom@([^/'"`\s)]+)/g;
 
 // `npm install … ricdom@<版>` の <版> を取り出す。`ricdom@alpha` は配布タグ (版ではない) なので、比べるときに外す。
-const NPM_INSTALL_VERSION = /npm install[^\n]*\bricdom@([^\s`'")]+)/g;
+// 版 (またはタグ) に使える文字だけを取る: HTML の中では `ricdom@alpha</code>` や `ricdom@alpha,` のように、
+// すぐ後ろに空白でない文字が続く。
+const NPM_INSTALL_VERSION = /npm install[^\n]*\bricdom@([\w.-]+)/g;
 
 describe('文書の CDN の URL', () => {
   for (const doc of DOCS) {
@@ -50,6 +53,28 @@ describe('文書の CDN の URL', () => {
       expect(versions.filter((v) => v !== 'alpha' && v !== pkg.version)).toEqual([]);
     });
   }
+
+  // 2026-12-08 の外部レビュー (設計書 §64): サイトのトップに導入の手順が無く、α 版であることも
+  // 書いていなかった。npm の `latest` は 2.0.0 を出すまで α を指さないので、`@alpha` を付けない
+  // `npm install ricdom` を案内すると、別の版が入る。
+  it('サイトのトップ (site/index.html) に、版を固定した例と npm install ricdom@alpha があり、いまの版を書いている', () => {
+    const top = read('site/index.html');
+    expect([...top.matchAll(CDN_VERSION)].length).toBeGreaterThan(0);
+    expect(top).toContain('npm install ricdom@alpha');
+    expect(top).toContain(`<code>${pkg.version}</code>`);
+    // `@alpha` も版も付けない `npm install ricdom` を、利用者向けの文書に書かない。
+    for (const doc of DOCS) {
+      expect(/npm install(?: --[a-z-]+)* ricdom(?![@\w-])/.test(read(doc)), doc).toBe(false);
+    }
+  });
+
+  // ricdom を入れていない場所で `npx ricdom-icon` と打つと、npm は `ricdom-icon` という名前の
+  // 別のパッケージを探しに行く (ricdom のものではない)。パッケージを名指しする形を案内する。
+  it('アイコンの CLI は、ricdom を入れていない場所で動く形 (npx --package=ricdom@alpha ricdom-icon) も案内する', () => {
+    for (const doc of ['docs/SPEC.md', 'site/icons.html']) {
+      expect(read(doc), doc).toContain('npx --package=ricdom@alpha ricdom-icon');
+    }
+  });
 
   it('GUIDE に「どの読み込み方を選ぶか」の節があり、README・TUTORIAL (英・日) がそこを指す', () => {
     const guide = read('docs/GUIDE.md');

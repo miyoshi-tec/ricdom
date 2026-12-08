@@ -10,13 +10,31 @@
 // ricdomI18n.addDict('ja', { 'English text': '日本語' }). When both exist, the inline one wins (it
 // is the one next to the code). scripts/checkI18n.mjs fails CI when a t() key has neither.
 // Re-render on language change: ricdomI18n.onLangChange(() => app.renderNow()).
+// The language comes from `?lang=en` / `?lang=ja` in the URL when present, else from the last choice
+// (localStorage), else from the browser.
 (function () {
   var LANGS = ['en', 'ja'];
   var STORAGE_KEY = 'ricdom-site.lang';
   var dict = {};
   var listeners = [];
 
+  // `?lang=en` / `?lang=ja` in the URL names the language, so a link can point at one language
+  // of a page. An unknown value is ignored.
+  var fromUrl = function () {
+    try {
+      var q = new URLSearchParams(location.search).get('lang');
+      return LANGS.indexOf(q) >= 0 ? q : null;
+    } catch (e) { return null; }
+  };
+
+  // Order: the URL, then the language chosen last time, then the browser's language. A language
+  // named in the URL is also remembered, so the next page opens in it too.
   var detect = function () {
+    var q = fromUrl();
+    if (q) {
+      try { localStorage.setItem(STORAGE_KEY, q); } catch (e) { /* ignore */ }
+      return q;
+    }
     try {
       var stored = localStorage.getItem(STORAGE_KEY);
       if (LANGS.indexOf(stored) >= 0) return stored;
@@ -54,6 +72,14 @@
       lang = next;
       try { localStorage.setItem(STORAGE_KEY, next); } catch (e) { /* ignore */ }
       document.documentElement.lang = next;
+      // Keep `?lang=` in step, or a reload would bring the old language back. The hash stays.
+      if (fromUrl()) {
+        try {
+          var url = new URL(location.href);
+          url.searchParams.set('lang', next);
+          history.replaceState(history.state, '', url);
+        } catch (e) { /* ignore */ }
+      }
       listeners.slice().forEach(function (fn) { fn(next); });
     },
     onLangChange: function (fn) {

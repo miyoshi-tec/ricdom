@@ -1,6 +1,12 @@
-// Markdown document viewer shared by tutorial.html and spec.html (plain script).
+// Markdown document viewer shared by tutorial.html, guide.html and spec.html (plain script).
 //
-//   ricdomDoc.mount({ target: '#app', url: (lang) => 'docs/TUTORIAL.ja.md', note: (lang) => 'text' | null })
+//   ricdomDoc.mount({
+//     target: '#app',
+//     url: (lang) => 'docs/TUTORIAL.ja.md',     // the Markdown file to draw for a language
+//     note: (lang) => 'text' | null,            // optional line above the document
+//     docLang: (lang) => 'en',                  // optional: the language the document is written in (default: lang)
+//     langFiles: { 'TUTORIAL.md': 'en', 'TUTORIAL.ja.md': 'ja' }, // optional: this page's own files, by language
+//   })
 //
 // Dogfooding: the document is fetched, split at live-demo fences, and drawn with ricdomUI.uiMdPre
 // inside ricdomUI.uiPanel. A sticky table of contents is built from the ## / ### headings.
@@ -102,18 +108,30 @@
     );
   };
 
-  // Relative .md links inside the documents point at sibling files; map them onto the site.
+  // Relative links inside the documents are written for readers on GitHub, where they point at
+  // sibling files. On the site they are mapped onto the site's own pages:
+  //   - SPEC.md / GUIDE.md / TUTORIAL.md  -> the page that draws that document
+  //   - TUTORIAL.ja.md                    -> the tutorial page, in Japanese (`?lang=ja`)
+  //   - a file that is another language of the page being read (`langFiles`, e.g. the "English
+  //     version" link at the top of the Japanese tutorial) -> the same page in that language
+  //   - ../examples/…                     -> the running samples on the site, not their source
+  //   - anything else above docs/ (CHANGELOG.md, CONTRIBUTING.md, …) -> the file on GitHub
   var GITHUB = 'https://github.com/miyoshi-tec/ricdom/blob/main/';
-  var rewriteHref = function (href) {
+  var rewriteHref = function (href, langFiles) {
     if (!href || /^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(href)) return null;
     var hashAt = href.indexOf('#');
     var path = hashAt >= 0 ? href.slice(0, hashAt) : href;
     var hash = hashAt >= 0 ? href.slice(hashAt) : '';
     var file = path.split('/').pop();
+    if (langFiles && langFiles[file]) return location.pathname.split('/').pop() + '?lang=' + langFiles[file] + hash;
     if (file === 'SPEC.md') return 'spec.html' + hash;
-    if (file === 'TUTORIAL.md' || file === 'TUTORIAL.ja.md') return 'tutorial.html' + hash;
+    if (file === 'TUTORIAL.ja.md') return 'tutorial.html?lang=ja' + hash;
+    if (file === 'TUTORIAL.md') return 'tutorial.html' + hash;
     if (file === 'GUIDE.md') return 'guide.html' + hash;
-    if (file === 'CHANGELOG.md') return 'CHANGELOG.md';
+    if (path.indexOf('../examples/') === 0) {
+      var sample = path.slice(3);
+      return (/\/$/.test(sample) ? sample + 'index.html' : sample) + hash;
+    }
     if (path.indexOf('../') === 0) return GITHUB + path.replace(/^(\.\.\/)+/, '') + hash;
     if (/\.md$/.test(path)) return 'docs/' + path + hash;
     return null;
@@ -127,6 +145,10 @@
         { lang: I.getLang(), status: 'loading', segments: [], toc: [] },
         function (s) {
           var note = opts.note ? opts.note(s.lang) : null;
+          // The language the document itself is written in. An English-only document keeps
+          // lang="en" on its text while the rest of the page is Japanese, so screen readers and
+          // translation tools treat it as English.
+          var docLang = opts.docLang ? opts.docLang(s.lang) : s.lang;
           var body;
           if (s.status === 'loading') {
             body = [U.uiText({ children: [t('Loading…')] })];
@@ -166,6 +188,7 @@
                 ? {
                     tag: 'nav',
                     class: 'doc-toc',
+                    lang: docLang,
                     'aria-label': t('Table of contents'),
                     children: s.toc.map(function (e) {
                       return { tag: 'a', key: e.id, href: '#' + e.id, class: e.level === 3 ? 'is-h3' : '', children: [e.text] };
@@ -177,7 +200,7 @@
                 class: 'doc-main',
                 children: [
                   note ? { tag: 'p', class: 'site-note', children: [note] } : null,
-                  U.uiPanel({ class: 'doc-body', children: body }),
+                  U.uiPanel({ class: 'doc-body', lang: docLang, children: body }),
                 ],
               },
             ],
@@ -195,7 +218,7 @@
           heads.forEach(function (h, i) { h.id = toc[i].id; });
         }
         root.querySelectorAll('a[href]').forEach(function (a) {
-          var next = rewriteHref(a.getAttribute('href'));
+          var next = rewriteHref(a.getAttribute('href'), opts.langFiles);
           if (next) a.setAttribute('href', next);
         });
       };

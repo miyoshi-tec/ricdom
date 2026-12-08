@@ -92,7 +92,7 @@ window.RICDOM_SAMPLES = [
   },
   {
     file: '11-multiple-apps-islands.html',
-    title: { en: 'Several apps and islands', ja: '複数のアプリと島' },
+    title: { en: 'Apps inside an existing page', ja: '既存のページにアプリを埋め込む' },
     blurb: {
       en: 'Small apps inside a hand-written page, a canvas that ricdom leaves alone, and portalTo.',
       ja: '手書きのページに差し込む小さなアプリ、ricdom が触らない canvas、portalTo。',

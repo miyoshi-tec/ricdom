@@ -7,13 +7,58 @@
 <link rel="stylesheet" href="dist/ricdom-ui.css">
 <link rel="stylesheet" href="_site.css">
 <link rel="stylesheet" href="examples/_fonts.css">
+<meta name="description" content="ricdom is a small JavaScript UI library: write the UI as plain objects, assign to state, and the real DOM updates. No build step, about 5 KB gzipped, MIT licensed.">
+<!-- Readers that do not run JavaScript get the .site-static block below. This line hides it for everyone else. -->
+<script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
 <!--
   Landing page of the docs site. It is itself a ricdom app with no build step: two IIFE bundles,
   the shared i18n helper and the shared nav bar (theme and language selectors).
 -->
-<main class="site-main"><div id="app"></div></main>
+<main class="site-main">
+<!--
+  Plain HTML for readers that do not run JavaScript (AI tools that only fetch the HTML, search
+  engines, text browsers): what ricdom is, the current version, the smallest example, and direct
+  links to the documents as Markdown. The app below shows the same things, and reads the example
+  in "Get started" from the <pre> here, so the code is written once.
+  The version appears three times in this block; tests/docsCdnVersion.test.ts fails when one of
+  them is not the version in package.json.
+-->
+<div class="site-static">
+  <h1>ricdom</h1>
+  <p>ricdom is a small JavaScript UI library for web pages and Electron apps. You write the UI as plain objects and assign to state; the real DOM updates. There is no build step, the core is about 5 KB gzipped, and it is MIT licensed.</p>
+  <p lang="ja">ricdom は、Web ページと Electron アプリのための小さな JavaScript の UI ライブラリです。UI をオブジェクトで書き、state に代入すると、実 DOM が更新されます。</p>
+  <p>ricdom 2 is in alpha: the current release is <code>2.0.0-alpha.40</code>, and the API can still change before 2.0.0.</p>
+  <h2>Get started</h2>
+  <p>Save this as an <code>.html</code> file and open it in a browser. Press <strong>+</strong> and <code>0</code> becomes <code>1</code>. There is nothing to install and nothing to build.</p>
+  <pre><code>&lt;div id="app"&gt;&lt;/div&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.40/dist/ricdom.iife.min.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  ricdom.createApp('#app', { count: 0 }, (s) =&gt; ({
+    tag: 'div',
+    children: [
+      { tag: 'button', onclick: () =&gt; { s.count -= 1; }, children: ['-'] },
+      { tag: 'output', children: [String(s.count)] },
+      { tag: 'button', onclick: () =&gt; { s.count += 1; }, children: ['+'] },
+    ],
+  }));
+&lt;/script&gt;</code></pre>
+  <p>With a bundler, install the package and import it: <code>npm install ricdom@alpha</code>, then <code>import { createApp } from 'ricdom'</code>.</p>
+  <h2>Documents</h2>
+  <ul>
+    <li><a href="docs/TUTORIAL.md">Tutorial (English, Markdown)</a>: from the first button to data binding</li>
+    <li><a href="docs/TUTORIAL.ja.md" lang="ja" hreflang="ja">チュートリアル (日本語、Markdown)</a></li>
+    <li><a href="docs/GUIDE.md">Guide (English, Markdown)</a>: loading ricdom, components, themes, Electron, moving from v1</li>
+    <li><a href="docs/SPEC.md">Specification (English, Markdown)</a>: every API and the rules of how it behaves</li>
+    <li><a href="examples/index.html">Examples</a>: 16 sample pages that run without a build step</li>
+    <li><a href="https://github.com/miyoshi-tec/ricdom">Source code and issues on GitHub</a></li>
+    <li><a href="https://www.npmjs.com/package/ricdom">The package on npm</a></li>
+    <li><a href="https://github.com/miyoshi-tec/ricdom/blob/main/CHANGELOG.md">Changelog</a></li>
+  </ul>
+  <p>Developed and maintained by Miyoshi Seisakusyo. Contact: <a href="mailto:support@miyoshi-seisakusyo.jp">support@miyoshi-seisakusyo.jp</a></p>
+</div>
+<div id="app"></div></main>
 
 <!-- highlight.js (same cdnjs build as the v1 docs). Optional: uiMdPre / uiCodePre colour fences when window.hljs exists; _nav.js swaps its colour sheet with the theme. -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
@@ -28,16 +73,24 @@
 
   addDict('ja', {
     'Write UI as plain objects. Assign to state. The real DOM updates.': 'UI をオブジェクトで書く。state に代入する。実 DOM が更新される。',
+    'ricdom 2 is in alpha: the current release is {0}, and the API can still change before 2.0.0.':
+      'ricdom 2 は α 版です。いまの版は {0} で、2.0.0 までに API が変わることがあります。',
     'Plain-object UI tree': 'オブジェクトで書く UI ツリー',
-    'No JSX, no template compiler, no DSL to learn. A component is just an object literal, typed end to end.':
-      'JSX もテンプレートコンパイラも専用構文も不要。コンポーネントはただのオブジェクトリテラルで、最初から最後まで型が付きます。',
-    'Proxy state, no ceremony': '儀式のいらない Proxy state',
+    'No JSX, no template compiler, no DSL to learn. A component is just an object literal. In TypeScript it is type-checked and autocompleted; in plain JavaScript it runs as it is.':
+      'JSX もテンプレートコンパイラも専用構文も不要。コンポーネントはただのオブジェクトリテラルです。TypeScript で書けば型チェックと補完が効き、素の JavaScript でもそのまま動きます。',
+    'Assign to state, and the screen follows': '代入するだけで画面が更新される',
     'app.count += 1 re-renders. No store, no reducer, no subscription to wire up by hand.':
       'app.count += 1 で再描画されます。ストアもリデューサも手書きの購読も不要です。',
     'No build step, ever, for consumers': '利用側にビルド不要',
-    'One <script> tag or one import and it runs. TypeScript is how ricdom itself is built, not something you must adopt.':
-      '<script> 1 本、または import 1 本で動きます。TypeScript は ricdom 自身を作るための道具で、利用者に強制するものではありません。',
+    'One <script> tag or one import and it runs. ricdom itself is written in TypeScript, but your app does not have to be.':
+      '<script> 1 本、または import 1 本で動きます。ricdom 自身は TypeScript で書いていますが、使う側は JavaScript のままで構いません。',
     'Try it: the counter below is a ricdom app.': '試してみる: 下のカウンターは ricdom アプリです。',
+    'Get started': 'まず動かす',
+    'Save this as an .html file and open it in a browser. Press + and 0 becomes 1. There is nothing to install and nothing to build.':
+      'これを .html ファイルとして保存して、ブラウザで開きます。+ を押すと 0 が 1 になります。インストールもビルドも要りません。',
+    'With a bundler, install the package and import it.': 'バンドラーを使う場合は、パッケージを入れて import します。',
+    'Not sure which one to use?': 'どちらを使うか迷ったら:',
+    'Which way to load ricdom (guide)': '読み込み方の選び方 (ガイド、英語)',
     'Examples': 'サンプル',
     'Build-free demo pages, from Hello to themes': 'Hello からテーマまで、ビルド不要のデモ集',
     'Tutorial': 'チュートリアル',
@@ -45,7 +98,7 @@
     'Guide': 'ガイド',
     'Components, themes, Electron, moving from v1': '部品・テーマ・Electron・v1 からの移行 (英語)',
     'Spec': '仕様',
-    'Every rule and FACT, in English': 'すべての規則と FACT (英語)',
+    'Every API and the rules of how it behaves': 'API と動作ルールの詳しい仕様 (英語)',
     'Icons': 'アイコン',
     'Icon playground and copy-ready snippets': 'アイコン一覧とコピー用スニペット',
     'GitHub': 'GitHub',
@@ -53,11 +106,15 @@
     'Changelog': '変更履歴',
     'What changed in every release': '各リリースの変更点',
     'npm': 'npm',
-    'The published package: install it, or load its files from a CDN': '公開しているパッケージ。インストールするか、CDN からファイルを読み込みます',
+    'npm install ricdom@alpha, or load the files from a CDN': 'npm install ricdom@alpha で入れるか、CDN からファイルを読み込みます',
     'MIT licensed. Core is about 5 KB gzipped.': 'MIT ライセンス。コアは gzip で約 5 KB。',
     'Developed and maintained by Miyoshi Seisakusyo.': '開発と保守: 三好製作所 (Miyoshi Seisakusyo)。',
     'Contact:': '連絡先:',
   });
+
+  // The example shown under "Get started" is the <pre> of the static block above, so the page
+  // carries one copy of it.
+  const QUICK_START = document.querySelector('.site-static pre').textContent;
 
   const link = (href, label, sub) => ({
     tag: 'li',
@@ -69,6 +126,8 @@
     children: [
       { tag: 'h1', children: ['ricdom'] },
       { tag: 'p', class: 'site-lede', children: [t('Write UI as plain objects. Assign to state. The real DOM updates.')] },
+      // ricdom.version is the version of the bundle this page loaded.
+      { tag: 'p', class: 'site-note site-alpha', children: [t`ricdom 2 is in alpha: the current release is ${ricdom.version}, and the API can still change before 2.0.0.`] },
       {
         tag: 'ul',
         class: 'site-points',
@@ -77,13 +136,13 @@
             tag: 'li',
             children: [
               { tag: 'strong', children: [t('Plain-object UI tree')] },
-              t('No JSX, no template compiler, no DSL to learn. A component is just an object literal, typed end to end.'),
+              t('No JSX, no template compiler, no DSL to learn. A component is just an object literal. In TypeScript it is type-checked and autocompleted; in plain JavaScript it runs as it is.'),
             ],
           },
           {
             tag: 'li',
             children: [
-              { tag: 'strong', children: [t('Proxy state, no ceremony')] },
+              { tag: 'strong', children: [t('Assign to state, and the screen follows')] },
               t('app.count += 1 re-renders. No store, no reducer, no subscription to wire up by hand.'),
             ],
           },
@@ -91,7 +150,7 @@
             tag: 'li',
             children: [
               { tag: 'strong', children: [t('No build step, ever, for consumers')] },
-              t('One <script> tag or one import and it runs. TypeScript is how ricdom itself is built, not something you must adopt.'),
+              t('One <script> tag or one import and it runs. ricdom itself is written in TypeScript, but your app does not have to be.'),
             ],
           },
         ],
@@ -110,16 +169,35 @@
         ],
       }),
       {
+        tag: 'section',
+        class: 'site-start',
+        children: [
+          { tag: 'h2', children: [t('Get started')] },
+          { tag: 'p', children: [t('Save this as an .html file and open it in a browser. Press + and 0 becomes 1. There is nothing to install and nothing to build.')] },
+          U.uiCodePre({ lang: 'html', children: [QUICK_START] }),
+          { tag: 'p', children: [t('With a bundler, install the package and import it.')] },
+          U.uiCodePre({ lang: 'sh', children: ["npm install ricdom@alpha\n# then, in your code:  import { createApp } from 'ricdom';"] }),
+          {
+            tag: 'p',
+            children: [
+              t('Not sure which one to use?'),
+              ' ',
+              { tag: 'a', href: 'guide.html#which-way-to-load-ricdom', children: [t('Which way to load ricdom (guide)')] },
+            ],
+          },
+        ],
+      },
+      {
         tag: 'ul',
         class: 'site-links',
         children: [
           link('examples/index.html', 'Examples', 'Build-free demo pages, from Hello to themes'),
           link('tutorial.html', 'Tutorial', 'From the first button to data binding'),
           link('guide.html', 'Guide', 'Components, themes, Electron, moving from v1'),
-          link('spec.html', 'Spec', 'Every rule and FACT, in English'),
+          link('spec.html', 'Spec', 'Every API and the rules of how it behaves'),
           link('icons.html', 'Icons', 'Icon playground and copy-ready snippets'),
           link('https://github.com/miyoshi-tec/ricdom', 'GitHub', 'Source code and issues'),
-          link('https://www.npmjs.com/package/ricdom', 'npm', 'The published package: install it, or load its files from a CDN'),
+          link('https://www.npmjs.com/package/ricdom', 'npm', 'npm install ricdom@alpha, or load the files from a CDN'),
           link('https://github.com/miyoshi-tec/ricdom/blob/main/CHANGELOG.md', 'Changelog', 'What changed in every release'),
         ],
       },

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ricdom — 11 Several apps and islands (no build step)</title>
+<title>ricdom — 11 Apps inside an existing page (no build step)</title>
 <!-- ricdom-ui.css styles ricdom's UI components (load it before your own CSS). _fonts.css only sets this site's fonts.
      ricdom-ui.css は ricdom の UI 部品の見た目です (自分の CSS より先に読み込みます)。_fonts.css はこのサイトのフォント設定だけです。 -->
 <link rel="stylesheet" href="../dist/ricdom-ui.css">
@@ -22,12 +22,12 @@
 </head>
 <body>
 <!--
-  11 Several apps and islands: ricdom does not have to own the whole page.
+  11 Apps inside an existing page: ricdom does not have to own the whole page.
   The article below is ordinary hand-written HTML. Five small ricdom apps are mounted into it, each
   with its own state. The third one hands a <canvas> over to an animation loop ("island"), and the
   last one sends its dialog to an element outside itself (portalTo).
 
-  11 複数のアプリと島: ricdom はページ全体を受け持つ必要はありません。
+  11 既存のページにアプリを埋め込む: ricdom はページ全体を受け持つ必要はありません。
   下の記事は、手書きの普通の HTML です。そこへ小さな ricdom アプリを 5 つ、それぞれ別の状態を持たせて
   差し込んでいます。3 つ目は <canvas> をアニメーションのループに明け渡し (「島」)、最後の 1 つは自分の
   ダイアログを自分の外側の要素へ出しています (portalTo)。
@@ -88,7 +88,7 @@
   // 自分のページなら、文章は HTML にそのまま書けば済みます。
   const fillArticle = () => {
     const put = (id, text) => { document.getElementById(id).textContent = text; };
-    put('title', t('Several apps and islands', { ja: '複数のアプリと島' }));
+    put('title', t('Apps inside an existing page', { ja: '既存のページにアプリを埋め込む' }));
     put('lead', t('This article is plain HTML. The boxes in it are separate ricdom apps.', { ja: 'この記事は普通の HTML です。中の箱が、それぞれ別の ricdom アプリです。' }));
     put('h-apps', t('1. Two apps, two states, two themes', { ja: '1. アプリが 2 つ、状態も 2 つ、テーマも 2 つ' }));
     put('p-apps', t('Each createApp call draws into its own element and keeps its own state. The right one is always dark: a theme belongs to an element, not to the page.', { ja: 'createApp は呼ぶたびに、自分の要素の中だけを描き、自分の状態を持ちます。右の箱はいつも dark です。テーマはページではなく、要素に付きます。' }));

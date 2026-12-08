@@ -2303,9 +2303,14 @@ practice. Get a descriptor one of two ways:
   `ICON_NAMES` maps the camelCase export name back to Lucide's original kebab-case name;
   `ICONS_BY_NAME` maps kebab-case → descriptor.
 - `npx ricdom-icon <name> [--json] [--search TERM] [--names]` — returns a bundled
-  descriptor instantly, or fetches and converts one from Lucide if not bundled. No
-  `ricdom/icons` install required; paste the output directly into your own code. This is
-  also how `ricdom/icons` itself is generated/verified.
+  descriptor instantly, or fetches and converts one from Lucide if not bundled. Paste the
+  output directly into your own code; nothing has to be imported from `ricdom/icons`. This
+  is also how `ricdom/icons` itself is generated/verified.
+  - In a project that has ricdom installed, `npx ricdom-icon` runs the installed copy.
+  - Anywhere else, name the package: `npx --package=ricdom@alpha ricdom-icon <name>`.
+    **FACT**: without ricdom installed, a bare `npx ricdom-icon` makes npm look for a
+    separate package called `ricdom-icon`. That name is not ricdom's; the command ships
+    inside the `ricdom` package.
 
 `ricdom/icons` also exports `svgToDescriptor(svg)`, converting an arbitrary SVG string's
 `circle`/`rect`/`polygon`/`line`/`ellipse`/`path` shapes into a single descriptor's path

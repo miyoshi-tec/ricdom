@@ -10,7 +10,19 @@
 .site-footer code { background: var(--ric-code-bg); color: var(--ric-code-fg); padding: 0 4px; border-radius: 4px; }
 a { color: var(--ric-color-accent); }
 
+/* Static entry: plain HTML at the top of each page for readers that do not run JavaScript (AI
+   tools that only fetch the HTML, search engines, text browsers). Each page's <head> sets the
+   `js` class on <html> with one inline line, so the block never shows when scripts run.
+   No --ric-* tokens here: without JavaScript no theme is applied, so they would be empty. */
+.js .site-static { display: none; }
+.site-static { line-height: 1.6; }
+.site-static pre { overflow: auto; padding: 12px; border: 1px solid #8884; border-radius: 6px; font-size: 0.85rem; }
+
 /* Landing page */
+.site-alpha { margin-bottom: 1.5rem; }
+.site-start { margin: 0 0 1.5rem; }
+.site-start h2 { font-size: 1.2rem; margin: 0 0 0.5rem; }
+.site-start p { margin: 0.75rem 0 0.5rem; }
 .site-points { list-style: none; padding: 0; margin: 0 0 1.5rem; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .site-points li { border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius); padding: 12px 16px; background: color-mix(in srgb, var(--ric-color-control) 70%, transparent); }
 .site-points strong { display: block; margin-bottom: 4px; }

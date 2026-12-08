@@ -7,6 +7,9 @@
 <link rel="stylesheet" href="dist/ricdom-ui.css">
 <link rel="stylesheet" href="_site.css">
 <link rel="stylesheet" href="examples/_fonts.css">
+<meta name="description" content="The icons bundled in ricdom/icons: browse them, change size and stroke width, and copy the import line and descriptor.">
+<!-- Readers that do not run JavaScript get the .site-static block below. This line hides it for everyone else. -->
+<script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
 <!--
@@ -14,7 +17,14 @@
   subpath); the page imports it directly and draws each one with ricdomUI.uiIcon from the IIFE
   bundle. Click an icon to copy its import line and descriptor.
 -->
-<main class="site-main"><div id="app"></div></main>
+<main class="site-main">
+<!-- Plain HTML for readers that do not run JavaScript: what this page shows and where it is specified. -->
+<div class="site-static">
+  <h1>ricdom icons</h1>
+  <p>This page draws the icons bundled in <code>ricdom/icons</code> with JavaScript. The icon API is described in the specification: <a href="docs/SPEC.md">docs/SPEC.md</a> (chapter 12, Icons).</p>
+  <p><a href="index.html">ricdom home</a></p>
+</div>
+<div id="app"></div></main>
 
 <script src="dist/ricdom.iife.min.js"></script>
 <script src="dist/ricdom-ui.iife.min.js"></script>
@@ -38,9 +48,12 @@
     'Copied {0}': '{0} をコピーしました',
     'Could not copy to the clipboard': 'クリップボードにコピーできませんでした',
     'No icon matches.': '一致するアイコンがありません。',
-    'Need an icon that is not bundled? Fetch it with `npx ricdom-icon <name>` instead of writing the path by hand.':
-      '同梱されていないアイコンが必要なときは、path を手書きせず `npx ricdom-icon <name>` で取得してください。',
+    'Need an icon that is not bundled? Fetch it instead of writing the path by hand: `npx ricdom-icon <name>` in a project that has ricdom installed, or `npx --package=ricdom@alpha ricdom-icon <name>` anywhere else.':
+      '同梱されていないアイコンが必要なときは、path を手書きせずに取得してください。ricdom を入れたプロジェクトでは `npx ricdom-icon <name>`、それ以外の場所では `npx --package=ricdom@alpha ricdom-icon <name>` です。',
   });
+
+  // A sentence with `code` in backticks, as text and <code> elements.
+  const withCode = (text) => text.split('`').map((part, i) => (i % 2 ? { tag: 'code', children: [part] } : part)).filter((part) => part !== '');
 
   // ICON_NAMES maps the camelCase export name to the kebab-case Lucide name.
   const entries = Object.keys(icons.ICON_NAMES).map((exportName) => ({
@@ -97,7 +110,13 @@
                   children: [U.uiIcon(e.descriptor, { size: s.size, strokeWidth: s.strokeWidth }), { tag: 'span', children: [e.kebab] }],
                 })),
               },
-          { tag: 'p', class: 'site-footer', children: [t('Need an icon that is not bundled? Fetch it with `npx ricdom-icon <name>` instead of writing the path by hand.')] },
+          // Without ricdom installed, a bare `npx ricdom-icon` would look for an npm package of that
+          // name, which is not ricdom's. Naming the package (`--package=ricdom@alpha`) works anywhere.
+          {
+            tag: 'p',
+            class: 'site-footer',
+            children: withCode(t('Need an icon that is not bundled? Fetch it instead of writing the path by hand: `npx ricdom-icon <name>` in a project that has ricdom installed, or `npx --package=ricdom@alpha ricdom-icon <name>` anywhere else.')),
+          },
         ],
       };
     },
