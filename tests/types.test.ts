@@ -7,7 +7,8 @@
 import { describe, expect, it } from 'vitest';
 import { expectTypeOf } from 'expect-type';
 import { createApp } from '../src/app.js';
-import type { App, RicElementNode, RicNode } from '../src/types.js';
+import { component, tags } from '../src/tags.js';
+import type { App, AttrsOf, RicElementNode, RicNode } from '../src/types.js';
 
 describe('型テスト: App<S>', () => {
   it('state のプロパティに型付きでアクセスできる', () => {
@@ -99,5 +100,120 @@ describe('型テスト: RicNode', () => {
     const d: RicNode = 'text';
     const e: RicNode = 42;
     expect([a, b, c, d, e]).toBeDefined();
+  });
+});
+
+describe('型テスト: 属性の名前と値 (2.0.0-alpha.42、設計書 §65)', () => {
+  it('HTML の属性名で書ける (IDL の名前と違うもの・小文字)', () => {
+    const ok: RicElementNode[] = [
+      { tag: 'label', for: 'name' },
+      { tag: 'input', readonly: true, maxlength: 10, tabindex: 0, list: 'names' },
+      { tag: 'input', readOnly: true, maxLength: 10, tabIndex: 0 },
+      { tag: 'input', type: 'number', min: 0, max: '10', step: 0.1 },
+      { tag: 'div', draggable: 'true', 'aria-pressed': 'false', 'aria-label': undefined, 'data-on': true },
+      { tag: 'iframe', sandbox: 'allow-scripts' },
+    ];
+    expect(ok).toHaveLength(6);
+  });
+
+  it('書いても効かない名前と値は型エラーになる', () => {
+    // @ts-expect-error -- 属性名は for。htmlFor と書くと `htmlfor` という無意味な属性になる
+    const a: RicElementNode = { tag: 'label', htmlFor: 'name' };
+    // @ts-expect-error -- 属性名は aria-label。ariaLabel は IDL の名前
+    const b: RicElementNode = { tag: 'div', ariaLabel: 'x' };
+    // @ts-expect-error -- true は `aria-pressed=""` になり、読み上げに伝わらない
+    const c: RicElementNode = { tag: 'button', 'aria-pressed': true };
+    // @ts-expect-error -- 有無の属性ではないので 'true' と書く
+    const d: RicElementNode = { tag: 'div', draggable: true };
+    // @ts-expect-error -- innerHTML は DOM プロパティ。小文字では効かない
+    const e: RicElementNode = { tag: 'div', innerhtml: 'x' };
+    // @ts-expect-error -- 関数は on* にしか書けない
+    const f: RicElementNode = { tag: 'div', title: () => 'x' };
+    expect([a, b, c, d, e, f]).toHaveLength(6);
+  });
+});
+
+describe('型テスト: tags と component (2.0.0-alpha.42、設計書 §65)', () => {
+  const { div, button, input, ul, li, a, label } = tags;
+
+  it('属性の省略・配列・条件・オブジェクト記法の混在が通り、イベントの引数が推論される', () => {
+    const s = { items: [{ id: 1, name: 'a' }], show: true } as { items: { id: number; name: string }[]; show: boolean };
+    const tree: RicNode = div(
+      { class: { on: s.show }, style: { color: 'red' }, 'data-x': 1 },
+      button({ onclick: (ev) => expectTypeOf(ev).toMatchTypeOf<MouseEvent>() }, 'OK'),
+      input({ onkeydown: (ev) => expectTypeOf(ev).toEqualTypeOf<KeyboardEvent>() }),
+      ul(s.items.map((it) => li({ key: it.id }, it.name))),
+      s.show && div('shown'),
+      { tag: 'p', children: ['object'] },
+      label({ for: 'x' }, 'label'),
+      a({ href: '/x' }, 'link'),
+    );
+    expect(tree).toBeTruthy();
+  });
+
+  it('誤りは型エラーになる', () => {
+    // @ts-expect-error -- 属性名の打ち間違い
+    button({ disabeld: true }, 'OK');
+    // @ts-expect-error -- 属性値の型
+    button({ disabled: 'yes' }, 'OK');
+    // @ts-expect-error -- div に無い属性
+    div({ href: '/x' });
+    // @ts-expect-error -- 子は引数で渡す
+    div({ children: ['x'] });
+    // @ts-expect-error -- 子に関数は置けない
+    div(() => 'x');
+    // @ts-expect-error -- 属性は最初の引数だけ
+    div('a', { class: 'x' });
+    // @ts-expect-error -- 存在しないタグ
+    expect(tags.dvi).toBeTypeOf('function');
+  });
+
+  it('component: props の型が付き、必須の props があれば省略できない', () => {
+    type CardProps = AttrsOf<'section'> & { heading: string };
+    const card = component<CardProps>(({ heading, ...rest }, children) => tags.section(rest, tags.h2(heading), ...children));
+    const box = component<{ gap?: number }>((_props, children) => div(...children));
+    card({ heading: 'T', class: 'x', onclick: (ev) => expectTypeOf(ev).toMatchTypeOf<MouseEvent>() }, 'a');
+    box('a');
+    box({ gap: 1 }, 'a', ['b']);
+    expectTypeOf<Parameters<typeof box>[0]>().toEqualTypeOf<{ gap?: number }>();
+    // @ts-expect-error -- heading は必須
+    card({ class: 'x' }, 'a');
+    // @ts-expect-error -- props の打ち間違い
+    box({ gapp: 1 }, 'a');
+
+    // 文字だけを子に取る部品
+    const code = component<{ lang?: string }, string>((_props, children) => tags.pre(children.join('')));
+    expect(code('a', 'b')).toEqual({ tag: 'pre', children: ['ab'] });
+    // @ts-expect-error -- 子は文字列だけ
+    code(div());
+  });
+});
+
+describe('型テスト: SVG の属性 (2.0.0-alpha.42、設計書 §66)', () => {
+  it('図形の属性・表示属性・アニメーションの属性を、オブジェクトでも関数でも書ける', () => {
+    const { svg, g, path, circle, text, linearGradient, stop, marker, animate } = tags;
+    const tree: RicNode = svg(
+      { viewBox: '0 0 24 24', width: 24, height: '1em', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', preserveAspectRatio: 'xMidYMid meet' },
+      g({ transform: 'translate(1 2)', opacity: 0.5 }, path({ d: 'M0 0h1', 'fill-rule': 'evenodd' })),
+      circle({ cx: 5, cy: '50%', r: 4, class: 'dot', onclick: (ev) => expectTypeOf(ev).toMatchTypeOf<MouseEvent>() }),
+      text({ x: 1, y: 2, 'text-anchor': 'middle' }, 'label'),
+      linearGradient({ id: 'g', gradientUnits: 'userSpaceOnUse', x1: 0 }, stop({ offset: '50%', 'stop-color': 'red' })),
+      marker({ refX: 1, markerWidth: 2, orient: 'auto' }),
+      animate({ attributeName: 'r', values: '1;2', dur: '1s', repeatCount: 'indefinite' }),
+      { tag: 'polygon', points: '0,0 1,1', fill: 'red' },
+    );
+    expect(tree).toBeTruthy();
+  });
+
+  it('誤りは型エラーになる', () => {
+    // @ts-expect-error -- SVG の属性名は大文字と小文字を区別する
+    const a: RicElementNode = { tag: 'svg', viewbox: '0 0 1 1' };
+    // @ts-expect-error -- 属性名は stroke-width
+    const b: RicElementNode = { tag: 'path', strokeWidth: 2 };
+    // @ts-expect-error -- circle に x は無い
+    const c: RicElementNode = { tag: 'circle', x: 1 };
+    // @ts-expect-error -- HTML の要素に SVG の属性は書けない
+    const d: RicElementNode = { tag: 'div', viewBox: '0 0 1 1' };
+    expect([a, b, c, d]).toHaveLength(4);
   });
 });

@@ -24,12 +24,18 @@ export type StyleValue = Record<string, string | number>;
 // 属性型の導出 (タグ名 → 属性型)
 // =====================================================================
 
+// 属性の型はここの 1 か所だけで作る。ノードの型 (RicElementNode)・タグの関数 (tags.ts)・
+// ricdom/ui の部品の props は、どれも AttrsOf<タグ名> から作る (2.0.0-alpha.42、設計書 §65)。
+
 // data-*/aria-* は全タグ共通で許可する (React 等の慣例に合わせる)。
 // テンプレートリテラル型のキーなので、他の未知プロパティまでは許可しない
 // (= href のような無関係な属性は依然として型エラーになる)。
+// aria-* に boolean は書けない: コアは true を「空文字の属性」にするので (SPEC §2.1)、
+// `aria-pressed=""` となって読み上げに伝わらない。'true' / 'false' と書く (2.0.0-alpha.42)。
+// null / undefined は「付けない」。
 type DataAriaAttrs = {
-  [key: `data-${string}`]: string | number | boolean;
-  [key: `aria-${string}`]: string | number | boolean;
+  [key: `data-${string}`]: string | number | boolean | null | undefined;
+  [key: `aria-${string}`]: string | number | null | undefined;
 };
 
 // IDL プロパティのうち「プリミティブ値を持つもの」だけを属性候補として拾う。
@@ -38,21 +44,72 @@ type DataAriaAttrs = {
 // null/undefined を許容範囲に含める。
 type PrimitiveIdlValue = string | number | boolean | null | undefined;
 
-type AttrKeys<T> = {
-  [K in keyof T]: T[K] extends PrimitiveIdlValue ? K : never;
-}[keyof T];
+// コアは属性を名前のまま setAttribute する (DOM プロパティとして代入するのは下の DomPropertyKeys だけ)。
+// そのため「IDL の名前」と「HTML の属性名」が違うものは、属性名の方を書けるようにする
+// (2.0.0-alpha.41 までは型が htmlFor を勧め、書くと `htmlfor` という無意味な属性になっていた)。
+interface RenamedAttrs {
+  htmlFor: 'for';
+  httpEquiv: 'http-equiv';
+  acceptCharset: 'accept-charset';
+}
+// 値が object の IDL のうち、属性としては文字列を書くもの (list は <datalist> の id、など)。
+type ObjectIdlAttrs = 'list' | 'form' | 'sandbox' | 'sizes' | 'part' | 'htmlFor';
+// 真偽値の IDL だが、属性としては 'true' / 'false' と書くもの (有無の属性ではない)。
+type TrueFalseAttrs = 'draggable' | 'spellcheck';
+// src/dom.ts の DOM_PROPERTY_KEYS のうち、大文字を含むもの。プロパティなので小文字では書けない。
+type DomPropertyKeys = 'innerHTML' | 'textContent' | 'innerText' | 'scrollTop' | 'scrollLeft';
+// 属性にならない IDL: Node の定数やツリーの情報、ariaLabel 等 (属性は aria-label)、個別に型を決める class / id。
+type ExcludedIdlKeys = Exclude<keyof Node, 'textContent'> | Exclude<keyof ARIAMixin, 'role'> | 'className' | 'id';
 
-// class / id / style / children は BaseNodeProps 側で個別に型定義するため、
-// IDL 側の同名・類似プロパティ (className 等) は自動導出から除外する。
-type ExcludedIdlKeys = 'className' | 'id';
+type AttrName<K> = K extends ExcludedIdlKeys
+  ? never
+  : K extends keyof RenamedAttrs
+    ? RenamedAttrs[K]
+    : K extends DomPropertyKeys
+      ? K
+      : K | Lowercase<K & string>; // HTML の属性名は大文字と小文字を区別しない (readOnly でも readonly でもよい)
+
+// 属性は文字列になるので、文字列の属性には数値も書ける (<input min> など)。
+type AttrValue<K, V> = K extends ObjectIdlAttrs ? string : K extends TrueFalseAttrs ? 'true' | 'false' : V extends string ? V | number : V;
 
 /** タグ固有の属性型 (例: HTMLInputElement → value/checked/placeholder... ) */
-type TagAttrs<T> = Partial<Pick<T, Exclude<AttrKeys<T>, ExcludedIdlKeys>>> & DataAriaAttrs;
+type TagAttrs<T> = {
+  [K in keyof T as T[K] extends PrimitiveIdlValue ? AttrName<K> : K extends ObjectIdlAttrs ? AttrName<K> : never]?: AttrValue<K, T[K]> | null;
+} & DataAriaAttrs;
+
+// SVG の属性 (2.0.0-alpha.42、設計書 §66)。IDL では多くが SVGAnimatedLength 等の object なので、HTML と同じ
+// 「プリミティブ値の IDL を拾う」導き方では 1 つも拾えない。次の 2 つを合わせる:
+//   1. 要素ごとの属性 (viewBox, cx, r, x1, gradientUnits …): IDL のうち baseVal を持つもの (SVGAnimated*) から導く
+//   2. IDL に無い属性: 下の SvgAttrName に並べる。どの要素に書けるかまでは区別しない (表示属性は、もともと
+//      どの SVG 要素にも書ける)
+// SVG 要素の属性名は大文字と小文字を区別する (viewBox を viewbox と書くと効かない) ので、HTML のような別名は足さない。
+// 足りない属性は、この一覧に足す。
+type SvgAttrName =
+  // 表示属性 (SVG 2 の presentation attributes)
+  | 'alignment-baseline' | 'baseline-shift' | 'clip-path' | 'clip-rule' | 'color' | 'color-interpolation' | 'color-interpolation-filters'
+  | 'cursor' | 'direction' | 'display' | 'dominant-baseline' | 'fill' | 'fill-opacity' | 'fill-rule' | 'filter' | 'flood-color' | 'flood-opacity'
+  | 'font-family' | 'font-size' | 'font-size-adjust' | 'font-stretch' | 'font-style' | 'font-variant' | 'font-weight' | 'image-rendering'
+  | 'letter-spacing' | 'lighting-color' | 'marker-end' | 'marker-mid' | 'marker-start' | 'mask' | 'mask-type' | 'opacity' | 'overflow'
+  | 'paint-order' | 'pointer-events' | 'shape-rendering' | 'stop-color' | 'stop-opacity' | 'stroke' | 'stroke-dasharray' | 'stroke-dashoffset'
+  | 'stroke-linecap' | 'stroke-linejoin' | 'stroke-miterlimit' | 'stroke-opacity' | 'stroke-width' | 'text-anchor' | 'text-decoration'
+  | 'text-overflow' | 'text-rendering' | 'transform' | 'transform-origin' | 'unicode-bidi' | 'vector-effect' | 'visibility' | 'white-space'
+  | 'word-spacing' | 'writing-mode'
+  // 図形・マーカー・フィルター (IDL の名前や形が属性と違うもの)
+  | 'd' | 'points' | 'orient' | 'in' | 'stdDeviation' | 'baseFrequency' | 'order' | 'radius' | 'kernelUnitLength'
+  // アニメーション
+  | 'attributeName' | 'begin' | 'dur' | 'end' | 'min' | 'max' | 'restart' | 'repeatCount' | 'repeatDur' | 'calcMode' | 'values' | 'keyTimes'
+  | 'keySplines' | 'keyPoints' | 'from' | 'to' | 'by' | 'additive' | 'accumulate' | 'path' | 'origin'
+  // どの要素にも書ける属性
+  | 'xmlns' | 'lang' | 'tabindex' | 'role' | 'textContent' | 'innerHTML';
+
+type SvgAttrs<T> = {
+  [K in keyof T as K extends 'className' ? never : T[K] extends { readonly baseVal: unknown } ? K : never]?: string | number | null;
+} & { [K in SvgAttrName]?: string | number | null } & DataAriaAttrs;
 
 // on* イベントハンドラ。HTMLElementEventMap の全イベント種に対して型付きハンドラを導出する。
 // (要素種別ごとの厳密なイベント発火可否までは区別しない = 実用上十分な粒度)
 type EventProps<E extends Element> = {
-  [K in keyof HTMLElementEventMap as `on${K}`]?: (this: E, ev: HTMLElementEventMap[K]) => void;
+  [K in keyof HTMLElementEventMap as `on${K}`]?: ((this: E, ev: HTMLElementEventMap[K]) => void) | null;
 };
 
 interface BaseNodeProps {
@@ -63,9 +120,6 @@ interface BaseNodeProps {
   // v1 の string/array 形態は廃止した。
   /** inline style。object のみ */
   style?: StyleValue;
-  // 命名は設計書 §3.1 で確定。
-  /** 子要素 (v1 の `ctx` に当たる) */
-  children?: RicNode | RicNode[];
   // v1 の「ctx 省略で島扱い」を廃止し、明示フラグに変更した (設計書 §3.1 判断 e)。
   /** 島フラグ。true の要素は子孫の diff/build を一切行わない。 */
   island?: true;
@@ -82,11 +136,28 @@ interface BaseNodeProps {
 // タグ名が重複する場合は HTML 側の定義を優先する (SVG 内 `<a>` 等の稀なケースより、
 // 通常の HTML 要素として使われる頻度の方が圧倒的に高いため)。
 type TagElementMap = Omit<SVGElementTagNameMap, keyof HTMLElementTagNameMap> & HTMLElementTagNameMap;
-type KnownTag = keyof TagElementMap;
+/** HTML / SVG の既知のタグ名 */
+export type KnownTag = keyof TagElementMap;
+
+/** 要素 E に書ける属性とイベント (tag と children を除く) */
+type ElementAttrs<E extends Element> = BaseNodeProps & (E extends SVGElement ? SvgAttrs<E> : TagAttrs<E>) & EventProps<E>;
+
+/**
+ * タグ K に書ける属性とイベント (子は含まない)。自分の部品の props を「土台のタグの属性 + 自分の props」に
+ * するときに使う。
+ *   type CardProps = AttrsOf<'section'> & { heading: string };
+ */
+export type AttrsOf<K extends KnownTag> = ElementAttrs<TagElementMap[K]>;
+
+interface NodeChildren {
+  // 命名は設計書 §3.1 で確定。
+  /** 子要素 (v1 の `ctx` に当たる) */
+  children?: RicNode | RicNode[];
+}
 
 /** 既知タグ (HTMLElementTagNameMap / SVGElementTagNameMap) の判別可能ユニオン */
 type KnownElementNode = {
-  [K in KnownTag]: { tag: K } & BaseNodeProps & TagAttrs<TagElementMap[K]> & EventProps<TagElementMap[K]>;
+  [K in KnownTag]: { tag: K } & NodeChildren & AttrsOf<K>;
 }[KnownTag];
 
 /**
@@ -97,7 +168,7 @@ type KnownElementNode = {
  * 型エラーにする) が骨抜きになる。属性を絞ることでその抜け道を作らずに未知タグにも
  * 対応できる。
  */
-type GenericElementNode = { tag: string } & BaseNodeProps & TagAttrs<HTMLElement> & EventProps<HTMLElement>;
+type GenericElementNode = { tag: string } & NodeChildren & ElementAttrs<HTMLElement>;
 
 // 設計書 §3.1 の `Element`。tag 必須は設計書 §12: v1 は `raw_node.tag ?? 'div'` で暗黙に
 // div 扱いだったが、v2 では「省略」という無記名の入力を許さず、明示を要求する。

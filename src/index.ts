@@ -13,8 +13,10 @@
 export const version: string = typeof __RICDOM_VERSION__ === 'string' ? __RICDOM_VERSION__ : '0.0.0-dev';
 
 export { createApp, createNoopApp } from './app.js';
+export { tags, component } from './tags.js';
 
-export type { RicNode, RicElementNode, App, RenderFn, UsePart, Host, CreateAppOptions, ClassValue, StyleValue } from './types.js';
+export type { RicNode, RicElementNode, App, RenderFn, UsePart, Host, CreateAppOptions, ClassValue, StyleValue, AttrsOf, KnownTag } from './types.js';
+export type { ComponentFn, TagFn, Tags } from './tags.js';
 
 // 将来 `use()` の部品契約・portal ホストを拡張する際に、
 // 差分パッチや正規化ユーティリティをそのまま再利用できるよう、内部モジュールも

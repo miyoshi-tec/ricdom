@@ -183,19 +183,7 @@ export const isJsonEqual = (a: unknown, b: unknown): boolean => {
 // children 正規化 (ネスト配列の展開 + invisible 除去)
 // =====================================================================
 
-// v1 の normalize_children 継承。
+// v1 の normalize_children 継承。入れ子の配列は何段でも展開する (RicNode の型どおり)。
+// 2.0.0-alpha.41 までは 1 段だけで、それより深い配列は無言で消えていた (設計書 §65)。
 /** raw な children 配列を平坦化し、invisible を除去する */
-export const normalizeChildren = (rawChildren: RicNode[]): RicNode[] => {
-  const result: RicNode[] = [];
-  for (const child of rawChildren) {
-    if (isInvisibleValue(child)) continue;
-    if (Array.isArray(child)) {
-      for (const nested of child) {
-        if (!isInvisibleValue(nested)) result.push(nested);
-      }
-    } else {
-      result.push(child);
-    }
-  }
-  return result;
-};
+export const normalizeChildren = (rawChildren: RicNode[]): RicNode[] => ((rawChildren as unknown[]).flat(Infinity) as RicNode[]).filter((child) => !isInvisibleValue(child));
