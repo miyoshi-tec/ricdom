@@ -63,8 +63,10 @@ way. The tree is still made of plain objects, and writing those objects yourself
 
 ### Size
 
-- Core 5,220 bytes gzipped (+176), `ricdom/ui` 26,600 (+19). Importing only some components still
-  leaves the others out of your bundle.
+- Core 5,220 bytes gzipped (+176), `ricdom/ui` 26,603 (+22).
+- With a bundler, importing only some components is much smaller: `uiButton` alone went from 6,438
+  to 1,333 bytes gzipped. Until now the stylesheet text of every component came along, even when the
+  app loaded `ricdom-ui.css`.
 
 ## [2.0.0-alpha.41] — documentation only: a docs site, a guide, and a safer way to run the icon command
 

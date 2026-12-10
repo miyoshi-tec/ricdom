@@ -82,8 +82,11 @@ const mdq = 'var(--ric-md-quote)';
 const mdm = 'var(--ric-md-marker)';
 const mdmeta = 'var(--ric-md-meta)';
 
-const b1 = `1px solid ${bd}`;
-const da = `${dur} ${eas}`;
+const b1 = '1px solid var(--ric-color-border)';
+const da = 'var(--ric-duration, 200ms) var(--ric-easing, ease)'; // dur と eas
+
+// 下の *_CSS は、文字列ではなく関数にする。変数を埋め込んだテンプレート文字列は、束ねる道具が「消してよい」と
+// 判断できず、uiButton だけを import したアプリにも全部品の CSS が入っていた (2.0.0-alpha.42、tests/ui/treeShaking.test.ts)。
 
 // フォーム部品の共通の土台 (2.0.0-alpha.32、設計書 §51)。ブラウザは <button> / <input> / <select> /
 // <textarea> に独自の既定 (UA スタイルシート) を当てる: 書体・太さ・斜体・字間は親から継承せず
@@ -99,7 +102,7 @@ const da = `${dur} ${eas}`;
 //     合い、継承させるとページの行間で部品の高さが変わってしまう (設計書 §48)
 //   - text-transform / text-indent / text-align / text-shadow / word-spacing も揃えない: 段落向けの
 //     指定が入力欄やボタンに及ぶのを UA の既定が防いでいて、そのほうが望ましい
-const CONTROL_BASE_CSS = `
+const CONTROL_BASE_CSS = (): string => `
 .ric-button,
 .ric-input,
 .ric-textarea,
@@ -127,7 +130,7 @@ const CONTROL_BASE_CSS = `
 //   v1 (css_templates.js) と同じ並び順を踏襲)。
 // 下のテンプレートの「translate: 0」についてのメモ (配布する CSS に入れないよう、外に置く):
 //   link variant: テキスト風なので press-jump (translate/filter) はさせない
-const BUTTON_CSS = `
+const BUTTON_CSS = (): string => `
 .ric-button {
   display: inline-flex;
   align-items: center;
@@ -211,7 +214,7 @@ const BUTTON_CSS = `
   padding: 0 14px;
 }`;
 
-const INPUT_CSS = `
+const INPUT_CSS = (): string => `
 .ric-input {
   display: block;
   width: 100%;
@@ -255,7 +258,7 @@ const INPUT_CSS = `
 // 任意の外部要素を portal 先に指定するケース (設計書 §3.5) では、その外部要素は
 // ricdom-ui.css の管理外なので stacking context を保証できない。個々の部品の
 // overlay/本体クラスに z-index を持たせる方式なら portal 先がどこであっても効く。
-const DIALOG_CSS = `
+const DIALOG_CSS = (): string => `
 @keyframes ric-dlg-in  { from { opacity:0; transform:translate(-50%,-50%) scale(.8); } to { opacity:1; transform:translate(-50%,-50%) scale(1); } }
 @keyframes ric-dlg-out { from { opacity:1; transform:translate(-50%,-50%) scale(1); } to { opacity:0; transform:translate(-50%,-50%) scale(.8); } }
 @keyframes ric-ovl-in  { from { opacity:0; } to { opacity:1; } }
@@ -317,7 +320,7 @@ const DIALOG_CSS = `
 //   届く」挙動にするため pointer-events:none にする — role (popup-overlay) と見た目用の
 //   要素として残すのみで、閉じる判定は popup.ts/dropdown.ts 側の document pointerdown
 //   監視 (handleOutsidePointerDown) が担う。
-const POPUP_CSS = `
+const POPUP_CSS = (): string => `
 @keyframes ric-popup-in  { from { opacity:0; transform:scaleY(0.6); } to { opacity:1; transform:scaleY(1); } }
 @keyframes ric-popup-out { from { opacity:1; transform:scaleY(1); }   to { opacity:0; transform:scaleY(0.6); } }
 
@@ -361,7 +364,7 @@ const POPUP_CSS = `
 .ric-popup__item:focus-visible { border-color: ${bd}; background: ${bd}; outline: none; }
 .ric-popup__sep { height: 1px; background: ${bd}; margin: 4px 0; }`;
 
-const TOAST_CSS = `
+const TOAST_CSS = (): string => `
 @keyframes ric-toast-in  { from { opacity:0; transform:translateX(calc(100% + 20px)); } to { opacity:1; transform:translateX(0); } }
 @keyframes ric-toast-out { from { opacity:1; transform:translateX(0); } to { opacity:0; transform:translateX(calc(100% + 20px)); } }
 
@@ -410,7 +413,7 @@ const TOAST_CSS = `
 // はずが 2px 重なる)。inline-flex なら包む側の箱が中身の箱と一致する。
 // `.ric-tooltip__popup` は `width: max-content` + `max-width` で、短い文は 1 行、長い文は最大幅で
 // 折り返す (alpha.31 までは nowrap で、最大幅を超えた文字が枠の外にはみ出していた。v1 も同じ)。
-const TOOLTIP_CSS = `
+const TOOLTIP_CSS = (): string => `
 .ric-tooltip { display: inline-flex; }
 @keyframes ric-tip-h { from { opacity:0; transform:translateX(-50%) scale(0.85); } to { opacity:1; transform:translateX(-50%) scale(1); } }
 @keyframes ric-tip-v { from { opacity:0; transform:translateY(-50%) scale(0.85); } to { opacity:1; transform:translateY(-50%) scale(1); } }
@@ -470,7 +473,7 @@ const TOOLTIP_CSS = `
 // のがあるべき姿なので、ricdom-ui.css が portal の子孫すべてに no-drag を付ける。Electron 以外の
 // ブラウザでは効果を持たない (Chromium は PWA の window-controls-overlay でのみ解釈)。`:where()` で
 // 詳細度 0 なので、アプリ側で上書きできる。
-const PORTAL_CSS = `
+const PORTAL_CSS = (): string => `
 [data-ricdom-role="portal"]:empty {
   display: none;
 }
@@ -521,7 +524,7 @@ const PORTAL_CSS = `
 // **既存 consumer への影響**: この要素直下のテキストの見た目が変わりうる (既定 16px →
 // テーマの fontSize、既定 md=14px)。上書きしたい場合は `[data-ricdom-theme] { font-size:
 // ... }` のような要素/属性セレクタを自分の CSS に書けば必ず勝てる (SPEC §8 に FACT 追記)。
-const THEME_PAINT_CSS = `
+const THEME_PAINT_CSS = (): string => `
 :where([data-ricdom-theme]) {
   background: ${bg};
   color: ${fg};
@@ -556,7 +559,7 @@ const THEME_PAINT_CSS = `
 // 書きたい場合は、同じ要素で `scrollbar-width: auto; scrollbar-color: auto;` を明示して
 // 標準側を解除しない限り上記の Chromium 121+ の無視ルールにより効かない、という制約は
 // ricdom 固有の仕様ではなくプラットフォームの仕様 (docs/SPEC.md §8 に FACT として明記)。
-const SCROLLBAR_CSS = `
+const SCROLLBAR_CSS = (): string => `
 :where([data-ricdom-theme]), :where([data-ricdom-theme]) * {
   scrollbar-width: thin;
   scrollbar-color: ${sbt} transparent;
@@ -573,7 +576,7 @@ const SCROLLBAR_CSS = `
 //   - 上限の行数は inline の `--ric-textarea-max-rows`。渡されなければ `var()` が無効になり、
 //     max-height は初期値 (none = 上限なし) になる
 //   - 手動リサイズのつまみは出さない: 高さは中身で決まるので、つまみで変えても次の入力で戻る
-const TEXTAREA_CSS = `
+const TEXTAREA_CSS = (): string => `
 .ric-textarea {
   display: block;
   width: 100%;
@@ -608,7 +611,7 @@ const TEXTAREA_CSS = `
   resize: none;
 }`;
 
-const CHECKBOX_CSS = `
+const CHECKBOX_CSS = (): string => `
 .ric-checkbox {
   display: inline-flex;
   align-items: center;
@@ -662,7 +665,7 @@ const CHECKBOX_CSS = `
 // ブラウザの既定スタイルも同じ `all: unset; display: contents` を持つが、ページの規則のほうが
 // 強いので負ける。ここは装飾する場所ではない (枠の中の文字は `.ric-select` に従い、個別に
 // 変えるなら `.ric-select selectedcontent` を指す) ので、詳細度の競争にせず !important で固定する。
-const SELECT_CSS = `
+const SELECT_CSS = (): string => `
 .ric-select,
 .ric-select::picker(select) {
   appearance: base-select;
@@ -748,7 +751,7 @@ const SELECT_CSS = `
   color: ${af};
 }`;
 
-const RADIOGROUP_CSS = `
+const RADIOGROUP_CSS = (): string => `
 .ric-radiogroup {
   display: flex;
   flex-direction: row;
@@ -803,7 +806,7 @@ const RADIOGROUP_CSS = `
   cursor: not-allowed;
 }`;
 
-const RANGE_CSS = `
+const RANGE_CSS = (): string => `
 .ric-range {
   display: flex;
   align-items: center;
@@ -828,7 +831,7 @@ const RANGE_CSS = `
   flex-shrink: 0;
 }`;
 
-const COLOR_CSS = `
+const COLOR_CSS = (): string => `
 .ric-color {
   display: flex;
   align-items: center;
@@ -878,7 +881,7 @@ const COLOR_CSS = `
   flex-shrink: 0;
 }`;
 
-const SEPARATOR_CSS = `
+const SEPARATOR_CSS = (): string => `
 .ric-separator {
   border: none;
   border-top: ${b1};
@@ -895,7 +898,7 @@ const SEPARATOR_CSS = `
 // 折り返すので、狭い場所でも % とボタンが枠の外に押し出されない。
 // 不定のときは塗りが左から右へ流れ続ける。prefers-reduced-motion では流さず、棒全体を薄く塗る
 // (止まっていても「値が無い」ことが分かるように)。
-const PROGRESS_CSS = `
+const PROGRESS_CSS = (): string => `
 .ric-progress {
   display: flex;
   flex-direction: column;
@@ -950,7 +953,7 @@ const PROGRESS_CSS = `
   .ric-progress__track--indeterminate > .ric-progress__fill { width: 100%; opacity: 0.5; animation: none; }
 }`;
 
-const TEXT_CSS = `
+const TEXT_CSS = (): string => `
 .ric-text {
   font-size: 1em;
   line-height: 1.5;
@@ -976,7 +979,7 @@ const TEXT_CSS = `
 //   vertical-align: -0.125em … テキスト隣接時のベースライン微調整
 //   flex-shrink: 0           … ボタン/flex 内でアイコンが潰れないように
 //   @keyframes ric-spin      … spin:true (spinner) 用
-const ICON_CSS = `
+const ICON_CSS = (): string => `
 .ric-icon {
   display: inline-block;
   vertical-align: -0.125em;
@@ -987,14 +990,14 @@ const ICON_CSS = `
   animation: ric-spin 1.4s linear infinite;
 }`;
 
-const COL_CSS = `
+const COL_CSS = (): string => `
 .ric-col {
   display: flex;
   flex-direction: column;
   gap: ${gm};
 }`;
 
-const ROW_CSS = `
+const ROW_CSS = (): string => `
 .ric-row {
   display: flex;
   flex-direction: row;
@@ -1002,7 +1005,7 @@ const ROW_CSS = `
   gap: ${gm};
 }`;
 
-const GRID_CSS = `
+const GRID_CSS = (): string => `
 .ric-grid {
   display: grid;
   gap: ${gm};
@@ -1024,7 +1027,7 @@ const GRID_CSS = `
 // `--ric-color-bg` と全く同じ値 (見た目は不変)、glass/glass-dark だけ独立した半透明値を持つ
 // (theme.ts の COLOR_VARS_GLASS/COLOR_VARS_GLASS_DARK 参照)。フォールバックの
 // `var(--ric-panel-bg, ${bg})` は `--ric-panel-bg` を持たない完全自前パレットのための保険。
-const PANEL_CSS = `
+const PANEL_CSS = (): string => `
 .ric-panel {
   display: flex;
   flex-direction: column;
@@ -1047,7 +1050,7 @@ const PANEL_CSS = `
   opacity: 0.45;
 }`;
 
-const MD_PRE_CSS = `
+const MD_PRE_CSS = (): string => `
 .ric-md-pre {
   line-height: 1.7;
   color: ${fg};
@@ -1140,7 +1143,7 @@ const MD_PRE_CSS = `
   border-bottom: ${b1};
 }`;
 
-const CODE_PRE_CSS = `
+const CODE_PRE_CSS = (): string => `
 .ric-code-pre {
   box-sizing: border-box;
   margin: 0;
@@ -1175,7 +1178,7 @@ const CODE_PRE_CSS = `
 // `::-webkit-scrollbar*` ルールは 2.0.0-alpha.21 で削除 — SCROLLBAR_CSS と同じ理由 (同じ要素に
 // 標準の scrollbar-width / scrollbar-color を当てている時点で Chromium 121+ では webkit 疑似
 // 要素が無視される dead code だった。ここも [data-ricdom-theme] 配下では既定規則と二重だった)。
-const SCROLL_PANE_CSS = `
+const SCROLL_PANE_CSS = (): string => `
 .ric-scroll-pane {
   min-height: 0;
   scrollbar-color: ${sbt} transparent;
@@ -1185,7 +1188,7 @@ const SCROLL_PANE_CSS = `
 // collapse-box は inline style の overflow/transition/width/height で動作するため
 // (createCollapseBox 参照)、CSS 側はセマンティクスとしての class 名だけ用意する。
 // consumer 側で .ric-collapse-box--entering/--closing を見て追加演出を載せたい場合に使う。
-const COLLAPSE_BOX_CSS = `
+const COLLAPSE_BOX_CSS = (): string => `
 .ric-collapse-box {
   display: block;
 }`;
@@ -1193,7 +1196,7 @@ const COLLAPSE_BOX_CSS = `
 // 下のテンプレートの「.ric-splitter--horizontal > .ric-splitter__divider { cursor: col-resize; }」についてのメモ (配布する CSS に入れないよう、外に置く):
 //   variant クラスは直接の divider にのみ効かせる (子孫セレクタだと、外側 vertical
 //   splitter の中の内側 horizontal splitter の divider にも漏れるため > で 1 階層に限定)
-const SPLITTER_CSS = `
+const SPLITTER_CSS = (): string => `
 .ric-splitter { overflow: hidden; }
 .ric-splitter__side {
   flex-shrink: 0;
@@ -1248,7 +1251,7 @@ const SPLITTER_CSS = `
 // 下のテンプレートの「.ric-accordion__body」についてのメモ (配布する CSS に入れないよう、外に置く):
 //   grid-template-rows のトリックで auto 高さに対してアニメーションする。
 //   閉じ: 0fr → 開き: 1fr (子要素は min-height:0 + overflow:hidden が必須)
-const ACCORDION_CSS = `
+const ACCORDION_CSS = (): string => `
 .ric-accordion {
   display: flex; flex-direction: column;
   border: ${b1};
@@ -1289,7 +1292,7 @@ const ACCORDION_CSS = `
   border-top: ${b1};
 }`;
 
-const TABS_CSS = `
+const TABS_CSS = (): string => `
 .ric-tabs { display: flex; flex-direction: column; gap: ${g}; width: 100%; }
 .ric-tabs__bar {
   display: flex;
@@ -1355,7 +1358,7 @@ const TABS_CSS = `
 //   実機バグ (#9)。alpha.3 で .ric-popup__body と揃えて修正。
 // 下のテンプレートの「z-index: 401」についてのメモ (配布する CSS に入れないよう、外に置く):
 //   App-E #1、2.0.0-alpha.9: .ric-popup__body/overlay と同じ序列に揃える
-const DROPDOWN_CSS = `
+const DROPDOWN_CSS = (): string => `
 .ric-dropdown__trigger {
   padding: 0;
   width: ${ch}; height: ${ch};
@@ -1417,7 +1420,7 @@ const DROPDOWN_CSS = `
 //   header の space-between が矢印を右端に置く (ラベルの flex:1 を外した分の補い)。
 // 下のテンプレートの「.ric-tweak-folder__body」についてのメモ (配布する CSS に入れないよう、外に置く):
 //   grid-template-rows のトリックで auto 高さに対してアニメーションする (createAccordion と同じ)
-const TWEAK_CSS = `
+const TWEAK_CSS = (): string => `
 .ric-tweak {
   display: flex;
   flex-direction: column;
@@ -1561,7 +1564,7 @@ const TWEAK_CSS = `
 // textarea はブロック要素と同じ幅いっぱいのまま、上記の隙間だけが消える。
 // ※ テンプレートリテラルの中に CSS コメントを書くと配布 CSS と ui バンドルにそのまま
 //    乗る (gzip +約 280B を実測) ので、説明はこの JS コメントに置く。
-const MD_EDITOR_CSS = `
+const MD_EDITOR_CSS = (): string => `
 .ric-md-editor {
   position: relative;
   display: flex;
@@ -1659,4 +1662,6 @@ export const buildStylesheet = (): string =>
     DROPDOWN_CSS,
     TWEAK_CSS,
     MD_EDITOR_CSS,
-  ].join('\n');
+  ]
+    .map((css) => css())
+    .join('\n');
