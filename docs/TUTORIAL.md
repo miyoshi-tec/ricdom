@@ -840,7 +840,8 @@ There are four rules.
    function
 4. **When the user changes it, the component rewrites its own setting.** Pressing a tab changes the
    `value` of the component. If you want to do something at that moment, pass
-   `onValueChange: (next) => { … }`
+   `onValueChange: (next) => { … }`. A second argument, `detail`, says what changed it:
+   `detail.reason` is `'user'`, or `'api'` when your own code changed it
 
 The other components use the same names. Whether it is open is `open`, what is selected is `value`,
 the size is `size`, and what is called when one of them changes is `onOpenChange` / `onValueChange` /
