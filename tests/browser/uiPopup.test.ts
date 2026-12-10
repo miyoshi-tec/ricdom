@@ -5,12 +5,19 @@ import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { createPopup } from '../../src/ui/popup.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, place, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp, until } from '../_helpers/dom.js';
 
 // CSS を読み込んでおく (`.ric-popup__body { position: fixed }` が無いと、
 // 位置計算で入れる top/left の inline style が効かない — position:static のままだと
 // top/left は無視される、という CSS の基礎仕様どおりの挙動)。
 injectStyles(document);
+
+// メニューが閉じきる (閉じるアニメーションが終わり、要素が DOM から消える) まで待つ。
+// 閉じるアニメーションは 200ms で、遅くとも 700ms のタイマーで片付く (ANIMATION_FALLBACK_MS)。
+// 300ms の固定待ちでは、遅い環境でアニメーションの途中を確かめて落ちた (2026-12-10 の CI、
+// 要素に `ric-popup__body--out` が付いたまま残っていた)。ダイアログの dialogClosed() と同じ考え方。
+const menuGone = (app: HTMLElement): Promise<void> =>
+  until(() => app.querySelector('[role="menu"]') === null, 'メニューが DOM から消える');
 
 describe('実ブラウザ: createPopup', () => {
   it('矢印キー (↓↑) でメニュー項目間をループ移動する', async () => {
@@ -290,7 +297,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     await userEvent.click(item);
-    await flush(300); // exit アニメーション終了 (700ms backstop 前) を待つ
+    await menuGone(app); // 閉じるアニメーションが終わって、DOM から消えるまで待つ
 
     expect(app.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
@@ -312,7 +319,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     item.focus();
     await userEvent.keyboard('{Enter}'); // <button> はネイティブに Enter → click を発火する
-    await flush(300);
+    await menuGone(app); // 閉じるアニメーションが終わって、DOM から消えるまで待つ
 
     expect(app.querySelector('[role="menu"]')).toBeNull();
   });
@@ -333,7 +340,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     item.focus();
     await userEvent.keyboard(' ');
-    await flush(300);
+    await menuGone(app); // 閉じるアニメーションが終わって、DOM から消えるまで待つ
 
     expect(app.querySelector('[role="menu"]')).toBeNull();
   });
@@ -434,7 +441,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     await userEvent.click(item);
-    await flush(300);
+    await menuGone(app); // 閉じるアニメーションが終わって、DOM から消えるまで待つ
 
     // popup 側は「document 全体の click 監視」ではなく項目の onclick 呼び出しそのものを
     // 包んでいるため (wrapMenuItem)、consumer の stopPropagation() の影響を受けない。
@@ -461,7 +468,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     await userEvent.click(item);
-    await flush(300); // exit アニメーション終了を待つ
+    await menuGone(app); // 閉じるアニメーションが終わって、DOM から消えるまで待つ
 
     expect(app.querySelector('[role="menu"]')).toBeNull();
   });
