@@ -243,7 +243,8 @@ for (const file of ['llms.txt', 'llms-full.txt']) for (const [url] of read(file)
 for (const url of urls) {
   const local = url.startsWith(CDN) ? url.slice(CDN.length) : url.startsWith(REPO) ? url.slice(REPO.length) : url.startsWith(RAW) ? url.slice(RAW.length) : url.startsWith(SITE) ? `_site/${url.slice(SITE.length)}` : null;
   if (local && !existsSync(local)) errors.push(`リンク先が無い: ${url}`);
-  if (process.argv.includes('--online') && !url.includes('example.com')) {
+  // npmjs.com は、プログラムからの要求にいつも 403 を返すので除く
+  if (process.argv.includes('--online') && !/example\.com|npmjs\.com/.test(url)) {
     const status = await fetch(url, { redirect: 'follow' }).then((r) => r.status, (e) => e.message);
     if (status !== 200) errors.push(`${status}: ${url}`);
   }
