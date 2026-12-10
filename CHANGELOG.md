@@ -64,6 +64,14 @@ way. The tree is still made of plain objects, and writing those objects yourself
 - **`uiCheckbox` and `uiProgress` drew an empty element when their only child was `false`** (as in
   `cond && 'text'`), which added a gap. `null`, `undefined` and `false` now all mean "no child".
 
+### Added (documentation)
+
+- **`llms-full.txt`: one file with everything an AI needs to write an app with ricdom**: every
+  function, every component with its props, complete examples, common mistakes and how to test.
+  `llms.txt` is the short entry. Both are in the npm package and on the docs site
+  (<https://miyoshi-tec.github.io/ricdom/llms-full.txt>).
+- The README shows how to load `ricdom/ui` from the CDN.
+
 ### Size
 
 - Core 5,241 bytes gzipped (+197), `ricdom/ui` 26,603 (+22).

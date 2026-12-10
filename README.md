@@ -22,6 +22,8 @@
 - **Try it in your own HTML** → [Quick start](#quick-start), right below.
 - **Add it to an existing app** → [Which way to load ricdom](docs/GUIDE.md#which-way-to-load-ricdom)
   in the guide, then [Two rules to know first](#two-rules-to-know-first).
+- **Have an AI write the app** → give it <https://miyoshi-tec.github.io/ricdom/llms-full.txt> together with
+  your idea. That one file has every function, every component and complete examples.
 - **Move an app from RicDOM v1** → v2 is not source-compatible with v1. The
   [guide](docs/GUIDE.md) notes what differs from v1 where it matters, and
   [CHANGELOG.md](CHANGELOG.md) lists every change.
@@ -45,8 +47,28 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 </script>
 ```
 
-While developing, load `ricdom.iife.js` from the same folder instead (unminified, dev-mode
-warnings enabled); ship `.iife.min.js`.
+`ricdom/ui` (components and themes) is a second script and a stylesheet:
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
+<script>
+  const { applyTheme, bindInput, createDialog, uiButton, uiRow } = ricdomUI;
+  applyTheme(document.body, { theme: 'light' }); // or dark, teal, cyber, aqua, glass, glass-dark
+
+  let dialog;
+  ricdom.createApp('#app', { name: '' }, (s) => uiRow(
+    bindInput(s, 'name', { placeholder: 'Your name' }),
+    uiButton({ variant: 'primary', onclick: () => dialog.open() }, 'Greet'),
+    dialog({ title: 'Hello' }, `Nice to meet you, ${s.name}.`),
+  ), { setup: (app) => { dialog = app.use(createDialog()); } });
+</script>
+```
+
+While developing, load `ricdom.iife.js` and `ricdom-ui.iife.js` from the same folder instead
+(unminified, dev-mode warnings enabled); ship `.iife.min.js`.
 
 With a bundler, install the package and import it:
 
@@ -204,5 +226,6 @@ ricdom.createApp(
 - [examples/](examples/) — 16 numbered sample pages. Build ricdom once ([From source](#from-source)); after that
   each page opens straight from your clone with no further build. On GitHub these links show
   the page source, not the running page — open `examples/index.html` from your clone.
+- [llms-full.txt](llms-full.txt) — everything an AI needs to write an app, in one file; [llms.txt](llms.txt) is the short entry
 - [CHANGELOG.md](CHANGELOG.md) — release history
 - [CONTRIBUTING.md](CONTRIBUTING.md) — developing ricdom itself

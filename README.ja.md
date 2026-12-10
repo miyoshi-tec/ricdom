@@ -22,6 +22,8 @@ English version: [README.md](README.md)
 - **自分の HTML で試す** → すぐ下の [Quick start](#quick-start)。
 - **既存のアプリに組み込む** → ガイドの [Which way to load ricdom](docs/GUIDE.md#which-way-to-load-ricdom) (英語)。
   そのあとで [最初に知っておく 2 つの規則](#最初に知っておく-2-つの規則)。
+- **AI にアプリを作らせる** → <https://miyoshi-tec.github.io/ricdom/llms-full.txt> と、作りたいアプリの説明を渡してください。
+  全部の関数と部品、完成したサンプルが、この 1 ファイルに入っています (英語)。
 - **RicDOM v1 のアプリを移行する** → v2 は v1 とソース互換ではありません。v1 と違う点は
   [ガイド](docs/GUIDE.md) (英語) の該当する章に書いてあり、変更の全部は [CHANGELOG.md](CHANGELOG.md) にあります。
 
@@ -44,7 +46,27 @@ English version: [README.md](README.md)
 </script>
 ```
 
-開発中は、同じフォルダの `ricdom.iife.js` (非 minify、dev 警告あり) を読み込み、配布には
+`ricdom/ui` (部品とテーマ) は、スクリプトとスタイルシートを 1 本ずつ足して使います。
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
+<script>
+  const { applyTheme, bindInput, createDialog, uiButton, uiRow } = ricdomUI;
+  applyTheme(document.body, { theme: 'light' }); // ほかに dark, teal, cyber, aqua, glass, glass-dark
+
+  let dialog;
+  ricdom.createApp('#app', { name: '' }, (s) => uiRow(
+    bindInput(s, 'name', { placeholder: 'お名前' }),
+    uiButton({ variant: 'primary', onclick: () => dialog.open() }, 'あいさつ'),
+    dialog({ title: 'こんにちは' }, `はじめまして、${s.name} さん。`),
+  ), { setup: (app) => { dialog = app.use(createDialog()); } });
+</script>
+```
+
+開発中は、同じフォルダの `ricdom.iife.js` と `ricdom-ui.iife.js` (非 minify、dev 警告あり) を読み込み、配布には
 `.iife.min.js` を使います。
 
 bundler を使う場合は、パッケージをインストールして import します。
@@ -199,5 +221,6 @@ ricdom.createApp(
 - [examples/](examples/) — 番号つきのサンプル 16 本。ricdom を 1 回ビルドすれば ([ソースから](#ソースから))、各サンプルは
   追加のビルドなしで、取得したフォルダからそのまま開けます。GitHub 上のリンクで見えるのはページの
   ソースで、動く画面ではありません。取得したフォルダの `examples/index.html` を開いてください。
+- [llms-full.txt](llms-full.txt) — AI がアプリを書くのに必要なことを 1 つにまとめた文書 (英語)。[llms.txt](llms.txt) はその短い入口
 - [CHANGELOG.md](CHANGELOG.md) — リリース履歴
 - [CONTRIBUTING.md](CONTRIBUTING.md) — ricdom 自体の開発 (英語)

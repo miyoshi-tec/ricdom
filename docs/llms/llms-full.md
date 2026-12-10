@@ -208,6 +208,7 @@ s.items = [...s.items].sort((x, y) => x.title.localeCompare(y.title));          
 Object.assign(s, { page: 'home', error: null });                                  // several at once
 ```
 
+- Copying is cheap: with 10,000 entries about 0.1 ms for an array or `Set` and 0.4 ms for a `Map`. Only for much larger data that changes many times a second, change it in place and assign it to itself, which also draws: `s.picked.add(id); s.picked = s.picked;`
 - Compute derived values inside `render`; do not store them. There is no `computed`, `watch` or `effect`. Do side effects (saving, fetching) in the event handler that changes the state.
 - Never assign to state inside `render`: every draw would schedule the next one.
 - Values that nothing on the screen shows (a timer id, the drag in progress) belong in a local variable, not in the state.
@@ -373,6 +374,7 @@ Conventions:
 
 - "plus every attribute and event of `<x>`" means that `id`, `class`, `style`, `key`, `ref`, `data-*`, `aria-*`, `onclick`, … are accepted and go to that element. Your `class` is added to the component's own.
 - `uiCheckbox`, `uiRadiobutton`, `uiRange` and `uiColor` have an element around the `<input>`, and these attributes go to the outer one. An `aria-label` there does not name the input. Give a slider or color picker its name with a label around it: `label('Volume', bindRange(s, 'volume'))`.
+- `uiInput`, `uiTextarea` and `uiSelect` are the `<input>`, `<textarea>` and `<select>` themselves, so `id` with `uiText({ variant: 'label', for: id }, …)` names them.
 - A component with "children" takes the content as arguments. The others take props only.
 - A value prop always needs its handler, as with plain inputs.
 - Every component root has a stable `data-ricdom-role` (`button`, `dialog`, `tabs-tab`, …) for tests and CSS.
@@ -474,9 +476,16 @@ uiCol(
 );
 ```
 
-For anything else (an item of an array, checks, conversion) use the `ui…` function with `value` and a handler:
+`bind…` sets `value` and its own `oninput` / `onchange`; **a handler of the same name that you pass is ignored**. All other props go through (`id`, `ref`, `onkeydown`). `bindInput` always writes a string, also for `type: 'number'`; convert it when you use it.
+
+To do something more on a change, and for anything else (an item of an array, checks, conversion), use the `ui…` function with `value` and a handler:
 
 ```js
+uiSelect({
+  value: s.theme,
+  options: ['light', 'dark'],
+  onchange: (ev) => { s.theme = ev.target.value; applyTheme(document.body, { theme: s.theme }); },
+});
 uiInput({
   type: 'number',
   value: it.price,
@@ -550,7 +559,7 @@ dialog({ title: 'Rename', actions: [uiButton({ variant: 'primary', onclick: () =
 dialog({ title: 'Edit', open: s.editing !== null, onClose: () => { s.editing = null; } }, s.editing && bindInput(s.editing, 'title'));
 ```
 
-Call `dialog(...)` in every draw, also while it is closed. It returns nothing visible in ways 2 and 3. There is no `alert` or `confirm` helper.
+Call `dialog(...)` in every draw, also while it is closed. It returns nothing visible in ways 2 and 3. While it is closed its content is not in the page, so inputs in it start fresh from the state each time. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
 
 :::type DialogProps
 triggerChildren: content of the button in way 1
@@ -688,7 +697,7 @@ With a bundler, `import { plus } from 'ricdom/icons'`. It exports: {{iconNames}}
 
 ### 8.6 Larger components
 
-**`createTabs()`** → `tabs(props)`. Without `children` in any item, only the row of tabs is drawn (a switch). `onChange(key)` is called in both modes.
+**`createTabs()`** → `tabs(props)`. Without `children` in any item, only the row of tabs is drawn (a switch), and you draw the rest from your state. With `children`, only the panel of the current tab is in the page.
 
 :::type TabsProps
 items: `TabItem` = `{ key, label, children? }`
@@ -881,7 +890,7 @@ md({ value: s.text, oninput: (ev) => { s.text = ev.target.value; }, autoResize: 
 
 ### Themes
 
-`applyTheme(element, options?)` sets colors, spacing and font size for an element and everything in it. Call it on `document.body` once before `createApp`, and again whenever the choice changes. It is not reactive.
+`applyTheme(element, options?)` sets colors, spacing and font size for an element and everything in it. Call it on `document.body` once before `createApp`, and again whenever the choice changes. It is not reactive. With `ricdom-ui.css` the element also gets the theme's background, text color and font size, so `body` needs no rules for these.
 
 :::type ApplyThemeOptions
 theme [='light']: or variables from `createTheme`
@@ -1070,6 +1079,7 @@ render: () => createDialog()({ title: 'x' })         setup: (app) => { dialog = 
 const [n, setN] = useState(0)                        createApp('#app', { n: 0 }, render)
 uiInput({ value: s.name })                           bindInput(s, 'name')               // a value needs a handler
 bindInput(s.items[0], 'title')                       uiInput({ value, oninput })        // too deep to be tracked
+bindSelect(s, 'theme', { onchange: f })              uiSelect({ value: s.theme, onchange: f })   // bind ignores your onchange
 uiProgress({ value: 40 })                            uiProgress({ value: 0.4 })
 document.querySelector('#n').textContent = s.n       output(s.n)                        // let render do it
 el.innerHTML = '<b>' + name + '</b>'                 strong(name)
