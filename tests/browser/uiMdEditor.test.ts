@@ -128,6 +128,44 @@ describe('実ブラウザ: createMdEditor', () => {
     expect(mirror.scrollHeight).toBe(textarea.scrollHeight);
   });
 
+  // 2.0.0-alpha.43、App-C の報告: 表示の切り替えで欄が作り直されると、本文が同じなのでミラーを描き直さず、
+  // 新しいミラーが空のまま残った。textarea の文字は透明なので、欄が真っ白に見えた。
+  it('欄が作り直されても (別の場所に描く・一度描かずにまた描く)、本文が同じままミラーに出る', async () => {
+    const app = setupApp();
+    const zeroWidth = new RegExp(String.fromCharCode(0x200b), 'g');
+    const mirrorText = (): string | null => {
+      const mirror = app.querySelector('pre.ric-md-editor__mirror');
+      return mirror ? (mirror.textContent ?? '').replace(zeroWidth, '') : null;
+    };
+    const body = '# title\n\n**bold** text';
+    let md: ReturnType<typeof createMdEditor>;
+    const handle = createApp('#app', { mode: 'split' }, (s) => {
+      if (!md || s.mode === 'preview') return { tag: 'p', children: ['preview'] };
+      const editor = md({ value: body });
+      return s.mode === 'split' ? { tag: 'section', key: 'split', children: [editor] } : { tag: 'article', key: 'edit', children: [editor] };
+    });
+    md = handle.use(createMdEditor());
+    await flush();
+    await flush(250);
+    expect(mirrorText()).toBe(body);
+    const first = app.querySelector('pre.ric-md-editor__mirror');
+
+    handle.mode = 'edit'; // 別の場所に描く
+    await flush();
+    await flush(250);
+    expect(app.querySelector('pre.ric-md-editor__mirror')).not.toBe(first); // 作り直されていること (この検査の前提)
+    expect(mirrorText()).toBe(body);
+
+    handle.mode = 'preview'; // 一度描かない
+    await flush();
+    await flush(250);
+    expect(mirrorText()).toBeNull();
+    handle.mode = 'split';
+    await flush();
+    await flush(250);
+    expect(mirrorText()).toBe(body);
+  });
+
   it('ラッパー幅を変えると (ResizeObserver 経由で) 折返し高さが再同期される', async () => {
     const app = setupApp();
     app.style.width = '320px';

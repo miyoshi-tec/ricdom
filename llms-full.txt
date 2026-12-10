@@ -207,6 +207,7 @@ Object.assign(s, { page: 'home', error: null });                                
 - Compute derived values inside `render`; do not store them. There is no `computed`, `watch` or `effect`. Do side effects (saving, fetching) in the event handler that changes the state.
 - Never assign to state inside `render`: every draw would schedule the next one.
 - Values that nothing on the screen shows (a timer id, the drag in progress) belong in a local variable, not in the state.
+- To hand data from the state to `structuredClone`, `postMessage`, IndexedDB or Electron IPC, read it from the object you passed to `createApp` (`const state = {…}; createApp('#app', state, …); save(state.items)`) or copy it with `JSON.parse(JSON.stringify(s.items))`. What you read through `s` can be a Proxy, in the development build always, and these APIs refuse a Proxy.
 
 ### Async
 
@@ -1626,6 +1627,7 @@ await browser.close();
 | a message with `app.use(` | a `create…` component was not registered |
 | components without styles | `ricdom-ui.css` is missing. Without colors only: `applyTheme` was not called |
 | `uiMdPre/uiCodePre は window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |
+| `DataCloneError`, `An object could not be cloned` | a value read through `s` was passed to `structuredClone`, `postMessage` or Electron IPC (§4) |
 | the screen does not change, no message | the `.min` files do not warn. Load the files without `.min` |
 | a field does not clear after Enter | it has focus (§5): set the element's `value` too |
 | `Cannot access '…' before initialization` | a `const` below `createApp` |

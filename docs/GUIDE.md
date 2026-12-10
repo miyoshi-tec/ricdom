@@ -408,6 +408,20 @@ If you skipped the `<link rel="stylesheet">` in chapter 4 (e.g. a pure `<script>
 page), call `ricdomUI.injectStyles()` once instead — it inserts the same stylesheet at
 runtime and is safe to call more than once.
 
+### Electron: sending state over IPC
+
+`ipcRenderer.invoke('save', s.notes)` works with `ricdom.iife.min.js` and fails with the development build
+(`An object could not be cloned`): what you read through the state can be a Proxy, and IPC cannot copy one.
+Read from the object you passed to `createApp` instead, or send a plain copy. Both work in both builds
+([SPEC.md §3](SPEC.md#3-reactivity) has the details):
+
+```js
+const state = { notes: [] };
+const app = createApp('#app', state, render);
+window.api.save(state.notes);                              // the original object: never a Proxy
+window.api.save(JSON.parse(JSON.stringify(app.notes)));    // or a plain copy
+```
+
 ### Frosted glass over the desktop (Electron)
 
 `glass`/`glass-dark` (`2.0.0-alpha.18`) model Windows 11 Acrylic / iOS translucency:

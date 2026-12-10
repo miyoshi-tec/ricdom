@@ -522,16 +522,26 @@ Arrays are a separate axis from this and the two halves must not be conflated:
   Production (`.iife.min.js`, `__RICDOM_DEV__` baked `false`) is unaffected: arrays read
   from state are the plain, unwrapped array, identical to before this change.
 
-**FACT — structured cloning a value read through the reactive state still throws; the raw
-state object itself is always cloneable.** Because dev-mode state reads return Proxy wrappers
-(this was already true for plain objects below the first level, and is now also true for
-arrays from the first level down), passing a value read from state straight into
-`structuredClone()` or `postMessage()` throws `DataCloneError` in dev builds, while the same
-call succeeds in production (where the value is the unwrapped original). This is a
-consequence of the wrapping, not a bug to route around with a special case — if you need to
-hand state data to one of those APIs, produce a plain copy first (`JSON.parse(JSON.stringify(v))`,
-or a shallow/deep spread), which also happens to be the same shape of fix the shallow-copy
-canon above already asks for.
+**FACT — a value read through the state cannot be structured-cloned; the object you passed to
+`createApp` always can.** `structuredClone()`, `postMessage()`, IndexedDB and Electron's IPC
+(`ipcRenderer.invoke`, functions exposed with `contextBridge`) refuse a Proxy with a `DataCloneError`
+("An object could not be cloned").
+
+| Read through `s` / `app` | development build | production build |
+|---|---|---|
+| an object directly in the state (`s.note`) | throws | throws (it is the Proxy that tracks `s.note.title = …`) |
+| an array, or anything deeper (`s.list`, `s.list[0]`, `s.note.meta`) | throws (the Proxy behind the warning above) | works |
+| a copy made with a spread (`{ ...s.note }`, `[...s.list]`) | throws as soon as it contains an object or array | works |
+
+So code that saves `s.list` over IPC works with `.min.js` and fails with the development build. Two ways work
+in both builds:
+
+- read from the original object: `const state = { … }; const app = createApp('#app', state, …);` and then
+  `save(state.list)`. That object never contains a Proxy (next paragraph) and always has the current data;
+- or make a plain copy: `JSON.parse(JSON.stringify(s.list))` (this loses `Date`, `Map`, `Set` and `undefined`).
+
+Corrected in `2.0.0-alpha.43`: this paragraph said that a spread was enough and that every such call succeeds
+in production. Both were wrong, as the table shows (measured in Chromium).
 
 **Invariant — the raw state object never contains a Proxy, in dev or production, no matter
 how many times the canon spread pattern above runs.** A value read from state is wrapped in
@@ -2551,6 +2561,10 @@ points:
   same rAF + 200ms `setTimeout` backstop double-up used by `createScrollPane` (§10.3.3) —
   whichever fires first wins, so this still works in a hidden/throttled window where rAF
   doesn't fire.
+- **When the editor's elements are created again** (the same handle drawn in another place, or not drawn
+  for a while and then drawn again): the new mirror is filled at the next sync, also when the text did not
+  change. Fixed in `2.0.0-alpha.43`: before, only the text was compared, the new mirror stayed empty, and
+  because the textarea's own text is transparent the editor looked blank until the next keystroke.
 - **`ResizeObserver`** on the textarea itself (attached on first sync, disconnected in
   `dispose()`): re-runs the layout sync whenever the textarea's own box size changes (a
   splitter drag, dragging its native `resize: vertical` handle, or any other layout change

@@ -127,8 +127,11 @@ export const createMdEditor: () => MdEditorInstance = (...args: unknown[]) => {
   const id = ++nextMdEditorId;
   const guard: AttachGuard = createAttachGuard('createMdEditor', { args });
 
-  // 直近にミラーへ反映済みのテキスト (再構築が必要かどうかの同期比較用)
+  // 直近にミラーへ反映済みのテキストと、それを描いたミラーの要素 (再構築が必要かどうかの同期比較用)。
+  // 要素も覚える: 欄が作り直されると新しいミラーは空なので、本文が同じでも描き直す必要がある
+  // (2.0.0-alpha.43、App-C の報告。文字だけを比べていて、作り直した欄が真っ白のまま残った)。
   let lastMirroredText: string | null = null;
+  let lastMirror: HTMLElement | null = null;
   let resizeObserver: ResizeObserver | null = null;
   let observedTextarea: HTMLTextAreaElement | null = null;
 
@@ -202,6 +205,7 @@ export const createMdEditor: () => MdEditorInstance = (...args: unknown[]) => {
     if (text.length === 0 || text.endsWith('\n')) frag.appendChild(doc.createTextNode(ZERO_WIDTH_SPACE));
     mirror.replaceChildren(frag);
     lastMirroredText = text;
+    lastMirror = mirror;
   };
 
   // textarea の computed style をミラーへコピーし、折返し幅がスクロールバーの分だけ
@@ -239,7 +243,7 @@ export const createMdEditor: () => MdEditorInstance = (...args: unknown[]) => {
     if (!parts) return;
     const { textarea, mirror } = parts;
     applyLayout(textarea, mirror);
-    if (textarea.value !== lastMirroredText) rebuildMirror(mirror, textarea.value);
+    if (mirror !== lastMirror || textarea.value !== lastMirroredText) rebuildMirror(mirror, textarea.value);
     mirror.scrollTop = textarea.scrollTop;
     mirror.scrollLeft = textarea.scrollLeft;
 
@@ -361,6 +365,7 @@ export const createMdEditor: () => MdEditorInstance = (...args: unknown[]) => {
       observedTextarea.removeEventListener('compositionend', handleCompositionEnd);
     }
     observedTextarea = null;
+    lastMirror = null;
     guard.dispose();
   };
 

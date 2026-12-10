@@ -64,6 +64,12 @@ Nothing changes for `uiButton` and the other `ui…` functions, `bind…`, `crea
 - The button of a dropdown is an ordinary `uiButton`. The classes `ric-dropdown__trigger…` and
   `ric-dropdown__chevron` are gone; `data-ricdom-role="dropdown-trigger"` stays.
 
+### Fixed
+
+- **`createMdEditor`: the editor looked blank after its elements were created again** (the same handle
+  drawn in another place, or hidden and shown again, with the same text). The text was still in the
+  textarea; the colored layer behind it was empty until the next keystroke. Present since `2.0.0-alpha.16`.
+
 ### Removed
 
 - **Eight functions for internal use are no longer exported from `ricdom`**: `buildDomNode`,
@@ -77,6 +83,9 @@ Nothing changes for `uiButton` and the other `ui…` functions, `bind…`, `crea
 - The README links to the running samples at the top, and its examples are complete HTML pages (doctype,
   character set, viewport).
 - `llms.txt` and `llms-full.txt` link to the samples and documents of their own version.
+- **Passing state to `structuredClone`, `postMessage` or Electron IPC**: SPEC §3 said that a copy made with
+  a spread is enough and that it always works in the production build. Neither is true. The section now has a
+  table of what works in which build, and two ways that always work. The guide and `llms-full.txt` say the same.
 
 ## [2.0.0-alpha.42] — one way to call everything: `f(props, ...children)`
 
