@@ -412,7 +412,7 @@ dist/ricdom-ui.iife.min.js` → 0 を確認済み、最終報告に記載)。CSS
 
 ### 14.4 そのままでよいと判断したもの
 
-`uiXxx` / `createXxx` / `bindXxx` と型名の規約 (例外なし)、DOM 素通しのイベントは小文字・部品独自のコールバックは camelCase という区別 (例外は 14.3 の D と E だけ)、コールバックが位置引数であること、`collapseBox.visible` (常時 controlled の headless 部品で `open` とは意味が違う)、`FocusWhenInstance` の位置引数 (理由が SPEC §10.3.2 にある)、`ToastShowOptions.type`、`Host` の二重 export、stateless Props の index signature (rest スプレッド契約の根幹。打ち間違いが型で拾えない点は承知のうえ)、exports の対応と `types` 条件の順序。
+`uiXxx` / `createXxx` / `bindXxx` と型名の規約 (例外なし)、DOM 素通しのイベントは小文字・部品独自のコールバックは camelCase という区別 (例外は 14.3 の D と E だけ)、コールバックが位置引数であること、`collapseBox.visible` (常時 controlled の headless 部品で `open` とは意味が違う)、`FocusWhenInstance` の位置引数 (理由が SPEC §10.3.2 にある)、`ToastShowOptions.type`、`Host` の二重 export、stateless Props の index signature (rest スプレッド契約の根幹。打ち間違いが型で拾えない点は承知のうえ → **alpha.42 で無くした**。土台のタグの属性の型 `AttrsOf` で置き換え、打ち間違いも型で拾う、設計書 §65)、exports の対応と `types` 条件の順序。
 
 ### 14.5 点検で未確認のまま残ったもの
 

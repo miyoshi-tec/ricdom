@@ -18,7 +18,7 @@ const versionDefine = { __RICDOM_VERSION__: JSON.stringify(pkgVersion) };
 //  - 著作権者の書き方は LICENSE の「Copyright (c) 2026 Miyoshi Seisakusyo」と同じにする。
 //    食い違いは `npm run check:package` が止める (LICENSE と package.json から期待する 1 行を作って比べる)。
 //  - CSS (dist/ricdom-ui.css) には scripts/build-css.mjs が同じ 1 行を付ける (dist の JS から読み取るので、書式はここだけ)。
-//  - コアの gzip は約 80 バイト増える (天井 5,200 バイトの内側、実測は設計書 §61)。
+//  - コアの gzip は約 80 バイト増える (実測は設計書 §61)。
 const licenseBanner = `/*! ricdom ${pkgVersion} | MIT License | (c) 2026 Miyoshi Seisakusyo */`;
 
 // ビルド構成 (Phase 2 で ricdom/ui サブパスを追加、設計書 §4/§6):
@@ -101,7 +101,6 @@ export default defineConfig([
     // で、`ricdom` ローカル変数 (トップレベル var なので同じ関数スコープ内では参照できる)
     // を確実に `globalThis` へ張り直す。`globalThis` が無い環境 (target es2020 は
     // globalThis 未対応ブラウザを最初から切っているため対象外) は考慮しない。
-    // コア gzip 天井 (5,200B) への影響は実測して最終報告に記載する。
     footer: { js: 'globalThis.ricdom=ricdom;' },
   },
   {

@@ -32,7 +32,7 @@ English version: [README.md](README.md)
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.41/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -62,7 +62,7 @@ const { button, div, output } = tags;
 bundler なしで、ブラウザの ES モジュールとして読み込むこともできます。
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.41';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.42';
 ```
 
 **ricdom は alpha 版です。CDN の URL には、上のように版を全部書いてください。** `ricdom@2` のような

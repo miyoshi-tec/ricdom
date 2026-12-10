@@ -5,6 +5,59 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.42] — one way to call everything: `f(props, ...children)`
+
+HTML tags, the components of `ricdom/ui` and your own components are now all called in the same
+way. The tree is still made of plain objects, and writing those objects yourself still works.
+
+**Updating an app**
+
+- **In JavaScript, nothing has to change.** A component called in the old way,
+  `uiButton({ children: ['OK'] })`, still shows the same content.
+- **In TypeScript, the old way is an error**, and the types are stricter (see "Changed"). Move the
+  content out of the props: `uiButton({ variant: 'primary', children: ['OK'] })` becomes
+  `uiButton({ variant: 'primary' }, 'OK')`.
+
+### Added
+
+- **`tags`: one function per HTML / SVG tag.** `const { div, button } = tags;` and then
+  `div({ class: 'bar' }, button({ onclick: save }, 'Save'))`. The attributes can be left out, and
+  arrays can be passed as children. Each call returns the plain object you would have written by
+  hand. SPEC §1.1.
+- **`component(render)`: makes a component of your own that is called in the same way.** `render`
+  receives the props and the children separately. SPEC §1.2.
+- **Types `AttrsOf<K>`** (the attributes of a tag, for the props of your own components),
+  `KnownTag`, `ComponentFn`, `TagFn` and `Tags`.
+- **Types of SVG attributes.** Until now most of them were missing (`cx`, `viewBox`, `d`, `fill`,
+  `stroke-width`, …), so correct SVG was a type error. Drawing was not affected. SPEC §1.3.
+
+### Changed
+
+- **The content of a component is passed as arguments, not as `children`**: `uiButton`, `uiText`,
+  `uiCheckbox`, `uiProgress`, `uiRow`, `uiCol`, `uiGrid`, `uiPanel`, `uiMdPre`, `uiCodePre`, the
+  handles of `createDialog`, `createPopup`, `createDropdown`, `createTooltip`, `createCollapseBox`
+  and `createScrollPane`, and `bindCheckbox(s, key, props?, ...children)`. Content that has a place
+  of its own is still a prop (`actions`, `triggerChildren`, `side`, `main`, `items`, …). SPEC §6.
+- **The props types of `ricdom/ui` no longer accept any key.** A component accepts its own props and
+  the attributes of its element, so `uiButton({ varient: 'primary' })` is now an error.
+- **Attribute types follow HTML.** Types only; what is written to the DOM is the same as before.
+  - `for` instead of `htmlFor`, which type-checked but wrote a meaningless `htmlfor` attribute.
+    Likewise `http-equiv` and `accept-charset`.
+  - `aria-*` no longer accepts a boolean: `true` wrote `aria-expanded=""`, which is not a valid
+    value. Write `'true'` / `'false'`. The same goes for `draggable` and `spellcheck`.
+  - Newly accepted: lowercase names (`readonly`, `maxlength`), numbers for `min` / `max` / `step`,
+    `null` to remove an attribute, and `list`, `form`, `sandbox`, `sizes`.
+
+### Fixed
+
+- **Children in arrays nested more than one level deep silently disappeared.** Arrays are now
+  flattened at any depth.
+
+### Size
+
+- Core 5,187 bytes gzipped (+143), `ricdom/ui` 26,553 (−28). Importing only some components still
+  leaves the others out of your bundle.
+
 ## [2.0.0-alpha.41] — documentation only: a docs site, a guide, and a safer way to run the icon command
 
 No API was added, renamed or removed, and no code that runs changed: the distributed files
@@ -51,6 +104,9 @@ this version**: `2.0.0-alpha.40` is being withdrawn from npm (see "npm" below).
   package is published in a way that records no such path.
 
 ## [2.0.0-alpha.40] — a license line in every distributed file, no development comments in them, and one fix
+
+**No longer on npm**: withdrawn after `2.0.0-alpha.41` was published (the reason is in that
+version's "npm" section). Its git tag stays.
 
 Mostly packaging and documentation. No API was added, renamed or removed. One line of code
 that runs changed (the fix below). Nothing to change in an app; upgrading is optional.
