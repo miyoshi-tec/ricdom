@@ -22,15 +22,15 @@
 <body>
 <!--
   07 Tabs and accordion: two ways to show one part of the content at a time.
-  Each can be written in two styles. Uncontrolled: the component remembers what is selected or
-  open, and you write no state. Controlled: your app state holds it, so buttons elsewhere, a saved
-  setting or a URL can change it too.
+  Each component holds what is selected or open, so the shortest form needs no state of yours.
+  When that value should come from your app state (so that buttons elsewhere, a saved setting or
+  a URL decide it), give it as a function that reads the state, and write the state in onValueChange.
   No build step: two scripts (ricdom, then ricdom/ui) and one stylesheet.
 
   07 タブとアコーディオン: 内容の一部だけを切り替えて表示する 2 つの部品です。
-  どちらも 2 通りの書き方ができます。部品に任せる書き方 (uncontrolled) では、選択中のタブや開閉を部品が覚えるので、
-  state を書きません。アプリの state で持つ書き方 (controlled) では、ほかの場所のボタン、保存した設定、URL などからも
-  切り替えられます。
+  選択中のタブや開いているパネルは部品が持つので、いちばん短い書き方では、自分の state を書きません。
+  その値をアプリの state から決めたいとき (ほかの場所のボタン、保存した設定、URL などで決めたいとき) は、
+  state を読む関数で渡し、onValueChange の中で state に書き込みます。
   ビルド不要: <script> 2 本 (ricdom → ricdom/ui) と CSS 1 本で動きます。
 -->
 <div id="app"></div>
@@ -69,25 +69,144 @@
   // アイコンのデータ (SVG のパス) は `npx ricdom-icon info` で取得します。手書きはしません。
   const ICON_INFO = { p: ['M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20z', 'M12 16v-4', 'M12 8h.01'] };
 
-  // App state, used only by the controlled demos: the wizard step (demo 2), the view (demo 3),
-  // "several panels at once" (demo 4), and which settings panels are open (demo 5).
-  // アプリの状態です。state で持つ書き方 (controlled) の実演だけが使います。ウィザードの段階 (実演 2)、
-  // 表示の種類 (実演 3)、「複数のパネルを同時に開く」(実演 4)、開いている設定パネル (実演 5) です。
+  // For demo 2: the keys of the wizard's steps, in order.
+  // 実演 2 のための、ウィザードの段階の key です (順番どおり)。
+  const STEPS = ['account', 'plan', 'confirm'];
+
+  // App state. The plain values come first: the wizard step (demo 2), the view (demo 3), "several panels
+  // at once" (demo 4), and the open settings panels with their two fields (demo 5).
+  // After them come the tabs and the accordions. These components keep settings and state of their own (the
+  // items, which tab is selected, which panels are open). Putting one on the first level of the state is
+  // what registers it with the app; render then draws it with s.plainTabs().
+  // What you give to createTabs and createAccordion: a value stays as it was when you gave it; a function
+  // is called every time the component is drawn, with the app's state. On this page `items` is always a
+  // function, because the labels come from t() and the language can be switched while the page is open.
+  // アプリの状態です。前半はふつうの値です。ウィザードの段階 (実演 2)、表示の種類 (実演 3)、
+  // 「複数のパネルを同時に開く」(実演 4)、開いている設定パネルとその中の 2 つの入力欄 (実演 5) です。
+  // 後半は、タブとアコーディオンです。これらの部品は、自分の設定と状態 (項目の並び、選択中のタブ、開いているパネル) を
+  // 持ちます。state の 1 段目に置くと、アプリに登録されます。描くときは render の中で s.plainTabs() と書きます。
+  // createTabs と createAccordion に渡すもののうち、値は渡した時点の内容のまま残り、関数は描くたびにアプリの state を
+  // 引数にして呼ばれます。このページでは `items` をいつも関数で渡しています。見出しの文字が t() から来ていて、
+  // ページを開いたまま言語を切り替えられるためです。
   const state = {
     step: 'account',
     view: 'list',
     multi: false,
-    open: { general: true, network: false, advanced: false },
+    openPanels: ['general'],
     nickname: '',
     proxy: '',
-  };
 
-  // Tabs and accordions keep state (at least in the uncontrolled style), so each one on the page is
-  // registered with app.use(). They are assigned in `setup` at the bottom, which runs once before
-  // the first render.
-  // タブとアコーディオンは状態を持つ (少なくとも部品に任せる書き方では) ので、ページ上の 1 つ 1 つを app.use() で登録します。
-  // 登録は下の `setup` で行います。setup は最初の描画の前に 1 回だけ実行されます。
-  let plainTabs, stepTabs, viewTabs, faq, settings;
+    // Demo 1. Tabs that remember: `items` (key, label, children) is all they need. The component holds the
+    // selected tab in `value`. The first tab is selected at the start unless you give `value` here.
+    // Your code can read it from s.plainTabs.props.value and change it with s.plainTabs({ value: 'billing' }).
+    // 実演 1。部品に任せる書き方のタブです。必要なのは `items` (key・label・children) だけです。
+    // 選択中のタブは、部品が `value` として持ちます。ここで `value` を渡さなければ、最初は先頭のタブが選ばれます。
+    // コードからは、s.plainTabs.props.value で読み、s.plainTabs({ value: 'billing' }) で変えられます。
+    plainTabs: U.createTabs({
+      value: 'notifications',
+      items: () => [
+        { key: 'profile', label: t('Profile', { ja: 'プロフィール' }), children: [t('Your name and photo.', { ja: '名前と写真の設定です。' })] },
+        { key: 'notifications', label: t('Notifications', { ja: '通知' }), children: [t('Choose which emails you receive.', { ja: '受け取るメールの種類を選びます。' })] },
+        { key: 'billing', label: t('Billing', { ja: '請求' }), children: [t('Your plan and invoices.', { ja: 'プランと請求書の確認です。' })] },
+      ],
+    }),
+
+    // Demo 2. Tabs that follow your state: `value` is a function, so the selected tab is whatever s.step
+    // says. When the user selects a tab, the component does not change anything itself. It calls
+    // onValueChange(next), and the tab changes because the handler writes the state. The handler is not
+    // called during render and gets no state as an argument, so it writes through `app`, the value that
+    // createApp returns at the bottom.
+    // 実演 2。state で持つ書き方のタブです。`value` を関数で渡しているので、選択中のタブは s.step のとおりになります。
+    // 利用者がタブを選んでも、部品は自分では何も変えず、onValueChange(next) を呼びます。タブが切り替わるのは、
+    // その中で state に書き込むからです。onValueChange は render の外で呼ばれ、state を引数に受け取らないので、
+    // いちばん下で createApp が返す `app` を通して書き込みます。
+    stepTabs: U.createTabs({
+      value: (s) => s.step,
+      onValueChange: (next) => { app.step = next; },
+      items: () => [
+        { key: 'account', label: t('1. Account', { ja: '1. アカウント' }), children: [t('Step 1: who are you?', { ja: '手順 1: アカウントの情報を入力します。' })] },
+        { key: 'plan', label: t('2. Plan', { ja: '2. プラン' }), children: [t('Step 2: pick a plan.', { ja: '手順 2: プランを選びます。' })] },
+        { key: 'confirm', label: t('3. Confirm', { ja: '3. 確認' }), children: [t('Step 3: check and finish.', { ja: '手順 3: 内容を確かめて完了します。' })] },
+      ],
+    }),
+
+    // Demo 3. variant: 'pill' draws the tabs as a row of rounded buttons (the default is 'line', as
+    // above). When no item has `children`, createTabs draws only the row of tabs and no panel: a
+    // switch whose result you draw yourself. Here the result is drawn from s.view, so `value` follows that key.
+    // 実演 3。variant: 'pill' を渡すと、タブを角の丸いボタンの列として描きます (既定は上の 2 つと同じ 'line')。
+    // どの item にも `children` が無いときは、タブの列だけを描き、パネルは描きません。切り替えた結果は自分で描きます。
+    // ここでは結果を s.view から描くので、`value` もそのキーに合わせています。
+    viewTabs: U.createTabs({
+      variant: 'pill',
+      value: (s) => s.view,
+      onValueChange: (next) => { app.view = next; },
+      items: () => [
+        { key: 'list', label: t('List', { ja: '一覧' }) },
+        { key: 'grid', label: t('Grid', { ja: '格子' }) },
+      ],
+    }),
+
+    // Demo 4. An accordion that remembers: `items` (key, label, children), as for the tabs. The component
+    // holds the keys of the open panels in `value`, an array; ['q1'] opens q1 at the start.
+    // With multi: false, opening one panel closes the others; the default lets several stay open.
+    // Here `multi` is a function that reads the checkbox's value from the state.
+    // 実演 4。部品に任せる書き方のアコーディオンです。タブと同じ `items` (key・label・children) を渡します。
+    // 開いているパネルの key は、部品が `value` (配列) として持ちます。['q1'] で、最初に q1 を開いています。
+    // multi: false にすると、1 つを開けばほかは閉じます。既定では複数を同時に開けます。
+    // ここでは `multi` を関数で渡し、チェックボックスの値を state から読んでいます。
+    faq: U.createAccordion({
+      multi: (s) => s.multi,
+      value: ['q1'],
+      items: () => [
+        {
+          key: 'q1',
+          label: t('Do I need a build step?', { ja: 'ビルドは必要ですか？' }),
+          children: [t('No. Two <script> tags and one CSS <link> are enough.', { ja: 'いいえ。<script> 2 本と CSS の <link> 1 本だけで動きます。' })],
+        },
+        {
+          key: 'q2',
+          label: t('How do I register a stateful component?', { ja: '状態を持つ部品はどう登録しますか？' }),
+          children: [t(
+            "Put it on the first level of the app's state: createApp('#app', { faq: createAccordion({ items }) }, render).",
+            { ja: "アプリの state の 1 段目に置きます: createApp('#app', { faq: createAccordion({ items }) }, render)。" },
+          )],
+        },
+        {
+          key: 'q3',
+          label: [U.uiIcon(ICON_INFO, { size: 16 }), ' ', t('Can a label contain more than text?', { ja: '見出しに文字以外を入れられますか？' })],
+          children: [t('Yes. A label can be any nodes, for example an icon followed by text.', { ja: 'はい。見出しには、アイコンと文字の組み合わせなど、任意のノードを渡せます。' })],
+        },
+      ],
+    }),
+
+    // Demo 5. An accordion that follows your state: `value` is a function that returns s.openPanels, an
+    // array of keys. Clicking a header calls onValueChange(next, key); next is the whole next array, so
+    // storing it is all the handler has to do. `items` gets the state too, for the inputs in the panels.
+    // 実演 5。state で持つ書き方のアコーディオンです。`value` は、s.openPanels (key の配列) を返す関数です。
+    // 見出しをクリックすると onValueChange(next, key) が呼ばれます。next は次の状態の配列全体なので、
+    // それを state に入れるだけで済みます。`items` も state を受け取り、パネルの中の入力欄に使っています。
+    settings: U.createAccordion({
+      value: (s) => s.openPanels,
+      onValueChange: (next) => { app.openPanels = next; },
+      items: (s) => [
+        {
+          key: 'general',
+          label: t('General', { ja: '一般' }),
+          children: [U.bindInput(s, 'nickname', { 'aria-label': t('Nickname', { ja: 'ニックネーム' }), placeholder: t('Nickname', { ja: 'ニックネーム' }) })],
+        },
+        {
+          key: 'network',
+          label: t('Network', { ja: 'ネットワーク' }),
+          children: [U.bindInput(s, 'proxy', { 'aria-label': t('Proxy server', { ja: 'プロキシサーバー' }), placeholder: t('Proxy server', { ja: 'プロキシサーバー' }) })],
+        },
+        {
+          key: 'advanced',
+          label: t('Advanced', { ja: '詳細' }),
+          children: [U.uiButton(t('Reset all settings', { ja: 'すべての設定を初期化' }))],
+        },
+      ],
+    }),
+  };
 
   // One demo on this page: a heading, a sentence that says what to try, then the live components.
   // このページの実演 1 つ分です: 見出し、試すことを書いた 1 文、その下に実際に動く部品を並べます。
@@ -98,36 +217,20 @@
     ...children,
   );
 
-  // Demo 1. Uncontrolled tabs: pass `items` (key, label, children) and nothing else. The component
-  // remembers the selected tab; the first one is selected at the start unless you pass
-  // `defaultValue`. Only the selected tab is in the Tab key order; the arrow keys move between tabs.
-  // 実演 1。部品に任せる書き方のタブです。`items` (key・label・children) だけを渡します。選択中のタブは部品が覚えます。
-  // `defaultValue` を渡さなければ、最初は先頭のタブが選ばれます。Tab キーで移動できるのは選択中のタブだけで、
-  // タブの間は矢印キーで移動します。
-  const plainTabsDemo = () =>
+  // Demo 1. Drawing is one call. Only the selected tab is in the Tab key order; the arrow keys move between tabs.
+  // 実演 1。描くのは 1 回の呼び出しだけです。Tab キーで移動できるのは選択中のタブだけで、タブの間は矢印キーで移動します。
+  const plainTabsDemo = (s) =>
     demo(
       t('createTabs: the component remembers', { ja: 'createTabs: 部品に任せる' }),
       t(
         'Click a tab. With the keyboard: Tab moves to the selected tab, ← and → switch tabs, Home and End jump to the first and the last.',
         { ja: 'タブをクリックしてください。キーボードでは、Tab キーで選択中のタブへ移動し、← → でタブを切り替え、Home / End で先頭 / 末尾のタブへ移動します。' },
       ),
-      plainTabs({
-        defaultValue: 'notifications',
-        items: [
-          { key: 'profile', label: t('Profile', { ja: 'プロフィール' }), children: [t('Your name and photo.', { ja: '名前と写真の設定です。' })] },
-          { key: 'notifications', label: t('Notifications', { ja: '通知' }), children: [t('Choose which emails you receive.', { ja: '受け取るメールの種類を選びます。' })] },
-          { key: 'billing', label: t('Billing', { ja: '請求' }), children: [t('Your plan and invoices.', { ja: 'プランと請求書の確認です。' })] },
-        ],
-      }),
+      s.plainTabs(),
     );
 
-  // Demo 2. Controlled tabs: `value` says which tab is selected, and it comes from your state.
-  // Selecting a tab calls onValueChange(next); the tab only changes because the handler writes the state.
-  // Anything else that writes s.step, like the Back and Next buttons here, switches the tab as well.
-  // 実演 2。state で持つ書き方のタブです。`value` に選択中のタブの key を渡し、その値は自分の state から取ります。
-  // タブを選ぶと onValueChange(next) が呼ばれます。タブが切り替わるのは、その中で state に書き込むからです。
-  // s.step に書き込むものなら何でも (ここでは「戻る」「次へ」ボタン)、同じようにタブを切り替えられます。
-  const STEPS = ['account', 'plan', 'confirm'];
+  // Demo 2. Anything that writes s.step switches the tab: the Back and Next buttons here do just that.
+  // 実演 2。s.step に書き込むものなら何でも、タブを切り替えられます。ここの「戻る」「次へ」ボタンが、そうしています。
   const stepTabsDemo = (s) => {
     const index = STEPS.indexOf(s.step);
     return demo(
@@ -136,15 +239,7 @@
         'The Back and Next buttons are outside the tabs: they just assign s.step. Clicking a tab does the same through onValueChange.',
         { ja: '「戻る」「次へ」ボタンはタブの外にあり、s.step に代入しているだけです。タブのクリックも、onValueChange を通して同じことをしています。' },
       ),
-      stepTabs({
-        value: s.step,
-        onValueChange: (next) => { s.step = next; },
-        items: [
-          { key: 'account', label: t('1. Account', { ja: '1. アカウント' }), children: [t('Step 1: who are you?', { ja: '手順 1: アカウントの情報を入力します。' })] },
-          { key: 'plan', label: t('2. Plan', { ja: '2. プラン' }), children: [t('Step 2: pick a plan.', { ja: '手順 2: プランを選びます。' })] },
-          { key: 'confirm', label: t('3. Confirm', { ja: '3. 確認' }), children: [t('Step 3: check and finish.', { ja: '手順 3: 内容を確かめて完了します。' })] },
-        ],
-      }),
+      s.stepTabs(),
       U.uiRow(
         { class: 'wrap' },
         U.uiButton({ disabled: index === 0, onclick: () => { s.step = STEPS[index - 1]; } }, t('← Back', { ja: '← 戻る' })),
@@ -154,39 +249,24 @@
     );
   };
 
-  // Demo 3. variant: 'pill' draws the tabs as a row of rounded buttons (the default is 'line', as
-  // above). When no item has `children`, createTabs draws only the row of tabs and no panel: a
-  // switch whose result you draw yourself, here a list or a grid of the same items.
-  // 実演 3。variant: 'pill' を渡すと、タブを角の丸いボタンの列として描きます (既定は上の 2 つと同じ 'line')。
-  // どの item にも `children` が無いときは、タブの列だけを描き、パネルは描きません。切り替えた結果は自分で描きます。
-  // ここでは、同じ項目を一覧か格子のどちらかで表示しています。
+  // Demo 3. The tabs draw no panel, so the result is drawn here: a list or a grid of the same items.
+  // 実演 3。このタブはパネルを描かないので、結果はここで描きます。同じ項目を、一覧か格子のどちらかで表示します。
   const viewTabsDemo = (s) => {
-    const items = [1, 2, 3, 4].map((n) => div({ class: 'tile' }, t`Item ${n}`));
+    const tiles = [1, 2, 3, 4].map((n) => div({ class: 'tile' }, t`Item ${n}`));
     return demo(
       t("createTabs: variant 'pill', and tabs without panels", { ja: "createTabs: variant 'pill' と、パネルの無いタブ" }),
       t(
         'These tabs have no panels of their own. They only choose how the items below are laid out.',
         { ja: 'このタブは自分のパネルを持ちません。下の項目の並べ方を選ぶだけです。' },
       ),
-      viewTabs({
-        variant: 'pill',
-        value: s.view,
-        onValueChange: (next) => { s.view = next; },
-        items: [
-          { key: 'list', label: t('List', { ja: '一覧' }) },
-          { key: 'grid', label: t('Grid', { ja: '格子' }) },
-        ],
-      }),
-      s.view === 'list' ? U.uiCol({ class: 'wide', gap: 4 }, items) : U.uiGrid({ class: 'wide', columns: 2, gap: 4 }, items),
+      s.viewTabs(),
+      s.view === 'list' ? U.uiCol({ class: 'wide', gap: 4 }, tiles) : U.uiGrid({ class: 'wide', columns: 2, gap: 4 }, tiles),
     );
   };
 
-  // Demo 4. Uncontrolled accordion: pass `items` (key, label, children), as for the tabs. The
-  // component remembers which panels are open; `defaultOpen` ({ key: true }) opens q1 at the start. With multi: false, opening one panel closes the others; the default lets several
-  // stay open. Each header is a real button, so Enter and Space work on it.
-  // 実演 4。部品に任せる書き方のアコーディオンです。タブと同じ `items` (key・label・children) を渡します。
-  // どのパネルが開いているかは部品が覚えます。`defaultOpen` ({ key: true }) で、最初に q1 を開いています。
-  // multi: false にすると、1 つを開けばほかは閉じます。既定では複数を同時に開けます。
+  // Demo 4. The checkbox writes s.multi, and the accordion reads it when it is drawn.
+  // Each header is a real button, so Enter and Space work on it.
+  // 実演 4。チェックボックスが s.multi に書き込み、アコーディオンは描くときにそれを読みます。
   // 見出しは本物のボタンなので、Enter キーと Space キーで開閉できます。
   const faqDemo = (s) =>
     demo(
@@ -196,36 +276,12 @@
         { ja: '質問をクリックすると開きます。チェックを入れると、複数の答えを同時に開いておけます。' },
       ),
       U.bindCheckbox(s, 'multi', t('Let several panels stay open (multi: true)', { ja: '複数のパネルを同時に開けるようにする (multi: true)' })),
-      faq({
-        multi: s.multi,
-        defaultOpen: { q1: true },
-        items: [
-          {
-            key: 'q1',
-            label: t('Do I need a build step?', { ja: 'ビルドは必要ですか？' }),
-            children: [t('No. Two <script> tags and one CSS <link> are enough.', { ja: 'いいえ。<script> 2 本と CSS の <link> 1 本だけで動きます。' })],
-          },
-          {
-            key: 'q2',
-            label: t('How do I register a stateful component?', { ja: '状態を持つ部品はどう登録しますか？' }),
-            children: [t('Once, with app.use(createAccordion()).', { ja: 'app.use(createAccordion()) で 1 回だけ登録します。' })],
-          },
-          {
-            key: 'q3',
-            label: [U.uiIcon(ICON_INFO, { size: 16 }), ' ', t('Can a label contain more than text?', { ja: '見出しに文字以外を入れられますか？' })],
-            children: [t('Yes. A label can be any nodes, for example an icon followed by text.', { ja: 'はい。見出しには、アイコンと文字の組み合わせなど、任意のノードを渡せます。' })],
-          },
-        ],
-      }),
+      s.faq(),
     );
 
-  // Demo 5. Controlled accordion: `open` is an object { key: true or false } from your state.
-  // Clicking a header calls onOpenChange(next, key); next is the whole next object, so storing
-  // it is all the handler has to do. The buttons below write the same state directly.
+  // Demo 5. The buttons write the same state that the headers change through onValueChange.
   // A closed panel is inert: its controls are skipped by the Tab key and hidden from screen readers.
-  // 実演 5。state で持つ書き方のアコーディオンです。`open` に、自分の state にある { key: true か false } のオブジェクトを渡します。
-  // 見出しをクリックすると onOpenChange(next, key) が呼ばれます。next は次の状態のオブジェクト全体なので、
-  // それを state に入れるだけで済みます。下のボタンは、同じ state に直接書き込んでいます。
+  // 実演 5。ボタンは、見出しが onValueChange を通して変えるのと同じ state に、直接書き込んでいます。
   // 閉じたパネルは inert になり、中の操作部品は Tab キーで飛ばされ、スクリーンリーダーからも隠されます。
   const settingsDemo = (s) =>
     demo(
@@ -236,33 +292,15 @@
       ),
       U.uiRow(
         { class: 'wrap' },
-        U.uiButton({ onclick: () => { s.open = { general: true, network: true, advanced: true }; } }, t('Open all', { ja: 'すべて開く' })),
-        U.uiButton({ onclick: () => { s.open = { general: false, network: false, advanced: false }; } }, t('Close all', { ja: 'すべて閉じる' })),
+        U.uiButton({ onclick: () => { s.openPanels = ['general', 'network', 'advanced']; } }, t('Open all', { ja: 'すべて開く' })),
+        U.uiButton({ onclick: () => { s.openPanels = []; } }, t('Close all', { ja: 'すべて閉じる' })),
       ),
-      settings({
-        open: s.open,
-        onOpenChange: (next) => { s.open = next; },
-        items: [
-          {
-            key: 'general',
-            label: t('General', { ja: '一般' }),
-            children: [U.bindInput(s, 'nickname', { 'aria-label': t('Nickname', { ja: 'ニックネーム' }), placeholder: t('Nickname', { ja: 'ニックネーム' }) })],
-          },
-          {
-            key: 'network',
-            label: t('Network', { ja: 'ネットワーク' }),
-            children: [U.bindInput(s, 'proxy', { 'aria-label': t('Proxy server', { ja: 'プロキシサーバー' }), placeholder: t('Proxy server', { ja: 'プロキシサーバー' }) })],
-          },
-          {
-            key: 'advanced',
-            label: t('Advanced', { ja: '詳細' }),
-            children: [U.uiButton(t('Reset all settings', { ja: 'すべての設定を初期化' }))],
-          },
-        ],
-      }),
-      U.uiText({ variant: 'muted' }, t`The state now holds: ${`s.open = ${JSON.stringify(s.open)}`}`),
+      s.settings(),
+      U.uiText({ variant: 'muted' }, t`The state now holds: ${`s.openPanels = ${JSON.stringify(s.openPanels)}`}`),
     );
 
+  // createApp(target, state, render). The components in the state are registered here.
+  // createApp(描画先, 状態, render)。state に置いた部品は、ここで登録されます。
   const app = ricdom.createApp(
     '#app',
     state,
@@ -270,7 +308,7 @@
       U.uiPanel(
         { class: 'page' },
         h1(t('ricdom — tabs and accordion', { ja: 'ricdom — タブとアコーディオン' })),
-        plainTabsDemo(),
+        plainTabsDemo(s),
         U.uiSeparator(),
         stepTabsDemo(s),
         U.uiSeparator(),
@@ -280,19 +318,12 @@
         U.uiSeparator(),
         settingsDemo(s),
       ),
-    {
-      setup: (a) => {
-        plainTabs = a.use(U.createTabs());
-        stepTabs = a.use(U.createTabs());
-        viewTabs = a.use(U.createTabs());
-        faq = a.use(U.createAccordion());
-        settings = a.use(U.createAccordion());
-      },
-    },
   );
 
   // Site helper: t() returns a plain string, so draw again once when the language changes.
+  // The `items` functions are called again in that draw, so the tabs and the accordions follow the language too.
   // サイトの補助: t() の戻り値はただの文字列なので、言語が変わったら 1 回描き直します。
+  // `items` の関数もその描画で呼び直されるので、タブとアコーディオンの文字も言語に追従します。
   onLangChange(() => app.renderNow());
 </script>
 </body>

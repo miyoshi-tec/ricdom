@@ -211,32 +211,46 @@
   // Dialogs, popups and toasts are not drawn where you call them: each app draws them into one
   // extra element, its "portal". By default the portal is created inside the app's own element, so
   // a dialog inherits the app's theme. `portalTo` names another element to use instead; here it
-  // sits directly under <body>, so the dialog takes the page's theme.
+  // sits directly under <body>, so the dialog takes the page's theme. The app adds a container of
+  // its own inside that element and draws there, so the element may hold other content, and
+  // several apps may share it.
   // ダイアログ・ポップアップ・トーストは、呼び出した場所には描かれません。アプリごとに 1 つある
   // 「ポータル」という要素にまとめて描かれます。既定ではポータルはアプリ自身の要素の中に作られるので、
   // ダイアログはアプリのテーマを受け継ぎます。`portalTo` で別の要素を指定できます。ここでは
   // <body> の直下の要素を指定しているので、ダイアログはページのテーマになります。
+  // アプリはその要素の中に自分専用の入れ物を足して、そこへ描きます。そのため、その要素にほかの内容があっても、
+  // 複数のアプリで同じ要素を使ってもかまいません。
+  //
+  // Each of the two apps has a dialog of its own. A dialog keeps state (open or closed), so it is a
+  // part: it works once it is placed on the first level of an app's state, and it is written there
+  // with its settings and its content. One part belongs to one app, so every call of this function
+  // makes a new one. `trigger` is the button that opens the dialog; s.dlg() draws that button in
+  // the row, and the dialog itself goes to the portal.
+  // A value given to a part stays as it was when you gave it; a function is called every time the
+  // part is drawn, with the app's state. The texts go through t(), so they are given as functions
+  // (`title` already is one) and follow the language.
+  // 2 つのアプリは、それぞれ自分のダイアログを持ちます。ダイアログは状態 (開いているか) を持つ「部品」で、
+  // アプリの state の 1 段目に置くと使えるようになります。そこに設定と中身ごと書きます。
+  // 部品 1 つは 1 つのアプリのものなので、この関数は呼ばれるたびに新しい部品を作ります。
+  // `trigger` はダイアログを開くボタンです。s.dlg() はそのボタンを行の中に描き、ダイアログの本体はポータルに出ます。
+  // 部品に渡した値は、渡した時点の内容のままです。関数を渡すと、部品を描くたびに、アプリの state を引数にして呼ばれます。
+  // 文字は t() を通すので、関数で渡しています (`title` はもともと関数です)。こうすると、言語の切り替えに合わせて変わります。
   const makeDialogApp = (selector, title, options) => {
     U.applyTheme(document.querySelector(selector), { theme: 'dark' });
-    let dlg;
     return ricdom.createApp(
       selector,
-      {},
-      () =>
-        U.uiRow(
-          U.uiText({ class: 'nowrap' }, title()),
-          U.uiButton({ variant: 'primary', 'aria-haspopup': 'dialog', onclick: () => dlg.open() }, t('Open dialog', { ja: 'ダイアログを開く' })),
-          dlg(
-            {
-              title: title(),
-              actions: [U.uiButton({ variant: 'primary', onclick: () => dlg.close() }, t('Close', { ja: '閉じる' }))],
-            },
-            t('Compare my colours with the box that opened me.', { ja: '開いた箱と、このダイアログの色を見比べてください。' }),
-          ),
+      {
+        dlg: U.createDialog(
+          {
+            trigger: () => U.uiButton({ variant: 'primary' }, t('Open dialog', { ja: 'ダイアログを開く' })),
+            title,
+            actions: (s) => [U.uiButton({ variant: 'primary', onclick: () => { s.dlg({ open: false }); } }, t('Close', { ja: '閉じる' }))],
+          },
+          () => t('Compare my colours with the box that opened me.', { ja: '開いた箱と、このダイアログの色を見比べてください。' }),
         ),
-      // The dialog keeps state (open or closed), so it is registered with app.use() in `setup`.
-      // ダイアログは状態 (開いているか) を持つので、`setup` の中で app.use() を使って登録します。
-      { ...options, setup: (a) => { dlg = a.use(U.createDialog()); } },
+      },
+      (s) => U.uiRow(U.uiText({ class: 'nowrap' }, title()), s.dlg()),
+      options,
     );
   };
   const appD = makeDialogApp('#app-d', () => t('Default portal', { ja: '既定のポータル' }), {});

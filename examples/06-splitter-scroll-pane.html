@@ -25,13 +25,13 @@
   06 Splitter and scroll pane: the two components that give an app screen its frame.
   createSplitter divides an area into a side panel and a main panel with a divider you can drag.
   createScrollPane is a scrolling area that keeps showing the newest content, like a chat or a log.
-  Both keep state (the size, whether to follow), so each is registered with app.use().
+  Both keep state (the size, whether to follow), so each is put on the first level of the app's state.
   No build step: two scripts (ricdom, then ricdom/ui) and one stylesheet.
 
   06 スプリッターとスクロールペイン: アプリの画面の骨組みを作る 2 つの部品です。
   createSplitter は、領域をサイドパネルとメインパネルに分け、仕切り線をドラッグして大きさを変えられるようにします。
   createScrollPane は、チャットやログのように、いちばん新しい内容を表示し続けるスクロール領域です。
-  どちらも状態 (大きさ、追従するかどうか) を持つので、それぞれ app.use() で登録します。
+  どちらも状態 (大きさ、追従するかどうか) を持つので、それぞれアプリの state の 1 段目に置きます。
   ビルド不要: <script> 2 本 (ricdom → ricdom/ui) と CSS 1 本で動きます。
 -->
 <div id="app"></div>
@@ -77,10 +77,29 @@
     'Scroll away to read older ones: new messages then leave the view where it is.': 'スクロールして古いメッセージを読んでいる間は、新しいメッセージが届いても表示位置は動きません。',
   });
 
-  // App state: the first splitter (demo 1), the file list and its log (demo 2), the messages (demo 3).
-  // アプリの状態です。最初のスプリッター (実演 1)、ファイル一覧とそのログ (実演 2)、メッセージ (実演 3) で使います。
+  // For demo 2: the file names in the side panel. For demo 3: one message as a line of text.
+  // 実演 2 のためのファイル名 (サイドパネルに並べます) と、実演 3 のためのメッセージ 1 件分の行です。
+  const FILES = ['main.js', 'app.css', 'index.html', 'README.md'];
+  const messageLine = (m) => div(m.n ? t`Incoming message ${m.n}` : t(m.text));
+
+  // App state. The plain values come first: sideSize (demo 1), the selected file and its log (demo 2),
+  // the messages (demo 3).
+  // After them come the splitters and the scroll panes. These components keep settings and state of their
+  // own (a splitter: its panels, its size, whether the side panel is shown; a scroll pane: whether it is
+  // following). Putting one on the first level of the state is what registers it with the app; render
+  // then draws it with s.split().
+  // What you give to createSplitter and createScrollPane: a value stays as it was when you gave it; a function
+  // is called every time the component is drawn, with the app's state. So content that reads the state is
+  // given as a function, and on this page so is every text from t(), because the language can be switched
+  // while the page is open.
+  // アプリの状態です。前半はふつうの値です。sideSize (実演 1)、選択中のファイルとそのログ (実演 2)、メッセージ (実演 3) です。
+  // 後半は、スプリッターとスクロールペインです。これらの部品は、自分の設定と状態 (スプリッターならパネルの中身・
+  // 大きさ・サイドパネルを見せているか、スクロールペインなら追従しているか) を持ちます。state の 1 段目に置くと、
+  // アプリに登録されます。描くときは render の中で s.split() と書きます。
+  // createSplitter と createScrollPane に渡すもののうち、値は渡した時点の内容のまま残り、関数は描くたびにアプリの state を
+  // 引数にして呼ばれます。そのため、state を読む中身は関数で渡します。このページでは t() の文字列もすべて関数で渡しています。
+  // ページを開いたまま言語を切り替えられるためです。
   const state = {
-    sideOpen: true,
     sideSize: 180,
     file: 'main.js',
     log: ['main.js'],
@@ -92,13 +111,107 @@
     draft: '',
     incoming: false,
     count: 0,
-  };
 
-  // Components that keep state are registered with app.use(). They are assigned in `setup` at the
-  // bottom, which runs once before the first render, so render needs no "is it ready yet" check.
-  // 状態を持つ部品は app.use() で登録します。登録は下の `setup` で行います。
-  // setup は最初の描画の前に 1 回だけ実行されるので、render 側で「準備できたか」を確かめる必要はありません。
-  let split, outerSplit, innerSplit, logPane, chatPane, newestPane;
+    // Demo 1. `side` is the content of the side panel, the children are the main panel. The splitter has
+    // two values of its own, and this demo shows the two ways to give one.
+    // `open` (is the side panel shown) is given as a value, so the splitter holds it: the small button on
+    // the divider changes it, your code changes it with s.split({ open: false }) and reads it from
+    // s.split.props.open.
+    // `size` (px) is given as a function, so the app's state decides: the splitter shows s.sideSize. When the
+    // user resizes, the splitter calls onSizeChange(next) with the final size, once when a drag ends and once
+    // per arrow key press, and the size changes because the handler writes the state. That handler is also
+    // the place to save the size. It is not called during render and gets no state as an argument, so it
+    // writes through `app`, the value that createApp returns at the bottom.
+    // 実演 1。`side` がサイドパネルの中身、子がメインパネルの中身です。スプリッターには自分の値が 2 つあり、
+    // この実演では、値の渡し方 2 通りを 1 つずつ使っています。
+    // `open` (サイドパネルを見せているか) は値で渡しているので、スプリッターが持ちます。仕切り線の上の小さなボタンで変わり、
+    // コードからは s.split({ open: false }) で変え、s.split.props.open で読みます。
+    // `size` (大きさ、px) は関数で渡しているので、アプリの state が決めます。スプリッターは s.sideSize の大きさで描かれます。
+    // 利用者が大きさを変えると、スプリッターは決まった大きさで onSizeChange(next) を呼びます。ドラッグが終わったときに 1 回、
+    // 矢印キーでは押すたびに 1 回です。大きさが変わるのは、その中で state に書き込むからです。大きさを保存するのも、ここです。
+    // onSizeChange は render の外で呼ばれ、state を引数に受け取らないので、いちばん下で createApp が返す `app` を通して書き込みます。
+    split: U.createSplitter(
+      {
+        open: true,
+        size: (s) => s.sideSize,
+        onSizeChange: (next) => { app.sideSize = next; },
+        minSize: 100,
+        maxSize: 320,
+        side: () => div({ class: 'pad' }, t('Side panel', { ja: 'サイドパネル' })),
+      },
+      () => div({ class: 'pad' }, t('Main panel: it takes all the space that is left.', { ja: 'メインパネル: 残りの領域をすべて使います。' })),
+    ),
+
+    // Demo 2. A splitter can sit inside another one. The outer one puts the file list on the left
+    // (the default `placement`), and its main panel draws the inner one. The inner one (placement: 'bottom')
+    // puts a log under the "editor". Here `size` is a value: each splitter starts at that size and holds
+    // the rest itself. The log is a createScrollPane that fills its panel (height: 100%) and follows its end
+    // as lines are added. The whole layout is written here; render only draws s.outerSplit().
+    // 実演 2。スプリッターは入れ子にできます。外側のスプリッターはファイル一覧を左 (`placement` の既定) に置き、
+    // メインパネルに内側のスプリッターを描きます。内側のスプリッター (placement: 'bottom') は「エディタ」の下にログを置きます。
+    // ここでは `size` を値で渡しています。その大きさで始まり、あとはスプリッターが自分で持ちます。ログは createScrollPane で、
+    // パネルいっぱいに広げ (height: 100%)、行が増えるたびに末尾へ追従します。
+    // 配置はすべてここに書いてあるので、render が描くのは s.outerSplit() だけです。
+    outerSplit: U.createSplitter(
+      {
+        size: 130,
+        minSize: 90,
+        maxSize: 220,
+        side: (s) => U.uiCol(
+          { class: 'pad', gap: 2 },
+          FILES.map((f) =>
+            U.uiButton(
+              {
+                variant: f === s.file ? 'primary' : 'ghost',
+                size: 'sm',
+                onclick: () => {
+                  s.file = f;
+                  s.log = [...s.log, f];
+                },
+              },
+              f,
+            ),
+          ),
+        ),
+      },
+      (s) => s.innerSplit(),
+    ),
+    innerSplit: U.createSplitter(
+      {
+        placement: 'bottom',
+        size: 90,
+        minSize: 50,
+        maxSize: 150,
+        side: (s) => s.logPane(),
+      },
+      (s) => div({ class: 'pad' }, t`Contents of ${s.file}`),
+    ),
+    logPane: U.createScrollPane(
+      { class: 'pad', style: { boxSizing: 'border-box', height: '100%' } },
+      (s) => s.log.map((f) => div(t`Opened ${f}`)),
+    ),
+
+    // Demo 3. createScrollPane is a scrolling box that goes back to its newest edge (`follow`) each time
+    // the page is drawn, but only if the view was already at that edge (within 50px unless you
+    // pass `threshold`); once the reader has scrolled away, it leaves the view alone.
+    // s.chatPane.scrollToBottom() and s.newestPane.scrollToTop() jump there regardless.
+    // The two panes show the same messages: oldest first with follow: 'bottom' (the default), and newest
+    // first with follow: 'top'. The other settings (class, style) go to the pane's <div>.
+    // 実演 3。createScrollPane は、画面が描き直されるたびに新しい側の端 (`follow`) へ移動するスクロール領域です。
+    // ただし移動するのは、表示位置がすでにその端にあったとき (`threshold` を渡さなければ 50px 以内) だけです。
+    // 読み手がスクロールして端を離れている間は、表示位置を動かしません。
+    // s.chatPane.scrollToBottom() と s.newestPane.scrollToTop() は、どこを見ていてもそこへ移動します。
+    // 2 つのペインは同じメッセージを表示しています。古い順は follow: 'bottom' (既定)、新しい順は follow: 'top' です。
+    // そのほかの設定 (class・style) は、ペインの <div> に付きます。
+    chatPane: U.createScrollPane(
+      { class: 'frame pad', style: { height: '130px' } },
+      (s) => s.messages.map(messageLine),
+    ),
+    newestPane: U.createScrollPane(
+      { follow: 'top', class: 'frame pad', style: { height: '130px' } },
+      (s) => [...s.messages].reverse().map(messageLine),
+    ),
+  };
 
   // One demo on this page: a heading, a sentence that says what to try, then the live components.
   // このページの実演 1 つ分です: 見出し、試すことを書いた 1 文、その下に実際に動く部品を並べます。
@@ -109,16 +222,10 @@
     ...children,
   );
 
-  // Demo 1. The splitter fills its parent, so give the parent a height. `side` is the content of the
-  // side panel, the children are the main panel. The splitter has two states, and here both live in your
-  // own state: `open` + `onOpenChange` (is the side panel shown) and `size` + `onSizeChange` (its
-  // size in px). So the buttons below can change them too. onSizeChange gets the final size once when a
-  // drag ends, and once per arrow key press: also the place to save the size.
-  // 実演 1。スプリッターは親要素いっぱいに広がるので、親に高さを指定します。`side` がサイドパネルの中身、子がメインパネルの中身です。
-  // スプリッターの状態は 2 つあり、ここではどちらも自分の state で持っています。`open` と `onOpenChange` (サイドパネルを
-  // 見せているか)、`size` と `onSizeChange` (大きさ、px) です。そのため、下のボタンからも変えられます。
-  // onSizeChange は、ドラッグが終わったときに 1 回、矢印キーでは押すたびに 1 回、決まった大きさを受け取ります。
-  // 大きさを保存するのも、ここです。
+  // Demo 1. The splitter fills its parent, so give the parent a height. The first button changes the
+  // splitter itself: s.split({ open: ... }). The second one writes the state that `size` reads.
+  // 実演 1。スプリッターは親要素いっぱいに広がるので、親に高さを指定します。1 つ目のボタンは、s.split({ open: … }) で
+  // スプリッターそのものを変えます。2 つ目のボタンは、`size` が読んでいる state に書き込みます。
   const splitterDemo = (s) =>
     demo(
       'createSplitter',
@@ -126,41 +233,20 @@
         'Drag the divider, or move to it with Tab and press ← or →. The side panel stays between 100px and 320px. The small button on the divider (it appears when the pointer is over the splitter) folds the side panel away.',
         { ja: '仕切り線をドラッグするか、Tab キーで仕切り線に移動して ← → を押してください。サイドパネルの幅は 100px〜320px の範囲に収まります。仕切り線の上の小さなボタン (ポインターをスプリッターに乗せると現れます) で、サイドパネルを折りたためます。' },
       ),
-      div(
-        { class: 'frame', style: { height: '160px' } },
-        split(
-          {
-            open: s.sideOpen,
-            onOpenChange: (next) => { s.sideOpen = next; },
-            size: s.sideSize,
-            onSizeChange: (next) => { s.sideSize = next; },
-            minSize: 100,
-            maxSize: 320,
-            side: div({ class: 'pad' }, t('Side panel', { ja: 'サイドパネル' })),
-          },
-          div({ class: 'pad' }, t('Main panel: it takes all the space that is left.', { ja: 'メインパネル: 残りの領域をすべて使います。' })),
-        ),
-      ),
+      div({ class: 'frame', style: { height: '160px' } }, s.split()),
       U.uiRow(
         { class: 'wrap' },
         U.uiButton(
-          { onclick: () => { s.sideOpen = !s.sideOpen; } },
-          s.sideOpen ? t('Hide the side panel', { ja: 'サイドパネルを隠す' }) : t('Show the side panel', { ja: 'サイドパネルを表示' }),
+          { onclick: () => { s.split({ open: !s.split.props.open }); } },
+          s.split.props.open ? t('Hide the side panel', { ja: 'サイドパネルを隠す' }) : t('Show the side panel', { ja: 'サイドパネルを表示' }),
         ),
         U.uiButton({ onclick: () => { s.sideSize = 180; } }, t('Back to 180px', { ja: '180px に戻す' })),
         U.uiText({ variant: 'muted' }, t`Side panel: ${s.sideSize}px (min 100, max 320)`),
       ),
     );
 
-  // Demo 2. A splitter can sit inside another one. The outer one puts the file list on the left
-  // (the default `placement`); the inner one (placement: 'bottom') puts a log under the "editor". With
-  // `defaultSize` each splitter starts at that size and remembers the rest itself. The log is a createScrollPane
-  // that fills its panel (height: 100%) and follows its end as lines are added.
-  // 実演 2。スプリッターは入れ子にできます。外側のスプリッターはファイル一覧を左 (`placement` の既定) に置き、
-  // 内側のスプリッター (placement: 'bottom') は「エディタ」の下にログを置きます。`defaultSize` を渡すと、
-  // その大きさで始まり、あとはスプリッターが自分で覚えます。ログは createScrollPane で、
-  // パネルいっぱいに広げ (height: 100%)、行が増えるたびに末尾へ追従します。
-  const FILES = ['main.js', 'app.css', 'index.html', 'README.md'];
+  // Demo 2. One call draws the three panels: the outer splitter draws the inner one, and the inner one draws the log.
+  // 実演 2。この 1 回の呼び出しで、3 つのパネルが描かれます。外側のスプリッターが内側を描き、内側がログを描きます。
   const layoutDemo = (s) =>
     demo(
       t('An app layout: a splitter inside a splitter', { ja: 'アプリらしい配置: スプリッターの入れ子' }),
@@ -168,59 +254,13 @@
         'Three panels, two dividers: one moves sideways, the other up and down (↑ ↓ on the keyboard). Click a file name to add a line to the log at the bottom.',
         { ja: '3 つのパネルと 2 本の仕切り線です。1 本は左右に、もう 1 本は上下に動きます (キーボードでは ↑ ↓)。ファイル名をクリックすると、下のログに 1 行増えます。' },
       ),
-      div(
-        { class: 'frame', style: { height: '260px' } },
-        outerSplit(
-          {
-            defaultSize: 130,
-            minSize: 90,
-            maxSize: 220,
-            side: U.uiCol(
-              { class: 'pad', gap: 2 },
-              FILES.map((f) =>
-                U.uiButton(
-                  {
-                    variant: f === s.file ? 'primary' : 'ghost',
-                    size: 'sm',
-                    onclick: () => {
-                      s.file = f;
-                      s.log = [...s.log, f];
-                    },
-                  },
-                  f,
-                ),
-              ),
-            ),
-          },
-          innerSplit(
-            {
-              placement: 'bottom',
-              defaultSize: 90,
-              minSize: 50,
-              maxSize: 150,
-              side: logPane(
-                { class: 'pad', style: { boxSizing: 'border-box', height: '100%' } },
-                s.log.map((f) => div(t`Opened ${f}`)),
-              ),
-            },
-            div({ class: 'pad' }, t`Contents of ${s.file}`),
-          ),
-        ),
-      ),
+      div({ class: 'frame', style: { height: '260px' } }, s.outerSplit()),
     );
 
-  // Demo 3. createScrollPane is a scrolling box that goes back to its newest edge (`follow`) each time
-  // the page is drawn, but only if the view was already at that edge (within 50px unless you
-  // pass `threshold`); once the reader has scrolled away, it leaves the view alone.
-  // pane.scrollToBottom() and pane.scrollToTop() jump there regardless.
-  // The two panes below show the same messages: oldest first with follow: 'bottom' (the default), and newest
-  // first with follow: 'top'.
-  // 実演 3。createScrollPane は、画面が描き直されるたびに新しい側の端 (`follow`) へ移動するスクロール領域です。
-  // ただし移動するのは、表示位置がすでにその端にあったとき (`threshold` を渡さなければ 50px 以内) だけです。
-  // 読み手がスクロールして端を離れている間は、表示位置を動かしません。
-  // pane.scrollToBottom() と pane.scrollToTop() は、どこを見ていてもそこへ移動します。
-  // 下の 2 つのペインは同じメッセージを表示しています。古い順は follow: 'bottom' (既定)、新しい順は follow: 'top' です。
-  const messageLine = (m) => div(m.n ? t`Incoming message ${m.n}` : t(m.text));
+  // Demo 3. The two panes are drawn side by side. "Send" adds a message and then jumps both panes
+  // to their newest end, wherever the reader had scrolled to.
+  // 実演 3。2 つのペインを横に並べて描きます。「送信」は、メッセージを追加してから、読み手がどこを見ていても、
+  // 両方のペインを最新の端へ移動します。
   const scrollPaneDemo = (s) =>
     demo(
       'createScrollPane',
@@ -233,12 +273,12 @@
         U.uiCol(
           { gap: 4 },
           U.uiText({ variant: 'label' }, "follow: 'bottom'"),
-          chatPane({ class: 'frame pad', style: { height: '130px' } }, s.messages.map(messageLine)),
+          s.chatPane(),
         ),
         U.uiCol(
           { gap: 4 },
           U.uiText({ variant: 'label' }, "follow: 'top'"),
-          newestPane({ follow: 'top', class: 'frame pad', style: { height: '130px' } }, [...s.messages].reverse().map(messageLine)),
+          s.newestPane(),
         ),
       ),
       U.uiRow(
@@ -251,8 +291,8 @@
               if (!s.draft) return;
               s.messages = [...s.messages, { text: s.draft }];
               s.draft = '';
-              chatPane.scrollToBottom();
-              newestPane.scrollToTop();
+              s.chatPane.scrollToBottom();
+              s.newestPane.scrollToTop();
             },
           },
           t('Send', { ja: '送信' }),
@@ -261,11 +301,13 @@
           { onclick: () => { s.incoming = !s.incoming; } },
           s.incoming ? t('Stop the incoming messages', { ja: 'メッセージの受信を止める' }) : t('Start the incoming messages', { ja: 'メッセージの受信を始める' }),
         ),
-        U.uiButton({ variant: 'ghost', onclick: () => chatPane.scrollToBottom() }, t('To the end', { ja: '末尾へ' })),
-        U.uiButton({ variant: 'ghost', onclick: () => newestPane.scrollToTop() }, t('To the top', { ja: '先頭へ' })),
+        U.uiButton({ variant: 'ghost', onclick: () => { s.chatPane.scrollToBottom(); } }, t('To the end', { ja: '末尾へ' })),
+        U.uiButton({ variant: 'ghost', onclick: () => { s.newestPane.scrollToTop(); } }, t('To the top', { ja: '先頭へ' })),
       ),
     );
 
+  // createApp(target, state, render). The components in the state are registered here.
+  // createApp(描画先, 状態, render)。state に置いた部品は、ここで登録されます。
   const app = ricdom.createApp(
     '#app',
     state,
@@ -279,16 +321,6 @@
         U.uiSeparator(),
         scrollPaneDemo(s),
       ),
-    {
-      setup: (a) => {
-        split = a.use(U.createSplitter());
-        outerSplit = a.use(U.createSplitter());
-        innerSplit = a.use(U.createSplitter());
-        logPane = a.use(U.createScrollPane());
-        chatPane = a.use(U.createScrollPane());
-        newestPane = a.use(U.createScrollPane());
-      },
-    },
   );
 
   // For demo 3: while s.incoming is true, a message arrives every second. Arrays in the state are
@@ -302,7 +334,9 @@
   }, 1000);
 
   // Site helper: t() returns a plain string, so draw again once when the language changes.
+  // The functions given to the components are called again in that draw, so their texts follow the language too.
   // サイトの補助: t() の戻り値はただの文字列なので、言語が変わったら 1 回描き直します。
+  // 部品に渡した関数もその描画で呼び直されるので、部品の中の文字も言語に追従します。
   onLangChange(() => app.renderNow());
 </script>
 </body>

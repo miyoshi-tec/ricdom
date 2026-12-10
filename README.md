@@ -42,7 +42,7 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Counter</title>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -61,20 +61,24 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hello</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.css">
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { applyTheme, bindInput, createDialog, uiButton, uiRow } = ricdomUI;
   applyTheme(document.body, { theme: 'light' }); // or dark, teal, cyber, aqua, glass, glass-dark
 
-  let dialog;
-  ricdom.createApp('#app', { name: '' }, (s) => uiRow(
+  ricdom.createApp('#app', {
+    name: '',
+    dialog: createDialog(
+      { title: 'Hello', trigger: uiButton({ variant: 'primary' }, 'Greet') },
+      (s) => `Nice to meet you, ${s.name}.`,
+    ),
+  }, (s) => uiRow(
     bindInput(s, 'name', { placeholder: 'Your name' }),
-    uiButton({ variant: 'primary', onclick: () => dialog.open() }, 'Greet'),
-    dialog({ title: 'Hello' }, `Nice to meet you, ${s.name}.`),
-  ), { setup: (app) => { dialog = app.use(createDialog()); } });
+    s.dialog(),
+  ));
 </script>
 ```
 
@@ -96,7 +100,7 @@ const { button, div, output } = tags;
 Native ES modules work without a bundler too:
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.44';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.45';
 ```
 
 **ricdom is in alpha, so write the full version** in a CDN URL, as above. A range such as
@@ -141,7 +145,7 @@ branch always holds the latest released alpha. To pin an exact version instead, 
 | Preact + htm | tagged templates | VDOM diff (+ Signals) | ~4KB | yes | yes | npm/CDN |
 | Solid.js | JSX | signals (no VDOM) | ~7.6KB | **no** | first-class | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM diff, manual redraw | ~8.8KB | yes | bundled | npm/CDN |
-| **ricdom** | **function calls (`tags.div(...)`) that return plain objects** | **Proxy (shallow + dev warnings)** | **~5.2KB (core)** | yes | first-class | npm/jsDelivr (alpha) |
+| **ricdom** | **function calls (`tags.div(...)`) that return plain objects** | **Proxy (shallow + dev warnings)** | **~5.5KB (core)** | yes | first-class | npm/jsDelivr (alpha) |
 
 What ricdom combines: a UI tree made of plain objects (you can also write, store or load the
 objects themselves), state you change by plain assignment, and no required build step. (ricdom is in alpha: on npm it
@@ -152,7 +156,7 @@ is published under the `alpha` tag — see [Quick start](#quick-start).)
 - **`ricdom`** — the core: plain-object tree → real DOM, the tag functions (`tags`) and
   `component()`, shallow-Proxy reactivity, a
   render scheduler with an rAF+timeout backstop, islands for externally-managed subtrees.
-  The core bundle is about 5.2KB gzipped.
+  The core bundle is about 5.5KB gzipped.
 - **`ricdom/ui`** — 29 components (buttons, inputs, layout, markdown/code display, dialog,
   popup, toast, tooltip, dropdown, splitter, tabs, accordion, a dat.GUI-style tweak panel,
   and more). The interactive ones follow the WAI-ARIA APG patterns (focus trap, roving
@@ -162,7 +166,7 @@ is published under the `alpha` tag — see [Quick start](#quick-start).)
   named exports, plus a CLI that fetches and converts any [Lucide](https://lucide.dev/)
   icon on demand. Icon path data is never meant to be hand-written.
 - **`ricdom/md-editor`** — opt-in, own IIFE, adds nothing to `ricdom/ui`'s bundle.
-  `createMdEditor()` is a `uiTextarea` that colors Markdown syntax as you type.
+  `createMdEditor` gives a `uiTextarea` that colors Markdown syntax as you type.
 - Not in the box: an LZ self-extracting build. For single-file distribution
   without gzip, use the separate MIT tool
   [ricdom-lz](https://github.com/miyoshi-tec/ricdom-lz) (needs `'unsafe-eval'` in CSP;
@@ -212,21 +216,26 @@ app.user.address.city = 'Kyoto';   // NOT tracked: nothing re-renders
 app.user = { ...app.user, address: { ...app.user.address, city: 'Kyoto' } };
 ```
 
-**2. A component that keeps its own state is registered once with `use()`.** Plain
+**2. A component that keeps its own state goes on the first level of the app's state.** Plain
 components (`uiButton`, `uiInput`, …) are functions you call inside `render`. A dialog, a
 popup, a toast, tabs and the like (`createDialog`, `createPopup`, `createToast`,
-`createTabs`, …) keep state of their own, such as open or closed. Register them in `setup`
-and use the handle that `use()` returns; without `use()` they draw nothing and log one error:
+`createTabs`, …) keep state of their own, such as open or closed. Put each one directly in
+the state you give to `createApp`, with its settings and content; anywhere else (made inside
+`render`, or nested deeper in the state) it draws nothing and logs one error:
 
 ```js
-let toast;
 ricdom.createApp(
   '#app',
-  {},
-  () => ricdomUI.uiButton({ onclick: () => toast.show('Saved!') }, 'Save'),
-  { setup: (app) => { toast = app.use(ricdomUI.createToast()); } },
+  { toast: ricdomUI.createToast() },
+  (s) => ricdomUI.uiButton({ onclick: () => s.toast.show('Saved!') }, 'Save'),
 );
 ```
+
+Making, changing and drawing such a component are the same call, `f(props?, ...children)`:
+`createDialog({ title: 'Hello' }, 'Hi')` makes it, `s.dialog()` draws it inside `render`,
+`s.dialog({ open: true })` changes it from an event handler, and `s.dialog.props` is what it
+holds now. A value you give stays as it was; a function `(s) => …` is called at every draw, so
+content that reads the state is given as a function.
 
 ## Learn more
 

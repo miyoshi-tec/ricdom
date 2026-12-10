@@ -73,20 +73,80 @@
     extra: { opacity: 100, shadow: false },
   });
 
+  // The app's state: the parameters, and the panel that edits them.
   // `params` is the data handed to the panel. Tier 1 makes one row per property from its type:
   // number -> number field, string -> text field (or a colour picker for colours),
   // boolean -> checkbox, plain object -> folder. Tier 2 (`keys` below) changes some of them:
   // size, rotation and rounded become sliders, and mode becomes radio buttons.
+  // The panel keeps state of its own (which folders are open), so it is a part: it works once it is
+  // placed on the first level of the app's state, and it is written here with its settings.
+  // A value given to a part stays as it was when you gave it; a function is called every time the
+  // part is drawn, with the app's state. `data`, `keys` and `rows` read the state, and the texts
+  // go through t(), so they are functions. `width` never changes, so it is a value.
+  // アプリの状態です: パラメータと、それを編集するパネルです。
   // `params` はパネルに渡すデータです。Tier 1 では、プロパティの型から 1 行ずつ自動で作ります:
   // 数値 → 数値欄、文字列 → テキスト欄 (色なら色の選択)、真偽値 → チェックボックス、オブジェクト → フォルダ。
   // Tier 2 (下の `keys`) で一部を変えています: size・rotation・rounded はスライダーに、mode はラジオボタンにします。
-  const state = { params: defaults() };
-
-  // The panel keeps state (which folders are open), so it is registered with app.use() in `setup`
-  // (createApp's 4th argument), which runs once right before the first render.
-  // パネルは状態 (どのフォルダが開いているか) を持つので、`setup` (createApp の 4 番目の引数) で app.use() を使って登録します。
-  // setup は最初の描画の直前に 1 回だけ実行されます。
-  let tweak;
+  // パネルは自分の状態 (どのフォルダが開いているか) を持つ「部品」で、アプリの state の 1 段目に置くと使えるようになります。
+  // ここに設定ごと書いています。
+  // 部品に渡した値は、渡した時点の内容のままです。関数を渡すと、部品を描くたびに、アプリの state を引数にして呼ばれます。
+  // `data`・`keys`・`rows` は state を読み、文字は t() を通すので、関数で渡しています。`width` は変わらないので値です。
+  const state = {
+    params: defaults(),
+    lastFolder: '-',
+    tweak: U.createTweakPanel({
+      title: () => t('Parameters', { ja: 'パラメータ' }),
+      width: 260,
+      data: (s) => s.params,
+      // The folders that are open, as an array of paths: 'border' here; a folder inside it would be
+      // 'border.inner'. This is the list the panel starts with. From then on the panel keeps it up
+      // to date itself, and s.tweak.props.openFolders is the current list.
+      // 開いているフォルダを、path の配列で渡します。ここでは 'border' です (その中のフォルダなら 'border.inner')。
+      // これは最初の状態です。その後の開閉はパネルが自分で書き換え、今の一覧は s.tweak.props.openFolders で読めます。
+      openFolders: ['border'],
+      // Called when the user opens or closes a folder: `next` is the new list, `path` the folder
+      // that was pressed. A handler is not given the state, so it writes through `app`, which
+      // createApp returns.
+      // フォルダを開閉したときに呼ばれます。`next` は新しい一覧、`path` は押されたフォルダです。
+      // ハンドラには state が渡されないので、createApp が返す `app` を通して書き込みます。
+      onOpenFoldersChange: (next, path) => { app.lastFolder = path; },
+      keys: (s) => ({
+        size: { type: 'range', min: 40, max: 220, step: 2 },
+        rotation: { type: 'range', min: 0, max: 360, step: 5 },
+        rounded: { type: 'range', min: 0, max: 60 },
+        mode: { type: 'radiobutton', options: ['square', 'circle'] },
+        // A folder can be given a label, and `keys` of its own.
+        // フォルダには見出しと、中の行の `keys` を付けられます。
+        border: {
+          label: t('Border', { ja: '枠線' }),
+          keys: { width: { type: 'range', min: 0, max: 10 } },
+        },
+        // `summary` is shown in the folder header only while it is closed, so a collapsed
+        // folder still shows its current values.
+        // `summary` はフォルダが閉じている間だけ見出しに表示されます。閉じていても今の値がわかります。
+        extra: {
+          label: t('Details', { ja: '詳細' }),
+          summary: `${s.params.extra.opacity}% / ${s.params.extra.shadow ? t('shadow', { ja: '影あり' }) : t('no shadow', { ja: '影なし' })}`,
+        },
+        // A row that is not in `data`: `get` computes the area from size. It is display-only
+        // and never stored in s.params.
+        // `data` に無い行です: `get` が size から面積を計算します。表示するだけで、s.params には保存されません。
+        area: { label: t('Area (approx.)', { ja: '面積 (概算)' }), get: () => Math.round(s.params.size * s.params.size) },
+      }),
+      // Tier 3: your own rows (here a reset button) after the generated ones.
+      // Tier 3: 自動で作られた行の後ろに、自分の行 (ここではリセットボタン) を足せます。
+      rows: (s) => [
+        U.uiButton(
+          {
+            onclick: () => {
+              s.params = defaults();
+            },
+          },
+          t('Reset to defaults', { ja: '既定値に戻す' }),
+        ),
+      ],
+    }),
+  };
 
   // The shape on the right, drawn straight from the parameters.
   // 右側の図形です。パラメータからそのまま描きます。
@@ -121,57 +181,22 @@
         ),
         div(
           { class: 'demo-row' },
-          tweak({
-            title: t('Parameters', { ja: 'パラメータ' }),
-            width: 260,
-            data: s.params,
-            // The folders that start open. The panel remembers the rest.
-            // 最初から開いておくフォルダです。その後の開閉は、パネルが覚えます。
-            defaultOpen: { border: true },
-            keys: {
-              size: { type: 'range', min: 40, max: 220, step: 2 },
-              rotation: { type: 'range', min: 0, max: 360, step: 5 },
-              rounded: { type: 'range', min: 0, max: 60 },
-              mode: { type: 'radiobutton', options: ['square', 'circle'] },
-              // A folder can be given a label, and `keys` of its own.
-              // フォルダには見出しと、中の行の `keys` を付けられます。
-              border: {
-                label: t('Border', { ja: '枠線' }),
-                keys: { width: { type: 'range', min: 0, max: 10 } },
-              },
-              // `summary` is shown in the folder header only while it is closed, so a collapsed
-              // folder still shows its current values.
-              // `summary` はフォルダが閉じている間だけ見出しに表示されます。閉じていても今の値がわかります。
-              extra: {
-                label: t('Details', { ja: '詳細' }),
-                summary: `${s.params.extra.opacity}% / ${s.params.extra.shadow ? t('shadow', { ja: '影あり' }) : t('no shadow', { ja: '影なし' })}`,
-              },
-              // A row that is not in `data`: `get` computes the area from size. It is display-only
-              // and never stored in s.params.
-              // `data` に無い行です: `get` が size から面積を計算します。表示するだけで、s.params には保存されません。
-              area: { label: t('Area (approx.)', { ja: '面積 (概算)' }), get: () => Math.round(s.params.size * s.params.size) },
-            },
-            // Tier 3: your own rows (here a reset button) after the generated ones.
-            // Tier 3: 自動で作られた行の後ろに、自分の行 (ここではリセットボタン) を足せます。
-            rows: [
-              U.uiButton(
-                {
-                  onclick: () => {
-                    s.params = defaults();
-                  },
-                },
-                t('Reset to defaults', { ja: '既定値に戻す' }),
-              ),
-            ],
-          }),
+          // s.tweak() draws the panel with the settings it was made with.
+          // s.tweak() は、作るときに渡した設定でパネルを描きます。
+          s.tweak(),
           div({ class: 'stage' }, shapeNode(s.params)),
         ),
+        // What the panel knows about its folders, read from the part and from onOpenFoldersChange.
+        // パネルが持っているフォルダの状態です。部品から読んだ一覧と、onOpenFoldersChange で受け取った path を表示します。
+        U.uiText({ variant: 'muted' }, t('Open folders: ', { ja: '開いているフォルダ: ' }) + (s.tweak.props.openFolders.join(', ') || t('none', { ja: 'なし' }))),
+        U.uiText({ variant: 'muted' }, t('Last folder pressed: ', { ja: '最後に押したフォルダ: ' }) + s.lastFolder),
       ),
-    { setup: (a) => { tweak = a.use(U.createTweakPanel()); } },
   );
 
-  // Site helper: t() returns a plain string, so draw again once when the language changes.
+  // Site helper: t() returns a plain string, so draw again once when the language changes. The
+  // panel's texts follow too, because they were given as functions.
   // サイトの補助: t() の戻り値はただの文字列なので、言語が変わったら 1 回描き直します。
+  // パネルの文字も、関数で渡してあるので一緒に変わります。
   onLangChange(() => app.renderNow());
 </script>
 </body>

@@ -30,7 +30,12 @@ import { asTrigger } from './internal/trigger.js';
 
 /** 子はメニュー項目 (各要素に role="menuitem" が自動付与される) */
 export interface PopupProps {
-  /** 開いているか。true でトリガーの位置に開き、false で閉じる。値だけ (関数では渡せない: 開閉は部品が持つ) */
+  /**
+   * 開いているか。true でトリガーの位置に開き、false で閉じる。値だけで、関数では渡せない (型でも弾く)。
+   * メニューは、外側を押す・スクロール・Escape・項目を選ぶ・他のメニューが開く、で自分から閉じる。開く場所
+   * (トリガーか `openAt` の点・要素) も部品が持つ。開閉を決めるのは部品で、アプリは `onOpenChange` で知る
+   * (HTML の popover と同じ分け方。設計書 §70.7)。
+   */
   open?: boolean;
   /** 開いた・閉じたときに呼ばれる */
   onOpenChange?: (next: boolean) => void;
@@ -59,7 +64,7 @@ export interface PopupPoint {
   target?: EventTarget | null;
 }
 
-export interface PopupInstance extends Component<PopupProps, RicNode> {
+export interface PopupInstance extends Component<PopupProps, RicNode, 'open'> {
   // 点に開く形は v1 v0.4.3 継承。要素を渡す形は 2.0.0-alpha.27 で追加。
   /**
    * trigger ボタンを使わずに開く。
@@ -67,8 +72,11 @@ export interface PopupInstance extends Component<PopupProps, RicNode> {
    * - `openAt(element)`: その要素の下端の直下 (入らなければ上端の直上) に、トリガーから開くときと
    *   同じ規則で開く。行ごとの「…」ボタンを渡す使い方。同じ要素で開いている
    *   ときに再度呼ぶと閉じ、別の要素なら 1 回でそちらへ開き直す。閉じたらその要素へフォーカスを戻す
+   *
+   * 型に `EventTarget | null` があるのは、`openAt(ev.currentTarget)` をそのまま書けるようにするため
+   * (DOM の型では `currentTarget` は `EventTarget | null`)。要素でも点でもないものを渡すと、エラーを出して何もしない
    */
-  openAt(point: PopupPoint | Element): void;
+  openAt(point: PopupPoint | Element | EventTarget | null): void;
 }
 
 let nextPopupId = 0;
@@ -132,7 +140,7 @@ const wrapMenuItem = (node: RicNode, opts: WrapMenuItemOptions): RicNode => {
  * `role="menu"` のドロップダウンメニューを作る。状態を持つため、state の 1 段目に置く。
  *   createApp('#app', { menu: createPopup({ trigger: uiButton('⋯') }, uiButton({ onclick: … }, '削除')) }, (s) => s.menu())
  */
-export const createPopup: (...args: CreateArgs<PopupProps, RicNode>) => PopupInstance = (...args: unknown[]) => {
+export const createPopup: (...args: CreateArgs<PopupProps, RicNode, 'open'>) => PopupInstance = (...args: unknown[]) => {
   const id = ++nextPopupId;
   const bodyMarker = `ricdom-popup-${id}`;
   const guard: AttachGuard = createAttachGuard('createPopup', { topLayer: true, args });
@@ -207,6 +215,11 @@ export const createPopup: (...args: CreateArgs<PopupProps, RicNode>) => PopupIns
   );
 
   inst.renderPortal = (): RicNode => {
+    if ((bakedDevMode ?? isDevMode()) && guard.host && guard.drawn !== null) {
+      // 開いているのに、この回の render で描かれていない (AttachGuard.drawn)。宣言を含まない形で書く (min から消えるように)
+      if ((menu.isOpen() || menu.pending()) && !guard.drawn) console.warn('ricdom: createPopup の部品が開いていますが、render の中で描かれていません。開いている間も閉じている間も、render の中で s.キー() を呼んでください (s.shown ? s.キー() : null のようには書きません)。');
+      guard.drawn = (menu.isOpen() || menu.pending()) && !guard.drawn ? null : false;
+    }
     if (!guard.host || !menu.isOpen()) return null;
     return [
       // overlay は視覚・role (popup-overlay) 用に残すが pointer-events: none にして onclick は
@@ -238,7 +251,7 @@ export const createPopup: (...args: CreateArgs<PopupProps, RicNode>) => PopupIns
   };
 
 
-  inst.openAt = (point: PopupPoint | Element): void => {
+  inst.openAt = (point: PopupPoint | Element | EventTarget | null): void => {
     // 要素の形 (2.0.0-alpha.27): 行ごとの「…」ボタン等を基準に、トリガーと同じ規則で開く。
     // 閉じアニメーション中でも受け付ける — 別の行の「…」を押すと、pointerdown で閉じ始めた直後に
     // この click が来るため、ここで弾くと 2 回押さないと開かない。

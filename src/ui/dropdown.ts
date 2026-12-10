@@ -33,7 +33,7 @@ import { asTrigger } from './internal/trigger.js';
 
 /** 子はポップオーバー本体の中身 (意味論は consumer に委ねる、汎用 Popover) */
 export interface DropdownProps {
-  /** 開いているか。true でトリガーの位置に開き、false で閉じる。値だけ (関数では渡せない: 開閉は部品が持つ) */
+  /** 開いているか。true でトリガーの位置に開き、false で閉じる。値だけで、関数では渡せない (型でも弾く。理由は createPopup の `open` と同じ) */
   open?: boolean;
   /** 開いた・閉じたときに呼ばれる */
   onOpenChange?: (next: boolean) => void;
@@ -42,7 +42,7 @@ export interface DropdownProps {
   trigger: RicNode | RicNode[];
 }
 
-export interface DropdownInstance extends Component<DropdownProps, RicNode> {
+export interface DropdownInstance extends Component<DropdownProps, RicNode, 'open'> {
 }
 
 let nextDropdownId = 0;
@@ -51,7 +51,7 @@ let nextDropdownId = 0;
  * 汎用ポップオーバー (`aria-haspopup="dialog"`) を作る。状態を持つため、state の 1 段目に置く。
  *   createApp('#app', { dd: createDropdown({ trigger: uiButton('選択肢') }, uiCheckbox('a'), uiCheckbox('b')) }, (s) => s.dd())
  */
-export const createDropdown: (...args: CreateArgs<DropdownProps, RicNode>) => DropdownInstance = (...args: unknown[]) => {
+export const createDropdown: (...args: CreateArgs<DropdownProps, RicNode, 'open'>) => DropdownInstance = (...args: unknown[]) => {
   const id = ++nextDropdownId;
   const bodyMarker = `ricdom-dropdown-${id}`;
   const guard: AttachGuard = createAttachGuard('createDropdown', { topLayer: true, args });
@@ -81,6 +81,11 @@ export const createDropdown: (...args: CreateArgs<DropdownProps, RicNode>) => Dr
   });
 
   inst.renderPortal = (): RicNode => {
+    if ((bakedDevMode ?? isDevMode()) && guard.host && guard.drawn !== null) {
+      // 開いているのに、この回の render で描かれていない (AttachGuard.drawn)。宣言を含まない形で書く (min から消えるように)
+      if ((menu.isOpen() || menu.pending()) && !guard.drawn) console.warn('ricdom: createDropdown の部品が開いていますが、render の中で描かれていません。開いている間も閉じている間も、render の中で s.キー() を呼んでください (s.shown ? s.キー() : null のようには書きません)。');
+      guard.drawn = (menu.isOpen() || menu.pending()) && !guard.drawn ? null : false;
+    }
     if (!guard.host || !menu.isOpen()) return null;
     return [
       // overlay は視覚・role 用に残すが pointer-events: none (cssTemplates.ts) で onclick は持たない。

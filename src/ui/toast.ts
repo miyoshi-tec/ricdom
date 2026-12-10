@@ -98,9 +98,11 @@ export const createToast: () => ToastInstance = (...args: unknown[]) => {
     // 登録していなければ、ここでエラーを出して何もしない (描かなくてよい部品なので、ここが唯一の入口)
     const host = guard.ensure();
     if (!host) return;
-    if (bakedDevMode ?? isDevMode()) {
-      for (const key in options) if (key !== 'variant' && key !== 'duration') console.warn(`ricdom: createToast の show に "${key}" という指定はありません。使えるのは: variant, duration`);
-    }
+    // 式の形で書く: `if (定数) for (const … in …)` は、条件が false に畳まれても min に残る (実測)
+    (bakedDevMode ?? isDevMode()) &&
+      Object.keys(options).forEach((key) => {
+        if (key !== 'variant' && key !== 'duration') console.warn(`ricdom: createToast の show に "${key}" という指定はありません。使えるのは: variant, duration`);
+      });
     const { variant = 'default', duration = 3000 } = options;
     const item: ToastItem = { id: nextId++, msg, variant, closing: false, entering: true };
     items.push(item);

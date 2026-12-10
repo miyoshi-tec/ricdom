@@ -101,6 +101,63 @@ describe('portal: portalTo オプション (設計書 §3.5、v1 の portal_to �
     expect(app.children.length).toBe(1); // メインツリーのみ (自前 portal を追加しない)
     expect(external.querySelector('#out')!.textContent).toBe('x');
   });
+
+  // 2.0.0-alpha.45 (設計書 §70.7): 以前は、要素の直下に位置で照合して描いていた。もとの中身があると、
+  // それをアプリの物と取り違えて、dialog などが何も描かれなかった。
+  it('portalTo の要素に、もとの中身があっても描ける。もとの中身は触らない', async () => {
+    document.body.innerHTML = '<div id="app"></div><div id="layer"><p id="mine">前からある</p></div>';
+    const layer = document.getElementById('layer')!;
+    const mine = document.getElementById('mine')!;
+    const handle = createApp('#app', { n: 1 } as { n: number; part?: unknown }, () => ({ tag: 'div' }), { portalTo: layer });
+    place(handle, fakePart({ renderPortal: () => ({ tag: 'span', id: 'out', children: [String(handle.n)] }) }));
+    await flush();
+    expect(layer.querySelector('#out')!.textContent).toBe('1');
+    handle.n = 2;
+    await flush();
+    expect(layer.querySelector('#out')!.textContent).toBe('2');
+    expect(document.getElementById('mine')).toBe(mine);
+    expect(mine.textContent).toBe('前からある');
+  });
+
+  it('2 つのアプリが、同じ portalTo の要素を使える', async () => {
+    document.body.innerHTML = '<div id="app1"></div><div id="app2"></div><div id="layer"></div>';
+    const layer = document.getElementById('layer')!;
+    const one = createApp('#app1', { show: true } as { show: boolean; part?: unknown }, () => ({ tag: 'div' }), { portalTo: layer });
+    const two = createApp('#app2', {} as { part?: unknown }, () => ({ tag: 'div' }), { portalTo: layer });
+    place(one, fakePart({ renderPortal: () => (one.show ? { tag: 'span', id: 'from-one', children: ['1'] } : null) }));
+    place(two, fakePart({ renderPortal: () => ({ tag: 'b', id: 'from-two', children: ['2'] }) }));
+    await flush();
+    expect(layer.querySelector('#from-one')!.textContent).toBe('1');
+    expect(layer.querySelector('#from-two')!.textContent).toBe('2');
+    one.show = false;
+    await flush();
+    expect(layer.querySelector('#from-one')).toBeNull();
+    expect(layer.querySelector('#from-two')!.textContent).toBe('2');
+  });
+
+  it('unmount は、自分が描いた物だけを消す (もとの中身と、他のアプリの物は残す)', async () => {
+    document.body.innerHTML = '<div id="app1"></div><div id="app2"></div><div id="layer"><p id="mine">前からある</p></div>';
+    const layer = document.getElementById('layer')!;
+    const one = createApp('#app1', {} as { part?: unknown }, () => ({ tag: 'div' }), { portalTo: layer });
+    const two = createApp('#app2', {} as { part?: unknown }, () => ({ tag: 'div' }), { portalTo: layer });
+    place(one, fakePart({ renderPortal: () => ({ tag: 'span', id: 'from-one' }) }));
+    place(two, fakePart({ renderPortal: () => ({ tag: 'b', id: 'from-two' }) }));
+    await flush();
+    one.unmount();
+    expect(layer.querySelector('#from-one')).toBeNull();
+    expect(layer.querySelector('#from-two')).not.toBeNull();
+    expect(layer.querySelector('#mine')).not.toBeNull();
+    two.unmount();
+    expect(layer.innerHTML).toBe('<p id="mine">前からある</p>');
+  });
+
+  it('部品に渡す host.portal は、portalTo の要素そのもの (dialog は、その兄弟を操作できなくする)', () => {
+    document.body.innerHTML = '<div id="app"></div><div id="layer"></div>';
+    const layer = document.getElementById('layer')!;
+    let got: Element | undefined;
+    createApp('#app', { part: fakePart({ attach: (host) => { got = host.portal; } }) }, () => ({ tag: 'div' }), { portalTo: layer });
+    expect(got).toBe(layer);
+  });
 });
 
 describe('portal: 複数 app = 複数 portal (独立)', () => {

@@ -2,6 +2,7 @@
 
 > **過去の記録です。** 書いた時点の判断と調査を残したもので、その後の変更は反映していないことがあります。現在の使い方は [README](../README.ja.md) と [SPEC.md](SPEC.md) を参照してください。
 > とくに、`2.0.0-alpha.42` から子は `children` ではなく引数で渡します (`uiButton({ variant: 'primary' }, '保存')`、SPEC.md §6)。この文書のコードは、その前の書き方です。
+> `2.0.0-alpha.45` から、状態を持つ部品は `app.use()` と `setup` ではなく、state の 1 段目に置いて登録します (`createApp('#app', { dlg: createDialog({ title: '設定' }, '本文') }, (s) => s.dlg())`、SPEC.md の部品の節)。`app.use()` と `setup` は無くなりました。この文書の「`setup` オプション」の節と、`app.use()`・`open()`・`defaultOpen` を使うコードは、その前の書き方です。置き場所は v1 の `s.x = create_ui_x()` と同じ state の 1 段目ですが、置き忘れと置き間違いは、黙って動かないのではなく、エラーで知らせます。
 
 > v1 = [miyoshi-tec/RicDOM-v1](https://github.com/miyoshi-tec/RicDOM-v1) (v0.4.4、保守モード)、v2 = このリポジトリ (2.0.0-alpha)。移行ガイドの土台。
 

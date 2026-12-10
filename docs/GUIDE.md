@@ -24,7 +24,7 @@ here, see [SPEC.md](SPEC.md).
 2. [Writing a tree](#2-writing-a-tree)
 3. [Changing state re-renders — and the one trap](#3-changing-state-re-renders--and-the-one-trap)
 4. [Wiring up inputs](#4-wiring-up-inputs)
-5. [Components and `use()`](#5-components-and-use)
+5. [Components that keep state](#5-components-that-keep-state)
 6. [Theme and CSS](#6-theme-and-css)
 7. [Dialog and popup](#7-dialog-and-popup)
 8. [The tweak panel](#8-the-tweak-panel)
@@ -40,7 +40,7 @@ One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
 <script>
   const { div } = ricdom.tags;
 
@@ -58,7 +58,7 @@ enabled. Ship `.iife.min.js`, which has that code removed. The same pair exists 
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
 (`import { createApp, tags } from 'ricdom'`). Native ES modules work without a bundler too, from
-`https://esm.sh/ricdom@2.0.0-alpha.44`.
+`https://esm.sh/ricdom@2.0.0-alpha.45`.
 
 For an app that has to work offline, or that should not depend on a CDN, keep your own copy
 of the files: see [Which way to load ricdom](#which-way-to-load-ricdom) below.
@@ -88,7 +88,7 @@ down, should carry its own copy.
 `node_modules/ricdom/dist/`:
 
 ```sh
-npm install --save-dev --save-exact ricdom@2.0.0-alpha.44
+npm install --save-dev --save-exact ricdom@2.0.0-alpha.45
 ```
 
 | File | What it is |
@@ -115,7 +115,7 @@ Then point `<script src>` and `<link href>` at your copies.
 
 **An Electron app without a bundler** can also skip the copy and point at the package
 directly (`<script src="../node_modules/ricdom/dist/ricdom.iife.min.js">`). In that case put
-ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.44`): packagers such as
+ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.45`): packagers such as
 electron-builder leave `devDependencies` out of the app.
 
 To run the sample pages in `examples/`, get the source and build it once: see the
@@ -264,9 +264,9 @@ warning is for.
 two-way case. Add the UI package:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.iife.min.js"></script>
 ```
 
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
@@ -303,59 +303,221 @@ whenever you need custom logic in the handler instead of a straight assignment.
 
 ---
 
-## 5. Components and `use()`
+## 5. Components that keep state
 
 Stateless components (everything in the previous chapter) are just functions you call.
-Stateful components — ones that hold their own open/closed state and need somewhere to
-render into, like a dialog — are different: you register them once with `app.use()`, and
-call the returned handle inside `render` every time. `createApp` renders synchronously
-before it returns, so register the part in the `setup` option — it runs right before that
-first render, so the part is already usable on the very first call:
+Components whose name starts with `create` are different: each one keeps settings and a
+state of its own (open or closed, the selected tab, a size), and some need somewhere to
+render into, like a dialog. `ricdom/ui` has twelve of them — `createDialog`, `createPopup`,
+`createDropdown`, `createTooltip`, `createTabs`, `createAccordion`, `createCollapseBox`,
+`createSplitter`, `createScrollPane`, `createTweakPanel`, `createToast`, `createFocusWhen` —
+and `ricdom/md-editor` adds `createMdEditor` (chapter 10). All of them are written by the
+same four rules. ([SPEC.md §6](SPEC.md#6-parts-and-the-component-contract) calls them *parts*
+and has the full contract.)
+
+### Rule 1: put it on the first level of the app's state
 
 ```js
 import { createApp } from 'ricdom';
 import { createToast, uiButton } from 'ricdom/ui';
 
-let toast;
-const app = createApp(
+createApp(
   '#app',
-  {},
-  () => {
-    return uiButton({ onclick: () => toast.show('Saved!', { type: 'success' }) }, 'Save');
-  },
-  { setup: (a) => { toast = a.use(createToast()); } },
+  { toast: createToast() },
+  (s) => uiButton({ onclick: () => { s.toast.show('Saved!', { variant: 'success' }); } }, 'Save'),
 );
 ```
 
+Putting the component there is what registers it with the app. There is no other step, and no
+other way to register one.
+
 A toast draws nothing at the place where you would call it, so this `render` does not call
-`toast()` at all: registering it and calling `toast.show()` is enough. Components that do draw
-something — a dialog, a menu with its button, a tooltip around a button — are called inside
-`render`, as chapter 7 shows.
+`s.toast()` at all: having it in the state and calling `s.toast.show()` is enough. Components
+that do draw something — a dialog with its button, a menu, tabs — are called inside `render`,
+as rule 2 shows.
 
-(Without `setup`, you'd have to make `render` return a placeholder until `use()` has run,
-then trigger another render — `setup` exists so you don't have to.)
+- **Adding one later** is an assignment: `app.menu = createPopup({ … }, …)`.
+- **It is disposed** (its listeners are removed) when you assign another value to the key, when
+  you `delete app.menu`, and when you call `app.unmount()`, which also removes from the page
+  what the app drew.
+- **A number of components that is not known in advance** (one editor per open document) uses
+  computed keys: `app['editor-' + id] = createMdEditor({ … })`, and `delete app['editor-' + id]`
+  when the document closes.
+- **A component that is not on the first level logs one `console.error` and draws nothing.**
+  That is the case for one made inside `render` (a new one at every draw, which could not keep
+  a state anyway) and for one placed deeper (`{ ui: { dlg: createDialog({ … }) } }`). Nothing
+  crashes, and there is no implicit wiring to get subtly wrong: a component either is in the
+  state or visibly is not. One component placed in two apps is an error too; make one per app.
+- **Saving the state still works.** `JSON.stringify(app)` skips the components, because they
+  are functions. When you load the data back, assign the data keys only (`app.notes = saved.notes`).
 
-There's a second sanctioned way to untangle the same circular dependency (the part needs
-the app handle; the render function needs the part): pass a render function that renders
-nothing yet, and assign the real one to `app.render` once you have what you need. This is
-useful when building the render function itself is involved enough that you'd rather do it
-outside `createApp`'s call site:
+### Rule 2: making, changing and drawing are the same call
+
+Every component is called as `f(props?, ...children)`, like a tag. What the call does depends
+on where it is written:
+
+| | You write | What happens |
+|---|---|---|
+| Make | `createDialog(props, ...children)`, in the state | The component starts with these settings and this content. Props that are required are required here (the types say which) |
+| Draw | `s.dlg()`, inside `render` | Returns the node to put in the tree, from what the component holds |
+| Change | `s.dlg(props, ...children)`, outside `render` (an event handler, a timer, a `fetch` callback) | The given props are merged into the ones it holds. Children, if you give any, replace the old ones. The component asks for a new draw |
+| Read | `s.dlg.props` | What it holds now: `s.dlg.props.open`, `s.tabs.props.value` |
 
 ```js
-const app = createApp('#app', {}, () => null); // nothing to render yet
-const toast = app.use(createToast());
-app.render = () => { toast(); return uiButton({ onclick: () => toast.show('Saved!') }, 'Save'); };
+import { createApp } from 'ricdom';
+import { createDialog, uiButton, uiRow, uiText } from 'ricdom/ui';
+
+createApp(
+  '#app',
+  { dlg: createDialog({ title: 'About' }, 'ricdom is a small UI library.') },   // make
+  (s) => uiRow(
+    uiButton({ onclick: () => { s.dlg({ open: true }); } }, 'About…'),          // change
+    uiText(s.dlg.props.open ? 'The dialog is open' : 'The dialog is closed'),   // read
+    s.dlg(),                                                                    // draw
+  ),
+);
 ```
 
-Assigning to `app.render` re-renders synchronously right away, same as assigning to any
-other property on the handle — there's no lenient mode where a missing/placeholder render
-function skips the first paint.
+Inside an event handler you already have `s`, so the component is reached as `s.dlg`. Outside
+every render function, use the handle that `createApp` returned: `app.dlg({ open: true })`.
 
-**Pitfall (a pilot migration, 2.0.0-alpha.9): `createApp` runs its first render
-synchronously, during the call itself** — so if the render function you pass closes over
-a `const` declared *after* that `createApp(...)` call in the same module, you hit a
-temporal-dead-zone `ReferenceError`, not a `console.error`-and-NOOP like the `use()`
-mistake above:
+Props given to the drawing call (`s.dlg({ … })` inside `render`) are merged first and then it
+draws. That is for a component drawn at several places (see "One component at several places"
+below); for everything else, give the settings when you make it and draw with `s.x()`.
+
+One-time operations are methods, and their arguments belong to that one call:
+`s.toast.show(message, { variant, duration })`, `s.menu.openAt(pointOrElement)`,
+`s.pane.scrollToBottom()` / `scrollToTop()`.
+
+### Rule 3: a value stays as you gave it; a function is called at every draw
+
+A component in the state literal is made once, before the first render. So a value you give it
+is the value of that moment, and it stays. To give something that follows the app's state,
+give a function instead: `(s) => …` is called every time the component is drawn, with the
+app's state as its argument.
+
+```js
+import { createApp } from 'ricdom';
+import { bindInput, createDialog, uiButton } from 'ricdom/ui';
+
+createApp(
+  '#app',
+  {
+    name: 'Rin',
+    dlg: createDialog(
+      { title: (s) => `Edit ${s.name}`, trigger: uiButton('Edit') },   // a function: follows s.name
+      (s) => bindInput(s, 'name'),                                     // a function: this is how content reaches `s`
+    ),
+  },
+  (s) => s.dlg(),
+);
+```
+
+This works for the children, for every prop except the `on…` handlers, and for the `children`
+of an entry of `items` (tabs, accordion). It is plain JavaScript: a value is evaluated where
+you write it, a function when it is called.
+
+### Rule 4: when the user changes something, the component changes its own prop and tells you
+
+When the user closes a dialog, picks a tab or drags a splitter, the component writes the new
+value into its own props and calls `onOpenChange(next)` / `onValueChange(next)` /
+`onSizeChange(next)` if you gave one. When your code changes the prop outside `render`
+(`s.tabs({ value: 'b' })`), the same handler is called, with `'api'` as its second argument.
+
+If your own state should decide, give the prop as a function and write the state in the
+handler. The component then does not overwrite the prop; it only calls the handler:
+
+```js
+import { createApp } from 'ricdom';
+import { createTabs } from 'ricdom/ui';
+
+const app = createApp(
+  '#app',
+  {
+    page: 'two',
+    tabs: createTabs({
+      value: (s) => s.page,                              // the app's state decides
+      onValueChange: (next) => { app.page = next; },     // the user picked a tab: write the state
+      items: [
+        { key: 'one', label: 'One', children: 'First page' },
+        { key: 'two', label: 'Two', children: (s) => `Second page (page is "${s.page}")` },
+      ],
+    }),
+  },
+  (s) => s.tabs(),
+);
+
+app.page = 'one';   // switches the tab, like any other assignment to the state
+```
+
+(`onValueChange` is a handler, so it is not called with the state. It reaches the app through
+the handle `createApp` returned, which exists by the time a user can click. In TypeScript this
+is fine for handlers. A function prop such as `value` reads the state from its argument,
+`(s) => s.page`, not from `app`: TypeScript cannot infer the type of `app` from a function that
+returns a part of it.)
+
+### The same names everywhere
+
+| Name | Meaning | Components |
+|---|---|---|
+| `open` (`true` / `false`) | shown or hidden | dialog, popup, dropdown, collapse box, splitter (its side area) |
+| `value` | what is selected | tabs (one key), accordion (an array of the open keys) |
+| `size` | pixels | splitter |
+| `onOpenChange` / `onValueChange` / `onSizeChange` | called when it changes | as above. The tweak panel has `openFolders` (an array of paths) and `onOpenFoldersChange` |
+| `placement` | on which side | tooltip, splitter |
+| `variant` | the kind of look | `uiButton`, `uiText`, tabs, and the option of `toast.show(message, { variant })` |
+| `trigger` | the button that opens it | dialog, popup, dropdown |
+| `title`, `actions`, `side`, `content` | heading and footer buttons (dialog), side area (splitter), hint (tooltip) | |
+| `items: [{ key, label, children }]` | a list of sections | tabs, accordion |
+
+Attributes and DOM events keep their HTML names (`class`, `disabled`, `aria-label`, `onclick`).
+`createToast()` and `createFocusWhen()` take no arguments: the toast only has `show()`, and
+`s.focusWhen(refName, condition)` is called inside `render`. `createMdEditor` uses `value` and
+`oninput`, the names of a `<textarea>`.
+
+### One component at several places
+
+One component is one place, with two exceptions:
+
+- **A tooltip** remembers `content` and `placement` for each place it is drawn, so one tooltip
+  serves every button: `s.tip({ content: 'Save' }, saveButton)`,
+  `s.tip({ content: 'Print' }, printButton)`.
+- **A collapse box** used for many rows needs a `key` for each place:
+  `s.box({ key: row.id, open: row.open }, content)`. Give the same set of props at every
+  place: a prop you leave out keeps the value from the place drawn before it.
+
+### Common mistakes
+
+Each of these runs without an exception, so it helps to know them. The development build
+(`ricdom.iife.js`, `ricdom-ui.iife.js`) warns about the ones marked *(dev warning)*.
+
+- **Content given as a value reads the state once.** `createDialog({ title: 'Hi' }, 'Hello ' + name)`
+  shows the name as it was when the dialog was made, and never changes. Give a function:
+  `(s) => 'Hello ' + s.name`. Nothing can warn about this one, because a value is a legitimate
+  choice.
+- **Passing `open` / `value` / `size` as a plain value at every draw** (`s.tabs({ value: 'a' })`
+  inside `render`) overwrites, at every draw, what the user changed: the tab jumps back. Give
+  the first value when you make the component. To let the app's state decide, give a function
+  and the matching `onXChange` when you make it (rule 4).
+- **A function given to an attribute or property of a tag or of a `ui…` function is not
+  called** *(dev warning)*. `uiButton({ disabled: (s) => s.busy }, 'Save')` sets nothing. "A
+  function is called at every draw" is a rule of the `create…` components only. In a tree, write
+  the expression: `uiButton({ disabled: s.busy }, 'Save')`.
+- **`open` of a popup or a dropdown takes a value, not a function** *(dev warning, and a type
+  error)*. A menu closes itself (a press outside, a scroll, `Escape`, selecting an item, another
+  menu opening), so the component decides, and your app hears of it through `onOpenChange`.
+- **A prop the component does not have, or a value of the wrong shape** (`value: 'a'` for an
+  accordion, which takes an array of keys) *(dev warning)*. The same goes for an option that
+  `toast.show()` does not have. The production build says nothing.
+- **`s.split.props.size` is the value as you gave it.** The splitter clamps it to `minSize` /
+  `maxSize` when it draws, so `s.split({ size: 9999 })` reads back as `9999`. After the user
+  drags the border, `onSizeChange` receives the size on screen.
+
+### `createApp` renders once before it returns
+
+**`createApp` runs its first render synchronously, during the call itself** — so if the render
+function you pass closes over a `const` declared *after* that `createApp(...)` call in the same
+module, you hit a temporal-dead-zone `ReferenceError`:
 
 ```js
 // ❌ ReferenceError: Cannot access 'CONFIG' before initialization.
@@ -365,18 +527,25 @@ const app = createApp('#app', {}, () => uiText(CONFIG.title));
 const CONFIG = { title: 'Settings' };
 ```
 
-The fix is the same shape as the two patterns above: either declare `CONFIG` before the
-`createApp(...)` call, or use the `() => null` + `app.render = ...` pattern shown above so
-the *real* render function (the one referencing `CONFIG`) isn't wired up — and therefore
-never executed — until after `CONFIG` exists. This is the same underlying reason v1 code
-that assigned `handle.render = render` after building up its dependencies never hit this:
-the real render function simply wasn't called until you attached it, same as the `app.render`
-pattern above.
+Either declare `CONFIG` before the `createApp(...)` call, or pass a render function that
+renders nothing yet and assign the real one to `app.render` once you have what you need:
 
-If you forget the `app.use(...)` step and call `createToast()()` directly, nothing
-crashes — `ricdom/ui` logs one `console.error` explaining the fix and renders nothing.
-There's no implicit wiring to get subtly wrong: either a part is registered with `use()`,
-or it visibly isn't.
+```js
+const app = createApp('#app', { toast: createToast() }, () => null); // nothing to render yet
+const CONFIG = { title: 'Settings' };
+app.render = (s) => uiButton({ onclick: () => { s.toast.show('Saved!'); } }, CONFIG.title);
+```
+
+Assigning to `app.render` re-renders synchronously right away, same as assigning to any
+other property on the handle — there's no lenient mode where a missing/placeholder render
+function skips the first paint. This is the same underlying reason v1 code that assigned
+`handle.render = render` after building up its dependencies never hit the pitfall: the real
+render function simply wasn't called until you attached it.
+
+The same holds for a function you give to a component, such as `(s) => …` children: it is first
+called during that first render, so what it uses must be declared before the `createApp(...)`
+call. Handlers (`onclick`, `onValueChange`) run later, so they may use the `app` that
+`createApp` returns.
 
 ---
 
@@ -609,49 +778,67 @@ themes, no app-side workarounds).
 ## 7. Dialog and popup
 
 Accessibility (focus trap, `Escape` handling, ARIA roles) is the library's job, not yours
-— you just supply content. Call the dialog in `render`, also while it is closed, and open it from a
-button of your own:
+— you just supply content. Give the dialog its `trigger`, the button that opens it, and draw
+`s.dlg()` where that button goes. The dialog itself appears in front of the page:
 
 ```js
 import { createApp } from 'ricdom';
-import { createDialog, uiButton, uiRow } from 'ricdom/ui';
+import { createDialog, uiButton } from 'ricdom/ui';
 
-let dlg;
-const app = createApp(
+createApp(
   '#app',
-  {},
-  () => uiRow(
-    uiButton({ onclick: () => dlg.open() }, 'Delete item'),
-    dlg(
+  {
+    dlg: createDialog(
       {
         title: 'Are you sure?',
-        actions: [uiButton({ variant: 'primary', onclick: () => { /* ... */ dlg.close(); } }, 'Delete')],
+        trigger: uiButton('Delete item'),
+        actions: (s) => [
+          uiButton({ variant: 'primary', onclick: () => { /* ... */ s.dlg({ open: false }); } }, 'Delete'),
+        ],
       },
       'This cannot be undone.',
     ),
-  ),
-  { setup: (a) => { dlg = a.use(createDialog()); } },
+  },
+  (s) => s.dlg(),
 );
 ```
 
-Here the dialog remembers by itself whether it is open. If your own state should decide, pass `open`, and
-`onOpenChange` to hear what the user wants:
+`actions` is given as a function so that its button reaches the dialog through `s` (chapter 5,
+rule 3). `trigger` is an ordinary button, with any look and attributes you like; the dialog adds
+the click and the ARIA attributes. For a plain button, its text is enough: `trigger: 'Delete item'`.
+
+To open the dialog from your own code instead — a menu item, a keyboard shortcut, the answer
+of a `fetch` — leave `trigger` out and change `open`. Still call `s.dlg()` in `render`, also
+while it is closed: it draws nothing at that place, and it is what lets the dialog appear.
 
 ```js
-dlg(
-  {
-    open: s.showDialog,
-    onOpenChange: (next, reason) => { s.showDialog = next; }, // reason: 'overlay' | 'close-button' | 'escape' | 'api'
-    title: 'Are you sure?',
-  },
-  'This cannot be undone.',
-);
+s.dlg({ open: true });     // opens it (outside `render`); `{ open: false }` closes it
+s.dlg.props.open;          // true while it is open
 ```
 
-**Every component with a state works this way.** For a state `x` there is `x` (your app decides),
-`defaultX` (only the first value; the component decides from then on) and `onXChange(next)`: `open` for
-dialogs, accordions and folders, `value` for tabs, `size` and `open` for a splitter
-([SPEC.md §6](SPEC.md#6-use-and-the-component-contract)).
+When the dialog closes, the focus goes back to the element that had it before. To send it
+somewhere else, give that element together with `open`: `s.dlg({ open: true, returnFocus: el })`
+(it is used once, at the next close); `returnFocus: false` leaves the focus alone.
+
+The dialog remembers by itself whether it is open. To hear when that changes, give
+`onOpenChange`. If your own state should decide, give `open` as a function as well:
+
+```js
+createDialog(
+  {
+    title: 'Are you sure?',
+    open: (s) => s.showDialog,
+    onOpenChange: (next, reason) => { app.showDialog = next; }, // reason: 'overlay' | 'close-button' | 'escape' | 'api'
+  },
+  'This cannot be undone.',
+)
+```
+
+**Every component that keeps a state works this way.** The component holds `open`, `value` or
+`size`; you change it with `s.x({ … })` and read it from `s.x.props`; `onOpenChange` /
+`onValueChange` / `onSizeChange` tell you when it changes; and a function in its place lets
+your app's state decide (chapter 5, and
+[SPEC.md §6](SPEC.md#6-parts-and-the-component-contract)).
 
 **A trap when the dialog body starts with an input (App-E, pilot 8)**: a dialog's default
 initial focus (SPEC.md §10.3.1c) can land on the first focusable element in the body, so if
@@ -664,21 +851,23 @@ field was never focused by the test), while a real user's mouse click on that sa
 does move focus away from the input first, un-blocking the write. Write the test the way a
 real click behaves: `resetBtn.focus(); resetBtn.click();`.
 
-`createPopup` follows the same `use()`-then-call pattern for a `role="menu"` dropdown menu
-with arrow-key navigation built in:
+`createPopup` is written in the same way, for a `role="menu"` dropdown menu with arrow-key
+navigation built in. Its children are the menu items:
 
 ```js
-let menu;
-const app = createApp(
+import { createApp } from 'ricdom';
+import { createPopup, uiButton } from 'ricdom/ui';
+
+createApp(
   '#app',
-  {},
-  () =>
-    menu(
+  {
+    menu: createPopup(
       { trigger: uiButton({ variant: 'ghost', 'aria-label': 'Actions' }, '⋯') },
       uiButton({ onclick: () => { /* ... */ } }, 'Rename'),
       uiButton({ onclick: () => { /* ... */ } }, 'Delete'),
     ),
-  { setup: (a) => { menu = a.use(createPopup()); } },
+  },
+  (s) => s.menu(),
 );
 ```
 
@@ -686,36 +875,43 @@ const app = createApp(
 further code on your part. Selecting a menuitem also closes the menu by default (pass
 `closeOnSelect: false` for a checkbox-style menu that should stay open).
 
-`trigger` is an ordinary button, with any look and attributes you like; the menu adds the click and the
-ARIA attributes. For a plain button, its text is enough: `trigger: 'File'`. `createDropdown`, for content
-that is not a menu, takes `trigger` in the same way.
+`trigger` works as for the dialog: an ordinary button, or just its text (`trigger: 'File'`).
+`createDropdown`, for content that is not a menu, takes `trigger` in the same way. Both close
+by themselves, so their `open` takes a value only, not a function: `s.menu({ open: false })`
+closes the menu from your code, `s.menu.props.open` tells whether it is open, and
+`onOpenChange` tells you when that changes. A menu without a `trigger` opens where you say:
+`s.menu.openAt(event)` for a context menu, `s.menu.openAt(element)` for one "…" menu shared by
+every row of a list.
 
-`createAccordion` manages itself if you leave `open` out (`defaultOpen: { a: true }` opens a section at
-first). Pass `open` to drive it from your own state — for example, a "Close all" button that no header click could express on its own:
+`createAccordion` keeps the keys of its open sections in `value` (`value: ['a']` opens section A
+at first). Your code changes it like any other prop — for example, a "Close all" button that
+no header click could express on its own:
 
 ```js
 import { createApp } from 'ricdom';
 import { createAccordion, uiButton, uiCol } from 'ricdom/ui';
 
-let acc;
-const app = createApp(
+createApp(
   '#app',
-  { acc: { a: true, b: false } },
-  (s) =>
-    uiCol(
-      uiButton({ onclick: () => { s.acc = { a: false, b: false }; } }, 'Close all'),
-      acc({
-        items: [
-          { key: 'a', label: 'Section A', children: '...' },
-          { key: 'b', label: 'Section B', children: '...' },
-        ],
-        open: s.acc,
-        onOpenChange: (next) => { s.acc = next; },
-      }),
-    ),
-  { setup: (a) => { acc = a.use(createAccordion()); } },
+  {
+    acc: createAccordion({
+      value: ['a'],
+      items: [
+        { key: 'a', label: 'Section A', children: '...' },
+        { key: 'b', label: 'Section B', children: '...' },
+      ],
+    }),
+  },
+  (s) => uiCol(
+    uiButton({ onclick: () => { s.acc({ value: [] }); } }, 'Close all'),
+    s.acc(),
+  ),
 );
 ```
+
+To keep the open sections in your own state (to save them with the rest of the state, say),
+give `value: (s) => s.sections` and `onValueChange: (next) => { app.sections = next; }`, as
+for the tabs in chapter 5.
 
 ---
 
@@ -729,16 +925,18 @@ effects, calibrating a simulation, or building an internal debug panel —
 import { createApp } from 'ricdom';
 import { createTweakPanel } from 'ricdom/ui';
 
-let tweak;
-const app = createApp(
+createApp(
   '#app',
-  { params: { size: 10, color: '#ff0000', spin: true } },
-  (s) => tweak({ title: 'Params', data: s.params }),
-  { setup: (a) => { tweak = a.use(createTweakPanel()); } },
+  {
+    params: { size: 10, color: '#ff0000', spin: true },
+    tweak: createTweakPanel({ title: 'Params', data: (s) => s.params }),
+  },
+  (s) => s.tweak(),
 );
 ```
 
-This alone produces a number field for `size`, a color picker for `color`, and a checkbox
+`data` is given as a function, so the panel reads the app's state at every draw and writes
+through it: changing a row re-renders the app. This alone produces a number field for `size`, a color picker for `color`, and a checkbox
 for `spin` — the row type is inferred from the value's type (booleans → checkbox, numbers
 → number input, hex/`rgba()` strings → color picker, everything else → text). Nest a plain
 object to get a collapsible folder. Override individual rows (min/max/step/options/type)
@@ -752,18 +950,21 @@ useful for a derived/read-only value (e.g. an area computed from `size`). A fold
 specifically (the top-level `rows` prop only ever appends to the end of the whole panel).
 
 A folder can show a one-line `summary` in its header while it is closed (it disappears when the
-folder opens, and is clipped with an ellipsis if it doesn't fit), and its open/closed state can be
-owned by your own state instead of the panel's — pass `open` and `onOpenChange` (as for
-`createAccordion`, keyed by the dot path such as `'border'` or `'outer.inner'`):
+folder opens, and is clipped with an ellipsis if it doesn't fit). The panel keeps the folders
+that are open in `openFolders`, an array of dot paths such as `'border'` or `'outer.inner'`, and
+calls `onOpenFoldersChange(next, path)` when the user opens or closes one. As for
+`createAccordion`, give `openFolders` as a function to keep it in your own state:
 
 ```js
-tweak({
-  data: s.params,
-  keys: { border: { summary: `${s.params.border.width}px` } },  // shown only while closed
-  open: s.folders,                                              // { border: true }
-  onOpenChange: (next) => { s.folders = next; },
-});
+createTweakPanel({
+  data: (s) => s.params,
+  keys: (s) => ({ border: { summary: `${s.params.border.width}px` } }),  // shown only while closed
+  openFolders: (s) => s.folders,                                          // ['border']
+  onOpenFoldersChange: (next) => { app.folders = next; },
+})
 ```
+
+`keys` is a function here because the summary reads the state.
 
 ---
 
@@ -814,7 +1015,7 @@ to be found by inspection, not by running the app):
 ## 10. Markdown-colored textarea
 
 `ricdom/md-editor` is a separate, opt-in subpath — importing `ricdom/ui` alone never pulls
-it in. It gives you `createMdEditor()`, which behaves exactly like `uiTextarea` (§4) but
+it in. It gives you `createMdEditor`, which behaves exactly like `uiTextarea` (§4) but
 colors the Markdown syntax as you type, VS Code-style:
 
 ```js
@@ -822,14 +1023,19 @@ import { createApp } from 'ricdom';
 import { createTweakPanel } from 'ricdom/ui'; // unrelated, just showing ricdom/ui still works
 import { createMdEditor } from 'ricdom/md-editor';
 
-let md;
 const app = createApp(
   '#app',
-  { body: '# Notes\n\nWrite **Markdown** here.' },
-  (s) => md({ value: s.body, oninput: (ev) => { s.body = ev.target.value; } }),
-  { setup: (a) => { md = a.use(createMdEditor()); } },
+  {
+    body: '# Notes\n\nWrite **Markdown** here.',
+    md: createMdEditor({ value: (s) => s.body, oninput: (ev) => { app.body = ev.target.value; } }),
+  },
+  (s) => s.md(),
 );
 ```
+
+It keeps a state of its own, so it goes in the app's state like the components of chapter 5.
+`value` is a function because it follows the state; `oninput` is a handler, so it writes
+through `app`.
 
 The element you actually get in the DOM is a real `<textarea>` — `ref`, `onkeydown`,
 `autoResize`, everything from §4 still works unchanged, because a transparent copy of the
@@ -842,10 +1048,10 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 `ricdom/ui`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-ui.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-md-editor.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-md-editor.iife.min.js"></script>
 ```
 
 `ricdomMdEditor.createMdEditor` is then available as its own global — see
@@ -857,7 +1063,7 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 ## 11. Next steps
 
 - [SPEC.md](SPEC.md) — the full contract: diffing rules, reactivity, the scheduler,
-  `use()`, portals, themes, every component's props and ARIA behavior.
+  the component contract, portals, themes, every component's props and ARIA behavior.
 - [TUTORIAL.md](TUTORIAL.md) — the introduction to the core, if you skipped it.
 - [`examples/`](../examples/) — numbered sample pages. Once ricdom is built (chapter 1), each
   one opens straight from your clone with no further build; start from `examples/index.html`.

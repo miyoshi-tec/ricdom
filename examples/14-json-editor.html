@@ -268,6 +268,36 @@
   //                    もとからあった行では null。追加したばかりの行の「キャンセル」は、行ごと取り消します
   //   undo      「元に戻す」のための、前の文書の並び。最後がいちばん新しいものです
   //   redo      「やり直す」のための、「元に戻す」で通り過ぎた文書の並び
+  //
+  // The last four entries are components that keep settings and state of their own. Such a
+  // component is put on the first level of the state; that is what connects it to the app.
+  // It is made, drawn, changed and read in one way:
+  //   createX(props, ...children)   makes it, with its settings and its content
+  //   s.x()                         draws it (inside render)
+  //   s.x({ open: false })          changes it (anywhere else); it asks for a new draw by itself
+  //   s.x.props                     is what it holds now
+  // A value given to such a component stays as it was when it was given. A function is called
+  // each time the component is drawn, with the state. The texts of the dialog are functions
+  // because t() depends on the chosen language, and `actions` is one because its buttons use the state.
+  //   box        one collapse box for all the folders of the tree (see node() below)
+  //   resetDlg   the "Reset" dialog. `trigger` is the button that opens it: s.resetDlg() draws that
+  //              button, and the dialog itself appears above the page
+  //   toast      short messages: s.toast.show(text, { variant }). It does not need to be drawn
+  //   focusWhen  moves the focus at the moment a condition turns true (see the end of render)
+  // 最後の 4 つは、自分の設定と状態を持つ部品です。こういう部品は、state の 1 段目に置きます。
+  // 置くことで、部品がアプリにつながります。作る・描く・変える・読むは、どの部品も同じ書き方です。
+  //   createX(props, ...子)         作ります。設定と中身は、ここで渡します
+  //   s.x()                         描きます (render の中で)
+  //   s.x({ open: false })          変えます (render の外で)。描き直しは部品が自分で頼みます
+  //   s.x.props                     部品がいま持っている内容です
+  // 部品に渡した値は、渡した時点の内容のまま残ります。関数を渡すと、部品を描くたびに、state を引数にして
+  // 呼ばれます。ダイアログの文字を関数にしているのは、t() の結果が選択中の言語で変わるからです。
+  // `actions` を関数にしているのは、中のボタンが state を使うからです。
+  //   box        木のすべてのフォルダをまかなう、1 つの折りたたみの箱 (下の node() を参照)
+  //   resetDlg   「リセット」のダイアログ。`trigger` は開くボタンです。s.resetDlg() はそのボタンを描き、
+  //              ダイアログ本体はページの上に重ねて表示されます
+  //   toast      短いお知らせ: s.toast.show(文字列, { variant })。描く必要はありません
+  //   focusWhen  条件が true に変わった瞬間に、フォーカスを移します (render の最後を参照)
   const state = {
     json: DEMO,
     fileName: 'demo.json',
@@ -275,17 +305,26 @@
     editing: null,
     undo: [],
     redo: [],
+
+    box: U.createCollapseBox({ duration: 180 }),
+    resetDlg: U.createDialog(
+      {
+        trigger: () => U.uiButton(t('Reset…', { ja: 'リセット…' })),
+        title: () => t('Go back to the demo data?', { ja: 'デモデータに戻しますか？' }),
+        actions: (s) => [
+          U.uiButton({ onclick: () => { s.resetDlg({ open: false }); } }, t('Cancel')),
+          U.uiButton({ variant: 'primary', onclick: () => resetAll(s) }, t('Reset', { ja: 'リセット' })),
+        ],
+      },
+      () => t('Your edits will be lost.', { ja: '編集した内容は失われます。' }),
+    ),
+    toast: U.createToast(),
+    focusWhen: U.createFocusWhen(),
   };
 
   // The number of steps that "Undo" remembers.
   // 「元に戻す」が覚えておく段数です。
   const HISTORY = 20;
-
-  // Components that keep state are registered with app.use(). They are assigned in `setup` at the
-  // bottom, which runs once before the first render, so render can call them from its first run.
-  // 状態を持つ部品は app.use() で登録します。登録は下の `setup` で行います。setup は最初の描画の前に
-  // 1 回だけ実行されるので、render は初回から呼び出せます。
-  let box, resetDlg, toast, focusWhen;
 
   // ── Actions ──────────────────────────────────────────────────────────────────────────────────
   // Each action takes `s`, the state that render receives, and assigns to its top-level properties:
@@ -335,12 +374,14 @@
 
   // Undo is restore(s, 'undo', 'redo'): take the newest snapshot out of `undo`, and put the
   // current one into `redo`. Redo is the same with the two names swapped.
-  // Nothing happens while a row is being edited or the Reset dialog is open.
+  // Nothing happens while a row is being edited or the Reset dialog is open
+  // (s.resetDlg.props.open is true while it is).
   // 「元に戻す」は restore(s, 'undo', 'redo') です。`undo` からいちばん新しいものを取り出し、
   // いまのものを `redo` に入れます。「やり直す」は、2 つの名前を入れ替えるだけです。
-  // 行を編集している間と、リセットのダイアログが開いている間は、何もしません。
+  // 行を編集している間と、リセットのダイアログが開いている間は、何もしません
+  // (開いている間は s.resetDlg.props.open が true です)。
   const restore = (s, from, to) => {
-    if (s[from].length === 0 || s.editing !== null || resetDlg.isOpen()) return;
+    if (s[from].length === 0 || s.editing !== null || s.resetDlg.props.open) return;
     const back = s[from].at(-1);
     s[to] = [...s[to], snapshot(s)];
     s[from] = s[from].slice(0, -1);
@@ -379,13 +420,13 @@
       try {
         value = JSON.parse(text);
       } catch {
-        toast.show(t('The value is not valid JSON. Text needs double quotes: "text"', { ja: '値が JSON として正しくありません。文字列は二重引用符で囲みます: "text"' }), { type: 'error' });
+        s.toast.show(t('The value is not valid JSON. Text needs double quotes: "text"', { ja: '値が JSON として正しくありません。文字列は二重引用符で囲みます: "text"' }), { variant: 'error' });
         return;
       }
     }
     const renamed = key !== null && key !== last(path);
     if (renamed && Object.hasOwn(getAt(s.json, parentOf(path)), key)) {
-      toast.show(t`The key "${key}" is already used in this object`, { type: 'error' });
+      s.toast.show(t`The key "${key}" is already used in this object`, { variant: 'error' });
       return;
     }
     const newPath = renamed ? [...parentOf(path), key] : path;
@@ -444,7 +485,7 @@
     const index = childKeys(getAt(s.json, parentOf(path))).indexOf(last(path));
     remember(s);
     removeAt(s, path);
-    toast.show(t('Deleted', { ja: '削除しました' }), { type: 'success' });
+    s.toast.show(t('Deleted', { ja: '削除しました' }), { variant: 'success' });
     const keys = childKeys(getAt(s.json, parentOf(path)));
     focusRow(s, keys.length === 0 ? parentOf(path) : [...parentOf(path), keys[Math.min(index, keys.length - 1)]]);
   };
@@ -484,14 +525,14 @@
     const url = URL.createObjectURL(new Blob([JSON.stringify(s.json, null, 2)], { type: 'application/json' }));
     Object.assign(document.createElement('a'), { href: url, download: s.fileName }).click();
     URL.revokeObjectURL(url);
-    toast.show(t`Saved ${s.fileName}`, { type: 'success' });
+    s.toast.show(t`Saved ${s.fileName}`, { variant: 'success' });
   };
   const loadFile = async (s, file) => {
     let json;
     try {
       json = JSON.parse(await file.text());
     } catch (err) {
-      toast.show(t`${file.name} is not valid JSON: ${err.message}`, { type: 'error' });
+      s.toast.show(t`${file.name} is not valid JSON: ${err.message}`, { variant: 'error' });
       return;
     }
     s.json = json;
@@ -500,7 +541,7 @@
     s.editing = null;
     s.undo = [];
     s.redo = [];
-    toast.show(t`Opened ${file.name}`, { type: 'success' });
+    s.toast.show(t`Opened ${file.name}`, { variant: 'success' });
   };
   const openFile = (s) => {
     const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
@@ -516,8 +557,8 @@
     s.editing = null;
     s.undo = [];
     s.redo = [];
-    resetDlg.close();
-    toast.show(t('Back to the demo data', { ja: 'デモデータに戻しました' }), { type: 'success' });
+    s.resetDlg({ open: false });
+    s.toast.show(t('Back to the demo data', { ja: 'デモデータに戻しました' }), { variant: 'success' });
   };
 
   // ── The tree ─────────────────────────────────────────────────────────────────────────────────
@@ -543,11 +584,11 @@
     // starts editing anything else. It is a real <button>, so Tab reaches it and Enter or Space
     // presses it. `ref` gives it a name that focusRow can look up.
     // On a folder's button, aria-expanded tells a screen reader whether the folder is open, and
-    // aria-controls points at the element that holds its children (box.idFor gives that id).
+    // aria-controls points at the element that holds its children (s.box.idFor gives that id).
     // 通常の行です。メインのボタンが、その行の主な操作を受け持ちます。フォルダなら開閉、それ以外なら編集の開始です。
     // 本物の <button> なので、Tab で届き、Enter か Space で押せます。`ref` は、focusRow が探すための名前です。
     // フォルダのボタンでは、aria-expanded が「開いているか」をスクリーンリーダーに伝え、
-    // aria-controls が子を入れている要素を指します (その id は box.idFor で取れます)。
+    // aria-controls が子を入れている要素を指します (その id は s.box.idFor で取れます)。
     const viewRow = (value, path, name, keyed) => {
       const id = idOf(path);
       const folder = isFolder(value);
@@ -559,7 +600,7 @@
             class: 'je-main',
             ref: id,
             disabled: busy,
-            ...(folder ? { 'aria-expanded': String(open), 'aria-controls': box.idFor(id) } : {}),
+            ...(folder ? { 'aria-expanded': String(open), 'aria-controls': s.box.idFor(id) } : {}),
             onclick: () => (folder ? toggle(s, path) : beginEdit(s, path)),
           },
           folder ? U.uiIcon(ICONS[open ? 'chevron-down' : 'chevron-right'], { size: 14 }) : span({ class: 'je-leaf' }),
@@ -637,13 +678,18 @@
     // One node of the tree: its row, and for a folder a collapse box with the rows of its children
     // (the function calls itself). `key` ties the DOM elements to this node, so when a row is added
     // or removed above it, the node keeps its own elements, including an input being typed in.
-    // A single collapse box serves every folder: its own `key` prop tells the folders apart.
-    // The box animates opening and closing, and draws nothing while it is closed.
+    // A single collapse box serves every folder. A collapse box may be drawn in several places; each
+    // time, it is given what belongs to that place: its `key` (which tells the folders apart),
+    // whether it is `open`, and its content. Because these are given at every draw, the state
+    // decides which folders are open. The setting they share (`duration`) was given once, when the
+    // box was made. The box animates opening and closing, and draws nothing while it is closed.
     // 木のノード 1 つ分です。自分の行と、フォルダなら子の行を入れた折りたたみの箱を描きます (この関数は自分自身を呼びます)。
     // `key` が DOM 要素をこのノードに結び付けるので、上の行が増えたり減ったりしても、このノードは自分の要素
     // (入力中の入力欄を含みます) を保ちます。
-    // 折りたたみの箱は 1 つで、すべてのフォルダをまかないます。箱の `key` プロパティでフォルダを区別します。
-    // 箱は開閉をアニメーションし、閉じている間は何も描きません。
+    // 折りたたみの箱は 1 つで、すべてのフォルダをまかないます。折りたたみの箱は、1 つを何か所にも描けます。
+    // 描くたびに、その場所のものを渡します。箱の `key` (フォルダを区別します)、`open` (開いているか)、中身です。
+    // 描くたびに渡すので、どのフォルダが開いているかは state が決めます。どの場所にも共通の設定 (`duration`) は、
+    // 箱を作るときに 1 回渡してあります。箱は開閉をアニメーションし、閉じている間は何も描きません。
     // An empty folder gets one line that says so: an open folder then always has something to show.
     // 空のフォルダには、空であることを示す 1 行を入れます。開いたフォルダに、必ず何かが表示されるようにするためです。
     const node = (value, path, inArray) => {
@@ -656,8 +702,8 @@
         id === editingId ? editRow(path, name) : viewRow(value, path, name, path.length > 0 && !inArray),
         keys === null
           ? null
-          : box(
-            { key: id, open: !!s.expanded[id], duration: 180 },
+          : s.box(
+            { key: id, open: !!s.expanded[id] },
             keys.length === 0 ? [emptyRow()] : keys.map((k) => node(value[k], [...path, k], Array.isArray(value))),
           ),
       );
@@ -718,19 +764,11 @@
               ),
             ),
             U.uiButton({ onclick: () => saveFile(s) }, U.uiIcon(ICONS.download, { size: 16 }), t('Save', { ja: '保存' })),
-            // When the dialog closes, the focus goes back to the button that opened it.
+            // The "Reset…" button: drawing the dialog draws its `trigger` here. When the dialog
+            // closes, the focus goes back to the button that opened it.
+            // 「リセット…」のボタンです。ダイアログを描くと、ここにはその `trigger` が描かれます。
             // ダイアログを閉じると、フォーカスは開いたボタンに戻ります。
-            U.uiButton({ 'aria-haspopup': 'dialog', onclick: () => resetDlg.open() }, t('Reset…', { ja: 'リセット…' })),
-            resetDlg(
-              {
-                title: t('Go back to the demo data?', { ja: 'デモデータに戻しますか？' }),
-                actions: [
-                  U.uiButton({ onclick: () => resetDlg.close() }, t('Cancel')),
-                  U.uiButton({ variant: 'primary', onclick: () => resetAll(s) }, t('Reset', { ja: 'リセット' })),
-                ],
-              },
-              t('Your edits will be lost.', { ja: '編集した内容は失われます。' }),
-            ),
+            s.resetDlg(),
           ),
           div({ class: 'je-tree' }, tree(s)),
         ),
@@ -739,17 +777,9 @@
         // condition turns from false to true.
         // 編集が始まったら、その行の最初の入力欄にフォーカスを入れます。キーの入力欄か、編集できるキーの無い行では
         // 値の入力欄です。focusWhen は、条件が false から true に変わった瞬間に 1 回だけ働きます。
-        focusWhen('editKey', s.editing !== null && s.editing.key !== null),
-        focusWhen('editValue', s.editing !== null && s.editing.key === null),
+        s.focusWhen('editKey', s.editing !== null && s.editing.key !== null),
+        s.focusWhen('editValue', s.editing !== null && s.editing.key === null),
       ),
-    {
-      setup: (a) => {
-        box = a.use(U.createCollapseBox());
-        resetDlg = a.use(U.createDialog());
-        toast = a.use(U.createToast());
-        focusWhen = a.use(U.createFocusWhen());
-      },
-    },
   );
 
   // Ctrl+Z and Ctrl+Y (on a Mac, Cmd+Z and Shift+Cmd+Z). While the focus is in a field that can

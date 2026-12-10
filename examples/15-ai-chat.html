@@ -50,16 +50,18 @@
 <!--
   15 AI chat: a chat screen that shows the reply while it is still arriving.
   Each piece of the reply is added to the state, uiMdPre draws what has arrived so far as Markdown,
-  and createScrollPane keeps the newest line in view. The settings are a createDialog opened and
-  closed by the app's state, with createTabs to choose the kind of server. Every server is called
+  and createScrollPane keeps the newest line in view. The settings are a createDialog: its own
+  button opens it, and so does the code that sends a message when a setting is missing. Inside it,
+  createTabs chooses the kind of server, and follows the app's state. Every server is called
   through the OpenAI-compatible API, so one piece of code talks to all of them. The page starts in
   demo mode, which plays back a prepared text and contacts no server.
   No build step: two scripts (ricdom, then ricdom/ui) and one stylesheet.
 
   15 AI チャット: 応答を、届いている途中から表示するチャット画面です。
   応答のかけらが届くたびに state へ足し、uiMdPre が届いたところまでを Markdown として描き、
-  createScrollPane が最新の行を表示し続けます。設定は、アプリの state で開閉する createDialog で、
-  サーバーの種類は createTabs で選びます。どのサーバーも OpenAI 互換の API で呼ぶので、
+  createScrollPane が最新の行を表示し続けます。設定は createDialog です。自分の開くボタンで開くほか、
+  設定が足りないときは、メッセージを送る処理からも開きます。その中の createTabs でサーバーの種類を選び、
+  タブはアプリの state に従います。どのサーバーも OpenAI 互換の API で呼ぶので、
   同じコードですべてと通信できます。最初は、用意した文章を再生するだけでどのサーバーにも
   接続しないデモになっています。
   ビルド不要: <script> 2 本 (ricdom → ricdom/ui) と CSS 1 本で動きます。
@@ -458,16 +460,86 @@
   // アプリの状態です。`cfg` は、保存した設定に API キーを加えたものです。`models`・`modelStatus`・`testStatus` は、
   // サーバーの種類ごとの、モデルの一覧と最後のリクエストの結果です。`messages` が会話で、
   // 1 件は { id, role: 'user' か 'assistant', text } です。
+  //
+  // The last four entries are components that keep settings and state of their own. Such a
+  // component is put on the first level of the state, with its settings and its content; that is
+  // what connects it to the app. After that, s.x() draws it inside render, s.x({ ... }) changes
+  // it anywhere else, and s.x.props is what it holds now.
+  // A value given to a component stays as it was when it was given. A function is called each
+  // time the component is drawn, with the state. So whatever depends on the state, or on the
+  // language (the result of t() changes with it), is given as a function. The functions that draw
+  // the content (settingsBody, historyBody) are defined further down, so they are called through
+  // (s) => ...: by the time a component is drawn, they exist.
+  //   settingsDlg  The settings dialog. `trigger` is the button that opens it: s.settingsDlg()
+  //                draws that button, and the dialog itself appears above the page. `width`
+  //                replaces the default (at most 360px); min() keeps the dialog inside a narrow screen.
+  //   modeTabs     The tabs for the kind of server. The choice is kept in s.cfg.mode, because it
+  //                is saved with the other settings. So `value` is a function that reads it, and
+  //                onValueChange writes it: the tabs show what the state says. onValueChange
+  //                receives only the new value, so it writes through `app`, which is the same
+  //                object as the `s` that render receives.
+  //                (With a plain `value`, the tabs would keep the choice themselves.)
+  //   chatPane     The history: a pane that goes to its end each time it is drawn, but only if the
+  //                view was already there (follow: 'bottom' is the default). The other settings
+  //                become attributes of its <div>. role="log" tells screen readers that messages
+  //                are added here, and aria-busy asks them to wait until the reply is complete.
+  //   focusWhen    Moves the focus at the moment a condition turns true (see the end of render).
+  // 最後の 4 つは、自分の設定と状態を持つ部品です。こういう部品は、設定と中身を渡して作り、state の 1 段目に
+  // 置きます。置くことで、部品がアプリにつながります。あとは、render の中の s.x() で描き、render の外の
+  // s.x({ … }) で変え、s.x.props でいま持っている内容を読みます。
+  // 部品に渡した値は、渡した時点の内容のまま残ります。関数を渡すと、部品を描くたびに、state を引数にして
+  // 呼ばれます。そのため、state や言語 (t() の結果は言語で変わります) で決まるものは、関数で渡します。
+  // 中身を描く関数 (settingsBody・historyBody) は、この下で定義しています。そのため、(s) => … を通して呼びます。
+  // 部品を描く時点では、もう定義されています。
+  //   settingsDlg  設定ダイアログです。`trigger` は開くボタンです。s.settingsDlg() はそのボタンを描き、
+  //                ダイアログ本体はページの上に重ねて表示されます。`width` は既定の幅 (最大 360px) を
+  //                置き換えます。min() で、幅の狭い画面でもダイアログが画面内に収まります。
+  //   modeTabs     サーバーの種類を選ぶタブです。選んだ種類は、ほかの設定と一緒に保存するので、
+  //                s.cfg.mode に持ちます。そこで、`value` はそれを読む関数にし、onValueChange で
+  //                書き込みます。タブは、state のとおりに表示されます。onValueChange が受け取るのは
+  //                新しい値だけなので、`app` を通して書き込みます。`app` は、render が受け取る `s` と
+  //                同じオブジェクトです。
+  //                (`value` をただの値で渡すと、選んだ種類をタブ自身が持ちます。)
+  //   chatPane     履歴です。描くたびに末尾へ移動するペインですが、移動するのは、表示位置がすでに末尾に
+  //                あったときだけです (follow: 'bottom' が既定)。ほかの設定は、ペインの <div> の属性に
+  //                なります。role="log" は、ここにメッセージが追加されていくことをスクリーンリーダーに
+  //                伝え、aria-busy は、応答が終わるまで読み上げを待つように頼みます。
+  //   focusWhen    条件が true に変わった瞬間に、フォーカスを移します (render の最後を参照)。
   const state = {
     cfg: loadCfg(),
     models: {},
     modelStatus: {},
     testStatus: {},
-    settingsOpen: false,
     messages: [],
     input: '',
     busy: false,
     chatError: null,
+
+    settingsDlg: U.createDialog(
+      {
+        trigger: () => U.uiButton({ size: 'sm' }, t('Connection…', { ja: '接続設定…' })),
+        title: () => t('Connection', { ja: '接続設定' }),
+        width: 'min(640px, 94vw)',
+        actions: (s) => [U.uiButton({ variant: 'primary', onclick: () => { s.settingsDlg({ open: false }); } }, t('Close', { ja: '閉じる' }))],
+      },
+      (s) => settingsBody(s),
+    ),
+    modeTabs: U.createTabs({
+      variant: 'pill',
+      items: () => MODES.map((m) => ({ key: m, label: modeLabel(m) })),
+      value: (s) => s.cfg.mode,
+      onValueChange: (next) => setMode(app, next),
+    }),
+    chatPane: U.createScrollPane(
+      {
+        class: 'chat__log',
+        role: 'log',
+        'aria-label': () => t('Conversation', { ja: '会話' }),
+        'aria-busy': (s) => (s.busy ? 'true' : 'false'),
+      },
+      (s) => historyBody(s),
+    ),
+    focusWhen: U.createFocusWhen(),
   };
 
   // Two values that are not drawn, so they stay outside the state: the number for the next
@@ -477,25 +549,23 @@
   let nextId = 1;
   let aborter = null;
 
-  // Components that keep state are registered with app.use(). They are assigned in `setup` at the
-  // bottom, which runs once before the first render.
-  // 状態を持つ部品は app.use() で登録します。登録は下の `setup` で行います。
-  // setup は最初の描画の前に 1 回だけ実行されます。
-  let settingsDlg, modeTabs, chatPane, focusWhen;
-
   // ── Sending ──
   // The user's message and an empty reply are added to the conversation, then each piece that
   // arrives replaces s.messages with a new array whose last message is a little longer. That
   // assignment is all it takes to redraw: ricdom draws once per frame however many pieces arrived
-  // in it. chatPane.scrollToBottom() jumps to the end once, at the start; after that the pane
+  // in it. s.chatPane.scrollToBottom() jumps to the end once, at the start; after that the pane
   // follows by itself, and only while the reader has not scrolled away.
+  // When the Endpoint or the Model is missing, nothing is sent: s.settingsDlg({ open: true })
+  // opens the settings instead. Outside render, calling a component with props changes it.
   // "Stop" aborts the signal, which makes either function above reject with an 'AbortError'. That
   // is not shown as an error, and the text received so far stays in the conversation.
   // ── 送信 ──
   // 利用者のメッセージと空の応答を会話に追加し、あとは、かけらが届くたびに、最後のメッセージが少し長くなった
   // 新しい配列で s.messages を置き換えます。描き直しに必要なのは、この代入だけです。1 フレームの間に
-  // かけらがいくつ届いても、ricdom が描くのは 1 回です。chatPane.scrollToBottom() は、最初に 1 回だけ末尾へ移動します。
+  // かけらがいくつ届いても、ricdom が描くのは 1 回です。s.chatPane.scrollToBottom() は、最初に 1 回だけ末尾へ移動します。
   // そのあとはペインが自分で追従し、読み手がスクロールして離れている間は追従しません。
+  // Endpoint か Model が足りないときは、何も送らず、s.settingsDlg({ open: true }) で設定を開きます。
+  // render の外で部品に props を渡して呼ぶと、部品が変わります。
   // 「止める」は signal を中断します。すると、上のどちらの関数も 'AbortError' で失敗します。
   // これはエラーとして表示せず、そこまでに届いた文章は会話に残します。
   const send = async (s) => {
@@ -505,7 +575,7 @@
     const conn = mode === 'demo' ? null : connection(s.cfg, mode);
     if (conn && !(conn.baseURL && conn.model)) {
       s.chatError = { state: 'error', why: 'notReady' };
-      s.settingsOpen = true;
+      s.settingsDlg({ open: true });
       return;
     }
 
@@ -514,7 +584,7 @@
     s.input = '';
     s.busy = true;
     s.chatError = null;
-    chatPane.scrollToBottom();
+    s.chatPane.scrollToBottom();
 
     aborter = new AbortController();
     const signal = aborter.signal;
@@ -571,12 +641,14 @@
     );
 
   // ── The settings (the body of the dialog) ──
-  // The tabs choose the kind of server. They have no panels of their own (no item has `children`),
-  // so what is under them is drawn here: for the demo an explanation, for a server its fields.
+  // The dialog calls this function each time it is drawn. s.modeTabs() draws the tabs that choose
+  // the kind of server. They have no panels of their own (no item has `children`), so what is
+  // under them is drawn here: for the demo an explanation, for a server its fields.
   // Each field writes its value through setField, which replaces s.cfg and saves it.
   // While a request is running, its button is disabled and its icon turns into a spinning one.
   // ── 設定 (ダイアログの本文) ──
-  // タブでサーバーの種類を選びます。このタブは自分のパネルを持たない (どの item にも `children` が無い) ので、
+  // ダイアログは、描くたびにこの関数を呼びます。s.modeTabs() は、サーバーの種類を選ぶタブを描きます。
+  // このタブは自分のパネルを持たない (どの item にも `children` が無い) ので、
   // その下に出すものはここで描きます。デモなら説明、サーバーなら入力欄です。
   // 入力欄は、どれも setField を通して値を書き込みます。setField は s.cfg を置き換えて保存します。
   // リクエストの実行中は、そのボタンを無効にし、アイコンを回るものに替えます。
@@ -588,15 +660,7 @@
     );
   const settingsBody = (s) => {
     const mode = s.cfg.mode;
-    const tabs = div(
-      { class: 'cfg__modes' },
-      modeTabs({
-        variant: 'pill',
-        value: mode,
-        onValueChange: (next) => setMode(s, next),
-        items: MODES.map((m) => ({ key: m, label: modeLabel(m) })),
-      }),
-    );
+    const tabs = div({ class: 'cfg__modes' }, s.modeTabs());
     if (mode === 'demo') {
       return U.uiCol(
         tabs,
@@ -685,12 +749,13 @@
   // ── The chat ──
   // The top line: a dot that is green when the last "Get models" or "Test" for this server
   // succeeded (the demo is always green), the server and model in use, and the button that opens
-  // the settings. The button is your own element, so the attribute that says "this opens a dialog"
-  // is yours to add.
+  // the settings. That button is the dialog's `trigger`: s.settingsDlg() draws it here, and the
+  // dialog adds the click that opens it and the attributes that say "this opens a dialog".
   // ── チャット ──
   // いちばん上の行です。このサーバーへの直近の「一覧取得」か「接続テスト」が成功していれば緑になる点
-  // (デモは常に緑)、使っているサーバーとモデル、設定を開くボタンを並べます。このボタンは自分の要素なので、
-  // 「ダイアログを開く」ことを示す属性は自分で付けます。
+  // (デモは常に緑)、使っているサーバーとモデル、設定を開くボタンを並べます。このボタンはダイアログの
+  // `trigger` です。s.settingsDlg() がここに描き、開くためのクリックと、「ダイアログを開く」ことを示す属性は
+  // ダイアログが付けます。
   const header = (s) => {
     const mode = s.cfg.mode;
     const checked = mode === 'demo' || s.modelStatus[mode]?.state === 'ok' || s.testStatus[mode]?.state === 'ok';
@@ -700,7 +765,7 @@
       { class: 'chat__head' },
       span({ class: checked ? 'chat__dot chat__dot--on' : 'chat__dot', role: 'img', 'aria-label': dotLabel, title: dotLabel }),
       U.uiText({ variant: 'muted', class: 'chat__where' }, where),
-      U.uiButton({ size: 'sm', 'aria-haspopup': 'dialog', onclick: () => { s.settingsOpen = true; } }, t('Connection…', { ja: '接続設定…' })),
+      s.settingsDlg(),
     );
   };
 
@@ -718,29 +783,21 @@
     );
   };
 
-  // The history is a createScrollPane (follow: 'bottom' is the default): each time the page is drawn
-  // it goes to the end, but only if the view was already there. role="log" tells screen readers
-  // that messages are added here, and aria-busy asks them to wait until the reply is complete.
-  // 履歴は createScrollPane (follow: 'bottom' が既定) です。画面が描き直されるたびに末尾へ移動しますが、
-  // 移動するのは、表示位置がすでに末尾にあったときだけです。role="log" は、ここにメッセージが追加されていくことを
-  // スクリーンリーダーに伝え、aria-busy は、応答が終わるまで読み上げを待つように頼みます。
-  const historyPane = (s) =>
-    chatPane(
-      {
-        class: 'chat__log',
-        role: 'log',
-        'aria-label': t('Conversation', { ja: '会話' }),
-        'aria-busy': s.busy ? 'true' : 'false',
-      },
-      s.messages.length > 0
-        ? U.uiCol({ gap: 12 }, s.messages.map(bubble))
-        : U.uiText(
-          { variant: 'muted' },
-          s.cfg.mode === 'demo'
-            ? t('Send any message: Enter sends, Shift+Enter starts a new line. In demo mode the reply is a prepared text, and no server is contacted.', { ja: '何かメッセージを送ってみてください (Enter で送信、Shift+Enter で改行)。デモでは、用意した文章が応答として返ります。どのサーバーにも接続しません。' })
-            : t('Send a message to start: Enter sends, Shift+Enter starts a new line. The reply is streamed from the server chosen in "Connection…".', { ja: 'メッセージを送ると始まります (Enter で送信、Shift+Enter で改行)。応答は、「接続設定…」で選んだサーバーからストリーミングで届きます。' }),
-        ),
-    );
+  // The content of the history: the messages, or, before the first one, a line that says what to
+  // do. The scroll pane (chatPane in the state) calls this function each time it is drawn, so the
+  // pane always shows the messages as they are now.
+  // 履歴の中身です。メッセージの並びか、最初の 1 件を送る前なら、何をすればよいかの案内です。
+  // スクロールペイン (state の chatPane) は、描くたびにこの関数を呼びます。そのため、ペインには、
+  // いつも、いまのメッセージが表示されます。
+  const historyBody = (s) =>
+    s.messages.length > 0
+      ? U.uiCol({ gap: 12 }, s.messages.map(bubble))
+      : U.uiText(
+        { variant: 'muted' },
+        s.cfg.mode === 'demo'
+          ? t('Send any message: Enter sends, Shift+Enter starts a new line. In demo mode the reply is a prepared text, and no server is contacted.', { ja: '何かメッセージを送ってみてください (Enter で送信、Shift+Enter で改行)。デモでは、用意した文章が応答として返ります。どのサーバーにも接続しません。' })
+          : t('Send a message to start: Enter sends, Shift+Enter starts a new line. The reply is streamed from the server chosen in "Connection…".', { ja: 'メッセージを送ると始まります (Enter で送信、Shift+Enter で改行)。応答は、「接続設定…」で選んだサーバーからストリーミングで届きます。' }),
+      );
 
   // The input. autoResize lets the textarea grow from 1 row up to 6 with what is typed. Enter sends
   // and Shift+Enter starts a new line; e.isComposing is true while a Japanese (or other IME)
@@ -749,13 +806,19 @@
   // 入力欄です。autoResize を付けると、テキストエリアは入力に合わせて 1 行から 6 行まで伸びます。Enter で送信し、
   // Shift+Enter で改行します。日本語などの変換を Enter で確定している間は e.isComposing が true になるので、
   // その Enter では送信しません。応答が届いている間は、テキストエリアを無効にし、ボタンを「止める」に替えます。
+  // The line with the error comes and goes above the row with the textarea. `key` on both tells
+  // ricdom which is which, so the row keeps its elements when the line appears: the textarea
+  // stays the same element, and the focus stays in it.
+  // エラーの行は、テキストエリアのある行の上に、出たり消えたりします。両方に `key` を付けて、どちらが
+  // どちらかを ricdom に伝えます。エラーの行が現れても、テキストエリアのある行は自分の要素を保ちます。
+  // テキストエリアは同じ要素のままで、フォーカスも外れません。
   const composer = (s) => div(
     { class: 'chat__foot' },
     s.chatError
-      ? U.uiText({ class: 'is-error', role: 'alert' }, U.uiIcon(ICONS['triangle-alert'], { size: 14 }), ` ${statusText(s.chatError)}`)
+      ? U.uiText({ key: 'error', class: 'is-error', role: 'alert' }, U.uiIcon(ICONS['triangle-alert'], { size: 14 }), ` ${statusText(s.chatError)}`)
       : null,
     U.uiRow(
-      { style: { alignItems: 'flex-end' } },
+      { key: 'row', style: { alignItems: 'flex-end' } },
       div(
         { class: 'chat__input' },
         U.uiTextarea({
@@ -793,7 +856,10 @@
             { ja: 'ricdom の部品で組んだチャット画面です。応答は数文字ずつ届き、届いたところまでを Markdown として描きます。最初は、サーバーの要らないデモになっています。「接続設定…」で、OpenAI 互換の API を持つローカルや外部のサーバーに切り替えられます。' },
           ),
         ),
-        div({ class: 'chat' }, header(s), historyPane(s), composer(s)),
+        // The chat: the top line, the history (s.chatPane() draws the scroll pane with its
+        // content), and the input.
+        // チャットです。いちばん上の行、履歴 (s.chatPane() が、スクロールペインを中身ごと描きます)、入力欄です。
+        div({ class: 'chat' }, header(s), s.chatPane(), composer(s)),
         U.uiText(
           { variant: 'muted' },
           t(
@@ -802,40 +868,14 @@
           ),
         ),
 
-        // Passing `open` puts the app's state in charge of the dialog: it is open exactly while
-        // s.settingsOpen is true, which is how send() can open it when a setting is missing.
-        // The ✕ button, Escape and a click on the backdrop call onOpenChange(false). `width` replaces the
-        // default (at most 360px); min() keeps the dialog inside a narrow screen.
-        // `open` を渡すと、ダイアログの開閉をアプリの state で決められます。s.settingsOpen が true の間だけ開くので、
-        // 設定が足りないときに send() から開くこともできます。✕ ボタン・Escape・幕のクリックでは onOpenChange(false) が呼ばれます。
-        // `width` は既定の幅 (最大 360px) を置き換えます。min() で、幅の狭い画面でもダイアログが画面内に収まります。
-        settingsDlg(
-          {
-            open: s.settingsOpen,
-            onOpenChange: (next) => { s.settingsOpen = next; },
-            title: t('Connection', { ja: '接続設定' }),
-            width: 'min(640px, 94vw)',
-            actions: [U.uiButton({ variant: 'primary', onclick: () => { s.settingsOpen = false; } }, t('Close', { ja: '閉じる' }))],
-          },
-          settingsBody(s),
-        ),
-
         // The textarea is disabled during a reply, which takes the focus away from it. focusWhen
         // gives it back once, at the moment the condition turns true: when the reply ends.
         // The second half of the condition keeps the page from taking the focus when it loads.
         // 応答の間はテキストエリアが無効になり、フォーカスが外れます。focusWhen は、条件が true に変わった瞬間
         // (応答が終わったとき) に 1 回だけ、フォーカスを戻します。
         // 条件の後半は、ページを開いた直後にフォーカスを奪わないためのものです。
-        focusWhen('chatInput', !s.busy && s.messages.length > 0),
+        s.focusWhen('chatInput', !s.busy && s.messages.length > 0),
       ),
-    {
-      setup: (a) => {
-        settingsDlg = a.use(U.createDialog());
-        modeTabs = a.use(U.createTabs());
-        chatPane = a.use(U.createScrollPane());
-        focusWhen = a.use(U.createFocusWhen());
-      },
-    },
   );
 
   // Site helper: t() returns a plain string, so draw again once when the language changes.

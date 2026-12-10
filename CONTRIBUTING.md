@@ -32,7 +32,7 @@ Run `npm run typecheck`, `npm test`, `npm run test:browser`, `npm run test:examp
 ## Code conventions
 
 - **No `class` syntax.** Every constructor is a factory function
-  (`createDialog(): DialogInstance`, not `class Dialog`). This keeps state private via
+  (`createDialog(props, ...children): DialogInstance`, not `class Dialog`). This keeps state private via
   closures instead of instance fields, and keeps every component's shape (what it exposes,
   what's internal) explicit at the return statement.
 - **CamelCase** for all identifiers (`createApp`, `uiButton`, `data-ricdom-role`) — no
@@ -76,8 +76,8 @@ This project has, in its v1 lineage, benefited from consumers testing it more
 aggressively — and finding more real bugs — than the author's own test suite did. When
 you add a test, try to think like a consumer trying to break the thing, not like the
 author confirming it works the one way they already know it works: rapid state changes
-mid-animation, a re-render firing while an input is mid-edit, a component used without its
-required setup step, empty/zero/negative edge cases in numeric props. A bug that only
+mid-animation, a re-render firing while an input is mid-edit, a stateful component that was
+never put in the app's state, empty/zero/negative edge cases in numeric props. A bug that only
 shows up under adversarial conditions is still a bug.
 
 ## Docs site

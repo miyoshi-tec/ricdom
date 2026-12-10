@@ -150,7 +150,7 @@ Now, let's look at some actual code.
 First, load ricdom. It takes one `<script>` tag. Your page needs no build.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
 ```
 
 (This loads the file from jsDelivr, a CDN that serves the files of the npm package. There is
@@ -778,17 +778,124 @@ ricdom.createApp('#app', { hu: 111 }, (s) => card(
 An HTML tag, a component of `ricdom/ui` and a component of yours: all three are called as
 `f(props, ...children)`, and the props can be left out. There is only one way of calling to remember.
 
-And "generating the UI automatically from the data" became **`createTweakPanel`**. Pass it an
-object, and it automatically grows a slider for a number, a checkbox for a boolean, an input field
-for a string, and a collapsible folder for a nested object. It is the same idea as dat.GUI or
-Tweakpane, but **you can pass the state of ricdom as is**, so the values you adjust take effect in
-the app directly.
+### Components that keep state
+
+A component such as a button or an input field is a function that just returns an element every time
+you call it. Components such as tabs, a dialog or a menu are different: they remember by themselves
+"which tab is selected now" or "whether it is open". The names of these components start with `create`
+(`createTabs` / `createDialog` / `createPopup` / `createToast` and so on).
+
+How to write them is all in the next example. The component is **put in the state**, **drawn** inside
+render, and **changed** inside an event.
+
+```html live
+<div id="app"></div>
+<script>
+const { button, div } = ricdom.tags;
+const { applyTheme, createTabs } = ricdomUI;
+applyTheme(document.body, { theme: 'light' });
+
+ricdom.createApp('#app', {
+  hu: 111,
+  tabs: createTabs({
+    items: [
+      { key: 'a', label: 'A', children: 'The first page' },
+      { key: 'b', label: 'B', children: (s) => `hu: ${s.hu}` },
+    ],
+  }),
+}, (s) => div(
+  s.tabs(),
+  button({ onclick: () => { s.tabs({ value: 'b' }); } }, 'Show B'),
+  button({ onclick: () => { s.hu++; } }, 'hu++'),
+  div(`Selected tab: ${s.tabs.props.value}`),
+));
+</script>
+```
+
+This example uses `ricdom/ui`, so when you run it yourself, the loading becomes the following three
+lines. `applyTheme()` is the function that applies a theme, which decides the colors and sizes of the
+components.
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.iife.min.js"></script>
+```
+
+There are four rules.
+
+1. **Put it in the state.** Make it with its settings and content, as in `tabs: createTabs({ … })`, and
+   put it on the first level of the state. Putting it there is what registers it. A component that is
+   not there (one made inside render, or one placed deeper than the first level) logs one error and
+   draws nothing
+2. **Making, changing and drawing are the same call.** You make it with `createTabs(props)`, draw it
+   with `s.tabs()` inside render, and change it with `s.tabs({ value: 'b' })` outside render (inside an
+   event function, for example). When you change it, only the settings you pass change, and the
+   component redraws the screen. What it holds now can be read from `s.tabs.props` (`s.tabs.props.value`)
+3. **A value stays as you gave it; a function is called at every draw.** Something given as a value,
+   like `children: 'The first page'`, stays as it was when you gave it. Something given as a function,
+   like `children: (s) => …`, is called every time the component is drawn, with the state of the app as
+   its argument. So **content that reads the state is given as a function** (given as a value, it stays
+   at its first content and never changes). Every setting except the `on…` ones can be given as a
+   function
+4. **When the user changes it, the component rewrites its own setting.** Pressing a tab changes the
+   `value` of the component. If you want to do something at that moment, pass
+   `onValueChange: (next) => { … }`
+
+The other components use the same names. Whether it is open is `open`, what is selected is `value`,
+the size is `size`, and what is called when one of them changes is `onOpenChange` / `onValueChange` /
+`onSizeChange`. A dialog, for example, is written like this.
 
 ```js
-// Turn the state of the SVG animation in chapter 10 into a tweak panel as is (it is a component, so register it with app.use())
-const tweak = app.use(createTweakPanel());
-// inside render: tweak({ data: s, keys: { speed: { min: -10, max: 30 } } })
+// Put it in the state. trigger is the button that opens it. The body reads the state, so it is given as a function
+dlg: createDialog({ title: 'Confirm', trigger: uiButton('Open') }, (s) => `hu is ${s.hu}`),
+
+// inside render:    s.dlg()                  … the button that opens it is drawn there (the dialog appears in the middle of the screen)
+// inside an event:  s.dlg({ open: false })   … closes it
+// anywhere:         s.dlg.props.open         … true while it is open
 ```
+
+### A component that makes the UI from the data
+
+And "generating the UI automatically from the data" became **`createTweakPanel`**. Pass it an
+object, and it automatically grows an input field for a number or a string, a checkbox for a boolean,
+a color picker for a color string, and a collapsible folder for a nested object. It is the same idea
+as dat.GUI or Tweakpane, but **you can pass the state of ricdom as is**, so the values you adjust take
+effect in the app directly. This is a component that starts with `create` too, so it goes in the state.
+
+```html live
+<div id="app"></div>
+<script>
+const { div } = ricdom.tags;
+const { applyTheme, createTweakPanel } = ricdomUI;
+applyTheme(document.body, { theme: 'light' });
+
+ricdom.createApp('#app', {
+  box: { size: 60, round: 8, color: '#ee7777', shadow: true },
+  tweak: createTweakPanel({
+    title: 'box',
+    data: (s) => s.box,
+    keys: { size: { type: 'range', min: 20, max: 120 }, round: { type: 'range', min: 0, max: 60 } },
+  }),
+}, (s) => div(
+  { style: { display: 'flex', gap: '24px', alignItems: 'center' } },
+  s.tweak(),
+  div({
+    style: {
+      width: `${s.box.size}px`,
+      height: `${s.box.size}px`,
+      borderRadius: `${s.box.round}px`,
+      background: s.box.color,
+      boxShadow: s.box.shadow ? '0 6px 16px rgba(0, 0, 0, 0.35)' : 'none',
+    },
+  }),
+));
+</script>
+```
+
+`data: (s) => s.box` is the setting that says "make this part of the state into the panel". The kind of
+each row is decided from the type of its value, and `keys` overrides some of them (here it turns the
+two numbers into sliders).
 
 Validation can be written with the same idea, too. "The button cannot be pressed while the input is
 not valid" is just a matter of computing `disabled: !isValid(s)` inside render. A UI where "can
@@ -802,7 +909,7 @@ For the details of how to make and use components, see §4–§8 of [GUIDE.md](G
 ## 14. API
 
 Here I explain the API of the ricdom core. I said "one", but to be exact it is
-**`createApp()`, the four methods and one property that its return value has**, and the two helpers for
+**`createApp()`, the three methods and one property that its return value has**, and the two helpers for
 writing elements that you have already seen: **`tags`** (chapter 1) and **`component()`** (chapter 13).
 
 ### `createApp(target, state, render, options?)`
@@ -810,9 +917,9 @@ writing elements that you have already seen: **`tags`** (chapter 1) and **`compo
 | Argument | Type | Description |
 |---|---|---|
 | `target` | string or element | Where to render. A string is passed to `document.querySelector()`. If it is not found, it waits once for `DOMContentLoaded`, and if it is still not there, it calls `console.error` and returns an app that does nothing (it does not throw) |
-| `state` | object | The data to track. It is tracked **shallowly** (the top level and one level down. For the second level and deeper, see chapter 15) |
+| `state` | object | The data to track. It is tracked **shallowly** (the top level and one level down. For the second level and deeper, see chapter 15). Components that keep state (`createTabs` and so on) also go here, on the first level (chapter 13) |
 | `render` | function `(s) => node` | The render function. `s` receives the state (the tracked version of it). Returns an element (what a tag function returns) / array / string / number / `null` |
-| `options.setup` | function `(app) => void` | Called just before the first render (used to register components. [GUIDE.md](GUIDE.md) §5) |
+| `options.portalTo` | element | Where to draw the components that appear in front of the screen, such as a dialog or a menu. When left out, a place for them is prepared automatically inside `target` ([SPEC.md](SPEC.md) §7) |
 
 **Return value**: a Proxy (`app`) that tracks `state`. Assigning to it, as in `app.hu = 1`,
 schedules a re-render. `createApp()` does **the first render synchronously**, so the DOM is there by
@@ -824,8 +931,7 @@ Methods and properties of the return value `app`:
 |---|---|
 | `app.renderNow()` | Renders synchronously right now, without waiting for the schedule |
 | `app.nextRender()` | A Promise that resolves once the scheduled render has finished. It does not resolve when nothing is scheduled (if you "just want to guarantee that it has been applied", use `renderNow()`) |
-| `app.use(part)` | Registers a component that has state (dialog / popup / splitter and so on) ([GUIDE.md](GUIDE.md) §5) |
-| `app.unmount()` | Stops the tracking and disposes of the components. This settles JAVIS's "`bind()` cannot be removed" |
+| `app.unmount()` | Stops the tracking, disposes of the components, and removes what the app drew from the screen. This settles JAVIS's "`bind()` cannot be removed" |
 | `app.ignore` | Data placed under this is not tracked (a place for things unrelated to the screen, such as caches) |
 
 ### Render timing

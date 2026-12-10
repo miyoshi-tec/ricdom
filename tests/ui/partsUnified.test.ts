@@ -41,13 +41,13 @@ describe('作る: createX(props?, ...children)', () => {
     expect(app.querySelector('.ric-scroll-pane')!.textContent).toBe('abc');
   });
 
-  it('部品が持つ値 (open / value / size) は、渡さなければ最初の描画で既定に決まる', () => {
+  it('部品が持つ値 (open / value / size) は、渡さなければ既定に決まる (tabs の value だけは、最初の描画で先頭の項目に)', () => {
     setupApp();
     const dlg = createDialog();
     const tabs = createTabs({ items: TABS });
     const acc = createAccordion({ items: TABS });
     const split = createSplitter();
-    expect('open' in dlg.props).toBe(false);
+    expect(dlg.props.open).toBe(false); // 作った時から読める (partsNoSilence.test.ts)
     expect('value' in tabs.props).toBe(false);
     createApp('#app', { dlg, tabs, acc, split }, (s) => [s.dlg(), s.tabs(), s.acc(), s.split()]);
     expect(dlg.props.open).toBe(false);

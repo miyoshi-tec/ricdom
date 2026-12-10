@@ -94,17 +94,58 @@
   // 下の 7 つのボタンも同じ補助を通して切り替えるので、ボタンとナビバーの表示が食い違いません。
   const nav = ricdomNav;
 
+  // App state: plain data and, next to it, the parts. The components whose name starts with
+  // `create` keep settings and state of their own; such a part works once it is placed on the first
+  // level of the app's state. Each one is written here with its settings and its content, and drawn
+  // in render with s.dlg(), s.menu() and so on.
+  // A value given to a part stays as it was when you gave it; a function is called every time the
+  // part is drawn, with the app's state. So texts that go through t(), and anything that reads the
+  // state, are given as functions.
+  // アプリの状態です。ふつうのデータと、その横に部品を置いています。名前が `create` で始まる部品は、
+  // 自分の設定と状態を持ちます。こうした部品は、アプリの state の 1 段目に置くと使えるようになります。
+  // ここに設定と中身ごと書いておき、render の中では s.dlg() や s.menu() のように描きます。
+  // 部品に渡した値は、渡した時点の内容のままです。関数を渡すと、部品を描くたびに、アプリの state を引数にして呼ばれます。
+  // そのため、t() を通す文字と、state を読むものは、関数で渡しています。
   const state = {
     theme: nav.getTheme(),
     name: 'Alex',
     subscribe: true,
     volume: 60,
     params: { size: 100, color: '#4f8ef7', rounded: 16 },
-  };
 
-  // Components that keep state are registered with app.use() in `setup` (bottom), before the first render.
-  // 状態を持つ部品は、最初の描画の前に `setup` (下) の中で app.use() を使って登録します。
-  let dlg, menu, dd, toast, tip, tweak;
+    // `trigger` is the button that opens the dialog: s.dlg() draws it, and the dialog itself appears
+    // above the page. The OK button closes it with s.dlg({ open: false }).
+    // `trigger` はダイアログを開くボタンです。s.dlg() はこのボタンを描き、ダイアログの本体はページの手前に出ます。
+    // OK ボタンは s.dlg({ open: false }) で閉じます。
+    dlg: U.createDialog(
+      {
+        trigger: () => U.uiButton({ variant: 'primary' }, t('Open dialog', { ja: 'ダイアログを開く' })),
+        title: () => t('Confirm', { ja: '確認' }),
+        actions: (s) => [U.uiButton({ variant: 'primary', onclick: () => { s.dlg({ open: false }); } }, 'OK')],
+      },
+      () => t('The body of this dialog is frosted glass too.', { ja: 'このダイアログの本文の背景もフロストガラスです。' }),
+    ),
+    menu: U.createPopup(
+      { trigger: () => t('Popup menu ▾', { ja: 'ポップアップメニュー ▾' }) },
+      (s) => [
+        U.uiButton({ onclick: () => s.toast.show(t('Selected item A', { ja: '項目 A を選択' })) }, t('Item A', { ja: '項目 A' })),
+        U.uiButton({ onclick: () => s.toast.show(t('Selected item B', { ja: '項目 B を選択' })) }, t('Item B', { ja: '項目 B' })),
+      ],
+    ),
+    dd: U.createDropdown(
+      { trigger: (s) => t('Dropdown: ', { ja: 'ドロップダウン: ' }) + s.name + ' ▾' },
+      (s) => ['name', 'date', 'size'].map((v) => U.uiButton({ onclick: () => { s.dd({ open: false }); } }, v)),
+    ),
+    // The toast is not drawn anywhere: s.toast.show(message) is all there is to it. The tooltip gets
+    // its hint and its target where it is drawn.
+    // トーストは、どこにも描きません。s.toast.show(メッセージ) を呼ぶだけです。ツールチップのヒントと対象は、描く場所で渡します。
+    toast: U.createToast(),
+    tip: U.createTooltip(),
+    // The tweak panel edits s.params in place. `data` is a function, so the panel always reads the
+    // object that the state holds now.
+    // tweak パネルは s.params をその場で書き換えます。`data` は関数なので、パネルはいつも、state が今持っているオブジェクトを読みます。
+    tweak: U.createTweakPanel({ title: () => t('Parameters', { ja: 'パラメータ' }), data: (s) => s.params }),
+  };
 
   // One button per built-in theme; the current theme is drawn as the primary button.
   // 組み込みテーマごとに 1 つずつボタンを並べ、選択中のテーマを primary の見た目にします。
@@ -140,25 +181,11 @@
         h2(t('Floating surfaces (with backdrop-filter)', { ja: 'フローティング面 (backdrop-filter あり)' })),
         div(
           { class: 'row' },
-          U.uiButton({ variant: 'primary', 'aria-haspopup': 'dialog', onclick: () => dlg.open() }, t('Open dialog', { ja: 'ダイアログを開く' })),
-          dlg(
-            {
-              title: t('Confirm', { ja: '確認' }),
-              actions: [U.uiButton({ variant: 'primary', onclick: () => dlg.close() }, 'OK')],
-            },
-            t('The body of this dialog is frosted glass too.', { ja: 'このダイアログの本文の背景もフロストガラスです。' }),
-          ),
-          menu(
-            { trigger: t('Popup menu ▾', { ja: 'ポップアップメニュー ▾' }) },
-            U.uiButton({ onclick: () => toast.show(t('Selected item A', { ja: '項目 A を選択' })) }, t('Item A', { ja: '項目 A' })),
-            U.uiButton({ onclick: () => toast.show(t('Selected item B', { ja: '項目 B を選択' })) }, t('Item B', { ja: '項目 B' })),
-          ),
-          dd(
-            { trigger: t('Dropdown: ', { ja: 'ドロップダウン: ' }) + s.name + ' ▾' },
-            ['name', 'date', 'size'].map((v) => U.uiButton({ onclick: () => dd.close() }, v)),
-          ),
-          U.uiButton({ onclick: () => toast.show(t('Saved', { ja: '保存しました' }), { type: 'success' }) }, t('Show a toast', { ja: 'トーストを出す' })),
-          tip(
+          s.dlg(),
+          s.menu(),
+          s.dd(),
+          U.uiButton({ onclick: () => s.toast.show(t('Saved', { ja: '保存しました' }), { variant: 'success' }) }, t('Show a toast', { ja: 'トーストを出す' })),
+          s.tip(
             { content: t('The tooltip is frosted glass too', { ja: 'ツールチップもフロストガラスです' }) },
             U.uiButton(t('Hover for a tooltip', { ja: 'ツールチップをホバー' })),
           ),
@@ -183,7 +210,7 @@
         U.uiSeparator(),
 
         h2(t('Tweak panel', { ja: 'tweak パネル' })),
-        tweak({ title: t('Parameters', { ja: 'パラメータ' }), data: s.params }),
+        s.tweak(),
         U.uiSeparator(),
 
         h2(t('Legibility check', { ja: '可読性の確認' })),
@@ -194,16 +221,6 @@
           ),
         ),
       ),
-    {
-      setup: (a) => {
-        dlg = a.use(U.createDialog());
-        menu = a.use(U.createPopup());
-        dd = a.use(U.createDropdown());
-        toast = a.use(U.createToast());
-        tip = a.use(U.createTooltip());
-        tweak = a.use(U.createTweakPanel());
-      },
-    },
   );
 
   // When the theme changes (from the nav bar or the buttons above), copy it into state so the
@@ -211,8 +228,10 @@
   // テーマが変わったら (ナビバーからでも上のボタンからでも)、state に写して該当するボタンを強調表示します。
   nav.onThemeChange((name) => { app.theme = name; });
 
-  // Site helper: t() returns a plain string, so draw again once when the language changes.
+  // Site helper: t() returns a plain string, so draw again once when the language changes. The parts
+  // follow too, because their texts were given as functions.
   // サイトの補助: t() の戻り値はただの文字列なので、言語が変わったら 1 回描き直します。
+  // 部品の文字も、関数で渡してあるので一緒に変わります。
   onLangChange(() => app.renderNow());
 </script>
 </body>

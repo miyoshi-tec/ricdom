@@ -14,7 +14,7 @@
 import type { App, CreateAppOptions, Host, RenderFn, RicElementNode, RicNode, Part } from './types.js';
 import { buildDomNode, holdFocus, patchChildren } from './dom.js';
 import { createRenderScheduler } from './scheduler.js';
-import { clearPendingDeepWarnings, createReactiveState } from './reactivity.js';
+import { bakedDevMode, clearPendingDeepWarnings, createReactiveState, isDevMode } from './reactivity.js';
 
 // =====================================================================
 // NOOP App (設計書 §3.6、v1 の NOOP_PROXY を型付きで再定義)
@@ -100,6 +100,19 @@ const createAppImpl = <S extends object>(
         "✅ 例: createApp('#app', { count: 0 }, (s) => ({ tag: 'div', children: [s.count] }))",
     );
     return createNoopApp<S>();
+  }
+
+  // options: 知らない名前と、違う形の値を、黙って無視しない (2.0.0-alpha.45、設計書 §70.12)。
+  // 前の版の `setup` を渡したままだと、呼ばれないだけで何も出なかった。開発時に知らせる。
+  // 式の形で書く: `if (定数) { for … }` の形は、esbuild が条件を false に畳んでも中身を消さない (実測)。
+  (bakedDevMode ?? isDevMode()) &&
+    Object.keys(options ?? {}).forEach((key) => {
+      if (key !== 'portalTo') console.warn(`ricdom: createApp の options に "${key}" という指定はありません。使えるのは: portalTo`);
+    });
+  // portalTo は要素だけ (セレクタの文字列は受けない)。違うものは、知らせて、自動の置き場所を使う
+  if (options?.portalTo !== undefined && !isDomElement(options.portalTo)) {
+    console.error('RicDOM: options.portalTo には DOM 要素を渡してください');
+    options = undefined;
   }
 
   const targetEl = resolveTargetElement(target);
@@ -210,8 +223,17 @@ const createResolvedApp = <S extends object>(
   // 管理しない = target 側の children 配列には登場しない)。省略時は target 直下の末尾に
   // 自前生成し、target の子要素リストの一部として (末尾固定の島として) 管理する。
   const ownPortal = options?.portalTo === undefined;
-  const externalPortalEl = options?.portalTo;
-  let portalEl: Element | null = ownPortal ? null : (externalPortalEl as Element);
+  let portalEl: Element | null = options?.portalTo ?? null;
+  // portalTo の要素には、もとの中身や、他のアプリが描いた物があってよい。要素の中に、このアプリ専用の
+  // 入れ物を 1 つ足して、そこへ描く (2.0.0-alpha.45、設計書 §70.7)。以前は要素の直下に位置で照合して
+  // 描いていたので、もとの中身をアプリの物と取り違えて、何も描かれなかった。
+  // 入れ物は箱を作らない (display: contents) ので、置き方は、要素の直下に描いたときと同じ。
+  // 部品に渡す host.portal は、portalTo の要素のまま (dialog は、その兄弟を操作できなくする)。
+  let portalBox: Element | null = null;
+  if (portalEl) {
+    portalBox = portalEl.appendChild(document.createElement('div'));
+    portalBox.setAttribute('style', 'display:contents');
+  }
 
   // 「target 直下の children 配列」としての prev/next。ownPortal のときは
   // [mainTree, PORTAL_SENTINEL] の 2 要素、そうでなければ [mainTree] の 1 要素として扱う。
@@ -290,7 +312,7 @@ const createResolvedApp = <S extends object>(
 
     if (portalEl) {
       const nextPortalChildren = collectPortalChildren();
-      patchChildren(prevPortalChildren, nextPortalChildren, portalEl);
+      patchChildren(prevPortalChildren, nextPortalChildren, portalBox ?? portalEl);
       prevPortalChildren = nextPortalChildren;
     }
 
@@ -357,6 +379,12 @@ const createResolvedApp = <S extends object>(
   // 部品の登録 (設計書 §70)。state の 1 段目に置かれた部品に、host ({ notify, portal, app }) を渡す。
   // 公開の口は無い: 登録の方法は「state の 1 段目に置く」の 1 つだけ。置かれていない部品は host を
   // 受け取れないので、部品側が「初回だけ console.error して何も描画しない」ことで知らせる。
+  // 部品に渡す notify。部品が深い場所に書いてから呼ぶことがある (tweakPanel のフォルダの中の値)。
+  // 描き直しを頼んでいるので、深い代入の「発火忘れ」の保留は捨てる (renderNow と同じ扱い)。
+  const partNotify = (): void => {
+    clearPendingDeepWarnings(state);
+    scheduleRender();
+  };
   const register = <T extends Part>(part: T): T => {
     if (isDestroyed) return part;
     if (registeredParts.has(part)) return part; // 二重登録は no-op (べき等)
@@ -364,7 +392,7 @@ const createResolvedApp = <S extends object>(
     if (portalEl) {
       // portalTo 指定時は最初から確定しているのでここに来る。自前 portal の場合も
       // 初回 render 後 (通常は createApp() の戻り値を受け取った時点で既に完了している) なら。
-      const host: Host = { notify: scheduleRender, portal: portalEl, app: appHandle, get rendering() { return isRendering; } };
+      const host: Host = { notify: partNotify, portal: portalEl, app: appHandle, get rendering() { return isRendering; } };
       part.attach?.(host);
       // 登録直後に renderPortal() の内容を portal へ反映する (part が自分から
       // host.notify() を呼ばなくても、置いた時点の内容は次の描画で拾われる)。
@@ -394,7 +422,7 @@ const createResolvedApp = <S extends object>(
   const pendingAttachParts = new Set<Part>();
   const flushPendingAttach = (): void => {
     if (pendingAttachParts.size === 0 || !portalEl) return;
-    const host: Host = { notify: scheduleRender, portal: portalEl, app: appHandle, get rendering() { return isRendering; } };
+    const host: Host = { notify: partNotify, portal: portalEl, app: appHandle, get rendering() { return isRendering; } };
     for (const part of pendingAttachParts) part.attach?.(host);
     pendingAttachParts.clear();
   };
@@ -408,8 +436,8 @@ const createResolvedApp = <S extends object>(
     pendingAttachParts.clear();
     refsMap.clear();
     // 描いたものを画面から消す。残すと、開いていた dialog の幕がページを覆ったまま、閉じる手段も無くなる
-    // (部品は、もう Escape もクリックも聞いていない)。portalTo の要素は、中身だけ消して要素は残す。
-    if (portalEl && !ownPortal) patchChildren(prevPortalChildren, [], portalEl);
+    // (部品は、もう Escape もクリックも聞いていない)。portalTo の要素からは、このアプリの入れ物だけを外す。
+    portalBox?.remove();
     patchChildren(prevTargetChildren, [], targetEl);
   };
 

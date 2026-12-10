@@ -441,7 +441,7 @@ const checkSiteDocs = async (browser, baseUrl) => {
 // 版を上げたり文を直したりしたときに壊れていないかを、毎回ここで確かめる (2026-12-08、設計書 §64)。
 //   - Quick start: 保存して開くと数が出て、+ を押すと 0 が 1 になる
 //   - 「最初に知っておく 2 つの規則」の 1: 2 段目までの代入は再描画され、3 段目は再描画されず、親の差し替えで再描画される
-//   - 同 2: use() で登録したトーストが、ボタンを押すと出る
+//   - 同 2: state に置いたトーストが、ボタンを押すと出る
 // CDN の URL は、いまビルドした dist/ に読み替える (ネットワークに頼らず、公開前の版でも確かめられるように)。
 const fences = (markdown, lang) => {
   const out = [];
@@ -483,12 +483,12 @@ const checkReadmeExamples = async (browser, baseUrl) => {
       await page.close();
     }
 
-    // 2 つの規則 = js の枠のうち、app.user.address を書いているものと、use( を書いているもの
+    // 2 つの規則 = js の枠のうち、app.user.address を書いているものと、createToast( を書いているもの
     const js = fences(text, 'js');
     const deep = js.find((code) => code.includes('app.user.address.city'));
-    const use = js.find((code) => code.includes('.use('));
-    if (!deep || !use) {
-      issues.push(`${doc}: 「2 つの規則」の例が見つからない (深い代入: ${Boolean(deep)}、use(): ${Boolean(use)})`);
+    const part = js.find((code) => code.includes('createToast('));
+    if (!deep || !part) {
+      issues.push(`${doc}: 「2 つの規則」の例が見つからない (深い代入: ${Boolean(deep)}、state に置く部品: ${Boolean(part)})`);
       continue;
     }
     {
@@ -516,12 +516,12 @@ const checkReadmeExamples = async (browser, baseUrl) => {
       const { page, errors } = await run(
         `<link rel="stylesheet" href="${baseUrl}/dist/ricdom-ui.css"><div id="app"></div>
         <script src="${baseUrl}/dist/ricdom.iife.min.js"></script><script src="${baseUrl}/dist/ricdom-ui.iife.min.js"></script>
-        <script>${use}</script>`,
+        <script>${part}</script>`,
       );
       await page.getByRole('button', { name: 'Save' }).click().catch(() => {});
       await page.waitForTimeout(300);
       const toast = (await page.locator('[data-ricdom-role="toast"], .ric-toast').first().textContent().catch(() => '')) ?? '';
-      if (!toast.includes('Saved!') || errors.length > 0) issues.push(`${doc} の規則 2 (use()): トーストが「${toast}」(期待: Saved! を含む)、${errors.join(' / ') || 'エラーなし'}`);
+      if (!toast.includes('Saved!') || errors.length > 0) issues.push(`${doc} の規則 2 (state に置く部品): トーストが「${toast}」(期待: Saved! を含む)、${errors.join(' / ') || 'エラーなし'}`);
       await page.close();
     }
   }

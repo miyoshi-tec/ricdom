@@ -33,7 +33,26 @@
   };
   const POSITION = { circle: ['cx', 'cy'], rect: ['x', 'y'] };
   const first = circle({ key: 'first', cx: 80, cy: 100, r: 40, fill: '#3b82f6' });
-  const state = { shapes: [first], selected: 'first', undo: [] };
+  const selectedOf = (s) => s.shapes.find((sh) => sh.key === s.selected);
+  const state = {
+    shapes: [first],
+    selected: 'first',
+    undo: [],
+    // The panel shows the selected shape, so its title and rows are functions of the state.
+    // One row per attribute. `get` reads it, `set` replaces the shape.
+    panel: createTweakPanel({
+      title: (s) => selectedOf(s).tag,
+      keys: (s) => {
+        const selected = selectedOf(s);
+        const rows = Object.keys(selected).filter((n) => n !== 'tag' && n !== 'key');
+        return Object.fromEntries(rows.map((n) => [n, {
+          type: n === 'fill' ? 'color' : 'number',
+          get: () => selected[n],
+          set: (v) => { remember(s); patch(s, selected.key, { [n]: v }); },
+        }]));
+      },
+    }),
+  };
 
   // A change builds a new array and leaves the old one alone, so undo only has to keep the old one.
   const remember = (s) => { s.undo = [...s.undo, s.shapes].slice(-50); };
@@ -66,16 +85,8 @@
     URL.revokeObjectURL(url);
   };
 
-  let panel;
   const app = createApp('#app', state, (s) => {
-    const selected = s.shapes.find((sh) => sh.key === s.selected);
-    // One row per attribute. `get` reads it, `set` replaces the shape.
-    const rows = selected ? Object.keys(selected).filter((n) => n !== 'tag' && n !== 'key') : [];
-    const keys = Object.fromEntries(rows.map((n) => [n, {
-      type: n === 'fill' ? 'color' : 'number',
-      get: () => selected[n],
-      set: (v) => { remember(s); patch(s, selected.key, { [n]: v }); },
-    }]));
+    const selected = selectedOf(s);
     return uiCol(
       uiRow(
         { style: { flexWrap: 'wrap' } },
@@ -94,10 +105,10 @@
           },
           s.shapes.map((sh) => ({ ...sh, class: { shape: true, selected: sh === selected }, onpointerdown: (ev) => down(s, sh, ev) })),
         ),
-        selected ? panel({ title: selected.tag, keys }) : uiText({ variant: 'muted' }, 'Select a shape to edit it.'),
+        selected ? s.panel() : uiText({ variant: 'muted' }, 'Select a shape to edit it.'),
       ),
     );
-  }, { setup: (a) => { panel = a.use(createTweakPanel()); } });
+  });
 </script>
 </body>
 </html>

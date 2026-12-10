@@ -108,16 +108,36 @@
     'Try typing here: the colors and the preview update as you type.',
   ].join('\n');
 
-  // The editor keeps state (the hidden copy that follows your typing), so it is registered with
-  // app.use() in `setup` (bottom), before the first render. uiMdPre and uiCodePre keep none, so
-  // they are called directly.
-  // エディタは状態 (入力に追従する見えない写し) を持つので、最初の描画の前に `setup` (下) で app.use() を
-  // 使って登録します。uiMdPre と uiCodePre は状態を持たないので、そのまま呼びます。
-  let md;
+  // The app's state: the text, and the editor. The editor keeps state of its own (the hidden copy
+  // that follows your typing), so it is a part: it works once it is placed on the first level of the
+  // app's state, and it is written here with its settings. uiMdPre and uiCodePre keep no state, so
+  // they are plain function calls in render.
+  // A value given to a part stays as it was when you gave it; a function is called every time the
+  // part is drawn, with the app's state. So `value` is a function that reads s.body, and the
+  // placeholder is a function because t() depends on the chosen language. The exception is the
+  // `on...` handlers: oninput is called with the event, not with the state, so it writes through
+  // `app`, which createApp returns.
+  // アプリの状態です: 本文と、エディタです。エディタは自分の状態 (入力に追従する見えない写し) を持つ「部品」で、
+  // アプリの state の 1 段目に置くと使えるようになります。ここに設定ごと書いています。
+  // uiMdPre と uiCodePre は状態を持たないので、render の中でそのまま呼びます。
+  // 部品に渡した値は、渡した時点の内容のままです。関数を渡すと、部品を描くたびに、アプリの state を引数にして呼ばれます。
+  // そのため `value` は s.body を読む関数にし、placeholder も、t() の結果が選択中の言語で変わるので関数にしています。
+  // `on…` のハンドラだけは別です。oninput は state ではなくイベントを受け取るので、createApp が返す `app` を通して書き込みます。
+  const state = {
+    body: SAMPLE,
+    md: MD.createMdEditor({
+      value: (s) => s.body,
+      placeholder: () => t('Write Markdown…', { ja: 'Markdown を書いてください…' }),
+      wrapperClass: 'example-md-editor',
+      oninput: (ev) => {
+        app.body = ev.target.value;
+      },
+    }),
+  };
 
   const app = ricdom.createApp(
     '#app',
-    { body: SAMPLE },
+    state,
     (s) => div(
       h1({ class: 'page-title' }, 'Markdown'),
       p(
@@ -183,12 +203,13 @@
       ),
 
       // ── ricdom/md-editor ──
-      // The editor is used exactly like a textarea: value in, oninput out. The preview next to it
-      // is uiMdPre given the same string, so the two always agree. uiGrid puts them side by side
-      // when there is room for two columns of 280px, and stacks them when there is not.
-      // エディタは textarea と同じ使い方です: value で渡し、oninput で受け取ります。隣のプレビューは、
-      // 同じ文字列を渡した uiMdPre なので、両者はいつも一致します。uiGrid は、280px の列が 2 つ入る幅が
-      // あれば横に並べ、無ければ縦に積みます。
+      // The editor takes the same settings as a textarea: value in, oninput out (they were given
+      // above, where the editor was made). s.md() draws it. The preview next to it is uiMdPre given
+      // the same string, so the two always agree. uiGrid puts them side by side when there is room
+      // for two columns of 280px, and stacks them when there is not.
+      // エディタの指定は textarea と同じです: value で渡し、oninput で受け取ります (上でエディタを作るときに渡しました)。
+      // s.md() でエディタを描きます。隣のプレビューは、同じ文字列を渡した uiMdPre なので、両者はいつも一致します。
+      // uiGrid は、280px の列が 2 つ入る幅があれば横に並べ、無ければ縦に積みます。
       h2({ class: 'section' }, 'ricdom/md-editor'),
       p(
         { class: 'note' },
@@ -199,25 +220,19 @@
       ),
       U.uiGrid(
         { columns: 'auto-fit 280px' },
-        md({
-          value: s.body,
-          placeholder: t('Write Markdown…', { ja: 'Markdown を書いてください…' }),
-          wrapperClass: 'example-md-editor',
-          oninput: (ev) => {
-            s.body = ev.target.value;
-          },
-        }),
+        s.md(),
         // minWidth: 0 lets a wide table or code block scroll inside the panel instead of
         // widening the column.
         // minWidth: 0 を付けると、幅の広い表やコードブロックが列を押し広げず、パネルの中でスクロールします。
         U.uiPanel({ style: { minWidth: 0, overflowX: 'auto' } }, U.uiMdPre(s.body)),
       ),
     ),
-    { setup: (a) => { md = a.use(MD.createMdEditor()); } },
   );
 
-  // Site helper: t() returns a plain string, so draw again once when the language changes.
+  // Site helper: t() returns a plain string, so draw again once when the language changes. The
+  // editor's placeholder follows too, because it was given as a function.
   // サイトの補助: t() の戻り値はただの文字列なので、言語が変わったら 1 回描き直します。
+  // エディタの placeholder も、関数で渡してあるので一緒に変わります。
   onLangChange(() => app.renderNow());
 </script>
 </body>

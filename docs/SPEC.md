@@ -15,7 +15,7 @@ differently, that is noted only when it helps someone migrating — this is not 
 - [3. Reactivity](#3-reactivity)
 - [4. Scheduler](#4-scheduler)
 - [5. `createApp`](#5-createapp)
-- [6. `use()` and the component contract](#6-use-and-the-component-contract)
+- [6. Parts and the component contract](#6-parts-and-the-component-contract)
 - [7. Portals](#7-portals)
 - [8. Themes](#8-themes)
 - [9. CSS distribution](#9-css-distribution)
@@ -119,7 +119,7 @@ card({ heading: 'Settings', id: 'settings' }, 'First', 'Second');
   element node, and `children` is the content.
 - `component()` only sorts the arguments. It keeps no state, has no lifecycle and leaves no mark
   in the tree. The tag functions and the components of `ricdom/ui` that take children are made with it.
-- A part that takes no children does not need it: a plain function that returns a node is enough.
+- A component that takes no children does not need it: a plain function that returns a node is enough.
 
 ### 1.3 FACT: attribute types
 
@@ -201,25 +201,39 @@ and v2 — this was not a regression introduced by any specific release, just an
 limitation of the "reassign a property every patch" mechanism.
 
 Wire these events with `addEventListener` yourself instead, after the element exists —
-via `app.refs.get(name)` (§5) in a `setup`/effect-style callback, or from inside a
-stateful `use()` part that already holds a reference to its own DOM node. `ricdom/md-
+via `app.refs.get(name)` (§5) once a render has put the element there, or from inside a
+part (§6) that already holds a reference to its own DOM node. `ricdom/md-
 editor`'s `createMdEditor` (§13) is the in-tree example: it needs a `compositionend`
 safety net for its mirror sync and does so via `textarea.addEventListener('compositionend',
 handler)`, attached/detached whenever the observed `<textarea>` element changes (the same
 place its `ResizeObserver` is attached) — not via an `oncompositionend` prop.
 
-### FACT: a function value on a non-`on*` key is never set as an attribute (2.0.0-alpha.15)
+### FACT: a function value on a non-`on*` key is never applied (2.0.0-alpha.15; DOM properties `2.0.0-alpha.45`)
 
-A key that is not one of `DOM_PROPERTY_KEYS` and does not match the event-handler pattern
-(`/^on[a-z]/`) but receives a `function` value is **never** stringified into the DOM via
-`setAttribute` — the attribute is simply not set (existing behavior for other keys, e.g.
-`null`/`undefined`, is unaffected). This is a deliberate guard, not a stringification
-edge case: a function is never a meaningful HTML attribute value, so a caller who reaches
-this path almost certainly mistyped an event-handler or component-prop name (the reported
-case: v1's snake_case `transform_image_src` instead of v2's camelCase
-`transformImageSrc`; note that `on_resize_end` also lands here, since it fails
-`/^on[a-z]/`). In a dev build (`isDevMode()`/`bakedDevMode`, §3.3), this fires
-`console.warn` once per attribute key (deduped across renders, not per element) naming the
+A key that does not match the event-handler pattern (`/^on[a-z]/`) but receives a `function`
+value is **never** written to the element — neither stringified into the DOM via
+`setAttribute`, nor assigned as a DOM property when the key is one of `DOM_PROPERTY_KEYS`
+(`disabled`, `value`, `checked`, …). Nothing is set, in the first build and in every patch
+(existing behavior for other values, e.g. `null`/`undefined`, is unaffected). This is a
+deliberate guard, not a stringification edge case: a function is never a meaningful HTML
+attribute value, and assigned to a property it would act as `true` (`el.disabled = fn`
+disables the button for good). A caller who reaches this path either mistyped an
+event-handler or component-prop name (the reported case: v1's snake_case
+`transform_image_src` instead of v2's camelCase `transformImageSrc`; note that
+`on_resize_end` also lands here, since it fails `/^on[a-z]/`), or expected the function to
+be called:
+
+```js
+uiButton({ disabled: (s) => s.busy }, 'Save')   // the function is NOT called; `disabled` is not set
+uiButton({ disabled: s.busy }, 'Save')          // write the value: render runs again when the state changes
+```
+
+**"A function is called when it is drawn" is a rule of parts only** (§6, rule 3): it holds for
+the props and children of the `create…()` parts, not for plain elements, tag functions or the
+stateless `ui…` functions, which are called anew on every render anyway.
+
+In a dev build (`isDevMode()`/`bakedDevMode`, §3.3), this fires
+`console.warn` once per key (deduped across renders, not per element) naming the
 offending key; the warning — and the `Set` tracking which keys have already warned — is
 dead-code-eliminated from production builds via the same `bakedDevMode ?? isDevMode()`
 convention as the rest of `src/dom.ts`.
@@ -489,16 +503,17 @@ truly never gets picked up because nothing tracked is ever touched afterward.
 The fix: a deep `set`/`deleteProperty`/array-mutating-method call no longer calls
 `console.warn` immediately. It records the path in a small per-`createApp` pending set and
 schedules one `queueMicrotask` flush. Anything that means "the render will pick this up" —
-a tracked top-level or one-level-deep assignment (i.e. anything that calls `notify`), or an
-explicit synchronous `renderNow()` — clears the entire pending set before that microtask
-runs. Only entries still pending when the microtask actually runs (meaning nothing in the
-same task ever triggered a render) produce a `console.warn`, one per distinct path
-(repeated assignments to the same path within the task collapse into a single warning).
+a tracked top-level or one-level-deep assignment (i.e. anything that calls `notify`), an
+explicit synchronous `renderNow()`, or a part asking for a render through `host.notify()`
+(§6; `2.0.0-alpha.45` — a tweak panel that has just written a value inside a folder, §10.6) —
+clears the entire pending set before that microtask runs. Only entries still pending when
+the microtask actually runs (meaning nothing in the same task ever triggered a render)
+produce a `console.warn`, one per distinct path (repeated assignments to the same path within the task collapse into a single warning).
 
 **FACT — the clear is unconditional: any top-level trigger in the same task discards the
 whole pending set, regardless of path.** The pending set holds paths, but what clears it does
-not consult them — *any* tracked top-level assignment, *any* one-level-deep assignment, or
-`renderNow()`, no matter which key it touches, discards every pending entry. This is correct
+not consult them — *any* tracked top-level assignment, *any* one-level-deep assignment,
+`renderNow()`, or a part's `host.notify()`, no matter which key it touches, discards every pending entry. This is correct
 rather than a loophole: a render re-reads the entire state tree regardless of what triggered
 it, so even an unrelated top-level write still carries the deep change to the screen. This is
 what a consumer pattern like `mutate(() => { app.pages[0].page.width = 1; }); app.render_tick++`
@@ -564,6 +579,9 @@ in both builds:
   `save(state.list)`. That object never contains a Proxy (next paragraph) and always has the current data;
 - or make a plain copy: `JSON.parse(JSON.stringify(s.list))` (this loses `Date`, `Map`, `Set` and `undefined`).
 
+The handle itself is a Proxy as well: `structuredClone(app)` throws in both builds, with or without
+parts in the state. `JSON.stringify(app)` works and leaves the parts out (§6, "saving the state").
+
 Corrected in `2.0.0-alpha.43`: this paragraph said that a spread was enough and that every such call succeeds
 in production. Both were wrong, as the table shows (measured in Chromium).
 
@@ -572,8 +590,7 @@ how many times the canon spread pattern above runs.** A value read from state is
 dev (unchanged from the FACT above), but writing that same value back into state — directly,
 or nested inside a fresh object/array built with a spread (`app.pages = [...app.pages]`,
 `{ ...app.pages[0], nodes: [...app.pages[0].nodes] }`) — always unwraps it back to the
-identical raw value before it is stored, recursively, in both `createApp`'s `state` and
-`app.use()`'s parts. dev and production therefore always hold the same underlying data; only
+identical raw value before it is stored, recursively. dev and production therefore always hold the same underlying data; only
 what a *read* returns differs between them. This closes a 2.0.0-alpha.11 regression
 (2.0.0-alpha.13, found by a pilot's differential experiment): reading an array through its
 dev-mode wrapper and spreading it (the canon pattern itself) fed the wrapper Proxies for its
@@ -645,7 +662,7 @@ original local variable by habit — the fix is always "use the handle you got b
 
 ## 4. Scheduler
 
-Every render request (a `Proxy` `set`, or `app.use()`'s part calling `host.notify()`) goes
+Every render request (a `Proxy` `set`, or a part (§6) calling `host.notify()`) goes
 through a scheduler that arms **both** `requestAnimationFrame` and `setTimeout(fn, 200)` at
 once; whichever fires first performs the render, and the other is cancelled. This exists
 because `requestAnimationFrame` does not fire reliably in every environment ricdom targets
@@ -695,7 +712,7 @@ function createApp<S extends object>(
   target: string | Element,
   state: S,
   render: (state: S) => RicNode,
-  options?: { portalTo?: Element; setup?: (app: App<S>) => void },
+  options?: { portalTo?: Element },
 ): App<S>;
 ```
 
@@ -703,32 +720,35 @@ function createApp<S extends object>(
 form v1 also supported). This is the only signature; there is no overload. Keeping `render`
 out of `state` lets `S` be inferred cleanly from the `state` argument, so the `s` parameter
 your `render` callback receives is fully typed with no manual type annotation and no
-self-referential generic.
+self-referential generic. `portalTo` (§7) is the only option.
 
-### `options.setup`
+### FACT: an option `createApp` does not have is reported (`2.0.0-alpha.45`)
 
-`setup(app)` runs **once, immediately before the first render** — after the app and its
-portal (§7) exist, but before `render` is called for the first time. Anything registered
-with `app.use()` inside `setup` is therefore already attached (has a `Host`) by the time
-the first `render` call references it — no placeholder-then-`renderNow()` two-step needed:
+`options` is not passed on anywhere, so a name it does not have would do nothing at all. The
+development build logs one `console.warn` per such name, with the names that exist
+(`portalTo`). `portalTo` must be a DOM element: for anything else (a selector string, say)
+`createApp` logs `console.error` — in both builds — and uses the auto portal (§7); it does not
+throw.
+
+### FACT: parts in `state` are registered before the first render (`2.0.0-alpha.45`)
+
+A part (§6: a dialog, a toast, …) placed on the first level of `state` is registered **once,
+immediately before the first render** — after the app and its portal (§7) exist, but before
+`render` is called for the first time. The first `render` call can therefore draw it, and what
+it puts into the portal (a dialog made with `open: true`) is on the page when `createApp`
+returns — no placeholder branch, no second render:
 
 ```js
-let dlg;
 const app = createApp(
   '#app',
-  {},
-  () => [uiButton({ onclick: () => dlg.open() }, 'Open'), dlg({ title: 'Confirm' }, 'Really?')],
-  { setup: (a) => { dlg = a.use(createDialog()); } },
+  { dlg: createDialog({ trigger: 'Open', title: 'Confirm' }, 'Really?') },
+  (s) => s.dlg(),
 );
 ```
 
-Without `setup`, `render` would have to guard the first call (`dlg ? dlg(...) : null`)
-because `createApp` itself performs the first render synchronously, before the line that
-calls `app.use()` has had a chance to run — `setup` exists specifically so that placeholder
-branch is never necessary. If `setup` throws, the exception is caught, logged via
-`console.error`, and the first render proceeds normally (never throws, per project
-convention). `setup` is **not** called when `createApp` returns a NOOP app (invalid
-`target`/`state`/`render`) — there is no app/portal for it to receive.
+A part assigned to the app after that (`app.dlg = createDialog(…)`) is registered at once and
+appears with the next render. Parts are **not** registered when `createApp` returns a NOOP app
+(invalid `target`/`state`/`render`) — there is no app/portal to register them with.
 
 ### Target resolution
 
@@ -741,8 +761,10 @@ convention). `setup` is **not** called when `createApp` returns a NOOP app (inva
   and retries resolution then (this covers the common case of a `<script>` running in
   `<head>` before `<body>` has parsed). While waiting, the returned handle already behaves
   like a normal `App<S>` for reading/writing state (backed by a temporary Proxy over your
-  state object) — `render`, `renderNow()`/`unmount()` are no-ops, `nextRender()` never
-  resolves, and `use()` returns the part unchanged, until the target resolves.
+  state object) — `render`, `renderNow()`/`unmount()` are no-ops and `nextRender()` never
+  resolves, until the target resolves. Parts in the state (§6) are registered at that moment,
+  including those assigned while waiting; until then they are unregistered parts, and calling
+  one logs the error described in §6.
 - If the target still cannot be resolved (already past `DOMContentLoaded`, or resolution
   fails after waiting), `createApp` logs `console.error` and returns a **NOOP app**.
 
@@ -753,7 +775,7 @@ not an object, `render` not a function) or unresolvable target, it logs a descri
 `console.error` and returns an object that structurally satisfies `App<S>` — every
 property read returns itself, every method call is a no-op that returns itself, every
 property write succeeds silently. Calling code can chain `app.count`, `app.renderNow()`,
-`app.use(part)` etc. against a NOOP app without adding a branch to check "did this actually
+`app.dlg({ open: true })` etc. against a NOOP app without adding a branch to check "did this actually
 work," matching the project's "never let a wiring mistake cascade into a crash of unrelated
 code" stance. The trade-off is explicit: prefer catching setup mistakes via `console.error`
 during development over hard failures in front of end users.
@@ -770,25 +792,47 @@ special behavior or logs `console.error` and refuses):
 | `render` | `(state: S) => RicNode` | Current render function. Assigning a new function replaces it and renders synchronously right away |
 | `renderNow()` | `() => void` | See §4 |
 | `nextRender()` | `() => Promise<void>` | See §4 |
-| `use(part)` | `<T extends UsePart>(part: T) => T` | See §6. Idempotent — registering the same part object twice is a no-op |
-| `unmount()` | `() => void` | Disposes all registered parts, stops the scheduler, clears refs. Nothing renders again after this |
+| `unmount()` | `() => void` | Disposes the parts, stops the scheduler, clears `refs`, and removes what the app drew from `target` and from its portal. Nothing renders again after this. FACT below |
 | `refs` | `ReadonlyMap<string, Element>` | Every element with a `ref: 'name'` in the last-rendered tree, keyed by that name; recomputed after each render, **including elements inside the portal** (§7) |
+
+**The reserved names are exactly these five**: `render`, `renderNow`, `nextRender`, `unmount`,
+`refs`. Assigning to one of the last four logs `console.error` and changes nothing; `delete` on any
+of the five is ignored. Every other name is an ordinary state key (`2.0.0-alpha.45`). The app
+has no method for registering parts: a part is registered by placing it in the state (§6).
+
+### FACT: `unmount()` removes what the app drew (`2.0.0-alpha.45`)
+
+`app.unmount()` does four things, in this order: it cancels a scheduled render; calls `dispose()`
+on every part in the state (they stop listening on `document`, and a dialog gives the elements it
+had made `inert` back); clears `app.refs`; and removes the app's DOM — everything it rendered
+into `target`, including the auto portal and what is open in it, and with `portalTo` the app's
+own container inside that element (§7).
+
+- **Why it removes**: the parts no longer listen after `unmount()`. A dialog left on the page
+  would cover it with its overlay, with no `Escape`, no click and no close button that still
+  works.
+- `target` itself stays, empty. The `portalTo` element stays too, and whatever else is in it (your
+  own content, the portal content of other apps) is not touched.
+- Afterwards the handle still stores what you assign (`app.count = 1` is kept), but nothing
+  renders, `renderNow()` does nothing, and calling a part logs the "not registered" error of §6.
+- A new `createApp` on the same `target` works.
 
 ### FACT: `app.render = fn` is a sanctioned two-stage wiring pattern (2.0.0-alpha.8)
 
 Passing `() => null` as `createApp`'s third argument and reassigning `app.render` right
-after is not a workaround — it's one of exactly two canon ways to break a circular
-dependency between "the handle" and "what it renders" (the other is `options.setup`, §5).
-This comes up whenever building the render function needs the `App` handle itself (e.g. a
-part built with `app.use(...)` that the render function then calls), which you don't have
-until `createApp` returns:
+after is not a workaround — it is the canon way to break a circular dependency between "the
+handle" and "what it renders". This comes up when the render function is built by code that
+needs the `App` handle itself (a module that takes the app and returns its view), which you
+don't have until `createApp` returns:
 
 ```js
 const app = createApp(target, state, () => null); // initial render: nothing yet
-const panel = app.use(createTweakPanel());          // now you have the handle
-app.render = (s) => panel({ title: 'Params', data: s }); // sanctioned reassignment,
-                                                          // renders synchronously right away
+app.render = buildView(app);                      // sanctioned reassignment,
+                                                  // renders synchronously right away
 ```
+
+Parts do not need this: they are in `state`, registered before the first render (above), and
+`render` reaches them through its argument (`s.dlg()`).
 
 There is no separate "lenient mode" where omitting `render` (or passing a nullish value)
 skips the initial synchronous render — `createApp`'s render argument is required and
@@ -800,67 +844,225 @@ table above).
 ### FACT: portal `ref`s are collected in the same render they first appear
 
 `refs` collection runs *after* the portal has been patched for that render (not before),
-so a `ref` on an element returned from a stateful component's `renderPortal()` (a dialog
+so a `ref` on an element returned from a part's `renderPortal()` (a dialog
 body input, say) is already present in `app.refs` by the time that render's `nextRender()`
 promise resolves — there is no "wait one extra render" step. This is what makes
 `createFocusWhen` (§10.3.2) usable on the very render a dialog opens.
 
 ---
 
-## 6. `use()` and the component contract
+## 6. Parts and the component contract
 
-Stateful UI components (dialog, popup, toast, tooltip, and the other `ricdom/ui` widgets
-that hold internal state or need a place to portal into) must be registered via
-`app.use()` before they will do anything:
+A **part** is what a `create…()` function returns: `createDialog`, `createPopup`,
+`createDropdown`, `createTooltip`, `createToast`, `createTabs`, `createAccordion`,
+`createCollapseBox`, `createSplitter`, `createScrollPane`, `createTweakPanel`,
+`createFocusWhen` (`ricdom/ui`, §10.3 and §10.6) and `createMdEditor` (`ricdom/md-editor`,
+§13). A part keeps something between renders — whether it is open, which tab is selected,
+a scroll position, a timer — and may draw into the portal (§7). All of them follow the same
+four rules (`2.0.0-alpha.45`), so what you learn from one holds for the others. A test reads
+the rules off the published types.
 
 ```js
-const dlg = app.use(createDialog());
-// render:
-[uiButton({ onclick: () => dlg.open() }, 'Open'), dlg({ title: 'Confirm' }, 'Really?')]
+const app = createApp(
+  '#app',
+  {
+    name: 'Ann',
+    dlg: createDialog(                                 // rule 1: on the first level of the state
+      {
+        title: (s) => 'Edit ' + s.name,                // rule 3: a function is called on every draw
+        onOpenChange: (next, reason) => { console.log(next, reason); },   // rule 4
+      },
+      (s) => bindInput(s, 'name'),                     // rule 3, for the children
+    ),
+  },
+  (s) => [
+    uiButton({ onclick: () => { s.dlg({ open: true }); } }, 'Edit'),      // rule 2: change
+    s.dlg(),                                                              // rule 2: draw
+  ],
+);
+app.dlg.props.open;                                                       // rule 2: read
 ```
 
+### Rule 1: a part is placed on the first level of the app's state
+
+Placing it there is the registration, and the only one. There is no method to call.
+
+- A part in the `state` given to `createApp` is registered before the first render (§5). A part
+  assigned later (`app.dlg = createDialog(…)`) is registered at once and drawn from the next
+  render on.
+- **The part is disposed when its key goes away**: when the key is assigned another value
+  (another part included), on `delete app.dlg`, and on `app.unmount()`. A disposed dialog that
+  was open disappears with the next render and gives back the elements it had made `inert`.
+- **When the number of parts is not known in advance**, use computed keys:
+  `app['editor-' + id] = createMdEditor(…)`, and `delete app['editor-' + id]` when the document is
+  closed.
+- The same part under two keys is disposed when the last of them goes away (`app.b = app.a;
+  delete app.a;` leaves it working).
+- **One part belongs to one app.** Placing the same part in a second app logs `console.error`;
+  make one per app.
+
 ```ts
-interface UsePart {
-  attach?: (host: Host) => void;
+interface Part {
+  (...args: any[]): unknown;       // a part is a function …
+  attach: (host: Host) => void;    // … that has `attach`: this is how the app tells it from other state
   dispose?: () => void;
   renderPortal?: () => RicNode;
 }
 interface Host {
-  notify(): void;   // request a render, same scheduler as a state assignment
-  portal: Element;   // this app's portal element (§7)
-  app: App<any>;      // the app instance this part was registered on
+  notify(): void;                  // request a render, same scheduler as a state assignment
+  portal: Element;                 // this app's portal element (§7)
+  app: App<any>;                   // the app the part was placed in
+  readonly rendering: boolean;     // true only while the app's render function is being called
 }
 ```
 
-`app.use(part)` calls `part.attach?.(host)` and returns `part` unchanged (so
-`const dlg = app.use(createDialog())` reads naturally). `app.unmount()` calls
-`part.dispose?.()` on every registered part.
+The app calls `part.attach(host)` when the part is placed, draws what `part.renderPortal?.()`
+returns into the portal after every render, and calls `part.dispose?.()` when the key goes away.
+A value on the first level is a part exactly when it is a function with an `attach` property; a
+function without one, or an object with one, is ordinary state. `Part` and `Host` are exported
+from `ricdom`, so a part of your own follows the same contract.
 
-### FACT: calling a stateful component without `use()` does nothing, on purpose
+### FACT: a part that is not on the first level of the state does nothing, on purpose
 
-If you call `createDialog()()` directly, without ever passing it through `app.use()`, the
-component has no `Host` and therefore no way to notify or portal. Every `ricdom/ui`
-stateful component detects this and, **the first time only**, logs a `console.error`
+A part made inside `render` (`createTabs({ … })()`), kept in a variable only, or placed deeper
+(`{ page: { dlg: createDialog() } }`) has no `Host` and therefore no way to notify or to reach
+the portal. Every part detects this and, **the first time only**, logs a `console.error`
 explaining the fix, then returns `null`/renders nothing on every subsequent call — it does
-not throw, and it does not spam the console. This replaces v1's implicit wiring (assigning
-a factory's return value to a specific place in `state` silently activated a hidden
-`Proxy` trap); in v2 there is exactly one way to register a part, so "I forgot to wire this
-up" surfaces immediately in the console instead of failing silently.
+not throw, and it does not spam the console (a part made anew on every render is a new part
+each time, so it logs on every render). `toast.show()` on such a toast logs the same error and
+shows nothing. Parts of an app whose target is not in the document yet (§5, deferred mount)
+and parts of an unmounted app are in the same situation. There is exactly one way to
+register a part, so "I forgot to wire this up" surfaces immediately in the console instead
+of failing silently.
+
+### Rule 2: make, change, draw — the same `f(props?, ...children)`
+
+| | You write | What happens |
+|---|---|---|
+| make | `createDialog({ title: 'Confirm' }, 'Really?')` | The part starts with these props and children. Required props (`items` of tabs, `trigger` of a dropdown) are given here |
+| change | `s.dlg({ open: true })`, outside `render` | The props you give are merged into those the part has; children are replaced only if you give some. A render is requested. Returns `null` |
+| draw | `s.dlg()`, inside `render` | Returns the node to place in the tree. Props and children given here are merged first, as in a change, without a call to `onXChange` and without an extra render |
+| read | `s.dlg.props.open` | `props` is what the part holds now |
+
+"Outside `render`" means an event handler, a timer, a promise, or module code after `createApp`
+— through `s` in a handler written inside `render`, through `app` elsewhere.
+
+- **Props stay until you change them**, settings and state alike. A `title` given once is used by
+  every later draw.
+- **`props` is for reading.** Change a part by calling it. In the development build, assigning to
+  a name the part does not have (`s.dlg.open = true`) logs `console.error` with the names it has,
+  and stores nothing.
+- **Defaults are in `props` from the moment the part is made**: after `createDialog()`,
+  `props.open` is `false`; after `createSplitter()`, `props.size` is `240`. The one exception is
+  `value` of tabs, whose default is the key of the first item and is decided at the first draw:
+  after `createTabs({ items })`, `props.value` is `undefined` until the tabs are drawn once. A
+  value given to `create…()` is there from the start.
+- **A value given at every draw is applied at every draw.** `s.tabs({ value: s.tab })` in `render`
+  puts `s.tab` back on each render, so a click on another tab shows nothing unless
+  `onValueChange` writes `s.tab`. Give `value: (s) => s.tab` (rule 3) when making the part
+  instead, and keep draw-time props for a part drawn at several places (§10.3, tooltip and
+  collapse box).
+- `createToast()` and `createFocusWhen()` hold no props: they take no arguments (the development
+  build warns if given any), have no `.props`, and are used through `toast.show(…)` and
+  `fw(refName, condition)` (§10.3, §10.3.2).
+- **One-time operations are methods**, and their arguments count for that call only:
+  `toast.show(message, options)`, `popup.openAt(pointOrElement)`,
+  `scrollPane.scrollToBottom()` / `scrollToTop()`. There are no methods that read or change a
+  value the part holds (`open`, `value`, `size`, `openFolders`): that is `props` and a call.
+
+### Rule 3: a value stays as given; a function follows the app's state
+
+A prop or a child given as a value is what it was when you gave it. Given as a function
+`(s) => …`, it is called with the app on every draw, so it shows the state of that moment.
+
+```js
+tabs: createTabs({
+  value: (s) => s.tab,                                    // follows s.tab
+  onValueChange: (next) => { app.tab = next; },
+  items: [
+    { key: 'list', label: 'List', children: (s) => s.rows.map((r) => li(r)) },
+    { key: 'about', label: 'About', children: 'Static text' },
+  ],
+}),
+```
+
+- A function works for the children, for every prop except the `on…` handlers (a handler is a
+  function already, and is called when its event happens), and for the `children` of each entry
+  of `items` (tabs, accordion).
+- **A value that reads the state goes stale.** `createDialog({ title: 'Edit ' + state.name })`
+  shows the name of the moment the dialog was made, for good; nothing warns, because a constant
+  title is written the same way. Whatever reads the state is given as a function.
+- **Exception: `open` of `createPopup` and `createDropdown` takes `true`/`false` only** (§10.3,
+  FACT). A function there is a type error and, in the development build, a `console.warn`.
+- **This is a rule of parts.** A function given to an attribute or a DOM property of a plain
+  element, a tag function or a stateless `ui…` function is not called (§2.1).
+
+### Rule 4: when the user changes a value, the part writes its prop and calls `onXChange(next, …)`
+
+A click on a tab, `Escape` in a dialog, a drag of a splitter: the part stores the new value in
+its own `props`, asks for a render, and calls the handler named after the prop — `onOpenChange`,
+`onValueChange`, `onSizeChange`, `onOpenFoldersChange`. `next` is always the complete next value.
+Without a handler the part simply works; the handler is for copying the value into your state
+or reacting to it.
+
+- **A change by your code calls the same handler**, with `'api'` as the second argument:
+  `app.tabs({ value: 'about' })` calls `onValueChange('about', 'api')`. This happens for a change
+  outside `render` whose new value differs from the old one by `!==` (an array with the same
+  content is a different value) and is not a function.
+- **The second argument says what changed the value**:
+
+  | Changed by | Second argument |
+  |---|---|
+  | your code, outside `render` | `'api'` |
+  | the user, dialog | how it was closed: `'overlay'`, `'close-button'`, `'escape'` |
+  | the user, accordion | the `key` of the header that was pressed |
+  | the user, tweak panel | the path of the folder that was pressed |
+  | the user, tabs / splitter / popup / dropdown | none |
+
+  A dialog opened through its own `trigger` reports `(true, 'api')`. An accordion item whose
+  `key` is `'api'` cannot be told from a change by your code.
+- **A prop given as a function is not overwritten.** With `open: (s) => s.show` the part calls
+  `onOpenChange(false, 'escape')` and leaves the function in place: the dialog closes when the
+  handler writes `s.show = false`, and stays open if it does not. This is how an app decides
+  about a change itself (confirm before closing, limit a size). Giving a value outside `render`
+  (`s.dlg({ open: true })`) replaces the function by that value.
+
+### Saving the state
+
+`JSON.stringify(app)` gives the data and leaves the parts out (a part is a function, and JSON
+skips functions), which is what a saved state should contain. To load, assign the data keys
+back (`app.doc = saved.doc`); the parts stay where they are. `structuredClone(app)` throws
+`DataCloneError` (§3) — copy with `JSON.parse(JSON.stringify(app.doc))`.
+
+### FACT: TypeScript — a function prop in the state reads `s`, not `app`
+
+`const app = createApp('#app', { tab: 'a', tabs: createTabs({ items, value: () => app.tab }) }, …)`
+is an error (TS7022): the type of `app` is inferred from its own initializer, and the return
+type of that function is part of it. The same holds for a `render` that reads `app` instead of
+its argument. Use the `s` the function receives — `value: (s) => s.tab` (typed `any`; annotate
+it to have it checked) — or declare the state type:
+`const app: App<State> = createApp<State>(…)`.
+
+Handlers are not affected, because nothing in the type depends on what a handler returns:
+`onValueChange: (next) => { app.tab = next; }` and
+`onclick: () => app.dlg({ open: false })` compile as written. In JavaScript every form runs.
 
 ### The call convention of components
 
 Every component is called as `f(props?, ...children)`, the convention of the tag functions (§1.1),
-whether it keeps state or not (`2.0.0-alpha.42`):
+whether it keeps state or not (`2.0.0-alpha.42`). For a part this one form makes it, changes it
+and draws it (rule 2 above):
 
 ```js
 uiButton({ variant: 'primary' }, 'Save')
-dlg({ title: 'Confirm' }, 'Really?')          // dlg = app.use(createDialog())
-menu({ trigger: '⋯' }, uiButton('Rename'), uiButton('Delete'))
+createDialog({ title: 'Confirm' }, 'Really?')
+createPopup({ trigger: '⋯' }, uiButton('Rename'), uiButton('Delete'))
 ```
 
 - **The main content is the children. A second place for content has a name and stays a prop**:
-  `actions` of a dialog, `trigger` of a popup, `side` of a splitter, `label` and `action`
-  of a progress bar. So do lists of data: `items` of tabs and accordion, `options` of a select.
+  `actions` and `trigger` of a dialog, `trigger` of a popup, `side` of a splitter, `content` of a
+  tooltip, `label` and `action` of a progress bar. So do lists of data: `items` of tabs and
+  accordion, `options` of a select.
 - Components without a main content (`uiInput`, `uiSelect`, tabs, accordion, …) take props only;
   passing a child to them is a type error.
 - A function that needs some data first takes it in front, and follows the convention after that:
@@ -868,48 +1070,52 @@ menu({ trigger: '⋯' }, uiButton('Rename'), uiButton('Delete'))
 - Up to `2.0.0-alpha.41` the content was the `children` prop. In TypeScript that is now an error; at
   run time such a call still shows the same content (§1.1).
 
-### The names of stateful components (`2.0.0-alpha.43`)
+### The names of parts (`2.0.0-alpha.45`)
 
-All components that are registered with `app.use()` follow the same rules, so what you learn from one
-holds for the others. A test reads them off the published types.
+The same word means the same thing in every part. A test reads the names off the published types.
 
-1. **`create…()` takes no arguments.** Everything is passed when you draw: `split({ defaultSize: 240 })`.
-2. **A state `x` has three props and one method**: `x`, `defaultX`, `onXChange(next, …)`, and `isX()` or `getX()`.
+| Name | Meaning | Parts |
+|---|---|---|
+| `open` (`true` / `false`) | shown or hidden | dialog, popup, dropdown, collapse box, splitter (its side panel) |
+| `value` | what is selected, or the text | tabs (one key), accordion (the array of open keys), md editor (the text of the field) |
+| `size` | a size in px | splitter |
+| `openFolders` | the paths of the open folders | tweak panel |
+| `onXChange(next, …)` | the value `x` changed (rule 4) | `onOpenChange`, `onValueChange`, `onSizeChange`, `onOpenFoldersChange` |
+| `trigger` | the button that opens it | dialog, popup, dropdown |
+| `placement` | the side something is placed on | tooltip, splitter |
+| `variant` | the kind of look | tabs, the options of `toast.show()` (and `uiButton`, `uiText`) |
+| `title` / `actions` / `side` / `content` | heading / buttons at the bottom / content of the side panel / content of the hint | dialog / dialog / splitter / tooltip |
+| `items: { key, label, children }[]` | a list of entries | tabs, accordion |
+| children | the main content | dialog, popup, dropdown, collapse box, scroll pane, splitter (the main area), tooltip (the target) |
+| names that exist in HTML | as in HTML (`disabled`, `class`, `onclick`, `aria-label`) | all |
 
-   | | You pass | Who holds the state |
-   |---|---|---|
-   | nothing to do with it | nothing, or `defaultX` for the first value | the component |
-   | your app decides | `x` from your state, and `onXChange: (next) => { s.x = next; }` | your app |
-
-   - `onXChange` is called in **both** cases, for changes by the user and by the methods of the handle
-     (`dlg.open()`, `split.toggle()`). `next` is always the complete next value.
-   - While you pass `x`, the component never changes by itself. Without `onXChange` nothing happens on a click.
-   - `defaultX` counts once, the first time the component is drawn with it.
-   - `isX()` / `getX()` are right in both cases.
-3. **What opens, unfolds or shows is called `open`**: dialog, accordion, collapse box, tweak panel folders,
-   and the side panel of a splitter. With several of them it is an object, `{ [key]: true }`.
-4. **Lists are `items: { key, label, children }[]`, the side something is placed on is `placement`.**
-5. **A part inside a part is passed as it is**: `trigger: uiButton({ variant: 'ghost' }, 'Menu')`.
-
-| Component | States |
-|---|---|
-| `createDialog` | `open` |
-| `createTabs` | `value` (the key of the tab) |
-| `createAccordion`, `createTweakPanel` | `open` (an object) |
-| `createSplitter` | `open`, `size` |
-| `createCollapseBox` | `open`, always held by your app: it has no button, so there is nothing to call back about |
-
-`createPopup`, `createDropdown` and `createTooltip` always hold their state themselves. `createScrollPane` and
-`createMdEditor` have none that an app needs.
+- **The values a part holds are exactly `open`, `value`, `size` and `openFolders`.** Each has its
+  `onXChange`, with two exceptions: `open` of a collapse box (the box has no button, so the user
+  never changes it), and `value` of the md editor (it is the `value` of a `<textarea>`; input is
+  received with `oninput`, the HTML name, as for `uiTextarea`).
+- **`open` always means one `true`/`false`.** Where several things can be open the value is an
+  array under another name: `value` of an accordion, `openFolders` of a tweak panel.
+- **There is no `defaultX`.** The first value is the `x` given to `create…()`.
+- **A part inside a part is passed as it is**: `trigger: uiButton({ variant: 'ghost' }, 'Menu')`.
+- `createTooltip`, `createScrollPane`, `createToast` and `createFocusWhen` hold no value an app
+  needs to read.
 
 ### FACT: the development build reports settings that would be ignored (`2.0.0-alpha.43`)
 
-In TypeScript a wrong name or a wrong value is a compile error. In plain JavaScript it used to do nothing
-at all. The development build now logs one `console.warn` per component and name:
+In TypeScript a wrong name or a wrong value is a compile error. In plain JavaScript nothing would
+tell you. The development build logs one `console.warn` per part and name, whether the prop is
+given when the part is made, changed or drawn:
 
-- a prop the component does not have, with the list of those it has;
-- a value of the wrong shape (`open: 'a'` for an accordion instead of `{ a: true }`);
-- an object passed to `create…()`;
+- a prop the part does not have, with the list of those it has;
+- a value of the wrong shape (`value: 'a'` for an accordion instead of `['a']`); a function is
+  accepted wherever rule 3 allows one;
+- a child given to a part that takes none (tabs, accordion, tweak panel);
+- a function as `open` of a popup or dropdown;
+- an argument passed to `createToast()` or `createFocusWhen()`, and an option `toast.show()`
+  does not have (`2.0.0-alpha.45`);
+- a dialog, popup or dropdown that is open in a render that did not draw it (§10.3,
+  `2.0.0-alpha.45`);
+- an option `createApp` does not have (§5, `2.0.0-alpha.45`);
 - a `value`, `checked` or event handler passed to `bind…()`, which sets these itself.
 
 Components that pass extra props on to an element (§10.5), `createScrollPane` and `createMdEditor` cannot tell an
@@ -919,8 +1125,9 @@ unknown name from an attribute and do not report it. A prop whose value is `unde
 
 Anything without internal state — `uiButton`, `uiInput`, layout (`uiCol`/`uiRow`/`uiGrid`/
 `uiPanel`), `uiText`, `uiIcon`, markdown/code display, `bind*` — is just a
-function that returns a `RicNode`. There is nothing to register and no `Host`; call it directly
-in your render tree.
+function that returns a `RicNode`. There is nothing to place in the state and no `Host`; call it
+directly in your render tree. Its props are plain values, read from the state in `render`
+(rule 3 is for parts).
 
 ---
 
@@ -933,10 +1140,10 @@ portal's own dedicated patch cycle touches its contents) and given a fixed `key`
 key-based reconciliation always finds the same DOM node across renders even when the rest
 of the tree's visible/invisible shape changes from render to render.
 
-On every render, `createApp` collects `renderPortal()` from every currently-registered
-part and diffs that combined list against the portal element's previous content — this is
+On every render, `createApp` collects `renderPortal()` from every part in the state (§6)
+and diffs that combined list against the portal's previous content — this is
 a pull, not a push: nothing can "queue up and never drain," because the content is always
-"whatever every registered part's `renderPortal()` returns right now."
+"whatever every part's `renderPortal()` returns right now."
 
 ### `portalTo`
 
@@ -944,10 +1151,31 @@ a pull, not a push: nothing can "queue up and never drain," because the content 
 createApp('#app', state, render, { portalTo: document.getElementById('my-portal') });
 ```
 
-Passing `portalTo` uses that element instead of auto-generating one — useful for anchoring
-portal content (dialogs, toasts) to a specific place in the DOM regardless of where
-`target` itself lives. When `portalTo` is set, the portal element is **not** managed as
-part of `target`'s child list (it is not a sentinel node inside the app's own tree).
+Passing `portalTo` draws the portal content (dialogs, toasts) into that element instead of an
+auto-generated one — useful for anchoring it to a specific place in the DOM regardless of where
+`target` itself lives. When `portalTo` is set, no portal element is added to `target`'s child
+list. `portalTo` takes an element, not a selector string (§5).
+
+### FACT: with `portalTo`, the app draws into a container of its own inside that element (`2.0.0-alpha.45`)
+
+The app appends one `<div style="display:contents">` to the `portalTo` element and draws its
+portal content there. It never touches the element's other children.
+
+- **The element may contain other things** — your own markup, before or after the app is
+  created. They stay as they are.
+- **Several apps may share one element.** Each app has its own container, in the order the apps
+  were created.
+- **`unmount()` removes only that app's container** (§5). The element and what else is in it
+  stay.
+- **The container makes no box** (`display: contents`), and everything the parts draw into it is
+  `position: fixed`, so the layout is the same as if the content were direct children of your
+  element. A CSS child selector (`#my-portal > .ric-dialog`) does not match, though: the
+  content is one level deeper.
+- **`host.portal`, which the parts receive, is still the `portalTo` element itself**, not the
+  container. A dialog makes the *siblings of that element* `inert` while it is open (§10.3) —
+  so the other content of the element, and the dialogs and toasts other apps draw into it, stay
+  usable, and what should be blocked must be outside the element.
+- `ref`s inside the container are collected into `app.refs` like those of the auto portal (§5).
 
 ### FACT: the auto portal is lifted into the top layer, so floating surfaces ignore the app's ancestors (`2.0.0-alpha.26`)
 
@@ -955,8 +1183,9 @@ Dialogs, popups, dropdowns, toasts and tooltips each place themselves with
 `position: fixed`. CSS resolves a fixed element against the viewport **unless** an ancestor
 has `transform`, `filter`, `backdrop-filter`, `contain`, `perspective` or a matching
 `will-change` — then that ancestor becomes the containing block. ricdom-ui therefore lifts
-the app's own portal element into the browser's **top layer** with the Popover API: the first
-time a floating component renders, the portal gets `popover="manual"` and `showPopover()`.
+the app's own portal element into the browser's **top layer** with the Popover API: when a
+floating component is registered with the app (put in the state), the portal gets
+`popover="manual"` and `showPopover()`, and each render of such a component checks it again.
 
 - **What this guarantees**: wherever you mount the app (a frosted-glass header, a
   `transform`ed card, a `glass`-themed panel, a scroll container with `overflow: hidden`),
@@ -978,8 +1207,8 @@ time a floating component renders, the portal gets `popover="manual"` and `showP
 - **Only the auto portal is lifted.** An element you pass as `portalTo` is left alone: you
   chose where it lives, and a `popover` attribute would apply the user-agent popover styles
   to your element.
-- **Several apps on one page**: each app's portal enters the top layer the first time one of
-  its floating components renders, and a later entry is drawn above an earlier one. Two apps
+- **Several apps on one page**: each app's portal enters the top layer when its first floating
+  component is registered, and a later entry is drawn above an earlier one. Two apps
   showing modal dialogs at the same time therefore stack by that order, not by which dialog
   opened last. Re-examine if a consumer reports this.
 - **No Popover API** (jsdom, browsers before 2024): nothing is lifted and the behavior is the
@@ -992,9 +1221,10 @@ time a floating component renders, the portal gets `popover="manual"` and `showP
 
 ### One portal per app
 
-Multiple independent `createApp()` calls each get (or are given) their own portal — there
-is no global/shared portal registry and no cross-app portal stacking order to reason
-about.
+Multiple independent `createApp()` calls each get their own portal — the auto portal inside
+their `target`, or their own container inside the `portalTo` element (which several apps may
+share, FACT above). There is no global/shared portal registry, and one app never draws into,
+or removes, the portal content of another.
 
 ### FACT: Electron — floating surfaces stay clickable over a draggable title bar (`2.0.0-alpha.28`)
 
@@ -1048,7 +1278,7 @@ matches what a focused, visible window would do.
 ### FACT: the portal element always exists, and can add to flex/grid gaps while empty (2.0.0-alpha.6)
 
 The auto-generated portal element (`[data-ricdom-role="portal"]`) is appended to `target`
-unconditionally, whether or not your app ever registers a part with `renderPortal()`. For
+unconditionally, whether or not your app's state ever holds a part with `renderPortal()`. For
 an app that never uses a portal-backed component (dialog/popup/toast/tooltip/dropdown),
 this div sits there empty for the app's entire lifetime. If `target` happens to be a flex
 or grid container with a `gap`, an empty block-level child still counts as a layout
@@ -1541,7 +1771,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 ricdom is in alpha, so the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
@@ -1553,14 +1783,14 @@ ricdomUI.injectStyles(); // idempotent — inserts a <style data-ricdom-role="st
 `injectStyles(doc?)` defaults to `document`, checks for its own marker attribute before
 inserting anything (so calling it repeatedly, or once per component library user, is
 harmless), and returns immediately if a matching `<style>` is already present. If neither
-`<link>` nor `injectStyles()` has run by the time a stateful component is first `use()`d,
-`ricdom/ui` logs one `console.warn` (not per-component, once total) pointing at both fixes
+`<link>` nor `injectStyles()` has run by the time a part is first registered (placed in an
+app's state, §6), `ricdom/ui` logs one `console.warn` (not per-component, once total) pointing at both fixes
 — unstyled output is possible, it is just never silent about it.
 
 Selectors are simple single-class rules (`.ric-button`, `.ric-dialog__header`, …) — no
 `!important`, no ID selectors, no compounded specificity beyond what a given component
 strictly needs (e.g. `.ric-tabs__tab--active`). Overriding any rule from your own
-stylesheet loaded after `ricdom-ui.css` (or `injectStyles()`, which runs at `use()` time)
+stylesheet loaded after `ricdom-ui.css` (or after the `<style>` that `injectStyles()` inserts)
 needs no more specificity than the rule itself.
 
 ---
@@ -1568,7 +1798,8 @@ needs no more specificity than the rule itself.
 ## 10. Components
 
 Every component below is exported from `ricdom/ui`. "Stateless" means a plain function you
-call directly; "stateful" means `app.use(create...())` first (§6). How they are called is in §6,
+call directly; "stateful" means a part: made with `create…()` and placed on the first level of
+the app's state (§6). How they are called is in §6 — the four rules for parts, and
 "The call convention of components". Every component accepts
 the props type of the same name shown here (e.g. `uiButton`'s props are `UiButtonProps`) —
 consult the type for the exhaustive, exact field list; this table summarizes intent and
@@ -1841,18 +2072,80 @@ uiProgress(
 
 ### 10.3 Stateful — dialog / popup / toast / tooltip / dropdown
 
-All of these must be `app.use()`d (§6). All animate their open/close transitions on real
+All of these are parts: place them on the first level of the app's state (§6). All animate their open/close transitions on real
 CSS (`animationend`/`transitionend`) with a 700ms `setTimeout` fallback in case the CSS
 never loaded — a state transition (dialog closing, toast disappearing) always eventually
 completes even without `ricdom-ui.css` present, it just skips the animation.
 
 | Component | ARIA / a11y contract |
 |---|---|
-| `createDialog()` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside (plain DOM order, unaffected by the above); `Escape` closes and returns focus to the triggering element; every sibling of the portal is set `inert` while open. The call draws nothing in place: open it from a button of your own, with `dlg.open()` or through your state (`open`, `defaultOpen`, `onOpenChange(next, reason)`, §6). `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for `dlg.open()`/`dlg.close()`. `isOpen()` is false as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
-| `createPopup()` | `role="menu"` dropdown. Trigger gets `aria-haspopup="menu"` + `aria-expanded`; every menu child is auto-wrapped with `role="menuitem"`, its `class` merged (not replaced) with `.ric-popup__item`. `ArrowUp`/`ArrowDown`/`Home`/`End` move focus among items; `Escape` closes and restores focus to the trigger. Activating a menuitem (click; for a `<button>` item, `Enter`/`Space` fire a native click) closes the menu and returns focus to the trigger too (APG menu button pattern) — set `closeOnSelect: false` to opt out (checkbox-style menus); a `disabled: true`/`aria-disabled="true"` item, or one whose `role` was overridden away from `'menuitem'` (e.g. a separator), never triggers this regardless of `closeOnSelect` (§10.3.1d). `openAt({x,y} \| MouseEvent)` opens at an arbitrary point instead of a trigger button — the same close-on-select behavior applies to menus opened this way. `trigger` is the button (§10.3.1a); omitting `trigger` renders nothing (an `openAt`-only menu), and `openAt(element)` opens anchored to that element like a trigger — the canon for a "⋯" menu on every row (§10.3.1f, `2.0.0-alpha.27`). Menu-open state is exclusive with `createDropdown` within the same app (opening one closes any other open popup/dropdown) |
-| `createToast()` | `toast.show(msg, { type, duration })` queues a notification; `type: 'error'` renders `role="alert"`/`aria-live="assertive"`, everything else `role="status"`/`aria-live="polite"`. `duration: 0` disables auto-dismiss (manual close only). Never steals focus |
-| `createTooltip()` | `aria-describedby` is put on the **first element child** (the element that takes focus; a value you set there is kept and the tooltip id appended), or on the wrapper `<span>` when the children are text only. Shown on hover or when focus enters the wrapper (keyboard `Tab` included), dismissed when focus leaves, on mouseleave, and on `Escape` — also when it was shown by hover alone. FACT below (`2.0.0-alpha.36`). `placement: 'auto' \| 'top' \| 'bottom' \| 'right' \| 'left'`, `'auto'` picks a side that fits the viewport |
-| `createDropdown()` | Generic popover (not a menu): trigger gets `aria-haspopup="dialog"` + `aria-expanded`; body content's semantics are entirely up to you. `trigger` is the button (§10.3.1a). The body is never narrower than the trigger, nor than 160px. Shares position-flip logic and the exclusive-open registry with `createPopup` |
+| `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside (plain DOM order, unaffected by the above); `Escape` closes and returns focus to the triggering element; every sibling of the portal is set `inert` while open. Props: `trigger`, `title`, `actions`, `open`, `onOpenChange(next, reason)`, `width`, `returnFocus`; the children are the body. With `trigger`, `s.dlg()` returns that button and a click on it opens the dialog (§10.3.1a); without it the call draws nothing in place, and the dialog is opened with `s.dlg({ open: true })` (§6). `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code and for opening through `trigger`. `props.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
+| `createPopup(props?, ...children)` | `role="menu"` dropdown. Trigger gets `aria-haspopup="menu"` + `aria-expanded`; every menu child is auto-wrapped with `role="menuitem"`, its `class` merged (not replaced) with `.ric-popup__item`. `ArrowUp`/`ArrowDown`/`Home`/`End` move focus among items; `Escape` closes and restores focus to the trigger. Activating a menuitem (click; for a `<button>` item, `Enter`/`Space` fire a native click) closes the menu and returns focus to the trigger too (APG menu button pattern) — set `closeOnSelect: false` to opt out (checkbox-style menus); a `disabled: true`/`aria-disabled="true"` item, or one whose `role` was overridden away from `'menuitem'` (e.g. a separator), never triggers this regardless of `closeOnSelect` (§10.3.1d). `openAt({x,y} \| MouseEvent)` opens at an arbitrary point instead of a trigger button — the same close-on-select behavior applies to menus opened this way. `trigger` is the button (§10.3.1a); omitting `trigger` renders nothing (an `openAt`-only menu), and `openAt(element)` opens anchored to that element like a trigger — the canon for a "⋯" menu on every row (§10.3.1f, `2.0.0-alpha.27`). `open` takes `true`/`false` only and reads as the menu's state at that moment; `s.menu({ open: true })` opens it at the trigger, `s.menu({ open: false })` closes it; `onOpenChange(next)` reports every opening and closing (FACT below). Menu-open state is exclusive with `createDropdown` within the same app (opening one closes any other open popup/dropdown) |
+| `createToast()` | No props (§6). `toast.show(msg, { variant, duration })` queues a notification; `variant` is `'default' \| 'success' \| 'error' \| 'warning' \| 'info'`; `variant: 'error'` renders `role="alert"`/`aria-live="assertive"`, everything else `role="status"`/`aria-live="polite"`. `duration` is in ms (default 3000); `duration: 0` disables auto-dismiss (manual close only). Never steals focus |
+| `createTooltip(props?, ...children)` | Props: `content` (what the hint shows), `placement`; the children are the target. `aria-describedby` is put on the **first element child** (the element that takes focus; a value you set there is kept and the tooltip id appended), or on the wrapper `<span>` when the children are text only. Shown on hover or when focus enters the wrapper (keyboard `Tab` included), dismissed when focus leaves, on mouseleave, and on `Escape` — also when it was shown by hover alone. FACT below (`2.0.0-alpha.36`). `placement: 'auto' \| 'top' \| 'bottom' \| 'right' \| 'left'`, `'auto'` picks a side that fits the viewport. One tooltip part serves any number of targets (FACT below) |
+| `createDropdown(props, ...children)` | Generic popover (not a menu): trigger gets `aria-haspopup="dialog"` + `aria-expanded`; body content's semantics are entirely up to you. `trigger` is the button (§10.3.1a) and is required. The body is never narrower than the trigger, nor than 160px. `open` and `onOpenChange(next)` as for `createPopup`. Shares position-flip logic and the exclusive-open registry with `createPopup` |
+
+### FACT: a part appears where `render` calls it (`2.0.0-alpha.45`)
+
+A dialog, popup, dropdown or tooltip shows up only if `render` calls the part (`s.dlg()`), also
+when the call returns nothing to place — a dialog without `trigger`, a popup opened with
+`openAt()` only. A dialog with `open: true` that `render` does not call stays invisible; a popup
+or dropdown given `open: true` waits for its first draw; a popup opened with `openAt()` without
+being drawn shows an empty body. Place the call anywhere in the tree — what is drawn in the
+portal does not depend on the position — and do not make it depend on whether the part is open
+(`s.show ? s.dlg() : null` is the mistake): the call is where a dialog notices that it should
+open, and that it should start to close. The development build logs one `console.warn` per part when a dialog, popup or
+dropdown is open in a render that did not call it; a closed part that is not drawn (it belongs
+to another screen) is fine. The one exception is the toast: `toast.show()` works without a call
+in `render` (below).
+
+### FACT: `open` of `createPopup` and `createDropdown` takes a value only (`2.0.0-alpha.45`)
+
+Everywhere else a prop may be a function that follows the app's state (§6, rule 3). `open` of a
+menu may not: `createPopup({ open: (s) => s.menuOpen })` is a type error, and the development
+build logs `console.warn` and the menu stays closed.
+
+- **Why**: whether a menu is open is not decided by one boolean of the app. A menu needs a place
+  to open at — its trigger, or the point or element given to `openAt()` — and it closes by
+  itself: on a press outside, on scrolling, on `Escape`, when an item is chosen, and when
+  another menu opens. With a function as `open`, each of these would only *report* (§6, rule 4),
+  and the menu would stay open until the app writes its state: a menu that does not close on an
+  outside press is broken as a menu. HTML draws the same line: a popover has no `open`
+  attribute, the element holds the state and reports it with the `toggle` event, while
+  `<dialog open>` has the attribute.
+- **What an app does instead**: copy the state with `onOpenChange: (next) => { app.menuOpen = next; }`,
+  change it with `s.menu({ open: true })` / `s.menu({ open: false })`, read it with
+  `s.menu.props.open` (`true` from the moment it opens until it starts to close).
+- `onOpenChange(next)` has no second argument for the menu's own openings and closings, and
+  `'api'` for `s.menu({ open: … })`.
+- `s.menu({ open: true })` opens at the trigger. On a popup without `trigger` there is no place
+  to open at and nothing happens: open it with `openAt()`. `open: true` given to `create…()`
+  opens the menu right after it is first drawn.
+
+### FACT: one tooltip part serves many targets; a collapse box needs a `key` per place (`2.0.0-alpha.45`)
+
+A tooltip used once is written like every part:
+`tip: createTooltip({ content: 'Save the file' }, uiButton('Save'))`, drawn with `s.tip()`. To
+give hints to many targets, make one part and pass the props and the child where it is drawn:
+
+```js
+// state: { tip: createTooltip(), … }
+uiRow(
+  s.tip({ content: 'Save the file', placement: 'top' }, uiButton('Save')),
+  s.tip({ content: 'Delete it', placement: 'bottom' }, uiButton('Delete')),
+)
+```
+
+- **The tooltip remembers `content` and `placement` per place.** Places are numbered in the order
+  they are drawn in one render (`data-ricdom-tooltip-site` on the wrapper), and the hint that
+  appears uses the props of the place the pointer or focus is at. No `key` is needed.
+- **A prop left out at one place is the one the previous place gave**, because the props of a
+  part are one set (§6, rule 2): without `placement: 'top'` at the first place of the example,
+  that target would get `'bottom'` from the second render on, the value the last place gave in
+  the render before. Give the same set of props, and the child, at every place.
+- **A collapse box at several places needs `key`** (§10.3.3): `s.box({ key: id, open: … }, …)`.
+  The box ties its running animation to the place across renders, and the order of the places
+  may change (a list is sorted, a row is removed), so the draw order cannot identify them.
 
 ### FACT: keyboard and focus behavior of the floating components (`2.0.0-alpha.36`)
 
@@ -1872,19 +2165,19 @@ completes even without `ricdom-ui.css` present, it just skips the animation.
   items after it could not be reached with the arrow keys. `Home`/`End` go to the first/last
   focusable item. An `aria-disabled="true"` item takes focus and is still visited (and still
   does not close the menu, §10.3.1d).
-- **`popup.close()` / `dropdown.close()` return focus when it would otherwise be lost.** If focus
-  is inside the body when `close()` is called (the usual case: a button in the body calls it),
-  focus goes back to the element that opened the body, as `Escape` does. If focus is elsewhere,
-  `close()` does not move it.
+- **Closing a popup or dropdown from your code (`s.menu({ open: false })`) returns focus when it
+  would otherwise be lost.** If focus is inside the body at that moment (the usual case: a button
+  in the body closes it), focus goes back to the element that opened the body, as `Escape` does.
+  If focus is elsewhere, closing does not move it.
 - **A closing `createPopup` / `createDropdown` does not handle keys.** The body stays in the DOM
   until its closing animation ends (about 0.2 s). During that time `ArrowUp`/`ArrowDown`/`Home`/
   `End` and `Escape` are left alone, so they reach whatever has focus now — for example an input
   that the chosen item has just opened. In `2.0.0-alpha.39` and earlier the closing menu still
   took them: the arrow keys, `Home` and `End` moved focus into the closing menu (and the caret in
   the input did not move), and `Escape` pulled focus back to the element that had opened it.
-- **`toast()` need not be called in `render`.** Registering with `app.use(createToast())` is
-  enough for `toast.show()`; the call form exists only for symmetry with the other components
-  and renders nothing.
+- **The toast need not be called in `render`.** Placing it in the state (`toast: createToast()`)
+  is enough for `s.toast.show()`; the call form `s.toast()` exists only for symmetry with the
+  other parts and renders nothing.
 
 ### FACT: `createPopup`/`createDropdown` horizontal position rule
 
@@ -1929,13 +2222,15 @@ page (measured in `tests/browser/uiTopLayer.test.ts`).
 #### 10.3.1 FACT: dialog focus-return control (`returnFocus`)
 
 By default, closing a dialog returns focus to whatever `document.activeElement` was
-**at the moment it opened** (the APG-recommended behavior). This is not always what you
-want: if the dialog was opened via `dlg.open()` from a non-focusable trigger (a `<span>`
+**at the moment it opened** (the APG-recommended behavior) — its `trigger`, or the button
+whose handler called `s.dlg({ open: true })`. This is not always what you
+want: if the dialog was opened from a non-focusable element (a `<span>`
 click handler, say), "whatever happened to be focused right before that click" can be an
 unrelated element (e.g. a number input the user was last typing into) — restoring focus
 there can surface as spurious `focusin` events to app-level focus listeners.
 
-Pass `returnFocus` as a prop, or for one opening as `dlg.open({ returnFocus })`, which wins over the prop.
+Pass `returnFocus` when you make the dialog, or with a call — together with the opening,
+`s.dlg({ open: true, returnFocus: el })`, or while it is open.
 
 `returnFocus` accepts:
 - omitted (default): APG behavior, restore focus to the pre-open `activeElement`.
@@ -1944,6 +2239,23 @@ Pass `returnFocus` as a prop, or for one opening as `dlg.open({ returnFocus })`,
   takes over. This is "do nothing," not "explicitly focus `document.body`."
 - an `Element`: restore focus to that element specifically, regardless of what was focused
   when the dialog opened.
+
+**FACT: the target is decided when the dialog closes, and an element counts once (`2.0.0-alpha.45`).**
+
+- When the closing animation ends, focus goes to the `returnFocus` element if it is still in
+  the document; otherwise to the element that had focus when the dialog opened, if that is
+  still in the document; otherwise focus is not moved. An element that was removed while the
+  dialog was open (a row redrawn, a list reloaded) therefore never receives a `focus()` call.
+  "The element" is the DOM node: among siblings without `key`, a node is reused by position
+  (§2.3) and may by then show another item — give `key`s to rows whose buttons open dialogs.
+- "When the dialog opened" is the render that performs the opening — the one that follows
+  `s.dlg({ open: true })` (§4) — not the call itself. Reopening a dialog that is still closing
+  keeps the element recorded for the first opening.
+- **An `Element` given as `returnFocus` is used for one closing and then forgotten**: it is
+  deleted from `props` (`'returnFocus' in s.dlg.props` is `false` afterwards), and the next
+  closing uses the default again. A DOM element belongs to the moment; it is the only prop
+  that does not stay (§6, rule 2). `returnFocus: false` is a setting and stays until you give
+  something else.
 
 ### 10.3.1c FACT: dialog initial focus (`[autofocus]` / already-focused)
 
@@ -1980,21 +2292,23 @@ else already moved focus in the meantime.
 
 ### 10.3.1a FACT: `trigger` is your button (`2.0.0-alpha.43`)
 
-`createPopup` and `createDropdown` take the button that opens them as a node:
+`createDialog`, `createPopup` and `createDropdown` take the button that opens them as a node, and
+the call in `render` returns that button (`s.menu()`):
 
 ```js
-menu({ trigger: uiButton({ variant: 'ghost', 'aria-label': 'Actions' }, uiIcon(MORE)) }, …)
-dd({ trigger: 'Filter' }, …)
+menu: createPopup({ trigger: uiButton({ variant: 'ghost', 'aria-label': 'Actions' }, uiIcon(MORE)) }, …),
+dd: createDropdown({ trigger: 'Filter' }, …),
+dlg: createDialog({ trigger: uiButton({ variant: 'primary' }, 'Delete…'), title: 'Delete the file?' }, …),
 ```
 
 - The first `<button>` in `trigger` gets `aria-haspopup`, `aria-expanded`, `data-ricdom-role` and the click that
-  opens and closes. Everything else on it stays: variant, size, `class`, `disabled`, `title`, `data-*`. Your own
+  opens and closes (for a dialog: opens). Everything else on it stays: variant, size, `class`, `disabled`, `title`, `data-*`. Your own
   `onclick` runs first. It is also found inside a wrapper, for example a tooltip around the button.
+- `trigger` is required for a dropdown and optional for the other two: a popup without it is opened with
+  `openAt()` (§10.3.1f), a dialog without it with `s.dlg({ open: true })` (`2.0.0-alpha.45`).
 - Without a `<button>` in it (text, an icon, a list of both) `trigger` becomes the content of an ordinary `uiButton`.
 - The node you passed is not changed, so the same object may be passed on every render.
-- Up to `2.0.0-alpha.42` the look was described with settings: an object `{ icon, label, ghost, size }` for
-  `createPopup`, the props `label`/`icon`/`ghost`/`chevron` for `createDropdown`, `triggerChildren`/`triggerVariant`
-  for `createDialog`. They are gone. For an arrow, put an icon or a `▾` into the button.
+- For an arrow, put an icon or a `▾` into the button.
 
 ### 10.3.1b FACT: `createTabs` panel-less mode
 
@@ -2061,14 +2375,14 @@ behavior rather than a modal backdrop.
   considered actionable).
 - The close is driven by a single `document` `pointerdown` listener (capture phase),
   registered only while open and removed on close/`dispose()` (no listener leak — same
-  bind/unbind pattern already used for the `Escape` listener). It closes (`doClose()`, with
-  **no** forced focus restore — unlike `Escape` or menuitem activation, which both call
-  `closeAndRestoreFocus()`) whenever the event's target is outside both the rendered body and
+  bind/unbind pattern already used for the `Escape` listener). It closes with
+  **no** forced focus restore (unlike `Escape` or menuitem activation, which both close and
+  restore focus) whenever the event's target is outside both the rendered body and
   the trigger button.
 - A click landing back on the trigger button itself is deliberately excluded from this check
   and left entirely to the trigger's own `onclick` (the existing open/close toggle) — the two
   mechanisms never both fire for the same click, so a second click on the trigger closes
-  exactly once and still restores focus to it (via `closeAndRestoreFocus()`).
+  exactly once and still restores focus to it.
 - Applies identically to a popup opened via `openAt()` with no trigger button ever clicked —
   every `pointerdown` outside the rendered body then counts as "outside" (§10.3.1a). The one
   exception is the element passed to `openAt(element)` (§10.3.1f), which is treated like a
@@ -2079,19 +2393,38 @@ behavior rather than a modal backdrop.
 
 ### 10.3.1f Canon: a "⋯" menu on every row is one `createPopup()` opened with `openAt(element)` (`2.0.0-alpha.27`)
 
-A list whose rows each carry a "⋯" button does not register one popup per row. Register one
-`createPopup()`, call it in render **without `trigger`** (it then renders nothing and returns
-`null`), keep "which row" in state, and open it from the row's button:
+A list whose rows each carry a "⋯" button does not make one popup per row. Place one
+`createPopup(…)` in the state **without `trigger`** (the call in render then draws nothing in
+place and returns `null`; it is still needed, §10.3), keep "which row" in state, and open it
+from the row's button:
 
 ```js
-let menu; // app.use(createPopup()) in setup
-// in render:
-menu(uiButton({ key: 'rename', onclick: () => rename(s.menuRow) }, 'Rename')),
-...rows.map((row) => uiButton(
-  { 'aria-haspopup': 'menu', onclick: (e) => { s.menuRow = row.id; menu.openAt(e.currentTarget); } },
-  '⋯',
-)),
+const app = createApp(
+  '#app',
+  {
+    rows: [{ id: 1, name: 'a.txt' }, { id: 2, name: 'b.txt' }],
+    menuRow: null,
+    menu: createPopup((s) => [
+      uiButton({ key: 'rename', onclick: () => { rename(s.menuRow); } }, 'Rename'),
+      uiButton({ key: 'delete', onclick: () => { remove(s.menuRow); } }, 'Delete'),
+    ]),
+  },
+  (s) => [
+    s.menu(),
+    ...s.rows.map((row) => uiRow(
+      { key: row.id },
+      row.name,
+      uiButton(
+        { 'aria-haspopup': 'menu', onclick: (e) => { s.menuRow = row.id; s.menu.openAt(e.currentTarget); } },
+        '⋯',
+      ),
+    )),
+  ],
+);
 ```
+
+- The items are a function child, so they are built from the state at each draw (§6, rule 3) and
+  can depend on the row: `(s) => itemsFor(s.menuRow)`.
 
 - `openAt(element)` places the menu exactly like a trigger-opened popup: under the element's
   bottom edge, or above its top edge when it does not fit below (it never covers the button),
@@ -2116,11 +2449,6 @@ menu(uiButton({ key: 'rename', onclick: () => rename(s.menuRow) }, 'Rename')),
   so if the list scrolled under it, it would sit next to another row while still acting on the
   first one — "Move to trash" on the wrong file. Since `2.0.0-alpha.28` any scroll of an element
   that contains the anchor element, or of the page, closes it (§10.3.1g).
-- **`uiInlineMenu` was removed in `2.0.0-alpha.28`.** It positioned itself with
-  `position: absolute` inside its parent in a fixed `anchor` direction, so on rows near the bottom
-  of the screen or of a scroll container it opened downward and was cut off. It was deprecated in
-  `2.0.0-alpha.27`; its one consumer (App-B) migrated to this canon and reported it could delete
-  its own direction measuring, outside-click listener and `position: relative` rows.
 
 ### 10.3.1g FACT: popups and dropdowns close on scroll, and shrink to fit (`2.0.0-alpha.28`)
 
@@ -2154,13 +2482,28 @@ open" behavior doesn't cover (you want a *particular* field focused, or you want
 outside of a dialog opening at all, e.g. once a streamed response finishes).
 
 ```ts
-const fw = app.use(createFocusWhen());
+// in the state: { fw: createFocusWhen(), … }
 // inside render:
-fw(refName: string, condition: boolean): null
+s.fw(refName: string, condition: boolean): null
 ```
 
-- Registered via `app.use()` like the other stateful components (§6); calling it without
-  `use()` logs the same one-time `console.error` and does nothing.
+```js
+const app = createApp(
+  '#app',
+  { editing: false, title: 'Untitled', fw: createFocusWhen() },
+  (s) => {
+    s.fw('title', s.editing);
+    return s.editing
+      ? bindInput(s, 'title', { ref: 'title', onblur: () => { s.editing = false; } })
+      : uiButton({ onclick: () => { s.editing = true; } }, s.title);
+  },
+);
+```
+
+- Placed in the state like the other parts (§6); calling one that is not there logs the same
+  one-time `console.error` and does nothing.
+- It holds no props: `createFocusWhen()` takes no arguments, there is no `s.fw.props`, and the
+  two arguments of the call are the ref name and the condition, not `(props, ...children)`.
 - Call it during `render`, once per `ref` you want to drive. It tracks each `refName`'s
   previous `condition` independently, so one instance can drive multiple refs.
 - On the **false→true rising edge only**, once that render has committed (§5's portal-ref
@@ -2175,17 +2518,26 @@ fw(refName: string, condition: boolean): null
 
 ### 10.3.3 Stateful — layout/composite (2.0.0-alpha.3 docs addition)
 
-All `app.use()`d like the rest of §10.3. These were implemented in Phase 3b/3c but missed
+All are parts, placed in the state like the rest of §10.3. These were implemented in Phase 3b/3c but missed
 the initial docs pass (§20 of the design doc) — added here with the same FACT-only
 treatment as the rest of this table.
 
 | Component | ARIA / a11y contract |
 |---|---|
-| `createTabs()` | `role="tablist"`/`"tab"`/`"tabpanel"`, `aria-selected`, roving `tabindex` (active tab `0`, others `-1`). **Automatic activation**: `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown` move focus *and* switch the active tab in the same step (not focus-only); `Home`/`End` jump to the first/last tab. State: `value` (§6), the key of the tab. A `value` that is not in `items` shows the first tab, and `getValue()` returns the key that is shown. `variant: 'line' \| 'pill'`. See §10.3.1b for the panel-less (no `TabItem.children`) mode |
-| `createSplitter()` | Two-pane resizable layout: `side` is the content of the panel that has a size, the children are the rest, `placement: 'left' \| 'right' \| 'top' \| 'bottom'` is where the side panel goes. The divider is `role="separator"` + `aria-orientation` + `aria-valuenow`/`aria-valuemin`/`aria-valuemax` (the last omitted without `maxSize`) + `tabIndex: 0`; resizes via mouse drag or arrow keys (10px per keypress, in the direction that grows the side panel). States: `size` in px and `open` (§6). `onSizeChange(next)` fires once per drag (on `mouseup`) or once per keypress, never during a drag; if your app holds the size and does not take the new one, the panel goes back. The size shown and returned by `getSize()` is always between `minSize` (60) and `maxSize`. The collapse button (`collapsible: false` removes it) gets `aria-label: 'Expand' \| 'Collapse'` |
-| `createScrollPane()` | A scrollable container that auto-follows new content at the `follow: 'bottom' \| 'top' \| 'none'` edge (within `threshold` px) unless the user has scrolled away from it — no ARIA role of its own (it's a plain `overflow: auto` region, not a live-region announcer). All other props go to its `<div>`. `pane.scrollToBottom()`/`scrollToTop()` force a scroll regardless of the current follow state |
-| `createCollapseBox()` | Headless animated show/hide container (`open`, `direction: 'vertical' \| 'horizontal' \| 'both'`, `duration` in ms, `easing`) with **no trigger of its own** — unlike `createAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with). Supports multiple concurrent instances distinguished by a `key` prop (sparse list animation). Completion is detected via `transitionend` (not `animationend` — height/width targets are per-instance dynamic values, not expressible as fixed `@keyframes`) with the same 700ms fallback as the rest of §10.3 |
-| `createAccordion()` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden` (as of `2.0.0-alpha.23`). State: `open`, an object `{ [key]: boolean }` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
+| `createTabs(props)` | `role="tablist"`/`"tab"`/`"tabpanel"`, `aria-selected`, roving `tabindex` (active tab `0`, others `-1`). **Automatic activation**: `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown` move focus *and* switch the active tab in the same step (not focus-only); `Home`/`End` jump to the first/last tab. Props: `items` (required), `value`, `onValueChange(next)`, `variant`; no children. `value` is the key of the selected tab (§6), by default the first one. A `value` that is not in `items` shows the first tab, and `props.value` stays as given. `variant: 'line' \| 'pill'`. See §10.3.1b for the panel-less (no `TabItem.children`) mode |
+| `createSplitter(props?, ...children)` | Two-pane resizable layout: `side` is the content of the panel that has a size, the children are the rest, `placement: 'left' \| 'right' \| 'top' \| 'bottom'` is where the side panel goes. The divider is `role="separator"` + `aria-orientation` + `aria-valuenow`/`aria-valuemin`/`aria-valuemax` (the last omitted without `maxSize`) + `tabIndex: 0`; resizes via mouse drag or arrow keys (10px per keypress, in the direction that grows the side panel). Values: `size` in px (default 240) and `open`, whether the side panel is shown (default `true`) (§6). `onSizeChange(next)` fires once per drag (on `mouseup`) or once per keypress, never during a drag, and only when the size really changed; if `size` is a function of your state and the handler does not take the new size, the panel goes back. The size shown is always between `minSize` (60) and `maxSize`; `props.size` is the value as given (FACT below). The collapse button (`collapsible: false` removes it) gets `aria-label: 'Expand' \| 'Collapse'` and reports through `onOpenChange(next)` |
+| `createScrollPane(props?, ...children)` | A scrollable container that auto-follows new content at the `follow: 'bottom' \| 'top' \| 'none'` edge (within `threshold` px) unless the user has scrolled away from it — no ARIA role of its own (it's a plain `overflow: auto` region, not a live-region announcer). All other props go to its `<div>`. The children are the content; content that grows with the state is given as a function (`createScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…))`, §6 rule 3). `s.pane.scrollToBottom()`/`scrollToTop()` force a scroll regardless of the current follow state |
+| `createCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`, `duration` in ms, `easing`) with **no trigger of its own** — unlike `createAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with), and your handler opens it: `s.box({ open: true })`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (sparse list animation; §10.3 FACT); `s.box.isAnimating(key)` says whether that place is still animating. Completion is detected via `transitionend` (not `animationend` — height/width targets are per-instance dynamic values, not expressible as fixed `@keyframes`) with the same 700ms fallback as the rest of §10.3 |
+| `createAccordion(props)` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden` (as of `2.0.0-alpha.23`). Props: `items` (required), `value`, `onValueChange(next, key)`, `multi`; no children. `value` is the array of the keys of the open items, by default `[]` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
+
+### FACT: `splitter.props.size` is the value as given (`2.0.0-alpha.45`)
+
+The splitter keeps the size inside `minSize`…`maxSize` when it draws, not when it stores:
+after `s.split({ size: 10 })` with `minSize: 60`, the panel is 60px wide, `aria-valuenow` is
+`60`, and `s.split.props.size` is still `10` (`onSizeChange(10, 'api')` gets the same value). A
+size the user sets by dragging or with the arrow keys is already inside the limits when it is
+stored and reported. To learn the size that is shown, use what `onSizeChange` reports for the
+user's changes, or clamp the value you give yourself.
 
 ### FACT: `createScrollPane` stops following as soon as the user scrolls away (`2.0.0-alpha.36`)
 
@@ -2214,19 +2566,23 @@ render. Before `2.0.0-alpha.36` the box stayed in its "opening" state with `heig
 700ms safety timer, because a `0px → 0px` change fires no `transitionend` — content added in
 that window was invisible (opening an empty folder, then adding an item to it).
 
-### 10.3.3a FACT: `open` as an object (`createAccordion`, `createTweakPanel`)
+### 10.3.3a FACT: several things open — `value` of `createAccordion`, `openFolders` of `createTweakPanel` (`2.0.0-alpha.45`)
 
-These two have several things to open, so `open` and `defaultOpen` are objects: `{ general: true }`. The keys are
-the `key` of the items, or for the tweak panel the path of the folder (`'outer.inner'`). A missing key is closed.
+These two have several things to open, so the value is an array of what is open:
+`value: ['general']` holds the `key`s of the open items of an accordion, `openFolders: ['shadow', 'shadow.color']`
+the paths of the open folders of a tweak panel (a nested folder is `'outer.inner'`). What is not in the array is
+closed; the order in the array means nothing. `open` is not used here: it always means one `true`/`false` (§6).
 
-- `onOpenChange(next, key)` gets the complete next object, so `onOpenChange: (next) => { s.open = next; }` is
-  all you need. `key` is the one that was clicked. With `multi: false`, `next` has every other item at `false`.
-- **While your app holds the state, `next` is derived from the `open` of the most recent render**, not from
-  your live state. If a second click lands before the render of the first one is done (measured by a pilot
-  consumer: a 227ms render, clicks 150ms apart → 2 of 3 toggles applied), the first toggle is lost. This is
-  the ordinary contract of such components (same as React). When renders are heavy, take only the one
-  entry: `onOpenChange: (next, key) => { s.open = { ...s.open, [key]: next[key] }; }`.
-- There is **no `setOpen()`**: passing `open` is the one way to drive it from outside, as `value` is for tabs.
+- `onValueChange(next, key)` / `onOpenFoldersChange(next, path)` get the complete next array, so
+  `onValueChange: (next) => { app.sections = next; }` is all you need to copy it into your state. The second
+  argument is the key or path that was pressed, or `'api'` when your code changed the value (§6, rule 4).
+  With `multi: false`, `next` is `[key]`, or `[]` when the open item was pressed.
+- **Change it from outside by calling the part**: `s.acc({ value: ['general'] })`,
+  `s.tweak({ openFolders: [] })`. Read it with `s.acc.props.value`. Give a new array; a changed
+  array that is the same object is not noticed as a change.
+- **`next` is computed from the value at the moment of the press.** With `value: (s) => s.sections` that is
+  your state as it is then, not the value of the last render, so two presses that land before the next
+  render both count.
 
 ### 10.3.3b FACT: a closed accordion panel / tweak folder body is `inert`, not `hidden` (2.0.0-alpha.23)
 
@@ -2287,10 +2643,26 @@ key with any value).
 
 ### 10.6 Stateful — `createTweakPanel`
 
-Also `app.use()`-registered (§6). Builds a parameter panel from a `data` object in three
+Also a part (§6). Builds a parameter panel from a `data` object in three
 tiers: `data` alone infers a row per property from its runtime type (Tier 1); `keys`
 overrides individual rows or folders by property name (Tier 2); `rows`/a folder's
 `keys[k].rows` append hand-built `RicNode`s (Tier 3).
+
+```js
+const app = createApp(
+  '#app',
+  {
+    params: { size: 10, shadow: { blur: 4, color: '#000000' } },
+    tweak: createTweakPanel({ title: 'Parameters', data: (s) => s.params }),
+  },
+  (s) => s.tweak(),
+);
+```
+
+Props: `title`, `data`, `keys`, `rows`, `width`, `style`, `class`, `openFolders`,
+`onOpenFoldersChange(next, path)`; it takes no children. `data` read from the state is given as a
+function (§6, rule 3), so each draw shows the object the state holds then — also after the app
+has replaced it (`app.params = loaded`).
 
 #### FACT: `keys[k].get`/`set` — rows that don't read/write `data`
 
@@ -2346,18 +2718,30 @@ the header button's accessible name. The role `tweak-folder-summary` is register
 
 #### FACT: which folders are open
 
-Folders follow §6 and §10.3.3a. The key is the path, the same as for `isOpen(path)`:
+Folders follow §6 and §10.3.3a: `openFolders` is the array of the paths of the open folders (by
+default `[]`, every folder closed), and `onOpenFoldersChange(next, path)` reports a press on a
+folder header. A path is the dot-joined key chain, the same as in `data-ricdom-tweak-key` below:
 
 ```js
-tweak({ data: s.params, defaultOpen: { shadow: true, 'shadow.color': true } });                        // the panel remembers
-tweak({ data: s.params, open: s.folders, onOpenChange: (next) => { s.folders = next; } });   // your app decides
+// the panel keeps it
+tweak: createTweakPanel({ data: (s) => s.params, openFolders: ['shadow', 'shadow.color'] }),
+
+// it follows your state
+tweak: createTweakPanel({
+  data: (s) => s.params,
+  openFolders: (s) => s.folders,
+  onOpenFoldersChange: (next) => { app.folders = next; },
+}),
 ```
+
+From outside: `s.tweak({ openFolders: [] })` closes every folder, `s.tweak.props.openFolders`
+reads the array.
 
 #### FACT: every folder carries `data-ricdom-tweak-key` (2.0.0-alpha.23)
 
 The folder container (`div.ric-tweak-folder`, `data-ricdom-role="tweak-folder"`) now carries
 `data-ricdom-tweak-key="<path>"` with the same dot-joined key chain as a leaf row
-(`"outer.inner"` for a folder nested one level deep) — and the same key `open`/`onOpenChange`
+(`"outer.inner"` for a folder nested one level deep) — and the same path `openFolders`/`onOpenFoldersChange`
 use. A folder and a leaf row can be told apart by `data-ricdom-role` (`tweak-folder` vs
 `tweak-row`); `[data-ricdom-tweak-key="x"] > .ric-tweak-folder__header` reaches a folder's
 header.
@@ -2385,7 +2769,7 @@ extends to sub-parts of the portal-mounted components, not just their root:
 
 `button` `input` `textarea` `checkbox` `radiogroup` `select` `range` `color` `separator` `progress`
 `text` `icon` `col` `row` `grid` `panel` `md-pre` `code-pre` — `dialog` `dialog-overlay`
-`dialog-header` `dialog-title` `dialog-body` `dialog-footer` `dialog-close` `popup`
+`dialog-header` `dialog-title` `dialog-body` `dialog-footer` `dialog-close` `dialog-trigger` `popup`
 `popup-trigger` `popup-overlay` `popup-item` `toast` `toast-item` `toast-msg`
 `toast-close` `tooltip` `tooltip-trigger` `dropdown` `dropdown-trigger` —
 `scroll-pane` `splitter` `splitter-side` `splitter-main` `splitter-divider`
@@ -2400,7 +2784,9 @@ extends to sub-parts of the portal-mounted components, not just their root:
 classes one-to-one: `dialog-overlay` → `.ric-dialog__overlay`, `dialog-header` →
 `.ric-dialog__header`, `dialog-title` → `.ric-dialog__title`, `dialog-body` →
 `.ric-dialog__body`, `dialog-footer` → `.ric-dialog__footer`, `dialog-close` →
-`.ric-dialog__close`.
+`.ric-dialog__close`. `dialog-trigger` (`2.0.0-alpha.45`) is on the button of a dialog made
+with `trigger` (§10.3.1a), as `popup-trigger` and `dropdown-trigger` are on theirs; that button
+is in the app's tree, not in the portal.
 
 **Sub-part role audit (2.0.0-alpha.8, pilots 5-7 = App-C / App-B / App-I, three Electron apps migrating at once)**: `createPopup`'s trigger button now carries
 `popup-trigger` (it had `aria-haspopup="menu"` but, unlike `createDropdown`'s
@@ -2495,13 +2881,31 @@ classes) lives in the single `ricdom-ui.css` stylesheet (§9), per the "CSS ship
 file" policy, so a consumer still needs `ricdom-ui.css` loaded for it to look like
 anything.
 
-It is a stateful part like `createScrollPane` — register it with `app.use()` (§6):
+It is a part like `createScrollPane` — place it on the first level of the app's state (§6):
 
-```ts
-const md = app.use(createMdEditor());
-// inside render:
-md({ value: s.body, oninput: (ev) => { s.body = ev.target.value; } })
+```js
+const app = createApp(
+  '#app',
+  {
+    body: '# Title',
+    md: createMdEditor({
+      value: (s) => s.body,
+      oninput: (ev) => { app.body = ev.target.value; },
+    }),
+  },
+  (s) => s.md(),
+);
 ```
+
+- **`value` and `oninput` are the HTML names, as for `uiTextarea`.** The editor has no
+  `onValueChange` and does not write `props.value` itself: the text the user typed is in the
+  `<textarea>` (`ev.target.value`), your `oninput` copies it into the state, and
+  `value: (s) => s.body` shows the state at every draw (§6, rule 3).
+- It takes no children. Props it does not know go to the `<textarea>`, so an unknown name is
+  not reported by the development build (§6).
+- **One editor per document, number not known in advance**: use computed keys,
+  `app['editor-' + id] = createMdEditor({ … })`, drawn with `s['editor-' + id]()`, and
+  `delete app['editor-' + id]` when the document is closed (§6, rule 1).
 
 ### Mechanism: a transparent textarea over a colored mirror
 
@@ -2526,7 +2930,7 @@ never touches its children; `createMdEditor` owns and rebuilds that DOM directly
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `highlight` | `'markdown' \| 'none'` | Default `'markdown'`. `'none'` falls back to plain `uiTextarea` — see the FACT below |
-| `maxHighlightLength` | `number` | Default `200_000`. Longer texts are not colored — see the FACT below. Up to `2.0.0-alpha.42` an option of `createMdEditor()` |
+| `maxHighlightLength` | `number` | Default `200_000`. Longer texts are not colored — see the FACT below |
 | `wrapperClass` | `ClassValue` | *(2.0.0-alpha.17)* Merged into the wrapper `div.ric-md-editor`'s `class` (`mergeClass('ric-md-editor', wrapperClass)`) — **not** the `<textarea>`'s. Requested by App-C (追報 4) so a consumer can size the wrapper as a flex item without reaching into `.ric-md-editor` from outside. Dropped silently when there is no wrapper (`highlight: 'none'` or the size-cap fallback, next section) |
 | `wrapperStyle` | `StyleValue` | *(2.0.0-alpha.17)* Same target and same fallback behavior as `wrapperClass`, applied as the wrapper's inline `style` instead of its `class` |
 
@@ -2546,7 +2950,7 @@ consumer-supplied). Prefer the role selector, or your own `wrapperClass`, over a
 
 ### FACT: `highlight: 'none'` is byte-for-byte identical to `uiTextarea`
 
-`createMdEditor()({ ...props, highlight: 'none' })` returns exactly `uiTextarea(rest)`
+An editor made with `createMdEditor({ ...props, highlight: 'none' })` draws exactly `uiTextarea(rest)`
 (`rest` = every prop except `highlight`) — no wrapper `<div>`, no mirror, nothing added.
 This is the deliberate escape hatch: a consumer that wants to conditionally disable
 highlighting (e.g. a "plain text mode" toggle) gets the identical DOM shape either way, so
@@ -2585,7 +2989,7 @@ points:
   same rAF + 200ms `setTimeout` backstop double-up used by `createScrollPane` (§10.3.3) —
   whichever fires first wins, so this still works in a hidden/throttled window where rAF
   doesn't fire.
-- **When the editor's elements are created again** (the same handle drawn in another place, or not drawn
+- **When the editor's elements are created again** (the same part drawn in another place, or not drawn
   for a while and then drawn again): the new mirror is filled at the next sync, also when the text did not
   change. Fixed in `2.0.0-alpha.43`: before, only the text was compared, the new mirror stayed empty, and
   because the textarea's own text is transparent the editor looked blank until the next keystroke.
@@ -2611,9 +3015,9 @@ appearance.
 
 The textarea's own `box-sizing` is **not** copied to the mirror — the mirror is always
 forced to `box-sizing: border-box` (both in `MD_EDITOR_CSS`, as a static default, and by
-`applyLayout` on every sync, which wins). `uiTextarea`'s own default CSS (`.ric-textarea`)
-does not set `box-sizing`, so a plain `createMdEditor()` textarea is `content-box` (the
-browser default) unless you set it yourself. With the mirror pinned to `border-box`, its
+`applyLayout` on every sync, which wins). The textarea itself is `border-box` by default
+(`.ric-textarea`, §10.1), and your CSS may set it back to `content-box`; the mirror does not
+follow that. With the mirror pinned to `border-box`, its
 declared `width` (`textarea.clientWidth` + horizontal border) minus its padding and border
 always equals `textarea.clientWidth` minus its padding — which is the textarea's actual
 content width, in either box-sizing mode (`clientWidth` itself is defined as "content +

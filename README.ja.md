@@ -41,7 +41,7 @@ English version: [README.md](README.md)
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Counter</title>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -60,20 +60,24 @@ English version: [README.md](README.md)
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hello</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.css">
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { applyTheme, bindInput, createDialog, uiButton, uiRow } = ricdomUI;
   applyTheme(document.body, { theme: 'light' }); // ほかに dark, teal, cyber, aqua, glass, glass-dark
 
-  let dialog;
-  ricdom.createApp('#app', { name: '' }, (s) => uiRow(
+  ricdom.createApp('#app', {
+    name: '',
+    dialog: createDialog(
+      { title: 'こんにちは', trigger: uiButton({ variant: 'primary' }, 'あいさつ') },
+      (s) => `はじめまして、${s.name} さん。`,
+    ),
+  }, (s) => uiRow(
     bindInput(s, 'name', { placeholder: 'お名前' }),
-    uiButton({ variant: 'primary', onclick: () => dialog.open() }, 'あいさつ'),
-    dialog({ title: 'こんにちは' }, `はじめまして、${s.name} さん。`),
-  ), { setup: (app) => { dialog = app.use(createDialog()); } });
+    s.dialog(),
+  ));
 </script>
 ```
 
@@ -95,7 +99,7 @@ const { button, div, output } = tags;
 bundler なしで、ブラウザの ES モジュールとして読み込むこともできます。
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.44';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.45';
 ```
 
 **ricdom は alpha 版です。CDN の URL には、上のように版を全部書いてください。** `ricdom@2` のような
@@ -140,7 +144,7 @@ npm run build
 | Preact + htm | タグ付きテンプレート | VDOM 差分 (+Signals) | ~4KB | 可 | あり | npm/CDN |
 | Solid.js | JSX | signal (VDOM なし) | ~7.6KB | **不可** | 型定義を同梱 (TS 製) | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM 差分、手動 redraw | ~8.8KB | 可 | 同梱 | npm/CDN |
-| **ricdom** | **普通のオブジェクトを返す関数呼び出し (`tags.div(...)`)** | **Proxy (浅い + dev 警告)** | **~5.2KB (コア)** | 可 | 型定義を同梱 (TS 製) | npm/jsDelivr (alpha) |
+| **ricdom** | **普通のオブジェクトを返す関数呼び出し (`tags.div(...)`)** | **Proxy (浅い + dev 警告)** | **~5.5KB (コア)** | 可 | 型定義を同梱 (TS 製) | npm/jsDelivr (alpha) |
 
 ricdom は、普通のオブジェクトでできた UI ツリー (オブジェクトそのものを書く・保存する・読み込むこともできる)、
 代入するだけで変わる state、利用側のビルド不要、の 3 つを合わせたものです。(ricdom は alpha 版です。npm では `alpha` タグで
@@ -150,7 +154,7 @@ ricdom は、普通のオブジェクトでできた UI ツリー (オブジェ�
 
 - **`ricdom`** — コア: plain object のツリー → 実 DOM、タグの関数 (`tags`) と `component()`、浅い Proxy によるリアクティビティ、
   rAF + タイムアウトのバックストップを持つ描画スケジューラ、外部管理サブツリー用の島。
-  コアバンドルは gzip で約 5.2KB。
+  コアバンドルは gzip で約 5.5KB。
 - **`ricdom/ui`** — 29 部品 (ボタン・入力・レイアウト・Markdown/コード表示・dialog・
   popup・toast・tooltip・dropdown・splitter・tabs・accordion・dat.GUI 風パラメータ調整
   パネル 他)。操作する部品は WAI-ARIA APG のパターン (focus trap・roving tabindex・
@@ -161,7 +165,7 @@ ricdom は、普通のオブジェクトでできた UI ツリー (オブジェ�
   named export として提供し、CLI で任意の [Lucide](https://lucide.dev/) アイコンを
   その場で取得・変換できる。アイコンの path データを手書きすることは想定していない。
 - **`ricdom/md-editor`** — opt-in の別サブパス (独自 IIFE、`ricdom/ui` のバンドルには
-  含まれない)。`createMdEditor()` は入力しながら Markdown 構文を色分け表示する
+  含まれない)。`createMdEditor` は、入力しながら Markdown 構文を色分け表示する
   `uiTextarea`。
 - 意図的に同梱しないもの: LZ 自己展開版。gzip の無い環境で単一ファイル配布したい場合は
   MIT の別ツール [ricdom-lz](https://github.com/miyoshi-tec/ricdom-lz) を使う (CSP に
@@ -208,20 +212,24 @@ app.user.address.city = 'Kyoto';   // 追いかけない: 再描画されない
 app.user = { ...app.user, address: { ...app.user.address, city: 'Kyoto' } };
 ```
 
-**2. 自分で状態を持つ部品は、`use()` で 1 回だけ登録する。** ふつうの部品 (`uiButton`・`uiInput` など) は、
+**2. 自分で状態を持つ部品は、アプリの state の 1 段目に置く。** ふつうの部品 (`uiButton`・`uiInput` など) は、
 `render` の中で呼ぶだけの関数です。ダイアログ・ポップアップ・トースト・タブなど (`createDialog`・`createPopup`・
-`createToast`・`createTabs` など) は、開いているか閉じているかといった状態を自分で持ちます。`setup` の中で登録して、
-`use()` が返すものを使ってください。`use()` を通さないと何も描かれず、エラーが 1 回だけ出ます。
+`createToast`・`createTabs` など) は、開いているか閉じているかといった状態を自分で持ちます。設定と中身を渡して作り、
+`createApp` に渡す state に、そのまま置いてください。ほかの場所 (`render` の中で作る、state の深いところに置く) では
+何も描かれず、エラーが 1 回だけ出ます。
 
 ```js
-let toast;
 ricdom.createApp(
   '#app',
-  {},
-  () => ricdomUI.uiButton({ onclick: () => toast.show('Saved!') }, 'Save'),
-  { setup: (app) => { toast = app.use(ricdomUI.createToast()); } },
+  { toast: ricdomUI.createToast() },
+  (s) => ricdomUI.uiButton({ onclick: () => s.toast.show('Saved!') }, 'Save'),
 );
 ```
+
+こういう部品は、作る・変える・描くを、同じ `f(props?, ...children)` の形で書きます。`createDialog({ title: 'Hello' }, 'Hi')` で作り、
+`render` の中の `s.dialog()` で描き、イベントの関数の中の `s.dialog({ open: true })` で変えます。いま持っている指定は
+`s.dialog.props` で読めます。値で渡したものは渡したときのまま、関数 `(s) => …` で渡したものは描くたびに呼ばれるので、
+state を読む中身は関数で渡します。
 
 ## 詳しく知る
 

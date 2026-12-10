@@ -47,8 +47,8 @@ const declaredText = (symbol) => symbol.declarations[0].type.getText().replace(/
 const isUnionAlias = (symbol) => symbol && ts.isTypeAliasDeclaration(symbol.declarations[0]) && /^(\| )?'/.test(declaredText(symbol));
 const expand = (text) => text.replace(/\b[A-Z]\w+\b/g, (name) => (isUnionAlias(types.get(name)) ? declaredText(types.get(name)) : name));
 
-// app.use() が呼ぶ物は、利用者が呼ばない
-const LIFECYCLE = new Set(['attach', 'dispose', 'renderPortal']);
+// アプリが呼ぶ物 (attach / dispose / renderPortal) と、どの部品にもある props (本文の §6 で 1 回だけ説明する) は、一覧に入れない
+const LIFECYCLE = new Set(['attach', 'dispose', 'renderPortal', 'props']);
 
 const ownMembers = (symbol) =>
   checker

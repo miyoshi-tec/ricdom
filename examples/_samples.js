@@ -46,8 +46,8 @@ window.RICDOM_SAMPLES = [
     file: '05-dialog-toast.html',
     title: { en: 'Dialog and toast', ja: 'ダイアログとトースト' },
     blurb: {
-      en: 'Components registered through app.use(): a modal dialog that traps and returns the focus, toasts, and createFocusWhen.',
-      ja: 'app.use() で登録する部品: フォーカスを閉じ込めて元に戻すモーダルダイアログ、トースト、createFocusWhen。',
+      en: 'Components that keep state, placed in the app\'s state: a modal dialog that traps and returns the focus, toasts, and createFocusWhen.',
+      ja: '状態を持つ部品を、アプリの state に置く: フォーカスを閉じ込めて元に戻すモーダルダイアログ、トースト、createFocusWhen。',
     },
   },
   {
@@ -62,8 +62,8 @@ window.RICDOM_SAMPLES = [
     file: '07-tabs-accordion.html',
     title: { en: 'Tabs and accordion', ja: 'タブとアコーディオン' },
     blurb: {
-      en: 'createTabs and createAccordion, left to the component or driven by your own state.',
-      ja: 'createTabs と createAccordion。部品に任せる書き方と、自分の状態で動かす書き方。',
+      en: 'createTabs and createAccordion: the component keeps what is selected, or follows your own state.',
+      ja: 'createTabs と createAccordion。選択を部品が持つ書き方と、自分の状態に従わせる書き方。',
     },
   },
   {

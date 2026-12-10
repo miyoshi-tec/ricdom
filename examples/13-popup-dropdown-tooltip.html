@@ -19,7 +19,7 @@
   .file-list { box-sizing: border-box; max-height: 170px; overflow-y: auto; border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius); }
   .file-row { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 2px 10px; }
   .file-row + .file-row { border-top: 1px solid var(--ric-color-border); }
-  .stage { display: flex; justify-content: center; padding: 44px 0; }
+  .stage { display: flex; justify-content: center; gap: 12px; padding: 44px 0; }
 </style>
 </head>
 <body>
@@ -69,6 +69,7 @@
     'Duplicate': '複製',
     'Delete': '削除',
     'Last action: {0}': '最後の操作: {0}',
+    'Actions menu: {0}, opened {1} times': '「操作」メニュー: {0}、開いた回数: {1}',
     'Grid: {0}, zoom: {1}%': 'グリッド: {0}、拡大率: {1}%',
     'Page {0}': '{0} ページ',
     'Actions for {0}': '{0} の操作',
@@ -85,27 +86,178 @@
   const ICON_PENCIL = { p: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z' };
   const ICON_TRASH = { p: 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6' };
 
-  // App state, in the order of the demos below.
-  // アプリの状態です。下の実演の順に並んでいます。
+  // The names of the files in demo 3.
+  // 実演 3 で並べるファイル名です。
+  const FILES = ['notes.txt', 'photo.png', 'budget.xlsx', 'draft.md', 'logo.svg', 'data.csv', 'slides.pptx', 'todo.txt'];
+
+  // App state, in the order of the demos below: plain data, and next to it the parts.
+  // createPopup, createDropdown, createTooltip and createCollapseBox keep settings and state of their
+  // own. Such a part works once it is placed on the first level of the app's state. It is written
+  // here with its settings and its content, and drawn in render with s.menu(), s.tip(...) and so on.
+  // A value given to a part stays as it was when you gave it. A function is called every time the
+  // part is drawn, with the app's state. So everything that reads the state, or the current language
+  // through t(), is given as a function.
+  // アプリの状態です。下の実演の順に、ふつうのデータと、その横に部品を並べています。
+  // createPopup・createDropdown・createTooltip・createCollapseBox は、自分の設定と状態を持つ部品です。
+  // こうした部品は、アプリの state の 1 段目に置くと使えるようになります。ここに設定と中身ごと書いておき、
+  // render の中では s.menu() や s.tip(…) のように描きます。
+  // 部品に渡した値は、渡した時点の内容のままです。関数を渡すと、部品を描くたびに、アプリの state を引数にして呼ばれます。
+  // そのため、state を読むものと、t() で今の言語を読むものは、どれも関数で渡しています。
   const state = {
+    // Demo 1. createPopup is a menu button: `trigger` is the button, the children are the items. Every
+    // child becomes a menu item unless it carries another role, like the separator line here.
+    // Choosing an item runs its onclick, closes the menu and puts the focus back on the button.
+    // `trigger` is a uiButton of yours, with any props you like (the second menu). Something without a
+    // button in it, like the text of the first menu, is put into an ordinary uiButton.
+    // closeOnSelect: false keeps a menu open after a choice.
+    // A menu opens from its button and closes by itself: on a press outside, a scroll, Escape, a choice,
+    // or when another menu opens. Your code is told through onOpenChange(next), and reads
+    // s.menu.props.open to see whether the menu is open now. To open or close it from code, call
+    // s.menu({ open: true }) or s.menu({ open: false }). Because the menu decides this itself, `open`
+    // takes true or false only, not a function. onOpenChange is not given the state, so it writes
+    // through `app`, which createApp returns further down.
+    // 実演 1。createPopup はメニューボタンです。`trigger` がボタン、子がメニューの項目です。
+    // 子はどれもメニュー項目になります。ただし、ここの区切り線のように、ほかの role を付けたものは項目になりません。
+    // 項目を選ぶと、その onclick が実行され、メニューが閉じて、フォーカスがボタンに戻ります。
+    // `trigger` には、好きな props を付けた自分の uiButton を渡します (2 つ目のメニュー)。1 つ目のメニューの文字のように
+    // ボタンを含まないものは、ふつうの uiButton の中身になります。
+    // closeOnSelect: false にすると、項目を選んでもメニューは開いたままになります。
+    // メニューはボタンから開き、自分で閉じます: 外側を押したとき、スクロールしたとき、Escape、項目を選んだとき、ほかのメニューが開いたときです。
+    // 開閉したことは onOpenChange(next) で知らされ、いま開いているかは s.menu.props.open で読めます。
+    // コードから開閉するときは s.menu({ open: true }) / s.menu({ open: false }) と書きます。
+    // 開閉はメニュー自身が決めるので、`open` に渡せるのは true か false だけで、関数は渡せません。
+    // onOpenChange には state が渡されないので、下のほうで createApp が返す `app` を通して書き込みます。
     lastAction: '-',
+    menuOpened: 0,
     showGrid: true,
     zoom: 100,
+    menu: U.createPopup(
+      {
+        trigger: () => t('Actions ▾', { ja: '操作 ▾' }),
+        onOpenChange: (next) => { if (next) app.menuOpened += 1; },
+      },
+      (s) => {
+        const act = (name) => () => { s.lastAction = name; };
+        return [
+          U.uiButton({ onclick: act(t('Rename')) }, U.uiIcon(ICON_PENCIL, { size: 16 }), t('Rename')),
+          U.uiButton({ onclick: act(t('Duplicate')) }, t('Duplicate')),
+          div({ role: 'separator', class: 'ric-popup__sep' }),
+          U.uiButton({ onclick: act(t('Delete')) }, U.uiIcon(ICON_TRASH, { size: 16 }), t('Delete')),
+        ];
+      },
+    ),
+    viewMenu: U.createPopup(
+      {
+        trigger: () => U.uiButton({ variant: 'ghost' }, U.uiIcon(ICON_EYE, { size: 16 }), t('View', { ja: '表示' })),
+        closeOnSelect: false,
+      },
+      (s) => [
+        U.uiButton(
+          {
+            // A checkbox-style item: say so with the role, and report its state with aria-checked.
+            // チェック式の項目です。role でそのことを示し、aria-checked で今の状態を伝えます。
+            role: 'menuitemcheckbox',
+            'aria-checked': String(s.showGrid),
+            onclick: () => { s.showGrid = !s.showGrid; },
+          },
+          U.uiIcon(ICON_CHECK, { size: 16, style: { visibility: s.showGrid ? 'visible' : 'hidden' } }),
+          t('Show grid', { ja: 'グリッドを表示' }),
+        ),
+        U.uiButton({ onclick: () => { s.zoom += 10; } }, t('Zoom in', { ja: '拡大' })),
+        U.uiButton({ onclick: () => { s.zoom -= 10; } }, t('Zoom out', { ja: '縮小' })),
+      ],
+    ),
+
+    // Demo 2. A menu opens below its button if it fits there, and otherwise on the side (below or
+    // above) that has more room. When it fits on neither side, it gets a maximum height that keeps it
+    // inside the window and scrolls inside. The button's text reads s.page, so `trigger` is a function too.
+    // 実演 2。メニューは、入るならボタンの下に開き、入らなければ上下のうち広いほうに開きます。
+    // 上下どちらにも入りきらないときは、ウィンドウの中に収まる高さに制限され、メニューの中がスクロールします。
+    // ボタンの文字は s.page を読むので、`trigger` も関数で渡しています。
     page: 1,
+    pageMenu: U.createPopup(
+      { trigger: (s) => [t`Page ${s.page}`, ' ▾'] },
+      (s) => Array.from({ length: 40 }, (_, i) => U.uiButton({ key: i, onclick: () => { s.page = i + 1; } }, t`Page ${i + 1}`)),
+    ),
+
+    // Demo 3. A "⋯" menu on every row, with one createPopup for all rows. Made without `trigger`, it
+    // draws no button of its own; each row's button opens it with s.rowMenu.openAt(button), and a
+    // right-click opens the same menu at the pointer with s.rowMenu.openAt(event). openAt is a method
+    // because the place to open at belongs to that one call; it is not a setting the menu keeps.
+    // Which row the menu acts on lives in s.menuRow. The items have keys: one menu serves every row,
+    // and keys keep each action on its own element when the items differ from row to row.
+    // 実演 3。行ごとの「⋯」メニューを、全行で 1 つの createPopup でまかないます。trigger を渡さずに作るので自分のボタンは描かず、
+    // 各行のボタンから s.rowMenu.openAt(ボタン) で開きます。右クリックでは、s.rowMenu.openAt(イベント) で同じメニューを
+    // ポインターの位置に開きます。openAt がメソッドなのは、開く場所がその 1 回の呼び出しだけのもので、
+    // メニューが持ち続ける設定ではないからです。どの行に対するメニューかは s.menuRow で持ちます。
+    // 項目には key を付けます。1 つのメニューを全行で使うので、行ごとに項目が変わるときも、操作ごとに別の要素が保たれます。
     menuRow: '',
     rowAction: '-',
+    rowMenu: U.createPopup((s) => {
+      const act = (name) => () => { s.rowAction = `${name}: ${s.menuRow}`; };
+      return [
+        U.uiButton({ key: 'rename', onclick: act(t('Rename')) }, t('Rename')),
+        U.uiButton({ key: 'duplicate', onclick: act(t('Duplicate')) }, t('Duplicate')),
+        U.uiButton({ key: 'delete', onclick: act(t('Delete')) }, t('Delete')),
+      ];
+    }),
+
+    // Demo 4. createDropdown is a button that opens a panel. Unlike a popup it is not a menu: the
+    // panel holds whatever you put in it, and a click inside does not close it. Escape, a click
+    // outside, or your code does: s.sortDD({ open: false }). Calling a part outside render changes the
+    // props you give and leaves the others as they are. `trigger` is the button, as for createPopup.
+    // An icon-only button needs a name for screen readers: `aria-label` gives it one.
+    // 実演 4。createDropdown は、パネルを開くボタンです。ポップアップと違ってメニューではありません。
+    // パネルには好きな内容を入れられ、中をクリックしても閉じません。閉じるのは、Escape、外側のクリック、
+    // そしてコードからの s.sortDD({ open: false }) です。render の外で部品を呼ぶと、渡した指定だけが変わり、ほかはそのまま残ります。
+    // `trigger` は、createPopup と同じくボタンです。アイコンだけのボタンには読み上げ用の名前が必要なので、`aria-label` で付けています。
     sort: 'name',
     showSize: true,
     showDate: false,
-    tipPlacement: 'auto',
-    detailsOpen: false,
-  };
+    sortDD: U.createDropdown(
+      { trigger: (s) => U.uiButton(t('Sort: ', { ja: '並び順: ' }) + s.sort, U.uiIcon(ICON_DOWN, { size: 16 })) },
+      (s) => U.uiCol(
+        { gap: 4 },
+        ['name', 'date', 'size'].map((v) =>
+          U.uiButton({ variant: v === s.sort ? 'primary' : 'ghost', onclick: () => { s.sort = v; s.sortDD({ open: false }); } }, v),
+        ),
+      ),
+    ),
+    columnsDD: U.createDropdown(
+      { trigger: () => U.uiButton({ variant: 'ghost', 'aria-label': t('Visible columns', { ja: '表示する列' }) }, U.uiIcon(ICON_EYE, { size: 16 })) },
+      (s) => U.uiCol(
+        { gap: 4 },
+        U.bindCheckbox(s, 'showSize', t('Size', { ja: 'サイズ' })),
+        U.bindCheckbox(s, 'showDate', t('Date', { ja: '日付' })),
+      ),
+    ),
 
-  // Components that keep state are registered with app.use(). They are assigned in `setup` at the
-  // bottom, which runs once before the first render, so render needs no "is it ready yet" check.
-  // 状態を持つ部品は app.use() で登録します。登録は下の `setup` で行います。
-  // setup は最初の描画の前に 1 回だけ実行されるので、render 側で「準備できたか」を確かめる必要はありません。
-  let menu, viewMenu, pageMenu, rowMenu, sortDD, columnsDD, tip, box;
+    // Demo 5. createTooltip wraps the element it describes and shows `content` while the pointer is
+    // over it or the keyboard focus is on it; Escape hides it. The element is also told that the
+    // tooltip describes it (aria-describedby), so a screen reader reads the hint after its name.
+    // `placement` is where the tooltip goes; 'auto' (the default) picks a side with enough room.
+    // One tooltip part serves every button: it is made empty here, and each place where it is drawn
+    // gives its own `content` and `placement` (see tooltipDemo below).
+    // 実演 5。createTooltip は説明したい要素を包み、ポインターが乗っている間と、キーボードのフォーカスが
+    // ある間、`content` を表示します。Escape で消えます。その要素には「このツールチップが説明している」
+    // という印 (aria-describedby) も付くので、読み上げでは名前の後にヒントが読まれます。
+    // `placement` はツールチップを出す向きです。'auto' (既定) は、余地のある側を選びます。
+    // ツールチップの部品は 1 つで、すべてのボタンをまかなえます。ここでは空のまま作り、`content` と `placement` は
+    // 描く場所ごとに渡します (下の tooltipDemo)。
+    tipPlacement: 'auto',
+    tip: U.createTooltip(),
+
+    // Demo 6. createCollapseBox animates showing and hiding its content. It has no button of its own:
+    // your button changes `open` with s.box({ open: ... }) and reads it from s.box.props.open.
+    // s.box.idFor() gives the id to put in aria-controls on that button.
+    // 実演 6。createCollapseBox は中身の表示・非表示をアニメーションで切り替えます。自分のボタンは持ちません。
+    // 自分で作ったボタンから s.box({ open: … }) で `open` を変え、今の値は s.box.props.open で読みます。
+    // s.box.idFor() は、そのボタンの aria-controls に入れる id を返します。
+    box: U.createCollapseBox(
+      { open: false },
+      () => U.uiPanel(t('The details go here. Opening and closing is animated.', { ja: 'ここに詳細な説明文が入ります。開閉はアニメーションします。' })),
+    ),
+  };
 
   // One demo on this page: a heading, a sentence that says what to try, then the live components.
   // このページの実演 1 つ分です: 見出し、試すことを書いた 1 文、その下に実際に動く部品を並べます。
@@ -116,64 +268,26 @@
     ...children,
   );
 
-  // Demo 1. createPopup is a menu button: `trigger` is the button, the children are the items. Every
-  // child becomes a menu item unless it carries another role, like the separator line here.
-  // Choosing an item runs its onclick, closes the menu and puts the focus back on the button.
-  // `trigger` is a uiButton of yours, with any props you like (the second menu). Something without a
-  // button in it, like the text of the first menu, is put into an ordinary uiButton. closeOnSelect: false keeps a menu open after a choice.
-  // 実演 1。createPopup はメニューボタンです。`trigger` がボタン、子がメニューの項目です。
-  // 子はどれもメニュー項目になります。ただし、ここの区切り線のように、ほかの role を付けたものは項目になりません。
-  // 項目を選ぶと、その onclick が実行され、メニューが閉じて、フォーカスがボタンに戻ります。
-  // `trigger` には、好きな props を付けた自分の uiButton を渡します (2 つ目のメニュー)。1 つ目のメニューの文字のように
-  // ボタンを含まないものは、ふつうの uiButton の中身になります。
-  // closeOnSelect: false にすると、項目を選んでもメニューは開いたままになります。
-  const menuDemo = (s) => {
-    const act = (name) => () => { s.lastAction = name; };
-    return demo(
+  // Demo 1 on the page. s.menu() and s.viewMenu() draw the two buttons; the menus themselves appear
+  // in the top layer when they open. The first line of text is drawn from s.menu.props.open and from
+  // the count that onOpenChange keeps.
+  // 実演 1 の表示です。s.menu() と s.viewMenu() は 2 つのボタンを描きます。メニューの本体は、開いたときに最前面の層に出ます。
+  // 下の文字の 1 行目は、s.menu.props.open と、onOpenChange が数えている回数から描いています。
+  const menuDemo = (s) =>
+    demo(
       t('createPopup: a menu button', { ja: 'createPopup: メニューボタン' }),
       t(
-        'Open a menu, then press ↓ or ↑ to move through the items and Enter to choose one. Escape closes it and puts the focus back on the button; a click anywhere else closes it too. Only one menu is open at a time. The View menu stays open while you click its items.',
-        { ja: 'メニューを開き、↓ ↑ で項目を移動して、Enter で選んでください。Escape で閉じると、フォーカスがボタンに戻ります。メニューの外をクリックしても閉じます。同時に開くメニューは 1 つだけです。「表示」メニューは、項目をクリックしても開いたままです。' },
+        'Open a menu, then press ↓ or ↑ to move through the items and Enter to choose one. Escape closes it and puts the focus back on the button; a click anywhere else closes it too. Only one menu is open at a time. The View menu stays open while you click its items. The first line under the buttons follows the Actions menu: whether it is open, and how many times it has been opened.',
+        { ja: 'メニューを開き、↓ ↑ で項目を移動して、Enter で選んでください。Escape で閉じると、フォーカスがボタンに戻ります。メニューの外をクリックしても閉じます。同時に開くメニューは 1 つだけです。「表示」メニューは、項目をクリックしても開いたままです。ボタンの下の 1 行目は「操作」メニューに合わせて変わります: いま開いているかと、これまでに開いた回数です。' },
       ),
-      U.uiRow(
-        { class: 'wrap' },
-        menu(
-          { trigger: t('Actions ▾', { ja: '操作 ▾' }) },
-          U.uiButton({ onclick: act(t('Rename')) }, U.uiIcon(ICON_PENCIL, { size: 16 }), t('Rename')),
-          U.uiButton({ onclick: act(t('Duplicate')) }, t('Duplicate')),
-          div({ role: 'separator', class: 'ric-popup__sep' }),
-          U.uiButton({ onclick: act(t('Delete')) }, U.uiIcon(ICON_TRASH, { size: 16 }), t('Delete')),
-        ),
-        viewMenu(
-          {
-            trigger: U.uiButton({ variant: 'ghost' }, U.uiIcon(ICON_EYE, { size: 16 }), t('View', { ja: '表示' })),
-            closeOnSelect: false,
-          },
-          U.uiButton(
-            {
-              // A checkbox-style item: say so with the role, and report its state with aria-checked.
-              // チェック式の項目です。role でそのことを示し、aria-checked で今の状態を伝えます。
-              role: 'menuitemcheckbox',
-              'aria-checked': String(s.showGrid),
-              onclick: () => { s.showGrid = !s.showGrid; },
-            },
-            U.uiIcon(ICON_CHECK, { size: 16, style: { visibility: s.showGrid ? 'visible' : 'hidden' } }),
-            t('Show grid', { ja: 'グリッドを表示' }),
-          ),
-          U.uiButton({ onclick: () => { s.zoom += 10; } }, t('Zoom in', { ja: '拡大' })),
-          U.uiButton({ onclick: () => { s.zoom -= 10; } }, t('Zoom out', { ja: '縮小' })),
-        ),
-      ),
+      U.uiRow({ class: 'wrap' }, s.menu(), s.viewMenu()),
+      U.uiText({ variant: 'muted' }, t`Actions menu: ${s.menu.props.open ? t('open', { ja: '開いています' }) : t('closed', { ja: '閉じています' })}, opened ${s.menuOpened} times`),
       U.uiText({ variant: 'muted' }, t`Last action: ${s.lastAction}`),
       U.uiText({ variant: 'muted' }, t`Grid: ${s.showGrid ? t('on', { ja: 'オン' }) : t('off', { ja: 'オフ' })}, zoom: ${s.zoom}%`),
     );
-  };
 
-  // Demo 2. A menu opens below its button if it fits there, and otherwise on the side (below or
-  // above) that has more room. When it fits on neither side, it gets a maximum height that keeps it
-  // inside the window and scrolls inside.
-  // 実演 2。メニューは、入るならボタンの下に開き、入らなければ上下のうち広いほうに開きます。
-  // 上下どちらにも入りきらないときは、ウィンドウの中に収まる高さに制限され、メニューの中がスクロールします。
+  // Demo 2 on the page.
+  // 実演 2 の表示です。
   const longMenuDemo = (s) =>
     demo(
       t('createPopup: more items than fit', { ja: 'createPopup: 入りきらない数の項目' }),
@@ -181,35 +295,21 @@
         'This menu has 40 items. It never runs off the window: it gets shorter and scrolls inside.',
         { ja: 'このメニューには 40 個の項目があります。ウィンドウからはみ出さず、高さが縮んで、中がスクロールします。' },
       ),
-      pageMenu(
-        { trigger: [t`Page ${s.page}`, ' ▾'] },
-        Array.from({ length: 40 }, (_, i) => U.uiButton({ key: i, onclick: () => { s.page = i + 1; } }, t`Page ${i + 1}`)),
-      ),
+      s.pageMenu(),
     );
 
-  // Demo 3. A "⋯" menu on every row, with one createPopup for all rows. Called without `trigger`, it
-  // draws no button of its own; each row's button opens it with rowMenu.openAt(button), and a
-  // right-click opens the same menu at the pointer with rowMenu.openAt(event). Which row it acts
-  // on lives in state.menuRow. The items have keys: one menu serves every row, and keys keep each
-  // action on its own element when the items differ from row to row.
-  // 実演 3。行ごとの「⋯」メニューを、全行で 1 つの createPopup でまかないます。trigger を渡さないので自分のボタンは描かず、
-  // 各行のボタンから rowMenu.openAt(ボタン) で開きます。右クリックでは、rowMenu.openAt(イベント) で同じメニューを
-  // ポインターの位置に開きます。どの行に対するメニューかは state.menuRow で持ちます。
-  // 項目には key を付けます。1 つのメニューを全行で使うので、行ごとに項目が変わるときも、操作ごとに別の要素が保たれます。
-  const FILES = ['notes.txt', 'photo.png', 'budget.xlsx', 'draft.md', 'logo.svg', 'data.csv', 'slides.pptx', 'todo.txt'];
-  const rowMenuDemo = (s) => {
-    const act = (name) => () => { s.rowAction = `${name}: ${s.menuRow}`; };
-    return demo(
+  // Demo 3 on the page. A menu without `trigger` draws nothing where s.rowMenu() is called, but it is
+  // still called on every draw: that call is what brings the menu's items up to date.
+  // 実演 3 の表示です。trigger の無いメニューは、s.rowMenu() を呼んだ場所には何も描きません。それでも描くたびに呼びます。
+  // この呼び出しで、メニューの項目が今の内容になります。
+  const rowMenuDemo = (s) =>
+    demo(
       t('createPopup + openAt: a "⋯" menu on every row', { ja: 'createPopup + openAt: 行ごとの「⋯」メニュー' }),
       t(
         'Click "⋯" on a row, or right-click a row. Near the bottom of the window the menu opens upward. Scroll the list while the menu from a "⋯" button is open: it closes, so it can never point at the wrong row.',
         { ja: '行の「⋯」をクリックするか、行を右クリックしてください。ウィンドウの下端に近い行では、メニューは上に開きます。「⋯」から開いたメニューは、開いたまま一覧をスクロールすると閉じます。別の行を指したまま残ることはありません。' },
       ),
-      rowMenu(
-        U.uiButton({ key: 'rename', onclick: act(t('Rename')) }, t('Rename')),
-        U.uiButton({ key: 'duplicate', onclick: act(t('Duplicate')) }, t('Duplicate')),
-        U.uiButton({ key: 'delete', onclick: act(t('Delete')) }, t('Delete')),
-      ),
+      s.rowMenu(),
       div(
         { class: 'file-list wide' },
         FILES.map((file) => div(
@@ -218,7 +318,7 @@
             oncontextmenu: (e) => {
               e.preventDefault();
               s.menuRow = file;
-              rowMenu.openAt(e);
+              s.rowMenu.openAt(e);
             },
           },
           file,
@@ -227,12 +327,15 @@
               variant: 'ghost',
               size: 'sm',
               // The row buttons are your own elements, so give them the menu-button attributes yourself.
+              // aria-expanded says whether this row's menu is open; s.rowMenu.props.open knows.
               // 行のボタンは自分の要素なので、メニューボタンであることを示す属性は自分で付けます。
+              // aria-expanded は、この行のメニューが開いているかを伝えます。開いているかは s.rowMenu.props.open でわかります。
               'aria-haspopup': 'menu',
+              'aria-expanded': String(s.rowMenu.props.open && s.menuRow === file),
               'aria-label': t`Actions for ${file}`,
               onclick: (e) => {
                 s.menuRow = file;
-                rowMenu.openAt(e.currentTarget);
+                s.rowMenu.openAt(e.currentTarget);
               },
             },
             U.uiIcon(ICON_MORE, { size: 16 }),
@@ -241,60 +344,33 @@
       ),
       U.uiText({ variant: 'muted' }, t`Last action: ${s.rowAction}`),
     );
-  };
 
-  // Demo 4. createDropdown is a button that opens a panel. Unlike a popup it is not a menu: the
-  // panel holds whatever you put in it, and a click inside does not close it. Escape, a click
-  // outside, or close() from your code does. `trigger` is the button, as for createPopup. An
-  // icon-only button needs a name for screen readers: `aria-label` gives it one.
-  // 実演 4。createDropdown は、パネルを開くボタンです。ポップアップと違ってメニューではありません。
-  // パネルには好きな内容を入れられ、中をクリックしても閉じません。閉じるのは、Escape、外側のクリック、コードからの close() です。
-  // `trigger` は、createPopup と同じくボタンです。アイコンだけのボタンには読み上げ用の名前が必要なので、`aria-label` で付けています。
+  // Demo 4 on the page.
+  // 実演 4 の表示です。
   const dropdownDemo = (s) =>
     demo(
       'createDropdown',
       t(
-        'The first dropdown closes when you pick a sort order, because its buttons call close(). The second one holds checkboxes and stays open while you tick them.',
-        { ja: '1 つ目のドロップダウンは、並び順を選ぶと閉じます。中のボタンが close() を呼んでいるからです。2 つ目はチェックボックスを入れてあり、チェックを付け外ししている間は開いたままです。' },
+        'The first dropdown closes when you pick a sort order, because its buttons call s.sortDD({ open: false }). The second one holds checkboxes and stays open while you tick them.',
+        { ja: '1 つ目のドロップダウンは、並び順を選ぶと閉じます。中のボタンが s.sortDD({ open: false }) を呼んでいるからです。2 つ目はチェックボックスを入れてあり、チェックを付け外ししている間は開いたままです。' },
       ),
-      U.uiRow(
-        { class: 'wrap' },
-        sortDD(
-          { trigger: U.uiButton(t('Sort: ', { ja: '並び順: ' }) + s.sort, U.uiIcon(ICON_DOWN, { size: 16 })) },
-          U.uiCol(
-            { gap: 4 },
-            ['name', 'date', 'size'].map((v) =>
-              U.uiButton({ variant: v === s.sort ? 'primary' : 'ghost', onclick: () => { s.sort = v; sortDD.close(); } }, v),
-            ),
-          ),
-        ),
-        columnsDD(
-          { trigger: U.uiButton({ variant: 'ghost', 'aria-label': t('Visible columns', { ja: '表示する列' }) }, U.uiIcon(ICON_EYE, { size: 16 })) },
-          U.uiCol(
-            { gap: 4 },
-            U.bindCheckbox(s, 'showSize', t('Size', { ja: 'サイズ' })),
-            U.bindCheckbox(s, 'showDate', t('Date', { ja: '日付' })),
-          ),
-        ),
-      ),
+      U.uiRow({ class: 'wrap' }, s.sortDD(), s.columnsDD()),
     );
 
-  // Demo 5. createTooltip wraps the element it describes and shows `content` while the pointer is
-  // over it or the keyboard focus is on it; Escape hides it. The element is also told that the
-  // tooltip describes it (aria-describedby), so a screen reader reads the hint after its name.
-  // `placement` is where the tooltip goes; 'auto' (the default) picks a side with enough room.
-  // A tooltip keeps its own state, so register one per element.
-  // 実演 5。createTooltip は説明したい要素を包み、ポインターが乗っている間と、キーボードのフォーカスが
-  // ある間、`content` を表示します。Escape で消えます。その要素には「このツールチップが説明している」
-  // という印 (aria-describedby) も付くので、読み上げでは名前の後にヒントが読まれます。
-  // `placement` はツールチップを出す向きです。'auto' (既定) は、余地のある側を選びます。
-  // ツールチップは自分の状態を持つので、要素 1 つにつき 1 つ登録します。
-  const tooltipDemo = (s) =>
-    demo(
+  // Demo 5 on the page. The same part is drawn three times. Each call gives the hint for its own
+  // button, and the tooltip shows the hint of the button the pointer or the focus is on.
+  // Give the same set of props at every place: a prop left out at one place keeps the value from
+  // the place drawn before it.
+  // 実演 5 の表示です。同じ部品を 3 回描いています。呼び出しごとにそのボタンのヒントを渡し、
+  // ツールチップには、ポインターかフォーカスのあるボタンのヒントが出ます。
+  // どの場所でも同じ組の指定を渡します。ある場所で省いた指定には、その前に描いた場所の値が使われるからです。
+  const tooltipDemo = (s) => {
+    const hint = (content, target) => s.tip({ placement: s.tipPlacement, content }, target);
+    return demo(
       'createTooltip',
       t(
-        'Choose a direction, then move the pointer over the button, or move to it with Tab. Escape hides the tooltip.',
-        { ja: '向きを選んでから、ボタンにポインターを乗せるか、Tab でボタンへ移動してください。Escape で消えます。' },
+        'Choose a direction, then move the pointer over a button, or move to it with Tab. Each button shows its own hint, and all three use one tooltip part. Escape hides the tooltip.',
+        { ja: '向きを選んでから、ボタンにポインターを乗せるか、Tab でボタンへ移動してください。ボタンごとに別のヒントが出ます。3 つとも、1 つのツールチップの部品でまかなっています。Escape で消えます。' },
       ),
       U.uiRow(
         U.uiText({ variant: 'label', for: 'tip-placement' }, 'placement'),
@@ -302,33 +378,28 @@
       ),
       div(
         { class: 'stage wide' },
-        tip(
-          { placement: s.tipPlacement, content: t('Saves the file', { ja: 'ファイルを保存します' }) },
-          U.uiButton(t('Save', { ja: '保存' })),
-        ),
+        hint(t('Saves the file', { ja: 'ファイルを保存します' }), U.uiButton(t('Save', { ja: '保存' }))),
+        hint(t('Sends the file to the printer', { ja: 'ファイルを印刷します' }), U.uiButton(t('Print', { ja: '印刷' }))),
+        hint(t('Moves the file to the trash', { ja: 'ファイルをごみ箱に移します' }), U.uiButton(t('Delete'))),
       ),
     );
+  };
 
-  // Demo 6. createCollapseBox animates showing and hiding its content. It has no button of its own:
-  // you tell it `open`. box.idFor() gives the id to put in aria-controls on your own toggle button.
-  // 実演 6。createCollapseBox は中身の表示・非表示をアニメーションで切り替えます。自分のボタンは持たず、
-  // 開くかどうかを `open` で渡します。box.idFor() は、自分で作った開閉ボタンの aria-controls に入れる id を返します。
+  // Demo 6 on the page. The button is an ordinary button of yours; the box is drawn with s.box().
+  // 実演 6 の表示です。ボタンは自分で作った普通のボタンで、箱は s.box() で描きます。
   const collapseBoxDemo = (s) =>
     demo(
       'createCollapseBox',
-      t('The button is an ordinary button that flips a boolean in the state; the box follows it.', { ja: 'ボタンは、state の真偽値を反転させるだけの普通のボタンです。箱はその値に従います。' }),
+      t('The button is an ordinary button: it reads whether the box is open and tells it to open or close.', { ja: 'ボタンは普通のボタンです。箱が開いているかを読み、開く・閉じるを箱に伝えます。' }),
       U.uiButton(
         {
-          'aria-expanded': String(s.detailsOpen),
-          'aria-controls': box.idFor(),
-          onclick: () => { s.detailsOpen = !s.detailsOpen; },
+          'aria-expanded': String(s.box.props.open),
+          'aria-controls': s.box.idFor(),
+          onclick: () => { s.box({ open: !s.box.props.open }); },
         },
-        s.detailsOpen ? t('Hide details', { ja: '詳細を隠す' }) : t('Show details', { ja: '詳細を表示' }),
+        s.box.props.open ? t('Hide details', { ja: '詳細を隠す' }) : t('Show details', { ja: '詳細を表示' }),
       ),
-      box(
-        { open: s.detailsOpen },
-        U.uiPanel(t('The details go here. Opening and closing is animated.', { ja: 'ここに詳細な説明文が入ります。開閉はアニメーションします。' })),
-      ),
+      s.box(),
     );
 
   const app = ricdom.createApp(
@@ -350,22 +421,12 @@
         U.uiSeparator(),
         collapseBoxDemo(s),
       ),
-    {
-      setup: (a) => {
-        menu = a.use(U.createPopup());
-        viewMenu = a.use(U.createPopup());
-        pageMenu = a.use(U.createPopup());
-        rowMenu = a.use(U.createPopup());
-        sortDD = a.use(U.createDropdown());
-        columnsDD = a.use(U.createDropdown());
-        tip = a.use(U.createTooltip());
-        box = a.use(U.createCollapseBox());
-      },
-    },
   );
 
-  // Site helper: t() returns a plain string, so draw again once when the language changes.
+  // Site helper: t() returns a plain string, so draw again once when the language changes. The parts
+  // follow too, because their texts were given as functions.
   // サイトの補助: t() の戻り値はただの文字列なので、言語が変わったら 1 回描き直します。
+  // 部品の文字も、関数で渡してあるので一緒に変わります。
   onLangChange(() => app.renderNow());
 </script>
 </body>

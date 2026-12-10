@@ -60,6 +60,8 @@ export interface FloatingMenu {
   isClosing(): boolean;
   /** 本体のクラスに付ける向き。 */
   dir(): FloatingDir;
+  /** 開くよう頼まれたが、まだ描かれていないので待っている (開発用の「描かれていません」の警告が読む) */
+  pending(): boolean;
   /** 本体の inline style (位置・高さの制限。実測中は visibility: hidden)。 */
   bodyStyle(): Record<string, string>;
   /** openAt(element) で覚えた基準要素 (閉じ終わると null)。 */
@@ -325,7 +327,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
         enumerable: true,
         get: shown,
         set: (next: unknown) => {
-          if ((bakedDevMode ?? isDevMode()) && typeof next === 'function') console.warn('ricdom: メニュー (createPopup / createDropdown) の open には、true か false を渡してください。関数は渡せません。');
+          if ((bakedDevMode ?? isDevMode()) && typeof next === 'function') console.warn('ricdom: メニュー (createPopup / createDropdown) の open には、true か false を渡してください。関数は渡せません (開閉は部品が持ちます)。アプリの state に写すときは onOpenChange を使ってください。');
           const el = options.triggerEl();
           viaProps = true; // 変えた側 (部品の共通の仕組み) が onOpenChange(next, 'api') を呼ぶ
           if (next !== true) closeFromApi();
@@ -336,6 +338,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
       });
     },
     dir: () => dir,
+    pending: () => wantOpen,
     bodyStyle: () => ({ ...posToStyle(pos), ...(isMeasuring ? { visibility: 'hidden' } : {}) }),
     anchorEl: () => anchorEl,
     exclusiveSelf,

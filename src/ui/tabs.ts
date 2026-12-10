@@ -53,7 +53,7 @@ let nextTabsId = 0;
 export const createTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (...args: unknown[]) => {
   const id = ++nextTabsId;
   const guard: AttachGuard = createAttachGuard('createTabs', { args });
-  const value = createPartValue<string>(guard, 'value', '');
+  const value = createPartValue<string>(guard, 'value'); // 既定は先頭の項目。項目から決まるので、最初の描画で決める
 
   const tablistMarker = `ricdom-tabs-${id}`;
   const tabId = (key: string): string => `ricdom-tabs-${id}-${encodeURIComponent(key)}-tab`;

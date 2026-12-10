@@ -136,7 +136,6 @@
   var showSource = opts.source !== false;
   var showSamples = opts.samples !== false && index >= 0;
 
-  var dlg = null;
   var loadSource = function () {
     var fallback = function () { return '<!DOCTYPE html>\n' + document.documentElement.outerHTML; };
     if (location.protocol === 'file:') return Promise.resolve(fallback()); // fetch is blocked on file://
@@ -155,7 +154,32 @@
 
   app = ricdom.createApp(
     host,
-    { theme: theme, lang: I.getLang(), source: '' },
+    {
+      theme: theme,
+      lang: I.getLang(),
+      source: '',
+      // The "Source" dialog (only on pages that have the button). A component that keeps state
+      // of its own goes on the first level of the app's state, with its settings and its
+      // content. The title, the "Close" button and the body are given as functions: a function
+      // is called each time the dialog is drawn, so they follow the language and s.source.
+      // (A plain value would stay as it was given.)
+      dlg: showSource
+        ? U.createDialog(
+          {
+            title: function () { return t('Page source'); },
+            width: 'min(900px, 94vw)',
+            actions: function (s) {
+              return [U.uiButton({ onclick: function () { s.dlg({ open: false }); } }, t('Close'))];
+            },
+          },
+          // uiCodePre colours the page's HTML with window.hljs (loaded by every page; the
+          // `html` grammar also highlights the inline <script> blocks as JavaScript).
+          function (s) {
+            return U.uiCodePre({ lang: 'html', maxHeight: '60vh', style: { fontSize: '12px', tabSize: 2 } }, s.source);
+          },
+        )
+        : null,
+    },
     function (s) {
       var prev = showSamples && index > 0 ? samples[index - 1] : null;
       var next = showSamples && index < samples.length - 1 ? samples[index + 1] : null;
@@ -173,8 +197,10 @@
           ? U.uiButton(
             {
               size: 'sm',
+              // The source is fetched first, so the dialog is opened from here and not by a
+              // `trigger`: s.dlg({ open: true }) outside render changes the dialog.
               onclick: function () {
-                loadSource().then(function (text) { s.source = text; dlg.open(); });
+                loadSource().then(function (text) { s.source = text; s.dlg({ open: true }); });
               },
             },
             t('Source'),
@@ -198,21 +224,11 @@
             onchange: function (e) { I.setLang(e.target.value); },
           }),
         ),
-        dlg
-          ? dlg(
-            {
-              title: t('Page source'),
-              width: 'min(900px, 94vw)',
-              actions: [U.uiButton({ onclick: function () { dlg.close(); } }, t('Close'))],
-            },
-            // uiCodePre colours the page's HTML with window.hljs (loaded by every page; the
-            // `html` grammar also highlights the inline <script> blocks as JavaScript).
-            U.uiCodePre({ lang: 'html', maxHeight: '60vh', style: { fontSize: '12px', tabSize: 2 } }, s.source),
-          )
-          : null,
+        // Drawing the dialog: it has no `trigger`, so nothing appears here, and the dialog itself
+        // is drawn above the page while it is open.
+        showSource ? s.dlg() : null,
       );
     },
-    { setup: function (a) { dlg = a.use(U.createDialog()); } },
   );
 
   I.onLangChange(function (lang) { app.lang = lang; });

@@ -5,6 +5,114 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.45] — one notation for the components that keep state
+
+The components made by a `create…` function are now written the same way when you make them, change
+them and draw them, and they are registered by putting them into the state. **The old notation is gone**
+(`setup`, `app.use()`, the methods `open()` / `close()` / `isOpen()` / `getValue()` / …, the `defaultX`
+props). An app that uses any `create…` component has to be changed; the table below lists every change.
+
+The aim is that the API can be derived from a few rules instead of being remembered:
+
+1. **Put the component on the first level of the state.** That registers it.
+   `createApp('#app', { dlg: createDialog({ title: 'Settings' }, 'Body') }, (s) => s.dlg())`
+2. **Make, change and draw are the same call, `f(props?, ...children)`.** Make: `createDialog(props, ...children)`.
+   Draw, in `render`: `s.dlg()`. Change, anywhere else: `s.dlg({ open: true })`. Read: `s.dlg.props.open`.
+3. **A value stays as it was when you gave it; a function `(s) => …` is called at every draw.** This holds
+   for every prop except the `on…` handlers, and for the children.
+4. **When the user changes something, the component changes its own prop and calls `onXChange(next)`.**
+   When your code changes it, the same handler is called with `'api'` as the second argument.
+
+**Updating an app**
+
+1. Load the development build (`ricdom.iife.js` and `ricdom-ui.iife.js`, or your bundler's development
+   mode). It warns about `setup`, about every old prop name, and about a component that is not in the
+   state. TypeScript reports the old names as errors.
+2. Change the code with this table. `x` is the key under which the component is in the state.
+
+| Up to alpha.44 | From alpha.45 |
+|---|---|
+| `let dlg;` … `createApp(t, state, render, { setup: (app) => { dlg = app.use(createDialog()); } })` | `createApp(t, { …, dlg: createDialog({ … }, …) }, render)` |
+| `app.use(part)` after the start | `app.key = part`. `delete app.key` disposes it |
+| settings at every draw: `dlg({ title: 'T', actions: […] }, body)` | settings when it is made: `createDialog({ title: 'T', actions: […] }, body)`; draw with `s.dlg()` |
+| content that shows state, given at draw | give a function: `createDialog({ title: (s) => s.name }, (s) => bindInput(s, 'name'))` |
+| `dlg.open()` / `dlg.close()` / `dlg.isOpen()` | `s.dlg({ open: true })` / `s.dlg({ open: false })` / `s.dlg.props.open` |
+| `dlg.open({ returnFocus: el })` | `s.dlg({ open: true, returnFocus: el })` |
+| `menu.close()`, `dd.close()`, `menu.isOpen()` | `s.menu({ open: false })`, `s.menu.props.open` |
+| `tabs.getValue()` | `s.tabs.props.value`; to switch: `s.tabs({ value: 'b' })` |
+| `split.getSize()`, `split.isOpen()`, `split.toggle()` | `s.split.props.size`, `s.split.props.open`, `s.split({ open: !s.split.props.open })`; to set a size: `s.split({ size: 320 })` |
+| `acc.isOpen(key)`, `panel.isOpen(path)` | `s.acc.props.value.includes(key)`, `s.panel.props.openFolders.includes(path)` |
+| `defaultOpen`, `defaultValue`, `defaultSize` | `open`, `value`, `size` when it is made |
+| your state decides: `open: s.shown, onOpenChange: (next) => { s.shown = next; }` at draw | `open: (s) => s.shown, onOpenChange: (next) => { app.shown = next; }` when it is made |
+| accordion `open: { a: true }`, `defaultOpen`, `onOpenChange(next, key)` | `value: ['a']` (array of the open keys), `onValueChange(next, key)` |
+| tweak panel `open: { 'a.b': true }`, `defaultOpen`, `onOpenChange(next, path)` | `openFolders: ['a.b']` (array of paths), `onOpenFoldersChange(next, path)` |
+| `toast.show(msg, { type: 'error' })` | `s.toast.show(msg, { variant: 'error' })` |
+| types `UsePart`, `DialogOpenOptions`, `ToastType` | `Part`, (none), `ToastVariant` |
+
+Nothing changes for `uiButton` and the other `ui…` functions, `bind…`, tags, `component`, state and keys.
+`createToast()` and `createFocusWhen()` still take no arguments; only where they live changes
+(`{ toast: createToast() }`, `s.toast.show(…)`).
+
+### Added
+
+- **`trigger` for `createDialog`**, as for popup and dropdown: `createDialog({ trigger: uiButton('Edit'), … })`
+  draws the button where you draw `s.dlg()`, and the button opens the dialog.
+- **One tooltip for many targets.** A tooltip remembers `content` and `placement` for each place where it is
+  drawn: `s.tip({ content: 'Save' }, saveButton)`, `s.tip({ content: 'Copy' }, copyButton)`. Before, every
+  place showed the content that was drawn last.
+- **`s.split({ size })`** sets the size of a splitter from your code, for example a size that was saved.
+- `createApp` warns in the development build about an option it does not know (`setup`), and logs an error
+  for a `portalTo` that is not an element (it then uses its own portal instead of throwing).
+- **The development build warns when a dialog, popup or dropdown is opened but `render` does not draw it**
+  (`s.dlg()` is missing). Before, the dialog stayed invisible and a popup opened by `openAt()` showed an
+  empty menu, without a message.
+- **Defaults are in `props` from the moment the component is made**: `createDialog().props.open` is `false`,
+  `createSplitter().props.size` is `240`. (`value` of tabs is the exception: the first item, decided at the
+  first draw.)
+
+### Changed
+
+- **`app.unmount()` removes what the app drew**, from the target and from the portal. Before, the elements
+  stayed in the page: an open dialog kept covering the page with nothing left to close it.
+- **`portalTo`: the app draws into a container of its own inside the element you give.** The element may
+  have other content, and several apps can share one element. Before, content that was already in the
+  element made the app draw nothing there.
+- `popup.openAt()` accepts `ev.currentTarget` without a cast in TypeScript (`null` logs an error and opens nothing).
+- `use` is an ordinary state key now. The reserved keys are `render`, `renderNow`, `nextRender`, `unmount`, `refs`.
+
+### Fixed
+
+- **Splitter: several arrow keys within one frame moved the border by one step only**, when the size was
+  held by the app. Each key press now starts from the size after the previous one, in every way of holding
+  the size. (Reported by a consumer app.)
+- **A function given to a DOM property** (`uiButton({ disabled: (s) => s.busy })`) made the property true
+  without a message. The development build now warns and sets nothing, as it did for attributes.
+- **Tweak panel: editing a value inside a folder logged "…再描画が発火されませんでした"** in the development
+  build, although the panel had asked for the redraw. A component that asks for a redraw now clears that
+  pending warning, as `renderNow()` does. (Also in alpha.44 and before.)
+- **`toast.show()` on a toast that is not in the state did nothing, silently.** It logs the same error as
+  the other components. Unknown options of `show` are reported in the development build.
+
+### Limits that remain
+
+- `open` of `createPopup` and `createDropdown` takes a value, not a function: a menu closes itself (a click
+  outside, Escape, scrolling, choosing an item, another menu) and reports it with `onOpenChange`. A function
+  is a type error and a warning in the development build.
+- A collapse box that is drawn at several places needs a `key` at each place.
+- `props.value` of tabs is `undefined` until the tabs are drawn once, when no `value` was given (the default
+  is the first item). Give `value` when you make the tabs if you read it earlier.
+- TypeScript: a function prop that reads `app` (`value: () => app.tab`) makes the type of `app` circular
+  (TS7022). Read the state from the argument instead (`value: (s) => s.tab`). Handlers (`on…`) may use `app`.
+
+### Documentation
+
+- README, tutorial, guide, SPEC, the 16 samples, `llms.txt` and `llms-full.txt` use the new notation only.
+
+### Size (gzip, minified)
+
+- core: 5,335 → 5,585 bytes. `ricdom/ui`: 26,500 → 26,907. `ricdom/md-editor`: 5,301 → 5,661
+  (it carries its own copy of the mechanism that the components share).
+
 ## [2.0.0-alpha.44] — keyed elements that stay are not moved
 
 No names change. Apps do not have to be changed.

@@ -477,13 +477,17 @@ const safeSetOverrideValue = (label: string, set: (v: unknown) => void, val: unk
 // data[k] を読み書きする (パイロット移行の報告 #1)。
 const buildDataDrivenRow = (k: string, data: Record<string, unknown>, ov: TweakKeyOverride | undefined, pathPrefix: string, ctx: FolderCtx): RicNode => {
   const path = pathPrefix ? `${pathPrefix}.${k}` : k;
+  // 宣言 (const) を含まない形で書く: `if (定数) { const … }` は、条件が false に畳まれても min に残る (実測)
   if ((bakedDevMode ?? isDevMode()) && ov) {
-    const known: PropShapes<TweakKeyOverride> = {
-      label: 'any', type: 'string', min: 'number', max: 'number', step: 'number', options: 'array', disabled: 'boolean', placeholder: 'string', maxlength: 'number',
-      summary: 'any', keys: 'any', rows: 'array', get: 'function', set: 'function',
-    };
-    if (!ctx.told.has(path)) ctx.told.set(path, new Set());
-    checkProps(`createTweakPanel の keys (${path})`, ov, known, ctx.told.get(path)!);
+    checkProps(
+      `createTweakPanel の keys (${path})`,
+      ov,
+      {
+        label: 'any', type: 'string', min: 'number', max: 'number', step: 'number', options: 'array', disabled: 'boolean', placeholder: 'string', maxlength: 'number',
+        summary: 'any', keys: 'any', rows: 'array', get: 'function', set: 'function',
+      } satisfies PropShapes<TweakKeyOverride>,
+      ctx.told.get(path) ?? ctx.told.set(path, new Set()).get(path)!,
+    );
   }
   const label = (ov && ov.label) || k;
   const hasGetOverride = typeof ov?.get === 'function';

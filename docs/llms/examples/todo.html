@@ -25,8 +25,16 @@
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? []; } catch { return []; } };
 
-  let tabs;
-  const state = { draft: '', filter: 'all', items: load() };
+  const state = {
+    draft: '',
+    items: load(),
+    // The row of tabs is the filter. It keeps the chosen key itself: s.filter.props.value
+    filter: createTabs({
+      variant: 'pill',
+      value: 'all',
+      items: [{ key: 'all', label: 'All' }, { key: 'open', label: 'Open' }, { key: 'done', label: 'Done' }],
+    }),
+  };
 
   // Every change replaces the array, then saves it.
   const setItems = (s, items) => { s.items = items; localStorage.setItem(KEY, JSON.stringify(items)); };
@@ -48,7 +56,8 @@
 
   const app = createApp('#app', state, (s) => {
     const done = s.items.filter((it) => it.done).length;
-    const shown = s.items.filter((it) => s.filter === 'all' || it.done === (s.filter === 'done'));
+    const filter = s.filter.props.value;
+    const shown = s.items.filter((it) => filter === 'all' || it.done === (filter === 'done'));
     return uiCol(
       uiText({ variant: 'title' }, 'To-do'),
       form(
@@ -58,16 +67,11 @@
           uiButton({ type: 'submit', variant: 'primary' }, 'Add'),
         ),
       ),
-      tabs({
-        variant: 'pill',
-        value: s.filter,
-        onValueChange: (next) => { s.filter = next; },
-        items: [{ key: 'all', label: 'All' }, { key: 'open', label: 'Open' }, { key: 'done', label: 'Done' }],
-      }),
+      s.filter(),
       uiPanel(shown.length ? shown.map((it) => row(s, it)) : uiText({ variant: 'muted' }, 'Nothing here.')),
       s.items.length > 0 && uiProgress({ value: done / s.items.length, label: `${done} of ${s.items.length} done` }),
     );
-  }, { setup: (a) => { tabs = a.use(createTabs()); } });
+  });
 </script>
 </body>
 </html>

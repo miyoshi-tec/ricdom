@@ -42,19 +42,36 @@
     small({ id: `${id}-error`, class: 'error', role: 'alert' }, error),
   ));
 
-  let dialog;
-  let toast;
-  const state = { data: { ...EMPTY }, tried: false, confirming: false, sending: false };
+  const state = {
+    data: { ...EMPTY },
+    tried: false,
+    confirming: false,
+    sending: false,
+    toast: createToast(),
+    // The dialog is open while s.confirming is true. Its buttons and its body show the state, so they are functions.
+    confirm: createDialog(
+      {
+        title: 'Send this?',
+        open: (s) => s.confirming,
+        onOpenChange: (next) => { if (!app.sending) app.confirming = next; },
+        actions: (s) => [
+          uiButton({ disabled: s.sending, onclick: () => { s.confirming = false; } }, 'Back'),
+          uiButton({ variant: 'primary', disabled: s.sending, onclick: () => send(s) }, s.sending ? 'Sending…' : 'Send'),
+        ],
+      },
+      (s) => uiCodePre({ obj: s.data }),
+    ),
+  };
 
   const submit = (s) => { s.tried = true; if (!Object.values(validate(s.data)).some(Boolean)) s.confirming = true; };
   const send = async (s) => {
     s.sending = true;
     await new Promise((resolve) => setTimeout(resolve, 400)); // stands in for fetch(...)
     Object.assign(s, { data: { ...EMPTY }, tried: false, confirming: false, sending: false });
-    toast.show('Sent. Thank you!', { type: 'success' });
+    s.toast.show('Sent. Thank you!', { variant: 'success' });
   };
 
-  createApp('#app', state, (s) => {
+  const app = createApp('#app', state, (s) => {
     const d = s.data; // one level below the state: bind* can write to it directly
     const errors = s.tried ? validate(d) : {};
     const invalid = (name) => ({ id: name, 'aria-invalid': errors[name] ? 'true' : 'false', 'aria-describedby': `${name}-error` });
@@ -79,21 +96,8 @@
           uiRow(uiButton({ type: 'submit', variant: 'primary' }, 'Review and send')),
         ),
       ),
-      dialog(
-        {
-          title: 'Send this?',
-          open: s.confirming,
-          onOpenChange: (next) => { if (!s.sending) s.confirming = next; },
-          actions: [
-            uiButton({ disabled: s.sending, onclick: () => { s.confirming = false; } }, 'Back'),
-            uiButton({ variant: 'primary', disabled: s.sending, onclick: () => send(s) }, s.sending ? 'Sending…' : 'Send'),
-          ],
-        },
-        uiCodePre({ obj: d }),
-      ),
+      s.confirm(),
     );
-  }, {
-    setup: (app) => { dialog = app.use(createDialog()); toast = app.use(createToast()); },
   });
 </script>
 </body>

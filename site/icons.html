@@ -64,16 +64,16 @@
     descriptor: icons[exportName],
   }));
 
-  const state = { size: 32, strokeWidth: 2, query: '' };
-  let toast;
+  // The toast keeps a state of its own, so it sits on the first level of the app's state.
+  const state = { size: 32, strokeWidth: 2, query: '', toast: U.createToast() };
 
   const copy = async (entry) => {
     const text = `import { ${entry.exportName} } from 'ricdom/icons';\n// ${JSON.stringify(entry.descriptor)}`;
     try {
       await navigator.clipboard.writeText(text);
-      toast.show(t`Copied ${entry.exportName}`, { type: 'success' });
+      app.toast.show(t`Copied ${entry.exportName}`, { variant: 'success' });
     } catch {
-      toast.show(t('Could not copy to the clipboard'), { type: 'error' });
+      app.toast.show(t('Could not copy to the clipboard'), { variant: 'error' });
     }
   };
 
@@ -116,7 +116,6 @@
         ),
       );
     },
-    { setup: (a) => { toast = a.use(U.createToast()); } },
   );
 
   // Strings read through t() are plain values, so re-render when the language changes.

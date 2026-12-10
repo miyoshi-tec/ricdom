@@ -61,33 +61,177 @@
   addDict('ja', {
     'Cancel': 'キャンセル',
     'Keyboard focus is on: {0}': 'キーボードのフォーカスの位置: {0}',
-    'Last reason passed to onOpenChange: {0}': '最後に onOpenChange へ渡された理由: {0}',
+    'Closed by: {0}': '閉じた理由: {0}',
     'Message {0}': 'メッセージ {0}',
   });
 
-  // App state. name / email / focusOn belong to demo 2, discardOpen / closeReason to demo 3,
-  // and the rest to the createFocusWhen demo at the bottom.
-  // アプリの状態です。name / email / focusOn は実演 2、discardOpen / closeReason は実演 3、
+  // For demo 2: one line that says where the keyboard focus is. It is drawn on the page and inside the dialog.
+  // 実演 2 のための 1 行です。キーボードのフォーカスがどこにあるかを表示します。ページの上と、ダイアログの中の両方に描きます。
+  const focusLine = (s) => U.uiText({ variant: 'muted' }, t`Keyboard focus is on: ${s.focusOn}`);
+
+  // App state. The plain values come first: name / email / focusOn belong to demo 2, discardOpen / closedBy
+  // to demo 3, and the rest to the createFocusWhen demo at the bottom.
+  // After them come the dialogs, the toast and focusWhen. These components keep settings and state of their own
+  // (a dialog: its title, its content, whether it is open; the toast: its queue of messages). Putting one on
+  // the first level of the state is what registers it with the app. Then render draws it with s.confirmDlg(),
+  // and your code changes it with s.confirmDlg({ open: false }).
+  // What you give to createDialog: a value stays as it was when you gave it; a function is called every time
+  // the dialog is drawn, with the app's state. So everything that reads the state is given as a function,
+  // and on this page so is every text from t(), because the language can be switched while the page is open.
+  // アプリの状態です。前半はふつうの値です。name / email / focusOn は実演 2、discardOpen / closedBy は実演 3、
   // 残りはいちばん下の createFocusWhen の実演で使います。
+  // 後半は、ダイアログ・トースト・focusWhen です。これらの部品は、自分の設定と状態 (ダイアログなら見出し・中身・
+  // 開いているか、トーストなら待ち行列) を持ちます。state の 1 段目に置くと、アプリに登録されます。
+  // 描くときは render の中で s.confirmDlg()、コードから変えるときは s.confirmDlg({ open: false }) と書きます。
+  // createDialog に渡すもののうち、値は渡した時点の内容のまま残り、関数は描くたびにアプリの state を引数にして呼ばれます。
+  // そのため、state を読むものは関数で渡します。このページでは t() の文字列もすべて関数で渡しています。
+  // ページを開いたまま言語を切り替えられるためです。
   const state = {
     name: '',
     email: '',
     focusOn: '-',
     discardOpen: false,
-    closeReason: '-',
+    closedBy: '-',
     fileName: 'notes.txt',
     editing: false,
-    reportOpen: false,
     subject: '',
     details: '',
-  };
 
-  // These components keep their own state (open or closed, the queue of toasts), so each one is
-  // registered once with app.use(). They are assigned in `setup` at the bottom, which runs once
-  // right before the first render, so render can call them from its very first run.
-  // これらの部品は自分の状態 (開いているか、トーストの待ち行列) を持つので、app.use() で 1 回だけ登録します。
-  // 登録は下の `setup` で行います。setup は最初の描画の直前に 1 回だけ実行されるので、render は初回から呼び出せます。
-  let confirmDlg, formDlg, discardDlg, reportDlg, toast, focusWhen;
+    // Demo 1. `trigger` is the button that opens the dialog, `title` is the heading, `actions` are the buttons
+    // in the footer, and the children are the body. The buttons in the footer close the dialog from code:
+    // s.confirmDlg({ open: false }).
+    // 実演 1。`trigger` は開くボタン、`title` は見出し、`actions` はフッターのボタン、子は本文です。
+    // フッターのボタンは、s.confirmDlg({ open: false }) でコードから閉じています。
+    confirmDlg: U.createDialog(
+      {
+        trigger: () => U.uiButton({ variant: 'primary' }, t('Delete 3 files…', { ja: '3 個のファイルを削除…' })),
+        title: () => t('Delete files', { ja: 'ファイルの削除' }),
+        actions: (s) => [
+          U.uiButton({ onclick: () => { s.confirmDlg({ open: false }); } }, t('Cancel')),
+          U.uiButton(
+            {
+              variant: 'primary',
+              onclick: () => {
+                s.confirmDlg({ open: false });
+                s.toast.show(t('Moved 3 files to the trash', { ja: '3 個のファイルをごみ箱へ移動しました' }), { variant: 'success' });
+              },
+            },
+            t('Delete', { ja: '削除' }),
+          ),
+        ],
+      },
+      () => t('3 files will be moved to the trash.', { ja: '3 個のファイルをごみ箱へ移動します。' }),
+    ),
+
+    // Demo 2. This dialog has no `trigger`: a button of your own opens it (see keyboardDemo below).
+    // The body reads the state (the two fields, the focus line), so it is a function.
+    // 実演 2。このダイアログには `trigger` がありません。自分のボタンから開きます (下の keyboardDemo)。
+    // 本文は state を読む (2 つの入力欄と、フォーカスの位置の行) ので、関数で渡しています。
+    formDlg: U.createDialog(
+      {
+        title: () => t('Edit profile', { ja: 'プロフィールの編集' }),
+        actions: (s) => [
+          U.uiButton({ onclick: () => { s.formDlg({ open: false }); } }, t('Cancel')),
+          U.uiButton({ variant: 'primary', onclick: () => { s.formDlg({ open: false }); } }, t('Save', { ja: '保存' })),
+        ],
+      },
+      (s) => U.uiCol(
+        U.bindInput(s, 'name', { 'aria-label': t('Name', { ja: '名前' }), placeholder: t('Name', { ja: '名前' }) }),
+        U.bindInput(s, 'email', { 'aria-label': t('Email', { ja: 'メールアドレス' }), placeholder: t('Email', { ja: 'メールアドレス' }), type: 'email' }),
+        focusLine(s),
+      ),
+    ),
+
+    // Demo 3. `open` given as a function: the dialog is open exactly while s.discardOpen is true.
+    // When the user closes it, the dialog does not change anything itself. It calls onOpenChange(next, reason):
+    // next is false, and reason is 'close-button' (the ✕), 'escape' or 'overlay' (the backdrop). The dialog
+    // closes because the handler writes the state. The handler is not called during render and gets no state
+    // as an argument, so it writes through `app`, the value that createApp returns at the bottom.
+    // The two buttons in the footer are your own code: they write s.discardOpen themselves (onOpenChange is
+    // not called for that), and they know their own reason.
+    // A dialog that holds `open` itself, like the other three on this page, calls onOpenChange too when your
+    // code changes it with s.confirmDlg({ open: false }); the reason is then 'api'.
+    // `autofocus: true` on a control makes it the one that gets the focus when the dialog opens.
+    // 実演 3。`open` を関数で渡すと、s.discardOpen が true の間だけ開きます。
+    // 利用者が閉じようとしても、ダイアログは自分では何も変えず、onOpenChange(next, reason) を呼びます。
+    // next は false、reason (理由) は 'close-button' (✕)・'escape'・'overlay' (幕) です。
+    // 実際に閉じるのは、その中での state への代入です。onOpenChange は render の外で呼ばれ、state を引数に受け取らないので、
+    // いちばん下で createApp が返す `app` を通して書き込みます。
+    // フッターの 2 つのボタンは自分のコードです。自分で s.discardOpen に書き込み (このとき onOpenChange は呼ばれません)、
+    // 理由も自分で書きます。
+    // このページのほかの 3 つのように `open` を自分で持つダイアログは、コードから s.confirmDlg({ open: false }) で
+    // 変えたときにも onOpenChange を呼びます。そのときの理由は 'api' です。
+    // 操作部品に `autofocus: true` を付けると、開いたときにその部品へフォーカスが移ります。
+    discardDlg: U.createDialog(
+      {
+        open: (s) => s.discardOpen,
+        onOpenChange: (next, reason) => {
+          app.discardOpen = next;
+          app.closedBy = reason;
+        },
+        title: () => t('Discard changes?', { ja: '変更を破棄しますか？' }),
+        actions: (s) => [
+          U.uiButton(
+            {
+              onclick: () => {
+                s.discardOpen = false;
+                s.closedBy = 'my-discard-button';
+                s.toast.show(t('Changes discarded', { ja: '変更を破棄しました' }), { variant: 'warning' });
+              },
+            },
+            t('Discard', { ja: '破棄' }),
+          ),
+          U.uiButton(
+            {
+              variant: 'primary',
+              autofocus: true,
+              onclick: () => {
+                s.discardOpen = false;
+                s.closedBy = 'my-keep-button';
+              },
+            },
+            t('Keep editing', { ja: '編集を続ける' }),
+          ),
+        ],
+      },
+      () => t('Your edits have not been saved.', { ja: '編集した内容は、まだ保存されていません。' }),
+    ),
+
+    // Demo 5. A `trigger` that is only a text becomes an ordinary button. The textarea carries `ref: 'details'`,
+    // the name that focusWhen looks for (see focusWhenDemo below).
+    // 実演 5。`trigger` に文字だけを渡すと、ふつうのボタンになります。textarea には `ref: 'details'` を付けています。
+    // focusWhen が探す名前です (下の focusWhenDemo)。
+    reportDlg: U.createDialog(
+      {
+        trigger: () => t('Report a problem…', { ja: '問題を報告…' }),
+        title: () => t('Report a problem', { ja: '問題の報告' }),
+        actions: (s) => [
+          U.uiButton({ onclick: () => { s.reportDlg({ open: false }); } }, t('Cancel')),
+          U.uiButton(
+            {
+              variant: 'primary',
+              onclick: () => {
+                s.reportDlg({ open: false });
+                s.toast.show(t('Report sent', { ja: '報告を送信しました' }), { variant: 'success' });
+              },
+            },
+            t('Send', { ja: '送信' }),
+          ),
+        ],
+      },
+      (s) => U.uiCol(
+        U.bindInput(s, 'subject', { 'aria-label': t('Subject', { ja: '件名' }), placeholder: t('Subject', { ja: '件名' }) }),
+        U.bindTextarea(s, 'details', { ref: 'details', 'aria-label': t('What happened?', { ja: '何が起きましたか？' }), placeholder: t('What happened?', { ja: '何が起きましたか？' }) }),
+      ),
+    ),
+
+    // createToast() and createFocusWhen() take no settings. The toast does not have to be drawn:
+    // s.toast.show(...) is all there is. s.focusWhen(...) is called in render.
+    // createToast() と createFocusWhen() には、渡す設定がありません。トーストは描かなくてよく、
+    // s.toast.show(...) を呼ぶだけです。s.focusWhen(...) は render の中で呼びます。
+    toast: U.createToast(),
+    focusWhen: U.createFocusWhen(),
+  };
 
   // One demo on this page: a heading, a sentence that says what to try, then the live components.
   // このページの実演 1 つ分です: 見出し、試すことを書いた 1 文、その下に実際に動く部品を並べます。
@@ -98,47 +242,33 @@
     ...children,
   );
 
-  // Demo 1. Your own button opens the dialog with dlg.open(), and dlg.close() closes it from code.
-  // `actions` are the buttons in the footer, the children are the body. Opening puts the focus on the first
-  // control in the body, or (as here, where the body is only text) on the first footer button.
-  // 実演 1。自分のボタンから dlg.open() で開き、dlg.close() でコードから閉じます。`actions` はフッターのボタン、
-  // 子は本文です。開くと、本文の最初の操作部品にフォーカスが移ります。
+  // Demo 1. Drawing a dialog that has a `trigger` gives that button, in this place; it also gets the
+  // attribute that says "this opens a dialog". The dialog itself is drawn on top of the page, outside this panel.
+  // Opening puts the focus on the first control in the body, or (as here, where the body is only text)
+  // on the first footer button.
+  // 実演 1。`trigger` を持つダイアログを描くと、その場所に開くボタンが出ます。「ダイアログを開く」ことを示す属性も付きます。
+  // ダイアログ本体は、このパネルの外、ページの手前に描かれます。開くと、本文の最初の操作部品にフォーカスが移ります。
   // ここのように本文が文字だけのときは、フッターの最初のボタンに移ります。
-  const quickDemo = () =>
+  const quickDemo = (s) =>
     demo(
       'createDialog',
       t(
-        'Open it, then close it in four ways: the ✕ button, the Escape key, a click on the backdrop (the dimmed area around it), or a button of your own that calls dlg.close().',
-        { ja: '開いてから、4 通りの方法で閉じてみてください: ✕ ボタン、Escape キー、幕 (まわりの暗くなった部分) のクリック、dlg.close() を呼ぶ自分のボタン。' },
+        'Open it, then close it in four ways: the ✕ button, the Escape key, a click on the backdrop (the dimmed area around it), or a button of your own that calls s.confirmDlg({ open: false }).',
+        { ja: '開いてから、4 通りの方法で閉じてみてください: ✕ ボタン、Escape キー、幕 (まわりの暗くなった部分) のクリック、s.confirmDlg({ open: false }) を呼ぶ自分のボタン。' },
       ),
-      U.uiButton({ variant: 'primary', 'aria-haspopup': 'dialog', onclick: () => confirmDlg.open() }, t('Delete 3 files…', { ja: '3 個のファイルを削除…' })),
-      confirmDlg(
-        {
-          title: t('Delete files', { ja: 'ファイルの削除' }),
-          actions: [
-            U.uiButton({ onclick: () => confirmDlg.close() }, t('Cancel')),
-            U.uiButton(
-              {
-                variant: 'primary',
-                onclick: () => {
-                  confirmDlg.close();
-                  toast.show(t('Moved 3 files to the trash', { ja: '3 個のファイルをごみ箱へ移動しました' }), { type: 'success' });
-                },
-              },
-              t('Delete', { ja: '削除' }),
-            ),
-          ],
-        },
-        t('3 files will be moved to the trash.', { ja: '3 個のファイルをごみ箱へ移動します。' }),
-      ),
+      s.confirmDlg(),
     );
 
-  // Demo 2. While the dialog is open, Tab and Shift+Tab go round inside it (✕, the fields, the footer
-  // buttons) and the rest of the page cannot be reached. When it closes, focus goes back to the
-  // element that had it when the dialog opened; `returnFocus` names that element explicitly.
-  // 実演 2。開いている間、Tab と Shift+Tab はダイアログの中 (✕・入力欄・フッターのボタン) を巡回し、ページの残りの部分には届きません。
+  // Demo 2. A button of your own opens the dialog from code: s.formDlg({ open: true }). While the dialog is
+  // open, Tab and Shift+Tab go round inside it (✕, the fields, the footer buttons) and the rest of the page
+  // cannot be reached. When it closes, focus goes back to the element that had it when the dialog opened;
+  // `returnFocus` names that element explicitly. It is given together with open: true and used for that one close.
+  // This dialog has no `trigger`, so drawing it puts nothing here: s.formDlg() may stand anywhere in render.
+  // 実演 2。自分のボタンから、s.formDlg({ open: true }) でコードから開きます。開いている間、Tab と Shift+Tab は
+  // ダイアログの中 (✕・入力欄・フッターのボタン) を巡回し、ページの残りの部分には届きません。
   // 閉じると、開いたときにフォーカスのあった要素へ戻ります。`returnFocus` を渡すと、戻り先の要素を明示できます。
-  const focusLine = (s) => U.uiText({ variant: 'muted' }, t`Keyboard focus is on: ${s.focusOn}`);
+  // open: true と一緒に渡し、その 1 回の閉じるときにだけ使われます。
+  // このダイアログには `trigger` が無いので、描いてもこの場所には何も出ません。s.formDlg() は render のどこに書いても構いません。
   const keyboardDemo = (s) =>
     demo(
       t('Keyboard: the focus stays inside', { ja: 'キーボード: フォーカスは中に閉じ込められる' }),
@@ -151,77 +281,38 @@
           // This button is your own element, so the attribute that says "this opens a dialog" is yours to add.
           // このボタンは自分の要素なので、「ダイアログを開く」ことを示す属性は自分で付けます。
           'aria-haspopup': 'dialog',
-          onclick: (e) => formDlg.open({ returnFocus: e.currentTarget }),
+          onclick: (e) => { s.formDlg({ open: true, returnFocus: e.currentTarget }); },
         },
         t('Edit profile…', { ja: 'プロフィールを編集…' }),
       ),
       focusLine(s),
-      formDlg(
-        {
-          title: t('Edit profile', { ja: 'プロフィールの編集' }),
-          actions: [
-            U.uiButton({ onclick: () => formDlg.close() }, t('Cancel')),
-            U.uiButton({ variant: 'primary', onclick: () => formDlg.close() }, t('Save', { ja: '保存' })),
-          ],
-        },
-        U.uiCol(
-          U.bindInput(s, 'name', { 'aria-label': t('Name', { ja: '名前' }), placeholder: t('Name', { ja: '名前' }) }),
-          U.bindInput(s, 'email', { 'aria-label': t('Email', { ja: 'メールアドレス' }), placeholder: t('Email', { ja: 'メールアドレス' }), type: 'email' }),
-          focusLine(s),
-        ),
-      ),
+      s.formDlg(),
     );
 
-  // Demo 3. Passing `open` puts your state in charge: the dialog is open exactly while s.discardOpen
-  // is true. The user's ways of closing call onOpenChange(next, reason): next is false, and reason is
-  // 'close-button', 'escape' or 'overlay' (the backdrop); dlg.close() gives 'api'. You close it by writing the state.
-  // `autofocus: true` on a control makes it the one that gets the focus when the dialog opens.
-  // 実演 3。`open` を渡すと、開閉を自分の state で決められます。s.discardOpen が true の間だけ開きます。
-  // 利用者が閉じようとすると onOpenChange(next, reason) が呼ばれます。next は false、reason (理由) は 'close-button'・
-  // 'escape'・'overlay' (幕) で、dlg.close() なら 'api' です。実際に閉じるのは、state への代入です。
-  // 操作部品に `autofocus: true` を付けると、開いたときにその部品へフォーカスが移ります。
+  // Demo 3. The button only writes the state: s.discardOpen = true opens the dialog, because its `open`
+  // is a function that reads s.discardOpen. Anything else that writes that key opens or closes it as well.
+  // 実演 3。ボタンは state に書き込むだけです。ダイアログの `open` は s.discardOpen を読む関数なので、
+  // s.discardOpen = true で開きます。このキーに書き込むものなら何でも、同じように開閉できます。
   const reasonDemo = (s) =>
     demo(
       t('Your state decides, onOpenChange says why', { ja: '開閉は自分の state で、閉じた理由は onOpenChange で' }),
       t(
-        'Close this one in different ways and watch the reason below. It opens with the focus on "Keep editing", the safe choice.',
-        { ja: 'いろいろな方法で閉じて、下の理由を見比べてください。開くと、安全な選択肢の「編集を続ける」にフォーカスが移ります。' },
+        'Close this one in different ways and watch the line below. ✕, Escape and the backdrop are reported by the dialog through onOpenChange; the two buttons in the footer are your own code and write their own reason. It opens with the focus on "Keep editing", the safe choice.',
+        { ja: 'いろいろな方法で閉じて、下の行を見比べてください。✕・Escape・幕は、ダイアログが onOpenChange で知らせます。フッターの 2 つのボタンは自分のコードなので、理由も自分で書いています。開くと、安全な選択肢の「編集を続ける」にフォーカスが移ります。' },
       ),
       U.uiButton({ 'aria-haspopup': 'dialog', onclick: () => { s.discardOpen = true; } }, t('Close the editor…', { ja: 'エディタを閉じる…' })),
-      U.uiText({ variant: 'muted' }, t`Last reason passed to onOpenChange: ${s.closeReason}`),
-      discardDlg(
-        {
-          open: s.discardOpen,
-          onOpenChange: (next, reason) => {
-            s.closeReason = reason;
-            s.discardOpen = next;
-          },
-          title: t('Discard changes?', { ja: '変更を破棄しますか？' }),
-          actions: [
-            U.uiButton(
-              {
-                onclick: () => {
-                  s.discardOpen = false;
-                  toast.show(t('Changes discarded', { ja: '変更を破棄しました' }), { type: 'warning' });
-                },
-              },
-              t('Discard', { ja: '破棄' }),
-            ),
-            U.uiButton({ variant: 'primary', autofocus: true, onclick: () => discardDlg.close() }, t('Keep editing', { ja: '編集を続ける' })),
-          ],
-        },
-        t('Your edits have not been saved.', { ja: '編集した内容は、まだ保存されていません。' }),
-      ),
+      U.uiText({ variant: 'muted' }, t`Closed by: ${s.closedBy}`),
+      s.discardDlg(),
     );
 
-  // Demo 4. toast.show(message, { type, duration }) adds a notification from anywhere in your code.
+  // Demo 4. s.toast.show(message, { variant, duration }) adds a notification from anywhere in your code.
   // `duration` is in milliseconds (3000 when left out); 0 keeps the toast until its ✕ is pressed.
-  // A toast never takes the focus. Screen readers announce type 'error' at once and the other
-  // types when they are idle.
-  // 実演 4。toast.show(メッセージ, { type, duration }) は、コードのどこからでも通知を追加できます。
+  // A toast never takes the focus. Screen readers announce variant 'error' at once and the other
+  // variants when they are idle.
+  // 実演 4。s.toast.show(メッセージ, { variant, duration }) は、コードのどこからでも通知を追加できます。
   // `duration` はミリ秒 (省略すると 3000) で、0 にすると ✕ を押すまで消えません。
-  // トーストはフォーカスを奪いません。スクリーンリーダーは、type が 'error' のものをすぐに、それ以外を手が空いたときに読み上げます。
-  const toastDemo = () =>
+  // トーストはフォーカスを奪いません。スクリーンリーダーは、variant が 'error' のものをすぐに、それ以外を手が空いたときに読み上げます。
+  const toastDemo = (s) =>
     demo(
       'createToast',
       t(
@@ -230,31 +321,34 @@
       ),
       U.uiRow(
         { class: 'wrap' },
-        ['default', 'success', 'info', 'warning', 'error'].map((type) =>
-          U.uiButton({ onclick: () => toast.show(t('Type: ', { ja: '種類: ' }) + type, { type }) }, type),
+        ['default', 'success', 'info', 'warning', 'error'].map((variant) =>
+          U.uiButton({ onclick: () => { s.toast.show(t('Variant: ', { ja: '種類: ' }) + variant, { variant }); } }, variant),
         ),
       ),
       U.uiRow(
         { class: 'wrap' },
-        U.uiButton({ onclick: () => toast.show(t('Gone in a second', { ja: '1 秒で消えます' }), { duration: 1000 }) }, t('1 second', { ja: '1 秒' })),
+        U.uiButton({ onclick: () => { s.toast.show(t('Gone in a second', { ja: '1 秒で消えます' }), { duration: 1000 }); } }, t('1 second', { ja: '1 秒' })),
         U.uiButton(
-          { onclick: () => toast.show(t('Press ✕ to close me', { ja: '✕ を押すと閉じます' }), { type: 'info', duration: 0 }) },
+          { onclick: () => { s.toast.show(t('Press ✕ to close me', { ja: '✕ を押すと閉じます' }), { variant: 'info', duration: 0 }); } },
           t('Stays until closed', { ja: '閉じるまで残る' }),
         ),
         U.uiButton(
-          { onclick: () => [1, 2, 3].forEach((n) => toast.show(t`Message ${n}`)) },
+          { onclick: () => { [1, 2, 3].forEach((n) => s.toast.show(t`Message ${n}`)); } },
           t('Three at once', { ja: '3 個同時' }),
         ),
       ),
     );
 
-  // Demo 5. focusWhen(refName, condition), called in render, focuses the element that carries
+  // Demo 5. s.focusWhen(refName, condition), called in render, focuses the element that carries
   // `ref: refName` once, at the moment the condition turns from false to true. Above: the input
   // that appears when you rename. Below: a dialog would start on its first field, and focusWhen
-  // sends the focus to the second one instead.
-  // 実演 5。focusWhen(ref の名前, 条件) を render の中で呼ぶと、条件が false から true に変わった瞬間に 1 回だけ、
+  // sends the focus to the second one instead. Its condition is s.reportDlg.props.open: `props` is
+  // what a component holds now, and the dialog sets `open` there when the user opens or closes it.
+  // 実演 5。s.focusWhen(ref の名前, 条件) を render の中で呼ぶと、条件が false から true に変わった瞬間に 1 回だけ、
   // `ref: 名前` を付けた要素へフォーカスを移します。上は、名前の変更で現れる入力欄です。
   // 下のダイアログは、そのままなら最初の入力欄から始まりますが、focusWhen で 2 番目の入力欄へ移しています。
+  // 条件は s.reportDlg.props.open です。`props` は部品が今持っている内容で、利用者が開閉すると、
+  // ダイアログがそこの `open` を書き換えます。
   const focusWhenDemo = (s) =>
     demo(
       'createFocusWhen',
@@ -273,37 +367,13 @@
           U.uiText(s.fileName),
           U.uiButton({ onclick: () => { s.editing = true; } }, t('Rename', { ja: '名前を変更' })),
         ),
-      focusWhen('fileName', s.editing),
-      U.uiRow(
-        U.uiButton({ 'aria-haspopup': 'dialog', onclick: () => { s.reportOpen = true; } }, t('Report a problem…', { ja: '問題を報告…' })),
-      ),
-      reportDlg(
-        {
-          open: s.reportOpen,
-          onOpenChange: (next) => { s.reportOpen = next; },
-          title: t('Report a problem', { ja: '問題の報告' }),
-          actions: [
-            U.uiButton({ onclick: () => { s.reportOpen = false; } }, t('Cancel')),
-            U.uiButton(
-              {
-                variant: 'primary',
-                onclick: () => {
-                  s.reportOpen = false;
-                  toast.show(t('Report sent', { ja: '報告を送信しました' }), { type: 'success' });
-                },
-              },
-              t('Send', { ja: '送信' }),
-            ),
-          ],
-        },
-        U.uiCol(
-          U.bindInput(s, 'subject', { 'aria-label': t('Subject', { ja: '件名' }), placeholder: t('Subject', { ja: '件名' }) }),
-          U.bindTextarea(s, 'details', { ref: 'details', 'aria-label': t('What happened?', { ja: '何が起きましたか？' }), placeholder: t('What happened?', { ja: '何が起きましたか？' }) }),
-        ),
-      ),
-      focusWhen('details', s.reportOpen),
+      s.focusWhen('fileName', s.editing),
+      U.uiRow(s.reportDlg()),
+      s.focusWhen('details', s.reportDlg.props.open),
     );
 
+  // createApp(target, state, render). The components in the state are registered here.
+  // createApp(描画先, 状態, render)。state に置いた部品は、ここで登録されます。
   const app = ricdom.createApp(
     '#app',
     state,
@@ -311,26 +381,16 @@
       U.uiPanel(
         { class: 'page' },
         h1(t('ricdom — dialog and toast', { ja: 'ricdom — ダイアログとトースト' })),
-        quickDemo(),
+        quickDemo(s),
         U.uiSeparator(),
         keyboardDemo(s),
         U.uiSeparator(),
         reasonDemo(s),
         U.uiSeparator(),
-        toastDemo(),
+        toastDemo(s),
         U.uiSeparator(),
         focusWhenDemo(s),
       ),
-    {
-      setup: (a) => {
-        confirmDlg = a.use(U.createDialog());
-        formDlg = a.use(U.createDialog());
-        discardDlg = a.use(U.createDialog());
-        reportDlg = a.use(U.createDialog());
-        toast = a.use(U.createToast());
-        focusWhen = a.use(U.createFocusWhen());
-      },
-    },
   );
 
   // For demo 2: show where the keyboard focus is. The browser fires `focusin` every time the focus
@@ -344,7 +404,9 @@
   });
 
   // Site helper: t() returns a plain string, so draw again once when the language changes.
+  // The functions given to the dialogs are called again in that draw, so their texts follow the language too.
   // サイトの補助: t() の戻り値はただの文字列なので、言語が変わったら 1 回描き直します。
+  // ダイアログに渡した関数もその描画で呼び直されるので、ダイアログの文字も言語に追従します。
   onLangChange(() => app.renderNow());
 </script>
 </body>

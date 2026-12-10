@@ -17,8 +17,8 @@ export type { Host };
 
 /** 値の代わりに関数を渡すと、描くときに呼ばれる (引数はアプリの state)。値を渡すと、渡した時点の内容のまま */
 export type Lazy<T> = T | ((s: any) => T);
-/** 部品に渡す指定。`on…` 以外は、関数でも渡せる */
-export type Given<P> = { [K in keyof P]: K extends `on${string}` ? P[K] : Lazy<P[K]> };
+/** 部品に渡す指定。`on…` 以外は、関数でも渡せる。V は、値でしか渡せない指定の名前 (popup と dropdown の `open`) */
+export type Given<P, V extends keyof P = never> = { [K in keyof P]: K extends `on${string}` | V ? P[K] : Lazy<P[K]> };
 /** 部品に渡す子。関数は描くときに呼ばれる */
 export type Kid<C> = Arg<C> | ((s: any) => Arg<C>);
 
@@ -29,15 +29,15 @@ export type Kid<C> = Arg<C> | ((s: any) => Arg<C>);
  *   描く: part()                         render の中で呼ぶ (指定を渡すと、変えてから描く)
  * C は受け取る子の型で、省略 (never) なら子を取らない部品。
  */
-export type Component<P, C = never> = {
+export type Component<P, C = never, V extends keyof P = never> = {
   (...children: Kid<C>[]): RicNode;
-  (props: Partial<Given<P>> | undefined, ...children: Kid<C>[]): RicNode;
+  (props: Partial<Given<P, V>> | undefined, ...children: Kid<C>[]): RicNode;
 } & ComponentLifecycle & {
     /** 部品が今持っている指定。変えるときは部品を呼ぶ: part({ open: true }) */
-    readonly props: Readonly<Given<P>>;
+    readonly props: Readonly<Given<P, V>>;
   };
 /** `createX(...)` の引数。必須の指定があるときは、props を省略できない */
-export type CreateArgs<P, C = never> = {} extends P ? [props?: Given<P>, ...children: Kid<C>[]] | Kid<C>[] : [props: Given<P>, ...children: Kid<C>[]];
+export type CreateArgs<P, C = never, V extends keyof P = never> = {} extends P ? [props?: Given<P, V>, ...children: Kid<C>[]] | Kid<C>[] : [props: Given<P, V>, ...children: Kid<C>[]];
 
 export interface ComponentLifecycle {
   /** state の 1 段目に置かれたときに、アプリが呼ぶ。host を受け取って初めて notify/portal が使える。 */
@@ -76,6 +76,12 @@ export interface AttachGuard {
   dispose: () => void;
   /** host が無ければ (= 登録されていなければ) 初回だけ console.error して null を返す */
   ensure: () => Host | null;
+  /**
+   * この回の render で描かれたか。dialog / popup / dropdown の renderPortal が、開発用のビルドで読む:
+   * 開いているのに描かれていなければ、1 回だけ知らせる (描いていない dialog は開いても何も出ず、開いたあとで
+   * 描くのをやめると閉じられない。popup は中身が空で出る)。読んだあと false に戻す。知らせたあとは null のまま。
+   */
+  drawn: boolean | null;
   /**
    * 描く関数を、部品の本体にする。登録の確認・props と子の分け方・指定の検査・指定を持つことを
    * ここでまとめて行い、attach / dispose の既定も付ける。検査の表 (known) は開発用のビルドでだけ渡す。
@@ -153,6 +159,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
       return host;
     },
     props: stored,
+    drawn: false,
     attach: (h: Host) => {
       if (host && host.app !== h.app) console.error(`RicDOM UI: ${componentName}() の 1 つの部品を、2 つのアプリに置いています。アプリごとに作ってください。`);
       host = h;
@@ -203,6 +210,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
         const h = guard.ensure();
         if (!h) return null;
         if (h.rendering) {
+          if (guard.drawn === false) guard.drawn = true;
           // 関数で渡された指定と子は、ここで呼ぶ (on… は呼ばない)
           const now = (v: unknown): unknown => (typeof v === 'function' ? v(h.app) : v);
           const view: Record<string, unknown> = {};
@@ -230,16 +238,18 @@ export const now = <T>(v: Lazy<T>, host: Host): T => (typeof v === 'function' ? 
 // 値は、部品が持っている指定 (guard.props) の中にある。利用者の操作で変わったら書き換えて描き直し、
 // onXChange(next, …) で知らせる。指定が関数のとき (アプリの state から決まる値) は書き換えず、知らせるだけ。
 export interface PartValue<T> {
-  /** 毎 render 呼ぶ。今の値を返す。まだ値が無ければ fallback (無ければ部品の既定) に決める */
+  /** 毎 render 呼ぶ。今の値を返す。まだ値が無ければ fallback に決める (既定が項目から決まる tabs 用) */
   read(fallback?: T): T;
   get(): T;
   /** 利用者の操作による変更 */
   change(next: T, ...info: unknown[]): void;
 }
 
-export const createPartValue = <T>(guard: AttachGuard, name: string, initial: T): PartValue<T> => {
+export const createPartValue = <T>(guard: AttachGuard, name: string, initial?: T): PartValue<T> => {
   const p = guard.props;
-  const get = (): T => (typeof p[name] === 'function' ? p[name](guard.host?.app) : p[name]) ?? initial;
+  // 既定値は、作った時から props にある (描く前に s.x.props.open を読んでも、既定が読める)
+  if (initial !== undefined) p[name] ??= initial;
+  const get = (): T => (typeof p[name] === 'function' ? p[name](guard.host?.app) : p[name]) ?? (initial as T);
   return {
     read: (fallback) => {
       p[name] ??= fallback ?? initial;

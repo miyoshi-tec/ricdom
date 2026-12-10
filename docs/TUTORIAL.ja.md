@@ -129,7 +129,7 @@ ricdom が扱うのは、このオブジェクトです。このオブジェク�
 まず、ricdom を読み込みます。`<script>` 1 本です。あなたのページにビルドは要りません。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
 ```
 
 (jsDelivr という CDN から読み込んでいます。npm のパッケージの中のファイルを、そのまま配っているサービスです。
@@ -708,15 +708,110 @@ ricdom.createApp('#app', { hu: 111 }, (s) => card(
 HTML のタグも、`ricdom/ui` の部品も、自作の部品も、どれも `f(props, ...children)` で呼び、props は省略できます。
 覚える呼び方は 1 つだけです。
 
-そして「data から UI を自動生成する」は、**`createTweakPanel`** になりました。オブジェクトを渡すと、数値には slider、真偽値には
-checkbox、文字列には入力欄、入れ子のオブジェクトには折りたたみフォルダが自動で生えます。dat.GUI や Tweakpane と同じ発想ですが、
-**ricdom の state をそのまま渡せる**ので、調整した値がそのままアプリに効きます。
+### 状態を持つ部品
+
+ボタンや入力欄のような部品は、呼ぶたびに要素を返すだけの関数です。これに対して、タブ・ダイアログ・メニューのような部品は、
+「いまどのタブが選ばれているか」「開いているか」を自分で覚えています。こういう部品は、名前が `create` で始まります
+(`createTabs` / `createDialog` / `createPopup` / `createToast` など)。
+
+書き方は、次の例に全部入っています。部品を **state に置き**、render の中で**描き**、イベントの中で**変えて**います。
+
+```html live
+<div id="app"></div>
+<script>
+const { button, div } = ricdom.tags;
+const { applyTheme, createTabs } = ricdomUI;
+applyTheme(document.body, { theme: 'light' });
+
+ricdom.createApp('#app', {
+  hu: 111,
+  tabs: createTabs({
+    items: [
+      { key: 'a', label: 'A', children: '最初のページ' },
+      { key: 'b', label: 'B', children: (s) => `hu: ${s.hu}` },
+    ],
+  }),
+}, (s) => div(
+  s.tabs(),
+  button({ onclick: () => { s.tabs({ value: 'b' }); } }, 'B を開く'),
+  button({ onclick: () => { s.hu++; } }, 'hu++'),
+  div(`選ばれているタブ: ${s.tabs.props.value}`),
+));
+</script>
+```
+
+この例は `ricdom/ui` を使うので、自分で動かすときは、読み込みが次の 3 行になります。`applyTheme()` は、部品の色と寸法を決める
+テーマを当てる関数です。
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.iife.min.js"></script>
+```
+
+規則は 4 つです。
+
+1. **state に置く。** `tabs: createTabs({ … })` のように、設定と中身を渡して作り、state の 1 段目に置きます。置くことが登録です。
+   置いていない部品 (render の中で作った部品や、2 段目より深くに置いた部品) は、エラーを 1 回出して、何も描きません
+2. **作る・変える・描くは、同じ呼び方。** 作るときは `createTabs(props)`、描くときは render の中で `s.tabs()`、変えるときは
+   render の外 (イベントの関数の中など) で `s.tabs({ value: 'b' })` です。変えるときは、渡した指定だけが変わり、画面は部品が
+   描き直します。いまの指定は `s.tabs.props` で読めます (`s.tabs.props.value`)
+3. **値は渡したときのまま、関数は描くたび。** `children: '最初のページ'` のように値で渡したものは、渡したときの内容のままです。
+   `children: (s) => …` のように関数で渡すと、描くたびに、アプリの state を引数にして呼ばれます。ですから、**state を読む中身は
+   関数で渡します** (値で渡すと、最初の内容のまま変わりません)。`on…` 以外の指定は、どれも関数で渡せます
+4. **利用者が変えたら、部品が自分の指定を書き換える。** タブを押すと、部品の `value` が変わります。そのときに何かしたければ、
+   `onValueChange: (next) => { … }` を渡します
+
+ほかの部品も、同じ名前を使います。開いているかは `open`、選んでいるものは `value`、大きさは `size` で、変わったときに呼ばれるのは
+`onOpenChange` / `onValueChange` / `onSizeChange` です。たとえばダイアログは、こう書きます。
 
 ```js
-// 10 章の SVG アニメーションの state をそのまま調整パネルにする (部品なので app.use() で登録する)
-const tweak = app.use(createTweakPanel());
-// render 内: tweak({ data: s, keys: { speed: { min: -10, max: 30 } } })
+// state に置く。trigger は開くボタン。本文は state を読むので、関数で渡す
+dlg: createDialog({ title: '確認', trigger: uiButton('開く') }, (s) => `hu は ${s.hu} です`),
+
+// render の中:     s.dlg()                  … 開くボタンが、その場に描かれる (ダイアログは画面の中央に出る)
+// イベントの中:    s.dlg({ open: false })   … 閉じる
+// どこからでも:    s.dlg.props.open         … 開いていれば true
 ```
+
+### データから UI を作る部品
+
+そして「data から UI を自動生成する」は、**`createTweakPanel`** になりました。オブジェクトを渡すと、数値と文字列には入力欄、真偽値には
+checkbox、色の文字列には色の選択、入れ子のオブジェクトには折りたたみフォルダが自動で生えます。dat.GUI や Tweakpane と同じ発想ですが、
+**ricdom の state をそのまま渡せる**ので、調整した値がそのままアプリに効きます。これも `create` で始まる部品なので、state に置きます。
+
+```html live
+<div id="app"></div>
+<script>
+const { div } = ricdom.tags;
+const { applyTheme, createTweakPanel } = ricdomUI;
+applyTheme(document.body, { theme: 'light' });
+
+ricdom.createApp('#app', {
+  box: { size: 60, round: 8, color: '#ee7777', shadow: true },
+  tweak: createTweakPanel({
+    title: 'box',
+    data: (s) => s.box,
+    keys: { size: { type: 'range', min: 20, max: 120 }, round: { type: 'range', min: 0, max: 60 } },
+  }),
+}, (s) => div(
+  { style: { display: 'flex', gap: '24px', alignItems: 'center' } },
+  s.tweak(),
+  div({
+    style: {
+      width: `${s.box.size}px`,
+      height: `${s.box.size}px`,
+      borderRadius: `${s.box.round}px`,
+      background: s.box.color,
+      boxShadow: s.box.shadow ? '0 6px 16px rgba(0, 0, 0, 0.35)' : 'none',
+    },
+  }),
+));
+</script>
+```
+
+`data: (s) => s.box` が「state のこの部分をパネルにする」という指定です。行の種類は値の型から決まり、`keys` で一部だけ上書きできます
+(ここでは 2 つの数値を slider にしています)。
 
 バリデーションも同じ発想で書けます。「入力が正しくないときはボタンを押せない」は、`disabled: !isValid(s)` を render の中で
 計算するだけです。チェックして、ダメなら alert で叱る UI より、押せる・押せないがリアルタイムに変わる UI の方が、利用者に優しい。
@@ -726,16 +821,17 @@ JAVIS の記事ではこのために SimpleValidator.js という別ライブラ
 
 ## 14. API
 
-ここで ricdom コアの API を解説します。「1 つ」と言いましたが、正確には **`createApp()` と、その戻り値が持つ 4 つのメソッドと 1 つのプロパティ**です。
+ここで ricdom コアの API を解説します。「1 つ」と言いましたが、正確には **`createApp()` と、その戻り値が持つ 3 つのメソッドと 1 つのプロパティ**、
+それに、すでに使ってきた要素を書くための 2 つの道具 **`tags`** (1 章) と **`component()`** (13 章) です。
 
 ### `createApp(target, state, render, options?)`
 
 | 引数 | 型 | 説明 |
 |---|---|---|
 | `target` | 文字列 or 要素 | 描画先。文字列なら `document.querySelector()` に渡される。見つからなければ `DOMContentLoaded` を 1 回待ち、それでも無ければ `console.error` して何もしない app を返す (例外は投げない) |
-| `state` | オブジェクト | 監視するデータ。**浅く**監視する (トップレベルと 1 段目まで。2 段目以降は 15 章) |
+| `state` | オブジェクト | 監視するデータ。**浅く**監視する (トップレベルと 1 段目まで。2 段目以降は 15 章)。状態を持つ部品 (`createTabs` など) も、ここの 1 段目に置く (13 章) |
 | `render` | 関数 `(s) => node` | 描画関数。`s` に state (の監視版) が渡る。要素 (タグの関数の戻り値) / 配列 / 文字列 / 数値 / `null` を返す |
-| `options.setup` | 関数 `(app) => void` | 初回描画の直前に呼ばれる (部品の登録に使う。[GUIDE.md](GUIDE.md) §5) |
+| `options.portalTo` | 要素 | ダイアログやメニューのように、画面の手前に出す部品を描く先。省略すると、`target` の中に自動で用意される ([SPEC.md](SPEC.md) §7、英語) |
 
 **戻り値**: `state` を監視する Proxy (`app`)。`app.hu = 1` のように代入すると再描画が予約されます。`createApp()` は
 **同期で初回描画**するので、戻った時点で DOM はできています。
@@ -746,8 +842,7 @@ JAVIS の記事ではこのために SimpleValidator.js という別ライブラ
 |---|---|
 | `app.renderNow()` | 予約を待たず、今すぐ同期で描画する |
 | `app.nextRender()` | 予約されている描画が終わったら解決する Promise。予約が無いと解決しない (「反映済みを保証したいだけ」なら `renderNow()`) |
-| `app.use(part)` | 状態を持つ部品 (dialog / popup / splitter など) を登録する ([GUIDE.md](GUIDE.md) §5) |
-| `app.unmount()` | 監視を止め、部品を破棄する。JAVIS の「`bind()` が外せない」はこれで解消 |
+| `app.unmount()` | 監視を止め、部品を破棄し、アプリが描いたものを画面から消す。JAVIS の「`bind()` が外せない」はこれで解消 |
 | `app.ignore` | この下に置いたデータは監視しない (キャッシュなど、画面に関係ないものの置き場) |
 
 ### 描画のタイミング

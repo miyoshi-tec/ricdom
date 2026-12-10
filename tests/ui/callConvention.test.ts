@@ -146,6 +146,14 @@ describe('型テスト: 部品の props', () => {
       ui.createDialog({ defaultOpen: true });
       // @ts-expect-error -- tabs の中身は items で渡す
       ui.createTabs({ items: [] }, 'x');
+      // popup と dropdown の open は値だけ (開閉は部品が持つ。設計書 §70.7)
+      ui.createPopup({ open: true })({ open: false });
+      // @ts-expect-error -- 関数は渡せない
+      ui.createPopup({ open: () => true });
+      // @ts-expect-error -- 関数は渡せない
+      ui.createDropdown({ trigger: 'x', open: (s) => !!s.on });
+      // @ts-expect-error -- 変えるときも同じ
+      ui.createDropdown({ trigger: 'x' })({ open: () => true });
       // @ts-expect-error -- props は読むだけ。変えるときは部品を呼ぶ: dlg({ open: true })
       dlg.props.open = true;
       // @ts-expect-error -- open() は無い

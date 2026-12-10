@@ -22,18 +22,17 @@ llms.txt の原稿。書き出すのは scripts/build-llms.mjs (npm run build:ll
   const { applyTheme, bindInput, createToast, uiButton, uiPanel, uiRow } = ricdomUI;
   const { li, ul } = tags;
   applyTheme(document.body, { theme: 'light' });
-  let toast;
-  createApp('#app', { text: '', items: [] }, (s) => uiPanel(
+  createApp('#app', { text: '', items: [], toast: createToast() }, (s) => uiPanel(
     uiRow(
       bindInput(s, 'text', { 'aria-label': 'New item' }),
       uiButton({ variant: 'primary', onclick: () => {
         s.items = [...s.items, { id: Date.now(), text: s.text }];
         s.text = '';
-        toast.show('Added');
+        s.toast.show('Added');
       } }, 'Add'),
     ),
     ul(s.items.map((it) => li({ key: it.id }, it.text))),
-  ), { setup: (app) => { toast = app.use(createToast()); } });
+  ));
 </script>
 ```
 
@@ -41,7 +40,7 @@ llms.txt の原稿。書き出すのは scripts/build-llms.mjs (npm run build:ll
 - HTML tags (`tags.div`), components (`uiButton`) and your own (`component(render)`) are all called as `f(props?, ...children)`. The props can be left out. Content is never a `children` prop.
 - Attribute and event names are those of HTML: `class`, `for`, `onclick`. `style` is an object.
 - An assignment to the state draws again: `s.count += 1`, `s.user.name = 'x'`. Deeper changes and changes inside arrays, `Map` and `Set` do not: assign a new array or object.
-- Components named `create…` (dialog, toast, tabs, menu, …) take no arguments and are registered once with `app.use()` in `setup`; settings are passed when you draw.
+- Components named `create…` (dialog, toast, tabs, menu, …) keep settings and state of their own. Put each one on the first level of the state: `{ dlg: createDialog({ title: 'Settings' }, 'Body') }`. Draw it with `s.dlg()` in `render`, change it with `s.dlg({ open: true })` anywhere else, read `s.dlg.props.open`. A function `(s) => …` given as a prop or child is called at every draw.
 - Items of a list need a stable `key`.
 - ricdom is not React, Vue or VanJS, and RicDOM v1 (names with `_`) is a different library.
 

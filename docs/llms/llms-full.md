@@ -15,7 +15,7 @@ This file is enough to write an app. You do not need the source code or other do
 2. Use only the public API described in this file. Do not guess other names, and do not use internals that you find in the source code. ricdom is not React, Vue or VanJS: there is no JSX, `h()`, `useState`, `ref()`, `van.state`, `className`, `onClick` or `htmlFor`.
 3. Everything is called the same way: `f(props?, ...children)`. Content goes in the arguments, not in a `children` prop.
 4. Change the screen only by assigning to state, through the `s` that `render` receives or the `app` that `createApp` returns. Assign a **new** array or object for anything below the second level (§4).
-5. Names that start with `create` (`createDialog`, `createToast`, …) are called without arguments and registered once with `app.use()` in `setup`. Settings are passed when you draw (§6).
+5. Names that start with `create` (`createDialog`, `createToast`, …) keep settings and state of their own. Put each one on the first level of the state, with its settings and content: `{ dlg: createDialog({ title: 'Rename' }, …) }`. Draw it with `s.dlg()` in `render`, change it with `s.dlg({ open: true })` in a handler, read `s.dlg.props` (§6).
 6. For ordinary UI (buttons, forms, dialogs, tabs, menus, layout) use `ricdom/ui` and its theme before writing HTML and CSS of your own. Write your own elements for what is special to the app: a game board, a chart, a drawing.
 7. Give every item of a list that can change a stable, unique `key`.
 8. Event handlers are lowercase DOM names: `onclick`, `oninput`, `onchange`, `onkeydown`, `onpointerdown`.
@@ -48,14 +48,13 @@ This file is enough to write an app. You do not need the source code or other do
   const { applyTheme, createToast, bindInput, uiButton, uiPanel, uiRow, uiText } = ricdomUI;
   applyTheme(document.body, { theme: 'light' });
 
-  let toast;
-  createApp('#app', { name: '' }, (s) => uiPanel(
+  createApp('#app', { name: '', toast: createToast() }, (s) => uiPanel(
     uiText({ variant: 'title' }, `Hello, ${s.name || 'stranger'}`),
     uiRow(
       bindInput(s, 'name', { placeholder: 'Your name', 'aria-label': 'Your name' }),
-      uiButton({ variant: 'primary', onclick: () => toast.show(`Saved ${s.name}`, { type: 'success' }) }, 'Save'),
+      uiButton({ variant: 'primary', onclick: () => s.toast.show(`Saved ${s.name}`, { variant: 'success' }) }, 'Save'),
     ),
-  ), { setup: (app) => { toast = app.use(createToast()); } });
+  ));
 </script>
 </body>
 </html>
@@ -291,53 +290,92 @@ If `render` throws, the previous screen stays and the error appears in the conso
 
 ### `createApp(target, state, render, options?)` → `App`
 
-Starts an app and draws it. `target`: a CSS selector or an element; its content is managed by ricdom from then on. `state`: a plain object. `render(s)`: returns a node. It does not throw for a wrong argument: it logs an error and returns an app that does nothing.
+Starts an app and draws it. `target`: a CSS selector or an element; its content is managed by ricdom from then on. `state`: a plain object; its first level can hold `create…` components (below). `render(s)`: returns a node. It does not throw for a wrong argument: it logs an error and returns an app that does nothing.
 
 :::type CreateAppOptions
-portalTo: where dialogs, menus and toasts are placed; the default is an element that ricdom adds inside `target`
-setup: runs once, before the first draw. Register stateful components here
+portalTo: where dialogs, menus and toasts are placed; the default is an element that ricdom adds inside `target`. The element may have other content, and several apps can share it
 :::
 
 The returned `App` is the state plus these members. Do not use their names as state keys:
 
 | Member | Meaning |
 |---|---|
-| `app.use(part)` | registers a stateful component and returns it |
 | `app.refs` | `ReadonlyMap<string, Element>` of the elements with a `ref` |
 | `app.renderNow()` | draws now, synchronously. For measuring right after a change |
 | `app.nextRender()` | a promise for the next scheduled draw. It never resolves if none is scheduled |
 | `app.render` | assign a new render function to replace the screen |
-| `app.unmount()` | stops the app and its components. The elements stay in the page |
+| `app.unmount()` | stops the app, disposes its components and removes what it drew from the page |
 
 Several apps can run on one page; each has its own state.
 
-### `app.use()` and `setup`
+### Components that keep their own state (`create…`)
 
-A component that keeps a state of its own (open or closed, position) is made by a `create…` function. Register it **once** and call the returned handle inside `render`:
+A component made by a `create…` function keeps its settings and its state (open or closed, the current tab, a size). Four rules, the same for all of them:
+
+**1. Put it on the first level of the state.** That registers it. There is no other way.
 
 ```js
-let confirmDialog;
-createApp('#app', {}, () => uiRow(
-  uiButton({ onclick: () => confirmDialog.open() }, 'Delete'),
-  confirmDialog({ title: 'Delete the file?' }, 'This cannot be undone.'),
-), {
-  setup: (app) => { confirmDialog = app.use(createDialog()); },
-});
+createApp('#app', {
+  name: 'report.txt',
+  rename: createDialog(
+    { title: 'Rename', actions: (s) => [uiButton({ variant: 'primary', onclick: () => { s.rename({ open: false }); } }, 'OK')] },
+    (s) => bindInput(s, 'name'),
+  ),
+}, (s) => uiRow(
+  uiText(s.name),
+  uiButton({ onclick: () => { s.rename({ open: true }); } }, 'Rename'),
+  s.rename(),
+));
 ```
 
-- One handle is for one place on the screen. For two dialogs, or a tooltip on each of five buttons, create that many handles. Exceptions: one `createToast()` is enough for the app, and one `createPopup()` can serve all rows of a list (§8.4).
-- Without `app.use()` the component shows nothing and logs one error.
-- Do not call `create…` inside `render`: it would be a new, closed component at every draw.
-- `create…()` takes no arguments. All settings are props of the handle.
+- Later: `app.help = createDialog(…)`. Assigning another value to the key, `delete app.help` and `app.unmount()` dispose it.
+- Made inside `render`, or placed deeper (`{ ui: { dlg: createDialog() } }`), it is not registered: it logs one error and draws nothing. One component cannot be in two apps.
+- One component is one place on the screen. For two dialogs, make two. Exceptions: one `createToast()` serves the whole app, one `createTooltip()` can serve many targets (§8.3), one `createPopup()` all rows of a list (§8.4), one `createCollapseBox()` many boxes with a `key` each (§8.6).
 
-**Who holds the state.** For a state `x` every component has the same three props. Choose one way per component:
+**2. Make, change and draw are the same call, `f(props?, ...children)`.**
 
-| You pass | Meaning |
-|---|---|
-| nothing, or `defaultX` | the component holds the state. `defaultX` is only its first value |
-| `x: s.something` and `onXChange: (next) => { s.something = next; }` | your state decides. Without `onXChange` the user cannot change it |
+| When | You write | What happens |
+|---|---|---|
+| make | `createDialog(props, ...children)` | required props must be given here |
+| draw, inside `render` | `s.rename()` | returns the node |
+| change, outside `render` (handlers, timers, after `await`) | `s.rename({ open: true })` | the props you give are added to the ones it has; children, if you give any, replace the old ones; the app draws again |
+| read | `s.rename.props.open` | what it has now. Read only |
 
-`next` is always the complete new value. The states are `open` (dialog, accordion, collapse box, folders of the tweak panel, side area of a splitter), `value` (tabs) and `size` (splitter).
+**3. A value stays as it was when you gave it. A function is called at every draw.** Every prop except the `on…` handlers, and every child, can be a function `(s) => …`; it gets the app's state. Content that shows state must be a function. In the example above, `bindInput(s, 'name')` without `(s) =>` would not even have an `s`; and `title: 'Rename ' + state.name` would keep the first name forever, while `title: (s) => 'Rename ' + s.name` follows it.
+
+**4. When the user changes something, the component changes its own prop and calls `onXChange(next)`.** `x` is `open`, `value` or `size`. When your code changes it (rule 2), the same handler is called with `'api'` as the second argument. To let your state decide instead, give the prop as a function and write the state in the handler; then the component never changes it by itself:
+
+```js
+const app = createApp('#app', {
+  page: 'list',
+  tabs: createTabs({
+    value: (s) => s.page,
+    onValueChange: (next) => { app.page = next; },
+    items: [{ key: 'list', label: 'List' }, { key: 'chart', label: 'Chart' }],
+  }),
+}, (s) => div(s.tabs(), s.page === 'list' ? uiText('The list') : uiText('The chart')));
+```
+
+A handler written in the state literal has no `s`. Inside a function prop or child, use the `s` that the function gets (`actions: (s) => [...]` above); in an `on…Change` handler, use the `app` that `createApp` returns (it runs later, when `app` exists).
+
+The same names in every component:
+
+| Name | Meaning | Components |
+|---|---|---|
+| `open` (`true` / `false`) | shown or hidden | dialog, popup, dropdown, collapse box, the side area of the splitter |
+| `value` | what is selected | tabs (one key), accordion (array of the open keys) |
+| `size` | px | splitter |
+| `onOpenChange`, `onValueChange`, `onSizeChange` | called with the complete new value | the same |
+| `trigger` | the button that opens it | dialog, popup, dropdown |
+| `placement` | on which side | tooltip, splitter |
+| `variant` | the kind of look | `uiButton`, `uiText`, tabs, `toast.show` |
+| `items: [{ key, label, children }]` | sections | tabs, accordion |
+| children | the main content | all that have content |
+
+- Do not give `open`, `value` or `size` as a plain value inside `render` (`s.tabs({ value: 'list' })` at every draw): it overwrites the user's choice at every draw.
+- One-time actions are methods, not props: `s.toast.show(…)`, `s.menu.openAt(…)`, `s.pane.scrollToBottom()`.
+- `JSON.stringify(app)` leaves the components out, so saving the state works as before.
+- Functions as values are a rule of `create…` components only. Plain elements and `ui…` functions are called inside `render` and take values: `uiButton({ disabled: s.busy })`, not `disabled: (s) => s.busy`.
 
 ### Other exports
 
@@ -557,49 +595,55 @@ disabled [=false]:
 
 ### 8.3 Dialog, toast, tooltip
 
-All names from here that start with `create` need `app.use()` (§6). In the examples the handle already exists: `dialog = app.use(createDialog())`.
+All names from here that start with `create` follow the four rules of §6. The examples show the state and the `render` of a small app.
 
-**`createDialog()`** → `dialog(props?, ...children)`: a modal dialog. Focus moves into it and back, Escape and the backdrop close it. You write the button that opens it:
+**`createDialog(props?, ...children)`**: a modal dialog. The children are its body. Focus moves into it and back; Escape, the ✕ button and the backdrop close it.
 
 ```js
-const dialog = app.use(createDialog());
-// 1. The dialog remembers whether it is open
-uiRow(
-  uiButton({ onclick: () => dialog.open() }, 'Rename'),
-  dialog({ title: 'Rename', actions: [uiButton({ variant: 'primary', onclick: () => { save(); dialog.close(); } }, 'OK')] }, bindInput(s, 'name')),
-);
-// 2. Your state decides (best when the content depends on the state)
-dialog({ title: 'Edit', open: s.editing !== null, onOpenChange: () => { s.editing = null; } }, s.editing && bindInput(s.editing, 'title'));
+const app = createApp('#app', {
+  name: 'report.txt',
+  editing: null,
+  // 1. With `trigger`: s.rename() draws the button, and the button opens the dialog
+  rename: createDialog(
+    {
+      trigger: uiButton('Rename'),
+      title: 'Rename',
+      actions: (s) => [uiButton({ variant: 'primary', onclick: () => { save(); s.rename({ open: false }); } }, 'OK')],
+    },
+    (s) => bindInput(s, 'name'),
+  ),
+  // 2. Your state decides: it is open while s.editing is set
+  edit: createDialog(
+    { title: 'Edit', open: (s) => s.editing !== null, onOpenChange: (next) => { if (!next) app.editing = null; } },
+    (s) => s.editing && bindInput(s.editing, 'title'),
+  ),
+}, (s) => uiRow(
+  s.rename(),
+  uiButton({ onclick: () => { s.editing = { title: 'Draft' }; } }, 'Edit'),
+  s.edit(),
+));
+// 3. From your own code, anywhere outside render
+app.rename({ open: true });
 ```
 
-Call `dialog(...)` in every draw, also while it is closed: `open()` shows nothing if it is not drawn. While it is closed its content is not in the page, so inputs in it start fresh from the state each time. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
+Draw the dialog in every draw, also while it is closed: a dialog that is not drawn cannot open (the development build warns: `…render の中で描かれていません`). While it is closed its content is not in the page, so inputs in it start fresh from the state each time. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
 
 :::type DialogProps
-title: 
+trigger: the button that opens it: `uiButton(…)` with any props; a text alone also becomes a button. Without it, open the dialog with `s.dlg({ open: true })`
+title:
 actions: buttons at the bottom right
-open: from your state
-defaultOpen [=false]:
-onOpenChange: `reason` is how it was closed
+open: default `false`
+onOpenChange: `reason` says how: the user's ways, or `'api'` when your code changed `open`
 width: number in px or a CSS length. Default `min(360px, 90vw)`
-returnFocus: where the focus goes after closing. Default: the element that had it before
-:::
-
-:::type DialogInstance
-open: with the `open` prop, it only calls `onOpenChange`
-close: the same
-isOpen: 
-:::
-
-:::type DialogOpenOptions
-returnFocus: as the prop, for this one time
+returnFocus: where the focus goes after closing. Default: the element that had it before. An element is used for the next closing only and then forgotten; `false` (do not move the focus) stays
 :::
 
 To focus a certain field when a dialog opens, give that field `autofocus: true`.
 
-**`createToast()`** → `toast.show(message, options?)`. One handle for the whole app. It does not have to be called in `render`.
+**`createToast()`** → `s.toast.show(message, options?)`. It takes no arguments. One is enough for the whole app. It does not have to be drawn in `render`.
 
 :::type ToastShowOptions
-type [='default']:
+variant [='default']:
 duration [=3000]: milliseconds; `0` = until closed by hand
 :::
 
@@ -607,71 +651,82 @@ duration [=3000]: milliseconds; `0` = until closed by hand
 show: the message is a string
 :::
 
-**`createTooltip()`** → `tip({ content }, ...children)`: wraps the children in a `<span>`. `TooltipInstance` has no methods. One handle per place.
+**`createTooltip(props?, ...children)`**: wraps the children in a `<span>` and shows `content` on hover and on focus. One tooltip can serve many targets: give `content` and the target each time you draw it.
 
 :::type TooltipProps
-content: 
+content:
 placement [='auto']:
 :::
 
 ```js
-const tip = app.use(createTooltip());
-tip({ content: 'Delete the selected rows' }, uiButton('Delete'));
+createApp('#app', { tip: createTooltip() }, (s) => uiRow(
+  s.tip({ content: 'Delete the selected rows' }, uiButton('Delete')),
+  s.tip({ content: 'Copy the selected rows' }, uiButton('Copy')),
+));
 ```
+
+Give the same set of props at each place: a prop that you leave out keeps the value from the place before.
 
 ### 8.4 Menu and dropdown
 
-**`createPopup()`** → `menu(props?, ...children)`: a menu. Every child is a menu item, normally a `uiButton` with `variant: 'ghost'`. Arrow keys, Escape, clicks outside and scrolling are handled; choosing an item closes it.
+**`createPopup(props?, ...children)`**: a menu. Every child is a menu item, normally a `uiButton` with `variant: 'ghost'`. Arrow keys, Escape, clicks outside and scrolling are handled; choosing an item closes it.
 
 ```js
-const menu = app.use(createPopup());
-menu(
-  { trigger: uiButton({ variant: 'ghost' }, 'File') },
-  uiButton({ variant: 'ghost', onclick: save }, 'Save'),
-  div({ role: 'separator', class: 'ric-popup__sep' }),
-  uiButton({ variant: 'ghost', disabled: !s.dirty, onclick: save }, 'Save as…'),
-);
+createApp('#app', {
+  dirty: false,
+  menu: createPopup(
+    { trigger: uiButton({ variant: 'ghost' }, 'File') },
+    uiButton({ variant: 'ghost', onclick: save }, 'Save'),
+    div({ role: 'separator', class: 'ric-popup__sep' }),
+    (s) => uiButton({ variant: 'ghost', disabled: !s.dirty, onclick: save }, 'Save as…'),
+  ),
+}, (s) => uiRow(s.menu()));
 ```
 
 :::type PopupProps
-trigger: the button, `uiButton(…)` with any props; a text alone also becomes a button. Leave it out to open the menu only with `openAt`
+open: `true` opens it at the trigger, `false` closes it. A value only, never a function: a menu closes itself (a click outside, Escape, scrolling, choosing an item, another menu), and tells you with `onOpenChange`
+onOpenChange:
+trigger: the button: `uiButton(…)` with any props; a text alone also becomes a button. Leave it out to open the menu only with `openAt`
 closeOnSelect [=true]: `false` for menus with check marks
 :::
 
 :::type PopupInstance
-close: 
-isOpen: 
 openAt: an element opens the menu under it; a mouse event or `{ x, y }` (`PopupPoint`) at that point
 :::
 
-One menu for all rows of a list: remember the row in the state, open the same handle at the button. A right-click menu works the same way with `oncontextmenu: (ev) => { ev.preventDefault(); s.target = it; menu.openAt(ev); }`.
+One menu for all rows of a list: remember the row in the state, open the same menu at the row's button. A right-click menu works the same way with `oncontextmenu: (ev) => { ev.preventDefault(); s.target = it; s.menu.openAt(ev); }`.
 
 ```js
-const menu = app.use(createPopup());
-div(
+createApp('#app', {
+  files: [{ id: 1, name: 'a.txt' }, { id: 2, name: 'b.txt' }],
+  target: null,
+  menu: createPopup(
+    (s) => uiButton({ key: 'delete', variant: 'ghost', onclick: () => { s.files = s.files.filter((f) => f.id !== s.target.id); } }, 'Delete'),
+  ),
+}, (s) => div(
   ul(s.files.map((file) => li(
     { key: file.id },
     file.name,
-    uiButton({ variant: 'ghost', 'aria-label': `Actions for ${file.name}`, 'aria-haspopup': 'menu', onclick: (ev) => { s.target = file; menu.openAt(ev.currentTarget); } }, '⋯'),
+    uiButton({ variant: 'ghost', 'aria-label': `Actions for ${file.name}`, 'aria-haspopup': 'menu', onclick: (ev) => { s.target = file; s.menu.openAt(ev.currentTarget); } }, '⋯'),
   ))),
-  menu(uiButton({ key: 'delete', variant: 'ghost', onclick: () => { s.files = s.files.filter((f) => f !== s.target); } }, 'Delete')),
-);
+  s.menu(),
+));
 ```
 
-**`createDropdown()`** → `dd(props?, ...children)`: any content that opens from a button. It stays open while you use the content.
+**`createDropdown(props, ...children)`**: any content that opens from a button. It stays open while you use the content.
 
 :::type DropdownProps
+open: as for `createPopup`
+onOpenChange:
 trigger: the button, as for `createPopup`. Required
 :::
 
-:::type DropdownInstance
-close: 
-isOpen: 
-:::
-
 ```js
-const dd = app.use(createDropdown());
-dd({ trigger: 'Filter ▾' }, bindCheckbox(s, 'showDone', 'Show done'), bindCheckbox(s, 'showOld', 'Show old'));
+createApp('#app', {
+  showDone: true,
+  showOld: false,
+  filter: createDropdown({ trigger: 'Filter ▾' }, (s) => [bindCheckbox(s, 'showDone', 'Show done'), bindCheckbox(s, 'showOld', 'Show old')]),
+}, (s) => uiRow(s.filter()));
 ```
 
 ### 8.5 Icons
@@ -697,47 +752,42 @@ With a bundler, `import { plus } from 'ricdom/icons'`. It exports: {{iconNames}}
 
 ### 8.6 Larger components
 
-**`createTabs()`** → `tabs(props)`. Without `children` in any item, only the row of tabs is drawn (a switch), and you draw the rest from your state. With `children`, only the panel of the current tab is in the page.
+**`createTabs(props)`**. Without `children` in any item, only the row of tabs is drawn (a switch), and you draw the rest from your state. With `children`, only the panel of the current tab is in the page.
 
 :::type TabsProps
-items: `TabItem` = `{ key, label, children? }`
-value: the key of the current tab, from your state
-defaultValue: the key of the first tab to show. Default: the first item
-onValueChange: 
+items: `TabItem` = `{ key, label, children? }`; `children` can be a function `(s) => …`
+value: the key of the current tab. Default: the first item (`props.value` has it after the first draw; the other defaults, such as `open` of a dialog, are in `props` from the start)
+onValueChange:
 variant [='line']:
 :::
 
 ```js
-const tabs = app.use(createTabs());
-tabs({
-  value: s.tab,
-  onValueChange: (next) => { s.tab = next; },
-  items: [{ key: 'list', label: 'List', children: uiText('…') }, { key: 'chart', label: 'Chart', children: uiText('…') }],
-});
+const app = createApp('#app', {
+  rows: [],
+  tabs: createTabs({
+    items: [
+      { key: 'list', label: 'List', children: (s) => uiText(`${s.rows.length} rows`) },
+      { key: 'chart', label: 'Chart', children: uiText('…') },
+    ],
+  }),
+}, (s) => div(s.tabs()));
+app.tabs.props.value;         // 'list'
+app.tabs({ value: 'chart' }); // switches
 ```
 
-:::type TabsInstance
-getValue: 
-:::
-
-**`createAccordion()`** → `acc(props)`.
+**`createAccordion(props)`**.
 
 :::type AccordionProps
-items: `AccordionItem` = `{ key, label, children? }`
+items: `AccordionItem` = `{ key, label, children? }`; `children` can be a function `(s) => …`
 multi [=true]: `false` = only one is open at a time
-open: `{ [key]: boolean }` from your state
-defaultOpen: for example `{ general: true }`
-onOpenChange: `next` is the whole object, `key` the item that was clicked
+value: the keys of the open items, for example `['general']`
+onValueChange: `next` is the whole array; the second argument is the key of the item that was clicked, or `'api'`
 :::
 
-:::type AccordionInstance
-isOpen: 
-:::
-
-**`createCollapseBox()`** → `fold({ open }, ...children)`: shows and hides its content with an animation. You write the button, and your state holds `open`.
+**`createCollapseBox(props?, ...children)`**: shows and hides its content with an animation. It has no button of its own: you write the button and change `open`.
 
 :::type CollapseBoxProps
-key: if one handle is used in several places
+key: only if one box is drawn at several places: a different key at each place
 open [=false]:
 id:
 direction [='vertical']:
@@ -746,46 +796,44 @@ easing [='ease']:
 :::
 
 :::type CollapseBoxInstance
-isAnimating: 
+isAnimating:
 idFor: the `id` of the box, for `aria-controls`
 :::
 
 ```js
-const fold = app.use(createCollapseBox());
-div(
-  uiButton({ 'aria-expanded': s.more ? 'true' : 'false', 'aria-controls': fold.idFor(), onclick: () => { s.more = !s.more; } }, 'More'),
-  fold({ open: s.more }, p('Details')),
-);
+createApp('#app', { more: createCollapseBox({ open: false }, p('Details')) }, (s) => div(
+  uiButton({
+    'aria-expanded': s.more.props.open ? 'true' : 'false',
+    'aria-controls': s.more.idFor(),
+    onclick: () => { s.more({ open: !s.more.props.open }); },
+  }, 'More'),
+  s.more(),
+));
 ```
 
-**`createSplitter()`** → `split({ side }, ...children)`: two areas with a border that can be dragged. `side` is the content of the area that has a size, the children are the rest. It fills its parent, so the parent needs a height (`height: 100vh`).
+**`createSplitter(props?, ...children)`**: two areas with a border that can be dragged, also with the arrow keys. `side` is the content of the area that has a size, the children are the rest. It fills its parent, so the parent needs a height (`height: 100vh`).
 
 :::type SplitterProps
 side: content of the side area
 placement [='left']: where the side area is
-size: in px, from your state
-defaultSize [=240]:
-onSizeChange: after a drag or a key press, not during a drag
+size: in px, default `240`. It is kept between `minSize` and `maxSize` when drawn; `s.split.props.size` is the value as it was given
+onSizeChange: after a drag or a key press, not during a drag, and only when the size changed
 minSize [=60]:
 maxSize: default: no limit
 collapsible [=true]: shows a button to fold the side area
-open: whether the side area is shown, from your state
-defaultOpen [=true]:
-onOpenChange: 
-:::
-
-:::type SplitterInstance
-toggle: 
-isOpen: 
-getSize: 
+open: whether the side area is shown. Default `true`
+onOpenChange:
 :::
 
 ```js
-const split = app.use(createSplitter());
-div({ style: { height: '100vh' } }, split({ side: uiText('Files'), defaultSize: 200 }, uiText('Content')));
+const app = createApp('#app', {
+  split: createSplitter({ side: uiText('Files'), size: 200, onSizeChange: (px) => localStorage.setItem('side', String(px)) }, uiText('Content')),
+}, (s) => div({ style: { height: '100vh' } }, s.split()));
+app.split({ size: Number(localStorage.getItem('side')) || 200 }); // set it later, for example a saved size
+app.split({ open: false });                                       // fold the side area
 ```
 
-**`createScrollPane()`** → `pane(props?, ...children)`: a scrolling area that stays at the end when content is added, until the user scrolls away. Give it a height.
+**`createScrollPane(props?, ...children)`**: a scrolling area that stays at the end when content is added, until the user scrolls away. Give it a height.
 
 :::type ScrollPaneProps
 follow [='bottom']:
@@ -793,40 +841,41 @@ threshold [=50]: px from the edge that still count as "at the end"
 :::
 
 :::type ScrollPaneInstance
-scrollToBottom: 
-scrollToTop: 
+scrollToBottom:
+scrollToTop:
 :::
 
 ```js
-const pane = app.use(createScrollPane());
-pane({ style: { height: '300px' } }, s.log.map((entry) => div({ key: entry.id }, entry.text)));
+createApp('#app', {
+  log: [],
+  pane: createScrollPane({ style: { height: '300px' } }, (s) => s.log.map((entry) => div({ key: entry.id }, entry.text))),
+}, (s) => div(s.pane()));
 ```
 
-**`createTweakPanel()`** → `panel(props)`: a form made from an object. It writes the changes back into `data` and draws again. Booleans become checkboxes, numbers number fields, colors color pickers, other strings text fields, nested objects folders. (`inferTweakType(value)` tells which: `TweakInferredType` = {{union TweakInferredType}}.)
+**`createTweakPanel(props)`**: a form made from an object. It writes the changes back into `data` and draws again. Booleans become checkboxes, numbers number fields, colors color pickers, other strings text fields, nested objects folders. (`inferTweakType(value)` tells which: `TweakInferredType` = {{union TweakInferredType}}.)
 
 :::type TweakPanelProps
-title: 
-data: the object to edit, for example `s.params`
+title:
+data: the object to edit. Give a function, `(s) => s.params`, so that it is the object in the state at every draw
 keys: changes to single rows, by property name (`TweakKeys` = `Record<string, TweakKeyOverride>`)
 rows: your own rows after the generated ones
-width: 
-style: 
-class: 
-open: open folders from your state: `{ 'a.b': true }`
-defaultOpen: the same, only for the first draw
-onOpenChange: `next` is the whole object, `path` the folder that was clicked
+width:
+style:
+class:
+openFolders: paths of the open folders, for example `['a', 'a.b']`
+onOpenFoldersChange: `next` is the whole array; the second argument is the path of the folder that was clicked, or `'api'`
 :::
 
 :::type TweakKeyOverride
-label: 
+label:
 type: needed for `'range'`, `'select'` and `'radiobutton'`, which are not chosen automatically
-min: 
-max: 
-step: 
+min:
+max:
+step:
 options: for select and radiobutton
-disabled: 
-placeholder: 
-maxlength: 
+disabled:
+placeholder:
+maxlength:
 summary: folder: text in the header while it is closed
 keys: folder: the same for its properties
 rows: folder: your own rows at its end
@@ -834,41 +883,43 @@ get: the value of a row that is not in `data`
 set: what to do with a new value
 :::
 
-:::type TweakPanelInstance
-isOpen: whether a folder is open, by path (`'a.b'`)
-:::
-
 ```js
-const panel = app.use(createTweakPanel());
-panel({
-  title: 'Shape',
-  data: s.params, // { size: 10, color: '#ff0000', spin: true, kind: 'a' }
-  keys: { size: { type: 'range', min: 1, max: 50 }, kind: { type: 'select', options: ['a', 'b'] } },
-});
+createApp('#app', {
+  params: { size: 10, color: '#ff0000', spin: true, kind: 'a' },
+  panel: createTweakPanel({
+    title: 'Shape',
+    data: (s) => s.params,
+    keys: { size: { type: 'range', min: 1, max: 50 }, kind: { type: 'select', options: ['a', 'b'] } },
+  }),
+}, (s) => div(s.panel()));
 ```
 
-**`createFocusWhen()`** → `fw(refName, condition)`: call it in `render`; when `condition` changes from false to true, the element with that `ref` gets the focus after the draw. It returns `null`. Type `FocusWhenInstance`.
+**`createFocusWhen()`** → `s.fw(refName, condition)`: it takes no arguments. Call it in `render`; when `condition` changes from false to true, the element with that `ref` gets the focus after the draw. It returns `null`. Type `FocusWhenInstance`.
 
 ```js
-const fw = app.use(createFocusWhen());
-fw('title', s.editing);
-div(s.editing && bindInput(s, 'title', { ref: 'title' }));
+createApp('#app', { editing: false, title: '', fw: createFocusWhen() }, (s) => div(
+  s.fw('title', s.editing),
+  uiButton({ onclick: () => { s.editing = true; } }, 'Edit'),
+  s.editing && bindInput(s, 'title', { ref: 'title' }),
+));
 ```
 
-**`createMdEditor()`** (`ricdom/md-editor`, global `ricdomMdEditor`) → `md(props)`: a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. `MdEditorInstance` has no methods. `tokenizeMarkdown(text)` is the function behind it and returns an array of lines of `MdToken`.
+**`createMdEditor(props?)`** (`ricdom/md-editor`, global `ricdomMdEditor`): a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. `value` and `oninput` are those of a textarea. `tokenizeMarkdown(text)` is the function behind it and returns an array of lines of `MdToken`.
 
 :::type MdEditorProps
-value: 
+value:
 highlight [='markdown']:
 maxHighlightLength [=200000]: longer texts are not colored
 wrapperClass: for the element around the textarea
-wrapperStyle: 
+wrapperStyle:
 autoResize: as in `uiTextarea`
 :::
 
 ```js
-const md = app.use(createMdEditor());
-md({ value: s.text, oninput: (ev) => { s.text = ev.target.value; }, autoResize: { minRows: 8 } });
+const app = createApp('#app', {
+  text: '# Title',
+  md: createMdEditor({ value: (s) => s.text, oninput: (ev) => { app.text = ev.target.value; }, autoResize: { minRows: 8 } }),
+}, (s) => div(s.md()));
 ```
 
 ### 8.7 Styles and types
@@ -877,7 +928,7 @@ md({ value: s.text, oninput: (ev) => { s.text = ev.target.value; }, autoResize: 
 |---|---|
 | `injectStyles(doc?)` | adds the component styles to the page. Only if you cannot use the `<link>` |
 | `buildStylesheet()` | returns the stylesheet as a string, for build tools |
-| `Component<P, C>`, `Host`, `UsePart` | types for writing your own `app.use()` part: an object with `attach(host)`, `dispose()` and `renderPortal()`, all optional. `host.notify()` requests a draw |
+| `Component<P, C>`, `Host`, `Part` | types for writing your own stateful component: a function with `attach(host)` and, if needed, `dispose()` and `renderPortal()`. Put on the first level of the state, the app calls `attach`. `host.notify()` requests a draw; `host.rendering` is `true` while `render` runs. The types of the components are `DialogInstance`, `TabsInstance`, `AccordionInstance`, `DropdownInstance`, `SplitterInstance`, `TooltipInstance`, `TweakPanelInstance`, `MdEditorInstance`, … |
 
 ## 9. Design and layout
 
@@ -976,8 +1027,7 @@ import { component, createApp, tags, type App, type AttrsOf, type RicNode } from
 import { bindInput, createDialog, uiButton, type DialogInstance, type UiButtonProps } from 'ricdom/ui';
 
 interface Item { id: string; title: string }
-interface State { items: Item[]; draft: string; picked: string | null }
-const state: State = { items: [], draft: '', picked: null };
+interface State { items: Item[]; draft: string; picked: string | null; confirm: DialogInstance }
 
 // attributes of <section> + your own props
 type CardProps = AttrsOf<'section'> & { heading: string };
@@ -988,24 +1038,34 @@ const dangerButton = component<UiButtonProps>((props, children) => uiButton({ ..
 
 const row = (s: State, item: Item): RicNode => tags.li({ key: item.id, onclick: () => { s.picked = item.id; } }, item.title);
 
-let dialog: DialogInstance;
+const state: State = {
+  items: [],
+  draft: '',
+  picked: null,
+  confirm: createDialog(
+    { title: 'Clear the list?', actions: [uiButton({ variant: 'primary', onclick: () => { app.items = []; app.confirm({ open: false }); } }, 'Clear')] },
+    (s: State) => `${s.items.length} items will be removed.`,
+  ),
+};
 const app: App<State> = createApp('#app', state, (s) => card(
   { heading: 'Items' },
   bindInput(s, 'draft', { onkeydown: (ev) => { if (ev.key === 'Enter') s.draft = ''; } }),
   tags.input({ oninput: (ev) => { s.draft = (ev.currentTarget as HTMLInputElement).value; } }),
   tags.ul(s.items.map((item) => row(s, item))),
-  dangerButton({ onclick: () => dialog.open() }, 'Clear'),
-  dialog({ title: 'Clear the list?' }),
-), { setup: (a) => { dialog = a.use(createDialog()); } });
+  dangerButton({ onclick: () => { s.confirm({ open: true }); } }, 'Clear'),
+  s.confirm(),
+));
 app.items = [{ id: '1', title: 'First' }];
 ```
 
-- `s` gets its type from the state. Declare the state type if it starts with `null` or empty arrays.
-- Types of the core: `RicNode` (anything that can be drawn), `RicElementNode` (one element object), `App`, `RenderFn`, `CreateAppOptions`, `AttrsOf<'tag'>`, `KnownTag`, `ClassValue`, `StyleValue`, `ComponentFn<P, C, R>`, `TagFn`, `Tags`, `UsePart`, `Host`. Each component exports its props: `UiButtonProps`, `DialogProps`, `DialogInstance`, …
+- `s` gets its type from the state. Declare the state type if it starts with `null` or empty arrays, as above.
+- A handler (`on…`) inside the state may use `app`. A function prop or child reads the state from its argument (`value: (s) => s.tab`), not from `app`: with `value: () => app.tab` TypeScript cannot infer the type of `app` (TS7022). The same holds for `render`: use its `s`.
+- A function given to a component as a prop or child gets `s` as `any`. Write `(s: State) => …` to have it checked.
+- Types of the core: `RicNode` (anything that can be drawn), `RicElementNode` (one element object), `App`, `RenderFn`, `CreateAppOptions`, `AttrsOf<'tag'>`, `KnownTag`, `ClassValue`, `StyleValue`, `ComponentFn<P, C, R>`, `TagFn`, `Tags`, `Part`, `Host`. Each component exports its props: `UiButtonProps`, `DialogProps`, `DialogInstance`, …
 - Found by the type checker: unknown attributes and props (`uiButton({ varient: … })`), attributes of the wrong tag, wrong option values, `children` inside props, children for components that take none, a missing required prop, `true` for `aria-*`.
 - Event types come from the DOM: `onclick` gets a mouse event, `onkeydown` a `KeyboardEvent`. `ev.target` and `ev.currentTarget` are `EventTarget | null` and need a cast, as in the DOM.
 - SVG attributes are typed per element for names; values are `string | number`, so a wrong value (`fill: 'bleu'`) is not found. All presentation attributes are allowed on every SVG element. For tags that exist in HTML and SVG (`a`, `title`, `style`, `script`) the HTML types are used.
-- Not found by the type checker: an assignment that does not draw (§4), a missing `key`, `items.map(li)`, a missing `app.use()`.
+- Not found by the type checker: an assignment that does not draw (§4), a missing `key`, `items.map(li)`, a `create…` component that is not on the first level of the state.
 
 ## 12. Complete examples
 
@@ -1066,10 +1126,15 @@ uiButton({ children: ['OK'] })                       uiButton('OK')
 uiButton('OK', { onclick })                          uiButton({ onclick }, 'OK')        // props come first
 button({ onClick: f, className: 'x' }, 'OK')         button({ onclick: f, class: 'x' }, 'OK')
 button({ onclick: save() }, 'OK')                    button({ onclick: () => save() }, 'OK')
-createTabs({ items })                                tabs({ items })                    // settings go to the handle, in render
-tabs({ items, value: s.tab })                        tabs({ items, value: s.tab, onValueChange: (next) => { s.tab = next; } })
+render: (s) => createTabs({ items })()               { tabs: createTabs({ items }) } in the state, s.tabs() in render   // make it once
+{ ui: { dlg: createDialog() } }                      { dlg: createDialog() }            // first level of the state only
+dlg.open()   dlg.close()   dlg.isOpen()              s.dlg({ open: true })   s.dlg({ open: false })   s.dlg.props.open
+createDialog({ title: 'Edit ' + state.name })        createDialog({ title: (s) => 'Edit ' + s.name })   // a value is fixed when made
+s.tabs({ value: s.tab })  at every draw              createTabs({ items, value: (s) => s.tab, onValueChange: (next) => { app.tab = next; } })
+createPopup({ open: (s) => s.menuOpen })             createPopup({ onOpenChange: (next) => { app.menuOpen = next; } })   // a menu holds `open` itself
+uiButton({ disabled: (s) => s.busy })                uiButton({ disabled: s.busy })     // functions as values: create… components only
+toast.show('Failed', { type: 'error' })              s.toast.show('Failed', { variant: 'error' })
 label({ htmlFor: 'a' }, 'A')                         label({ for: 'a' }, 'A')
-render: () => createDialog()({ title: 'x' })         setup: (app) => { dialog = app.use(createDialog()); }   // then dialog({ title: 'x' }) in render
 const [n, setN] = useState(0)                        createApp('#app', { n: 0 }, render)
 uiInput({ value: s.name })                           bindInput(s, 'name')               // a value needs a handler
 bindInput(s.items[0], 'title')                       uiInput({ value, oninput })        // too deep to be tracked
@@ -1132,7 +1197,11 @@ await browser.close();
 | `.map(li) の形で渡すと…` | write `.map((x) => li(x))` |
 | `attribute "…" received a function` | a function was given to something that is not an event, for example `click:` instead of `onclick:`. A misspelled `onclik:` gives no message |
 | `… に "…" という指定はありません` | a prop that the component does not have; the message lists the right ones |
-| a message with `app.use(` | a `create…` component was not registered |
+| `…の部品が、アプリに登録されていません` | a `create…` component is not on the first level of the state, or was made inside `render` |
+| `…の部品が開いていますが、render の中で描かれていません` | a dialog, popup or dropdown is open, but `render` does not call `s.x()`. Call it at every draw, not only while it is open |
+| `1 つの部品を、2 つのアプリに置いています` | make one component per app |
+| `…() は引数を取りません` | `createToast` and `createFocusWhen` take no arguments |
+| `open には、true か false を渡してください` | a function was given as `open` of a popup or dropdown |
 | components without styles | `ricdom-ui.css` is missing. Without colors only: `applyTheme` was not called |
 | `uiMdPre/uiCodePre は window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |
 | `DataCloneError`, `An object could not be cloned` | a value read through `s` was passed to `structuredClone`, `postMessage` or Electron IPC (§4) |
