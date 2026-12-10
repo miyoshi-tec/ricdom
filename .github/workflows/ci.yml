@@ -40,6 +40,10 @@ jobs:
       - name: Examples + docs site smoke (Playwright/chromium)
         run: npm run test:examples
 
+      # llms.txt / llms-full.txt が最新か、載せたコードが型検査を通り、実ブラウザで動くか
+      - name: AI documents check (llms.txt, Playwright/chromium)
+        run: npm run check:llms
+
       - name: Build
         run: npm run build
 

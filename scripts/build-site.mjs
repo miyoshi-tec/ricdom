@@ -9,7 +9,7 @@
 //   _site/examples/**                                                   ← examples/**
 //   _site/docs/*.md                                                     ← docs/ のうち SITE_DOCS の 4 本だけ (サイトのページが fetch して描く)
 //   _site/dist/**                                                       ← dist/ のうちブラウザが直接読むもの
-//   _site/README.md, README.ja.md, CHANGELOG.md, LICENSE, THIRD_PARTY_NOTICES.md
+//   _site/README.md, README.ja.md, CHANGELOG.md, LICENSE, THIRD_PARTY_NOTICES.md, llms.txt, llms-full.txt
 //   _site/.nojekyll                                                     ← Jekyll 処理を止める (アンダースコア始まりのファイルを配信するため)
 
 import { cp, mkdir, readdir, rm, writeFile, stat } from 'node:fs/promises';
@@ -79,7 +79,8 @@ const main = async () => {
   }
 
   // リポジトリ直下のファイル (サイトからリンクする)
-  for (const name of ['README.md', 'README.ja.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md']) {
+  // llms.txt と llms-full.txt は AI 向けの文書 (scripts/build-llms.mjs が作る、設計書 §67)
+  for (const name of ['README.md', 'README.ja.md', 'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'llms.txt', 'llms-full.txt']) {
     if (await exists(join(repoRoot, name))) await cp(join(repoRoot, name), join(outDir, name));
   }
 

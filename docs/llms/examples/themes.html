@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Themes and a responsive layout</title>
+<link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
+<style>
+  body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
+  .page { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; padding: 16px; }
+  @media (max-width: 640px) { .page { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="{{cdn}}/ricdom.iife.min.js"></script>
+<script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
+<script>
+  const { createApp, tags } = ricdom;
+  const { applyTheme, createTheme, uiButton, uiCol, uiGrid, uiPanel, uiSelect, uiText } = ricdomUI;
+  const { aside, div, main } = tags;
+
+  const KEY = 'look';
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })();
+  const state = { look: { theme: dark ? 'dark' : 'light', density: 'comfortable', fontSize: 'md', ...saved } };
+
+  // 'brand' is our own theme: the light one with two variables changed.
+  const brand = createTheme('light', { '--ric-color-accent': '#be185d', '--ric-radius': '2px' });
+  const paint = (look) => applyTheme(document.body, { ...look, theme: look.theme === 'brand' ? brand : look.theme });
+  paint(state.look); // before the first render, so nothing flashes
+
+  const choose = (s, name, value) => {
+    s.look = { ...s.look, [name]: value };
+    paint(s.look);
+    localStorage.setItem(KEY, JSON.stringify(s.look));
+  };
+  const picker = (s, name, options) => uiCol(
+    { gap: 4 },
+    uiText({ variant: 'label', for: name }, name),
+    uiSelect({ id: name, value: s.look[name], options, onchange: (ev) => choose(s, name, ev.target.value) }),
+  );
+
+  createApp('#app', state, (s) => div(
+    { class: 'page' },
+    aside(uiPanel(
+      picker(s, 'theme', ['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark', 'brand']),
+      picker(s, 'density', ['comfortable', 'compact', 'tight']),
+      picker(s, 'fontSize', ['sm', 'md', 'lg']),
+    )),
+    main(uiGrid(
+      { columns: 'auto-fit 180px' }, // as many columns as fit; one column on a phone
+      ['Orders', 'Customers', 'Stock', 'Reports'].map((name) => uiPanel(
+        { key: name },
+        uiText({ variant: 'title' }, name),
+        uiText({ variant: 'muted' }, 'Colors, spacing and sizes come from the theme.'),
+        uiButton({ variant: 'primary' }, 'Open'),
+      )),
+    )),
+  ));
+</script>
+</body>
+</html>

@@ -87,7 +87,9 @@
   "files": [
     "dist",
     "THIRD_PARTY_NOTICES.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "llms.txt",
+    "llms-full.txt"
   ],
   "publishConfig": {
     "tag": "alpha"
@@ -98,13 +100,16 @@
     "pretest:browser": "npm run build",
     "test:browser": "vitest run --project browser",
     "build:site": "npm run build && node scripts/build-site.mjs",
+    "build:llms": "node scripts/build-llms.mjs",
+    "precheck:llms": "npm run build && node scripts/build-site.mjs && node scripts/build-llms.mjs --check",
+    "check:llms": "node scripts/checkLlms.mjs",
     "check:i18n": "node scripts/checkI18n.mjs",
     "check:comments": "node scripts/checkSampleComments.mjs",
     "pretest:examples": "npm run build && node scripts/build-site.mjs && node scripts/checkI18n.mjs && node scripts/checkSampleComments.mjs",
     "test:examples": "node scripts/examplesSmoke.mjs",
     "typecheck": "tsc --noEmit",
     "check:package": "node scripts/checkPackage.mjs",
-    "prepublishOnly": "npm run typecheck && npm run build && npm test && npm run check:package"
+    "prepublishOnly": "npm run typecheck && npm run build && npm test && node scripts/build-llms.mjs --check && npm run check:package"
   },
   "devDependencies": {
     "@types/node": "^26.4.1",

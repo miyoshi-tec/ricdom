@@ -19,8 +19,8 @@
 //     写し忘れても、名前・版・ライセンス・著作権者がファイルと一緒に動くようにする。
 //     版と著作権者は package.json と LICENSE から求めるので、書き写しの間違いもここで止まる。
 //  6. 実際にパッケージに入るファイル (`npm pack --dry-run` の一覧) を、1 つ残らず調べる。
-//     - 入ってよい場所と名前だけである (dist/ の中、LICENSE、README、THIRD_PARTY_NOTICES.md、CHANGELOG.md、package.json)。
-//       下書きや設定のファイルが混ざったまま公開すると、取り消せない。
+//     - 入ってよい場所と名前だけである (dist/ の中、LICENSE、README、THIRD_PARTY_NOTICES.md、CHANGELOG.md、
+//       llms.txt、llms-full.txt、package.json)。下書きや設定のファイルが混ざったまま公開すると、取り消せない。
 //     - 改行が LF (CRLF が混ざっていない)。alpha.39 は Windows の作業フォルダから作ったので、
 //       LICENSE・README・THIRD_PARTY_NOTICES.md だけ CRLF だった (dist/ は LF)。
 //       作る PC によって中身が変わらないようにする (.gitattributes と対)。
@@ -115,7 +115,7 @@ try {
   errors.push(`npm pack --dry-run が失敗した: ${e.message}`);
 }
 if (packed.length === 0) errors.push('パッケージに入るファイルの一覧が空');
-const ALLOWED = /^(dist\/.+|LICENSE|README\.md|README\.ja\.md|THIRD_PARTY_NOTICES\.md|CHANGELOG\.md|package\.json)$/;
+const ALLOWED = /^(dist\/.+|LICENSE|README\.md|README\.ja\.md|THIRD_PARTY_NOTICES\.md|CHANGELOG\.md|llms\.txt|llms-full\.txt|package\.json)$/;
 for (const file of packed) {
   if (!ALLOWED.test(file)) errors.push(`パッケージに入ってはいけないファイル: ${file}`);
   else if (readFileSync(file, 'utf-8').includes('\r\n')) errors.push(`改行が CRLF: ${file}`);

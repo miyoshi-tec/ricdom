@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SVG editor</title>
+<link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
+<style>
+  body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
+  #app { max-width: 60rem; margin: 0 auto; padding: 16px; }
+  .page { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
+  @media (max-width: 720px) { .page { grid-template-columns: minmax(0, 1fr); } }
+  .canvas { display: block; width: 100%; background: #fff; border: 1px solid var(--ric-color-border); touch-action: none; }
+  .shape { cursor: move; }
+  .selected { stroke: #111827; stroke-width: 1.5; stroke-dasharray: 4 3; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="{{cdn}}/ricdom.iife.min.js"></script>
+<script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
+<script>
+  const { createApp, tags } = ricdom;
+  const { applyTheme, createTweakPanel, uiButton, uiCol, uiRow, uiText } = ricdomUI;
+  const { circle, div, rect, svg } = tags;
+  applyTheme(document.body, { theme: 'light' });
+
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+  // A shape in the state is the very object that ricdom draws. `key` keeps its element.
+  const NEW = {
+    circle: () => circle({ key: newId(), cx: 150, cy: 100, r: 30, fill: '#f59e0b' }),
+    rect: () => rect({ key: newId(), x: 110, y: 70, width: 80, height: 60, rx: 4, fill: '#8b5cf6' }),
+  };
+  const POSITION = { circle: ['cx', 'cy'], rect: ['x', 'y'] };
+  const first = circle({ key: 'first', cx: 80, cy: 100, r: 40, fill: '#3b82f6' });
+  const state = { shapes: [first], selected: 'first', undo: [] };
+
+  // A change builds a new array and leaves the old one alone, so undo only has to keep the old one.
+  const remember = (s) => { s.undo = [...s.undo, s.shapes].slice(-50); };
+  const patch = (s, key, attrs) => { s.shapes = s.shapes.map((sh) => (sh.key === key ? { ...sh, ...attrs } : sh)); };
+
+  // From screen pixels to the coordinates of the viewBox.
+  const toDrawing = (el, ev) => new DOMPoint(ev.clientX, ev.clientY).matrixTransform(el.getScreenCTM().inverse());
+
+  let drag = null; // not shown on the screen, so not in the state
+  const down = (s, sh, ev) => {
+    const canvas = ev.currentTarget.ownerSVGElement;
+    canvas.setPointerCapture(ev.pointerId); // moves outside the drawing still arrive
+    s.selected = sh.key;
+    drag = { sh, from: toDrawing(canvas, ev), moved: false };
+  };
+  const move = (s, ev) => {
+    if (!drag) return;
+    if (!drag.moved) { remember(s); drag.moved = true; }
+    const now = toDrawing(ev.currentTarget, ev);
+    const [x, y] = POSITION[drag.sh.tag];
+    patch(s, drag.sh.key, { [x]: Math.round(drag.sh[x] + now.x - drag.from.x), [y]: Math.round(drag.sh[y] + now.y - drag.from.y) });
+  };
+  const up = () => { drag = null; };
+
+  const save = () => {
+    const copy = app.refs.get('canvas').cloneNode(true);
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const url = URL.createObjectURL(new Blob([copy.outerHTML], { type: 'image/svg+xml' }));
+    Object.assign(document.createElement('a'), { href: url, download: 'drawing.svg' }).click();
+    URL.revokeObjectURL(url);
+  };
+
+  let panel;
+  const app = createApp('#app', state, (s) => {
+    const selected = s.shapes.find((sh) => sh.key === s.selected);
+    // One row per attribute. `get` reads it, `set` replaces the shape.
+    const rows = selected ? Object.keys(selected).filter((n) => n !== 'tag' && n !== 'key') : [];
+    const keys = Object.fromEntries(rows.map((n) => [n, {
+      type: n === 'fill' ? 'color' : 'number',
+      get: () => selected[n],
+      set: (v) => { remember(s); patch(s, selected.key, { [n]: v }); },
+    }]));
+    return uiCol(
+      uiRow(
+        { style: { flexWrap: 'wrap' } },
+        Object.keys(NEW).map((name) => uiButton({ key: name, onclick: () => { remember(s); const sh = NEW[name](); s.shapes = [...s.shapes, sh]; s.selected = sh.key; } }, `+ ${name}`)),
+        uiButton({ key: 'delete', disabled: !selected, onclick: () => { remember(s); s.shapes = s.shapes.filter((sh) => sh !== selected); } }, 'Delete'),
+        uiButton({ key: 'undo', disabled: s.undo.length === 0, onclick: () => { s.shapes = s.undo.at(-1); s.undo = s.undo.slice(0, -1); } }, 'Undo'),
+        uiButton({ key: 'save', variant: 'primary', onclick: save }, 'Save SVG'),
+      ),
+      div(
+        { class: 'page' },
+        svg(
+          {
+            ref: 'canvas', class: 'canvas', viewBox: '0 0 300 200', role: 'img', 'aria-label': 'Drawing',
+            onpointerdown: (ev) => { if (ev.target === ev.currentTarget) s.selected = null; },
+            onpointermove: (ev) => move(s, ev), onpointerup: up, onpointercancel: up,
+          },
+          s.shapes.map((sh) => ({ ...sh, class: { shape: true, selected: sh === selected }, onpointerdown: (ev) => down(s, sh, ev) })),
+        ),
+        selected ? panel({ title: selected.tag, keys }) : uiText({ variant: 'muted' }, 'Select a shape to edit it.'),
+      ),
+    );
+  }, { setup: (a) => { panel = a.use(createTweakPanel()); } });
+</script>
+</body>
+</html>

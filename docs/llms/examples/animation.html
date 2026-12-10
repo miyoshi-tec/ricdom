@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animation</title>
+<link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
+<style>
+  body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 16px; }
+  svg { display: block; width: 100%; height: auto; }
+  .bar { fill: var(--ric-color-accent); transform-box: fill-box; transform-origin: bottom; transition: transform 500ms ease; }
+  .hand { stroke: var(--ric-color-fg); stroke-width: 2; stroke-linecap: round; }
+  @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="{{cdn}}/ricdom.iife.min.js"></script>
+<script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
+<script>
+  const { createApp, tags } = ricdom;
+  const { applyTheme, uiButton, uiCol, uiRow, uiText } = ricdomUI;
+  const { circle, line, rect, svg } = tags;
+  applyTheme(document.body, { theme: 'light' });
+
+  const random = () => Array.from({ length: 8 }, () => 0.1 + Math.random() * 0.9);
+
+  const app = createApp('#app', { bars: random(), angle: 0, running: false }, (s) => uiCol(
+    // 1. CSS does the animation. The elements stay the same, only `transform` changes, so a click
+    //    in the middle of a transition turns it towards the new value without a jump.
+    uiText({ variant: 'title' }, 'CSS transition'),
+    svg(
+      { viewBox: '0 0 160 60', role: 'img', 'aria-label': 'Bar chart' },
+      s.bars.map((v, i) => rect({ key: i, class: 'bar', x: i * 20 + 2, y: 0, width: 16, height: 60, style: { transform: `scaleY(${v})` } })),
+    ),
+    uiRow(uiButton({ variant: 'primary', onclick: () => { s.bars = random(); } }, 'Shuffle')),
+
+    // 2. A loop writes to the state on every frame.
+    uiText({ variant: 'title' }, 'Frame loop'),
+    svg(
+      { viewBox: '-30 -30 60 60', style: { maxWidth: '160px' }, role: 'img', 'aria-label': 'Clock hand' },
+      circle({ r: 28, fill: 'none', stroke: 'currentColor' }),
+      line({ class: 'hand', x1: 0, y1: 0, x2: 0, y2: -24, transform: `rotate(${s.angle})` }),
+    ),
+    uiRow(uiButton({ onclick: () => (s.running ? stop() : start()) }, s.running ? 'Pause' : 'Run')),
+  ));
+
+  // The frame id and the time of the last frame are not shown, so they stay out of the state.
+  // Each frame adds the time that passed; after a pause the hand goes on from where it stopped.
+  let frame = 0;
+  let last = 0;
+  const tick = (now) => {
+    app.angle = (app.angle + (now - last) * 0.18) % 360;
+    last = now;
+    frame = requestAnimationFrame(tick);
+  };
+  function start() { app.running = true; last = performance.now(); frame = requestAnimationFrame(tick); }
+  function stop() { app.running = false; cancelAnimationFrame(frame); }
+</script>
+</body>
+</html>

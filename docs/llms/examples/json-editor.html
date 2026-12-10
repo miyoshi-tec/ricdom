@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON editor</title>
+<link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
+<style>
+  body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
+  #app { max-width: 60rem; margin: 0 auto; padding: 16px; }
+  .branch { margin-left: 1rem; padding-left: 0.5rem; border-left: 1px solid var(--ric-color-border); }
+  .name { min-width: 6rem; }
+  .error { color: #dc2626; }
+  textarea { font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="{{cdn}}/ricdom.iife.min.js"></script>
+<script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
+<script>
+  const { createApp, tags } = ricdom;
+  const { applyTheme, uiButton, uiCheckbox, uiCol, uiGrid, uiInput, uiPanel, uiRow, uiText, uiTextarea } = ricdomUI;
+  const { details, div, span, summary } = tags;
+  applyTheme(document.body, { theme: 'light', density: 'compact' });
+
+  const isBranch = (v) => v !== null && typeof v === 'object';
+  // A copy of `node` in which the value at `path` is replaced. Only the objects on the way are copied.
+  const setAt = (node, [head, ...rest], value) => {
+    const copy = Array.isArray(node) ? [...node] : { ...node };
+    copy[head] = rest.length ? setAt(node[head], rest, value) : value;
+    return copy;
+  };
+  const removeAt = (node, [head, ...rest]) => {
+    if (rest.length) return setAt(node, [head], removeAt(node[head], rest));
+    if (Array.isArray(node)) return node.filter((_, i) => i !== head);
+    const { [head]: _gone, ...others } = node;
+    return others;
+  };
+
+  const start = { name: 'Gear', teeth: 24, hardened: true, tags: ['steel', 'spur'], size: { module: 2.5, width: 20 }, note: null };
+  const state = { doc: start, text: JSON.stringify(start, null, 2), error: '' };
+
+  // The tree and the text show the same document. A change on either side updates the other.
+  const fromTree = (s, doc) => Object.assign(s, { doc, text: JSON.stringify(doc, null, 2), error: '' });
+  const fromText = (s, text) => {
+    s.text = text;
+    try { s.doc = JSON.parse(text); s.error = ''; } catch (e) { s.error = e.message; }
+  };
+
+  const editor = (s, value, path) => {
+    const put = (v) => fromTree(s, setAt(s.doc, path, v));
+    const label = path.join('.');
+    if (typeof value === 'boolean') return uiCheckbox({ checked: value, onchange: (ev) => put(ev.target.checked) }, String(value));
+    if (typeof value === 'number') {
+      return uiInput({ type: 'number', step: 'any', 'aria-label': label, value, oninput: (ev) => { if (ev.target.value !== '') put(Number(ev.target.value)); } });
+    }
+    if (value === null) return uiText({ variant: 'muted' }, 'null');
+    return uiInput({ 'aria-label': label, value, oninput: (ev) => put(ev.target.value) });
+  };
+
+  const branch = (s, node, path) => div(
+    { class: path.length ? 'branch' : '' },
+    Object.keys(node).map((name) => {
+      const here = [...path, Array.isArray(node) ? Number(name) : name];
+      const value = node[name];
+      const remove = uiButton({ variant: 'ghost', size: 'sm', 'aria-label': `Delete ${here.join('.')}`, onclick: () => fromTree(s, removeAt(s.doc, here)) }, '✕');
+      return isBranch(value)
+        ? details({ key: name, open: true }, summary(name, ' ', remove), branch(s, value, here))
+        : uiRow({ key: name }, span({ class: 'name' }, name), editor(s, value, here), remove);
+    }),
+    Array.isArray(node)
+      ? uiButton({ key: '+', variant: 'link', size: 'sm', onclick: () => fromTree(s, path.length ? setAt(s.doc, path, [...node, '']) : [...node, '']) }, '+ item')
+      : null,
+  );
+
+  createApp('#app', state, (s) => uiCol(
+    uiText({ variant: 'title' }, 'JSON editor'),
+    uiGrid(
+      { columns: 'auto-fit 300px', style: { alignItems: 'start' } },
+      uiPanel(isBranch(s.doc) ? branch(s, s.doc, []) : uiText({ variant: 'muted' }, 'The document is a single value.')),
+      uiPanel(
+        uiTextarea({ 'aria-label': 'JSON text', spellcheck: 'false', autoResize: { minRows: 10, maxRows: 30 }, value: s.text, oninput: (ev) => fromText(s, ev.target.value) }),
+        div({ class: 'error', role: 'status' }, s.error),
+      ),
+    ),
+  ));
+</script>
+</body>
+</html>

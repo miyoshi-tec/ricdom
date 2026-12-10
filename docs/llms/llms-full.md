@@ -1,0 +1,1135 @@
+<!--
+llms-full.txt の原稿。書き出すのは scripts/build-llms.mjs (npm run build:llms)。直下の llms-full.txt は手で直さない。
+印の意味は scripts/build-llms.mjs の先頭に、載せたコードの検査は scripts/checkLlms.mjs (npm run check:llms) にある。
+誤りの例は、js wrong と印を付けたコードブロックに書く (検査で飛ばし、書き出すときに印を外す)。
+-->
+# ricdom {{version}}: complete reference for code generation
+
+> ricdom is a small JavaScript UI library for web pages and Electron apps. You build the UI with plain functions, `f(props?, ...children)`, and change it by assigning to state. No build step is needed: one HTML file with two `<script>` tags is a complete app. `ricdom/ui` adds ready-made accessible components and themes.
+
+This file is enough to write an app. You do not need the source code or other documents. It describes version {{version}} only. ricdom is in alpha and the API can change before 2.0.0, so always use the exact version in URLs.
+
+## 1. Rules to follow
+
+1. Load ricdom from the CDN with the URLs in §2. Never paste the library's code into the HTML.
+2. Use only the names in this file. If a name is not here, it does not exist. ricdom is not React, Vue or VanJS: there is no JSX, `h()`, `useState`, `ref()`, `van.state`, `className`, `onClick` or `htmlFor`.
+3. Everything is called the same way: `f(props?, ...children)`. Content goes in the arguments, not in a `children` prop.
+4. Change the screen only by assigning to state, through the `s` that `render` receives or the `app` that `createApp` returns. Assign a **new** array or object for anything below the second level (§4).
+5. Names that start with `create` (`createDialog`, `createToast`, …) must be registered once with `app.use()` in `setup` (§6).
+6. For ordinary UI (buttons, forms, dialogs, tabs, menus, layout) use `ricdom/ui` and its theme before writing HTML and CSS of your own. Write your own elements for what is special to the app: a game board, a chart, a drawing.
+7. Give every item of a list that can change a stable, unique `key`.
+8. Event handlers are lowercase DOM names: `onclick`, `oninput`, `onchange`, `onkeydown`, `onpointerdown`.
+9. Run the result in a browser before you say it works (§13).
+
+## 2. Setup
+
+### One HTML file, no build (recommended)
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starter</title>
+<link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
+<style>
+  /* your own CSS comes after ricdom-ui.css */
+  body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
+  main { max-width: 48rem; margin: 0 auto; padding: 16px; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="{{cdn}}/ricdom.iife.min.js"></script>
+<script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
+<script>
+  const { createApp, component, tags } = ricdom;
+  const { applyTheme, createToast, bindInput, uiButton, uiPanel, uiRow, uiText } = ricdomUI;
+  applyTheme(document.body, { theme: 'light' });
+
+  let toast;
+  createApp('#app', { name: '' }, (s) => uiPanel(
+    uiText({ variant: 'title' }, `Hello, ${s.name || 'stranger'}`),
+    uiRow(
+      bindInput(s, 'name', { placeholder: 'Your name', 'aria-label': 'Your name' }),
+      uiButton({ variant: 'primary', onclick: () => toast.show(`Saved ${s.name}`, { type: 'success' }) }, 'Save'),
+    ),
+  ), { setup: (app) => { toast = app.use(createToast()); } });
+</script>
+</body>
+</html>
+```
+
+Start from this page. Order: the stylesheet, then your CSS; `ricdom.iife.min.js`, then `ricdom-ui.iife.min.js`, then your script at the end of `<body>`.
+
+| File under `{{cdn}}/` | Global | Contents |
+|---|---|---|
+| `ricdom.iife.min.js` | `ricdom` | the core, 5 KB gzipped. Enough by itself if you write all elements and CSS yourself |
+| `ricdom-ui.iife.min.js` | `ricdomUI` | components and themes, 27 KB gzipped |
+| `ricdom-ui.css` | | the styles of all components, 6 KB gzipped |
+| `ricdom-md-editor.iife.min.js` | `ricdomMdEditor` | optional Markdown textarea (§8.6) |
+
+- While developing, load `ricdom.iife.js` and `ricdom-ui.iife.js` (without `.min`): the same code plus warnings about common mistakes. Some messages are in Japanese; §13 explains them.
+- Always write `ricdom@{{version}}` in the URL. During the alpha `ricdom@2` does not resolve, and `ricdom@latest` would change under your app.
+- `ricdom/icons` has no `<script>` build. Copy the icon data you need from §8.5.
+
+### With a bundler or ES modules
+
+```sh
+npm install --save-exact ricdom@{{version}}
+```
+
+```js
+import { createApp, component, tags } from 'ricdom';
+import { applyTheme, uiButton } from 'ricdom/ui';
+import { createMdEditor } from 'ricdom/md-editor';
+import { plus, trash2 } from 'ricdom/icons';
+// and once, in an entry file that your bundler handles: import 'ricdom/ui.css';
+```
+
+The globals and the modules have the same members. Without a bundler, `https://esm.sh/ricdom@{{version}}` works as a module URL. For an app that must run offline (Electron, kiosk), copy the files out of `node_modules/ricdom/dist/` and load them with relative paths.
+
+### Facts
+
+- License: MIT. Runtime dependencies: none. The types are included. Publisher: Miyoshi Seisakusyo.
+- Environment: a browser or Electron. ES2020. There is no server-side rendering. The automated tests run in Chromium. `ricdom/ui` also uses `inert`, `color-mix()` and the Popover API, so use current versions of Chrome, Edge, Firefox or Safari.
+- `ricdom` (core): tags, `component`, `createApp`, state, diffing. `ricdom/ui`: functions that return the same plain objects, plus CSS. The core does not know `ricdom/ui`.
+
+## 3. Writing the UI
+
+### Tags
+
+`tags` has one function per HTML and SVG tag. Custom elements: `tags['my-element']`.
+
+```js
+const { a, button, div, input, label, li, ul } = tags;
+
+div('text only');                                  // props can be left out
+div({ class: 'bar', id: 'top' }, 'a', button('b')); // props first, then any number of children
+input({ type: 'checkbox', checked: true });         // no children
+ul(['x', 'y'].map((t) => li({ key: t }, t)));       // an array is one argument; no spread needed
+```
+
+- The first argument is the props if it is an object, not an array, and has no string `tag`. Every other argument is a child.
+- A child is a string, a number, a node, an array of children (flattened at any depth), or `null` / `undefined` / `false`, which show nothing. `0` and `''` are shown. `true` is not a valid child.
+- Text is always text: strings are never parsed as HTML. For trusted HTML use the `innerHTML` prop on an element without children.
+
+### Props
+
+| Prop | Value |
+|---|---|
+| `class` | `'a b'`, `['a', 'b']` or `{ active: s.on, big: false }`. Not `className` |
+| `style` | an object: `{ marginTop: '8px', '--size': 3 }`. Never a string. Numbers get no `px`; write the unit |
+| `onclick`, `oninput`, … | `(ev) => void`. Lowercase. A new function on every render is fine |
+| `key` | string or number; identity among siblings (§5) |
+| `ref` | string; the element is then `app.refs.get('name')` |
+| `island` | `true`: ricdom builds the element once and never touches its content again (§5) |
+| `id`, and any HTML / SVG attribute | the name as in HTML: `for`, `readonly`, `tabindex`, `viewBox`, `stroke-width` |
+
+- `true` writes an attribute without a value, `false`, `null` and `undefined` remove it: `disabled: s.busy`.
+- `aria-*` needs a string: `'aria-expanded': s.open ? 'true' : 'false'`. The same for `draggable` and `spellcheck`; `translate` is `'yes' | 'no'`.
+- `value`, `checked`, `selected`, `disabled`, `innerHTML`, `textContent`, `innerText`, `scrollTop` and `scrollLeft` are set as DOM properties.
+- `on…` works for events that have a handler property in the DOM. For `compositionend` or custom events, use `addEventListener` on an element from `app.refs`.
+
+### Conditions and lists
+
+```js
+div(
+  s.user ? span(s.user.name) : button({ onclick: save }, 'Log in'),
+  s.items.length === 0 && p('Nothing yet.'),
+  ul(s.items.map((item) => li({ key: item.id }, item.title))),
+);
+```
+
+Use `s.items.length > 0 && …`, not `s.items.length && …`, which would show `0`.
+
+### Your own components
+
+A component is a function that returns nodes. Use `component()` so that it is called like everything else:
+
+```js
+const card = component(({ heading, ...attrs }, children) => section(
+  { ...attrs, class: 'card' },
+  h2(heading),
+  children,
+));
+
+card({ heading: 'Settings', id: 'settings' }, p('First'), p('Second'));
+```
+
+- `render` receives the props (`{}` if left out) and the children as one flat array without invisible values.
+- A component has no state or lifecycle of its own. Keep the state in the app and pass values and callbacks.
+- A part without children can be a plain function: `const row = (s, item) => li({ key: item.id }, item.title);`
+- A prop cannot be called `tag` or `children`.
+
+### Nodes are plain objects
+
+`div({ class: 'x' }, 'hi')` returns `{ class: 'x', tag: 'div', children: ['hi'] }`. You can write, store, copy or load such objects yourself and mix them with function calls; `children` is a property in this form only:
+
+```js
+const saved = { tag: 'p', class: 'note', children: ['From a file'] };
+div(saved, { ...saved, class: 'note new' }, p('From a function'));
+```
+
+Do not draw objects that come from users or the network without checking them: they can contain `innerHTML` or `onclick`.
+
+## 4. State
+
+```js
+const app = createApp('#app', { count: 0 }, (s) => div(s.count));
+app.count += 1; // draws again
+```
+
+`createApp` draws once, synchronously, before it returns. After that, an assignment to the state schedules one draw of the whole app in the next frame; several assignments in a row make one draw. `s` in `render`, `app` in `setup` and the returned `app` are the same state.
+
+### What causes a new draw
+
+| Code | Draws? |
+|---|---|
+| `s.count = 1`, also for a new key, the same value, or `delete s.count` | yes |
+| `s.user.name = 'Rin'`: one level into an object | yes |
+| `s.user.address.city = 'Kyoto'`: deeper | **no** → `s.user = { ...s.user, address: { ...s.user.address, city: 'Kyoto' } }` |
+| `s.items.push(x)`, `s.items[0] = x`, `s.items.sort()` | **no** → `s.items = [...s.items, x]` |
+| `s.items[0].done = true` | **no** → `s.items = s.items.map((it) => (it.id === id ? { ...it, done: true } : it))` |
+| `s.picked.add(id)` on a `Set` or `Map` | **no** → `s.picked = new Set(s.picked).add(id)` |
+| `state.count = 1` on the object that was passed to `createApp` | **no** → assign to `app` or `s` |
+| a local variable | no |
+| anything under `s.ignore` | no, on purpose: a place for caches |
+
+The common updates (`crypto.randomUUID()` exists only on https, localhost and `file:`, so the examples make their ids like this):
+
+```js
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+s.items = [...s.items, { id: newId(), title: 'New', done: false }];               // add
+s.items = s.items.filter((it) => it.id !== id);                                  // remove
+s.items = s.items.map((it) => (it.id === id ? { ...it, title: 'x' } : it));       // change one
+s.items = [...s.items].sort((x, y) => x.title.localeCompare(y.title));            // sort
+Object.assign(s, { page: 'home', error: null });                                  // several at once
+```
+
+- Compute derived values inside `render`; do not store them. There is no `computed`, `watch` or `effect`. Do side effects (saving, fetching) in the event handler that changes the state.
+- Never assign to state inside `render`: every draw would schedule the next one.
+- Values that nothing on the screen shows (a timer id, the drag in progress) belong in a local variable, not in the state.
+
+### Async
+
+Assign after `await` as usual. Guard against answers that arrive in the wrong order:
+
+```js
+let latest = 0;
+const search = async (query) => {
+  const id = ++latest;
+  Object.assign(s, { loading: true, error: null });
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const results = await res.json();
+    if (id === latest) s.results = results;
+  } catch (e) {
+    if (id === latest) s.error = e.message;
+  } finally {
+    if (id === latest) s.loading = false;
+  }
+};
+```
+
+## 5. How drawing works
+
+`render` returns the whole tree. ricdom compares it with the previous one and changes only the DOM that differs. Elements that stay keep their identity, focus, scroll position and running transitions.
+
+### Keys
+
+- Siblings with a `key` are matched by key; they keep their element when the list is sorted, filtered or extended. Use an id from the data, unique among siblings, not the array index and not `Math.random()`.
+- Siblings without any `key` are matched by position. If an element appears **before** another one, the ones after it are built again. An input that is built again loses focus and its typed text. So give a `key` to inputs (or to the row around them) that follow something conditional:
+
+```js
+div(
+  s.error && p({ key: 'error', role: 'alert' }, s.error),
+  uiInput({ key: 'email', value: s.email, oninput: (ev) => { s.email = ev.target.value; } }),
+);
+```
+
+- Changing `key` (or the tag) on purpose builds a new element. That restarts a CSS animation or resets an element.
+
+### Inputs and focus
+
+- `value` and `checked` follow the state on every draw. If you set `value` without updating the state in `oninput`, the typed text is lost at a later draw. Use the `bind*` functions (§8.2).
+- **While an input, textarea or select has focus, the state does not overwrite its `value`.** So clearing the state after Enter does not clear the field. Change the element too:
+
+```js
+s.draft = '';
+app.refs.get('draft').value = '';
+```
+
+- A draw that moves the focused element keeps the focus.
+
+### Elements, refs and other libraries
+
+- `app.refs.get('name')` gives the element with `ref: 'name'` after a draw. Use it for `focus()`, `scrollIntoView()`, measuring, or a canvas.
+- Inline styles named in `style` are written again on every draw. Other styles, classes or attributes that your code adds to an element stay.
+- For content that another library or your own code manages, use an island. ricdom creates it once and keeps it:
+
+```js
+const app = createApp('#app', { zoom: 1 }, (s) => div(
+  label('Zoom', bindRange(s, 'zoom', { min: 1, max: 4 })),
+  canvas({ key: 'view', ref: 'view', island: true, width: 600, height: 400 }),
+));
+const ctx = app.refs.get('view').getContext('2d'); // the first draw is already done
+```
+
+### Size
+
+A draw costs time in proportion to the whole tree: about 2 ms for 3,000 elements and 15 ms for 30,000 on a desktop PC. Show a page or a window of long lists (a few hundred rows) instead of all rows. Keep pointer-move handlers small; assignments within one frame are already combined.
+
+If `render` throws, the previous screen stays and the error appears in the console. On the first draw the error comes out of `createApp`.
+
+## 6. Core API (`ricdom`)
+
+### `createApp(target, state, render, options?)` → `App`
+
+Starts an app and draws it. `target`: a CSS selector or an element; its content is managed by ricdom from then on. `state`: a plain object. `render(s)`: returns a node. It does not throw for a wrong argument: it logs an error and returns an app that does nothing.
+
+:::type CreateAppOptions
+portalTo: where dialogs, menus and toasts are placed; the default is an element that ricdom adds inside `target`
+setup: runs once, before the first draw. Register stateful components here
+:::
+
+The returned `App` is the state plus these members. Do not use their names as state keys:
+
+| Member | Meaning |
+|---|---|
+| `app.use(part)` | registers a stateful component and returns it |
+| `app.refs` | `ReadonlyMap<string, Element>` of the elements with a `ref` |
+| `app.renderNow()` | draws now, synchronously. For measuring right after a change |
+| `app.nextRender()` | a promise for the next scheduled draw. It never resolves if none is scheduled |
+| `app.render` | assign a new render function to replace the screen |
+| `app.unmount()` | stops the app and its components. The elements stay in the page |
+
+Several apps can run on one page; each has its own state.
+
+### `app.use()` and `setup`
+
+A component that keeps a state of its own (open or closed, position) is made by a `create…` function. Register it **once** and call the returned handle inside `render`:
+
+```js
+let confirmDialog;
+createApp('#app', {}, () => uiRow(
+  confirmDialog({ triggerChildren: 'Delete', title: 'Delete the file?' }, 'This cannot be undone.'),
+), {
+  setup: (app) => { confirmDialog = app.use(createDialog()); },
+});
+```
+
+- One handle is for one place on the screen. For two dialogs, or a tooltip on each of five buttons, create that many handles. Exceptions: one `createToast()` is enough for the app, and one `createPopup()` can serve all rows of a list (§8.4).
+- Without `app.use()` the component shows nothing and logs one error.
+- Do not call `create…` inside `render`: it would be a new, closed component at every draw.
+
+### Other exports
+
+| Name | Meaning |
+|---|---|
+| `tags` | the tag functions (§3) |
+| `component(render)` | makes a component (§3) |
+| `version` | `'{{version}}'`. `ricdomUI.version` must be the same |
+| `createNoopApp()` | returns an app object that does nothing. For tests |
+
+`buildDomNode`, `patchChildren`, `createRenderScheduler`, `createReactiveState`, `normalizeNode`, `normalizeStyle`, `normalizeClass` and `isJsonEqual` are also exported, but they are internal and can change in any version. Do not use them.
+
+## 7. Which component for what
+
+| You want | Use |
+|---|---|
+| a button, a text-like button | `uiButton`, `uiButton({ variant: 'link' })` |
+| an icon button | `uiButton({ variant: 'ghost', 'aria-label': 'Delete' }, uiIcon(TRASH))` |
+| text field, number, date, password, search | `bindInput` / `uiInput` with `type` |
+| multi-line text | `bindTextarea` with `autoResize` |
+| on/off | `bindCheckbox` |
+| one of a few | `bindRadiobutton`, or `createTabs({ variant: 'pill' })` without panels |
+| one of many | `bindSelect` |
+| a number by dragging, a color | `bindRange`, `bindColor` |
+| headings, labels, muted text | `uiText` |
+| things in a row, in a column, in a responsive grid | `uiRow`, `uiCol`, `uiGrid({ columns: 'auto-fit 240px' })` |
+| a card or a framed area | `uiPanel` |
+| to ask, confirm or edit in front of the page | `createDialog` |
+| a short message after an action | `createToast` |
+| a menu of commands, a right-click menu, a "⋯" menu per row | `createPopup` |
+| filters or any other content that opens from a button | `createDropdown` |
+| a hint on hover and focus | `createTooltip` |
+| switch between views | `createTabs` |
+| sections that open and close | `createAccordion`; one animated area with your own button: `createCollapseBox` |
+| a sidebar with a movable border | `createSplitter` |
+| a log or chat that follows new lines | `createScrollPane` |
+| progress, busy | `uiProgress`; without `value` it shows "busy" |
+| show Markdown, code or JSON | `uiMdPre`, `uiCodePre` |
+| edit Markdown | `createMdEditor` |
+| a panel of parameters from an object | `createTweakPanel` |
+| focus a field when something happens | `createFocusWhen` |
+| tables, charts, boards, drawings, drag and drop, a date picker other than `<input type="date">` | your own elements with `tags`; there is no component |
+
+## 8. Components (`ricdom/ui`)
+
+Conventions:
+
+- "plus every attribute and event of `<x>`" means that `id`, `class`, `style`, `key`, `ref`, `data-*`, `aria-*`, `onclick`, … are accepted and go to that element. Your `class` is added to the component's own.
+- `uiCheckbox`, `uiRadiobutton`, `uiRange` and `uiColor` have an element around the `<input>`, and these attributes go to the outer one. An `aria-label` there does not name the input. Give a slider or color picker its name with a label around it: `label('Volume', bindRange(s, 'volume'))`.
+- A component with "children" takes the content as arguments. The others take props only.
+- A value prop always needs its handler, as with plain inputs.
+- Every component root has a stable `data-ricdom-role` (`button`, `dialog`, `tabs-tab`, …) for tests and CSS.
+
+### 8.1 Layout and text
+
+**`uiRow(props?, ...children)`**: a horizontal flex box. Children are centered vertically and do not wrap. Add `style: { flexWrap: 'wrap' }` for toolbars, `justifyContent: 'space-between'`, `alignItems: 'stretch'`.
+
+:::type UiRowProps
+gap: space between the children; a number is px. Default: from the theme
+:::
+
+**`uiCol(props?, ...children)`**: a vertical flex box.
+
+:::type UiColProps
+gap: as in `uiRow`
+:::
+
+**`uiGrid(props?, ...children)`**: a CSS grid.
+
+:::type UiGridProps
+columns: `3` = three equal columns; `'auto-fit 240px'` = as many columns of at least 240px as fit; `'200px 1fr'` = as in CSS
+rows: the same for rows
+gap: as in `uiRow`
+:::
+
+**`uiPanel(props?, ...children)`**: a framed surface with padding.
+
+:::type UiPanelProps
+layout [='col']: direction of the children
+disabled [=false]: makes everything inside inert and dimmed
+:::
+
+**`uiText(props?, ...children)`**: `'title'` is an `<h2>`, `'label'` a `<label>` (use `for`), the others are a `<span>`-like text. For other heading levels use `tags.h1`, `tags.h3`.
+
+:::type UiTextProps
+variant [='default']:
+:::
+
+**`uiSeparator(props?)`**: a horizontal line, `<hr>`. `UiSeparatorProps` has no props of its own.
+
+**`uiProgress(props?, ...children)`**: a progress bar. Children are a detail line under the bar.
+
+:::type UiProgressProps
+value: from 0 to 1, not percent. Leave it out (or `null`) for "busy, unknown length"
+label: what is going on; read aloud by screen readers when it changes
+barLabel: accessible name of the bar if `label` is not a string
+showPercent [=true]: 
+action: for example a cancel button, at the bottom right
+:::
+
+```js
+uiProgress(
+  { value: s.done / s.total, label: 'Uploading…', action: uiButton({ size: 'sm', onclick: save }, 'Cancel') },
+  `${s.done} of ${s.total} files`,
+);
+```
+
+**`uiMdPre(props?, ...children)`**: shows Markdown (headings, lists, tables, links, images, code). The children are strings. `javascript:` links are removed.
+
+:::type UiMdPreProps
+transformText: changes plain text, for example to add links. Gets a string, returns a string or an array of nodes (type `MdTransformText`)
+transformImageSrc: `(src, alt) => src` (type `MdTransformImageSrc`)
+:::
+
+**`uiCodePre(props?, ...children)`**: shows code. Colored if the page has loaded highlight.js (`window.hljs`); otherwise plain, with one notice in the console.
+
+:::type UiCodePreProps
+obj: a value to show as formatted JSON instead of children
+lang [='auto']: language name for highlight.js
+maxHeight: for example `'200px'`; scrolls beyond that
+:::
+
+```js
+uiCol(uiMdPre('# Title\n\nSome **bold** text.'), uiCodePre({ lang: 'js' }, 'const a = 1;'), uiCodePre({ obj: { a: 1 } }));
+```
+
+### 8.2 Controls
+
+**`uiButton(props?, ...children)`**. Inside a `<form>` a button submits; write `type: 'button'` for the others.
+
+:::type UiButtonProps
+variant [='default']: `'primary'` for the main action, `'ghost'` without a frame, `'link'` like text
+size [='md']:
+:::
+
+**Two-way binding.** Every `bind…(obj, key, props?)` function shows `obj[key]` and assigns to it when the user changes it. `obj` must be the state or an object directly in it (`s`, or `s.form`), because deeper assignments do not draw (§4).
+
+```js
+uiCol(
+  bindInput(s, 'name', { placeholder: 'Name' }),                         // string
+  bindInput(s, 'birthday', { type: 'date' }),                            // string, also for number and date
+  bindTextarea(s, 'note', { autoResize: { minRows: 3, maxRows: 10 } }),  // string
+  bindCheckbox(s, 'agree', 'I agree'),                                   // boolean; the label is a child
+  bindSelect(s, 'size', { options: ['S', 'M', 'L'] }),                   // string
+  bindRadiobutton(s, 'plan', { name: 'plan', options: [{ value: 'a', label: 'Plan A' }, { value: 'b', label: 'Plan B' }] }),
+  label('Volume', bindRange(s, 'volume', { min: 0, max: 10, step: 1 })), // number
+  label('Color', bindColor(s, 'color')),                                 // '#rrggbb' or 'rgba(r,g,b,a)'
+);
+```
+
+For anything else (an item of an array, checks, conversion) use the `ui…` function with `value` and a handler:
+
+```js
+uiInput({
+  type: 'number',
+  value: it.price,
+  oninput: (ev) => { s.items = s.items.map((x) => (x.id === it.id ? { ...x, price: Number(ev.target.value) } : x)); },
+});
+```
+
+**`uiInput(props?)`** — `UiInputProps` is the attributes of `<input>`: `type` (default `'text'`), `value` (default `''`), `placeholder`, `min`, `max`, `step`, `required`, `disabled`, `oninput`, `onkeydown`, …
+
+**`uiTextarea(props?)`**
+
+:::type UiTextareaProps
+autoResize: the height follows the text, between `minRows` (1) and `maxRows` (no limit). Type `UiTextareaAutoResize`
+:::
+
+**`uiCheckbox(props?, ...children)`**: the children are the label. `onchange: (ev) => … ev.target.checked`.
+
+:::type UiCheckboxProps
+checked [=false]:
+disabled [=false]:
+:::
+
+**`uiRadiobutton(props)`**: `onchange: (ev) => … ev.target.value`.
+
+:::type UiRadiobuttonProps
+name: must be different for every group on the page
+value: the chosen value
+options: strings, or `UiRadiobuttonOption` = `{ value, label? }`
+disabled [=false]:
+:::
+
+**`uiSelect(props?)`**: `value` is a string; `onchange: (ev) => … ev.target.value`.
+
+:::type UiSelectProps
+options: strings, or `UiSelectOption` = `{ value, label? }`
+placeholder: shown while `value` is `''`; cannot be chosen
+:::
+
+**`uiRange(props?)`**: a slider with its value. `oninput: (ev) => … Number(ev.target.value)`; use only `ev.target.value`.
+
+:::type UiRangeProps
+value [=0]:
+min [=0]:
+max [=100]:
+step [=1]:
+disabled [=false]:
+:::
+
+**`uiColor(props?)`**: a color picker; with an alpha slider if `value` is `rgba(…)`. `oninput: (ev) => … ev.target.value`.
+
+:::type UiColorProps
+value [='#000000']: `'#rrggbb'` or `'rgba(r,g,b,a)'`
+disabled [=false]:
+:::
+
+**`uiIcon(descriptor, props?)`**: see §8.5.
+
+### 8.3 Dialog, toast, tooltip
+
+All names from here that start with `create` need `app.use()` (§6). In the examples the handle already exists: `dialog = app.use(createDialog())`.
+
+**`createDialog()`** → `dialog(props?, ...children)`: a modal dialog. Focus moves into it and back, Escape and the backdrop close it. Three ways to open it:
+
+```js
+const dialog = app.use(createDialog());
+// 1. It draws its own button
+dialog({ triggerChildren: 'About', title: 'About' }, 'Version 1');
+// 2. You open it: call dialog(...) in render, and dialog.open() in a handler
+dialog({ title: 'Rename', actions: [uiButton({ variant: 'primary', onclick: () => { save(); dialog.close(); } }, 'OK')] }, bindInput(s, 'name'));
+// 3. The state decides (best when the content depends on the state)
+dialog({ title: 'Edit', open: s.editing !== null, onClose: () => { s.editing = null; } }, s.editing && bindInput(s.editing, 'title'));
+```
+
+Call `dialog(...)` in every draw, also while it is closed. It returns nothing visible in ways 2 and 3. There is no `alert` or `confirm` helper.
+
+:::type DialogProps
+triggerChildren: content of the button in way 1
+triggerVariant [='primary']: look of that button
+title: 
+actions: buttons at the bottom right
+open: way 3. With this prop, `dialog.open()` does nothing
+onClose: way 3. Called when the user wants to close; set your state here
+width: number in px or a CSS length. Default `min(360px, 90vw)`
+returnFocus: where the focus goes after closing. Default: the element that had it before
+:::
+
+:::type DialogInstance
+open: way 2
+close: 
+isOpen: for ways 1 and 2
+:::
+
+:::type DialogOpenOptions
+returnFocus: as the prop, for this one time
+:::
+
+To focus a certain field when a dialog opens, give that field `autofocus: true`.
+
+**`createToast()`** → `toast.show(message, options?)`. One handle for the whole app. It does not have to be called in `render`.
+
+:::type ToastShowOptions
+type [='default']:
+duration [=3000]: milliseconds; `0` = until closed by hand
+:::
+
+:::type ToastInstance
+show: the message is a string
+:::
+
+**`createTooltip()`** → `tip({ content }, ...children)`: wraps the children in a `<span>`. `TooltipInstance` has no methods. One handle per place.
+
+:::type TooltipProps
+content: 
+dir [='auto']:
+:::
+
+```js
+const tip = app.use(createTooltip());
+tip({ content: 'Delete the selected rows' }, uiButton('Delete'));
+```
+
+### 8.4 Menu and dropdown
+
+**`createPopup()`** → `menu(props?, ...children)`: a menu. Every child is a menu item, normally a `uiButton` with `variant: 'ghost'`. Arrow keys, Escape, clicks outside and scrolling are handled; choosing an item closes it.
+
+```js
+const menu = app.use(createPopup());
+menu(
+  { trigger: 'File' },
+  uiButton({ variant: 'ghost', onclick: save }, 'Save'),
+  div({ role: 'separator', class: 'ric-popup__sep' }),
+  uiButton({ variant: 'ghost', disabled: !s.dirty, onclick: save }, 'Save as…'),
+);
+```
+
+:::type PopupProps
+trigger: content of the button, or `PopupTriggerObject`. Leave it out to open the menu only with `openAt`
+closeOnSelect [=true]: `false` for menus with check marks
+:::
+
+`PopupTriggerObject` describes the button; `class`, `style` and other attributes such as `aria-label` are passed on.
+
+:::type PopupTriggerObject
+icon: `uiIcon(…)`
+label: 
+ghost [=false]:
+size [='md']:
+:::
+
+:::type PopupInstance
+close: 
+isOpen: 
+openAt: an element opens the menu under it; a mouse event or `{ x, y }` (`PopupPoint`) at that point
+:::
+
+One menu for all rows of a list: remember the row in the state, open the same handle at the button. A right-click menu works the same way with `oncontextmenu: (ev) => { ev.preventDefault(); s.target = it; menu.openAt(ev); }`.
+
+```js
+const menu = app.use(createPopup());
+div(
+  ul(s.files.map((file) => li(
+    { key: file.id },
+    file.name,
+    uiButton({ variant: 'ghost', 'aria-label': `Actions for ${file.name}`, 'aria-haspopup': 'menu', onclick: (ev) => { s.target = file; menu.openAt(ev.currentTarget); } }, '⋯'),
+  ))),
+  menu(uiButton({ key: 'delete', variant: 'ghost', onclick: () => { s.files = s.files.filter((f) => f !== s.target); } }, 'Delete')),
+);
+```
+
+**`createDropdown()`** → `dd(props?, ...children)`: any content that opens from a button. It stays open while you use the content.
+
+:::type DropdownProps
+label: content of the button. Use either `label` or `icon`
+icon: for a square icon button
+chevron [=false]: adds ▼ to a `label`
+ghost [=false]: no frame until hovered
+:::
+
+:::type DropdownInstance
+close: 
+isOpen: 
+:::
+
+```js
+const dd = app.use(createDropdown());
+dd({ label: 'Filter', chevron: true }, bindCheckbox(s, 'showDone', 'Show done'), bindCheckbox(s, 'showOld', 'Show old'));
+```
+
+### 8.5 Icons
+
+`uiIcon(descriptor, props?)` draws an icon in the color and size of the text around it. A descriptor (`IconDescriptor`) is data: `{ p, v?, s? }` = path or paths, viewBox, stroke width. **Do not invent path data.** Use these, the names exported by `ricdom/icons`, or `npx --package=ricdom@{{version}} ricdom-icon <lucide-name>`, or use a text character.
+
+:::type UiIconOptions
+size [='1em']:
+label: accessible name. Leave it out if there is text beside the icon
+spin [=false]: for a loading icon
+strokeWidth:
+:::
+
+```js
+const ICONS = {
+{{icons}}
+};
+uiButton({ variant: 'primary' }, uiIcon(ICONS.plus), 'Add');
+uiButton({ variant: 'ghost', 'aria-label': 'Delete' }, uiIcon(ICONS.trash2));
+```
+
+With a bundler, `import { plus } from 'ricdom/icons'`. It exports: {{iconNames}}. Also `ICONS_BY_NAME` (kebab-case name → descriptor), `ICON_NAMES` (export name → kebab-case name) and `svgToDescriptor(svgText)` (an SVG string → descriptor).
+
+### 8.6 Larger components
+
+**`createTabs()`** → `tabs(props)`. Without `children` in any item, only the row of tabs is drawn (a switch). `onChange(key)` is called in both modes.
+
+:::type TabsProps
+items: `TabItem` = `{ key, label, children? }`
+active: the key of the current tab, from your state
+onChange: 
+variant [='line']:
+defaultActive: first tab if you do not pass `active`. Default: the first item
+:::
+
+```js
+const tabs = app.use(createTabs());
+tabs({
+  active: s.tab,
+  onChange: (key) => { s.tab = key; },
+  items: [{ key: 'list', label: 'List', children: uiText('…') }, { key: 'chart', label: 'Chart', children: uiText('…') }],
+});
+```
+
+:::type TabsInstance
+active: 
+:::
+
+**`createAccordion(options?)`** → `acc(props)`.
+
+:::type CreateAccordionOptions
+defaultOpen: `{ [id]: true }`, if you do not pass `open`
+:::
+
+:::type AccordionProps
+items: `AccordionItem` = `{ id, title, children? }`
+multi [=true]: `false` = only one is open at a time
+open: `{ [id]: boolean }` from your state
+onToggle: with `open`: `(id, next, map) => { s.open = map; }`
+:::
+
+:::type AccordionInstance
+isOpen: 
+:::
+
+**`createCollapseBox(options?)`** → `fold({ visible }, ...children)`: shows and hides its content with an animation. You write the button.
+
+:::type CreateCollapseBoxOptions
+direction [='v']: vertical, horizontal or both
+duration [=200]: milliseconds
+easing [='ease']:
+:::
+
+:::type CollapseBoxProps
+key: if one handle is used in several places
+visible [=false]:
+id:
+:::
+
+:::type CollapseBoxInstance
+isAnimating: 
+idFor: the `id` of the box, for `aria-controls`
+:::
+
+```js
+const fold = app.use(createCollapseBox());
+div(
+  uiButton({ 'aria-expanded': s.more ? 'true' : 'false', 'aria-controls': fold.idFor(), onclick: () => { s.more = !s.more; } }, 'More'),
+  fold({ visible: s.more }, p('Details')),
+);
+```
+
+**`createSplitter(options?)`** → `split({ side, main })`: two areas with a border that can be dragged. It fills its parent, so the parent needs a height (`height: 100vh`).
+
+:::type CreateSplitterOptions
+side [='left']: where the side area is
+size [=240]: its first size in px
+min [=60]:
+max [=null]: `null` = no limit
+collapsible [=true]: shows a button to fold it
+onResizeEnd: for saving the size
+:::
+
+:::type SplitterProps
+side: content of the side area
+main: content of the rest
+collapsed: from your state, if you want to control it
+onCollapseChange: with `collapsed`
+:::
+
+:::type SplitterInstance
+toggle: 
+collapsed: 
+getSize: 
+setSize: 
+:::
+
+**`createScrollPane(options?)`** → `pane(props?, ...children)`: a scrolling area that stays at the end when content is added, until the user scrolls away. Give it a height. `ScrollPaneProps` is the attributes of `<div>`.
+
+:::type CreateScrollPaneOptions
+follow [='bottom']:
+threshold [=50]: px from the edge that still count as "at the end"
+:::
+
+:::type ScrollPaneInstance
+scrollToBottom: 
+scrollToTop: 
+:::
+
+```js
+const pane = app.use(createScrollPane());
+pane({ style: { height: '300px' } }, s.log.map((entry) => div({ key: entry.id }, entry.text)));
+```
+
+**`createTweakPanel()`** → `panel(props)`: a form made from an object. It writes the changes back into `data` and draws again. Booleans become checkboxes, numbers number fields, colors color pickers, other strings text fields, nested objects folders. (`inferTweakType(value)` tells which: `TweakInferredType` = {{union TweakInferredType}}.)
+
+:::type TweakPanelProps
+title: 
+data: the object to edit, for example `s.params`
+keys: changes to single rows, by property name (`TweakKeys` = `Record<string, TweakKeyOverride>`)
+rows: your own rows after the generated ones
+width: 
+style: 
+class: 
+open: open folders from your state: `{ 'a.b': true }`
+onToggle: with `open`
+:::
+
+:::type TweakKeyOverride
+label: 
+type: needed for `'range'`, `'select'` and `'radiobutton'`, which are not chosen automatically
+min: 
+max: 
+step: 
+options: for select and radiobutton
+disabled: 
+placeholder: 
+maxlength: 
+open: folder: open at first
+summary: folder: text in the header while it is closed
+keys: folder: the same for its properties
+rows: folder: your own rows at its end
+get: the value of a row that is not in `data`
+set: what to do with a new value
+:::
+
+:::type TweakPanelInstance
+isOpen: whether a folder is open, by path (`'a.b'`)
+:::
+
+```js
+const panel = app.use(createTweakPanel());
+panel({
+  title: 'Shape',
+  data: s.params, // { size: 10, color: '#ff0000', spin: true, kind: 'a' }
+  keys: { size: { type: 'range', min: 1, max: 50 }, kind: { type: 'select', options: ['a', 'b'] } },
+});
+```
+
+**`createFocusWhen()`** → `fw(refName, condition)`: call it in `render`; when `condition` changes from false to true, the element with that `ref` gets the focus after the draw. It returns `null`. Type `FocusWhenInstance`.
+
+```js
+const fw = app.use(createFocusWhen());
+fw('title', s.editing);
+div(s.editing && bindInput(s, 'title', { ref: 'title' }));
+```
+
+**`createMdEditor(options?)`** (`ricdom/md-editor`, global `ricdomMdEditor`) → `md(props)`: a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. `MdEditorInstance` has no methods. `tokenizeMarkdown(text)` is the function behind it and returns an array of lines of `MdToken`.
+
+:::type CreateMdEditorOptions
+maxHighlightLength [=200000]: longer texts are not colored
+:::
+
+:::type MdEditorProps
+value: 
+highlight [='markdown']:
+wrapperClass: for the element around the textarea
+wrapperStyle: 
+autoResize: as in `uiTextarea`
+:::
+
+```js
+const md = app.use(createMdEditor());
+md({ value: s.text, oninput: (ev) => { s.text = ev.target.value; }, autoResize: { minRows: 8 } });
+```
+
+### 8.7 Styles and types
+
+| Name | Meaning |
+|---|---|
+| `injectStyles(doc?)` | adds the component styles to the page. Only if you cannot use the `<link>` |
+| `buildStylesheet()` | returns the stylesheet as a string, for build tools |
+| `Component<P, C>`, `Host`, `UsePart` | types for writing your own `app.use()` part: an object with `attach(host)`, `dispose()` and `renderPortal()`, all optional. `host.notify()` requests a draw |
+
+## 9. Design and layout
+
+### Themes
+
+`applyTheme(element, options?)` sets colors, spacing and font size for an element and everything in it. Call it on `document.body` once before `createApp`, and again whenever the choice changes. It is not reactive.
+
+:::type ApplyThemeOptions
+theme [='light']: or variables from `createTheme`
+density [='comfortable']: height of controls 36 / 28 / 22 px
+fontSize [='md']: 12 / 14 / 16 px
+:::
+
+- Light themes: `light`, `teal` (green, soft gradient), `aqua` (blue, very round), `glass` (frosted). Dark themes: `dark`, `cyber` (neon, square), `glass-dark`. For business tools use `light` or `dark`, perhaps with your own accent color.
+- The theme does not choose a font family. Set `font-family` on `body`; the components inherit it.
+- Your own theme starts from a bundled one:
+
+```js
+const brand = createTheme('light', { '--ric-color-accent': '#be185d', '--ric-radius': '4px' });
+applyTheme(document.body, { theme: brand, density: 'compact', fontSize: createFontSize('md', { '--ric-font-size': '15px' }) });
+```
+
+- `createDensity(base, overrides)` does the same for spacing. `exportTheme(element)` and `exportSettings(element)` read the current variables (`ThemeVars`, `ExportedSettings`), for saving; they can be passed to `applyTheme` again.
+- Follow the system: `applyTheme(document.body, { theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' })`.
+
+Use the variables in your own CSS, so that it follows the theme:
+
+| Variable | Use |
+|---|---|
+| `--ric-color-fg`, `--ric-color-fg-muted` | text |
+| `--ric-color-bg`, `--ric-panel-bg`, `--ric-color-control` | page, panel and control background. `bg` and `panel-bg` can be gradients: use `background`, not `background-color` |
+| `--ric-color-border`, `--ric-radius`, `--ric-shadow` | frames |
+| `--ric-color-accent`, `--ric-color-accent-fg` | selection, main action, and the text on it |
+| `--ric-code-bg`, `--ric-code-fg` | code |
+| `--ric-gap`, `--ric-gap-md`, `--ric-pad-x`, `--ric-pad-y`, `--ric-control-h`, `--ric-font-size` | spacing and sizes |
+
+There is no variable for "danger" or "success"; choose a color that is readable on the theme.
+
+### Page structure
+
+- A simple tool: a centered `main` with `max-width`, one or more `uiPanel`s in a `uiCol`.
+- An application: `height: 100vh`, a header `uiRow`, and below it a `createSplitter` or a CSS grid with a sidebar.
+- A dashboard: `uiGrid({ columns: 'auto-fit 240px' })` of `uiPanel`s.
+- Spacing comes from `gap` on `uiRow` / `uiCol` / `uiGrid` and from the theme. Avoid margins on components. `uiInput`, `uiSelect`, `uiTextarea` are as wide as their parent; limit the parent, or set `style: { maxWidth: '12rem' }`.
+- Override a component with an ordinary class rule in your CSS after `ricdom-ui.css`: `.ric-button { text-transform: uppercase; }`. No `!important` is needed.
+
+### Phones and small windows
+
+- Keep `<meta name="viewport" …>`.
+- Use `auto-fit` grids, `flexWrap: 'wrap'` on toolbars, and `@media` rules in your CSS. In a CSS grid write `minmax(0, 1fr)`, so that wide content does not push the page wider.
+- If the structure itself differs, put the width class in the state: `const mq = matchMedia('(max-width: 640px)'); mq.onchange = () => { app.narrow = mq.matches; };`
+- For touch, use `density: 'comfortable'`, pointer events instead of mouse events, and `touch-action: none` on areas where the user drags.
+
+### Keyboard and accessibility
+
+The components bring roles, focus handling and keys with them. You add: a label for every field (`uiText({ variant: 'label', for: 'id' }, …)` or `aria-label`), `aria-label` on icon-only buttons, real `button` elements for everything clickable, `role="alert"` for error messages, and `alt` for images. For shortcuts use `window.addEventListener('keydown', …)` once, outside `render`.
+
+## 10. SVG and animation
+
+SVG works like HTML. An `svg` tag switches to SVG, so never use `document.createElementNS`.
+
+```js
+svg(
+  { viewBox: '0 0 100 100', role: 'img', 'aria-label': 'Two points', style: { width: '200px' } },
+  line({ x1: 10, y1: 90, x2: 90, y2: 10, stroke: 'currentColor', 'stroke-width': 2 }),
+  s.points.map((pt) => circle({
+    key: pt.id, cx: pt.x, cy: pt.y, r: 4,
+    class: { picked: pt.id === s.picked },
+    onclick: () => { s.picked = pt.id; },
+  })),
+);
+```
+
+- Names are exactly as in SVG and case-sensitive: `viewBox`, `stroke-width`, `text-anchor`, `gradientUnits`. Not `strokeWidth`.
+- `var(--ric-…)` does not work in an attribute such as `fill`. Use `style: { fill: 'var(--ric-color-accent)' }` or a CSS class.
+- `href`, not `xlink:href` (attributes with a namespace are not supported).
+- From pointer to SVG coordinates: `new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svgElement.getScreenCTM().inverse())`.
+- For dragging: `setPointerCapture` in `onpointerdown`, then `onpointermove` and `onpointerup` on the `svg`. See the SVG editor in §12.
+
+### Animation
+
+ricdom has no animation API. Choose one way:
+
+1. **CSS transition** for a change from one value to another. Assign the state, and let `transition` do the rest. The element must stay the same one, so give it a `key`. A change in the middle of a transition continues from the current position.
+2. **CSS `@keyframes`** for something that repeats or plays on appearance. A draw does not restart it. To play it again, change the element's `key`.
+3. **A `requestAnimationFrame` loop** that assigns to the state, for simulations and games. Add the elapsed time instead of counting frames, so that pausing and slow frames do no harm. Keep the frame id outside the state and cancel it when you stop. For hundreds of moving things use a `canvas` island.
+
+- An element that is removed from the tree disappears at once, without an exit animation. Keep it and animate with `createCollapseBox`, or keep it with a "leaving" class and remove it in `ontransitionend`.
+- When a keyed list changes its order, the elements that are moved in the DOM restart their CSS `@keyframes`. Place moving things with `transform` instead of changing their order.
+- Respect `@media (prefers-reduced-motion: reduce)` in your CSS. The components already do.
+
+## 11. TypeScript
+
+```ts
+import { component, createApp, tags, type App, type AttrsOf, type RicNode } from 'ricdom';
+import { bindInput, createDialog, uiButton, type DialogInstance, type UiButtonProps } from 'ricdom/ui';
+
+interface Item { id: string; title: string }
+interface State { items: Item[]; draft: string; picked: string | null }
+const state: State = { items: [], draft: '', picked: null };
+
+// attributes of <section> + your own props
+type CardProps = AttrsOf<'section'> & { heading: string };
+const card = component<CardProps>(({ heading, ...attrs }, children) => tags.section(attrs, tags.h2(heading), children));
+
+// building on a component
+const dangerButton = component<UiButtonProps>((props, children) => uiButton({ ...props, class: 'danger' }, children));
+
+const row = (s: State, item: Item): RicNode => tags.li({ key: item.id, onclick: () => { s.picked = item.id; } }, item.title);
+
+let dialog: DialogInstance;
+const app: App<State> = createApp('#app', state, (s) => card(
+  { heading: 'Items' },
+  bindInput(s, 'draft', { onkeydown: (ev) => { if (ev.key === 'Enter') s.draft = ''; } }),
+  tags.input({ oninput: (ev) => { s.draft = (ev.currentTarget as HTMLInputElement).value; } }),
+  tags.ul(s.items.map((item) => row(s, item))),
+  dangerButton({ onclick: () => dialog.open() }, 'Clear'),
+  dialog({ title: 'Clear the list?' }),
+), { setup: (a) => { dialog = a.use(createDialog()); } });
+app.items = [{ id: '1', title: 'First' }];
+```
+
+- `s` gets its type from the state. Declare the state type if it starts with `null` or empty arrays.
+- Types of the core: `RicNode` (anything that can be drawn), `RicElementNode` (one element object), `App`, `RenderFn`, `CreateAppOptions`, `AttrsOf<'tag'>`, `KnownTag`, `ClassValue`, `StyleValue`, `ComponentFn<P, C, R>`, `TagFn`, `Tags`, `UsePart`, `Host`. Each component exports its props: `UiButtonProps`, `DialogProps`, `DialogInstance`, …
+- Found by the type checker: unknown attributes and props (`uiButton({ varient: … })`), attributes of the wrong tag, wrong option values, `children` inside props, children for components that take none, a missing required prop, `true` for `aria-*`.
+- Event types come from the DOM: `onclick` gets a mouse event, `onkeydown` a `KeyboardEvent`. `ev.target` and `ev.currentTarget` are `EventTarget | null` and need a cast, as in the DOM.
+- SVG attributes are typed per element for names; values are `string | number`, so a wrong value (`fill: 'bleu'`) is not found. All presentation attributes are allowed on every SVG element. For tags that exist in HTML and SVG (`a`, `title`, `style`, `script`) the HTML types are used.
+- Not found by the type checker: an assignment that does not draw (§4), a missing `key`, `items.map(li)`, a missing `app.use()`.
+
+## 12. Complete examples
+
+Each one is a whole file. Save it as `.html` and open it.
+
+### Counter (core only)
+
+```html
+{{include examples/counter.html}}
+```
+
+### To-do list: list, keys, filter, localStorage
+
+```html
+{{include examples/todo.html}}
+```
+
+### Form: validation, all controls, dialog, toast, async
+
+```html
+{{include examples/form.html}}
+```
+
+### Themes and responsive layout
+
+```html
+{{include examples/themes.html}}
+```
+
+### Animation: transition, and a frame loop that can be paused
+
+```html
+{{include examples/animation.html}}
+```
+
+### JSON editor: nested data, recursion
+
+```html
+{{include examples/json-editor.html}}
+```
+
+### SVG editor: drawing, dragging, undo, tweak panel
+
+```html
+{{include examples/svg-editor.html}}
+```
+
+Larger samples, with comments: [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/main/examples/14-json-editor.html), [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/main/examples/15-ai-chat.html), [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/main/examples/16-svg-editor.html).
+
+## 13. Common mistakes, and checking the result
+
+```js wrong
+// WRONG                                             // RIGHT
+s.items.push(item);                                  s.items = [...s.items, item];
+s.items[0].done = true;                              s.items = s.items.map((it, i) => (i === 0 ? { ...it, done: true } : it));
+ul(items.map(li))                                    ul(items.map((x) => li(x)))        // map also passes the index and the array
+uiButton({ children: ['OK'] })                       uiButton('OK')
+uiButton('OK', { onclick })                          uiButton({ onclick }, 'OK')        // props come first
+button({ onClick: f, className: 'x' }, 'OK')         button({ onclick: f, class: 'x' }, 'OK')
+button({ onclick: save() }, 'OK')                    button({ onclick: () => save() }, 'OK')
+div({ style: 'color: red' })                         div({ style: { color: 'red' } })
+label({ htmlFor: 'a' }, 'A')                         label({ for: 'a' }, 'A')
+render: () => createDialog()({ title: 'x' })         setup: (app) => { dialog = app.use(createDialog()); }   // then dialog({ title: 'x' }) in render
+const [n, setN] = useState(0)                        createApp('#app', { n: 0 }, render)
+uiInput({ value: s.name })                           bindInput(s, 'name')               // a value needs a handler
+bindInput(s.items[0], 'title')                       uiInput({ value, oninput })        // too deep to be tracked
+uiProgress({ value: 40 })                            uiProgress({ value: 0.4 })
+document.querySelector('#n').textContent = s.n       output(s.n)                        // let render do it
+el.innerHTML = '<b>' + name + '</b>'                 strong(name)
+state.count++  (the object given to createApp)       app.count++
+```
+
+Also wrong:
+
+- A helper that `render` uses is declared with `const` **after** `createApp(...)`. The first draw runs inside `createApp`, so this is a `ReferenceError`. Declare first, start the app last. (Functions that only handlers use may come later.)
+- Names of the old RicDOM v1, which is a different library: `create_RicDOM`, `create_ui_page`, `ui_button`, `ctx`, or any name with `_`. Also names that never existed: a data table, card, modal, switch, date picker, `alert`, `confirm`, `h`, `mount`.
+- Copying the library into the page, or a CDN URL without the exact version.
+- Writing CSS for buttons, inputs and dialogs that `ricdom/ui` already styles; fixed colors that do not follow the theme.
+
+### Check the result in a browser
+
+Do not report that an app works because the code looks right. Open it, and check in this order:
+
+1. **Loaded**: no failed request in the network panel; `ricdom.version` and `ricdomUI.version` both give `{{version}}`.
+2. **Started**: `document.querySelector('#app').children.length > 0`, and no error in the console. Use the files without `.min` for this, so that warnings appear.
+3. **State → screen, events**: click and type, and look at the text that should change.
+4. **Focus**: type several letters into each field. If the focus is lost after one letter, the field is built again: give it a stable `key`.
+5. **Theme**: after switching, `document.body.dataset.ricdomTheme` has the new name, and all text is readable.
+6. **Width**: at 360px, `document.documentElement.scrollWidth <= innerWidth`.
+
+With Playwright:
+
+```js
+import { chromium } from 'playwright';
+
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const problems = [];
+page.on('pageerror', (e) => problems.push(e.message));
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text()); });
+page.on('requestfailed', (r) => problems.push(`failed: ${r.url()}`));
+await page.goto(new URL('./app.html', import.meta.url).href);
+
+await page.getByRole('button', { name: '+' }).click();
+await page.getByText('1', { exact: true }).waitFor(); // a draw happens in the next frame, so wait for the result
+await page.setViewportSize({ width: 360, height: 700 });
+if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push('wider than the screen');
+await page.screenshot({ path: 'app.png' });
+console.log(problems.length ? problems : 'OK');
+await browser.close();
+```
+
+### Messages and causes
+
+| What you see | Cause |
+|---|---|
+| `ricdom is not defined`, `ricdomUI is not defined` | a script did not load, or your script runs before it. Check the URL, the version and the order |
+| `target "…" が見つかりません` | no element matches the selector: the `id` is missing |
+| `…のあと、同じタスク内で再描画が発火されませんでした` | a change that is not tracked (§4). Assign a new array or object |
+| `兄弟の key が重複しています` | two siblings have the same `key` |
+| `ノードに tag がありません` | an object that is not a node was used as a child, for example props after the first argument |
+| `.map(li) の形で渡すと…` | write `.map((x) => li(x))` |
+| `attribute "…" received a function` | a function was given to something that is not an event, for example `click:` instead of `onclick:`. A misspelled `onclik:` gives no message |
+| a message with `app.use(` | a `create…` component was not registered |
+| components without styles | `ricdom-ui.css` is missing. Without colors only: `applyTheme` was not called |
+| `uiMdPre/uiCodePre は window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |
+| the screen does not change, no message | the `.min` files do not warn. Load the files without `.min` |
+| a field does not clear after Enter | it has focus (§5): set the element's `value` too |
+| `Cannot access '…' before initialization` | a `const` below `createApp` |

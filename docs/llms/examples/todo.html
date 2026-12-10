@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>To-do list</title>
+<link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
+<style>
+  body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
+  main { max-width: 32rem; margin: 0 auto; padding: 16px; }
+  .done { text-decoration: line-through; opacity: 0.6; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="{{cdn}}/ricdom.iife.min.js"></script>
+<script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
+<script>
+  const { createApp, tags } = ricdom;
+  const { applyTheme, bindInput, createTabs, uiButton, uiCheckbox, uiCol, uiPanel, uiProgress, uiRow, uiText } = ricdomUI;
+  const { form, span } = tags;
+  applyTheme(document.body, { theme: 'light' });
+
+  const KEY = 'todo-items';
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? []; } catch { return []; } };
+
+  let tabs;
+  const state = { draft: '', filter: 'all', items: load() };
+
+  // Every change replaces the array, then saves it.
+  const setItems = (s, items) => { s.items = items; localStorage.setItem(KEY, JSON.stringify(items)); };
+  const add = (s) => {
+    const text = s.draft.trim();
+    if (!text) return;
+    setItems(s, [...s.items, { id: newId(), text, done: false }]);
+    s.draft = '';
+    app.refs.get('draft').value = ''; // the field has focus, so the state does not overwrite it
+  };
+  const toggle = (s, id) => setItems(s, s.items.map((it) => (it.id === id ? { ...it, done: !it.done } : it)));
+  const remove = (s, id) => setItems(s, s.items.filter((it) => it.id !== id));
+
+  const row = (s, it) => uiRow(
+    { key: it.id, style: { justifyContent: 'space-between' } },
+    uiCheckbox({ checked: it.done, onchange: () => toggle(s, it.id) }, span({ class: { done: it.done } }, it.text)),
+    uiButton({ variant: 'ghost', size: 'sm', 'aria-label': `Delete ${it.text}`, onclick: () => remove(s, it.id) }, '✕'),
+  );
+
+  const app = createApp('#app', state, (s) => {
+    const done = s.items.filter((it) => it.done).length;
+    const shown = s.items.filter((it) => s.filter === 'all' || it.done === (s.filter === 'done'));
+    return uiCol(
+      uiText({ variant: 'title' }, 'To-do'),
+      form(
+        { onsubmit: (ev) => { ev.preventDefault(); add(s); } },
+        uiRow(
+          bindInput(s, 'draft', { ref: 'draft', placeholder: 'What needs doing?', 'aria-label': 'New item' }),
+          uiButton({ type: 'submit', variant: 'primary' }, 'Add'),
+        ),
+      ),
+      tabs({
+        variant: 'pill',
+        active: s.filter,
+        onChange: (key) => { s.filter = key; },
+        items: [{ key: 'all', label: 'All' }, { key: 'open', label: 'Open' }, { key: 'done', label: 'Done' }],
+      }),
+      uiPanel(shown.length ? shown.map((it) => row(s, it)) : uiText({ variant: 'muted' }, 'Nothing here.')),
+      s.items.length > 0 && uiProgress({ value: done / s.items.length, label: `${done} of ${s.items.length} done` }),
+    );
+  }, { setup: (a) => { tabs = a.use(createTabs()); } });
+</script>
+</body>
+</html>

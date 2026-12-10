@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Form with a confirmation dialog</title>
+<link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
+<style>
+  body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
+  main { max-width: 36rem; margin: 0 auto; padding: 16px; }
+  .error { color: #dc2626; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="{{cdn}}/ricdom.iife.min.js"></script>
+<script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
+<script>
+  const { component, createApp, tags } = ricdom;
+  const {
+    applyTheme, bindCheckbox, bindInput, bindRadiobutton, bindRange, bindSelect, bindTextarea,
+    createDialog, createToast, uiButton, uiCodePre, uiCol, uiGrid, uiPanel, uiRow, uiText,
+  } = ricdomUI;
+  const { div, form, label, small } = tags;
+  applyTheme(document.body, { theme: 'light' });
+
+  const EMPTY = { name: '', email: '', topic: '', contact: 'email', urgency: 3, message: '', agree: false };
+
+  // The rules are a pure function of the data, so the errors are never out of date.
+  const validate = (d) => ({
+    name: d.name.trim() ? '' : 'Enter your name.',
+    email: /^\S+@\S+\.\S+$/.test(d.email) ? '' : 'Enter a valid email address.',
+    topic: d.topic ? '' : 'Choose a topic.',
+    agree: d.agree ? '' : 'You need to agree.',
+  });
+
+  // A component of our own, called like everything else: field({ label, id, error }, control)
+  const field = component(({ label, id, error }, children) => div(
+    { key: id },
+    uiText({ variant: 'label', for: id }, label),
+    children,
+    small({ id: `${id}-error`, class: 'error', role: 'alert' }, error),
+  ));
+
+  let dialog;
+  let toast;
+  const state = { data: { ...EMPTY }, tried: false, confirming: false, sending: false };
+
+  const submit = (s) => { s.tried = true; if (!Object.values(validate(s.data)).some(Boolean)) s.confirming = true; };
+  const send = async (s) => {
+    s.sending = true;
+    await new Promise((resolve) => setTimeout(resolve, 400)); // stands in for fetch(...)
+    Object.assign(s, { data: { ...EMPTY }, tried: false, confirming: false, sending: false });
+    toast.show('Sent. Thank you!', { type: 'success' });
+  };
+
+  createApp('#app', state, (s) => {
+    const d = s.data; // one level below the state: bind* can write to it directly
+    const errors = s.tried ? validate(d) : {};
+    const invalid = (name) => ({ id: name, 'aria-invalid': errors[name] ? 'true' : 'false', 'aria-describedby': `${name}-error` });
+    return uiPanel(
+      uiText({ variant: 'title' }, 'Contact us'),
+      form(
+        { novalidate: true, onsubmit: (ev) => { ev.preventDefault(); submit(s); } },
+        uiCol(
+          uiGrid(
+            { columns: 'auto-fit 220px' },
+            field({ label: 'Name', id: 'name', error: errors.name }, bindInput(d, 'name', { ...invalid('name'), autocomplete: 'name' })),
+            field({ label: 'Email', id: 'email', error: errors.email }, bindInput(d, 'email', { ...invalid('email'), type: 'email', autocomplete: 'email' })),
+          ),
+          field(
+            { label: 'Topic', id: 'topic', error: errors.topic },
+            bindSelect(d, 'topic', { ...invalid('topic'), placeholder: 'Choose…', options: [{ value: 'quote', label: 'A quote' }, { value: 'support', label: 'Support' }] }),
+          ),
+          bindRadiobutton(d, 'contact', { name: 'contact', 'aria-label': 'Reply by', options: [{ value: 'email', label: 'Reply by email' }, { value: 'phone', label: 'Reply by phone' }] }),
+          label('Urgency', bindRange(d, 'urgency', { min: 1, max: 5 })),
+          bindTextarea(d, 'message', { placeholder: 'Message (optional)', 'aria-label': 'Message', autoResize: { minRows: 3, maxRows: 10 } }),
+          field({ label: '', id: 'agree', error: errors.agree }, bindCheckbox(d, 'agree', 'I agree to the privacy policy')),
+          uiRow(uiButton({ type: 'submit', variant: 'primary' }, 'Review and send')),
+        ),
+      ),
+      dialog(
+        {
+          title: 'Send this?',
+          open: s.confirming,
+          onClose: () => { if (!s.sending) s.confirming = false; },
+          actions: [
+            uiButton({ disabled: s.sending, onclick: () => { s.confirming = false; } }, 'Back'),
+            uiButton({ variant: 'primary', disabled: s.sending, onclick: () => send(s) }, s.sending ? 'Sending…' : 'Send'),
+          ],
+        },
+        uiCodePre({ obj: d }),
+      ),
+    );
+  }, {
+    setup: (app) => { dialog = app.use(createDialog()); toast = app.use(createToast()); },
+  });
+</script>
+</body>
+</html>

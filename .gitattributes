@@ -3,6 +3,8 @@
 # (dist/ はビルドの出力なので LF)。package.json と、alpha.40 から入れる CHANGELOG.md も、作業フォルダの改行のままパッケージに入るので、同じく固定する。`npm run check:package` も、CRLF が混ざっていないことを確かめる。
 /CHANGELOG.md text eol=lf
 /LICENSE text eol=lf
+/llms.txt text eol=lf
+/llms-full.txt text eol=lf
 /package.json text eol=lf
 /README.md text eol=lf
 /README.ja.md text eol=lf
