@@ -407,6 +407,14 @@ state.user.name = 'x'       // tracked → user itself is a Proxy'd child, its s
 state.user.address.city = 'x' // NOT tracked → nothing renders
 ```
 
+Arrays are not tracked inside: `state.list.push(x)` and `state.list[0] = x` render nothing;
+`state.list = [...state.list, x]` does. `Map`, `Set`, `Date`, DOM elements and other built-in objects
+are stored as they are: their methods work, and a change made through them is not tracked, so
+replace the value (`state.picked = new Set(state.picked).add(id)`). Until `2.0.0-alpha.41` calling a
+method of one, such as `state.picked.has(id)`, threw a `TypeError`. An instance of your own class is
+tracked like a plain object, one level deep. Assigning a property always schedules a render, also
+when the value is the same.
+
 ### Canon: shallow-copy replacement
 
 To change something two or more levels deep, replace the shallow-copied parent:

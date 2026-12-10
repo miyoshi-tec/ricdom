@@ -56,6 +56,9 @@ way. The tree is still made of plain objects, and writing those objects yourself
 
 ### Fixed
 
+- **A `Map`, `Set`, `Date` or DOM element in the state threw a `TypeError` when one of its methods was
+  called** (`s.picked.has(id)`). They now work as usual. A change made through a method is not
+  tracked, as with arrays: assign a new one. SPEC §3.
 - **Children in arrays nested more than one level deep silently disappeared.** Arrays are now
   flattened at any depth.
 - **`uiCheckbox` and `uiProgress` drew an empty element when their only child was `false`** (as in
@@ -63,10 +66,11 @@ way. The tree is still made of plain objects, and writing those objects yourself
 
 ### Size
 
-- Core 5,220 bytes gzipped (+176), `ricdom/ui` 26,603 (+22).
-- With a bundler, importing only some components is much smaller: `uiButton` alone went from 6,438
-  to 1,333 bytes gzipped. Until now the stylesheet text of every component came along, even when the
-  app loaded `ricdom-ui.css`.
+- Core 5,241 bytes gzipped (+197), `ricdom/ui` 26,603 (+22).
+- With a bundler, importing only some components is much smaller: about 5 KB gzipped less, whichever
+  you import (`uiButton` alone: 6,438 → 1,333 bytes). Until now the stylesheet text of every
+  component came along with any import from `ricdom/ui`. It is now part of `injectStyles` and
+  `buildStylesheet` only.
 
 ## [2.0.0-alpha.41] — documentation only: a docs site, a guide, and a safer way to run the icon command
 

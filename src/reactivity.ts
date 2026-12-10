@@ -237,6 +237,10 @@ const unwrapDeep = (value: unknown, seen: WeakSet<object>): unknown => {
 // 呼び出すと配列の中身を書き換える mutating メソッド。個別に pending へ積み、1 回の
 // 呼び出しで pending 1 件だけにする (target = 生配列に対して直接 apply することで、
 // 内部の要素代入がこの Proxy の set トラップを経由せず、要素数分の多重登録を避ける)。
+// Proxy で包んでよい object: 普通の object とクラスのインスタンス。Map / Set / Date / DOM 要素などは、メソッドが
+// Proxy 越しの this を受け付けず例外になる (`s.picked.has(id)` が TypeError、2.0.0-alpha.42 で修正) ので、包まない。
+const isPlainLike = (v: unknown): v is object => ({}).toString.call(v) === '[object Object]';
+
 const ARRAY_MUTATING_METHODS = ['push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copyWithin'];
 
 const wrapDeepWarn = <T extends object>(value: T, path: string, ctx: PendingWarnCtx): T => {
@@ -252,7 +256,7 @@ const wrapDeepWarn = <T extends object>(value: T, path: string, ctx: PendingWarn
   // 配列要素は `path[i]`、オブジェクトのプロパティは `path.prop` で子パスを作る。
   const childPath = (prop: string): string => (isArr && /^\d+$/.test(prop) ? `${path}[${prop}]` : `${path}.${prop}`);
   const suggestion =
-    `トップレベルを差し替えるか (例: app.${rootKey} = [...app.${rootKey}])、` + 'shallow copy で書き直してください。';
+    `トップレベルを差し替えるか (例: app.${rootKey} = ${path[rootKey!.length] === '.' ? `{ ...app.${rootKey} }` : `[...app.${rootKey}]`})、` + 'shallow copy で書き直してください。';
 
   const proxy = new Proxy(raw as Record<PropertyKey, unknown>, {
     get(target, prop, receiver) {
@@ -274,7 +278,7 @@ const wrapDeepWarn = <T extends object>(value: T, path: string, ctx: PendingWarn
         };
       }
       const v = Reflect.get(target, prop, receiver);
-      if (v != null && typeof v === 'object' && typeof prop === 'string') {
+      if (typeof prop === 'string' && (Array.isArray(v) || isPlainLike(v))) {
         return wrapDeepWarn(v as object, childPath(prop), ctx);
       }
       return v;
@@ -316,7 +320,7 @@ const wrapDeepWarn = <T extends object>(value: T, path: string, ctx: PendingWarn
 // 1 段目: 子オブジェクトの Proxy (v1 の _wrap_child 継承)
 // =====================================================================
 
-const isTrackableObject = (v: unknown): v is object => v != null && (typeof v === 'object' || typeof v === 'function') && !Array.isArray(v);
+const isTrackableObject = (v: unknown): v is object => typeof v === 'function' || isPlainLike(v);
 
 // `ignore` キーの扱いは v1 継承。
 /**

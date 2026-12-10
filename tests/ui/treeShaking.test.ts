@@ -3,6 +3,8 @@
 // @vitest-environment node
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
+import * as mdEditor from '../../src/mdEditor/index.js';
+import * as ui from '../../src/ui/index.js';
 
 const require = createRequire(import.meta.url);
 const esbuild = createRequire(require.resolve('tsup'))('esbuild') as typeof import('esbuild');
@@ -23,9 +25,10 @@ describe('tree shaking', () => {
     for (const other of ['ric-checkbox', 'ric-code-pre', 'ric-md-pre', 'ric-progress', 'ric-panel', 'ric-grid', 'ric-dialog', '"blockquote"', '"fieldset"']) expect(code).not.toContain(other);
   });
 
-  it('uiButton だけを import すると、スタイルシートの文字列は入らない (CSS は別のファイルか injectStyles で読む)', () => {
-    expect(bundle('ui/index.ts', 'uiButton')).not.toContain('display: ');
-    expect(bundle('ui/index.ts', 'injectStyles')).toContain('display: ');
+  it('CSS の文字列が入るのは、CSS を配る 2 つの関数だけ (ほかは、どれを 1 つ import しても入らない)', () => {
+    const withCss = (from: string, names: string[]): string[] => names.filter((name) => bundle(from, name).includes('display: '));
+    expect(withCss('ui/index.ts', Object.keys(ui)).sort()).toEqual(['buildStylesheet', 'injectStyles']);
+    expect(withCss('mdEditor/index.ts', Object.keys(mdEditor))).toEqual([]);
   });
 
   it('createApp だけを import すると、tags (Proxy) は入らない', () => {

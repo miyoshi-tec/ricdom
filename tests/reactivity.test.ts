@@ -44,6 +44,43 @@ describe('createReactiveState', () => {
     warnSpy.mockRestore();
   });
 
+  it('Map / Set / Date / DOM 要素は包まない: メソッドがそのまま使え、中身の変更は追跡しない (差し替えで再描画)', () => {
+    for (const env of ['production', 'development']) {
+      vi.stubEnv('NODE_ENV', env);
+      const notify = vi.fn();
+      const state = createReactiveState({ picked: new Set(['a']), byId: new Map([['a', 1]]), at: new Date(0), nested: { picked: new Set(['b']) } }, notify);
+      expect(state.picked.has('a')).toBe(true);
+      expect(state.byId.get('a')).toBe(1);
+      expect(state.at.getTime()).toBe(0);
+      expect(state.nested.picked.has('b')).toBe(true);
+      state.picked.add('c');
+      expect(notify).not.toHaveBeenCalled();
+      state.picked = new Set([...state.picked, 'd']);
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect([...state.picked]).toEqual(['a', 'c', 'd']);
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('クラスのインスタンスは、普通の object と同じく 1 段目まで追跡する', () => {
+    const notify = vi.fn();
+    class Model { n = 0; }
+    const state = createReactiveState({ model: new Model() }, notify);
+    state.model.n = 1;
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it('深い代入の警告は、その state の形に合った書き方を勧める', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const state = createReactiveState({ user: { address: { city: 'a' } }, list: [{ n: 1 }] }, vi.fn());
+    state.user.address.city = 'b';
+    state.list[0]!.n = 2;
+    await Promise.resolve();
+    expect(warn.mock.calls.map((c) => String(c[0]).includes('app.user = { ...app.user }'))).toEqual([true, false]);
+    expect(String(warn.mock.calls[1]![0])).toContain('app.list = [...app.list]');
+    warn.mockRestore();
+  });
+
   it('ignore 配下への代入は notify されない', () => {
     const notify = vi.fn();
     const state = createReactiveState<{ ignore: { cache: number } }>({ ignore: { cache: 0 } }, notify);
