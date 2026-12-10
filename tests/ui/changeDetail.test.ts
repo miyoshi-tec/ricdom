@@ -17,7 +17,21 @@ import { createTabs } from '../../src/ui/tabs.js';
 import { createTweakPanel } from '../../src/ui/tweakPanel.js';
 import { dialogOpened, flush, setupApp } from '../_helpers/dom.js';
 
-afterEach(() => vi.restoreAllMocks());
+// 後片付け: 作ったアプリは、テストの終わりに unmount する。
+// 閉じる途中の dialog / popup は、700ms 後のタイマー (ANIMATION_FALLBACK_MS) で描き直しを頼む。
+// テストがそれより先に終わると、jsdom が片付いたあとでタイマーが動き、
+// 「requestAnimationFrame is not defined」が後から出る (2026-12-11 の CI。テストは全部通っていた)。
+// unmount すれば部品は host を手放すので、あとから動くタイマーは何も頼まない。
+const mounted: { unmount: () => void }[] = [];
+const mount = ((...args: Parameters<typeof createApp>) => {
+  const app = createApp(...args);
+  mounted.push(app);
+  return app;
+}) as typeof createApp;
+afterEach(() => {
+  for (const app of mounted.splice(0)) app.unmount();
+  vi.restoreAllMocks();
+});
 
 const ITEMS = [{ key: 'a', label: 'A', children: 'body a' }, { key: 'api', label: 'API', children: 'body api' }];
 const press = (el: Element | null | undefined): void => {
@@ -33,7 +47,7 @@ describe("アプリのコードが変えたとき: どの部品でも detail は
     setupApp();
     const seen: unknown[][] = [];
     const on = (name: string) => (...a: unknown[]) => seen.push([name, ...a]);
-    const app = createApp(
+    const app = mount(
       '#app',
       {
         params: { f: { x: 1 } },
@@ -75,7 +89,7 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
   it("tabs: { reason: 'user' }", async () => {
     const root = setupApp();
     const onValueChange = vi.fn();
-    createApp('#app', { tabs: createTabs({ items: ITEMS, onValueChange }) }, (s) => s.tabs());
+    mount('#app', { tabs: createTabs({ items: ITEMS, onValueChange }) }, (s) => s.tabs());
     await flush();
     press(root.querySelectorAll('[role="tab"]')[1]);
     expect(onValueChange.mock.calls).toEqual([['api', { reason: 'user' }]]);
@@ -84,7 +98,7 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
   it("accordion: { reason: 'user', key }。key が 'api' の項目も、アプリが変えたときと区別できる", async () => {
     const root = setupApp();
     const onValueChange = vi.fn();
-    const app = createApp('#app', { acc: createAccordion({ items: ITEMS, multi: true, onValueChange }) }, (s) => s.acc());
+    const app = mount('#app', { acc: createAccordion({ items: ITEMS, multi: true, onValueChange }) }, (s) => s.acc());
     await flush();
     press(root.querySelectorAll('.ric-accordion__header')[1]); // key が 'api' の項目
     app.acc({ value: [] });
@@ -97,7 +111,7 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
   it("tweakPanel: { reason: 'user', path }", async () => {
     const root = setupApp();
     const onOpenFoldersChange = vi.fn();
-    createApp('#app', { params: { f: { x: 1 } }, panel: createTweakPanel({ data: (s) => s.params, onOpenFoldersChange }) }, (s) => s.panel());
+    mount('#app', { params: { f: { x: 1 } }, panel: createTweakPanel({ data: (s) => s.params, onOpenFoldersChange }) }, (s) => s.panel());
     await flush();
     press(root.querySelector('.ric-tweak-folder__header'));
     expect(onOpenFoldersChange.mock.calls).toEqual([[['f'], { reason: 'user', path: 'f' }]]);
@@ -106,7 +120,7 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
   it("splitter: 矢印キーで大きさを変える → { reason: 'user' }", async () => {
     const root = setupApp();
     const onSizeChange = vi.fn();
-    createApp('#app', { split: createSplitter({ side: 's', size: 200, onSizeChange }, 'm') }, (s) => s.split());
+    mount('#app', { split: createSplitter({ side: 's', size: 200, onSizeChange }, 'm') }, (s) => s.split());
     await flush();
     key(root.querySelector('[role="separator"]')!, 'ArrowRight');
     expect(onSizeChange.mock.calls).toEqual([[210, { reason: 'user' }]]);
@@ -115,7 +129,7 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
   it("popup: トリガーで開く・Escape で閉じる → { reason: 'user' }", async () => {
     const root = setupApp();
     const onOpenChange = vi.fn();
-    createApp('#app', { menu: createPopup({ trigger: 'M', onOpenChange }, 'item') }, (s) => s.menu());
+    mount('#app', { menu: createPopup({ trigger: 'M', onOpenChange }, 'item') }, (s) => s.menu());
     await flush();
     press(root.querySelector('[data-ricdom-role="popup-trigger"]'));
     await flush();
@@ -129,7 +143,7 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
   it("popup: open: true で作ると、最初に描いたあとで開く。アプリのコードが開いたので { reason: 'api' }", async () => {
     setupApp();
     const onOpenChange = vi.fn();
-    createApp('#app', { menu: createPopup({ trigger: 'M', open: true, onOpenChange }, 'item') }, (s) => s.menu());
+    mount('#app', { menu: createPopup({ trigger: 'M', open: true, onOpenChange }, 'item') }, (s) => s.menu());
     await flush();
     expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'api' }]]);
   });
@@ -139,7 +153,7 @@ describe('dialog: reason は、使ったものの名前', () => {
   it("trigger で開く → 'trigger'。Escape → 'escape'", async () => {
     const root = setupApp();
     const onOpenChange = vi.fn();
-    createApp('#app', { dlg: createDialog({ trigger: 'Open', onOpenChange }, 'body') }, (s) => s.dlg());
+    mount('#app', { dlg: createDialog({ trigger: 'Open', onOpenChange }, 'body') }, (s) => s.dlg());
     await flush();
     press(root.querySelector('[data-ricdom-role="dialog-trigger"]'));
     await dialogOpened();
@@ -153,7 +167,7 @@ describe('dialog: reason は、使ったものの名前', () => {
   it("幕 → 'overlay'。✕ → 'close-button'", async () => {
     setupApp();
     const onOpenChange = vi.fn();
-    const app = createApp('#app', { dlg: createDialog({ open: true, onOpenChange }, 'body') }, (s) => s.dlg());
+    const app = mount('#app', { dlg: createDialog({ open: true, onOpenChange }, 'body') }, (s) => s.dlg());
     await dialogOpened();
     press(document.querySelector('.ric-dialog__overlay'));
     app.dlg({ open: true });
@@ -180,7 +194,7 @@ describe('tabs の value は、項目が配列なら、作った時から先頭�
     setupApp();
     const tabs = createTabs({ items: () => ITEMS });
     expect(tabs.props.value).toBeUndefined();
-    createApp('#app', { tabs }, (s) => s.tabs());
+    mount('#app', { tabs }, (s) => s.tabs());
     expect(tabs.props.value).toBe('a');
   });
 
@@ -188,7 +202,7 @@ describe('tabs の value は、項目が配列なら、作った時から先頭�
     setupApp();
     const tabs = createTabs({ items: [] });
     expect(tabs.props.value).toBeUndefined();
-    const app = createApp('#app', { tabs }, (s) => s.tabs());
+    const app = mount('#app', { tabs }, (s) => s.tabs());
     app.tabs({ items: ITEMS });
     app.renderNow();
     expect(tabs.props.value).toBe('a');
