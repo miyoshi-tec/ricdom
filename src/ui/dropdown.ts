@@ -35,8 +35,8 @@ import { asTrigger } from './internal/trigger.js';
 export interface DropdownProps {
   /** 開いているか。true でトリガーの位置に開き、false で閉じる。値だけで、関数では渡せない (型でも弾く。理由は createPopup の `open` と同じ) */
   open?: boolean;
-  /** 開いた・閉じたときに呼ばれる */
-  onOpenChange?: (next: boolean) => void;
+  /** 開いた・閉じたときに呼ばれる。`detail.reason` は `'user'`、アプリが `s.dd({ open })` で変えたときは `'api'` */
+  onOpenChange?: (next: boolean, detail: { reason: 'user' | 'api' }) => void;
   /** 開くボタン。`uiButton(…)` をそのまま渡す。ボタンを含まないもの (文字・アイコン) は、ふつうの
    *  uiButton の中身になる。本体の幅は、このボタンの幅より狭くならない。 */
   trigger: RicNode | RicNode[];
@@ -63,7 +63,7 @@ export const createDropdown: (...args: CreateArgs<DropdownProps, RicNode, 'open'
 
   // 開閉の状態・外側の操作で閉じる処理・実測して置く処理は createPopup と共有する
   // (internal/floatingMenu.ts)。スクロールで閉じる判定の基準は、常に今のトリガー要素にする。
-  const menu = createFloatingMenu({ host: () => guard.host, bodyEl: getBodyEl, triggerEl: getTriggerEl, scrollAnchor: getTriggerEl, fromTrigger: { minWidthFromElement: true }, onChange: (next) => guard.props.onOpenChange?.(next) });
+  const menu = createFloatingMenu({ host: () => guard.host, bodyEl: getBodyEl, triggerEl: getTriggerEl, scrollAnchor: getTriggerEl, fromTrigger: { minWidthFromElement: true }, onChange: (next, reason) => guard.props.onOpenChange?.(next, { reason }) });
 
   menu.bindOpen(guard.props);
 

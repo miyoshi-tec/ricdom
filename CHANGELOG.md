@@ -20,8 +20,9 @@ The aim is that the API can be derived from a few rules instead of being remembe
    Draw, in `render`: `s.dlg()`. Change, anywhere else: `s.dlg({ open: true })`. Read: `s.dlg.props.open`.
 3. **A value stays as it was when you gave it; a function `(s) => …` is called at every draw.** This holds
    for every prop except the `on…` handlers, and for the children.
-4. **When the user changes something, the component changes its own prop and calls `onXChange(next)`.**
-   When your code changes it, the same handler is called with `'api'` as the second argument.
+4. **When the user changes something, the component changes its own prop and calls `onXChange(next, detail)`.**
+   `detail` is an object, the same for every component: `detail.reason` is `'user'`, or `'api'` when your
+   code changed the prop.
 
 **Updating an app**
 
@@ -44,8 +45,9 @@ The aim is that the API can be derived from a few rules instead of being remembe
 | `acc.isOpen(key)`, `panel.isOpen(path)` | `s.acc.props.value.includes(key)`, `s.panel.props.openFolders.includes(path)` |
 | `defaultOpen`, `defaultValue`, `defaultSize` | `open`, `value`, `size` when it is made |
 | your state decides: `open: s.shown, onOpenChange: (next) => { s.shown = next; }` at draw | `open: (s) => s.shown, onOpenChange: (next) => { app.shown = next; }` when it is made |
-| accordion `open: { a: true }`, `defaultOpen`, `onOpenChange(next, key)` | `value: ['a']` (array of the open keys), `onValueChange(next, key)` |
-| tweak panel `open: { 'a.b': true }`, `defaultOpen`, `onOpenChange(next, path)` | `openFolders: ['a.b']` (array of paths), `onOpenFoldersChange(next, path)` |
+| accordion `open: { a: true }`, `defaultOpen`, `onOpenChange(next, key)` | `value: ['a']` (array of the open keys), `onValueChange(next, { key })` |
+| tweak panel `open: { 'a.b': true }`, `defaultOpen`, `onOpenChange(next, path)` | `openFolders: ['a.b']` (array of paths), `onOpenFoldersChange(next, { path })` |
+| dialog `onOpenChange(next, reason)` | `onOpenChange(next, { reason })` |
 | `toast.show(msg, { type: 'error' })` | `s.toast.show(msg, { variant: 'error' })` |
 | types `UsePart`, `DialogOpenOptions`, `ToastType` | `Part`, (none), `ToastVariant` |
 
@@ -67,8 +69,16 @@ Nothing changes for `uiButton` and the other `ui…` functions, `bind…`, tags,
   (`s.dlg()` is missing). Before, the dialog stayed invisible and a popup opened by `openAt()` showed an
   empty menu, without a message.
 - **Defaults are in `props` from the moment the component is made**: `createDialog().props.open` is `false`,
-  `createSplitter().props.size` is `240`. (`value` of tabs is the exception: the first item, decided at the
-  first draw.)
+  `createSplitter().props.size` is `240`, `createTabs({ items }).props.value` is the key of the first item.
+- **The second argument of every `onXChange` is one object, `detail`.** `detail.reason` says what changed
+  the value: `'api'` for your code, `'user'` for the user. A dialog names what was used in place of `'user'`:
+  `'trigger'`, `'close-button'`, `'escape'`, `'overlay'`. An accordion adds `detail.key`, a tweak panel
+  `detail.path`, for the item that was pressed. Before, the second argument was a string that meant a
+  reason for a dialog, a key for an accordion and a path for a tweak panel, and tabs, splitter, popup and
+  dropdown had none; an accordion item with the key `'api'` could not be told from a change by your code,
+  a dialog opened by its `trigger` reported `'api'`, and a popup made with `open: true` reported no reason.
+  A handler that compares the second argument with a string (`reason === 'escape'`) must read
+  `detail.reason` now; nothing can warn about that.
 
 ### Changed
 
@@ -99,8 +109,8 @@ Nothing changes for `uiButton` and the other `ui…` functions, `bind…`, tags,
   outside, Escape, scrolling, choosing an item, another menu) and reports it with `onOpenChange`. A function
   is a type error and a warning in the development build.
 - A collapse box that is drawn at several places needs a `key` at each place.
-- `props.value` of tabs is `undefined` until the tabs are drawn once, when no `value` was given (the default
-  is the first item). Give `value` when you make the tabs if you read it earlier.
+- Tabs whose `items` is a function: `props.value` is `undefined` until the tabs are drawn once, when no
+  `value` was given (the first item is known only with the state).
 - TypeScript: a function prop that reads `app` (`value: () => app.tab`) makes the type of `app` circular
   (TS7022). Read the state from the argument instead (`value: (s) => s.tab`). Handlers (`on…`) may use `app`.
 
@@ -110,7 +120,7 @@ Nothing changes for `uiButton` and the other `ui…` functions, `bind…`, tags,
 
 ### Size (gzip, minified)
 
-- core: 5,335 → 5,585 bytes. `ricdom/ui`: 26,500 → 26,907. `ricdom/md-editor`: 5,301 → 5,661
+- core: 5,335 → 5,585 bytes. `ricdom/ui`: 26,500 → 27,002. `ricdom/md-editor`: 5,301 → 5,665
   (it carries its own copy of the mechanism that the components share).
 
 ## [2.0.0-alpha.44] — keyed elements that stay are not moved

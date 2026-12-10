@@ -161,7 +161,7 @@ describe('createAccordion: 最初の value', () => {
     expect(app.querySelectorAll('.ric-accordion__header')[1]!.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('render の外で value を渡すと、開いている項目が変わり、onValueChange(next, "api") が来る', async () => {
+  it('render の外で value を渡すと、開いている項目が変わり、onValueChange(next, { reason: "api" }) が来る', async () => {
     const app = setupApp();
     const calls: unknown[][] = [];
     let acc: ReturnType<typeof createAccordion>;
@@ -172,7 +172,7 @@ describe('createAccordion: 最初の value', () => {
     acc({ value: ['a'] });
     await flush();
     expect(app.querySelectorAll('.ric-accordion__header')[0]!.getAttribute('aria-expanded')).toBe('true');
-    expect(calls).toEqual([[['a'], 'api']]);
+    expect(calls).toEqual([[['a'], { reason: 'api' }]]);
   });
 });
 
@@ -204,7 +204,7 @@ describe('createAccordion: 描くたびに value を渡す (アプリが状態�
       acc
         ? acc({
             value: s.acc,
-            onValueChange: (next, key) => calls.push([next, key]),
+            onValueChange: (next, d) => calls.push([next, d.key ?? d.reason]),
           })
         : null,
     );
@@ -229,7 +229,7 @@ describe('createAccordion: 描くたびに value を渡す (アプリが状態�
     const app = setupApp();
     const calls: [string[], string][] = [];
     let acc: ReturnType<typeof createAccordion>;
-    const handle = createApp('#app', { acc: ['a', 'b'] }, (s) => (acc ? acc({ value: s.acc, onValueChange: (next, key) => calls.push([next, key]) }) : null));
+    const handle = createApp('#app', { acc: ['a', 'b'] }, (s) => (acc ? acc({ value: s.acc, onValueChange: (next, d) => calls.push([next, d.key ?? d.reason]) }) : null));
     acc = place(handle, createAccordion({ items: ITEMS }));
     await flush();
 
@@ -283,7 +283,7 @@ describe('createAccordion: 部品が開閉を持つときの onValueChange', () 
     const calls: [string[], string][] = [];
     let acc: ReturnType<typeof createAccordion>;
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
-    acc = place(handle, createAccordion({ items: ITEMS, value: ['a'], onValueChange: (next, key) => calls.push([next, key]) }));
+    acc = place(handle, createAccordion({ items: ITEMS, value: ['a'], onValueChange: (next, d) => calls.push([next, d.key ?? d.reason]) }));
     await flush();
     (app.querySelectorAll('.ric-accordion__header')[1] as HTMLElement).click();
     await flush();

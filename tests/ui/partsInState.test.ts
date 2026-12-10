@@ -134,7 +134,7 @@ describe('部品の状態は、props で読み、部品を呼んで変える', (
     const seen: unknown[] = [];
     const app = createApp('#app', { shown: false, dialog: createDialog() }, (s) => ({
       tag: 'div',
-      children: [s.dialog({ title: '題', open: s.shown, onOpenChange: (next, reason) => { seen.push([next, reason]); s.shown = next; } }, '本文')],
+      children: [s.dialog({ title: '題', open: s.shown, onOpenChange: (next, { reason }) => { seen.push([next, reason]); s.shown = next; } }, '本文')],
     }));
     app.dialog({ open: true });
     expect(seen).toEqual([[true, 'api']]);

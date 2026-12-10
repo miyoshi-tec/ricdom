@@ -870,7 +870,7 @@ const app = createApp(
     dlg: createDialog(                                 // rule 1: on the first level of the state
       {
         title: (s) => 'Edit ' + s.name,                // rule 3: a function is called on every draw
-        onOpenChange: (next, reason) => { console.log(next, reason); },   // rule 4
+        onOpenChange: (next, detail) => { console.log(next, detail.reason); },   // rule 4
       },
       (s) => bindInput(s, 'name'),                     // rule 3, for the children
     ),
@@ -953,10 +953,11 @@ of failing silently.
   a name the part does not have (`s.dlg.open = true`) logs `console.error` with the names it has,
   and stores nothing.
 - **Defaults are in `props` from the moment the part is made**: after `createDialog()`,
-  `props.open` is `false`; after `createSplitter()`, `props.size` is `240`. The one exception is
-  `value` of tabs, whose default is the key of the first item and is decided at the first draw:
-  after `createTabs({ items })`, `props.value` is `undefined` until the tabs are drawn once. A
-  value given to `create…()` is there from the start.
+  `props.open` is `false`; after `createSplitter()`, `props.size` is `240`; after
+  `createTabs({ items })`, `props.value` is the key of the first item. A value given to
+  `create…()` is there from the start. Tabs whose `items` is a function need the state to know
+  the first item, so their `props.value` is `undefined` until the first draw (the same when
+  `items` is empty).
 - **A value given at every draw is applied at every draw.** `s.tabs({ value: s.tab })` in `render`
   puts `s.tab` back on each render, so a click on another tab shows nothing unless
   `onValueChange` writes `s.tab`. Give `value: (s) => s.tab` (rule 3) when making the part
@@ -997,7 +998,7 @@ tabs: createTabs({
 - **This is a rule of parts.** A function given to an attribute or a DOM property of a plain
   element, a tag function or a stateless `ui…` function is not called (§2.1).
 
-### Rule 4: when the user changes a value, the part writes its prop and calls `onXChange(next, …)`
+### Rule 4: when the user changes a value, the part writes its prop and calls `onXChange(next, detail)`
 
 A click on a tab, `Escape` in a dialog, a drag of a splitter: the part stores the new value in
 its own `props`, asks for a render, and calls the handler named after the prop — `onOpenChange`,
@@ -1005,24 +1006,29 @@ its own `props`, asks for a render, and calls the handler named after the prop �
 Without a handler the part simply works; the handler is for copying the value into your state
 or reacting to it.
 
-- **A change by your code calls the same handler**, with `'api'` as the second argument:
-  `app.tabs({ value: 'about' })` calls `onValueChange('about', 'api')`. This happens for a change
-  outside `render` whose new value differs from the old one by `!==` (an array with the same
-  content is a different value) and is not a function.
-- **The second argument says what changed the value**:
+- **The second argument is always an object, `detail`, and `detail.reason` says what changed
+  the value**: `'api'` for your code, `'user'` for the user. Every `onXChange` of every part
+  gets it, so one way of writing the handler fits all of them.
 
-  | Changed by | Second argument |
+  | Changed by | `detail` |
   |---|---|
-  | your code, outside `render` | `'api'` |
-  | the user, dialog | how it was closed: `'overlay'`, `'close-button'`, `'escape'` |
-  | the user, accordion | the `key` of the header that was pressed |
-  | the user, tweak panel | the path of the folder that was pressed |
-  | the user, tabs / splitter / popup / dropdown | none |
+  | your code, outside `render` | `{ reason: 'api' }` |
+  | the user: tabs, splitter, popup, dropdown | `{ reason: 'user' }` |
+  | the user: accordion | `{ reason: 'user', key }` — `key` of the header that was pressed |
+  | the user: tweak panel | `{ reason: 'user', path }` — path of the folder that was pressed |
+  | the user: dialog | `{ reason }` — what was used: `'trigger'`, `'close-button'`, `'escape'`, `'overlay'` |
 
-  A dialog opened through its own `trigger` reports `(true, 'api')`. An accordion item whose
-  `key` is `'api'` cannot be told from a change by your code.
+  A dialog has several ways to be opened and closed and apps treat them differently (ignore the
+  backdrop, confirm on `Escape`), so it names the way in place of `'user'`. A menu closes itself
+  in many ways that an app does not tell apart, and reports `'user'` for all of them — also
+  when it closes because another menu opened.
+- **A change by your code calls the same handler**: `app.tabs({ value: 'about' })` calls
+  `onValueChange('about', { reason: 'api' })`. This happens for a change outside `render` whose
+  new value differs from the old one by `!==` (an array with the same content is a different
+  value) and is not a function. A popup or dropdown made with `open: true` opens right after
+  its first draw and reports `(true, { reason: 'api' })` then.
 - **A prop given as a function is not overwritten.** With `open: (s) => s.show` the part calls
-  `onOpenChange(false, 'escape')` and leaves the function in place: the dialog closes when the
+  `onOpenChange(false, { reason: 'escape' })` and leaves the function in place: the dialog closes when the
   handler writes `s.show = false`, and stays open if it does not. This is how an app decides
   about a change itself (confirm before closing, limit a size). Giving a value outside `render`
   (`s.dlg({ open: true })`) replaces the function by that value.
@@ -1080,7 +1086,7 @@ The same word means the same thing in every part. A test reads the names off the
 | `value` | what is selected, or the text | tabs (one key), accordion (the array of open keys), md editor (the text of the field) |
 | `size` | a size in px | splitter |
 | `openFolders` | the paths of the open folders | tweak panel |
-| `onXChange(next, …)` | the value `x` changed (rule 4) | `onOpenChange`, `onValueChange`, `onSizeChange`, `onOpenFoldersChange` |
+| `onXChange(next, detail)` | the value `x` changed (rule 4) | `onOpenChange`, `onValueChange`, `onSizeChange`, `onOpenFoldersChange` |
 | `trigger` | the button that opens it | dialog, popup, dropdown |
 | `placement` | the side something is placed on | tooltip, splitter |
 | `variant` | the kind of look | tabs, the options of `toast.show()` (and `uiButton`, `uiText`) |
@@ -2079,7 +2085,7 @@ completes even without `ricdom-ui.css` present, it just skips the animation.
 
 | Component | ARIA / a11y contract |
 |---|---|
-| `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside (plain DOM order, unaffected by the above); `Escape` closes and returns focus to the triggering element; every sibling of the portal is set `inert` while open. Props: `trigger`, `title`, `actions`, `open`, `onOpenChange(next, reason)`, `width`, `returnFocus`; the children are the body. With `trigger`, `s.dlg()` returns that button and a click on it opens the dialog (§10.3.1a); without it the call draws nothing in place, and the dialog is opened with `s.dlg({ open: true })` (§6). `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code and for opening through `trigger`. `props.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
+| `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside (plain DOM order, unaffected by the above); `Escape` closes and returns focus to the triggering element; every sibling of the portal is set `inert` while open. Props: `trigger`, `title`, `actions`, `open`, `onOpenChange(next, detail)`, `width`, `returnFocus`; the children are the body. With `trigger`, `s.dlg()` returns that button and a click on it opens the dialog (§10.3.1a); without it the call draws nothing in place, and the dialog is opened with `s.dlg({ open: true })` (§6). `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code and for opening through `trigger`. `props.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
 | `createPopup(props?, ...children)` | `role="menu"` dropdown. Trigger gets `aria-haspopup="menu"` + `aria-expanded`; every menu child is auto-wrapped with `role="menuitem"`, its `class` merged (not replaced) with `.ric-popup__item`. `ArrowUp`/`ArrowDown`/`Home`/`End` move focus among items; `Escape` closes and restores focus to the trigger. Activating a menuitem (click; for a `<button>` item, `Enter`/`Space` fire a native click) closes the menu and returns focus to the trigger too (APG menu button pattern) — set `closeOnSelect: false` to opt out (checkbox-style menus); a `disabled: true`/`aria-disabled="true"` item, or one whose `role` was overridden away from `'menuitem'` (e.g. a separator), never triggers this regardless of `closeOnSelect` (§10.3.1d). `openAt({x,y} \| MouseEvent)` opens at an arbitrary point instead of a trigger button — the same close-on-select behavior applies to menus opened this way. `trigger` is the button (§10.3.1a); omitting `trigger` renders nothing (an `openAt`-only menu), and `openAt(element)` opens anchored to that element like a trigger — the canon for a "⋯" menu on every row (§10.3.1f, `2.0.0-alpha.27`). `open` takes `true`/`false` only and reads as the menu's state at that moment; `s.menu({ open: true })` opens it at the trigger, `s.menu({ open: false })` closes it; `onOpenChange(next)` reports every opening and closing (FACT below). Menu-open state is exclusive with `createDropdown` within the same app (opening one closes any other open popup/dropdown) |
 | `createToast()` | No props (§6). `toast.show(msg, { variant, duration })` queues a notification; `variant` is `'default' \| 'success' \| 'error' \| 'warning' \| 'info'`; `variant: 'error'` renders `role="alert"`/`aria-live="assertive"`, everything else `role="status"`/`aria-live="polite"`. `duration` is in ms (default 3000); `duration: 0` disables auto-dismiss (manual close only). Never steals focus |
 | `createTooltip(props?, ...children)` | Props: `content` (what the hint shows), `placement`; the children are the target. `aria-describedby` is put on the **first element child** (the element that takes focus; a value you set there is kept and the tooltip id appended), or on the wrapper `<span>` when the children are text only. Shown on hover or when focus enters the wrapper (keyboard `Tab` included), dismissed when focus leaves, on mouseleave, and on `Escape` — also when it was shown by hover alone. FACT below (`2.0.0-alpha.36`). `placement: 'auto' \| 'top' \| 'bottom' \| 'right' \| 'left'`, `'auto'` picks a side that fits the viewport. One tooltip part serves any number of targets (FACT below) |
@@ -2116,8 +2122,8 @@ build logs `console.warn` and the menu stays closed.
 - **What an app does instead**: copy the state with `onOpenChange: (next) => { app.menuOpen = next; }`,
   change it with `s.menu({ open: true })` / `s.menu({ open: false })`, read it with
   `s.menu.props.open` (`true` from the moment it opens until it starts to close).
-- `onOpenChange(next)` has no second argument for the menu's own openings and closings, and
-  `'api'` for `s.menu({ open: … })`.
+- `onOpenChange(next, detail)` gets `{ reason: 'user' }` for the menu's own openings and
+  closings, and `{ reason: 'api' }` for `s.menu({ open: … })` (§6, rule 4).
 - `s.menu({ open: true })` opens at the trigger. On a popup without `trigger` there is no place
   to open at and nothing happens: open it with `openAt()`. `open: true` given to `create…()`
   opens the menu right after it is first drawn.
@@ -2528,13 +2534,13 @@ treatment as the rest of this table.
 | `createSplitter(props?, ...children)` | Two-pane resizable layout: `side` is the content of the panel that has a size, the children are the rest, `placement: 'left' \| 'right' \| 'top' \| 'bottom'` is where the side panel goes. The divider is `role="separator"` + `aria-orientation` + `aria-valuenow`/`aria-valuemin`/`aria-valuemax` (the last omitted without `maxSize`) + `tabIndex: 0`; resizes via mouse drag or arrow keys (10px per keypress, in the direction that grows the side panel). Values: `size` in px (default 240) and `open`, whether the side panel is shown (default `true`) (§6). `onSizeChange(next)` fires once per drag (on `mouseup`) or once per keypress, never during a drag, and only when the size really changed; if `size` is a function of your state and the handler does not take the new size, the panel goes back. The size shown is always between `minSize` (60) and `maxSize`; `props.size` is the value as given (FACT below). The collapse button (`collapsible: false` removes it) gets `aria-label: 'Expand' \| 'Collapse'` and reports through `onOpenChange(next)` |
 | `createScrollPane(props?, ...children)` | A scrollable container that auto-follows new content at the `follow: 'bottom' \| 'top' \| 'none'` edge (within `threshold` px) unless the user has scrolled away from it — no ARIA role of its own (it's a plain `overflow: auto` region, not a live-region announcer). All other props go to its `<div>`. The children are the content; content that grows with the state is given as a function (`createScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…))`, §6 rule 3). `s.pane.scrollToBottom()`/`scrollToTop()` force a scroll regardless of the current follow state |
 | `createCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`, `duration` in ms, `easing`) with **no trigger of its own** — unlike `createAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with), and your handler opens it: `s.box({ open: true })`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (sparse list animation; §10.3 FACT); `s.box.isAnimating(key)` says whether that place is still animating. Completion is detected via `transitionend` (not `animationend` — height/width targets are per-instance dynamic values, not expressible as fixed `@keyframes`) with the same 700ms fallback as the rest of §10.3 |
-| `createAccordion(props)` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden` (as of `2.0.0-alpha.23`). Props: `items` (required), `value`, `onValueChange(next, key)`, `multi`; no children. `value` is the array of the keys of the open items, by default `[]` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
+| `createAccordion(props)` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden` (as of `2.0.0-alpha.23`). Props: `items` (required), `value`, `onValueChange(next, detail)`, `multi`; no children. `value` is the array of the keys of the open items, by default `[]` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
 
 ### FACT: `splitter.props.size` is the value as given (`2.0.0-alpha.45`)
 
 The splitter keeps the size inside `minSize`…`maxSize` when it draws, not when it stores:
 after `s.split({ size: 10 })` with `minSize: 60`, the panel is 60px wide, `aria-valuenow` is
-`60`, and `s.split.props.size` is still `10` (`onSizeChange(10, 'api')` gets the same value). A
+`60`, and `s.split.props.size` is still `10` (`onSizeChange(10, { reason: 'api' })` gets the same value). A
 size the user sets by dragging or with the arrow keys is already inside the limits when it is
 stored and reported. To learn the size that is shown, use what `onSizeChange` reports for the
 user's changes, or clamp the value you give yourself.
@@ -2573,9 +2579,10 @@ These two have several things to open, so the value is an array of what is open:
 the paths of the open folders of a tweak panel (a nested folder is `'outer.inner'`). What is not in the array is
 closed; the order in the array means nothing. `open` is not used here: it always means one `true`/`false` (§6).
 
-- `onValueChange(next, key)` / `onOpenFoldersChange(next, path)` get the complete next array, so
-  `onValueChange: (next) => { app.sections = next; }` is all you need to copy it into your state. The second
-  argument is the key or path that was pressed, or `'api'` when your code changed the value (§6, rule 4).
+- `onValueChange(next, detail)` / `onOpenFoldersChange(next, detail)` get the complete next array, so
+  `onValueChange: (next) => { app.sections = next; }` is all you need to copy it into your state.
+  `detail.key` / `detail.path` is the item or folder that was pressed; it is absent when your code
+  changed the value (`detail.reason` is `'api'` then; §6, rule 4).
   With `multi: false`, `next` is `[key]`, or `[]` when the open item was pressed.
 - **Change it from outside by calling the part**: `s.acc({ value: ['general'] })`,
   `s.tweak({ openFolders: [] })`. Read it with `s.acc.props.value`. Give a new array; a changed
@@ -2660,7 +2667,7 @@ const app = createApp(
 ```
 
 Props: `title`, `data`, `keys`, `rows`, `width`, `style`, `class`, `openFolders`,
-`onOpenFoldersChange(next, path)`; it takes no children. `data` read from the state is given as a
+`onOpenFoldersChange(next, detail)`; it takes no children. `data` read from the state is given as a
 function (§6, rule 3), so each draw shows the object the state holds then — also after the app
 has replaced it (`app.params = loaded`).
 
@@ -2719,7 +2726,7 @@ the header button's accessible name. The role `tweak-folder-summary` is register
 #### FACT: which folders are open
 
 Folders follow §6 and §10.3.3a: `openFolders` is the array of the paths of the open folders (by
-default `[]`, every folder closed), and `onOpenFoldersChange(next, path)` reports a press on a
+default `[]`, every folder closed), and `onOpenFoldersChange(next, { path })` reports a press on a
 folder header. A path is the dot-joined key chain, the same as in `data-ricdom-tweak-key` below:
 
 ```js

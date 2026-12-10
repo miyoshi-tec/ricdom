@@ -361,7 +361,7 @@ describe('createTweakPanel: folder 開閉', () => {
     expect((app.querySelector('.ric-tweak-folder__body') as HTMLElement).hasAttribute('inert')).toBe(false);
   });
 
-  it('render の外で openFolders を渡すと開閉が変わり、onOpenFoldersChange(next, "api") が来る', async () => {
+  it('render の外で openFolders を渡すと開閉が変わり、onOpenFoldersChange(next, { reason: "api" }) が来る', async () => {
     const app = setupApp();
     let tweak: ReturnType<typeof createTweakPanel>;
     const calls: unknown[][] = [];
@@ -375,7 +375,7 @@ describe('createTweakPanel: folder 開閉', () => {
     tweak({ openFolders: ['nested'] });
     await flush();
     expect(header.getAttribute('aria-expanded')).toBe('true');
-    expect(calls).toEqual([[['nested'], 'api']]);
+    expect(calls).toEqual([[['nested'], { reason: 'api' }]]);
   });
 
   it('ネストした folder は path (a.b 形式) で区別される', async () => {
@@ -752,7 +752,7 @@ describe('createTweakPanel: folder の openFolders / onOpenFoldersChange', () =>
     const calls: [string[], string][] = [];
     let open: string[] = ['outer'];
     const data = NESTED();
-    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, openFolders: open, onOpenFoldersChange: (next, path) => calls.push([next, path]) }) : null));
+    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, openFolders: open, onOpenFoldersChange: (next, d) => calls.push([next, d.path ?? d.reason]) }) : null));
     tweak = place(handle, createTweakPanel());
     await flush();
 
@@ -822,6 +822,6 @@ describe('createTweakPanel: folder の openFolders / onOpenFoldersChange', () =>
     await flush();
     expect(header.getAttribute('aria-expanded')).toBe('false');
     expect(tweak!.props.openFolders).toEqual([]);
-    expect(onOpenFoldersChange.mock.calls).toEqual([[[], 'nested']]);
+    expect(onOpenFoldersChange.mock.calls).toEqual([[[], { reason: 'user', path: 'nested' }]]);
   });
 });

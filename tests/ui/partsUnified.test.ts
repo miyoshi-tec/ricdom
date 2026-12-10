@@ -41,14 +41,14 @@ describe('作る: createX(props?, ...children)', () => {
     expect(app.querySelector('.ric-scroll-pane')!.textContent).toBe('abc');
   });
 
-  it('部品が持つ値 (open / value / size) は、渡さなければ既定に決まる (tabs の value だけは、最初の描画で先頭の項目に)', () => {
+  it('部品が持つ値 (open / value / size) は、渡さなければ既定に決まる (tabs の value は先頭の項目)', () => {
     setupApp();
     const dlg = createDialog();
     const tabs = createTabs({ items: TABS });
     const acc = createAccordion({ items: TABS });
     const split = createSplitter();
     expect(dlg.props.open).toBe(false); // 作った時から読める (partsNoSilence.test.ts)
-    expect('value' in tabs.props).toBe(false);
+    expect(tabs.props.value).toBe('a'); // 項目が配列なら、作った時から先頭の項目 (changeDetail.test.ts)
     createApp('#app', { dlg, tabs, acc, split }, (s) => [s.dlg(), s.tabs(), s.acc(), s.split()]);
     expect(dlg.props.open).toBe(false);
     expect(tabs.props.value).toBe('a'); // 先頭の項目
@@ -99,7 +99,7 @@ describe('変える: render の外で part(props?, ...children)', () => {
     expect(title()).toBe('新しい題');
   });
 
-  it('値が変わると、onXChange(next, "api") が来る。変わらなければ来ない', () => {
+  it('値が変わると、onXChange(next, { reason: "api" }) が来る。変わらなければ来ない', () => {
     setupApp();
     const seen: unknown[][] = [];
     const log = (name: string) => (...args: unknown[]): void => { seen.push([name, ...args]); };
@@ -124,11 +124,11 @@ describe('変える: render の外で part(props?, ...children)', () => {
     app.split({ size: 300 });
     app.split({ open: false });
     expect(seen).toEqual([
-      ['dlg.open', true, 'api'],
-      ['tabs.value', 'b', 'api'],
-      ['acc.value', ['b'], 'api'],
-      ['split.size', 300, 'api'],
-      ['split.open', false, 'api'],
+      ['dlg.open', true, { reason: 'api' }],
+      ['tabs.value', 'b', { reason: 'api' }],
+      ['acc.value', ['b'], { reason: 'api' }],
+      ['split.size', 300, { reason: 'api' }],
+      ['split.open', false, { reason: 'api' }],
     ]);
 
     app.dlg({ title: '題 2' }); // 値ではない指定では来ない
@@ -138,14 +138,14 @@ describe('変える: render の外で part(props?, ...children)', () => {
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   });
 
-  it('popup の open: true は trigger の位置に開き、false は閉じる。onOpenChange(next, "api") が 1 回ずつ来る', async () => {
+  it('popup の open: true は trigger の位置に開き、false は閉じる。onOpenChange(next, { reason: "api" }) が 1 回ずつ来る', async () => {
     const app = setupApp();
     const onOpenChange = vi.fn();
     const handle = createApp('#app', { menu: createPopup({ trigger: 'メニュー', onOpenChange }, { tag: 'button', children: ['項目'] }) }, (s) => s.menu());
     expect(handle.menu.props.open).toBe(false);
 
     handle.menu({ open: true });
-    expect(onOpenChange.mock.calls).toEqual([[true, 'api']]);
+    expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'api' }]]);
     await flush();
     await flush();
     expect(handle.menu.props.open).toBe(true);
@@ -153,7 +153,7 @@ describe('変える: render の外で part(props?, ...children)', () => {
     expect(app.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
 
     handle.menu({ open: false });
-    expect(onOpenChange.mock.calls).toEqual([[true, 'api'], [false, 'api']]);
+    expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'api' }], [false, { reason: 'api' }]]);
     expect(handle.menu.props.open).toBe(false); // 閉じ始めたら false
     // jsdom ではアニメーションが走らないので、終わりの合図を直接呼ぶ (popup.test.ts と同じ)
     (app.querySelector('.ric-popup__body') as unknown as { onanimationend: () => void }).onanimationend();
@@ -169,7 +169,7 @@ describe('popup と dropdown の open (開閉は部品が持つ)', () => {
     ['createDropdown', createDropdown, '.ric-dropdown__body'],
   ] as const;
 
-  it.each(cases)('%s: 利用者が開閉すると、onOpenChange(next) が来る', async (_name, create, bodySelector) => {
+  it.each(cases)('%s: 利用者が開閉すると、onOpenChange(next, { reason: "user" }) が来る', async (_name, create, bodySelector) => {
     const app = setupApp();
     const onOpenChange = vi.fn();
     createApp('#app', { menu: create({ trigger: 'メニュー', onOpenChange }, { tag: 'button', children: ['項目'] }) }, (s) => s.menu());
@@ -178,10 +178,10 @@ describe('popup と dropdown の open (開閉は部品が持つ)', () => {
     trigger.click();
     await flush();
     expect(app.querySelector(bodySelector)).not.toBeNull();
-    expect(onOpenChange.mock.calls).toEqual([[true]]);
+    expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'user' }]]);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+    expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'user' }], [false, { reason: 'user' }]]);
   });
 
   it.each(cases)('%s: 作るときに open: true を渡すと、最初の描画のすぐあとに開く', async (_name, create, bodySelector) => {
@@ -320,7 +320,7 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await flush(300);
-    expect(calls).toEqual([[false, 'escape']]);
+    expect(calls).toEqual([[false, { reason: 'escape' }]]);
     expect(typeof dlg.props.open).toBe('function'); // 関数のまま
     expect(document.querySelector('.ric-dialog')!.className).not.toContain('ric-dialog--out'); // アプリが変えるまで、開いたまま
 
@@ -337,7 +337,7 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
 
     (root.querySelectorAll('[role="tab"]')[1] as HTMLElement).click();
     await flush(300);
-    expect(onValueChange.mock.calls).toEqual([['b']]);
+    expect(onValueChange.mock.calls).toEqual([['b', { reason: 'user' }]]);
     expect(typeof tabs.props.value).toBe('function');
     expect(panel()).toBe('body a');
 
@@ -355,7 +355,7 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
 
     divider().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await flush(300);
-    expect(onSizeChange.mock.calls).toEqual([[210]]);
+    expect(onSizeChange.mock.calls).toEqual([[210, { reason: 'user' }]]);
     expect(typeof split.props.size).toBe('function');
     expect(divider().getAttribute('aria-valuenow')).toBe('200');
 
@@ -371,7 +371,7 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
     const app = createApp('#app', { tab: 'a', tabs }, (s) => s.tabs());
     tabs({ value: 'b' });
     expect(tabs.props.value).toBe('b');
-    expect(onValueChange.mock.calls).toEqual([['b', 'api']]);
+    expect(onValueChange.mock.calls).toEqual([['b', { reason: 'api' }]]);
     app.renderNow();
     expect(panel()).toBe('body b');
   });

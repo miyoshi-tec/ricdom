@@ -104,12 +104,12 @@
       // 開いているフォルダを、path の配列で渡します。ここでは 'border' です (その中のフォルダなら 'border.inner')。
       // これは最初の状態です。その後の開閉はパネルが自分で書き換え、今の一覧は s.tweak.props.openFolders で読めます。
       openFolders: ['border'],
-      // Called when the user opens or closes a folder: `next` is the new list, `path` the folder
+      // Called when the user opens or closes a folder: `next` is the new list, `detail.path` the folder
       // that was pressed. A handler is not given the state, so it writes through `app`, which
       // createApp returns.
-      // フォルダを開閉したときに呼ばれます。`next` は新しい一覧、`path` は押されたフォルダです。
+      // フォルダを開閉したときに呼ばれます。`next` は新しい一覧、`detail.path` は押されたフォルダです。
       // ハンドラには state が渡されないので、createApp が返す `app` を通して書き込みます。
-      onOpenFoldersChange: (next, path) => { app.lastFolder = path; },
+      onOpenFoldersChange: (next, detail) => { app.lastFolder = detail.path; },
       keys: (s) => ({
         size: { type: 'range', min: 40, max: 220, step: 2 },
         rotation: { type: 'range', min: 0, max: 360, step: 5 },

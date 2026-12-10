@@ -40,8 +40,12 @@ export interface FloatingMenuOptions {
   onKey?: (ev: KeyboardEvent) => void;
   /** トリガーから開くときの指定 (dropdown の幅など)。 */
   fromTrigger?: OpenFromElementOptions;
-  /** 開いた・閉じ始めたときに呼ばれる (部品の onOpenChange へ)。props.open への代入で変えたときは呼ばない。 */
-  onChange?: (open: boolean) => void;
+  /**
+   * 開いた・閉じ始めたときに呼ばれる (部品の onOpenChange へ)。reason は 'user' (メニューが自分で開閉した)。
+   * props.open への代入で変えたときは呼ばない (部品の共通の仕組みが 'api' で知らせる)。例外は、描かれる前に
+   * 開くよう頼まれた分: 最初に描いたあとで開くので、そのときに 'api' で呼ぶ。
+   */
+  onChange?: (open: boolean, reason: 'user' | 'api') => void;
 }
 
 export interface OpenFromElementOptions {
@@ -131,7 +135,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   const close = (): void => {
     if (isClosing || !isOpen) return;
     isClosing = true;
-    if (!viaProps) options.onChange?.(false);
+    if (!viaProps) options.onChange?.(false, 'user');
     notify();
     if (typeof setTimeout !== 'undefined') setTimeout(handleAnimEnd, ANIMATION_FALLBACK_MS);
   };
@@ -199,7 +203,12 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
       wantOpen = false;
       queueMicrotask(() => {
         const el = options.triggerEl();
-        if (el && !shown()) openFromElement(el, options.fromTrigger);
+        if (el && !shown()) {
+          viaProps = true;
+          openFromElement(el, options.fromTrigger);
+          viaProps = false;
+          options.onChange?.(true, 'api'); // 開いたのはアプリのコード (作るときの open: true、描く前の s.menu({ open: true }))
+        }
       });
     }
     if (isOpen && !keydownBound) {
@@ -264,7 +273,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     pos = posFor(dir);
     const canMeasure = typeof requestAnimationFrame !== 'undefined' && typeof document !== 'undefined';
     isMeasuring = canMeasure;
-    if (!shown() && !viaProps) options.onChange?.(true);
+    if (!shown() && !viaProps) options.onChange?.(true, 'user');
     isClosing = false;
     isOpen = true;
     notify();
@@ -329,7 +338,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
         set: (next: unknown) => {
           if ((bakedDevMode ?? isDevMode()) && typeof next === 'function') console.warn('ricdom: メニュー (createPopup / createDropdown) の open には、true か false を渡してください。関数は渡せません (開閉は部品が持ちます)。アプリの state に写すときは onOpenChange を使ってください。');
           const el = options.triggerEl();
-          viaProps = true; // 変えた側 (部品の共通の仕組み) が onOpenChange(next, 'api') を呼ぶ
+          viaProps = true; // 変えた側 (部品の共通の仕組み) が onOpenChange(next, { reason: 'api' }) を呼ぶ
           if (next !== true) closeFromApi();
           else if (el && !shown()) openFromElement(el, options.fromTrigger);
           viaProps = false;

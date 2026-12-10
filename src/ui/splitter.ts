@@ -31,8 +31,8 @@ export interface SplitterProps {
   placement?: SplitterPlacement;
   /** サイドパネルの大きさ (px、既定 240) */
   size?: number;
-  /** ドラッグを終えたとき (矢印キーでは押すたび) に、決まった大きさで呼ばれる。ドラッグの途中では呼ばれない */
-  onSizeChange?: (next: number) => void;
+  /** ドラッグを終えたとき (矢印キーでは押すたび) に、決まった大きさで呼ばれる。ドラッグの途中では呼ばれない。`detail.reason` は `'user'`、アプリが変えたときは `'api'` */
+  onSizeChange?: (next: number, detail: { reason: 'user' | 'api' }) => void;
   /** 最小の大きさ (px、既定 60) */
   minSize?: number;
   /** 最大の大きさ (px、既定は制限なし) */
@@ -41,8 +41,8 @@ export interface SplitterProps {
   collapsible?: boolean;
   /** サイドパネルが見えているか (既定 true) */
   open?: boolean;
-  /** 利用者がサイドパネルを折り畳んだ・戻したときに呼ばれる */
-  onOpenChange?: (next: boolean) => void;
+  /** サイドパネルを折り畳んだ・戻したときに呼ばれる。`detail.reason` は `'user'`、アプリが変えたときは `'api'` */
+  onOpenChange?: (next: boolean, detail: { reason: 'user' | 'api' }) => void;
 }
 
 export interface SplitterInstance extends Component<SplitterProps, RicNode> {

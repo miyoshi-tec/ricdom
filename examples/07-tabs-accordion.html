@@ -180,10 +180,10 @@
     }),
 
     // Demo 5. An accordion that follows your state: `value` is a function that returns s.openPanels, an
-    // array of keys. Clicking a header calls onValueChange(next, key); next is the whole next array, so
+    // array of keys. Clicking a header calls onValueChange(next, detail); next is the whole next array, so
     // storing it is all the handler has to do. `items` gets the state too, for the inputs in the panels.
     // 実演 5。state で持つ書き方のアコーディオンです。`value` は、s.openPanels (key の配列) を返す関数です。
-    // 見出しをクリックすると onValueChange(next, key) が呼ばれます。next は次の状態の配列全体なので、
+    // 見出しをクリックすると onValueChange(next, detail) が呼ばれます。next は次の状態の配列全体なので、
     // それを state に入れるだけで済みます。`items` も state を受け取り、パネルの中の入力欄に使っています。
     settings: U.createAccordion({
       value: (s) => s.openPanels,

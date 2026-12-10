@@ -420,9 +420,12 @@ you write it, a function when it is called.
 ### Rule 4: when the user changes something, the component changes its own prop and tells you
 
 When the user closes a dialog, picks a tab or drags a splitter, the component writes the new
-value into its own props and calls `onOpenChange(next)` / `onValueChange(next)` /
-`onSizeChange(next)` if you gave one. When your code changes the prop outside `render`
-(`s.tabs({ value: 'b' })`), the same handler is called, with `'api'` as its second argument.
+value into its own props and calls `onOpenChange(next, detail)` / `onValueChange(next, detail)` /
+`onSizeChange(next, detail)` if you gave one. `next` is the new value. `detail` is an object, the
+same for every component: `detail.reason` is `'user'`, or `'api'` when your code changed the prop
+outside `render` (`s.tabs({ value: 'b' })`). A dialog says what was used in place of `'user'`
+(`'trigger'`, `'close-button'`, `'escape'`, `'overlay'`); an accordion adds `detail.key`, a tweak
+panel `detail.path`, for the item that was pressed.
 
 If your own state should decide, give the prop as a function and write the state in the
 handler. The component then does not overwrite the prop; it only calls the handler:
@@ -828,7 +831,7 @@ createDialog(
   {
     title: 'Are you sure?',
     open: (s) => s.showDialog,
-    onOpenChange: (next, reason) => { app.showDialog = next; }, // reason: 'overlay' | 'close-button' | 'escape' | 'api'
+    onOpenChange: (next, detail) => { app.showDialog = next; }, // detail.reason: 'close-button' | 'escape' | 'overlay' | 'trigger' | 'api'
   },
   'This cannot be undone.',
 )
@@ -952,7 +955,7 @@ specifically (the top-level `rows` prop only ever appends to the end of the whol
 A folder can show a one-line `summary` in its header while it is closed (it disappears when the
 folder opens, and is clipped with an ellipsis if it doesn't fit). The panel keeps the folders
 that are open in `openFolders`, an array of dot paths such as `'border'` or `'outer.inner'`, and
-calls `onOpenFoldersChange(next, path)` when the user opens or closes one. As for
+calls `onOpenFoldersChange(next, detail)` when the user opens or closes one (`detail.path` is that folder). As for
 `createAccordion`, give `openFolders` as a function to keep it in your own state:
 
 ```js

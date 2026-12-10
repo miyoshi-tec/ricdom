@@ -74,10 +74,10 @@ describe('部品が決める既定値は、作った時から props にある', 
     expect(seen.slice(0, 2)).toEqual([true, 240]);
   });
 
-  it('tabs の value だけは、項目から決まるので、最初の描画で決まる (先頭の項目)', () => {
+  it('tabs の value は先頭の項目。項目が配列なら、作った時から読める (関数のときは changeDetail.test.ts)', () => {
     setupApp();
     const tabs = createTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }] });
-    expect('value' in tabs.props).toBe(false);
+    expect(tabs.props.value).toBe('a');
     createApp('#app', { tabs }, (s) => s.tabs());
     expect(tabs.props.value).toBe('a');
   });
@@ -89,7 +89,7 @@ describe('部品が決める既定値は、作った時から props にある', 
     app.dlg({ open: false });
     expect(seen).toEqual([]);
     app.dlg({ open: true });
-    expect(seen).toEqual([[true, 'api']]);
+    expect(seen).toEqual([[true, { reason: 'api' }]]);
   });
 });
 

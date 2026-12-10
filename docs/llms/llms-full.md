@@ -343,7 +343,7 @@ createApp('#app', {
 
 **3. A value stays as it was when you gave it. A function is called at every draw.** Every prop except the `on…` handlers, and every child, can be a function `(s) => …`; it gets the app's state. Content that shows state must be a function. In the example above, `bindInput(s, 'name')` without `(s) =>` would not even have an `s`; and `title: 'Rename ' + state.name` would keep the first name forever, while `title: (s) => 'Rename ' + s.name` follows it.
 
-**4. When the user changes something, the component changes its own prop and calls `onXChange(next)`.** `x` is `open`, `value` or `size`. When your code changes it (rule 2), the same handler is called with `'api'` as the second argument. To let your state decide instead, give the prop as a function and write the state in the handler; then the component never changes it by itself:
+**4. When the user changes something, the component changes its own prop and calls `onXChange(next, detail)`.** `x` is `open`, `value` or `size`. `detail` is an object, the same for every component: `detail.reason` is `'user'`, or `'api'` when your code changed it (rule 2). A dialog says what was used in place of `'user'` (`'trigger'`, `'close-button'`, `'escape'`, `'overlay'`); an accordion adds `detail.key`, a tweak panel `detail.path`. To let your state decide instead, give the prop as a function and write the state in the handler; then the component never changes it by itself:
 
 ```js
 const app = createApp('#app', {
@@ -633,7 +633,7 @@ trigger: the button that opens it: `uiButton(…)` with any props; a text alone 
 title:
 actions: buttons at the bottom right
 open: default `false`
-onOpenChange: `reason` says how: the user's ways, or `'api'` when your code changed `open`
+onOpenChange: `detail.reason` says what was used: `'trigger'`, `'close-button'`, `'escape'`, `'overlay'`, or `'api'` when your code changed `open`
 width: number in px or a CSS length. Default `min(360px, 90vw)`
 returnFocus: where the focus goes after closing. Default: the element that had it before. An element is used for the next closing only and then forgotten; `false` (do not move the focus) stays
 :::
@@ -756,7 +756,7 @@ With a bundler, `import { plus } from 'ricdom/icons'`. It exports: {{iconNames}}
 
 :::type TabsProps
 items: `TabItem` = `{ key, label, children? }`; `children` can be a function `(s) => …`
-value: the key of the current tab. Default: the first item (`props.value` has it after the first draw; the other defaults, such as `open` of a dialog, are in `props` from the start)
+value: the key of the current tab. Default: the first item (in `props.value` from the start, like every default; when `items` is a function, after the first draw)
 onValueChange:
 variant [='line']:
 :::
@@ -781,7 +781,7 @@ app.tabs({ value: 'chart' }); // switches
 items: `AccordionItem` = `{ key, label, children? }`; `children` can be a function `(s) => …`
 multi [=true]: `false` = only one is open at a time
 value: the keys of the open items, for example `['general']`
-onValueChange: `next` is the whole array; the second argument is the key of the item that was clicked, or `'api'`
+onValueChange: `next` is the whole array; `detail.key` is the item that was clicked (absent when your code changed `value`)
 :::
 
 **`createCollapseBox(props?, ...children)`**: shows and hides its content with an animation. It has no button of its own: you write the button and change `open`.
@@ -863,7 +863,7 @@ width:
 style:
 class:
 openFolders: paths of the open folders, for example `['a', 'a.b']`
-onOpenFoldersChange: `next` is the whole array; the second argument is the path of the folder that was clicked, or `'api'`
+onOpenFoldersChange: `next` is the whole array; `detail.path` is the folder that was clicked (absent when your code changed `openFolders`)
 :::
 
 :::type TweakKeyOverride

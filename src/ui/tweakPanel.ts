@@ -16,7 +16,7 @@
 //     閉じたパネルは createAccordion と同じく `inert` 属性でフォーカスと a11y ツリーから
 //     除外する (role="region" は維持。2.0.0-alpha.23 で `hidden` から変更 — CSS の
 //     `display: grid` が UA の `[hidden]` に勝つため hidden は無効だった)。
-//   - 開いている folder は `openFolders` (path の配列)。`onOpenFoldersChange(next, path)` に次の状態の全体を渡す。
+//   - 開いている folder は `openFolders` (path の配列)。`onOpenFoldersChange(next, { path })` に次の状態の全体を渡す。
 //   - number 行の「編集中ガード」: v1 は `onfocus` でマーカーを付け、render 時に
 //     `document.activeElement` と突き合わせて vdom から `value` キーを落としていた
 //     (ローカルな局所対応)。v2 はコアの編集中ガード (`src/dom.ts` の
@@ -171,8 +171,8 @@ export interface TweakPanelProps {
   class?: ClassValue;
   /** 開いている folder の path の配列 (`['shadow', 'outer.inner']`、path はキーを `.` でつないだもの) */
   openFolders?: string[];
-  /** folder の開閉が変わったときに呼ばれる。next は開いている folder の全体、path は押された folder */
-  onOpenFoldersChange?: (next: string[], path: string) => void;
+  /** folder の開閉が変わったときに呼ばれる。next は開いている folder の全体。`detail.path` は押された folder (利用者の操作のときだけ入る) */
+  onOpenFoldersChange?: (next: string[], detail: { reason: 'user' | 'api'; path?: string }) => void;
 }
 
 export interface TweakPanelInstance extends Component<TweakPanelProps> {
@@ -421,7 +421,7 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
         'aria-controls': bodyId,
         onclick: () => {
           const now = ctx.open.get();
-          ctx.open.change(now.includes(path) ? now.filter((p) => p !== path) : [...now, path], path);
+          ctx.open.change(now.includes(path) ? now.filter((p) => p !== path) : [...now, path], { path });
         },
       },
       span({ class: 'ric-tweak-folder__label' }, label),

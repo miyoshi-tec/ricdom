@@ -143,31 +143,31 @@
     ),
 
     // Demo 3. `open` given as a function: the dialog is open exactly while s.discardOpen is true.
-    // When the user closes it, the dialog does not change anything itself. It calls onOpenChange(next, reason):
-    // next is false, and reason is 'close-button' (the ✕), 'escape' or 'overlay' (the backdrop). The dialog
+    // When the user closes it, the dialog does not change anything itself. It calls onOpenChange(next, detail):
+    // next is false, and detail.reason is 'close-button' (the ✕), 'escape' or 'overlay' (the backdrop). The dialog
     // closes because the handler writes the state. The handler is not called during render and gets no state
     // as an argument, so it writes through `app`, the value that createApp returns at the bottom.
     // The two buttons in the footer are your own code: they write s.discardOpen themselves (onOpenChange is
     // not called for that), and they know their own reason.
     // A dialog that holds `open` itself, like the other three on this page, calls onOpenChange too when your
-    // code changes it with s.confirmDlg({ open: false }); the reason is then 'api'.
+    // code changes it with s.confirmDlg({ open: false }); detail.reason is then 'api'.
     // `autofocus: true` on a control makes it the one that gets the focus when the dialog opens.
     // 実演 3。`open` を関数で渡すと、s.discardOpen が true の間だけ開きます。
-    // 利用者が閉じようとしても、ダイアログは自分では何も変えず、onOpenChange(next, reason) を呼びます。
-    // next は false、reason (理由) は 'close-button' (✕)・'escape'・'overlay' (幕) です。
+    // 利用者が閉じようとしても、ダイアログは自分では何も変えず、onOpenChange(next, detail) を呼びます。
+    // next は false、detail.reason (理由) は 'close-button' (✕)・'escape'・'overlay' (幕) です。
     // 実際に閉じるのは、その中での state への代入です。onOpenChange は render の外で呼ばれ、state を引数に受け取らないので、
     // いちばん下で createApp が返す `app` を通して書き込みます。
     // フッターの 2 つのボタンは自分のコードです。自分で s.discardOpen に書き込み (このとき onOpenChange は呼ばれません)、
     // 理由も自分で書きます。
     // このページのほかの 3 つのように `open` を自分で持つダイアログは、コードから s.confirmDlg({ open: false }) で
-    // 変えたときにも onOpenChange を呼びます。そのときの理由は 'api' です。
+    // 変えたときにも onOpenChange を呼びます。そのときの detail.reason は 'api' です。
     // 操作部品に `autofocus: true` を付けると、開いたときにその部品へフォーカスが移ります。
     discardDlg: U.createDialog(
       {
         open: (s) => s.discardOpen,
-        onOpenChange: (next, reason) => {
+        onOpenChange: (next, detail) => {
           app.discardOpen = next;
-          app.closedBy = reason;
+          app.closedBy = detail.reason;
         },
         title: () => t('Discard changes?', { ja: '変更を破棄しますか？' }),
         actions: (s) => [

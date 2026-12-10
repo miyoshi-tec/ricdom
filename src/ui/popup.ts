@@ -37,8 +37,8 @@ export interface PopupProps {
    * (HTML の popover と同じ分け方。設計書 §70.7)。
    */
   open?: boolean;
-  /** 開いた・閉じたときに呼ばれる */
-  onOpenChange?: (next: boolean) => void;
+  /** 開いた・閉じたときに呼ばれる。`detail.reason` は `'user'` (トリガー・Escape・外側を押す・項目を選ぶ、など)、アプリが `s.menu({ open })` で変えたときは `'api'` */
+  onOpenChange?: (next: boolean, detail: { reason: 'user' | 'api' }) => void;
   // trigger の省略 (openAt 専用のメニュー) は 2.0.0-alpha.27 で追加。
   /** 開くボタン。`uiButton(…)` をそのまま渡す。ボタンを含まないもの (文字・アイコン) は、ふつうの
    *  uiButton の中身になる。省略すると何も描かず、`openAt()` 専用のメニューになる — 行ごとの「…」
@@ -187,7 +187,7 @@ export const createPopup: (...args: CreateArgs<PopupProps, RicNode, 'open'>) => 
   // (internal/floatingMenu.ts)。同じ排他の登録簿も共有し、「popup 系」全体で 1 つ開いたら他を閉じる。
   // スクロールで閉じる判定の基準は既定のまま (本体を置く基準にした要素 = トリガーか openAt の要素。
   // 点で開いたときは基準なし = ページのスクロールでだけ閉じる)。
-  const menu = createFloatingMenu({ host: () => guard.host, bodyEl: getBodyEl, triggerEl: getTriggerEl, onKey: handleMenuKey, onChange: (next) => guard.props.onOpenChange?.(next) });
+  const menu = createFloatingMenu({ host: () => guard.host, bodyEl: getBodyEl, triggerEl: getTriggerEl, onKey: handleMenuKey, onChange: (next, reason) => guard.props.onOpenChange?.(next, { reason }) });
 
   menu.bindOpen(guard.props);
 

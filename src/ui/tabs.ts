@@ -33,10 +33,10 @@ export type TabsVariant = 'line' | 'pill';
 
 export interface TabsProps {
   items: TabItem[];
-  /** 選ばれているタブの key (既定は先頭) */
+  /** 選ばれているタブの key (既定は先頭の項目) */
   value?: string;
-  /** 利用者がタブを選んだときに呼ばれる */
-  onValueChange?: (next: string) => void;
+  /** タブが替わったときに呼ばれる。`detail.reason` は `'user'`、アプリが変えたときは `'api'` */
+  onValueChange?: (next: string, detail: { reason: 'user' | 'api' }) => void;
   variant?: TabsVariant;
 }
 
@@ -53,7 +53,7 @@ let nextTabsId = 0;
 export const createTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (...args: unknown[]) => {
   const id = ++nextTabsId;
   const guard: AttachGuard = createAttachGuard('createTabs', { args });
-  const value = createPartValue<string>(guard, 'value'); // 既定は先頭の項目。項目から決まるので、最初の描画で決める
+  const value = createPartValue<string>(guard, 'value'); // 既定は先頭の項目 (下で決める)
 
   const tablistMarker = `ricdom-tabs-${id}`;
   const tabId = (key: string): string => `ricdom-tabs-${id}-${encodeURIComponent(key)}-tab`;
@@ -168,5 +168,8 @@ export const createTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (...
   });
 
 
+  // 既定の value (先頭の項目) は、項目が配列なら作った時に決める (s.tabs.props.value を、描く前から読める)。
+  // 項目が関数のときは state が要るので、最初の描画で決まる (上の value.read)。
+  if (Array.isArray(guard.props.items) && guard.props.items[0]) guard.props.value ??= guard.props.items[0].key;
   return inst;
 };

@@ -98,7 +98,7 @@ describe('createDialog: trigger', () => {
     expect(app.querySelector('#here')!.childNodes.length).toBe(0);
   });
 
-  it('trigger のボタンをその場に描き、押すと開いて onOpenChange(true, "api") が来る', async () => {
+  it('trigger のボタンをその場に描き、押すと開いて onOpenChange(true, { reason: "trigger" }) が来る', async () => {
     const app = setupApp();
     const calls: unknown[][] = [];
     const clicked = vi.fn();
@@ -118,7 +118,7 @@ describe('createDialog: trigger', () => {
     expect(clicked).toHaveBeenCalledTimes(1); // 利用者の onclick も呼ばれる
     expect(app.querySelector('[role="dialog"]')).not.toBeNull();
     expect(handle.dlg.props.open).toBe(true);
-    expect(calls).toEqual([[true, 'api']]);
+    expect(calls).toEqual([[true, { reason: 'trigger' }]]);
     expect((app.querySelector('#opener') as HTMLElement).getAttribute('aria-expanded')).toBe('true');
   });
 
@@ -163,7 +163,7 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
       dlg
         ? dlg({
             open: s.show,
-            onOpenChange: (next, reason) => {
+            onOpenChange: (next, { reason }) => {
               calls.push([next, reason]);
               s.show = next;
             },
@@ -186,7 +186,7 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
     const app = setupApp();
     const calls: [boolean, string][] = [];
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', { show: false }, (s) => (dlg ? dlg({ title: 't', open: s.show, onOpenChange: (next, reason) => calls.push([next, reason]) }) : null));
+    const handle = createApp('#app', { show: false }, (s) => (dlg ? dlg({ title: 't', open: s.show, onOpenChange: (next, d) => calls.push([next, d.reason]) }) : null));
     dlg = place(handle, createDialog());
     await flush();
     dlg!({ open: false }); // 値が変わらないので何も起きない
@@ -211,7 +211,7 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
     setupApp();
     const calls: [boolean, string][] = [];
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 't', onOpenChange: (next, reason) => calls.push([next, reason]) }) : null));
+    const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 't', onOpenChange: (next, d) => calls.push([next, d.reason]) }) : null));
     dlg = place(handle, createDialog());
     await flush();
     (dlg!({ open: true }));

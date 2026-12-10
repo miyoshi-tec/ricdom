@@ -32,7 +32,8 @@ import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, type CreateArg
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
-export type DialogCloseReason = 'overlay' | 'close-button' | 'escape' | 'api';
+/** 利用者が dialog を開いた・閉じたときに使ったもの (`onOpenChange` の `detail.reason`。アプリが変えたときは `'api'`) */
+type DialogReason = 'trigger' | 'close-button' | 'escape' | 'overlay';
 
 export interface DialogProps {
   /** 開くボタン。popup・dropdown と同じ。省略すると何も描かない (open で開く) */
@@ -42,8 +43,11 @@ export interface DialogProps {
   actions?: RicNode[];
   /** 開いているか */
   open?: boolean;
-  /** 開閉が変わったときに呼ばれる。reason は何で変わったか (アプリが変えたときは 'api') */
-  onOpenChange?: (next: boolean, reason: DialogCloseReason) => void;
+  /**
+   * 開閉が変わったときに呼ばれる。`detail.reason` は何で変わったか: `'trigger'` (開くボタン) / `'close-button'` (✕) /
+   * `'escape'` / `'overlay'` (幕)。アプリが `s.dlg({ open })` で変えたときは `'api'`
+   */
+  onOpenChange?: (next: boolean, detail: { reason: 'trigger' | 'close-button' | 'escape' | 'overlay' | 'api' }) => void;
   /** ダイアログ幅 (px 数値 or 任意の CSS 長さ文字列)。省略時は CSS 既定 (min(360px,90vw))。 */
   width?: number | string;
   // パイロット移行の報告 #4 で追加。
@@ -238,8 +242,8 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     if (typeof setTimeout !== 'undefined') setTimeout(handleExitAnimationEnd, ANIMATION_FALLBACK_MS);
   };
 
-  const requestClose = (reason: DialogCloseReason): void => {
-    if (openValue.get()) openValue.change(false, reason);
+  const requestClose = (reason: DialogReason): void => {
+    if (openValue.get()) openValue.change(false, { reason });
   };
 
   const handleKeydown = (ev: KeyboardEvent): void => {
@@ -296,7 +300,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
         'aria-haspopup': 'dialog',
         'aria-expanded': open ? 'true' : 'false',
         onclick: () => {
-          if (!openValue.get()) openValue.change(true, 'api');
+          if (!openValue.get()) openValue.change(true, { reason: 'trigger' });
         },
       });
     },

@@ -17,6 +17,13 @@ export type { Host };
 
 /** 値の代わりに関数を渡すと、描くときに呼ばれる (引数はアプリの state)。値を渡すと、渡した時点の内容のまま */
 export type Lazy<T> = T | ((s: any) => T);
+
+// `onXChange(next, detail)` の 2 番目の引数は、どの部品でも同じ形のオブジェクト (設計書 §70.13)。
+// - `reason`: 何が変えたか。'api' = アプリのコードが `s.x({ … })` で変えた。'user' = 利用者の操作。
+//   dialog は開き方・閉じ方が何通りもあるので、'user' の代わりに、使ったものの名前が入る
+//   ('trigger' / 'close-button' / 'escape' / 'overlay')。
+// - どの項目かは、名前の付いた欄で渡す (accordion の `key`、tweakPanel の `path`)。利用者の操作のときだけ入る。
+// 型は、各部品の props にそのまま書く (名前の付いた型を作らない。エディタで中身がそのまま見える)。
 /** 部品に渡す指定。`on…` 以外は、関数でも渡せる。V は、値でしか渡せない指定の名前 (popup と dropdown の `open`) */
 export type Given<P, V extends keyof P = never> = { [K in keyof P]: K extends `on${string}` | V ? P[K] : Lazy<P[K]> };
 /** 部品に渡す子。関数は描くときに呼ばれる */
@@ -219,7 +226,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
         }
         // render の外で呼ばれた = 変えるだけ。次の描画で反映する。
         // 値が変わったら onXChange にも知らせる (利用者の操作で変わったときと同じ。理由は 'api')。
-        for (const k in props) if (before[k] !== stored[k] && typeof stored[k] !== 'function') stored[`on${k[0]!.toUpperCase()}${k.slice(1)}Change`]?.(stored[k], 'api');
+        for (const k in props) if (before[k] !== stored[k] && typeof stored[k] !== 'function') stored[`on${k[0]!.toUpperCase()}${k.slice(1)}Change`]?.(stored[k], { reason: 'api' });
         h.notify();
         return null;
       }) as unknown as I;
@@ -241,8 +248,8 @@ export interface PartValue<T> {
   /** 毎 render 呼ぶ。今の値を返す。まだ値が無ければ fallback に決める (既定が項目から決まる tabs 用) */
   read(fallback?: T): T;
   get(): T;
-  /** 利用者の操作による変更 */
-  change(next: T, ...info: unknown[]): void;
+  /** 利用者の操作による変更。detail は onXChange の 2 番目の引数に足す欄 (reason を渡さなければ 'user') */
+  change(next: T, detail?: object): void;
 }
 
 export const createPartValue = <T>(guard: AttachGuard, name: string, initial?: T): PartValue<T> => {
@@ -256,10 +263,10 @@ export const createPartValue = <T>(guard: AttachGuard, name: string, initial?: T
       return get();
     },
     get,
-    change: (next, ...info) => {
+    change: (next, detail) => {
       if (typeof p[name] !== 'function') p[name] = next;
       guard.host?.notify();
-      p[`on${name[0]!.toUpperCase()}${name.slice(1)}Change`]?.(next, ...info);
+      p[`on${name[0]!.toUpperCase()}${name.slice(1)}Change`]?.(next, { reason: 'user', ...detail });
     },
   };
 };

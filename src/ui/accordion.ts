@@ -8,7 +8,7 @@
 //     パネルは `role="region"` + `aria-labelledby`。Enter/Space は `<button>` タグの
 //     ネイティブ挙動でそのまま満たされる (v1 も元々 `<button>` を使っていたため無料)。
 //   - `label` に文字列だけでなくノード (アイコン混在等) を渡せる契約は v1 から継承。
-//   - 開いている項目は `value` (key の配列、tabs の `value` と同じ名前)。`onValueChange(next, key)` に
+//   - 開いている項目は `value` (key の配列、tabs の `value` と同じ名前)。`onValueChange(next, { key })` に
 //     「次の状態の全体」を渡す。外から変えるときは、部品を呼ぶ: `s.acc({ value: [...] })` (設計書 §70)。
 //
 // アニメーション: `grid-template-rows: 0fr → 1fr` のトリックで auto 高さに対して
@@ -43,8 +43,8 @@ export interface AccordionProps {
   multi?: boolean;
   /** 開いているパネルの key の配列 */
   value?: string[];
-  /** パネルの開閉が変わったときに呼ばれる。next は開いているパネルの全体、key は押されたパネル */
-  onValueChange?: (next: string[], key: string) => void;
+  /** パネルの開閉が変わったときに呼ばれる。next は開いているパネルの全体。`detail.key` は押されたパネル (利用者の操作のときだけ入る) */
+  onValueChange?: (next: string[], detail: { reason: 'user' | 'api'; key?: string }) => void;
 }
 
 export interface AccordionInstance extends Component<AccordionProps> {
@@ -86,7 +86,7 @@ export const createAccordion: (...args: CreateArgs<AccordionProps>) => Accordion
               // multi: false は、押したパネル以外をすべて閉じる
               onclick: () => {
                 const now = openValue.get();
-                openValue.change(now.includes(key) ? now.filter((k) => k !== key) : multi ? [...now, key] : [key], key);
+                openValue.change(now.includes(key) ? now.filter((k) => k !== key) : multi ? [...now, key] : [key], { key });
               },
             },
             span({ class: 'ric-accordion__title', 'data-ricdom-role': UI_ROLE.accordionTitle }, label),
