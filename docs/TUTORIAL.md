@@ -150,7 +150,7 @@ Now, let's look at some actual code.
 First, load ricdom. It takes one `<script>` tag. Your page needs no build.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom.iife.min.js"></script>
 ```
 
 (This loads the file from jsDelivr, a CDN that serves the files of the npm package. There is

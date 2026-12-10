@@ -479,17 +479,25 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
     }
   }
 
-  let cursor: ChildNode | null = parentEl.firstChild;
+  // 使われなかった prev の要素を DOM から取り除く。
+  const drop = (entry: PrevEntry | null | undefined): void => {
+    if (entry && entry.d && entry.d.parentNode === parentEl) parentEl.removeChild(entry.d);
+  };
 
   // dev: 兄弟内の key 重複を検知したら 1 render (= この関数呼び出し) につき 1 回だけ
   // 警告する (#13)。found === null (下記) の判定と表裏一体なので専用の Set は持たない。
   let hasDuplicateKey = false;
 
-  for (let i = 0; i < nextChildren.length; i++) {
-    const nextRaw = nextChildren[i] as RicNode;
-    const nextNormalized = normalizeNode(nextRaw);
-    let targetDom: Node | null = null;
-    let prevNormalized: NormalizedNode | null = null;
+  // ── 1 回目: next の子それぞれに、使い回す prev の要素を決める (置くのは 2 回目) ──
+  //
+  // 「決める」と「置く」を分けるのは、消える要素を **先に** 取り除くため (2.0.0-alpha.44、
+  // App-C の報告)。以前は 1 回のループで決めながら置き、消える要素は最後に取り除いていた。
+  // すると、消える要素が前にあるあいだ、残る要素は 1 つずつその前へ移される (insertBefore) —
+  // 要素は同じでも一度 DOM から外れるので、スクロール位置が 0 に戻り、blur が出て、IME の
+  // 変換中の文字が確定する。行を 1 つ消すだけで、後ろの行が全部そうなっていた。
+  // 先に取り除けば、残る要素は初めから正しい順に並んでいて、動かない。
+  const plan = nextChildren.map((nextRaw): [NormalizedNode, PrevEntry | undefined] => {
+    const nextNormalized = normalizeNode(nextRaw as RicNode);
     let entry: PrevEntry | undefined;
     // unkeyed 経路 (prevUnkeyed からの位置ベース再利用) への持ち越しを塞ぐフラグ。
     // 初出の keyed 要素 (prev に無い正当な新規 key) だけ true にする — ここを塞がずに
@@ -499,11 +507,18 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
     let blockUnkeyedFallback = false;
 
     if (nextNormalized.kind === 'element' && nextNormalized.key !== null) {
-      const key = (nextNormalized as NormalizedElement).key as string | number;
+      const key = nextNormalized.key;
       const found = prevKeyedMap.get(key);
-      if (found) entry = found;
+      // 同じ key でも、タグが違えば使い回さない (2.0.0-alpha.44、App-C の報告)。要素の
+      // タグは後から変えられないので、使い回すと <div> のまま class と中身だけが変わる。
+      // key の無い兄弟 (位置で照合) はタグが違えば作り直すので、それに揃える。前の要素は
+      // ここで取り除き、新規の key と同じ扱いにする。
+      if (found && (found.n as NormalizedElement).tag === nextNormalized.tag) entry = found;
       else if (found === null) hasDuplicateKey = true; // 同じ pass で既に見た key = 重複
-      else blockUnkeyedFallback = true; // found === undefined: 初出の新規 key
+      else {
+        drop(found); // found === undefined (初出の新規 key) なら何もしない
+        blockUnkeyedFallback = true;
+      }
       prevKeyedMap.set(key, null); // 「見た」ことを記録 (元々無かった新規 key でも同様)
     }
 
@@ -517,24 +532,41 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
         prevUnkeyed.shift();
       }
     }
+    return [nextNormalized, entry];
+  });
 
-    if (entry) {
-      targetDom = entry.d ?? null;
-      prevNormalized = entry.n;
-    }
+  // ── 消える要素を取り除く ──
+  // prevKeyedMap の null は「next 側で見た (消費済み、または対応する prev が元々無い新規 key)」の
+  // 印なので、drop は何もしない。
+  prevKeyedMap.forEach(drop);
+  prevUnkeyed.forEach(drop);
+
+  // ── 2 回目: 順に置いて、使い回した要素には差分を当てる ──
+  let cursor: ChildNode | null = parentEl.firstChild;
+
+  plan.forEach(([nextNormalized, entry], i) => {
+    let targetDom: Node | null = entry ? (entry.d ?? null) : null;
 
     if (!targetDom) {
-      targetDom = buildDomNode(nextRaw, parentEl.namespaceURI);
-      if (!targetDom) continue;
+      targetDom = buildDomNode(nextChildren[i] as RicNode, parentEl.namespaceURI);
+      if (!targetDom) return;
     }
 
+    // cursor より前は置き終えた要素、cursor から後ろはまだ置いていない prev の要素。
     if (cursor === targetDom) {
       cursor = cursor.nextSibling;
+    } else if (cursor && cursor.nextSibling === targetDom) {
+      // 置きたい要素が cursor の 1 つ後ろにある = cursor の要素が後ろへ移る並べ替え。
+      // 置きたい要素を前へ移すのではなく、cursor の要素を飛ばす (その要素は、自分の番が
+      // 来たときに正しい場所へ移る)。これが無いと、先頭の行が末尾へ移るだけで、ほかの
+      // 行が全部 1 つずつ前へ移される (2.0.0-alpha.44)。
+      cursor = targetDom.nextSibling;
     } else {
       parentEl.insertBefore(targetDom, cursor);
     }
 
-    if (prevNormalized) {
+    if (entry) {
+      const prevNormalized = entry.n;
       if (nextNormalized.kind === 'text') {
         if (targetDom.nodeType === Node.TEXT_NODE && targetDom.textContent !== nextNormalized.text) {
           targetDom.textContent = nextNormalized.text;
@@ -550,16 +582,7 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
         reapplySelectValue(targetDom as HTMLElement | SVGElement, nextNormalized);
       }
     }
-  }
-
-  for (const entry of prevKeyedMap.values()) {
-    // null は「next 側で見た (消費済み、または対応する prev が元々無い新規 key)」の
-    // 印なので削除対象ではない。
-    if (entry && entry.d && entry.d.parentNode === parentEl) parentEl.removeChild(entry.d);
-  }
-  for (const entry of prevUnkeyed) {
-    if (entry.d && entry.d.parentNode === parentEl) parentEl.removeChild(entry.d);
-  }
+  });
 
   // `isDevMode()` を直接条件に置かず `bakedDevMode ?? isDevMode()` にする理由は
   // src/reactivity.ts の isDevMode 定義直前のコメント参照 (production ビルドで

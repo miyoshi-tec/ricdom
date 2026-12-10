@@ -253,6 +253,7 @@ div(
 ```
 
 - Changing `key` (or the tag) on purpose builds a new element. That restarts a CSS animation or resets an element.
+- When siblings appear or disappear, the keyed ones that stay are not touched. An element whose place among its siblings changes is taken out of the document and put back: it is the same element and keeps focus, but its scroll position goes back to 0 and a text composition (IME) in it ends.
 
 ### Inputs and focus
 

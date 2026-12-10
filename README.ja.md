@@ -41,7 +41,7 @@ English version: [README.md](README.md)
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Counter</title>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom.iife.min.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -60,10 +60,10 @@ English version: [README.md](README.md)
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hello</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-ui.css">
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { applyTheme, bindInput, createDialog, uiButton, uiRow } = ricdomUI;
   applyTheme(document.body, { theme: 'light' }); // ほかに dark, teal, cyber, aqua, glass, glass-dark
@@ -95,7 +95,7 @@ const { button, div, output } = tags;
 bundler なしで、ブラウザの ES モジュールとして読み込むこともできます。
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.43';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.44';
 ```
 
 **ricdom は alpha 版です。CDN の URL には、上のように版を全部書いてください。** `ricdom@2` のような

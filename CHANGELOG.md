@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.44] — keyed elements that stay are not moved
+
+No names change. Apps do not have to be changed.
+
+### Fixed
+
+- **A keyed element was taken out of the document and put back when a sibling before it disappeared.**
+  The element stayed the same, but its scroll position went back to 0, it got `blur` / `focusout`, and a
+  text composition (IME) in it was committed. Removing one row of a keyed list did this to every row after
+  it. Removed siblings are now taken away first, and the ones that stay are not moved. Present since
+  2.0.0-alpha.0. (Reported by a consumer app: a `<textarea>` below an error message that disappears.)
+- **A row that moved towards the end made the rows it passed move instead.** Moving the first row of a keyed
+  list to the end moved every other row. Now only that row moves. Which nodes a render moves is listed in
+  SPEC §2.2.
+- **With the same `key` and another tag, the previous element was reused.** A `<div key="x">` that became
+  `<span key="x">` stayed a `<div>` and only got the new attributes and children. Now a new element is
+  built, as the documentation said and as siblings without a `key` always did. If you put the tag into the
+  key to get this (`key: 'body-' + tag`), you can take it out again.
+
+### Documentation
+
+- SPEC §2.2 says which elements a render moves, and what a browser resets when an element is moved.
+  `llms-full.txt` §5 has the short form.
+
+### Size (gzip, minified)
+
+- core: 5,276 → 5,335 bytes. `ricdom/ui` and `ricdom/md-editor` are unchanged.
+
 ## [2.0.0-alpha.43] — the same names in every component
 
 The components that are registered with `app.use()` now use the same names for the same things, and all

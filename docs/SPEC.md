@@ -256,12 +256,36 @@ here because it was flagged as unconfirmed during the v1→v2 parity audit
 If **any** sibling in either the previous or the next children list has a non-null `key`,
 the whole sibling list is reconciled by key:
 
-- A next child with a `key` reuses the previous DOM node that had the same `key`
-  (regardless of position), and is attribute/child-patched in place.
+- A next child with a `key` reuses the previous DOM node that had the same `key` **and the
+  same tag** (regardless of position), and is attribute/child-patched in place. With the same
+  `key` and another tag, the previous node is removed and a new one is built.
 - A next child without a `key` is matched against previous **unkeyed** siblings in order,
   by same-tag/same-kind, first-available.
-- Unmatched previous entries are removed from the DOM; unmatched next entries are built
-  fresh and inserted at the correct position.
+- Unmatched previous entries are removed from the DOM **first**; then the next children are put
+  in order: unmatched next entries are built fresh and inserted at the correct position, and a
+  reused node is moved only if it is not already there.
+
+#### FACT: which elements a render takes out of the document (`2.0.0-alpha.44`)
+
+Moving a DOM node (`insertBefore`) takes it out of the document for a moment. The element stays
+the same object, but the browser resets what depends on being connected: the scroll position of
+the element and of everything in it goes back to 0, focus is dropped (ricdom puts it back, see
+the next FACT), a text composition (IME) in progress is committed, an `<iframe>` reloads and a
+CSS animation restarts. So it matters which nodes a render moves:
+
+| Change in the sibling list | Nodes that are moved |
+|---|---|
+| siblings are removed and/or new ones appear, the rest keeps its order | none |
+| one sibling moves to another place | that one (for two neighbours that swap: one of the two) |
+| the same `key` gets another tag | none; that node is replaced by a new one |
+| any other reorder (a sort, a shuffle) | some of them; not always the smallest possible number |
+
+Up to `2.0.0-alpha.43` every sibling **after** a removed one was moved (the removed node was
+taken away last, and the others were moved in front of it one by one), and a sibling that moved
+towards the end made all the ones it passed move. A `<textarea>` below a message that disappears
+lost its scroll position and committed the composition. Also up to `2.0.0-alpha.43`, a keyed node
+was reused when the tag changed: the element kept its old tag and only got the new attributes
+and children.
 
 #### FACT: `key` must be unique among siblings
 
@@ -280,9 +304,9 @@ fixed in 2.0.0-alpha.4 — this bug was inherited from v1's identically-named al
 #### FACT: a render keeps keyboard focus when it moves elements (`2.0.0-alpha.38`)
 
 Reordering keyed siblings moves their DOM nodes with `insertBefore`, and a browser drops
-focus from an element when it (or an ancestor) is moved. Which nodes get moved is an
-implementation detail: moving one row to the end, for example, moves every other row. So before
-`2.0.0-alpha.38` any reorder could send focus to `<body>` — after choosing "pin" in a row menu,
+focus from an element when it (or an ancestor) is moved. Which nodes get moved depends on the
+reorder (see the FACT above; until `2.0.0-alpha.43` moving one row to the end moved every other
+row). So before `2.0.0-alpha.38` any reorder could send focus to `<body>` — after choosing "pin" in a row menu,
 or while typing in a list that re-sorts — even when the focused row had not logically moved.
 
 Each render now remembers `document.activeElement` before it patches and, after it has patched,
@@ -1517,7 +1541,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 ricdom is in alpha, so the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.44/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
