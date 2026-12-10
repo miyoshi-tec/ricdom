@@ -82,15 +82,20 @@ Every function follows the **call convention** `f(props?, ...children)` (`2.0.0-
 
 - The first argument is the props when it is an object that is neither an array nor an element
   node (an object with a string `tag`). Otherwise there are no props, and every argument is a child.
-- Every other argument is a child. Arrays of children are flattened at any depth.
-- With no children, the returned object has no `children` key.
-- `children` written inside the props is a type error. If it gets there anyway (plain JavaScript,
+- Every other argument is a child. Arrays of children are flattened at any depth, and invisible
+  children (`null`, `undefined`, `false`) are left out. `0` and `''` stay.
+- With no children left, the returned object has no `children` key.
+- `children` written inside the attributes is a type error. If it gets there anyway (plain JavaScript,
   or an object from elsewhere), its content becomes the first children; it is not dropped.
 - `tags[name]` is the function of the tag `name`, for **any** name: `tags['my-element']`. The name
   is not checked against a list at run time; TypeScript knows the HTML and SVG tags and accepts any
   name with a hyphen (a custom element), so a misspelled tag is an error there. Not
   tags: symbols, `then`, `toJSON`, and the members every object has (`toString`, `constructor`, …).
 - `tags.div === tags.div`: each function is made once, on first use.
+- **FACT: write `items.map((x) => li(x))`, not `items.map(li)`.** `map` calls its function with the
+  item, the index and the whole array, and all three are valid children, so `li` would show all
+  three. Types cannot catch this; a development build warns once per function. The same holds for
+  every component that takes children.
 
 ### 1.2 `component(render)`
 
@@ -110,8 +115,10 @@ card({ heading: 'Settings', id: 'settings' }, 'First', 'Second');
 - If the props type has a required key, leaving the props out is a type error; otherwise
   `card('First')` is allowed.
 - The second type parameter narrows what a child may be: `component<{ lang?: string }, string>(…)`.
+- A prop cannot be called `tag` or `children` (a type error): an object with a string `tag` is an
+  element node, and `children` is the content.
 - `component()` only sorts the arguments. It keeps no state, has no lifecycle and leaves no mark
-  in the tree. The tag functions and the components of `ricdom/ui` are made with it.
+  in the tree. The tag functions and the components of `ricdom/ui` that take children are made with it.
 - A part that takes no children does not need it: a plain function that returns a node is enough.
 
 ### 1.3 FACT: attribute types
@@ -124,11 +131,14 @@ functions and the props of `ricdom/ui` are all derived from it (`2.0.0-alpha.42`
   `readOnly` and `readonly` both type-check. SVG names are case sensitive: `viewBox` only.
 - **`aria-*` takes a string or a number, not a boolean.** A boolean toggles the presence of an
   attribute (§2.1), so `true` would write `aria-expanded=""`, which is not a valid value. Write
-  `'true'` / `'false'`. `draggable` and `spellcheck` are `'true' | 'false'` for the same reason.
-- **`null` removes an attribute**, and every attribute accepts it.
+  `'true'` / `'false'`. For the same reason `draggable` and `spellcheck` are `'true' | 'false'`,
+  `translate` is `'yes' | 'no'` and `autocorrect` is `'on' | 'off'`.
+- **`null` removes an attribute**, and every attribute accepts it, except `id`, `class` and `style`
+  (leave those out, or pass `undefined`).
 - **SVG**: each tag accepts the attributes the DOM exposes for it (`cx`, `viewBox`, `gradientUnits`,
   …), all presentation attributes (`fill`, `stroke-width`, `text-anchor`, …), and the attributes
-  that the DOM types do not list (`d`, `points`, `orient`, those of filters and animation).
+  that the DOM types do not list (`d`, `points`, `orient`, those of filters and animation). Write
+  `href`, not `xlink:href`: the latter needs a namespace, and as a plain attribute it has no effect.
 - Event handlers are typed with the event of the DOM; `ev.target` stays `EventTarget | null`, as in
   the DOM itself.
 
@@ -2206,10 +2216,11 @@ order: `...rest` first, then the component's computed `tag`/`class`/`data-ricdom
 props that belong to that inner element are isolated and never merged into `rest`, so a
 caller cannot accidentally shadow them). Passing `class` through `rest` extends rather
 than replaces the component's base class (`mergeClass`), while any other computed field
-you might collide with (`tag`, `data-ricdom-role`) always wins over what you pass.
+you might collide with (`data-ricdom-role`, `type`, …) always wins over what you pass. `tag` is not a
+prop: an object with a string `tag` is an element node (§1.1).
 In TypeScript, the props of a component are its own props plus `AttrsOf<K>` (§1.3) of the element
 that receives the extra props: `UiButtonProps` has the attributes of a `<button>`, `UiPanelProps`
-those of a `<div>`. Anything else is an error, so `uiButton({ varient: 'primary' })` and
+those of a `<section>`. Anything else is an error, so `uiButton({ varient: 'primary' })` and
 `uiButton({ disabeld: true })` are caught (`2.0.0-alpha.42`; before, the props types accepted any
 key with any value).
 

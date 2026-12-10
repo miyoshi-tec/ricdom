@@ -113,7 +113,7 @@ export const normalizeNode = (raw: RicNode): NormalizedNode => {
     return { kind: 'invisible' };
   }
 
-  const node = raw as Record<string, unknown>;
+  const node = raw as unknown as Record<string, unknown>;
 
   // tag は型上必須 (設計書 §12)。TypeScript を経由しない
   // 利用側 (プレーン JS、any 経由) が型チェックをすり抜けて tag を欠いたノードを渡した

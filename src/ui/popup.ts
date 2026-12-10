@@ -221,7 +221,7 @@ export const createPopup = (): PopupInstance => {
     // アイコンだけのトリガーにツールチップもアクセシブルネームも付けられなかった)。§10.5 の rest-spread
     // 契約と同じく先に展開し、後に書く role・aria-haspopup・aria-expanded・onclick 等の契約の属性は上書きさせない。
     const { icon, label, ghost, size = 'md', class: extraClass, ...triggerRest }: PopupTriggerObject = isTriggerObject(props.trigger) ? props.trigger : { label: props.trigger };
-    const baseClass = `ric-button${ghost ? ' ric-button--ghost' : ''}${size !== 'md' ? ` ric-button--${size}` : ''}`;
+    const baseClass = `ric-button${ghost ? ' ric-button--ghost' : ''}${size && size !== 'md' ? ` ric-button--${size}` : ''}`;
 
     return button(
       {

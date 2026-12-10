@@ -41,6 +41,8 @@ import { tokenizeMarkdown } from './tokenizer.js';
 import { div, pre } from '../ui/internal/tags.js';
 
 export interface MdEditorProps extends UiTextareaProps {
+  /** 本文 (文字列だけ) */
+  value?: string;
   /** 'none' で装飾なしの素の uiTextarea にフォールバックする (既定 'markdown') */
   highlight?: 'markdown' | 'none';
   // consumer がラッパーを flex item としてサイズ指定したい、という要望

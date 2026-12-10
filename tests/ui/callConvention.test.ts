@@ -24,6 +24,14 @@ describe('子を取る、状態を持たない部品', () => {
     expect(f({ children: 'abc' })).toEqual(expected);
   });
 
+  it.each(Object.keys(parts))('%s: 子が見えない値だけなら、子が無いときと同じ', (name) => {
+    const f = parts[name]!;
+    const expected = f({});
+    for (const empty of [undefined, null, false, [null]]) expect(f({}, empty)).toEqual(expected);
+    expect(f(undefined)).toEqual(expected);
+    expect(f({ children: null })).toEqual(expected);
+  });
+
   it('bindCheckbox: s と key の後ろが (props?, ...children)', () => {
     const s = { agree: true };
     const html = (n: RicNode): string => JSON.stringify(n);
@@ -77,7 +85,13 @@ describe('型テスト: 部品の props', () => {
     ui.uiInput({ placehodler: 'x' });
     // @ts-expect-error -- 打ち間違い
     ui.uiSelect({ option: [] });
-    expectTypeOf<Parameters<typeof uiButton>[0]>().toEqualTypeOf<ui.UiButtonProps>();
+    expectTypeOf<Parameters<typeof uiButton>[0]>().toEqualTypeOf<ui.UiButtonProps | undefined>();
+    // 省略できる props を、そのまま渡せる
+    const save = (props?: ui.UiButtonProps): RicNode => uiButton(props, 'Save');
+    expect(save()).toEqual(uiButton('Save'));
+    const agree = (props?: ui.UiCheckboxProps): RicNode => ui.bindCheckbox({ ok: true }, 'ok', props);
+    expect(JSON.stringify(agree())).not.toContain('span');
+    uiCodePre({ lang: 'js' }, undefined);
   });
 
   it('状態を持つ部品も同じ。子を取らない部品に子は渡せない', () => {
@@ -89,6 +103,8 @@ describe('型テスト: 部品の props', () => {
       ui.createToast()();
       ui.createTooltip()({ content: 'c' }, 'x');
       createMdEditor()({ value: '', rows: 3 });
+      // @ts-expect-error -- value は文字列だけ (数値は表示されない)
+      createMdEditor()({ value: 3 });
       // @ts-expect-error -- 打ち間違い
       dlg({ titel: 'T' }, 'body');
       // @ts-expect-error -- content は必須

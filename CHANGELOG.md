@@ -12,8 +12,11 @@ way. The tree is still made of plain objects, and writing those objects yourself
 
 **Updating an app**
 
-- **In JavaScript, nothing has to change.** A component called in the old way,
-  `uiButton({ children: ['OK'] })`, still shows the same content.
+- **In JavaScript, code that calls components in the old way keeps working**:
+  `uiButton({ children: ['OK'] })` still shows the same content. One thing to look for:
+  a component passed directly to `map`, as in `list.map(uiButton)`. `map` also passes the index
+  and the array, and these are now children. Write `list.map((x) => uiButton(x))`. The development
+  build (`ricdom-ui.iife.js`) warns about it.
 - **In TypeScript, the old way is an error**, and the types are stricter (see "Changed"). Move the
   content out of the props: `uiButton({ variant: 'primary', children: ['OK'] })` becomes
   `uiButton({ variant: 'primary' }, 'OK')`.
@@ -44,18 +47,23 @@ way. The tree is still made of plain objects, and writing those objects yourself
   - `for` instead of `htmlFor`, which type-checked but wrote a meaningless `htmlfor` attribute.
     Likewise `http-equiv` and `accept-charset`.
   - `aria-*` no longer accepts a boolean: `true` wrote `aria-expanded=""`, which is not a valid
-    value. Write `'true'` / `'false'`. The same goes for `draggable` and `spellcheck`.
+    value. Write `'true'` / `'false'`. The same goes for `draggable` and `spellcheck`, for
+    `translate` (`'yes'` / `'no'`) and for `autocorrect` (`'on'` / `'off'`).
+  - `<form>` accepted any attribute name; misspelled ones are now errors.
+  - `this` inside an event handler is no longer typed as the element. Use `ev.currentTarget`.
   - Newly accepted: lowercase names (`readonly`, `maxlength`), numbers for `min` / `max` / `step`,
-    `null` to remove an attribute, and `list`, `form`, `sandbox`, `sizes`.
+    `null` to remove an attribute, and `list`, `form`, `sandbox`, `sizes`, `popovertarget`.
 
 ### Fixed
 
 - **Children in arrays nested more than one level deep silently disappeared.** Arrays are now
   flattened at any depth.
+- **`uiCheckbox` and `uiProgress` drew an empty element when their only child was `false`** (as in
+  `cond && 'text'`), which added a gap. `null`, `undefined` and `false` now all mean "no child".
 
 ### Size
 
-- Core 5,187 bytes gzipped (+143), `ricdom/ui` 26,553 (−28). Importing only some components still
+- Core 5,220 bytes gzipped (+176), `ricdom/ui` 26,600 (+19). Importing only some components still
   leaves the others out of your bundle.
 
 ## [2.0.0-alpha.41] — documentation only: a docs site, a guide, and a safer way to run the icon command

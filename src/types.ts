@@ -51,26 +51,35 @@ interface RenamedAttrs {
   htmlFor: 'for';
   httpEquiv: 'http-equiv';
   acceptCharset: 'accept-charset';
+  popoverTargetElement: 'popovertarget';
 }
 // 値が object の IDL のうち、属性としては文字列を書くもの (list は <datalist> の id、など)。
-type ObjectIdlAttrs = 'list' | 'form' | 'sandbox' | 'sizes' | 'part' | 'htmlFor';
-// 真偽値の IDL だが、属性としては 'true' / 'false' と書くもの (有無の属性ではない)。
-type TrueFalseAttrs = 'draggable' | 'spellcheck';
+type ObjectIdlAttrs = 'list' | 'form' | 'sandbox' | 'sizes' | 'part' | 'htmlFor' | 'popoverTargetElement';
+// 真偽値の IDL だが、属性としては決まった語を書くもの (有無の属性ではない。false と書くと属性そのものが付かない)。
+interface KeywordAttrs {
+  draggable: 'true' | 'false';
+  spellcheck: 'true' | 'false';
+  translate: 'yes' | 'no';
+  autocorrect: 'on' | 'off';
+}
 // src/dom.ts の DOM_PROPERTY_KEYS のうち、大文字を含むもの。プロパティなので小文字では書けない。
 type DomPropertyKeys = 'innerHTML' | 'textContent' | 'innerText' | 'scrollTop' | 'scrollLeft';
 // 属性にならない IDL: Node の定数やツリーの情報、ariaLabel 等 (属性は aria-label)、個別に型を決める class / id。
 type ExcludedIdlKeys = Exclude<keyof Node, 'textContent'> | Exclude<keyof ARIAMixin, 'role'> | 'className' | 'id';
 
-type AttrName<K> = K extends ExcludedIdlKeys
+// string extends K は <form> の「どんな名前でも any」(form.fieldName で欄を取る DOM の機能)。属性ではない。
+type AttrName<K> = string extends K
   ? never
-  : K extends keyof RenamedAttrs
-    ? RenamedAttrs[K]
-    : K extends DomPropertyKeys
-      ? K
-      : K | Lowercase<K & string>; // HTML の属性名は大文字と小文字を区別しない (readOnly でも readonly でもよい)
+  : K extends ExcludedIdlKeys
+    ? never
+    : K extends keyof RenamedAttrs
+      ? RenamedAttrs[K]
+      : K extends DomPropertyKeys
+        ? K
+        : K | Lowercase<K & string>; // HTML の属性名は大文字と小文字を区別しない (readOnly でも readonly でもよい)
 
 // 属性は文字列になるので、文字列の属性には数値も書ける (<input min> など)。
-type AttrValue<K, V> = K extends ObjectIdlAttrs ? string : K extends TrueFalseAttrs ? 'true' | 'false' : V extends string ? V | number : V;
+type AttrValue<K, V> = K extends ObjectIdlAttrs ? string : K extends keyof KeywordAttrs ? KeywordAttrs[K] : V extends string ? V | number : V;
 
 /** タグ固有の属性型 (例: HTMLInputElement → value/checked/placeholder... ) */
 type TagAttrs<T> = {
@@ -98,7 +107,9 @@ type SvgAttrName =
   | 'd' | 'points' | 'orient' | 'in' | 'stdDeviation' | 'baseFrequency' | 'order' | 'radius' | 'kernelUnitLength'
   // アニメーション
   | 'attributeName' | 'begin' | 'dur' | 'end' | 'min' | 'max' | 'restart' | 'repeatCount' | 'repeatDur' | 'calcMode' | 'values' | 'keyTimes'
-  | 'keySplines' | 'keyPoints' | 'from' | 'to' | 'by' | 'additive' | 'accumulate' | 'path' | 'origin'
+  | 'keySplines' | 'keyPoints' | 'from' | 'to' | 'by' | 'additive' | 'accumulate' | 'path' | 'origin' | 'type' | 'rotate'
+  // 参照と、そのほか (xlink:href は書けない。名前空間つきの属性で、setAttribute では効かない。href を使う)
+  | 'href' | 'crossorigin' | 'side' | 'version' | 'systemLanguage' | 'requiredExtensions'
   // どの要素にも書ける属性
   | 'xmlns' | 'lang' | 'tabindex' | 'role' | 'textContent' | 'innerHTML';
 
@@ -114,7 +125,9 @@ type EventProps = {
   [K in keyof HTMLElementEventMap as `on${K}`]?: ((ev: HTMLElementEventMap[K]) => void) | null;
 };
 
-interface BaseNodeProps {
+// interface にしない: 利用者が component() の部品を export して .d.ts を作るとき、公開していない interface は
+// 名前を書けずエラー (TS4023) になる。type なら中身が展開される。
+type BaseNodeProps = {
   /** DOM の id 属性 */
   id?: string;
   /** class の 3 形態 (文字列 / 配列 / 真偽値マップ) */
@@ -130,7 +143,7 @@ interface BaseNodeProps {
   key?: string | number;
   /** app.refs.get(name) で参照できる名前 (data-ricdom-ref 属性として管理) */
   ref?: string;
-}
+};
 
 // HTMLElementTagNameMap と SVGElementTagNameMap は 'a'/'title'/'script'/'style' 等の
 // タグ名が重複しており、両者を単純に `&` でマージすると href のようなプロパティの型が

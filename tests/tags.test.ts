@@ -1,7 +1,7 @@
 // tags / component (2.0.0-alpha.42、設計書 §65): HTML のタグも、部品も、`f(props?, ...children)` で呼ぶ。
 // 返すのは従来と同じ plain object のノードなので、ここでは主に「どんな object になるか」を確かめる。
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, component, tags } from '../src/index.js';
 
 const { div, span, ul, li, button, input } = tags;
@@ -33,10 +33,11 @@ describe('tags: 返すのは plain object のノード', () => {
     });
   });
 
-  it('見えない子 (null / false / undefined) は、場所を保ったまま残す (描画で無視される)', () => {
-    expect(div('a', false, null, undefined)).toEqual({ tag: 'div', children: ['a', false, null, undefined] });
-    // 最初の引数が見えない値でも、属性とは取り違えない
-    expect(div(null, 'a')).toEqual({ tag: 'div', children: [null, 'a'] });
+  it('見えない子 (null / false / undefined) は除く。0 と空文字は残す', () => {
+    expect(div('a', false, null, undefined, 0, '')).toEqual({ tag: 'div', children: ['a', 0, ''] });
+    expect(div([null, [false]])).toEqual({ tag: 'div' });
+    // 最初の引数が見えない値でも、属性とは取り違えない (省略できる props をそのまま渡す書き方)
+    expect(div(undefined, 'a')).toEqual({ tag: 'div', children: ['a'] });
   });
 
   it('渡した属性の object を書き換えない', () => {
@@ -72,6 +73,28 @@ describe('component: 自分の部品も、タグと同じ形で呼べる', () =>
   it('props を省略すると空の object になる', () => {
     expect(card('a')).toEqual({ tag: 'div', class: 'card', children: ['no title', 'a'] });
     expect(card()).toEqual({ tag: 'div', class: 'card', children: ['no title'] });
+  });
+});
+
+describe('items.map(li) と書いたとき', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('map は番号と配列も渡すので、それも子になる。開発用のビルドでは、関数ごとに 1 回だけ警告する', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { dt } = tags;
+    expect(['a', 'b'].map(dt)[0]).toEqual({ tag: 'dt', children: ['a', 0, 'a', 'b'] });
+    ['c', 'd'].map(dt);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toContain('.map(');
+  });
+
+  it('正しい書き方と、似た引数では警告しない', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { dd } = tags;
+    expect(['a', 'b'].map((x) => dd(x))[1]).toEqual({ tag: 'dd', children: ['b'] });
+    dd('a', 0, ['b']);
+    dd('a', 0);
+    expect(warn).not.toHaveBeenCalled();
   });
 });
 

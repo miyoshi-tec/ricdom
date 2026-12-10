@@ -175,23 +175,51 @@ describe('型テスト: tags と component (2.0.0-alpha.42、設計書 §65)', (
     card({ heading: 'T', class: 'x', onclick: (ev) => expectTypeOf(ev).toMatchTypeOf<MouseEvent>() }, 'a');
     box('a');
     box({ gap: 1 }, 'a', ['b']);
-    expectTypeOf<Parameters<typeof box>[0]>().toEqualTypeOf<{ gap?: number }>();
+    expectTypeOf<Parameters<typeof box>[0]>().toEqualTypeOf<{ gap?: number } | undefined>();
     // @ts-expect-error -- heading は必須
     card({ class: 'x' }, 'a');
     // @ts-expect-error -- props の打ち間違い
     box({ gapp: 1 }, 'a');
 
+    // 省略できる props を、そのまま渡せる
+    const wrap = (props?: { gap?: number }): RicNode => box(props, 'a');
+    expect(wrap()).toEqual({ tag: 'div', children: ['a'] });
+    // @ts-expect-error -- tag という名前の props は使えない (ノードと見分けが付かなくなる)
+    component<{ tag: string }>(() => null);
+    // @ts-expect-error -- children という名前の props は使えない (子は 2 つ目の引数で受け取る)
+    component<{ children: string }>(() => null);
+
     // 文字だけを子に取る部品
     const code = component<{ lang?: string }, string>((_props, children) => tags.pre(children.join('')));
     expect(code('a', 'b')).toEqual({ tag: 'pre', children: ['ab'] });
+    expect(code({ lang: 'js' }, undefined, false, 'a')).toEqual({ tag: 'pre', children: ['a'] });
     // @ts-expect-error -- 子は文字列だけ
     code(div());
   });
 });
 
+describe('型テスト: form', () => {
+  it('打ち間違いは型エラー (DOM の HTMLFormElement は「どんな名前でも any」の型を持つので、そのまま写すと何でも通る)', () => {
+    tags.form({ action: '/x', onsubmit: (ev) => ev.preventDefault() });
+    // @ts-expect-error -- action の打ち間違い
+    tags.form({ actoin: '/x' });
+  });
+});
+
+describe('型テスト: 真偽値ではなく、決まった語を書く属性', () => {
+  it('translate は yes / no、autocorrect は on / off (false と書くと属性そのものが付かない)', () => {
+    tags.input({ translate: 'no', autocorrect: 'off', spellcheck: 'false', draggable: 'true' });
+    tags.button({ popovertarget: 'menu', popovertargetaction: 'toggle' });
+    // @ts-expect-error -- 真偽値では書けない
+    tags.input({ translate: false });
+    // @ts-expect-error -- 真偽値では書けない
+    tags.input({ autocorrect: false });
+  });
+});
+
 describe('型テスト: SVG の属性 (2.0.0-alpha.42、設計書 §66)', () => {
   it('図形の属性・表示属性・アニメーションの属性を、オブジェクトでも関数でも書ける', () => {
-    const { svg, g, path, circle, text, linearGradient, stop, marker, animate } = tags;
+    const { svg, g, path, circle, text, linearGradient, stop, marker, animate, animateTransform, animateMotion, textPath } = tags;
     const tree: RicNode = svg(
       { viewBox: '0 0 24 24', width: 24, height: '1em', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', preserveAspectRatio: 'xMidYMid meet' },
       g({ transform: 'translate(1 2)', opacity: 0.5 }, path({ d: 'M0 0h1', 'fill-rule': 'evenodd' })),
@@ -200,6 +228,9 @@ describe('型テスト: SVG の属性 (2.0.0-alpha.42、設計書 §66)', () => 
       linearGradient({ id: 'g', gradientUnits: 'userSpaceOnUse', x1: 0 }, stop({ offset: '50%', 'stop-color': 'red' })),
       marker({ refX: 1, markerWidth: 2, orient: 'auto' }),
       animate({ attributeName: 'r', values: '1;2', dur: '1s', repeatCount: 'indefinite' }),
+      animateTransform({ attributeName: 'transform', type: 'rotate', from: '0', to: '360', href: '#x' }),
+      animateMotion({ path: 'M0 0', rotate: 'auto' }),
+      textPath({ href: '#p', side: 'right' }),
       { tag: 'polygon', points: '0,0 1,1', fill: 'red' },
     );
     expect(tree).toBeTruthy();

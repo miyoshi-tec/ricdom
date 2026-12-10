@@ -81,7 +81,7 @@ export const bindCheckbox = (<S extends object, K extends KeyOfType<S, boolean>>
   )(...args)) as {
   // s と key の後ろは uiCheckbox と同じ (props?, ...children)
   <S extends object, K extends KeyOfType<S, boolean>>(s: S, key: K, ...children: RicNode[]): RicNode;
-  <S extends object, K extends KeyOfType<S, boolean>>(s: S, key: K, options: BindCheckboxOptions, ...children: RicNode[]): RicNode;
+  <S extends object, K extends KeyOfType<S, boolean>>(s: S, key: K, options: BindCheckboxOptions | undefined, ...children: RicNode[]): RicNode;
 };
 
 /**
