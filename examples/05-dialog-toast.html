@@ -48,6 +48,10 @@
   // UI 部品を短い名前で呼べるようにします。
   const U = ricdomUI;
 
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { h1, h2, p, section } = ricdom.tags;
+
   // Site helper: t(text, { ja: '...' }) returns the text in the chosen language, with the Japanese
   // written where the string is used. addDict holds the strings used in several places, and the
   // t`...${value}...` form, which puts a value into the text and is always looked up in the dictionary.
@@ -87,11 +91,12 @@
 
   // One demo on this page: a heading, a sentence that says what to try, then the live components.
   // このページの実演 1 つ分です: 見出し、試すことを書いた 1 文、その下に実際に動く部品を並べます。
-  const demo = (title, text, ...children) => ({
-    tag: 'section',
-    class: 'demo',
-    children: [{ tag: 'h2', children: [title] }, { tag: 'p', children: [text] }, ...children],
-  });
+  const demo = (title, text, ...children) => section(
+    { class: 'demo' },
+    h2(title),
+    p(text),
+    ...children,
+  );
 
   // Demo 1. With triggerChildren the dialog draws its own "open" button. `actions` are the buttons
   // in the footer; dlg.close() closes the dialog from code. Opening puts the focus on the first
@@ -106,22 +111,26 @@
         'Open it, then close it in four ways: the ✕ button, the Escape key, a click on the backdrop (the dimmed area around it), or a button of your own that calls dlg.close().',
         { ja: '開いてから、4 通りの方法で閉じてみてください: ✕ ボタン、Escape キー、幕 (まわりの暗くなった部分) のクリック、dlg.close() を呼ぶ自分のボタン。' },
       ),
-      confirmDlg({
-        triggerChildren: [t('Delete 3 files…', { ja: '3 個のファイルを削除…' })],
-        title: t('Delete files', { ja: 'ファイルの削除' }),
-        children: [t('3 files will be moved to the trash.', { ja: '3 個のファイルをごみ箱へ移動します。' })],
-        actions: [
-          U.uiButton({ children: [t('Cancel')], onclick: () => confirmDlg.close() }),
-          U.uiButton({
-            variant: 'primary',
-            children: [t('Delete', { ja: '削除' })],
-            onclick: () => {
-              confirmDlg.close();
-              toast.show(t('Moved 3 files to the trash', { ja: '3 個のファイルをごみ箱へ移動しました' }), { type: 'success' });
-            },
-          }),
-        ],
-      }),
+      confirmDlg(
+        {
+          triggerChildren: [t('Delete 3 files…', { ja: '3 個のファイルを削除…' })],
+          title: t('Delete files', { ja: 'ファイルの削除' }),
+          actions: [
+            U.uiButton({ onclick: () => confirmDlg.close() }, t('Cancel')),
+            U.uiButton(
+              {
+                variant: 'primary',
+                onclick: () => {
+                  confirmDlg.close();
+                  toast.show(t('Moved 3 files to the trash', { ja: '3 個のファイルをごみ箱へ移動しました' }), { type: 'success' });
+                },
+              },
+              t('Delete', { ja: '削除' }),
+            ),
+          ],
+        },
+        t('3 files will be moved to the trash.', { ja: '3 個のファイルをごみ箱へ移動します。' }),
+      ),
     );
 
   // Demo 2. Without triggerChildren the dialog draws no button: your own button calls dlg.open().
@@ -131,7 +140,7 @@
   // 実演 2。triggerChildren を渡さなければ、ダイアログはボタンを描きません。自分のボタンから dlg.open() を呼びます。
   // 開いている間、Tab と Shift+Tab はダイアログの中 (✕・入力欄・フッターのボタン) を巡回し、ページの残りの部分には届きません。
   // 閉じると、開いたときにフォーカスのあった要素へ戻ります。`returnFocus` を渡すと、戻り先の要素を明示できます。
-  const focusLine = (s) => U.uiText({ variant: 'muted', children: [t`Keyboard focus is on: ${s.focusOn}`] });
+  const focusLine = (s) => U.uiText({ variant: 'muted' }, t`Keyboard focus is on: ${s.focusOn}`);
   const keyboardDemo = (s) =>
     demo(
       t('Keyboard: the focus stays inside', { ja: 'キーボード: フォーカスは中に閉じ込められる' }),
@@ -139,30 +148,30 @@
         'Open it and keep pressing Tab: the focus goes round inside the dialog and never reaches the page behind it. Close it, and the focus is back on the button that opened it.',
         { ja: '開いて Tab キーを押し続けてください。フォーカスはダイアログの中を巡回し、後ろのページには出ません。閉じると、開いたボタンにフォーカスが戻ります。' },
       ),
-      U.uiButton({
-        // This button is your own element, so the attribute that says "this opens a dialog" is yours to add.
-        // このボタンは自分の要素なので、「ダイアログを開く」ことを示す属性は自分で付けます。
-        'aria-haspopup': 'dialog',
-        children: [t('Edit profile…', { ja: 'プロフィールを編集…' })],
-        onclick: (e) => formDlg.open({ returnFocus: e.currentTarget }),
-      }),
+      U.uiButton(
+        {
+          // This button is your own element, so the attribute that says "this opens a dialog" is yours to add.
+          // このボタンは自分の要素なので、「ダイアログを開く」ことを示す属性は自分で付けます。
+          'aria-haspopup': 'dialog',
+          onclick: (e) => formDlg.open({ returnFocus: e.currentTarget }),
+        },
+        t('Edit profile…', { ja: 'プロフィールを編集…' }),
+      ),
       focusLine(s),
-      formDlg({
-        title: t('Edit profile', { ja: 'プロフィールの編集' }),
-        children: [
-          U.uiCol({
-            children: [
-              U.bindInput(s, 'name', { 'aria-label': t('Name', { ja: '名前' }), placeholder: t('Name', { ja: '名前' }) }),
-              U.bindInput(s, 'email', { 'aria-label': t('Email', { ja: 'メールアドレス' }), placeholder: t('Email', { ja: 'メールアドレス' }), type: 'email' }),
-              focusLine(s),
-            ],
-          }),
-        ],
-        actions: [
-          U.uiButton({ children: [t('Cancel')], onclick: () => formDlg.close() }),
-          U.uiButton({ variant: 'primary', children: [t('Save', { ja: '保存' })], onclick: () => formDlg.close() }),
-        ],
-      }),
+      formDlg(
+        {
+          title: t('Edit profile', { ja: 'プロフィールの編集' }),
+          actions: [
+            U.uiButton({ onclick: () => formDlg.close() }, t('Cancel')),
+            U.uiButton({ variant: 'primary', onclick: () => formDlg.close() }, t('Save', { ja: '保存' })),
+          ],
+        },
+        U.uiCol(
+          U.bindInput(s, 'name', { 'aria-label': t('Name', { ja: '名前' }), placeholder: t('Name', { ja: '名前' }) }),
+          U.bindInput(s, 'email', { 'aria-label': t('Email', { ja: 'メールアドレス' }), placeholder: t('Email', { ja: 'メールアドレス' }), type: 'email' }),
+          focusLine(s),
+        ),
+      ),
     );
 
   // Demo 3. Passing `open` puts your state in charge: the dialog is open exactly while s.discardOpen
@@ -180,27 +189,31 @@
         'Close this one in different ways and watch the reason below. It opens with the focus on "Keep editing", the safe choice.',
         { ja: 'いろいろな方法で閉じて、下の理由を見比べてください。開くと、安全な選択肢の「編集を続ける」にフォーカスが移ります。' },
       ),
-      U.uiButton({ 'aria-haspopup': 'dialog', children: [t('Close the editor…', { ja: 'エディタを閉じる…' })], onclick: () => { s.discardOpen = true; } }),
-      U.uiText({ variant: 'muted', children: [t`Last reason passed to onClose: ${s.closeReason}`] }),
-      discardDlg({
-        open: s.discardOpen,
-        onClose: (reason) => {
-          s.closeReason = reason;
-          s.discardOpen = false;
+      U.uiButton({ 'aria-haspopup': 'dialog', onclick: () => { s.discardOpen = true; } }, t('Close the editor…', { ja: 'エディタを閉じる…' })),
+      U.uiText({ variant: 'muted' }, t`Last reason passed to onClose: ${s.closeReason}`),
+      discardDlg(
+        {
+          open: s.discardOpen,
+          onClose: (reason) => {
+            s.closeReason = reason;
+            s.discardOpen = false;
+          },
+          title: t('Discard changes?', { ja: '変更を破棄しますか？' }),
+          actions: [
+            U.uiButton(
+              {
+                onclick: () => {
+                  s.discardOpen = false;
+                  toast.show(t('Changes discarded', { ja: '変更を破棄しました' }), { type: 'warning' });
+                },
+              },
+              t('Discard', { ja: '破棄' }),
+            ),
+            U.uiButton({ variant: 'primary', autofocus: true, onclick: () => discardDlg.close() }, t('Keep editing', { ja: '編集を続ける' })),
+          ],
         },
-        title: t('Discard changes?', { ja: '変更を破棄しますか？' }),
-        children: [t('Your edits have not been saved.', { ja: '編集した内容は、まだ保存されていません。' })],
-        actions: [
-          U.uiButton({
-            children: [t('Discard', { ja: '破棄' })],
-            onclick: () => {
-              s.discardOpen = false;
-              toast.show(t('Changes discarded', { ja: '変更を破棄しました' }), { type: 'warning' });
-            },
-          }),
-          U.uiButton({ variant: 'primary', autofocus: true, children: [t('Keep editing', { ja: '編集を続ける' })], onclick: () => discardDlg.close() }),
-        ],
-      }),
+        t('Your edits have not been saved.', { ja: '編集した内容は、まだ保存されていません。' }),
+      ),
     );
 
   // Demo 4. toast.show(message, { type, duration }) adds a notification from anywhere in your code.
@@ -217,26 +230,24 @@
         'Each button shows one kind of toast. Try the one that stays, and several at once: they stack in the corner, and the keyboard focus does not move.',
         { ja: 'ボタンごとに 1 種類のトーストを出します。消えないものや、複数同時も試してください。隅に積み重なり、キーボードのフォーカスは動きません。' },
       ),
-      U.uiRow({
-        class: 'wrap',
-        children: ['default', 'success', 'info', 'warning', 'error'].map((type) =>
-          U.uiButton({ children: [type], onclick: () => toast.show(t('Type: ', { ja: '種類: ' }) + type, { type }) }),
+      U.uiRow(
+        { class: 'wrap' },
+        ['default', 'success', 'info', 'warning', 'error'].map((type) =>
+          U.uiButton({ onclick: () => toast.show(t('Type: ', { ja: '種類: ' }) + type, { type }) }, type),
         ),
-      }),
-      U.uiRow({
-        class: 'wrap',
-        children: [
-          U.uiButton({ children: [t('1 second', { ja: '1 秒' })], onclick: () => toast.show(t('Gone in a second', { ja: '1 秒で消えます' }), { duration: 1000 }) }),
-          U.uiButton({
-            children: [t('Stays until closed', { ja: '閉じるまで残る' })],
-            onclick: () => toast.show(t('Press ✕ to close me', { ja: '✕ を押すと閉じます' }), { type: 'info', duration: 0 }),
-          }),
-          U.uiButton({
-            children: [t('Three at once', { ja: '3 個同時' })],
-            onclick: () => [1, 2, 3].forEach((n) => toast.show(t`Message ${n}`)),
-          }),
-        ],
-      }),
+      ),
+      U.uiRow(
+        { class: 'wrap' },
+        U.uiButton({ onclick: () => toast.show(t('Gone in a second', { ja: '1 秒で消えます' }), { duration: 1000 }) }, t('1 second', { ja: '1 秒' })),
+        U.uiButton(
+          { onclick: () => toast.show(t('Press ✕ to close me', { ja: '✕ を押すと閉じます' }), { type: 'info', duration: 0 }) },
+          t('Stays until closed', { ja: '閉じるまで残る' }),
+        ),
+        U.uiButton(
+          { onclick: () => [1, 2, 3].forEach((n) => toast.show(t`Message ${n}`)) },
+          t('Three at once', { ja: '3 個同時' }),
+        ),
+      ),
     );
 
   // Demo 5. focusWhen(refName, condition), called in render, focuses the element that carries
@@ -254,45 +265,44 @@
         { ja: '「名前を変更」を押すと、入力欄がフォーカスの入った状態で現れます。「問題を報告…」は、2 番目の入力欄にフォーカスが入った状態でダイアログを開きます。' },
       ),
       s.editing
-        ? U.uiRow({
-            children: [
-              // Every keystroke writes s.fileName and redraws the page; the input keeps its focus and caret anyway.
-              // 1 文字ごとに s.fileName へ書き込んで再描画しますが、入力欄のフォーカスとカーソル位置は保たれます。
-              U.bindInput(s, 'fileName', { ref: 'fileName', 'aria-label': t('File name', { ja: 'ファイル名' }) }),
-              U.uiButton({ variant: 'primary', children: [t('Done', { ja: '完了' })], onclick: () => { s.editing = false; } }),
-            ],
-          })
-        : U.uiRow({
-            children: [U.uiText({ children: [s.fileName] }), U.uiButton({ children: [t('Rename', { ja: '名前を変更' })], onclick: () => { s.editing = true; } })],
-          }),
+        ? U.uiRow(
+          // Every keystroke writes s.fileName and redraws the page; the input keeps its focus and caret anyway.
+          // 1 文字ごとに s.fileName へ書き込んで再描画しますが、入力欄のフォーカスとカーソル位置は保たれます。
+          U.bindInput(s, 'fileName', { ref: 'fileName', 'aria-label': t('File name', { ja: 'ファイル名' }) }),
+          U.uiButton({ variant: 'primary', onclick: () => { s.editing = false; } }, t('Done', { ja: '完了' })),
+        )
+        : U.uiRow(
+          U.uiText(s.fileName),
+          U.uiButton({ onclick: () => { s.editing = true; } }, t('Rename', { ja: '名前を変更' })),
+        ),
       focusWhen('fileName', s.editing),
-      U.uiRow({
-        children: [U.uiButton({ 'aria-haspopup': 'dialog', children: [t('Report a problem…', { ja: '問題を報告…' })], onclick: () => { s.reportOpen = true; } })],
-      }),
-      reportDlg({
-        open: s.reportOpen,
-        onClose: () => { s.reportOpen = false; },
-        title: t('Report a problem', { ja: '問題の報告' }),
-        children: [
-          U.uiCol({
-            children: [
-              U.bindInput(s, 'subject', { 'aria-label': t('Subject', { ja: '件名' }), placeholder: t('Subject', { ja: '件名' }) }),
-              U.bindTextarea(s, 'details', { ref: 'details', 'aria-label': t('What happened?', { ja: '何が起きましたか？' }), placeholder: t('What happened?', { ja: '何が起きましたか？' }) }),
-            ],
-          }),
-        ],
-        actions: [
-          U.uiButton({ children: [t('Cancel')], onclick: () => { s.reportOpen = false; } }),
-          U.uiButton({
-            variant: 'primary',
-            children: [t('Send', { ja: '送信' })],
-            onclick: () => {
-              s.reportOpen = false;
-              toast.show(t('Report sent', { ja: '報告を送信しました' }), { type: 'success' });
-            },
-          }),
-        ],
-      }),
+      U.uiRow(
+        U.uiButton({ 'aria-haspopup': 'dialog', onclick: () => { s.reportOpen = true; } }, t('Report a problem…', { ja: '問題を報告…' })),
+      ),
+      reportDlg(
+        {
+          open: s.reportOpen,
+          onClose: () => { s.reportOpen = false; },
+          title: t('Report a problem', { ja: '問題の報告' }),
+          actions: [
+            U.uiButton({ onclick: () => { s.reportOpen = false; } }, t('Cancel')),
+            U.uiButton(
+              {
+                variant: 'primary',
+                onclick: () => {
+                  s.reportOpen = false;
+                  toast.show(t('Report sent', { ja: '報告を送信しました' }), { type: 'success' });
+                },
+              },
+              t('Send', { ja: '送信' }),
+            ),
+          ],
+        },
+        U.uiCol(
+          U.bindInput(s, 'subject', { 'aria-label': t('Subject', { ja: '件名' }), placeholder: t('Subject', { ja: '件名' }) }),
+          U.bindTextarea(s, 'details', { ref: 'details', 'aria-label': t('What happened?', { ja: '何が起きましたか？' }), placeholder: t('What happened?', { ja: '何が起きましたか？' }) }),
+        ),
+      ),
       focusWhen('details', s.reportOpen),
     );
 
@@ -300,21 +310,19 @@
     '#app',
     state,
     (s) =>
-      U.uiPanel({
-        class: 'page',
-        children: [
-          { tag: 'h1', children: [t('ricdom — dialog and toast', { ja: 'ricdom — ダイアログとトースト' })] },
-          quickDemo(),
-          U.uiSeparator(),
-          keyboardDemo(s),
-          U.uiSeparator(),
-          reasonDemo(s),
-          U.uiSeparator(),
-          toastDemo(),
-          U.uiSeparator(),
-          focusWhenDemo(s),
-        ],
-      }),
+      U.uiPanel(
+        { class: 'page' },
+        h1(t('ricdom — dialog and toast', { ja: 'ricdom — ダイアログとトースト' })),
+        quickDemo(),
+        U.uiSeparator(),
+        keyboardDemo(s),
+        U.uiSeparator(),
+        reasonDemo(s),
+        U.uiSeparator(),
+        toastDemo(),
+        U.uiSeparator(),
+        focusWhenDemo(s),
+      ),
     {
       setup: (a) => {
         confirmDlg = a.use(U.createDialog());

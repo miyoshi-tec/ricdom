@@ -46,6 +46,7 @@
 <script src="_nav.js"></script>
 <script>
   const { t, addDict, onLangChange, getLang } = ricdomI18n;
+  const { a, div, h1, li, ol, p, span, strong } = ricdom.tags;
 
   addDict('ja', {
     'ricdom examples': 'ricdom サンプル',
@@ -61,47 +62,31 @@
 
   const app = ricdom.createApp('#app', {}, () => {
     const lang = getLang();
-    return {
-      tag: 'div',
-      children: [
-        { tag: 'h1', children: [t('ricdom examples')] },
-        { tag: 'p', children: [t('Sample pages. Each one is a single .html file that loads ricdom with plain <script> tags: no bundler, no build step of its own.')] },
-        {
-          tag: 'p',
-          class: 'build',
-          children: [
-            { tag: 'strong', children: [t('Build ricdom once, then open any sample.')] },
-            ' ',
-            t('The pages load ../dist/, which exists after you run npm ci and npm run build in the cloned folder. After that, every sample opens straight from disk with no further build.'),
-          ],
-        },
-        {
-          tag: 'p',
-          children: [
-            t('To use ricdom in your own page, you do not build anything: load it from a CDN to try it, or install it from npm and copy the files into your app.'),
-            ' ',
-            { tag: 'a', href: '../guide.html#which-way-to-load-ricdom', children: [t('Which way to load ricdom (guide)')] },
-          ],
-        },
-        {
-          tag: 'ol',
-          children: RICDOM_SAMPLES.map((sample) => ({
-            tag: 'li',
-            key: sample.file,
-            children: [
-              { tag: 'span', class: 'num', children: [sample.file.slice(0, 2)] },
-              {
-                tag: 'span',
-                children: [
-                  { tag: 'a', href: sample.file, children: [sample.title[lang] || sample.title.en] },
-                  { tag: 'span', class: 'blurb', children: [sample.blurb[lang] || sample.blurb.en] },
-                ],
-              },
-            ],
-          })),
-        },
-      ],
-    };
+    return div(
+      h1(t('ricdom examples')),
+      p(t('Sample pages. Each one is a single .html file that loads ricdom with plain <script> tags: no bundler, no build step of its own.')),
+      p(
+        { class: 'build' },
+        strong(t('Build ricdom once, then open any sample.')),
+        ' ',
+        t('The pages load ../dist/, which exists after you run npm ci and npm run build in the cloned folder. After that, every sample opens straight from disk with no further build.'),
+      ),
+      p(
+        t('To use ricdom in your own page, you do not build anything: load it from a CDN to try it, or install it from npm and copy the files into your app.'),
+        ' ',
+        a({ href: '../guide.html#which-way-to-load-ricdom' }, t('Which way to load ricdom (guide)')),
+      ),
+      ol(
+        RICDOM_SAMPLES.map((sample) => li(
+          { key: sample.file },
+          span({ class: 'num' }, sample.file.slice(0, 2)),
+          span(
+            a({ href: sample.file }, sample.title[lang] || sample.title.en),
+            span({ class: 'blurb' }, sample.blurb[lang] || sample.blurb.en),
+          ),
+        )),
+      ),
+    );
   });
 
   onLangChange(() => app.renderNow());

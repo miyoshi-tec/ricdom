@@ -3,7 +3,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { createApp, component, tags } from '../src/index.js';
-import type { RicNode } from '../src/index.js';
 
 const { div, span, ul, li, button, input } = tags;
 
@@ -92,8 +91,9 @@ describe('tags の Proxy: JavaScript 自身が使う名前はタグにしない'
   });
 
   it('ハイフンの入った名前 (custom element) も作れる', () => {
-    const myElement = (tags as unknown as Record<string, (...c: RicNode[]) => RicNode>)['my-element']!;
-    expect(myElement('x')).toEqual({ tag: 'my-element', children: ['x'] });
+    expect(tags['my-element']!({ id: 'a' }, 'x')).toEqual({ tag: 'my-element', id: 'a', children: ['x'] });
+    // @ts-expect-error -- 打ち間違い (`-` の無い知らない名前は型エラー)
+    expect(tags.dvi).toBeTypeOf('function');
   });
 });
 

@@ -28,8 +28,10 @@ differently, that is noted only when it helps someone migrating — this is not 
 
 ## 1. Node representation
 
-A UI tree is plain data. There is no JSX, no template compiler, no build step required to
-author it.
+A UI tree is plain data: objects, arrays, strings and numbers. There is no JSX, no template
+compiler, no build step required to author it. The tag functions of [§1.1](#11-tags) build these
+objects for you; a tree made with them and the same tree written as object literals are equal, and
+the rest of this document applies to both.
 
 ```ts
 type RicNode = string | number | null | false | undefined | RicElementNode | RicNode[];
@@ -37,7 +39,9 @@ type RicNode = string | number | null | false | undefined | RicElementNode | Ric
 
 - `string` / `number` render as a text node.
 - `null`, `false`, `undefined`, and empty arrays render as nothing (**invisible**). Arrays
-  are flattened one level and their invisible members are dropped before diffing.
+  are flattened at any depth, and their invisible members are dropped before diffing
+  (`2.0.0-alpha.42`; before, only one level was flattened and the elements of a deeper array
+  silently disappeared).
 - `RicElementNode` is a discriminated union keyed by `tag`. For a known HTML/SVG tag name,
   the object's allowed attributes are inferred from `HTMLElementTagNameMap` /
   `SVGElementTagNameMap` (so `{ tag: 'input', value: '' }` type-checks and
@@ -63,6 +67,70 @@ type RicNode = string | number | null | false | undefined | RicElementNode | Ric
 
 Any other key is either an event handler (`on*`, assigned as a DOM property), a
 `data-*`/`aria-*` attribute, or a tag-specific IDL property/attribute — see §2.1.
+
+### 1.1 `tags`
+
+```ts
+import { tags } from 'ricdom'; // `ricdom.tags` with the <script> build
+const { button, div } = tags;
+
+div({ class: 'bar' }, 'Hello', button({ onclick: save }, 'Save'));
+// → { class: 'bar', tag: 'div', children: ['Hello', { onclick: save, tag: 'button', children: ['Save'] }] }
+```
+
+Every function follows the **call convention** `f(props?, ...children)` (`2.0.0-alpha.42`):
+
+- The first argument is the props when it is an object that is neither an array nor an element
+  node (an object with a string `tag`). Otherwise there are no props, and every argument is a child.
+- Every other argument is a child. Arrays of children are flattened at any depth.
+- With no children, the returned object has no `children` key.
+- `children` written inside the props is a type error. If it gets there anyway (plain JavaScript,
+  or an object from elsewhere), its content becomes the first children; it is not dropped.
+- `tags[name]` is the function of the tag `name`, for **any** name: `tags['my-element']`. The name
+  is not checked against a list at run time; TypeScript knows the HTML and SVG tags and accepts any
+  name with a hyphen (a custom element), so a misspelled tag is an error there. Not
+  tags: symbols, `then`, `toJSON`, and the members every object has (`toString`, `constructor`, …).
+- `tags.div === tags.div`: each function is made once, on first use.
+
+### 1.2 `component(render)`
+
+Makes a component of your own that is called in the same way. `render` receives the props
+(`{}` when they were left out) and the children as one flat array:
+
+```ts
+import { component, tags, type AttrsOf } from 'ricdom';
+const { h2, section } = tags;
+
+const card = component<AttrsOf<'section'> & { heading: string }>(({ heading, ...attrs }, children) =>
+  section(attrs, h2(heading), children),
+);
+card({ heading: 'Settings', id: 'settings' }, 'First', 'Second');
+```
+
+- If the props type has a required key, leaving the props out is a type error; otherwise
+  `card('First')` is allowed.
+- The second type parameter narrows what a child may be: `component<{ lang?: string }, string>(…)`.
+- `component()` only sorts the arguments. It keeps no state, has no lifecycle and leaves no mark
+  in the tree. The tag functions and the components of `ricdom/ui` are made with it.
+- A part that takes no children does not need it: a plain function that returns a node is enough.
+
+### 1.3 FACT: attribute types
+
+The attributes of a tag have **one** definition, `AttrsOf<K>` (exported). Element nodes, the tag
+functions and the props of `ricdom/ui` are all derived from it (`2.0.0-alpha.42`).
+
+- **Names are the ones written in HTML / SVG**: `for` (not `htmlFor`, which wrote a meaningless
+  `htmlfor` attribute), `http-equiv`, `accept-charset`, `class`. HTML names are not case sensitive, so
+  `readOnly` and `readonly` both type-check. SVG names are case sensitive: `viewBox` only.
+- **`aria-*` takes a string or a number, not a boolean.** A boolean toggles the presence of an
+  attribute (§2.1), so `true` would write `aria-expanded=""`, which is not a valid value. Write
+  `'true'` / `'false'`. `draggable` and `spellcheck` are `'true' | 'false'` for the same reason.
+- **`null` removes an attribute**, and every attribute accepts it.
+- **SVG**: each tag accepts the attributes the DOM exposes for it (`cx`, `viewBox`, `gradientUnits`,
+  …), all presentation attributes (`fill`, `stroke-width`, `text-anchor`, …), and the attributes
+  that the DOM types do not list (`d`, `points`, `orient`, those of filters and animation).
+- Event handlers are typed with the event of the DOM; `ev.target` stays `EventTarget | null`, as in
+  the DOM itself.
 
 ### FACT: empty object is not invisible
 
@@ -268,7 +336,7 @@ a state-driven write to that field's `value` is silently skipped until it loses 
 
 ### 2.5 Islands
 
-`{ tag: 'div', island: true, children: [...] }` tells ricdom to build the element once and
+`div({ island: true }, ...)` (as an object: `{ tag: 'div', island: true, children: [...] }`) tells ricdom to build the element once and
 never look at its descendants again on any subsequent render — no diff, no patch, no
 `FORCE_REAPPLY` walk. This is for embedding externally-managed DOM (a `<canvas>` driven by
 your own animation loop, a third-party widget) inside a ricdom tree without ricdom fighting
@@ -500,7 +568,7 @@ or non-reactive scratch space that lives alongside reactive state.
 
 ```js
 const state = { count: 0 };
-const app = createApp('#app', state, (s) => ({ tag: 'div', children: [s.count] }));
+const app = createApp('#app', state, (s) => div(s.count));
 state.count = 1;       // does NOT re-render — `state` is not the Proxy
 app.count = 1;          // DOES re-render — `app` (and the render callback's `s`) are the Proxy
 ```
@@ -588,7 +656,7 @@ let dlg;
 const app = createApp(
   '#app',
   {},
-  () => dlg({ triggerChildren: ['Open'], title: 'Confirm', children: ['Really?'] }),
+  () => dlg({ triggerChildren: ['Open'], title: 'Confirm' }, 'Really?'),
   { setup: (a) => { dlg = a.use(createDialog()); } },
 );
 ```
@@ -687,7 +755,7 @@ that hold internal state or need a place to portal into) must be registered via
 ```js
 const dlg = app.use(createDialog());
 // render:
-dlg({ triggerChildren: ['Open'], title: 'Confirm', children: ['Really?'] })
+dlg({ triggerChildren: ['Open'], title: 'Confirm' }, 'Really?')
 ```
 
 ```ts
@@ -718,11 +786,32 @@ a factory's return value to a specific place in `state` silently activated a hid
 `Proxy` trap); in v2 there is exactly one way to register a part, so "I forgot to wire this
 up" surfaces immediately in the console instead of failing silently.
 
+### The call convention of components
+
+Every component is called as `f(props?, ...children)`, the convention of the tag functions (§1.1),
+whether it keeps state or not (`2.0.0-alpha.42`):
+
+```js
+uiButton({ variant: 'primary' }, 'Save')
+dlg({ title: 'Confirm' }, 'Really?')          // dlg = app.use(createDialog())
+menu({ trigger: '⋯' }, uiButton('Rename'), uiButton('Delete'))
+```
+
+- **The main content is the children. A second place for content has a name and stays a prop**:
+  `actions` and `triggerChildren` of a dialog, `side` and `main` of a splitter, `label` and `action`
+  of a progress bar. So do lists of data: `items` of tabs and accordion, `options` of a select.
+- Components without a main content (`uiInput`, `uiSelect`, tabs, splitter, …) take props only;
+  passing a child to them is a type error.
+- A function that needs some data first takes it in front, and follows the convention after that:
+  `uiIcon(descriptor, props?)`, `bindInput(s, key, props?)`, `bindCheckbox(s, key, props?, ...children)`.
+- Up to `2.0.0-alpha.41` the content was the `children` prop. In TypeScript that is now an error; at
+  run time such a call still shows the same content (§1.1).
+
 ### Stateless components are plain functions
 
 Anything without internal state — `uiButton`, `uiInput`, layout (`uiCol`/`uiRow`/`uiGrid`/
 `uiPanel`), `uiText`, `uiIcon`, markdown/code display, `bind*` — is just a
-function `(props) => RicNode`. There is nothing to register and no `Host`; call it directly
+function that returns a `RicNode`. There is nothing to register and no `Host`; call it directly
 in your render tree.
 
 ---
@@ -1371,7 +1460,8 @@ needs no more specificity than the rule itself.
 ## 10. Components
 
 Every component below is exported from `ricdom/ui`. "Stateless" means a plain function you
-call directly; "stateful" means `app.use(create...())` first (§6). Every component accepts
+call directly; "stateful" means `app.use(create...())` first (§6). How they are called is in §6,
+"The call convention of components". Every component accepts
 the props type of the same name shown here (e.g. `uiButton`'s props are `UiButtonProps`) —
 consult the type for the exhaustive, exact field list; this table summarizes intent and
 the accessibility contract, which is FACT that is easy to miss by reading types alone.
@@ -1380,25 +1470,25 @@ the accessibility contract, which is FACT that is easy to miss by reading types 
 
 | Component | Notes |
 |---|---|
-| `uiButton(props)` | `variant`: `'default' \| 'primary' \| 'ghost' \| 'link'` (`'link'` restored from v1 in 2.0.0-alpha.8, pilots 5-7/App-B — strips background/border/height-constraint for a text-like button, e.g. breadcrumbs/inline links). `size`: `'sm' \| 'md' \| 'lg'`, default `'md'` (`'md'` adds no size class — it *is* the core `.ric-button` size; `'link'` with no `size` has no fixed height at all, not even the density's; an explicit `size` applies to `'link'` exactly as to any other variant — corrected in `2.0.0-alpha.36`, earlier versions of this table said `'link'` ignores `size`, which neither v1 nor v2 ever did). Rest-spread contract (§10.5) |
+| `uiButton(props?, ...children)` | `variant`: `'default' \| 'primary' \| 'ghost' \| 'link'` (`'link'` restored from v1 in 2.0.0-alpha.8, pilots 5-7/App-B — strips background/border/height-constraint for a text-like button, e.g. breadcrumbs/inline links). `size`: `'sm' \| 'md' \| 'lg'`, default `'md'` (`'md'` adds no size class — it *is* the core `.ric-button` size; `'link'` with no `size` has no fixed height at all, not even the density's; an explicit `size` applies to `'link'` exactly as to any other variant — corrected in `2.0.0-alpha.36`, earlier versions of this table said `'link'` ignores `size`, which neither v1 nor v2 ever did). Rest-spread contract (§10.5) |
 | `uiInput(props)` | Text input, controlled. `value` is always emitted (even `''`) so it participates in `FORCE_REAPPLY`/the editing guard |
 | `uiTextarea(props)` | `autoResize?: { minRows?, maxRows? }` grows/shrinks height to content, clamped, with overflow scrolling past `maxRows`. The height follows the value however it changes — typing, an assignment from state, a long initial `value` (`2.0.0-alpha.36`; FACT below). **IME note**: a controlled textarea can have its value overwritten mid-composition before IME confirmation — consider driving updates from `onchange` instead of `oninput` for CJK-heavy input |
-| `uiCheckbox(props)` | Renders `<label><input type=checkbox>…</label>`; `checked`/`onchange` are isolated to the inner `<input>` (rest props go on the outer `<label>`) |
+| `uiCheckbox(props?, ...children)` | Renders `<label><input type=checkbox>…</label>`; `checked`/`onchange` are isolated to the inner `<input>` (rest props go on the outer `<label>`) |
 | `uiRadiobutton(props)` | `options: (string \| { value, label, ...attrs })[]` (`label` defaults to `value`). Per-option extra attributes are forwarded to that option's `<label>`. **Known browser constraint**: `name` groups radios natively — give every independent group its own `name`, or they will merge |
 | `uiSelect(props)` | Native `<select>`; `options: (string \| { value, label })[]` (`label` defaults to `value`), optional non-selectable `placeholder` option. A long selected label is cut with "…" on one line (FACT below) |
 | `uiRange(props)` | Slider + live value display; mouse wheel over the control steps the value by `step`. `oninput` receives the native event for a drag or key press, but **for a wheel step it receives a minimal object `{ target: { value } }`** (there is no native `input` event to forward) — read `ev.target.value` only |
 | `uiColor(props)` | Accepts and emits either `#rrggbb` hex or `rgba(r,g,b,a)`, auto-detected from `value`; rgba mode adds an alpha slider. In rgba mode `oninput` receives a minimal object `{ target: { value } }` carrying the combined `rgba(...)` string (two native inputs make one value) — read `ev.target.value` only |
 | `uiSeparator(props)` | `<hr>` |
-| `uiProgress(props)` | Progress bar: `value` 0–1 (omit for indeterminate), `label`, `children` (detail line), `action`. FACT below (`2.0.0-alpha.33`) |
-| `uiText(props)` | `variant`: `'default' \| 'muted' \| 'title' (h2) \| 'label' (<label>)` |
-| `uiIcon(descriptor, opts?)` | See §12 |
-| `uiMdPre(props)` | See §10.4 |
-| `uiCodePre(props)` | See §10.4 |
+| `uiProgress(props?, ...children)` | Progress bar: `value` 0–1 (omit for indeterminate), `label`, children (detail line), `action`. FACT below (`2.0.0-alpha.33`) |
+| `uiText(props?, ...children)` | `variant`: `'default' \| 'muted' \| 'title' (h2) \| 'label' (<label>)` |
+| `uiIcon(descriptor, props?)` | See §12 |
+| `uiMdPre(props?, ...children)` | See §10.4 |
+| `uiCodePre(props?, ...children)` | See §10.4 |
 
 `bindInput`/`bindTextarea`/`bindCheckbox`/`bindSelect`/`bindRange`/`bindRadiobutton`/`bindColor`
-are two-way-binding sugar: `bindInput(s, 'name', options)` is exactly
-`uiInput({ ...options, value: s.name, oninput: (ev) => { s.name = ev.target.value; } })`
-— `options` is applied *before* the computed `value`/`on*` so it can never accidentally
+are two-way-binding sugar: `bindInput(s, 'name', props)` is exactly
+`uiInput({ ...props, value: s.name, oninput: (ev) => { s.name = ev.target.value; } })`
+— `props` is applied *before* the computed `value`/`on*` so it can never accidentally
 override the binding.
 
 ### FACT: `uiTextarea` `autoResize` sizes the field with CSS (`2.0.0-alpha.36`)
@@ -1597,18 +1687,20 @@ select is cut with "…" and the arrow stays visible. The outer height is always
 ### FACT: `uiProgress` — a stateless progress bar (`2.0.0-alpha.33`)
 
 ```js
-uiProgress({
-  value: s.done / s.total,          // 0–1, clamped. Omit (or null / NaN) for "indeterminate"
-  label: 'Analysing…',              // what is happening; announced when it changes
-  children: [`${s.elapsed}s elapsed`], // optional detail line under the bar; not announced
-  action: uiButton({ children: ['Cancel'], onclick: cancel }), // optional, bottom right
-})
+uiProgress(
+  {
+    value: s.done / s.total, // 0–1, clamped. Omit (or null / NaN) for "indeterminate"
+    label: 'Analysing…', // what is happening; announced when it changes
+    action: uiButton({ onclick: cancel }, 'Cancel'), // optional, bottom right
+  },
+  `${s.elapsed}s elapsed`, // optional detail line under the bar; not announced
+)
 ```
 
 - **Markup**: `div.ric-progress` → an optional head row (`.ric-progress__label` with
   `role="status"`, and `.ric-progress__percent`), the bar (`.ric-progress__track` with
   `role="progressbar"`, `aria-valuemin="0"`, `aria-valuemax="100"` and `aria-valuenow`, containing
-  `.ric-progress__fill`), and an optional foot row (`.ric-progress__detail` for `children`,
+  `.ric-progress__fill`), and an optional foot row (`.ric-progress__detail` for the children,
   `.ric-progress__action`). Rest props, `class` and `style` go to the outer `div`.
 - **Not a `<progress>` element.** Its look is the browser's, and so is its indeterminate animation
   and whether that respects `prefers-reduced-motion`. ricdom-ui draws the bar itself (see the
@@ -1628,16 +1720,16 @@ uiProgress({
 - **No built-in clock.** `uiProgress` does not count elapsed or remaining time. ricdom re-renders
   an app as a whole, so a component ticking every second would cost exactly what a one-line
   `setInterval` updating your state costs, and how to estimate the remaining time differs per
-  app. Compute the text and pass it as `children`.
+  app. Compute the text and pass it as a child.
 
 ### 10.2 Stateless — layout
 
 | Component | Notes |
 |---|---|
-| `uiCol(props)` | Vertical flex container. `gap?: string \| number` (a number is px) writes to `style.gap`. No color/background of its own — inherits theme from an ancestor `applyTheme`d element |
-| `uiRow(props)` | Horizontal flex container. Same `gap` as `uiCol`. Children are vertically centered (`align-items: center`) and do not wrap; anything else is plain CSS in `style` (`alignItems: 'stretch'`, `flexWrap: 'wrap'`, `justifyContent`) |
-| `uiGrid(props)` | CSS grid. `columns`/`rows`: a number expands to `N` × `1fr`; a string passes through to `grid-template-*` as-is; `'auto-fit 200px'`/`'auto-fill 120px'` expand to `repeat(auto-fit, minmax(200px, 1fr))`. `gap` is the same as `uiCol`/`uiRow` |
-| `uiPanel(props)` | Surface/background/border container. `layout: 'col' \| 'row'`. `disabled: true` sets the native `inert` attribute (disables focus, click, and text selection on every descendant) — dims via `.ric-panel[inert]` CSS, not inline style |
+| `uiCol(props?, ...children)` | Vertical flex container. `gap?: string \| number` (a number is px) writes to `style.gap`. No color/background of its own — inherits theme from an ancestor `applyTheme`d element |
+| `uiRow(props?, ...children)` | Horizontal flex container. Same `gap` as `uiCol`. Children are vertically centered (`align-items: center`) and do not wrap; anything else is plain CSS in `style` (`alignItems: 'stretch'`, `flexWrap: 'wrap'`, `justifyContent`) |
+| `uiGrid(props?, ...children)` | CSS grid. `columns`/`rows`: a number expands to `N` × `1fr`; a string passes through to `grid-template-*` as-is; `'auto-fit 200px'`/`'auto-fill 120px'` expand to `repeat(auto-fit, minmax(200px, 1fr))`. `gap` is the same as `uiCol`/`uiRow` |
+| `uiPanel(props?, ...children)` | Surface/background/border container. `layout: 'col' \| 'row'`. `disabled: true` sets the native `inert` attribute (disables focus, click, and text selection on every descendant) — dims via `.ric-panel[inert]` CSS, not inline style |
 
 ### 10.3 Stateful — dialog / popup / toast / tooltip / dropdown
 
@@ -1766,7 +1858,7 @@ When a dialog opens, it decides where to send focus in this order:
    everything below — so an autofocus target anywhere in the dialog still beats the
    header's close button or the body's own first focusable.
 3. **Body, then footer, then the close button, then the dialog root.** Falls back, in
-   order, to: the first visible focusable descendant *inside* `children` (the
+   order, to: the first visible focusable descendant *inside* the dialog's children (the
    `dialog-body` region, §14 filtering applies); if none, the first one *inside*
    `actions` (the `dialog-footer` region); if none, the header's close button
    (`.ric-dialog__close`); and if that isn't present either, the dialog root itself.
@@ -1845,13 +1937,13 @@ original `onclick` first, then closes.
   (native `disabled`, which also means the browser itself won't dispatch `click` for it) or
   `aria-disabled="true"` (a soft/visual disable — `click` still fires, but the menu won't
   close on it), or if its `role` was explicitly overridden to something other than
-  `'menuitem'` (e.g. a `role: 'separator'` divider you pass as one of `children`).
+  `'menuitem'` (e.g. a `role: 'separator'` divider you pass as one of the children).
 - Applies identically regardless of how the menu was opened — from the trigger button or
   via `openAt()`.
 - **A child whose `role` is not an item role is not an item at all** (`2.0.0-alpha.28`). Children
   are menu items when their `role` is omitted (it becomes `'menuitem'`) or is `'menuitem'`,
   `'menuitemcheckbox'` or `'menuitemradio'`. Any other `role` — a divider
-  `{ tag: 'div', role: 'separator', class: 'ric-popup__sep' }`, a `'group'`, `'none'` — is passed
+  `div({ role: 'separator', class: 'ric-popup__sep' })`, a `'group'`, `'none'` — is passed
   through untouched: no `data-ricdom-role="popup-item"`, no `tabIndex`, no `.ric-popup__item`.
   Arrow keys / Home / End therefore skip it, and it keeps its own look. Before this release
   every child got those three, so focus stopped on dividers and dividers picked up the item
@@ -1900,12 +1992,11 @@ A list whose rows each carry a "⋯" button does not register one popup per row.
 ```js
 let menu; // app.use(createPopup()) in setup
 // in render:
-menu({ children: [uiButton({ key: 'rename', children: ['Rename'], onclick: () => rename(s.menuRow) })] }),
-...rows.map((row) => uiButton({
-  'aria-haspopup': 'menu',
-  onclick: (e) => { s.menuRow = row.id; menu.openAt(e.currentTarget); },
-  children: ['⋯'],
-})),
+menu(uiButton({ key: 'rename', onclick: () => rename(s.menuRow) }, 'Rename')),
+...rows.map((row) => uiButton(
+  { 'aria-haspopup': 'menu', onclick: (e) => { s.menuRow = row.id; menu.openAt(e.currentTarget); } },
+  '⋯',
+)),
 ```
 
 - `openAt(element)` places the menu exactly like a trigger-opened popup: under the element's
@@ -2094,8 +2185,8 @@ bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body
 
 | Component | Notes |
 |---|---|
-| `uiMdPre(props)` | Renders a practical Markdown subset (headings, bold/italic, inline code, fenced code blocks with `` ``` ``/`~~~`, bullet and ordered lists with a `start` attribute, blockquotes, tables with alignment, horizontal rules, links, images) to a `RicNode` tree — no external parser dependency. `href` values with a `javascript:`/`data:`/`vbscript:` scheme (case-insensitively, after stripping control characters) are rendered without an `href` attribute at all; every other scheme (including custom ones like `app://`) passes through unmodified — this is a blocklist, not a whitelist, by design. `transformText(str)` post-processes plain-prose text nodes only (never code); `transformImageSrc(src, alt)` rewrites image sources before they're used. Both hooks fall back to the untransformed input and log `console.error` if they throw or return the wrong type — a broken hook degrades the rendered output, it does not break the page |
-| `uiCodePre(props)` | `<pre><code>` for a code string or (`obj` prop) a `JSON.stringify`'d object. Colored by the theme's `--ric-code-bg`/`--ric-code-fg`, which every bundled theme defines (light themes use a light code background, e.g. `#f6f8fa` in `light`). If `window.hljs` (highlight.js) is present, output is syntax-highlighted; if not, one `console.warn` per session explains how to enable it, and plain text is shown |
+| `uiMdPre(props?, ...children)` | Renders a practical Markdown subset (headings, bold/italic, inline code, fenced code blocks with `` ``` ``/`~~~`, bullet and ordered lists with a `start` attribute, blockquotes, tables with alignment, horizontal rules, links, images) to a `RicNode` tree — no external parser dependency. `href` values with a `javascript:`/`data:`/`vbscript:` scheme (case-insensitively, after stripping control characters) are rendered without an `href` attribute at all; every other scheme (including custom ones like `app://`) passes through unmodified — this is a blocklist, not a whitelist, by design. `transformText(str)` post-processes plain-prose text nodes only (never code); `transformImageSrc(src, alt)` rewrites image sources before they're used. Both hooks fall back to the untransformed input and log `console.error` if they throw or return the wrong type — a broken hook degrades the rendered output, it does not break the page |
+| `uiCodePre(props?, ...children)` | `<pre><code>` for a code string or (`obj` prop) a `JSON.stringify`'d object. Colored by the theme's `--ric-code-bg`/`--ric-code-fg`, which every bundled theme defines (light themes use a light code background, e.g. `#f6f8fa` in `light`). If `window.hljs` (highlight.js) is present, output is syntax-highlighted; if not, one `console.warn` per session explains how to enable it, and plain text is shown |
 
 **Unknown fence languages (`2.0.0-alpha.36`).** `uiMdPre` (the language after `` ``` ``) and
 `uiCodePre` (`lang`) ask `hljs.getLanguage(name)` first and show plain text when highlight.js
@@ -2116,11 +2207,11 @@ props that belong to that inner element are isolated and never merged into `rest
 caller cannot accidentally shadow them). Passing `class` through `rest` extends rather
 than replaces the component's base class (`mergeClass`), while any other computed field
 you might collide with (`tag`, `data-ricdom-role`) always wins over what you pass.
-`class` and `style` are always declared explicitly in each component's props type (not
-left to fall through the catch-all `[key: string]: unknown` alone) even where the
-runtime behavior is pure pass-through — a gap an App-E review caught (`uiButton` and
-several others were missing `style?: StyleValue` in the type despite passing it through
-at runtime, 2.0.0-alpha.9).
+In TypeScript, the props of a component are its own props plus `AttrsOf<K>` (§1.3) of the element
+that receives the extra props: `UiButtonProps` has the attributes of a `<button>`, `UiPanelProps`
+those of a `<div>`. Anything else is an error, so `uiButton({ varient: 'primary' })` and
+`uiButton({ disabeld: true })` are caught (`2.0.0-alpha.42`; before, the props types accepted any
+key with any value).
 
 ### 10.6 Stateful — `createTweakPanel`
 
@@ -2286,10 +2377,10 @@ sentinel (§7) and `data-ricdom-ref` (a different attribute) for `ref`-registere
 An icon is data, not markup: `{ v?: string; s?: number | null; p?: string | string[] }`
 (`v` = viewBox, default `'0 0 24 24'`; `s` = stroke width, omitted → 2, a number → that
 width, `null` → filled/no-stroke mode; `p` = one or more SVG path `d` strings).
-`uiIcon(descriptor, opts?)` (`ricdom/ui`) turns a descriptor into an `<svg>` `RicNode` —
-`opts.size` (default `'1em'`, follows the surrounding font size), `opts.label` (present →
+`uiIcon(descriptor, props?)` (`ricdom/ui`) turns a descriptor into an `<svg>` `RicNode` —
+`size` (default `'1em'`, follows the surrounding font size), `label` (present →
 `role="img"` + `aria-label`; absent → `aria-hidden="true"` for a purely decorative icon
-next to text), `opts.spin` (adds a CSS spin animation), `opts.strokeWidth` (overrides
+next to text), `spin` (adds a CSS spin animation), `strokeWidth` (overrides
 `descriptor.s`). Icon color always follows `currentColor`.
 
 ### FACT: never hand-write a descriptor's `p` value

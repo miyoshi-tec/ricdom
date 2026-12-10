@@ -51,6 +51,10 @@
   // UI 部品を短い名前で呼べるようにします。
   const U = ricdomUI;
 
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { div, h1, h2, p, section } = ricdom.tags;
+
   // Site helper: t(text, { ja: '...' }) returns the text in the chosen language, with the Japanese
   // written where the string is used. addDict holds the t`...${value}...` forms, which put a value
   // into the text, and the strings chosen at run time (t(m.text) below): neither has one place
@@ -98,11 +102,12 @@
 
   // One demo on this page: a heading, a sentence that says what to try, then the live components.
   // このページの実演 1 つ分です: 見出し、試すことを書いた 1 文、その下に実際に動く部品を並べます。
-  const demo = (title, text, ...children) => ({
-    tag: 'section',
-    class: 'demo',
-    children: [{ tag: 'h2', children: [title] }, { tag: 'p', children: [text] }, ...children],
-  });
+  const demo = (title, text, ...children) => section(
+    { class: 'demo' },
+    h2(title),
+    p(text),
+    ...children,
+  );
 
   // Demo 1. The splitter fills its parent, so give the parent a height. `side` and `main` are the
   // contents of the two panels. Passing `collapsed` and `onCollapseChange` keeps "is the side panel
@@ -120,36 +125,32 @@
         'Drag the divider, or move to it with Tab and press ← or →. The side panel stays between 100px and 320px. The small button on the divider (it appears when the pointer is over the splitter) folds the side panel away.',
         { ja: '仕切り線をドラッグするか、Tab キーで仕切り線に移動して ← → を押してください。サイドパネルの幅は 100px〜320px の範囲に収まります。仕切り線の上の小さなボタン (ポインターをスプリッターに乗せると現れます) で、サイドパネルを折りたためます。' },
       ),
-      {
-        tag: 'div',
-        class: 'frame',
-        style: { height: '160px' },
-        children: [
-          split({
-            collapsed: s.sideCollapsed,
-            onCollapseChange: (v) => { s.sideCollapsed = v; },
-            side: [{ tag: 'div', class: 'pad', children: [t('Side panel', { ja: 'サイドパネル' })] }],
-            main: [{ tag: 'div', class: 'pad', children: [t('Main panel: it takes all the space that is left.', { ja: 'メインパネル: 残りの領域をすべて使います。' })] }],
-          }),
-        ],
-      },
-      U.uiRow({
-        class: 'wrap',
-        children: [
-          U.uiButton({
-            children: [s.sideCollapsed ? t('Show the side panel', { ja: 'サイドパネルを表示' }) : t('Hide the side panel', { ja: 'サイドパネルを隠す' })],
-            onclick: () => { s.sideCollapsed = !s.sideCollapsed; },
-          }),
-          U.uiButton({
-            children: [t('Back to 180px', { ja: '180px に戻す' })],
+      div(
+        { class: 'frame', style: { height: '160px' } },
+        split({
+          collapsed: s.sideCollapsed,
+          onCollapseChange: (v) => { s.sideCollapsed = v; },
+          side: [div({ class: 'pad' }, t('Side panel', { ja: 'サイドパネル' }))],
+          main: [div({ class: 'pad' }, t('Main panel: it takes all the space that is left.', { ja: 'メインパネル: 残りの領域をすべて使います。' }))],
+        }),
+      ),
+      U.uiRow(
+        { class: 'wrap' },
+        U.uiButton(
+          { onclick: () => { s.sideCollapsed = !s.sideCollapsed; } },
+          s.sideCollapsed ? t('Show the side panel', { ja: 'サイドパネルを表示' }) : t('Hide the side panel', { ja: 'サイドパネルを隠す' }),
+        ),
+        U.uiButton(
+          {
             onclick: () => {
               split.setSize(180);
               s.sideSize = 180;
             },
-          }),
-          U.uiText({ variant: 'muted', children: [t`Side panel: ${s.sideSize}px (min 100, max 320)`] }),
-        ],
-      }),
+          },
+          t('Back to 180px', { ja: '180px に戻す' }),
+        ),
+        U.uiText({ variant: 'muted' }, t`Side panel: ${s.sideSize}px (min 100, max 320)`),
+      ),
     );
 
   // Demo 2. A splitter can sit inside another one. The outer one puts the file list on the left;
@@ -166,44 +167,40 @@
         'Three panels, two dividers: one moves sideways, the other up and down (↑ ↓ on the keyboard). Click a file name to add a line to the log at the bottom.',
         { ja: '3 つのパネルと 2 本の仕切り線です。1 本は左右に、もう 1 本は上下に動きます (キーボードでは ↑ ↓)。ファイル名をクリックすると、下のログに 1 行増えます。' },
       ),
-      {
-        tag: 'div',
-        class: 'frame',
-        style: { height: '260px' },
-        children: [
-          outerSplit({
-            side: [
-              U.uiCol({
-                class: 'pad',
-                gap: 2,
-                children: FILES.map((f) =>
-                  U.uiButton({
+      div(
+        { class: 'frame', style: { height: '260px' } },
+        outerSplit({
+          side: [
+            U.uiCol(
+              { class: 'pad', gap: 2 },
+              FILES.map((f) =>
+                U.uiButton(
+                  {
                     variant: f === s.file ? 'primary' : 'ghost',
                     size: 'sm',
-                    children: [f],
                     onclick: () => {
                       s.file = f;
                       s.log = [...s.log, f];
                     },
-                  }),
+                  },
+                  f,
                 ),
-              }),
-            ],
-            main: [
-              innerSplit({
-                main: [{ tag: 'div', class: 'pad', children: [t`Contents of ${s.file}`] }],
-                side: [
-                  logPane({
-                    class: 'pad',
-                    style: { boxSizing: 'border-box', height: '100%' },
-                    children: s.log.map((f) => ({ tag: 'div', children: [t`Opened ${f}`] })),
-                  }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      },
+              ),
+            ),
+          ],
+          main: [
+            innerSplit({
+              main: [div({ class: 'pad' }, t`Contents of ${s.file}`)],
+              side: [
+                logPane(
+                  { class: 'pad', style: { boxSizing: 'border-box', height: '100%' } },
+                  s.log.map((f) => div(t`Opened ${f}`)),
+                ),
+              ],
+            }),
+          ],
+        }),
+      ),
     );
 
   // Demo 3. createScrollPane({ follow }) is a scrolling box that goes back to its newest edge each time
@@ -217,7 +214,7 @@
   // 読み手がスクロールして端を離れている間は、表示位置を動かしません。
   // pane.scrollToBottom() と pane.scrollToTop() は、どこを見ていてもそこへ移動します。
   // 下の 2 つのペインは同じメッセージを表示しています。古い順は follow: 'bottom'、新しい順は follow: 'top' です。
-  const messageLine = (m) => ({ tag: 'div', children: [m.n ? t`Incoming message ${m.n}` : t(m.text)] });
+  const messageLine = (m) => div(m.n ? t`Incoming message ${m.n}` : t(m.text));
   const scrollPaneDemo = (s) =>
     demo(
       'createScrollPane',
@@ -225,34 +222,25 @@
         'Start the incoming messages: both panes keep the newest one in view. Now scroll one pane away from its newest end: it stops following until you scroll back, or press the button that jumps there.',
         { ja: '「メッセージの受信」を始めると、どちらのペインも最新のメッセージを表示し続けます。次に、片方のペインをスクロールして最新の端から離してください。端まで戻すか、端へ移動するボタンを押すまで、追従が止まります。' },
       ),
-      U.uiGrid({
-        class: 'wide',
-        columns: 'auto-fit 240px',
-        gap: 8,
-        children: [
-          U.uiCol({
-            gap: 4,
-            children: [
-              U.uiText({ variant: 'label', children: ["follow: 'bottom'"] }),
-              chatPane({ class: 'frame pad', style: { height: '130px' }, children: s.messages.map(messageLine) }),
-            ],
-          }),
-          U.uiCol({
-            gap: 4,
-            children: [
-              U.uiText({ variant: 'label', children: ["follow: 'top'"] }),
-              newestPane({ class: 'frame pad', style: { height: '130px' }, children: [...s.messages].reverse().map(messageLine) }),
-            ],
-          }),
-        ],
-      }),
-      U.uiRow({
-        class: 'wrap',
-        children: [
-          U.bindInput(s, 'draft', { 'aria-label': t('Message', { ja: 'メッセージ' }), placeholder: t('Message', { ja: 'メッセージ' }), style: { width: '160px' } }),
-          U.uiButton({
+      U.uiGrid(
+        { class: 'wide', columns: 'auto-fit 240px', gap: 8 },
+        U.uiCol(
+          { gap: 4 },
+          U.uiText({ variant: 'label' }, "follow: 'bottom'"),
+          chatPane({ class: 'frame pad', style: { height: '130px' } }, s.messages.map(messageLine)),
+        ),
+        U.uiCol(
+          { gap: 4 },
+          U.uiText({ variant: 'label' }, "follow: 'top'"),
+          newestPane({ class: 'frame pad', style: { height: '130px' } }, [...s.messages].reverse().map(messageLine)),
+        ),
+      ),
+      U.uiRow(
+        { class: 'wrap' },
+        U.bindInput(s, 'draft', { 'aria-label': t('Message', { ja: 'メッセージ' }), placeholder: t('Message', { ja: 'メッセージ' }), style: { width: '160px' } }),
+        U.uiButton(
+          {
             variant: 'primary',
-            children: [t('Send', { ja: '送信' })],
             onclick: () => {
               if (!s.draft) return;
               s.messages = [...s.messages, { text: s.draft }];
@@ -260,32 +248,31 @@
               chatPane.scrollToBottom();
               newestPane.scrollToTop();
             },
-          }),
-          U.uiButton({
-            children: [s.incoming ? t('Stop the incoming messages', { ja: 'メッセージの受信を止める' }) : t('Start the incoming messages', { ja: 'メッセージの受信を始める' })],
-            onclick: () => { s.incoming = !s.incoming; },
-          }),
-          U.uiButton({ variant: 'ghost', children: [t('To the end', { ja: '末尾へ' })], onclick: () => chatPane.scrollToBottom() }),
-          U.uiButton({ variant: 'ghost', children: [t('To the top', { ja: '先頭へ' })], onclick: () => newestPane.scrollToTop() }),
-        ],
-      }),
+          },
+          t('Send', { ja: '送信' }),
+        ),
+        U.uiButton(
+          { onclick: () => { s.incoming = !s.incoming; } },
+          s.incoming ? t('Stop the incoming messages', { ja: 'メッセージの受信を止める' }) : t('Start the incoming messages', { ja: 'メッセージの受信を始める' }),
+        ),
+        U.uiButton({ variant: 'ghost', onclick: () => chatPane.scrollToBottom() }, t('To the end', { ja: '末尾へ' })),
+        U.uiButton({ variant: 'ghost', onclick: () => newestPane.scrollToTop() }, t('To the top', { ja: '先頭へ' })),
+      ),
     );
 
   const app = ricdom.createApp(
     '#app',
     state,
     (s) =>
-      U.uiPanel({
-        class: 'page',
-        children: [
-          { tag: 'h1', children: [t('ricdom — splitter and scroll pane', { ja: 'ricdom — スプリッターとスクロールペイン' })] },
-          splitterDemo(s),
-          U.uiSeparator(),
-          layoutDemo(s),
-          U.uiSeparator(),
-          scrollPaneDemo(s),
-        ],
-      }),
+      U.uiPanel(
+        { class: 'page' },
+        h1(t('ricdom — splitter and scroll pane', { ja: 'ricdom — スプリッターとスクロールペイン' })),
+        splitterDemo(s),
+        U.uiSeparator(),
+        layoutDemo(s),
+        U.uiSeparator(),
+        scrollPaneDemo(s),
+      ),
     {
       setup: (a) => {
         // side: which edge the side panel sits on ('left', 'right', 'top' or 'bottom'). size, min and

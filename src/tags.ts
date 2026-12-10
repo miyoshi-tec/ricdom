@@ -47,7 +47,8 @@ export const createTag = <K extends KnownTag>(tag: K): TagFn<K> =>
   component<AttrsOf<K>, RicNode, RicElementNode>((attrs, children) => ({ ...attrs, tag, ...(children.length ? { children } : {}) }) as unknown as RicElementNode) as TagFn<K>;
 
 export type TagFn<K extends KnownTag> = ComponentFn<AttrsOf<K>, RicNode, RicElementNode>;
-export type Tags = { readonly [K in KnownTag]: TagFn<K> };
+/** 名前に `-` のあるタグ (custom element) は、どの HTML 要素にもある属性を書ける。オブジェクトで書くときと同じ */
+export type Tags = { readonly [K in KnownTag]: TagFn<K> } & { readonly [name: `${string}-${string}`]: TagFn<'section'> };
 
 // 関数は最初に参照されたときに作る。全部のタグ名の一覧を持つ案は、コアの gzip が約 650 バイト多い。
 // 「JavaScript 自身が聞いてくる名前」はタグにしない: then があると await で止まり、toJSON があると

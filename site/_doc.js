@@ -16,6 +16,7 @@
 // so dev warnings reach the console) and reports its own height to the parent with postMessage.
 (function () {
   var U = window.ricdomUI;
+  var tags = window.ricdom.tags;
   var I = window.ricdomI18n;
   var t = I.t;
 
@@ -155,60 +156,46 @@
           var docLang = opts.docLang ? opts.docLang(s.lang) : s.lang;
           var body;
           if (s.status === 'loading') {
-            body = [U.uiText({ children: [t('Loading…')] })];
+            body = [U.uiText(t('Loading…'))];
           } else if (s.status === 'error') {
             body = [
-              U.uiText({ children: [t('Could not load the document.')] }),
+              U.uiText(t('Could not load the document.')),
               location.protocol === 'file:'
-                ? U.uiMdPre({ children: [t('This page loads Markdown with fetch(), which browsers block under file://. Open it through a local server: run `npm run build:site`, then `npx http-server _site`.')] })
+                ? U.uiMdPre(t('This page loads Markdown with fetch(), which browsers block under file://. Open it through a local server: run `npm run build:site`, then `npx http-server _site`.'))
                 : null,
             ];
           } else {
             body = s.segments.map(function (seg, i) {
-              if (seg.type === 'md') return U.uiMdPre({ key: 'md' + i, children: [seg.text] });
-              return {
-                tag: 'div',
-                key: 'live' + i,
-                class: 'doc-demo',
-                children: [
-                  { tag: 'p', class: 'doc-demo__label', children: [t('Live demo (runs in a sandboxed frame)')] },
-                  {
-                    tag: 'iframe',
-                    class: 'doc-demo__frame',
-                    title: t('Live demo'),
-                    sandbox: 'allow-scripts allow-modals', // allow-modals: the tutorial demos call alert()
-                    srcdoc: buildSrcdoc(seg.code),
-                    style: { height: '120px' },
-                  },
-                ],
-              };
+              if (seg.type === 'md') return U.uiMdPre({ key: 'md' + i }, seg.text);
+              return tags.div(
+                { key: 'live' + i, class: 'doc-demo' },
+                tags.p({ class: 'doc-demo__label' }, t('Live demo (runs in a sandboxed frame)')),
+                tags.iframe({
+                  class: 'doc-demo__frame',
+                  title: t('Live demo'),
+                  sandbox: 'allow-scripts allow-modals', // allow-modals: the tutorial demos call alert()
+                  srcdoc: buildSrcdoc(seg.code),
+                  style: { height: '120px' },
+                }),
+              );
             });
           }
-          return {
-            tag: 'div',
-            class: 'doc-layout',
-            children: [
-              s.toc.length
-                ? {
-                    tag: 'nav',
-                    class: 'doc-toc',
-                    lang: docLang,
-                    'aria-label': t('Table of contents'),
-                    children: s.toc.map(function (e) {
-                      return { tag: 'a', key: e.id, href: '#' + e.id, class: e.level === 3 ? 'is-h3' : '', children: [e.text] };
-                    }),
-                  }
-                : { tag: 'div' },
-              {
-                tag: 'div',
-                class: 'doc-main',
-                children: [
-                  note ? { tag: 'p', class: 'site-note', children: [note] } : null,
-                  U.uiPanel({ class: 'doc-body', lang: docLang, children: body }),
-                ],
-              },
-            ],
-          };
+          return tags.div(
+            { class: 'doc-layout' },
+            s.toc.length
+              ? tags.nav(
+                { class: 'doc-toc', lang: docLang, 'aria-label': t('Table of contents') },
+                s.toc.map(function (e) {
+                  return tags.a({ key: e.id, href: '#' + e.id, class: e.level === 3 ? 'is-h3' : '' }, e.text);
+                }),
+              )
+              : tags.div(),
+            tags.div(
+              { class: 'doc-main' },
+              note ? tags.p({ class: 'site-note' }, note) : null,
+              U.uiPanel({ class: 'doc-body', lang: docLang }, body),
+            ),
+          );
         },
       );
 

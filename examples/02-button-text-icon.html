@@ -35,13 +35,13 @@
 <body>
 <!--
   02 Buttons, text, icons and themes: the first components of ricdom/ui.
-  Each one is a plain function that returns an object, so it goes right where 01 wrote
-  { tag: 'button', ... } by hand: inside render.
+  They are called just like the tag functions of 01: uiButton({ variant: 'primary' }, 'OK').
+  Options first, then the children.
   No build step: two scripts (ricdom, then ricdom/ui) and one stylesheet.
 
   02 ボタン・テキスト・アイコン・テーマ: ricdom/ui の最初の部品です。
-  どれも「オブジェクトを返すただの関数」なので、01 で { tag: 'button', ... } を手で書いた場所、
-  つまり render の中にそのまま書けます。
+  呼び方は 01 のタグの関数と同じです: uiButton({ variant: 'primary' }, 'OK')。
+  設定を先に、子をその後ろに渡します。
   ビルド不要: <script> 2 本 (ricdom → ricdom/ui) と CSS 1 本で動きます。
 -->
 <main>
@@ -62,6 +62,10 @@
   // A short name for the UI components.
   // UI 部品を短い名前で呼べるようにします。
   const U = ricdomUI;
+
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { div, h1, h2, output, p, span } = ricdom.tags;
 
   // Site helper: t(text, { ja: '...' }) returns the text in the chosen language. Every string on this
   // page is used once, so its Japanese is written right where it is used.
@@ -97,173 +101,150 @@
   // 見た目にし、クリックされたら新しい値を状態に入れて、箱にテーマを当て直します。
   const choices = (s, key, values) =>
     values.map((value) =>
-      U.uiButton({
-        size: 'sm',
-        variant: s[key] === value ? 'primary' : 'default',
-        children: [value],
-        onclick: () => {
-          s[key] = value;
-          themeBox();
+      U.uiButton(
+        {
+          size: 'sm',
+          variant: s[key] === value ? 'primary' : 'default',
+          onclick: () => {
+            s[key] = value;
+            themeBox();
+          },
         },
-      }),
+        value,
+      ),
     );
 
   const app = ricdom.createApp(
     '#app',
     { clicks: 0, theme: 'aqua', density: 'compact', fontSize: 'md' },
-    (s) => ({
-      tag: 'div',
-      children: [
-        { tag: 'h1', class: 'page-title', children: [t('Buttons, text, icons and themes', { ja: 'ボタン・テキスト・アイコン・テーマ' })] },
-        { tag: 'p', class: 'note', children: [t(
-          'ricdom/ui is a set of ready-made components. Each one is a function that returns the same kind of object you wrote by hand in 01, so you call it inside render.',
-          { ja: 'ricdom/ui は、あらかじめ用意された部品集です。どの部品も、01 で手で書いたのと同じ種類のオブジェクトを返す関数なので、render の中で呼ぶだけで使えます。' },
-        )] },
+    (s) => div(
+      h1({ class: 'page-title' }, t('Buttons, text, icons and themes', { ja: 'ボタン・テキスト・アイコン・テーマ' })),
+      p(
+        { class: 'note' },
+        t(
+          'ricdom/ui is a set of ready-made components. You call them inside render, in the same way as the tag functions in 01: options first, then the children.',
+          { ja: 'ricdom/ui は、あらかじめ用意された部品集です。render の中で、01 のタグの関数と同じように呼びます。設定を先に、子をその後ろに渡します。' },
+        ),
+      ),
 
-        // ── uiButton ──
-        // `variant` chooses the look: default, primary, ghost (no frame until you point at it) or
-        // link (looks like text). `onclick` is the same handler you would put on a <button>.
-        // `variant` で見た目を選びます: default・primary・ghost (マウスを載せるまで枠なし)・link (文字のような見た目)。
-        // `onclick` は、<button> に書くのと同じクリック時の処理です。
-        { tag: 'h2', class: 'section', children: ['uiButton'] },
-        { tag: 'p', class: 'note', children: [t('variant chooses the look and onclick handles the click. Press any of them.', { ja: 'variant で見た目を選び、onclick にクリックされたときの処理を書きます。どれかを押してみてください。' })] },
-        {
-          tag: 'div',
-          class: 'demo',
-          children: [
-            U.uiButton({ children: ['default'], onclick: () => { s.clicks += 1; } }),
-            U.uiButton({ variant: 'primary', children: ['primary'], onclick: () => { s.clicks += 1; } }),
-            U.uiButton({ variant: 'ghost', children: ['ghost'], onclick: () => { s.clicks += 1; } }),
-            U.uiButton({ variant: 'link', children: ['link'], onclick: () => { s.clicks += 1; } }),
-            { tag: 'output', children: [t('Clicks: ', { ja: 'クリック数: ' }) + s.clicks] },
-          ],
-        },
-        // `size` is sm, md (the default) or lg. `disabled: true` turns a button off.
-        // `size` は sm・md (既定)・lg のどれかです。`disabled: true` でボタンを押せなくします。
-        { tag: 'p', class: 'note', children: [t('size is sm, md (the default) or lg. disabled: true turns a button off.', { ja: 'size は sm・md (既定)・lg のどれかです。disabled: true でボタンを押せなくします。' })] },
-        {
-          tag: 'div',
-          class: 'demo',
-          children: [
-            U.uiButton({ size: 'sm', children: ['sm'] }),
-            U.uiButton({ children: ['md'] }),
-            U.uiButton({ size: 'lg', children: ['lg'] }),
-            U.uiButton({ disabled: true, children: ['disabled'] }),
-            U.uiButton({ variant: 'primary', disabled: true, children: ['disabled'] }),
-          ],
-        },
-        // `children` can mix an icon and text. A button that holds only an icon has no text for a
-        // screen reader to read, so give the icon a `label`: it becomes the button's name.
-        // `children` にはアイコンと文字を混ぜて書けます。アイコンだけのボタンには読み上げる文字が無いので、
-        // アイコンに `label` を付けます。それがボタンの名前になります。
-        { tag: 'p', class: 'note', children: [t('A button can hold an icon, with or without text. The first one adds a click, the second one resets the count.', { ja: 'ボタンにはアイコンを入れられます (文字つきでも、アイコンだけでも)。1 つ目はクリック数を 1 増やし、2 つ目は 0 に戻します。' })] },
-        {
-          tag: 'div',
-          class: 'demo',
-          children: [
-            U.uiButton({ variant: 'primary', children: [U.uiIcon(ICONS.plus), t('Add', { ja: '追加' })], onclick: () => { s.clicks += 1; } }),
-            U.uiButton({ variant: 'ghost', children: [U.uiIcon(ICONS['trash-2'], { label: t('Reset the count', { ja: 'クリック数を 0 に戻す' }) })], onclick: () => { s.clicks = 0; } }),
-          ],
-        },
+      // ── uiButton ──
+      // `variant` chooses the look: default, primary, ghost (no frame until you point at it) or
+      // link (looks like text). `onclick` is the same handler you would put on a <button>.
+      // `variant` で見た目を選びます: default・primary・ghost (マウスを載せるまで枠なし)・link (文字のような見た目)。
+      // `onclick` は、<button> に書くのと同じクリック時の処理です。
+      h2({ class: 'section' }, 'uiButton'),
+      p({ class: 'note' }, t('variant chooses the look and onclick handles the click. Press any of them.', { ja: 'variant で見た目を選び、onclick にクリックされたときの処理を書きます。どれかを押してみてください。' })),
+      div(
+        { class: 'demo' },
+        U.uiButton({ onclick: () => { s.clicks += 1; } }, 'default'),
+        U.uiButton({ variant: 'primary', onclick: () => { s.clicks += 1; } }, 'primary'),
+        U.uiButton({ variant: 'ghost', onclick: () => { s.clicks += 1; } }, 'ghost'),
+        U.uiButton({ variant: 'link', onclick: () => { s.clicks += 1; } }, 'link'),
+        output(t('Clicks: ', { ja: 'クリック数: ' }) + s.clicks),
+      ),
+      // `size` is sm, md (the default) or lg. `disabled: true` turns a button off.
+      // `size` は sm・md (既定)・lg のどれかです。`disabled: true` でボタンを押せなくします。
+      p({ class: 'note' }, t('size is sm, md (the default) or lg. disabled: true turns a button off.', { ja: 'size は sm・md (既定)・lg のどれかです。disabled: true でボタンを押せなくします。' })),
+      div(
+        { class: 'demo' },
+        U.uiButton({ size: 'sm' }, 'sm'),
+        U.uiButton('md'),
+        U.uiButton({ size: 'lg' }, 'lg'),
+        U.uiButton({ disabled: true }, 'disabled'),
+        U.uiButton({ variant: 'primary', disabled: true }, 'disabled'),
+      ),
+      // The children can mix an icon and text. A button that holds only an icon has no text for a
+      // screen reader to read, so give the icon a `label`: it becomes the button's name.
+      // 子にはアイコンと文字を混ぜて書けます。アイコンだけのボタンには読み上げる文字が無いので、
+      // アイコンに `label` を付けます。それがボタンの名前になります。
+      p({ class: 'note' }, t('A button can hold an icon, with or without text. The first one adds a click, the second one resets the count.', { ja: 'ボタンにはアイコンを入れられます (文字つきでも、アイコンだけでも)。1 つ目はクリック数を 1 増やし、2 つ目は 0 に戻します。' })),
+      div(
+        { class: 'demo' },
+        U.uiButton({ variant: 'primary', onclick: () => { s.clicks += 1; } }, U.uiIcon(ICONS.plus), t('Add', { ja: '追加' })),
+        U.uiButton({ variant: 'ghost', onclick: () => { s.clicks = 0; } }, U.uiIcon(ICONS['trash-2'], { label: t('Reset the count', { ja: 'クリック数を 0 に戻す' }) })),
+      ),
 
-        // ── uiText ──
-        // `variant` chooses both the look and the HTML element: default and muted are a <span>,
-        // title is an <h2>, label is a <label>.
-        // `variant` は見た目と HTML の要素の両方を決めます: default と muted は <span>、
-        // title は <h2>、label は <label> になります。
-        { tag: 'h2', class: 'section', children: ['uiText'] },
-        { tag: 'p', class: 'note', children: [t('Text in the colours and sizes of the theme. variant is default, muted, title or label.', { ja: 'テーマの色と大きさに合わせた文字です。variant は default・muted・title・label のどれかです。' })] },
-        {
-          tag: 'div',
-          class: 'demo demo--stack',
-          children: [
-            U.uiText({ variant: 'title', children: [t('title: a heading', { ja: 'title: 見出し' })] }),
-            U.uiText({ children: [t('default: body text', { ja: 'default: 本文' })] }),
-            U.uiText({ variant: 'muted', children: [t('muted: a quieter note', { ja: 'muted: 控えめな補足' })] }),
-            U.uiText({ variant: 'label', children: [t('label: the name of a field', { ja: 'label: 入力欄などの名前' })] }),
-          ],
-        },
+      // ── uiText ──
+      // `variant` chooses both the look and the HTML element: default and muted are a <span>,
+      // title is an <h2>, label is a <label>.
+      // `variant` は見た目と HTML の要素の両方を決めます: default と muted は <span>、
+      // title は <h2>、label は <label> になります。
+      h2({ class: 'section' }, 'uiText'),
+      p({ class: 'note' }, t('Text in the colours and sizes of the theme. variant is default, muted, title or label.', { ja: 'テーマの色と大きさに合わせた文字です。variant は default・muted・title・label のどれかです。' })),
+      div(
+        { class: 'demo demo--stack' },
+        U.uiText({ variant: 'title' }, t('title: a heading', { ja: 'title: 見出し' })),
+        U.uiText(t('default: body text', { ja: 'default: 本文' })),
+        U.uiText({ variant: 'muted' }, t('muted: a quieter note', { ja: 'muted: 控えめな補足' })),
+        U.uiText({ variant: 'label' }, t('label: the name of a field', { ja: 'label: 入力欄などの名前' })),
+      ),
 
-        // ── uiIcon ──
-        // uiIcon(data, options). `size` is a number (pixels) or a CSS length; without it the icon
-        // is 1em, so it is as tall as the text it sits in.
-        // uiIcon(データ, オプション)。`size` は数値 (ピクセル) か CSS の長さです。省略すると 1em、
-        // つまり周りの文字と同じ高さになります。
-        { tag: 'h2', class: 'section', children: ['uiIcon'] },
-        { tag: 'p', class: 'note', children: [t('size sets the size. Without it, an icon is as tall as the text around it.', { ja: 'size で大きさを決めます。省略すると、周りの文字と同じ高さになります。' })] },
-        {
-          tag: 'div',
-          class: 'demo',
-          children: [
-            U.uiIcon(ICONS.info, { size: 16 }),
-            U.uiIcon(ICONS.info, { size: 24 }),
-            U.uiIcon(ICONS.info, { size: 32 }),
-            { tag: 'span', children: [U.uiIcon(ICONS.download), ' ', t('no size: follows the text', { ja: 'size なし: 文字に合わせる' })] },
-            { tag: 'span', style: { fontSize: '1.5rem' }, children: [U.uiIcon(ICONS.download), ' ', t('larger text', { ja: '大きな文字' })] },
-          ],
-        },
-        // An icon has no colour of its own: it is drawn in the text colour of the place it is put
-        // (CSS currentColor). Set `color` on the icon or on anything around it.
-        // アイコン自身は色を持ちません。置かれた場所の文字色 (CSS の currentColor) で描かれます。
-        // 色を変えるには、アイコンか、その外側の要素に `color` を指定します。
-        { tag: 'p', class: 'note', children: [t('An icon is drawn in the text colour of where it is placed.', { ja: 'アイコンは、置かれた場所の文字色で描かれます。' })] },
-        {
-          tag: 'div',
-          class: 'demo',
-          children: [
-            { tag: 'span', style: { color: 'var(--ric-color-accent)' }, children: [U.uiIcon(ICONS.check), ' ', t('accent colour', { ja: 'アクセント色' })] },
-            { tag: 'span', style: { color: 'crimson' }, children: [U.uiIcon(ICONS.check), ' crimson'] },
-            U.uiIcon(ICONS.check, { size: 24, style: { color: 'seagreen' } }),
-          ],
-        },
-        // With `label`, screen readers announce the icon by that name. Without it the icon is
-        // hidden from them, which is right for decoration next to text. `spin: true` rotates it.
-        // `label` を付けると、読み上げソフトがその名前でアイコンを読みます。付けなければ読み上げの対象から
-        // 外れます (文字の隣の飾りにはこれが適切です)。`spin: true` でアイコンが回転します。
-        { tag: 'p', class: 'note', children: [t('label gives an icon a name for screen readers. spin: true makes it rotate.', { ja: 'label で、読み上げ用の名前を付けます。spin: true で回転します。' })] },
-        {
-          tag: 'div',
-          class: 'demo',
-          children: [
-            U.uiIcon(ICONS['triangle-alert'], { size: 24, label: t('Warning', { ja: '警告' }) }),
-            { tag: 'span', children: [U.uiIcon(ICONS.loader, { spin: true }), ' ', t('Loading…', { ja: '読み込んでいます…' })] },
-          ],
-        },
+      // ── uiIcon ──
+      // uiIcon(data, options). `size` is a number (pixels) or a CSS length; without it the icon
+      // is 1em, so it is as tall as the text it sits in.
+      // uiIcon(データ, オプション)。`size` は数値 (ピクセル) か CSS の長さです。省略すると 1em、
+      // つまり周りの文字と同じ高さになります。
+      h2({ class: 'section' }, 'uiIcon'),
+      p({ class: 'note' }, t('size sets the size. Without it, an icon is as tall as the text around it.', { ja: 'size で大きさを決めます。省略すると、周りの文字と同じ高さになります。' })),
+      div(
+        { class: 'demo' },
+        U.uiIcon(ICONS.info, { size: 16 }),
+        U.uiIcon(ICONS.info, { size: 24 }),
+        U.uiIcon(ICONS.info, { size: 32 }),
+        span(U.uiIcon(ICONS.download), ' ', t('no size: follows the text', { ja: 'size なし: 文字に合わせる' })),
+        span({ style: { fontSize: '1.5rem' } }, U.uiIcon(ICONS.download), ' ', t('larger text', { ja: '大きな文字' })),
+      ),
+      // An icon has no colour of its own: it is drawn in the text colour of the place it is put
+      // (CSS currentColor). Set `color` on the icon or on anything around it.
+      // アイコン自身は色を持ちません。置かれた場所の文字色 (CSS の currentColor) で描かれます。
+      // 色を変えるには、アイコンか、その外側の要素に `color` を指定します。
+      p({ class: 'note' }, t('An icon is drawn in the text colour of where it is placed.', { ja: 'アイコンは、置かれた場所の文字色で描かれます。' })),
+      div(
+        { class: 'demo' },
+        span({ style: { color: 'var(--ric-color-accent)' } }, U.uiIcon(ICONS.check), ' ', t('accent colour', { ja: 'アクセント色' })),
+        span({ style: { color: 'crimson' } }, U.uiIcon(ICONS.check), ' crimson'),
+        U.uiIcon(ICONS.check, { size: 24, style: { color: 'seagreen' } }),
+      ),
+      // With `label`, screen readers announce the icon by that name. Without it the icon is
+      // hidden from them, which is right for decoration next to text. `spin: true` rotates it.
+      // `label` を付けると、読み上げソフトがその名前でアイコンを読みます。付けなければ読み上げの対象から
+      // 外れます (文字の隣の飾りにはこれが適切です)。`spin: true` でアイコンが回転します。
+      p({ class: 'note' }, t('label gives an icon a name for screen readers. spin: true makes it rotate.', { ja: 'label で、読み上げ用の名前を付けます。spin: true で回転します。' })),
+      div(
+        { class: 'demo' },
+        U.uiIcon(ICONS['triangle-alert'], { size: 24, label: t('Warning', { ja: '警告' }) }),
+        span(U.uiIcon(ICONS.loader, { spin: true }), ' ', t('Loading…', { ja: '読み込んでいます…' })),
+      ),
 
-        // ── applyTheme ──
-        // `ref: 'box'` makes this element available as app.refs.get('box'), so themeBox() (below
-        // createApp) can hand it to applyTheme. The components inside are the same as above.
-        // `ref: 'box'` を付けると、この要素を app.refs.get('box') で取り出せます。createApp の下にある
-        // themeBox() が、それを applyTheme に渡します。中の部品は、上で使ったものと同じです。
-        { tag: 'h2', class: 'section', children: ['applyTheme'] },
-        { tag: 'p', class: 'note', children: [t(
+      // ── applyTheme ──
+      // `ref: 'box'` makes this element available as app.refs.get('box'), so themeBox() (below
+      // createApp) can hand it to applyTheme. The components inside are the same as above.
+      // `ref: 'box'` を付けると、この要素を app.refs.get('box') で取り出せます。createApp の下にある
+      // themeBox() が、それを applyTheme に渡します。中の部品は、上で使ったものと同じです。
+      h2({ class: 'section' }, 'applyTheme'),
+      p(
+        { class: 'note' },
+        t(
           'applyTheme(element, { theme, density, fontSize }) themes one element and everything inside it. The box below has a theme of its own; the rest of the page keeps the one chosen in the nav bar.',
           { ja: 'applyTheme(要素, { theme, density, fontSize }) は、1 つの要素とその中身全体にテーマを当てます。下の箱は自分のテーマを持ち、ページのほかの部分はナビバーで選んだテーマのままです。' },
-        )] },
-        { tag: 'div', class: 'demo', children: ['theme', ...choices(s, 'theme', THEMES)] },
-        { tag: 'div', class: 'demo', style: { marginTop: '0.5rem' }, children: ['density', ...choices(s, 'density', DENSITIES)] },
-        { tag: 'div', class: 'demo', style: { marginTop: '0.5rem' }, children: ['fontSize', ...choices(s, 'fontSize', FONT_SIZES)] },
-        {
-          tag: 'div',
-          ref: 'box',
-          class: 'themed-box',
-          children: [
-            U.uiText({ variant: 'title', children: [t('A box with its own theme', { ja: '自分のテーマを持つ箱' })] }),
-            U.uiText({ children: [t('density changes the height, padding and gaps of controls; fontSize changes the size of the text.', { ja: 'density はコントロールの高さ・余白・すき間を、fontSize は文字の大きさを変えます。' })] }),
-            U.uiText({ variant: 'muted', children: [t('The other built-in themes are on the "Themes and frosted glass" page.', { ja: 'ほかの組み込みテーマは「テーマとフロストガラス」のページにあります。' })] }),
-            {
-              tag: 'div',
-              class: 'demo',
-              children: [
-                U.uiButton({ children: ['default'] }),
-                U.uiButton({ variant: 'primary', children: [U.uiIcon(ICONS.check), 'primary'] }),
-                U.uiButton({ variant: 'ghost', children: ['ghost'] }),
-              ],
-            },
-          ],
-        },
-      ],
-    }),
+        ),
+      ),
+      div({ class: 'demo' }, 'theme', ...choices(s, 'theme', THEMES)),
+      div({ class: 'demo', style: { marginTop: '0.5rem' } }, 'density', ...choices(s, 'density', DENSITIES)),
+      div({ class: 'demo', style: { marginTop: '0.5rem' } }, 'fontSize', ...choices(s, 'fontSize', FONT_SIZES)),
+      div(
+        { ref: 'box', class: 'themed-box' },
+        U.uiText({ variant: 'title' }, t('A box with its own theme', { ja: '自分のテーマを持つ箱' })),
+        U.uiText(t('density changes the height, padding and gaps of controls; fontSize changes the size of the text.', { ja: 'density はコントロールの高さ・余白・すき間を、fontSize は文字の大きさを変えます。' })),
+        U.uiText({ variant: 'muted' }, t('The other built-in themes are on the "Themes and frosted glass" page.', { ja: 'ほかの組み込みテーマは「テーマとフロストガラス」のページにあります。' })),
+        div(
+          { class: 'demo' },
+          U.uiButton('default'),
+          U.uiButton({ variant: 'primary' }, U.uiIcon(ICONS.check), 'primary'),
+          U.uiButton({ variant: 'ghost' }, 'ghost'),
+        ),
+      ),
+    ),
   );
 
   // applyTheme writes the theme as CSS variables onto the one element it is given, and every

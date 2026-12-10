@@ -71,6 +71,10 @@
   // UI 部品を短い名前で呼べるようにします。
   const U = ricdomUI;
 
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { canvas, div, output } = ricdom.tags;
+
   // Site helper: t(text, { ja: '...' }) returns the text in the chosen language.
   // サイトの補助: t(文字列, { ja: '…' }) は選択中の言語の文字列を返します。
   const { t, onLangChange } = ricdomI18n;
@@ -104,18 +108,13 @@
   // its state from outside (appA.count) works the same as `s.count` inside render.
   // アプリ A: カウンターならコアだけで足ります。createApp はアプリを返します。外から状態を読み書きする
   // (appA.count) のは、render の中の `s.count` と同じです。
-  const appA = ricdom.createApp('#app-a', { count: 0 }, (s) => ({
-    tag: 'div',
-    children: [
-      U.uiText({ children: [t('App A', { ja: 'アプリ A' })] }),
-      U.uiRow({
-        children: [
-          U.uiButton({ children: ['+1'], onclick: () => { s.count += 1; } }),
-          { tag: 'output', children: [String(s.count)] },
-        ],
-      }),
-    ],
-  }));
+  const appA = ricdom.createApp('#app-a', { count: 0 }, (s) => div(
+    U.uiText(t('App A', { ja: 'アプリ A' })),
+    U.uiRow(
+      U.uiButton({ onclick: () => { s.count += 1; } }, '+1'),
+      output(String(s.count)),
+    ),
+  ));
 
   // App B has a theme of its own. applyTheme sets the theme's CSS variables on the element you give
   // it, so the components inside that element use them. The rest of the page keeps the theme chosen
@@ -128,24 +127,21 @@
   // and app A redraws by itself.
   // アプリ同士のやりとりは、普通の JavaScript です。このボタンはアプリ A の状態に代入し、
   // アプリ A は自分で描き直します。
-  const appB = ricdom.createApp('#app-b', { clicks: 0 }, (s) => ({
-    tag: 'div',
-    children: [
-      U.uiText({ children: [t('App B (always dark)', { ja: 'アプリ B (いつも dark)' })] }),
-      U.uiRow({
-        children: [
-          U.uiButton({
-            children: [t('Reset app A', { ja: 'アプリ A を 0 に戻す' })],
-            onclick: () => {
-              appA.count = 0;
-              s.clicks += 1;
-            },
-          }),
-          { tag: 'output', children: [t`used ${s.clicks} times`] },
-        ],
-      }),
-    ],
-  }));
+  const appB = ricdom.createApp('#app-b', { clicks: 0 }, (s) => div(
+    U.uiText(t('App B (always dark)', { ja: 'アプリ B (いつも dark)' })),
+    U.uiRow(
+      U.uiButton(
+        {
+          onclick: () => {
+            appA.count = 0;
+            s.clicks += 1;
+          },
+        },
+        t('Reset app A', { ja: 'アプリ A を 0 に戻す' }),
+      ),
+      output(t`used ${s.clicks} times`),
+    ),
+  ));
 
   // ── 2. An island ─────────────────────────────────────────────────────────────────────────────
   // `island: true` tells ricdom to build the element once and never look inside it again.
@@ -158,24 +154,19 @@
   // `island` を付けないと、子の無い要素は「空」という意味になり、ほかのスクリプトが中に入れたものを
   // 後の描画が消してしまいます。(canvas の絵はどちらでも消えませんが、子要素を足すグラフや
   // エディタのライブラリでは消えます。)
-  const appC = ricdom.createApp('#app-c', { speed: 60, running: true, fps: 0 }, (s) => ({
-    tag: 'div',
-    children: [
-      U.uiRow({
-        class: 'controls',
-        children: [
-          U.uiButton({
-            children: [s.running ? t('Pause', { ja: '止める' }) : t('Resume', { ja: '再開する' })],
-            onclick: () => { s.running = !s.running; },
-          }),
-          U.uiText({ class: 'nowrap', children: [t('Speed', { ja: '速さ' })] }),
-          U.uiRange({ value: s.speed, min: 0, max: 200, style: { width: '200px', flex: 'none' }, oninput: (e) => { s.speed = Number(e.target.value); } }),
-          { tag: 'output', class: 'nowrap', children: [t`${s.fps} frames per second`] },
-        ],
-      }),
-      { tag: 'canvas', class: 'stage', island: true, ref: 'stage', width: 480, height: 270 },
-    ],
-  }));
+  const appC = ricdom.createApp('#app-c', { speed: 60, running: true, fps: 0 }, (s) => div(
+    U.uiRow(
+      { class: 'controls' },
+      U.uiButton(
+        { onclick: () => { s.running = !s.running; } },
+        s.running ? t('Pause', { ja: '止める' }) : t('Resume', { ja: '再開する' }),
+      ),
+      U.uiText({ class: 'nowrap' }, t('Speed', { ja: '速さ' })),
+      U.uiRange({ value: s.speed, min: 0, max: 200, style: { width: '200px', flex: 'none' }, oninput: (e) => { s.speed = Number(e.target.value); } }),
+      output({ class: 'nowrap' }, t`${s.fps} frames per second`),
+    ),
+    canvas({ class: 'stage', island: true, ref: 'stage', width: 480, height: 270 }),
+  ));
 
   // The loop is plain canvas code. It reads appC.speed and appC.running every frame (reading state
   // never redraws), and writes appC.fps once per second (assigning redraws the row above).
@@ -232,19 +223,19 @@
       selector,
       {},
       () =>
-        U.uiRow({
-          children: [
-            U.uiText({ class: 'nowrap', children: [title()] }),
-            // With triggerChildren the dialog draws its own "open" button.
-            // triggerChildren を渡すと、ダイアログが自分の「開く」ボタンを描きます。
-            dlg({
+        U.uiRow(
+          U.uiText({ class: 'nowrap' }, title()),
+          // With triggerChildren the dialog draws its own "open" button.
+          // triggerChildren を渡すと、ダイアログが自分の「開く」ボタンを描きます。
+          dlg(
+            {
               triggerChildren: [t('Open dialog', { ja: 'ダイアログを開く' })],
               title: title(),
-              children: [t('Compare my colours with the box that opened me.', { ja: '開いた箱と、このダイアログの色を見比べてください。' })],
-              actions: [U.uiButton({ variant: 'primary', children: [t('Close', { ja: '閉じる' })], onclick: () => dlg.close() })],
-            }),
-          ],
-        }),
+              actions: [U.uiButton({ variant: 'primary', onclick: () => dlg.close() }, t('Close', { ja: '閉じる' }))],
+            },
+            t('Compare my colours with the box that opened me.', { ja: '開いた箱と、このダイアログの色を見比べてください。' }),
+          ),
+        ),
       // The dialog keeps state (open or closed), so it is registered with app.use() in `setup`.
       // ダイアログは状態 (開いているか) を持つので、`setup` の中で app.use() を使って登録します。
       { ...options, setup: (a) => { dlg = a.use(U.createDialog()); } },

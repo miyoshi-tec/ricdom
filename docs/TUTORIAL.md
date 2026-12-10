@@ -1,4 +1,4 @@
-# What is ricdom? — A JavaScript UI library where "you write the UI as objects, and the screen follows when you assign to state"
+# What is ricdom? — A JavaScript UI library where "you write the UI with plain functions, and the screen follows when you assign to state"
 
 ricdom is a JavaScript UI library built around **data binding**. It was made for "building
 comfortable, valuable UIs" for web pages and web apps that run in a web browser (such as Chrome) or
@@ -56,9 +56,9 @@ follows whenever you assign to the data.
 I am convinced that simplicity is one clear value in the face of a nature that heads toward chaos
 when left alone.
 
-### Feature 2: Write the UI as plain objects
+### Feature 2: Write the UI with plain functions
 
-The second feature is that you write HTML as **plain JavaScript objects**.
+The second feature is that you write HTML as **calls of plain JavaScript functions**.
 
 When you handle HTML from a program (JavaScript), "how to write the HTML" is a real struggle.
 Concatenating strings on and on is one answer, but then you end up replacing the HTML wholesale, and
@@ -66,24 +66,25 @@ updating just one part of it is hard. Extending the language, as React does (JSX
 solution, but it needs a compiler.
 
 JAVIS.js invented **JSAN** (JavaScript Array Notation, a way of writing HTML as arrays). In ricdom
-you write **objects**, `{ tag, children }`, instead of arrays. It is slightly longer than an array,
-but it is clear where the attributes and the children go, and TypeScript types apply to it as is.
+there is **one function per tag**, and you pass it the attributes and the children. It is clear where
+the attributes and the children go, and TypeScript types apply to it as is.
 
 ```html
 <button>Hello ricdom</button>
 ```
 
 ```js
-{ tag: 'button', children: ['Hello ricdom'] }
+button('Hello ricdom')
 ```
 
-- `tag` is the tag name
-- `children` is the content. A string is shown as is; an object becomes a child element. List them in an array
+- The functions are in `ricdom.tags`. Take out the ones you use: `const { button, div } = ricdom.tags;`
+- The arguments are the content. A string is shown as is; what another tag function returns becomes a
+  child element. Line up as many as you like
 
 ### Hierarchy
 
-HTML can express a hierarchy. Objects can do the same. You just line up more objects inside
-`children`.
+HTML can express a hierarchy. Function calls can do the same. You just call more functions inside
+the parentheses.
 
 ```html
 <div>
@@ -93,30 +94,46 @@ HTML can express a hierarchy. Objects can do the same. You just line up more obj
 ```
 
 ```js
-{ tag: 'div', children: [
-  { tag: 'button', children: ['OK'] },
-  { tag: 'button', children: ['NG'] },
-] }
+div(
+  button('OK'),
+  button('NG'),
+)
 ```
 
 ### Attributes
 
-HTML tag attributes are written as **keys** of the same object. Event attributes in particular
-(`onclick` and so on) are written as functions (arrow functions).
+HTML tag attributes are written as an **object, in front of the content**. Leave it out when there are
+no attributes. Event attributes in particular (`onclick` and so on) are written as functions (arrow
+functions).
 
 ```html
 <button onclick="alert('HELLO!!!')">Hello ricdom</button>
 ```
 
 ```js
-{ tag: 'button', onclick: () => alert('HELLO!!!'), children: ['Hello ricdom'] }
+button({ onclick: () => alert('HELLO!!!') }, 'Hello ricdom')
 ```
 
-All in all, almost anything you can write in HTML can be written as an object just as it is.
+All in all, almost anything you can write in HTML can be written this way just as it is.
 
-### The benefit of writing objects
+### What a tag function returns
 
-So what is so good about being able to write HTML almost as is in objects? You might think, "Isn't
+There is no magic in these functions. Each one only puts its arguments into a **plain object** and
+returns it.
+
+```js
+button({ type: 'button' }, 'Hello ricdom')
+// → { tag: 'button', type: 'button', children: ['Hello ricdom'] }
+```
+
+This object is what ricdom works with: it draws these objects, compares them, and turns them into DOM.
+So you can also write the object yourself, and that is handy when the UI itself is data (a drawing kept
+in the state, or a screen loaded from JSON). For everything else the functions are shorter, and this
+document uses them.
+
+### The benefit of writing HTML in JavaScript
+
+So what is so good about being able to write HTML almost as is in JavaScript? You might think, "Isn't
 that just a different way of writing the same thing?"
 
 Not at all. This is **JavaScript**. Variables, functions, the ternary operator, `map()`, if
@@ -158,7 +175,9 @@ Display it with `ricdom.createApp()`. There are three arguments: **where** (a se
 element), **which data** (the state), and **how to draw it** (the render function).
 
 ```js
-ricdom.createApp('#app', {}, () => ({ tag: 'button', children: ['Hello ricdom'] }));
+const { button } = ricdom.tags;
+
+ricdom.createApp('#app', {}, () => button('Hello ricdom'));
 ```
 
 In this example we pass `'#app'` as the selector, an empty object as the state, and "a function that
@@ -166,7 +185,7 @@ returns a button" as the render function. It means "display a button inside `#ap
 
 - The selector string is anything you can pass to `document.querySelector()`. Passing the element itself is fine too
 - The state is explained later. An empty one will do for now
-- The render function is "a function that returns an object". `createApp()` calls it and turns the returned object into DOM
+- The render function is "a function that returns what to show". `createApp()` calls it and turns what it returns into DOM
 
 ### (4) Running it
 
@@ -176,7 +195,9 @@ though).
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', {}, () => ({ tag: 'button', children: ['Hello ricdom'] }));
+const { button } = ricdom.tags;
+
+ricdom.createApp('#app', {}, () => button('Hello ricdom'));
 </script>
 ```
 
@@ -190,7 +211,7 @@ me for it, so I will praise myself.
 
 ## 3. Specifying attributes
 
-HTML tag attributes are specified as keys of the object. For example, to give a button a `style` and
+HTML tag attributes are specified in the object you pass first. For example, to give a button a `style` and
 an `onclick`, it looks like this.
 
 ```html
@@ -198,10 +219,7 @@ an `onclick`, it looks like this.
 ```
 
 ```js
-{ tag: 'button',
-  style: { height: '70px', background: '#e77' },
-  onclick: () => alert('HELLO!!'),
-  children: ['Hello ricdom'] }
+button({ style: { height: '70px', background: '#e77' }, onclick: () => alert('HELLO!!') }, 'Hello ricdom')
 ```
 
 I think you can see that the content of the HTML is expressed almost as is.
@@ -214,12 +232,9 @@ I think you can see that the content of the HTML is expressed almost as is.
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', {}, () => ({
-  tag: 'button',
-  style: { height: '70px', background: '#e77' },
-  onclick: () => alert('HELLO!!'),
-  children: ['Hello ricdom'],
-}));
+const { button } = ricdom.tags;
+
+ricdom.createApp('#app', {}, () => button({ style: { height: '70px', background: '#e77' }, onclick: () => alert('HELLO!!') }, 'Hello ricdom'));
 </script>
 ```
 
@@ -235,18 +250,17 @@ return three divs. That state is passed to the render function as its argument `
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'div', children: [s.hu] },
-    { tag: 'div', children: [s.ji] },
-    { tag: 'div', children: [s.ko] },
-  ],
-}));
+const { div } = ricdom.tags;
+
+ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => div(
+  div(s.hu),
+  div(s.ji),
+  div(s.ko),
+));
 </script>
 ```
 
-When you write `{ tag: 'div', children: [s.hu] }`, `s.hu` is expanded, and it is the same as writing
-`{ tag: 'div', children: [111] }`. Check that the divs show 111, 222, and 333.
+When you write `div(s.hu)`, `s.hu` is expanded, and it is the same as writing `div(111)`. Check that the divs show 111, 222, and 333.
 
 It displayed as expected. It displayed, yes, but is this the goal? No, no. This is only the entrance.
 
@@ -258,13 +272,13 @@ with `setInterval()`.
 ```html live
 <div id="app"></div>
 <script>
-const app = ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'div', children: [s.hu] },
-    { tag: 'div', children: [s.ji] },
-    { tag: 'div', children: [s.ko] },
-  ],
-}));
+const { div } = ricdom.tags;
+
+const app = ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => div(
+  div(s.hu),
+  div(s.ji),
+  div(s.ko),
+));
 
 setInterval(() => app.hu++,  500);  // every 0.5 s
 setInterval(() => app.ji++, 1500);  // every 1.5 s
@@ -291,8 +305,10 @@ If you modify **the original object** you passed to `createApp()` directly, the 
 move.
 
 ```js
+const { div } = ricdom.tags;
+
 const state = { hu: 111 };
-const app = ricdom.createApp('#app', state, (s) => ({ tag: 'div', children: [s.hu] }));
+const app = ricdom.createApp('#app', state, (s) => div(s.hu));
 
 state.hu = 999;  // ✗ nothing happens (the one being tracked is app)
 app.hu = 999;    // ✓ re-rendered
@@ -316,33 +332,34 @@ closed way, as in object-oriented programming.
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'div', children: [s.hu] },
-    { tag: 'div', children: [s.ji] },
-    { tag: 'div', children: [s.ko] },
-    { tag: 'button', onclick: () => { s.hu++; }, children: ['hu++'] },
-  ],
-}));
+const { button, div } = ricdom.tags;
+
+ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => div(
+  div(s.hu),
+  div(s.ji),
+  div(s.ko),
+  button({ onclick: () => { s.hu++; } }, 'hu++'),
+));
 </script>
 ```
 
 You only need to keep the return value when you touch the state from outside the render function, as
 with `setInterval()`.
 
-### The only rule for the render function is to "return an object"
+### The only rule for the render function is to "return what to show"
 
-The rule for the render function of `createApp()` is to "return an object (or an array of them)"; as
+The rule for the render function of `createApp()` is to "return an element (or an array of them)"; as
 long as you keep to that, what goes on inside is up to you. For example, you can even `map()` over
-the keys of the state to build objects and return them.
+the keys of the state to build elements and return them. An array can be passed as a child just as it is.
 
 ```html live
 <div id="app"></div>
 <script>
-const app = ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => ({
-  tag: 'div',
-  children: Object.keys(s).map((k) => ({ tag: 'div', children: [`${k}: ${s[k]}`] })),
-}));
+const { div } = ricdom.tags;
+
+const app = ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => div(
+  Object.keys(s).map((k) => div(`${k}: ${s[k]}`)),
+));
 
 setInterval(() => app.hu++,  500);
 setInterval(() => app.ji++, 1500);
@@ -364,13 +381,13 @@ The argument `ev` passed to an event function is the browser's event object itse
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { hu: 111 }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'div', children: [`hu: ${s.hu}`] },
-    { tag: 'input', type: 'number', value: s.hu, oninput: (ev) => { s.hu = Math.trunc(ev.target.value); } },
-    { tag: 'button', onclick: () => { s.hu++; }, children: ['hu++'] },
-  ],
-}));
+const { button, div, input } = ricdom.tags;
+
+ricdom.createApp('#app', { hu: 111 }, (s) => div(
+  div(`hu: ${s.hu}`),
+  input({ type: 'number', value: s.hu, oninput: (ev) => { s.hu = Math.trunc(ev.target.value); } }),
+  button({ onclick: () => { s.hu++; } }, 'hu++'),
+));
 </script>
 ```
 
@@ -385,14 +402,19 @@ changing attributes, and using the features of HTML as they are.
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { hu: 11 }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'div', children: [`hu: ${s.hu}`] },
-    { tag: 'input', type: 'range', min: 0, max: 50,   // ← here
-      value: s.hu, oninput: (ev) => { s.hu = Math.trunc(ev.target.value); } },
-    { tag: 'button', onclick: () => { s.hu++; }, children: ['hu++'] },
-  ],
-}));
+const { button, div, input } = ricdom.tags;
+
+ricdom.createApp('#app', { hu: 11 }, (s) => div(
+  div(`hu: ${s.hu}`),
+  input({
+    type: 'range',
+    min: 0,
+    max: 50, // ← here
+    value: s.hu,
+    oninput: (ev) => { s.hu = Math.trunc(ev.target.value); },
+  }),
+  button({ onclick: () => { s.hu++; } }, 'hu++'),
+));
 </script>
 ```
 
@@ -417,16 +439,15 @@ style: { background: `rgb(${s.r}, ${s.g}, ${s.b})` }
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { r: 200, g: 200, b: 200 }, (s) => ({
-  tag: 'div',
-  style: { padding: '10px', background: `rgb(${s.r}, ${s.g}, ${s.b})` },
-  children: [
-    `rgb(${s.r}, ${s.g}, ${s.b})`,
-    { tag: 'div', children: ['R: ', { tag: 'input', type: 'range', min: 0, max: 255, value: s.r, oninput: (ev) => { s.r = Math.trunc(ev.target.value); } }, s.r] },
-    { tag: 'div', children: ['G: ', { tag: 'input', type: 'range', min: 0, max: 255, value: s.g, oninput: (ev) => { s.g = Math.trunc(ev.target.value); } }, s.g] },
-    { tag: 'div', children: ['B: ', { tag: 'input', type: 'range', min: 0, max: 255, value: s.b, oninput: (ev) => { s.b = Math.trunc(ev.target.value); } }, s.b] },
-  ],
-}));
+const { div, input } = ricdom.tags;
+
+ricdom.createApp('#app', { r: 200, g: 200, b: 200 }, (s) => div(
+  { style: { padding: '10px', background: `rgb(${s.r}, ${s.g}, ${s.b})` } },
+  `rgb(${s.r}, ${s.g}, ${s.b})`,
+  div('R: ', input({ type: 'range', min: 0, max: 255, value: s.r, oninput: (ev) => { s.r = Math.trunc(ev.target.value); } }), s.r),
+  div('G: ', input({ type: 'range', min: 0, max: 255, value: s.g, oninput: (ev) => { s.g = Math.trunc(ev.target.value); } }), s.g),
+  div('B: ', input({ type: 'range', min: 0, max: 255, value: s.b, oninput: (ev) => { s.b = Math.trunc(ev.target.value); } }), s.b),
+));
 </script>
 ```
 
@@ -457,10 +478,10 @@ This time it is HSLA. This is the final boss of this document.
 It is an application of everything so far, so there is not much to explain in depth, but two small
 tricks appear here for the first time.
 
-The first is that we make `control()`, a **function that returns an object**, to share the tag
+The first is that we make `control()`, a **function that returns an element**, to share the tag
 descriptions that tend to get redundant and monotonous. You could call it a light form of "making a
 component". When it comes to components proper, we tend to think in grand terms — classes,
-encapsulation, inheritance — but here we only gather things into "a function that builds an object
+encapsulation, inheritance — but here we only gather things into "a function that builds an element
 and returns it". The UI components of ricdom (`ricdom/ui`) are built the same way at the root.
 
 (While I was at it, I also added `onwheel` so that it can be operated with the mouse wheel.
@@ -479,34 +500,37 @@ become unreadable.
 ```html live
 <div id="app"></div>
 <script>
+const { div, input } = ricdom.tags;
+
 ricdom.createApp('#app', { h: 200, s: 75, l: 75, a: 100 }, (s) => {
-  const control = (label, k, max, min = 0) => ({
-    tag: 'div',
-    onwheel: (ev) => {
-      s[k] = Math.min(max, Math.max(min, s[k] + (ev.deltaY <= 0 ? 5 : -5)));
-      ev.preventDefault();
+  const control = (label, k, max, min = 0) => div(
+    {
+      onwheel: (ev) => {
+        s[k] = Math.min(max, Math.max(min, s[k] + (ev.deltaY <= 0 ? 5 : -5)));
+        ev.preventDefault();
+      },
     },
-    children: [
-      label,
-      { tag: 'input', type: 'number', min, max, value: s[k], style: { textAlign: 'right' },
-        oninput: (ev) => { s[k] = Math.trunc(ev.target.value); } },
-      { tag: 'input', type: 'range', min, max, value: s[k],
-        oninput: (ev) => { s[k] = Math.trunc(ev.target.value); } },
-    ],
-  });
+    label,
+    input({
+      type: 'number',
+      min,
+      max,
+      value: s[k],
+      style: { textAlign: 'right' },
+      oninput: (ev) => { s[k] = Math.trunc(ev.target.value); },
+    }),
+    input({ type: 'range', min, max, value: s[k], oninput: (ev) => { s[k] = Math.trunc(ev.target.value); } }),
+  );
   const hsla = `hsla(${s.h}, ${s.s}%, ${s.l}%, ${s.a}%)`;
 
-  return {
-    tag: 'div',
-    style: { padding: '10px', background: hsla, color: s.l < 45 ? '#eee' : '#111' },
-    children: [
-      hsla,
-      control('H: ', 'h', 360),
-      control('S: ', 's', 100),
-      control('L: ', 'l', 100),
-      control('A: ', 'a', 100),
-    ],
-  };
+  return div(
+    { style: { padding: '10px', background: hsla, color: s.l < 45 ? '#eee' : '#111' } },
+    hsla,
+    control('H: ', 'h', 360),
+    control('S: ', 's', 100),
+    control('L: ', 'l', 100),
+    control('A: ', 'a', 100),
+  );
 });
 </script>
 ```
@@ -533,17 +557,21 @@ style: { overflow: 'hidden', transition: 'height 0.3s', height: `${s.open ? s.it
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { items: ['item-01', 'item-02', 'item-03', 'item-04'], open: false }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'div', style: { cursor: 'pointer', userSelect: 'none' },
-      onclick: () => { s.open = !s.open; },
-      children: [`${s.open ? '▼' : '▶'} Accordion list`] },
-    { tag: 'div',
+const { button, div } = ricdom.tags;
+
+ricdom.createApp('#app', { items: ['item-01', 'item-02', 'item-03', 'item-04'], open: false }, (s) => div(
+  div(
+    { style: { cursor: 'pointer', userSelect: 'none' }, onclick: () => { s.open = !s.open; } },
+    `${s.open ? '▼' : '▶'} Accordion list`,
+  ),
+  div(
+    {
       style: { paddingLeft: '15px', overflow: 'hidden', transition: 'height 0.3s', height: `${s.open ? s.items.length * 28 : 0}px` },
-      children: s.items.map((it, i) => ({ tag: 'div', style: { height: '28px' }, children: [`${i + 1}: ${it}`] })) },
-    { tag: 'button', onclick: () => { s.items = [...s.items, `item-0${s.items.length + 1}`]; }, children: ['Append'] },
-  ],
-}));
+    },
+    s.items.map((it, i) => div({ style: { height: '28px' } }, `${i + 1}: ${it}`)),
+  ),
+  button({ onclick: () => { s.items = [...s.items, `item-0${s.items.length + 1}`]; } }, 'Append'),
+));
 </script>
 ```
 
@@ -562,15 +590,16 @@ division of roles: "state → compute the style → CSS animates by itself".
 Here is the SVG you have been waiting for. SVG tags (`svg` / `rect` / `circle`) can be placed with
 exactly the same notation as HTML tags.
 
-Here, 200 points bounce around inside a frame. The display fits in the following 4 lines. Inside the
+Here, 200 points bounce around inside a frame. The display fits in the following few lines. Inside the
 `svg` there is a background `rect`, and after it 200 `circle`s are expanded with `map()`. That is
 all.
 
 ```js
-{ tag: 'svg', width: W + 10, height: H + 10, stroke: '#111', fill: '#ddd', children: [
-  { tag: 'rect', x: 0, y: 0, width: W + 10, height: H + 10 },
-  ...s.points.map((p) => ({ tag: 'circle', cx: p.x + 5, cy: p.y + 5, r: 5, fill: `hsl(${p.hue}, 75%, 75%)` })),
-] }
+svg(
+  { width: W + 10, height: H + 10, stroke: '#111', fill: '#ddd' },
+  rect({ x: 0, y: 0, width: W + 10, height: H + 10 }),
+  ...s.points.map((p) => circle({ cx: p.x + 5, cy: p.y + 5, r: 5, fill: `hsl(${p.hue}, 75%, 75%)` })),
+)
 ```
 
 The animation runs at 20fps with `setInterval()`, and after moving the points we
@@ -581,6 +610,8 @@ top level and one level down, so it does not notice when you only move the point
 ```html live
 <div id="app"></div>
 <script>
+const { circle, div, input, rect, svg } = ricdom.tags;
+
 const W = 333, H = 111;
 const makePoint = () => ({
   x: Math.random() * W, y: Math.random() * H,
@@ -593,19 +624,19 @@ const move = (p, speed) => {
   if (p.y < 0) { p.y = 0; p.vy *= -1; }  if (p.y > H) { p.y = H; p.vy *= -1; }
 };
 
-const app = ricdom.createApp('#app', { points: Array.from({ length: 200 }, makePoint), speed: 10 }, (s) => ({
-  tag: 'div',
-  onwheel: (ev) => { s.speed += ev.deltaY <= 0 ? 1 : -1; ev.preventDefault(); },
-  children: [
-    { tag: 'svg', width: W + 10, height: H + 10, stroke: '#111', fill: '#ddd', children: [
-      { tag: 'rect', x: 0, y: 0, width: W + 10, height: H + 10 },
-      ...s.points.map((p) => ({ tag: 'circle', cx: p.x + 5, cy: p.y + 5, r: 5, fill: `hsl(${p.hue}, 75%, 75%)` })),
-    ] },
-    { tag: 'div', children: ['speed: ',
-      { tag: 'input', type: 'range', min: -10, max: 30, value: s.speed, oninput: (ev) => { s.speed = Number(ev.target.value); } },
-      s.speed] },
-  ],
-}));
+const app = ricdom.createApp('#app', { points: Array.from({ length: 200 }, makePoint), speed: 10 }, (s) => div(
+  { onwheel: (ev) => { s.speed += ev.deltaY <= 0 ? 1 : -1; ev.preventDefault(); } },
+  svg(
+    { width: W + 10, height: H + 10, stroke: '#111', fill: '#ddd' },
+    rect({ x: 0, y: 0, width: W + 10, height: H + 10 }),
+    ...s.points.map((p) => circle({ cx: p.x + 5, cy: p.y + 5, r: 5, fill: `hsl(${p.hue}, 75%, 75%)` })),
+  ),
+  div(
+    'speed: ',
+    input({ type: 'range', min: -10, max: 30, value: s.speed, oninput: (ev) => { s.speed = Number(ev.target.value); } }),
+    s.speed,
+  ),
+));
 
 setInterval(() => {
   for (const p of app.points) move(p, app.speed);
@@ -633,6 +664,8 @@ marked with `island: true` at all.
 ```html live
 <div id="app"></div>
 <script>
+const { canvas, div, input } = ricdom.tags;
+
 // Drawing is done outside ricdom. After changing the state, wait for that render to finish (nextRender) and draw it yourself.
 const paint = () => {
   const cv = app.refs.get('cv');
@@ -645,14 +678,12 @@ const paint = () => {
 };
 const onRange = (k) => (ev) => { app[k] = Number(ev.target.value); app.nextRender().then(paint); };
 
-const app = ricdom.createApp('#app', { r: 120, g: 180, b: 220 }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'canvas', island: true, width: 320, height: 80, ref: 'cv', style: { display: 'block', border: '1px solid #999' } },
-    { tag: 'div', children: ['R: ', { tag: 'input', type: 'range', min: 0, max: 255, value: s.r, oninput: onRange('r') }] },
-    { tag: 'div', children: ['G: ', { tag: 'input', type: 'range', min: 0, max: 255, value: s.g, oninput: onRange('g') }] },
-    { tag: 'div', children: ['B: ', { tag: 'input', type: 'range', min: 0, max: 255, value: s.b, oninput: onRange('b') }] },
-  ],
-}));
+const app = ricdom.createApp('#app', { r: 120, g: 180, b: 220 }, (s) => div(
+  canvas({ island: true, width: 320, height: 80, ref: 'cv', style: { display: 'block', border: '1px solid #999' } }),
+  div('R: ', input({ type: 'range', min: 0, max: 255, value: s.r, oninput: onRange('r') })),
+  div('G: ', input({ type: 'range', min: 0, max: 255, value: s.g, oninput: onRange('g') })),
+  div('B: ', input({ type: 'range', min: 0, max: 255, value: s.b, oninput: onRange('b') })),
+));
 paint();
 </script>
 ```
@@ -681,15 +712,19 @@ methods: { add() { this.items.push(this.item) }, del(idx) { this.items.splice(id
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { items: ['aaa', 'bbb', 'ccc'], item: 'Hello ricdom' }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'ol', children: s.items.map((it, i) => ({ tag: 'li', children: [
-      it, ' ', { tag: 'button', onclick: () => { s.items = s.items.filter((_, j) => j !== i); }, children: ['x'] },
-    ] })) },
-    { tag: 'input', value: s.item, oninput: (ev) => { s.item = ev.target.value; } },
-    { tag: 'button', onclick: () => { s.items = [...s.items, s.item]; }, children: ['Add'] },
-  ],
-}));
+const { button, div, input, li, ol } = ricdom.tags;
+
+ricdom.createApp('#app', { items: ['aaa', 'bbb', 'ccc'], item: 'Hello ricdom' }, (s) => div(
+  ol(
+    s.items.map((it, i) => li(
+      it,
+      ' ',
+      button({ onclick: () => { s.items = s.items.filter((_, j) => j !== i); } }, 'x'),
+    )),
+  ),
+  input({ value: s.item, oninput: (ev) => { s.item = ev.target.value; } }),
+  button({ onclick: () => { s.items = [...s.items, s.item]; } }, 'Add'),
+));
 </script>
 ```
 
@@ -708,14 +743,39 @@ At the end of the JAVIS article, under "testing it as a library", there were `ui
 was the beginning of RicUI, and of `ricdom/ui`.
 
 Remember the `control()` we made for HSLA in chapter 8. Just by gathering it into
-**a function that returns an object**, it became a component. The 29 components of `ricdom/ui` are
-the same at the root.
+**a function that returns an element**, it became a component. The 29 components of `ricdom/ui` are
+the same at the root, and you call them in the same way as a tag: `uiButton({ variant: 'primary' }, 'OK')`.
 
 ```js
 // Inside, uiRange of ricdom/ui is pretty much this (the real one adds the CSS class of the theme and a11y attributes)
 const uiRange = ({ value, min = 0, max = 100, oninput }) =>
-  ({ tag: 'input', type: 'range', value, min, max, oninput, class: 'ric-range' });
+  input({ type: 'range', value, min, max, oninput, class: 'ric-range' });
 ```
+
+To make a component of your own that is called in that same way, with the props first and any number of
+children after them, wrap its function in `component()`. The function receives the two parts separately.
+
+```html live
+<div id="app"></div>
+<script>
+const { button, div, strong } = ricdom.tags;
+
+const card = ricdom.component(({ title, ...rest }, children) => div(
+  { ...rest, style: { padding: '10px', border: '1px solid #999' } },
+  strong(title),
+  div(children),
+));
+
+ricdom.createApp('#app', { hu: 111 }, (s) => card(
+  { title: 'My card' },
+  `hu: ${s.hu} `,
+  button({ onclick: () => { s.hu++; } }, 'hu++'),
+));
+</script>
+```
+
+An HTML tag, a component of `ricdom/ui` and a component of yours: all three are called as
+`f(props, ...children)`, and the props can be left out. There is only one way of calling to remember.
 
 And "generating the UI automatically from the data" became **`createTweakPanel`**. Pass it an
 object, and it automatically grows a slider for a number, a checkbox for a boolean, an input field
@@ -741,7 +801,8 @@ For the details of how to make and use components, see §4–§8 of [GUIDE.md](G
 ## 14. API
 
 Here I explain the API of the ricdom core. I said "one", but to be exact it is
-**`createApp()` and the four methods and one property that its return value has**.
+**`createApp()`, the four methods and one property that its return value has**, and the two helpers for
+writing elements that you have already seen: **`tags`** (chapter 1) and **`component()`** (chapter 13).
 
 ### `createApp(target, state, render, options?)`
 
@@ -749,7 +810,7 @@ Here I explain the API of the ricdom core. I said "one", but to be exact it is
 |---|---|---|
 | `target` | string or element | Where to render. A string is passed to `document.querySelector()`. If it is not found, it waits once for `DOMContentLoaded`, and if it is still not there, it calls `console.error` and returns an app that does nothing (it does not throw) |
 | `state` | object | The data to track. It is tracked **shallowly** (the top level and one level down. For the second level and deeper, see chapter 15) |
-| `render` | function `(s) => node` | The render function. `s` receives the state (the tracked version of it). Returns an object / array / string / number / `null` |
+| `render` | function `(s) => node` | The render function. `s` receives the state (the tracked version of it). Returns an element (what a tag function returns) / array / string / number / `null` |
 | `options.setup` | function `(app) => void` | Called just before the first render (used to register components. [GUIDE.md](GUIDE.md) §5) |
 
 **Return value**: a Proxy (`app`) that tracks `state`. Assigning to it, as in `app.hu = 1`,
@@ -786,7 +847,7 @@ this.
   In the development build, a `console.warn` tells you about a deep assignment that did not lead to
   a re-render
 - **`key`**: a key for reusing the DOM when a list is reordered. Make it unique among siblings
-- **Islands**: write `{ tag: 'div', island: true }` and ricdom does not touch the inside. It is the place for `<canvas>` or external libraries
+- **Islands**: write `div({ island: true })` and ricdom does not touch the inside. It is the place for `<canvas>` or external libraries
 - **UI components `ricdom/ui`**: 29 components, such as buttons, inputs, dialog, popup, toast,
   tooltip, dropdown, splitter, tabs, accordion, the tweak panel, and Markdown display. The
   accordion, tabs, pull-down, and splitter that I wrote I would be "grateful for" in the JAVIS
@@ -809,7 +870,7 @@ of each point in ricdom (v2).
 | Drawback of JAVIS (2024) | ricdom (2026) |
 |---|---|
 | Not well known | Unchanged. This is a matter of getting the word out rather than of how good the library is, so I start by publishing this document and the samples |
-| The JSAN notation is its own invention and hard to spread | Plain objects instead of arrays. It is the same shape as JSON, so it needs no explanation. TypeScript types apply, too |
+| The JSAN notation is its own invention and hard to spread | Ordinary function calls that return plain objects. There is no notation of its own to learn. TypeScript types apply, too |
 | Few UI components; you have no choice but to make your own | 29 components in `ricdom/ui`. Their holes were plugged by being used in 14 in-house apps |
 | The resize event lags one beat behind | splitter / scrollPane follow by measuring with rAF. The polling (`_Hz`) itself is gone |
 | `bind()` cannot be removed | `app.unmount()` |

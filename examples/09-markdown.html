@@ -63,6 +63,10 @@
   // Short names for the UI components and the Markdown editor.
   // UI 部品と Markdown エディタを短い名前で呼べるようにします。
   const U = ricdomUI;
+
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { div, h1, h2, p } = ricdom.tags;
   const MD = ricdomMdEditor;
 
   // Site helper: t(text, { ja: '...' }) returns the text in the chosen language. Every string on this
@@ -114,110 +118,101 @@
   const app = ricdom.createApp(
     '#app',
     { body: SAMPLE },
-    (s) => ({
-      tag: 'div',
-      children: [
-        { tag: 'h1', class: 'page-title', children: ['Markdown'] },
-        { tag: 'p', class: 'note', children: [t(
+    (s) => div(
+      h1({ class: 'page-title' }, 'Markdown'),
+      p(
+        { class: 'note' },
+        t(
           'Two components show Markdown and code, and one edits Markdown. At the bottom of the page they work together as an editor with a live preview.',
           { ja: 'Markdown とコードを表示する部品が 2 つ、Markdown を編集する部品が 1 つあります。ページの最後では、それらを組み合わせて、プレビューつきのエディタにしています。' },
-        )] },
+        ),
+      ),
 
-        // ── uiMdPre ──
-        // `children` is the Markdown source as a string. uiMdPre turns it into ordinary elements
-        // (headings, lists, tables, ...) itself, with no other library. It covers a practical
-        // subset of Markdown, not all of it.
-        // `children` に Markdown の原稿を文字列で渡します。uiMdPre は、ほかのライブラリを使わずに、それを
-        // 普通の要素 (見出し・リスト・表など) に変換します。対応しているのは Markdown のうち実用的な範囲で、
-        // すべてではありません。
-        { tag: 'h2', class: 'section', children: ['uiMdPre'] },
-        { tag: 'p', class: 'note', children: [t('Draws a Markdown string: headings, bold, italic, code, links, lists, quotes, tables, code blocks.', { ja: 'Markdown の文字列を描画します。見出し・太字・斜体・コード・リンク・リスト・引用・表・コードブロックに対応しています。' })] },
-        U.uiPanel({
-          children: [
-            U.uiMdPre({
-              children: [
-                [
-                  '## ' + t('Heading', { ja: '見出し' }),
-                  '',
-                  t('**bold**, *italic*, `code` and a [link](https://github.com/miyoshi-tec/ricdom)', { ja: '**太字**・*斜体*・`code`・[リンク](https://github.com/miyoshi-tec/ricdom)' }),
-                  '',
-                  '- ' + t('Item A', { ja: '項目 A' }),
-                  '- ' + t('Item B', { ja: '項目 B' }),
-                  '',
-                  '1. ' + t('Step 1', { ja: '手順 1' }),
-                  '2. ' + t('Step 2', { ja: '手順 2' }),
-                  '',
-                  '> ' + t('A quotation', { ja: '引用' }),
-                  '',
-                  '```js',
-                  "console.log('hello');",
-                  '```',
-                ].join('\n'),
-              ],
-            }),
-          ],
-        }),
+      // ── uiMdPre ──
+      // Pass the Markdown source as a string. uiMdPre turns it into ordinary elements
+      // (headings, lists, tables, ...) itself, with no other library. It covers a practical
+      // subset of Markdown, not all of it.
+      // Markdown の原稿を文字列で渡します。uiMdPre は、ほかのライブラリを使わずに、それを
+      // 普通の要素 (見出し・リスト・表など) に変換します。対応しているのは Markdown のうち実用的な範囲で、
+      // すべてではありません。
+      h2({ class: 'section' }, 'uiMdPre'),
+      p({ class: 'note' }, t('Draws a Markdown string: headings, bold, italic, code, links, lists, quotes, tables, code blocks.', { ja: 'Markdown の文字列を描画します。見出し・太字・斜体・コード・リンク・リスト・引用・表・コードブロックに対応しています。' })),
+      U.uiPanel(
+        U.uiMdPre(
+          [
+            '## ' + t('Heading', { ja: '見出し' }),
+            '',
+            t('**bold**, *italic*, `code` and a [link](https://github.com/miyoshi-tec/ricdom)', { ja: '**太字**・*斜体*・`code`・[リンク](https://github.com/miyoshi-tec/ricdom)' }),
+            '',
+            '- ' + t('Item A', { ja: '項目 A' }),
+            '- ' + t('Item B', { ja: '項目 B' }),
+            '',
+            '1. ' + t('Step 1', { ja: '手順 1' }),
+            '2. ' + t('Step 2', { ja: '手順 2' }),
+            '',
+            '> ' + t('A quotation', { ja: '引用' }),
+            '',
+            '```js',
+            "console.log('hello');",
+            '```',
+          ].join('\n'),
+        ),
+      ),
 
-        // ── uiCodePre ──
-        // Pass code as a string in `children` (`lang` names the language for highlight.js), or pass
-        // any value as `obj` and it is shown as JSON. Because render runs again on every change,
-        // the second block follows what you type into the editor below.
-        // コードは `children` に文字列で渡します (`lang` は highlight.js に伝える言語名です)。`obj` に値を渡すと、
-        // JSON として表示されます。render は変更のたびに実行されるので、2 つ目のブロックは、下のエディタに
-        // 打った内容に追従します。
-        { tag: 'h2', class: 'section', children: ['uiCodePre'] },
-        { tag: 'p', class: 'note', children: [t('Shows code, or any value as JSON. The second block counts the text in the editor below, so it changes as you type there.', { ja: 'コードを表示します。値を渡すと JSON で表示します。2 つ目のブロックは下のエディタの文字を数えているので、エディタに入力すると変わります。' })] },
-        {
-          tag: 'div',
-          class: 'demo',
-          children: [
-            U.uiCodePre({
-              lang: 'javascript',
-              children: [
-                [
-                  "const app = ricdom.createApp('#app', { count: 0 }, (s) => ({",
-                  "  tag: 'button',",
-                  '  onclick: () => { s.count += 1; },',
-                  '  children: [String(s.count)],',
-                  '}));',
-                ].join('\n'),
-              ],
-            }),
-            U.uiCodePre({ obj: { characters: s.body.length, lines: s.body.split('\n').length } }),
-          ],
-        },
+      // ── uiCodePre ──
+      // Pass code as a string (`lang` names the language for highlight.js), or pass
+      // any value as `obj` and it is shown as JSON. Because render runs again on every change,
+      // the second block follows what you type into the editor below.
+      // コードは文字列で渡します (`lang` は highlight.js に伝える言語名です)。`obj` に値を渡すと、
+      // JSON として表示されます。render は変更のたびに実行されるので、2 つ目のブロックは、下のエディタに
+      // 打った内容に追従します。
+      h2({ class: 'section' }, 'uiCodePre'),
+      p({ class: 'note' }, t('Shows code, or any value as JSON. The second block counts the text in the editor below, so it changes as you type there.', { ja: 'コードを表示します。値を渡すと JSON で表示します。2 つ目のブロックは下のエディタの文字を数えているので、エディタに入力すると変わります。' })),
+      div(
+        { class: 'demo' },
+        U.uiCodePre(
+          { lang: 'javascript' },
+          [
+            'const { button } = ricdom.tags;',
+            "const app = ricdom.createApp('#app', { count: 0 }, (s) =>",
+            '  button({ onclick: () => { s.count += 1; } }, s.count),',
+            ');',
+          ].join('\n'),
+        ),
+        U.uiCodePre({ obj: { characters: s.body.length, lines: s.body.split('\n').length } }),
+      ),
 
-        // ── ricdom/md-editor ──
-        // The editor is used exactly like a textarea: value in, oninput out. The preview next to it
-        // is uiMdPre given the same string, so the two always agree. uiGrid puts them side by side
-        // when there is room for two columns of 280px, and stacks them when there is not.
-        // エディタは textarea と同じ使い方です: value で渡し、oninput で受け取ります。隣のプレビューは、
-        // 同じ文字列を渡した uiMdPre なので、両者はいつも一致します。uiGrid は、280px の列が 2 つ入る幅が
-        // あれば横に並べ、無ければ縦に積みます。
-        { tag: 'h2', class: 'section', children: ['ricdom/md-editor'] },
-        { tag: 'p', class: 'note', children: [t(
+      // ── ricdom/md-editor ──
+      // The editor is used exactly like a textarea: value in, oninput out. The preview next to it
+      // is uiMdPre given the same string, so the two always agree. uiGrid puts them side by side
+      // when there is room for two columns of 280px, and stacks them when there is not.
+      // エディタは textarea と同じ使い方です: value で渡し、oninput で受け取ります。隣のプレビューは、
+      // 同じ文字列を渡した uiMdPre なので、両者はいつも一致します。uiGrid は、280px の列が 2 つ入る幅が
+      // あれば横に並べ、無ければ縦に積みます。
+      h2({ class: 'section' }, 'ricdom/md-editor'),
+      p(
+        { class: 'note' },
+        t(
           'The left side is a real <textarea>: Markdown syntax is coloured by an invisible copy of the text layered behind it. The right side draws the same text with uiMdPre. The editor colours a little more syntax than uiMdPre draws (task lists and <autolinks>, for example).',
           { ja: '左は本物の <textarea> です。Markdown の構文は、背後に重ねた見えない写しが色分けしています。右は、同じ文字列を uiMdPre で描画したものです。エディタが色分けする構文は、uiMdPre が描画できる構文より少し広めです (タスクリストや <自動リンク> など)。' },
-        )] },
-        U.uiGrid({
-          columns: 'auto-fit 280px',
-          children: [
-            md({
-              value: s.body,
-              placeholder: t('Write Markdown…', { ja: 'Markdown を書いてください…' }),
-              wrapperClass: 'example-md-editor',
-              oninput: (ev) => {
-                s.body = ev.target.value;
-              },
-            }),
-            // minWidth: 0 lets a wide table or code block scroll inside the panel instead of
-            // widening the column.
-            // minWidth: 0 を付けると、幅の広い表やコードブロックが列を押し広げず、パネルの中でスクロールします。
-            U.uiPanel({ style: { minWidth: 0, overflowX: 'auto' }, children: [U.uiMdPre({ children: [s.body] })] }),
-          ],
+        ),
+      ),
+      U.uiGrid(
+        { columns: 'auto-fit 280px' },
+        md({
+          value: s.body,
+          placeholder: t('Write Markdown…', { ja: 'Markdown を書いてください…' }),
+          wrapperClass: 'example-md-editor',
+          oninput: (ev) => {
+            s.body = ev.target.value;
+          },
         }),
-      ],
-    }),
+        // minWidth: 0 lets a wide table or code block scroll inside the panel instead of
+        // widening the column.
+        // minWidth: 0 を付けると、幅の広い表やコードブロックが列を押し広げず、パネルの中でスクロールします。
+        U.uiPanel({ style: { minWidth: 0, overflowX: 'auto' } }, U.uiMdPre(s.body)),
+      ),
+    ),
     { setup: (a) => { md = a.use(MD.createMdEditor()); } },
   );
 

@@ -1,4 +1,4 @@
-# ricdom とは — 「UI をオブジェクトで書き、state に代入すると画面が追従する」JavaScript の UI ライブラリ
+# ricdom とは — 「UI を普通の関数で書き、state に代入すると画面が追従する」JavaScript の UI ライブラリ
 
 ricdom は、**データバインディング**を特徴とする JavaScript 製の UI ライブラリです。Web ブラウザ (Chrome など) や Electron の上で動く
 Web ページ・Web アプリの「快適で価値ある UI を構築する」ために作られています。
@@ -45,14 +45,14 @@ JAVIS.js の API は `render()` と `bind()` の 2 つでした。ricdom はそ�
 
 ### 特徴 2: UI を plain object で書く
 
-2 つ目の特徴は、HTML を **JavaScript の素のオブジェクト**で書くことです。
+2 つ目の特徴は、HTML を **JavaScript の普通の関数の呼び出し**で書くことです。
 
 HTML をプログラム (JavaScript) から扱うとき、「HTML をどう記述するか」でとても苦労します。文字列をひたすら連結するのも
 1 つの答えですが、その場合 HTML をまるごと差し替えることになり、一部分だけを更新するのに苦労します。React のように
 言語を拡張する (JSX) のも 1 つの解決策ですが、コンパイラが要ります。
 
-JAVIS.js は **JSAN** (JavaScript Array Notation、配列で HTML を書く記法) を発明しました。ricdom では、配列ではなく
-**オブジェクト** `{ tag, children }` で書きます。配列より少しだけ長いですが、属性と子要素の置き場所が明確で、
+JAVIS.js は **JSAN** (JavaScript Array Notation、配列で HTML を書く記法) を発明しました。ricdom には、
+**タグごとに 1 つの関数**があり、属性と子要素を渡します。属性と子要素の置き場所が明確で、
 TypeScript の型がそのまま付くからです。
 
 ```html
@@ -60,15 +60,15 @@ TypeScript の型がそのまま付くからです。
 ```
 
 ```js
-{ tag: 'button', children: ['Hello ricdom'] }
+button('Hello ricdom')
 ```
 
-- `tag` がタグ名です
-- `children` が中身です。文字列ならそのまま表示され、オブジェクトなら子要素になります。配列で並べます
+- 関数は `ricdom.tags` に入っています。使うものを取り出します: `const { button, div } = ricdom.tags;`
+- 引数が中身です。文字列ならそのまま表示され、別のタグの関数の戻り値なら子要素になります。いくつでも並べられます
 
 ### 階層構造
 
-HTML は階層構造を書けます。同じようにオブジェクトでも書けます。`children` の中にまたオブジェクトを並べるだけです。
+HTML は階層構造を書けます。同じように関数でも書けます。かっこの中で、また関数を呼ぶだけです。
 
 ```html
 <div>
@@ -78,29 +78,43 @@ HTML は階層構造を書けます。同じようにオブジェクトでも書
 ```
 
 ```js
-{ tag: 'div', children: [
-  { tag: 'button', children: ['OK'] },
-  { tag: 'button', children: ['NG'] },
-] }
+div(
+  button('OK'),
+  button('NG'),
+)
 ```
 
 ### 属性 (アトリビュート)
 
-HTML タグの属性は、同じオブジェクトの **キー**として書きます。特にイベント系の属性 (`onclick` など) は関数 (アロー関数) で書きます。
+HTML タグの属性は、**中身の前に、オブジェクトで**書きます。属性が無ければ省略します。特にイベント系の属性 (`onclick` など) は
+関数 (アロー関数) で書きます。
 
 ```html
 <button onclick="alert('HELLO!!!')">Hello ricdom</button>
 ```
 
 ```js
-{ tag: 'button', onclick: () => alert('HELLO!!!'), children: ['Hello ricdom'] }
+button({ onclick: () => alert('HELLO!!!') }, 'Hello ricdom')
 ```
 
-総じて、HTML で書けることは、ほぼそのままオブジェクトで書けます。
+総じて、HTML で書けることは、ほぼそのままこの書き方で書けます。
 
-### オブジェクトで書くメリット
+### タグの関数が返すもの
 
-では、HTML をほぼそのままオブジェクトで書けて、何が嬉しいのでしょうか。「書き方を変えただけでは?」と思われるかもしれません。
+この関数に、特別な仕掛けはありません。渡された引数を、**普通のオブジェクト**にまとめて返すだけです。
+
+```js
+button({ type: 'button' }, 'Hello ricdom')
+// → { tag: 'button', type: 'button', children: ['Hello ricdom'] }
+```
+
+ricdom が扱うのは、このオブジェクトです。このオブジェクトを描き、比べ、DOM にします。ですから、オブジェクトを自分で
+書いても構いません。UI そのものがデータのとき (state に持っている図形や、JSON から読み込んだ画面) は、その方が便利です。
+それ以外は関数の方が短く書けるので、この文書では関数を使います。
+
+### JavaScript で書くメリット
+
+では、HTML をほぼそのまま JavaScript で書けて、何が嬉しいのでしょうか。「書き方を変えただけでは?」と思われるかもしれません。
 
 いえいえ。これは **JavaScript** です。変数、関数、三項演算子、`map()`、if 文、for 文、JavaScript で使える機能が
 そのまま使えます。いままで固定的な表示しかできなかった HTML に、変数と関数と制御文が加わります。
@@ -138,7 +152,9 @@ npm からパッケージをインストールして、`node_modules/ricdom/dist
 **どう描くか** (render 関数) です。
 
 ```js
-ricdom.createApp('#app', {}, () => ({ tag: 'button', children: ['Hello ricdom'] }));
+const { button } = ricdom.tags;
+
+ricdom.createApp('#app', {}, () => button('Hello ricdom'));
 ```
 
 この例では、セレクタに `'#app'`、state に空のオブジェクト、render 関数に「button を返す関数」を渡しています。
@@ -146,7 +162,7 @@ ricdom.createApp('#app', {}, () => ({ tag: 'button', children: ['Hello ricdom'] 
 
 - セレクタ文字列には `document.querySelector()` に渡せる文字列を指定します。要素そのものを渡しても構いません
 - state は後で説明します。今は空で結構です
-- render 関数は「オブジェクトを返す関数」です。`createApp()` はこの関数を呼んで、返ってきたオブジェクトを DOM にします
+- render 関数は「表示したいものを返す関数」です。`createApp()` はこの関数を呼んで、返ってきたものを DOM にします
 
 ### (4) 実行例
 
@@ -155,7 +171,9 @@ ricdom.createApp('#app', {}, () => ({ tag: 'button', children: ['Hello ricdom'] 
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', {}, () => ({ tag: 'button', children: ['Hello ricdom'] }));
+const { button } = ricdom.tags;
+
+ricdom.createApp('#app', {}, () => button('Hello ricdom'));
 </script>
 ```
 
@@ -167,17 +185,14 @@ ricdom.createApp('#app', {}, () => ({ tag: 'button', children: ['Hello ricdom'] 
 
 ## 3. 属性 (アトリビュート) の指定
 
-HTML タグの属性は、オブジェクトのキーとして指定します。たとえば button に `style` と `onclick` を指定するなら、こうなります。
+HTML タグの属性は、最初に渡すオブジェクトで指定します。たとえば button に `style` と `onclick` を指定するなら、こうなります。
 
 ```html
 <button style="height: 70px; background: #e77;" onclick="alert('HELLO!!')">Hello ricdom</button>
 ```
 
 ```js
-{ tag: 'button',
-  style: { height: '70px', background: '#e77' },
-  onclick: () => alert('HELLO!!'),
-  children: ['Hello ricdom'] }
+button({ style: { height: '70px', background: '#e77' }, onclick: () => alert('HELLO!!') }, 'Hello ricdom')
 ```
 
 HTML の内容がほぼそのまま表現できていることが分かると思います。
@@ -189,12 +204,9 @@ HTML の内容がほぼそのまま表現できていることが分かると思
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', {}, () => ({
-  tag: 'button',
-  style: { height: '70px', background: '#e77' },
-  onclick: () => alert('HELLO!!'),
-  children: ['Hello ricdom'],
-}));
+const { button } = ricdom.tags;
+
+ricdom.createApp('#app', {}, () => button({ style: { height: '70px', background: '#e77' }, onclick: () => alert('HELLO!!') }, 'Hello ricdom'));
 </script>
 ```
 
@@ -210,17 +222,17 @@ render 関数の引数 `s` に、その state が渡ってきます。
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'div', children: [s.hu] },
-    { tag: 'div', children: [s.ji] },
-    { tag: 'div', children: [s.ko] },
-  ],
-}));
+const { div } = ricdom.tags;
+
+ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => div(
+  div(s.hu),
+  div(s.ji),
+  div(s.ko),
+));
 </script>
 ```
 
-`{ tag: 'div', children: [s.hu] }` と書くと `s.hu` が展開され、`{ tag: 'div', children: [111] }` と書いたのと同じになります。
+`div(s.hu)` と書くと `s.hu` が展開され、`div(111)` と書いたのと同じになります。
 div に 111, 222, 333 が表示されることを確認してください。
 
 期待どおりに表示されましたね。表示はされましたが、これがゴールでしょうか。いえいえ、ここが入り口です。
@@ -232,13 +244,13 @@ div に 111, 222, 333 が表示されることを確認してください。
 ```html live
 <div id="app"></div>
 <script>
-const app = ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'div', children: [s.hu] },
-    { tag: 'div', children: [s.ji] },
-    { tag: 'div', children: [s.ko] },
-  ],
-}));
+const { div } = ricdom.tags;
+
+const app = ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => div(
+  div(s.hu),
+  div(s.ji),
+  div(s.ko),
+));
 
 setInterval(() => app.hu++,  500);  // 0.5 秒間隔
 setInterval(() => app.ji++, 1500);  // 1.5 秒間隔
@@ -262,8 +274,10 @@ JAVIS.js では、ここで一度「数字が動かない」例を見せてか�
 `createApp()` に渡した**元のオブジェクト**を直接いじっても、画面は動きません。
 
 ```js
+const { div } = ricdom.tags;
+
 const state = { hu: 111 };
-const app = ricdom.createApp('#app', state, (s) => ({ tag: 'div', children: [s.hu] }));
+const app = ricdom.createApp('#app', state, (s) => div(s.hu));
 
 state.hu = 999;  // ✗ 何も起きない (監視されているのは app の方)
 app.hu = 999;    // ✓ 再描画される
@@ -284,31 +298,32 @@ render 関数の引数 `s` は `app` と同じものなので、イベントハ�
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'div', children: [s.hu] },
-    { tag: 'div', children: [s.ji] },
-    { tag: 'div', children: [s.ko] },
-    { tag: 'button', onclick: () => { s.hu++; }, children: ['hu++'] },
-  ],
-}));
+const { button, div } = ricdom.tags;
+
+ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => div(
+  div(s.hu),
+  div(s.ji),
+  div(s.ko),
+  button({ onclick: () => { s.hu++; } }, 'hu++'),
+));
 </script>
 ```
 
 戻り値を受け取る必要があるのは、`setInterval()` のように render 関数の外から state を触るときだけです。
 
-### render 関数は「オブジェクトを返す」だけがルール
+### render 関数は「表示したいものを返す」だけがルール
 
-`createApp()` の render 関数は「オブジェクト (か、その配列) を返す」のがルールで、それさえ守れば中身は自由です。
-たとえば、state のキーを `map()` してオブジェクトを作って返す、なんてこともできます。
+`createApp()` の render 関数は「要素 (か、その配列) を返す」のがルールで、それさえ守れば中身は自由です。
+たとえば、state のキーを `map()` して要素を作って返す、なんてこともできます。配列は、そのまま子として渡せます。
 
 ```html live
 <div id="app"></div>
 <script>
-const app = ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => ({
-  tag: 'div',
-  children: Object.keys(s).map((k) => ({ tag: 'div', children: [`${k}: ${s[k]}`] })),
-}));
+const { div } = ricdom.tags;
+
+const app = ricdom.createApp('#app', { hu: 111, ji: 222, ko: 333 }, (s) => div(
+  Object.keys(s).map((k) => div(`${k}: ${s[k]}`)),
+));
 
 setInterval(() => app.hu++,  500);
 setInterval(() => app.ji++, 1500);
@@ -329,13 +344,13 @@ setInterval(() => app.ko++, 3000);
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { hu: 111 }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'div', children: [`hu: ${s.hu}`] },
-    { tag: 'input', type: 'number', value: s.hu, oninput: (ev) => { s.hu = Math.trunc(ev.target.value); } },
-    { tag: 'button', onclick: () => { s.hu++; }, children: ['hu++'] },
-  ],
-}));
+const { button, div, input } = ricdom.tags;
+
+ricdom.createApp('#app', { hu: 111 }, (s) => div(
+  div(`hu: ${s.hu}`),
+  input({ type: 'number', value: s.hu, oninput: (ev) => { s.hu = Math.trunc(ev.target.value); } }),
+  button({ onclick: () => { s.hu++; } }, 'hu++'),
+));
 </script>
 ```
 
@@ -348,14 +363,19 @@ input を `range` に変えてみます。最大値を 50、最小値を 0 に�
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { hu: 11 }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'div', children: [`hu: ${s.hu}`] },
-    { tag: 'input', type: 'range', min: 0, max: 50,   // ← ここ
-      value: s.hu, oninput: (ev) => { s.hu = Math.trunc(ev.target.value); } },
-    { tag: 'button', onclick: () => { s.hu++; }, children: ['hu++'] },
-  ],
-}));
+const { button, div, input } = ricdom.tags;
+
+ricdom.createApp('#app', { hu: 11 }, (s) => div(
+  div(`hu: ${s.hu}`),
+  input({
+    type: 'range',
+    min: 0,
+    max: 50, // ← ここ
+    value: s.hu,
+    oninput: (ev) => { s.hu = Math.trunc(ev.target.value); },
+  }),
+  button({ onclick: () => { s.hu++; } }, 'hu++'),
+));
 </script>
 ```
 
@@ -377,16 +397,15 @@ style: { background: `rgb(${s.r}, ${s.g}, ${s.b})` }
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { r: 200, g: 200, b: 200 }, (s) => ({
-  tag: 'div',
-  style: { padding: '10px', background: `rgb(${s.r}, ${s.g}, ${s.b})` },
-  children: [
-    `rgb(${s.r}, ${s.g}, ${s.b})`,
-    { tag: 'div', children: ['R: ', { tag: 'input', type: 'range', min: 0, max: 255, value: s.r, oninput: (ev) => { s.r = Math.trunc(ev.target.value); } }, s.r] },
-    { tag: 'div', children: ['G: ', { tag: 'input', type: 'range', min: 0, max: 255, value: s.g, oninput: (ev) => { s.g = Math.trunc(ev.target.value); } }, s.g] },
-    { tag: 'div', children: ['B: ', { tag: 'input', type: 'range', min: 0, max: 255, value: s.b, oninput: (ev) => { s.b = Math.trunc(ev.target.value); } }, s.b] },
-  ],
-}));
+const { div, input } = ricdom.tags;
+
+ricdom.createApp('#app', { r: 200, g: 200, b: 200 }, (s) => div(
+  { style: { padding: '10px', background: `rgb(${s.r}, ${s.g}, ${s.b})` } },
+  `rgb(${s.r}, ${s.g}, ${s.b})`,
+  div('R: ', input({ type: 'range', min: 0, max: 255, value: s.r, oninput: (ev) => { s.r = Math.trunc(ev.target.value); } }), s.r),
+  div('G: ', input({ type: 'range', min: 0, max: 255, value: s.g, oninput: (ev) => { s.g = Math.trunc(ev.target.value); } }), s.g),
+  div('B: ', input({ type: 'range', min: 0, max: 255, value: s.b, oninput: (ev) => { s.b = Math.trunc(ev.target.value); } }), s.b),
+));
 </script>
 ```
 
@@ -413,9 +432,9 @@ style: { padding: '10px', background: 'rgb(201, 200, 200)' }
 
 いままでの応用なので深く解説することはありませんが、ここで初めて出てくる小技が 2 つあります。
 
-1 つ目は、`control()` という**オブジェクトを返す関数**を作って、冗長で単調になりがちなタグの記述を共通化しています。
+1 つ目は、`control()` という**要素を返す関数**を作って、冗長で単調になりがちなタグの記述を共通化しています。
 軽い「部品化」と言ってもよいでしょう。いわゆるコンポーネント化となると、クラスだ、隠蔽だ、継承だ、とゴージャスに考えがちですが、
-ここでは「オブジェクトを組み立てて返す関数」にまとめるだけです。ricdom の UI 部品 (`ricdom/ui`) も、根っこはこれと同じ作りです。
+ここでは「要素を組み立てて返す関数」にまとめるだけです。ricdom の UI 部品 (`ricdom/ui`) も、根っこはこれと同じ作りです。
 
 (ついでに `onwheel` も追加して、マウスホイールでも操作できるようにしました。`ev.preventDefault()` で親へのスクロールを止めています。
 ricdom に限らず HTML 全般で使える技です。)
@@ -431,34 +450,37 @@ color: s.l < 45 ? '#eee' : '#111',
 ```html live
 <div id="app"></div>
 <script>
+const { div, input } = ricdom.tags;
+
 ricdom.createApp('#app', { h: 200, s: 75, l: 75, a: 100 }, (s) => {
-  const control = (label, k, max, min = 0) => ({
-    tag: 'div',
-    onwheel: (ev) => {
-      s[k] = Math.min(max, Math.max(min, s[k] + (ev.deltaY <= 0 ? 5 : -5)));
-      ev.preventDefault();
+  const control = (label, k, max, min = 0) => div(
+    {
+      onwheel: (ev) => {
+        s[k] = Math.min(max, Math.max(min, s[k] + (ev.deltaY <= 0 ? 5 : -5)));
+        ev.preventDefault();
+      },
     },
-    children: [
-      label,
-      { tag: 'input', type: 'number', min, max, value: s[k], style: { textAlign: 'right' },
-        oninput: (ev) => { s[k] = Math.trunc(ev.target.value); } },
-      { tag: 'input', type: 'range', min, max, value: s[k],
-        oninput: (ev) => { s[k] = Math.trunc(ev.target.value); } },
-    ],
-  });
+    label,
+    input({
+      type: 'number',
+      min,
+      max,
+      value: s[k],
+      style: { textAlign: 'right' },
+      oninput: (ev) => { s[k] = Math.trunc(ev.target.value); },
+    }),
+    input({ type: 'range', min, max, value: s[k], oninput: (ev) => { s[k] = Math.trunc(ev.target.value); } }),
+  );
   const hsla = `hsla(${s.h}, ${s.s}%, ${s.l}%, ${s.a}%)`;
 
-  return {
-    tag: 'div',
-    style: { padding: '10px', background: hsla, color: s.l < 45 ? '#eee' : '#111' },
-    children: [
-      hsla,
-      control('H: ', 'h', 360),
-      control('S: ', 's', 100),
-      control('L: ', 'l', 100),
-      control('A: ', 'a', 100),
-    ],
-  };
+  return div(
+    { style: { padding: '10px', background: hsla, color: s.l < 45 ? '#eee' : '#111' } },
+    hsla,
+    control('H: ', 'h', 360),
+    control('S: ', 's', 100),
+    control('L: ', 'l', 100),
+    control('A: ', 'a', 100),
+  );
 });
 </script>
 ```
@@ -482,17 +504,21 @@ style: { overflow: 'hidden', transition: 'height 0.3s', height: `${s.open ? s.it
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { items: ['item-01', 'item-02', 'item-03', 'item-04'], open: false }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'div', style: { cursor: 'pointer', userSelect: 'none' },
-      onclick: () => { s.open = !s.open; },
-      children: [`${s.open ? '▼' : '▶'} Accordion list`] },
-    { tag: 'div',
+const { button, div } = ricdom.tags;
+
+ricdom.createApp('#app', { items: ['item-01', 'item-02', 'item-03', 'item-04'], open: false }, (s) => div(
+  div(
+    { style: { cursor: 'pointer', userSelect: 'none' }, onclick: () => { s.open = !s.open; } },
+    `${s.open ? '▼' : '▶'} Accordion list`,
+  ),
+  div(
+    {
       style: { paddingLeft: '15px', overflow: 'hidden', transition: 'height 0.3s', height: `${s.open ? s.items.length * 28 : 0}px` },
-      children: s.items.map((it, i) => ({ tag: 'div', style: { height: '28px' }, children: [`${i + 1}: ${it}`] })) },
-    { tag: 'button', onclick: () => { s.items = [...s.items, `item-0${s.items.length + 1}`]; }, children: ['Append'] },
-  ],
-}));
+    },
+    s.items.map((it, i) => div({ style: { height: '28px' } }, `${i + 1}: ${it}`)),
+  ),
+  button({ onclick: () => { s.items = [...s.items, `item-0${s.items.length + 1}`]; } }, 'Append'),
+));
 </script>
 ```
 
@@ -512,10 +538,11 @@ Append を押すと、開いている間は高さが伸びる方向にアニメ�
 200 個の `circle` が `map()` で展開される、それだけです。
 
 ```js
-{ tag: 'svg', width: W + 10, height: H + 10, stroke: '#111', fill: '#ddd', children: [
-  { tag: 'rect', x: 0, y: 0, width: W + 10, height: H + 10 },
-  ...s.points.map((p) => ({ tag: 'circle', cx: p.x + 5, cy: p.y + 5, r: 5, fill: `hsl(${p.hue}, 75%, 75%)` })),
-] }
+svg(
+  { width: W + 10, height: H + 10, stroke: '#111', fill: '#ddd' },
+  rect({ x: 0, y: 0, width: W + 10, height: H + 10 }),
+  ...s.points.map((p) => circle({ cx: p.x + 5, cy: p.y + 5, r: 5, fill: `hsl(${p.hue}, 75%, 75%)` })),
+)
 ```
 
 アニメーションは `setInterval()` で 20fps、点を動かしたあとに `app.points = [...app.points]` と**配列を差し替えて**います。
@@ -525,6 +552,8 @@ ricdom が監視しているのはトップレベルと 1 段目までの代入�
 ```html live
 <div id="app"></div>
 <script>
+const { circle, div, input, rect, svg } = ricdom.tags;
+
 const W = 333, H = 111;
 const makePoint = () => ({
   x: Math.random() * W, y: Math.random() * H,
@@ -537,19 +566,19 @@ const move = (p, speed) => {
   if (p.y < 0) { p.y = 0; p.vy *= -1; }  if (p.y > H) { p.y = H; p.vy *= -1; }
 };
 
-const app = ricdom.createApp('#app', { points: Array.from({ length: 200 }, makePoint), speed: 10 }, (s) => ({
-  tag: 'div',
-  onwheel: (ev) => { s.speed += ev.deltaY <= 0 ? 1 : -1; ev.preventDefault(); },
-  children: [
-    { tag: 'svg', width: W + 10, height: H + 10, stroke: '#111', fill: '#ddd', children: [
-      { tag: 'rect', x: 0, y: 0, width: W + 10, height: H + 10 },
-      ...s.points.map((p) => ({ tag: 'circle', cx: p.x + 5, cy: p.y + 5, r: 5, fill: `hsl(${p.hue}, 75%, 75%)` })),
-    ] },
-    { tag: 'div', children: ['speed: ',
-      { tag: 'input', type: 'range', min: -10, max: 30, value: s.speed, oninput: (ev) => { s.speed = Number(ev.target.value); } },
-      s.speed] },
-  ],
-}));
+const app = ricdom.createApp('#app', { points: Array.from({ length: 200 }, makePoint), speed: 10 }, (s) => div(
+  { onwheel: (ev) => { s.speed += ev.deltaY <= 0 ? 1 : -1; ev.preventDefault(); } },
+  svg(
+    { width: W + 10, height: H + 10, stroke: '#111', fill: '#ddd' },
+    rect({ x: 0, y: 0, width: W + 10, height: H + 10 }),
+    ...s.points.map((p) => circle({ cx: p.x + 5, cy: p.y + 5, r: 5, fill: `hsl(${p.hue}, 75%, 75%)` })),
+  ),
+  div(
+    'speed: ',
+    input({ type: 'range', min: -10, max: 30, value: s.speed, oninput: (ev) => { s.speed = Number(ev.target.value); } }),
+    s.speed,
+  ),
+));
 
 setInterval(() => {
   for (const p of app.points) move(p, app.speed);
@@ -573,6 +602,8 @@ ricdom の管理下に置くと、次の render で消されかねません。`i
 ```html live
 <div id="app"></div>
 <script>
+const { canvas, div, input } = ricdom.tags;
+
 // 描画は ricdom の外で。state を変えたら、その render が終わるのを待って (nextRender) 自分で描く。
 const paint = () => {
   const cv = app.refs.get('cv');
@@ -585,14 +616,12 @@ const paint = () => {
 };
 const onRange = (k) => (ev) => { app[k] = Number(ev.target.value); app.nextRender().then(paint); };
 
-const app = ricdom.createApp('#app', { r: 120, g: 180, b: 220 }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'canvas', island: true, width: 320, height: 80, ref: 'cv', style: { display: 'block', border: '1px solid #999' } },
-    { tag: 'div', children: ['R: ', { tag: 'input', type: 'range', min: 0, max: 255, value: s.r, oninput: onRange('r') }] },
-    { tag: 'div', children: ['G: ', { tag: 'input', type: 'range', min: 0, max: 255, value: s.g, oninput: onRange('g') }] },
-    { tag: 'div', children: ['B: ', { tag: 'input', type: 'range', min: 0, max: 255, value: s.b, oninput: onRange('b') }] },
-  ],
-}));
+const app = ricdom.createApp('#app', { r: 120, g: 180, b: 220 }, (s) => div(
+  canvas({ island: true, width: 320, height: 80, ref: 'cv', style: { display: 'block', border: '1px solid #999' } }),
+  div('R: ', input({ type: 'range', min: 0, max: 255, value: s.r, oninput: onRange('r') })),
+  div('G: ', input({ type: 'range', min: 0, max: 255, value: s.g, oninput: onRange('g') })),
+  div('B: ', input({ type: 'range', min: 0, max: 255, value: s.b, oninput: onRange('b') })),
+));
 paint();
 </script>
 ```
@@ -617,15 +646,19 @@ methods: { add() { this.items.push(this.item) }, del(idx) { this.items.splice(id
 ```html live
 <div id="app"></div>
 <script>
-ricdom.createApp('#app', { items: ['aaa', 'bbb', 'ccc'], item: 'Hello ricdom' }, (s) => ({
-  tag: 'div', children: [
-    { tag: 'ol', children: s.items.map((it, i) => ({ tag: 'li', children: [
-      it, ' ', { tag: 'button', onclick: () => { s.items = s.items.filter((_, j) => j !== i); }, children: ['x'] },
-    ] })) },
-    { tag: 'input', value: s.item, oninput: (ev) => { s.item = ev.target.value; } },
-    { tag: 'button', onclick: () => { s.items = [...s.items, s.item]; }, children: ['Add'] },
-  ],
-}));
+const { button, div, input, li, ol } = ricdom.tags;
+
+ricdom.createApp('#app', { items: ['aaa', 'bbb', 'ccc'], item: 'Hello ricdom' }, (s) => div(
+  ol(
+    s.items.map((it, i) => li(
+      it,
+      ' ',
+      button({ onclick: () => { s.items = s.items.filter((_, j) => j !== i); } }, 'x'),
+    )),
+  ),
+  input({ value: s.item, oninput: (ev) => { s.item = ev.target.value; } }),
+  button({ onclick: () => { s.items = [...s.items, s.item]; } }, 'Add'),
+));
 </script>
 ```
 
@@ -640,14 +673,39 @@ Vue の `template` / `data` / `methods` が、ricdom では render 関数 1 つ�
 JAVIS の記事の末尾には「ライブラリ化テスト中」として、`ui_range(_d, 'r')` や `ui_hover(...)`、そして
 「data から view を自動生成する `create_ui(_d)`」が載っていました。あれが RicUI の、そして `ricdom/ui` の始まりです。
 
-8 章の HSLA で作った `control()` を思い出してください。**オブジェクトを返す関数**にまとめただけで、部品になりました。
+8 章の HSLA で作った `control()` を思い出してください。**要素を返す関数**にまとめただけで、部品になりました。
 `ricdom/ui` の 29 部品も、根っこは同じです。
 
 ```js
 // ricdom/ui の uiRange は、中身はほぼこれです (実物はテーマの CSS クラスと a11y 属性が付く)
 const uiRange = ({ value, min = 0, max = 100, oninput }) =>
-  ({ tag: 'input', type: 'range', value, min, max, oninput, class: 'ric-range' });
+  input({ type: 'range', value, min, max, oninput, class: 'ric-range' });
 ```
+
+自作の部品も、props を先に、子をその後ろにいくつでも、という同じ呼び方にするには、関数を `component()` で包みます。
+関数には、props と子が分けて渡ります。
+
+```html live
+<div id="app"></div>
+<script>
+const { button, div, strong } = ricdom.tags;
+
+const card = ricdom.component(({ title, ...rest }, children) => div(
+  { ...rest, style: { padding: '10px', border: '1px solid #999' } },
+  strong(title),
+  div(children),
+));
+
+ricdom.createApp('#app', { hu: 111 }, (s) => card(
+  { title: 'カード' },
+  `hu: ${s.hu} `,
+  button({ onclick: () => { s.hu++; } }, 'hu++'),
+));
+</script>
+```
+
+HTML のタグも、`ricdom/ui` の部品も、自作の部品も、どれも `f(props, ...children)` で呼び、props は省略できます。
+覚える呼び方は 1 つだけです。
 
 そして「data から UI を自動生成する」は、**`createTweakPanel`** になりました。オブジェクトを渡すと、数値には slider、真偽値には
 checkbox、文字列には入力欄、入れ子のオブジェクトには折りたたみフォルダが自動で生えます。dat.GUI や Tweakpane と同じ発想ですが、
@@ -675,7 +733,7 @@ JAVIS の記事ではこのために SimpleValidator.js という別ライブラ
 |---|---|---|
 | `target` | 文字列 or 要素 | 描画先。文字列なら `document.querySelector()` に渡される。見つからなければ `DOMContentLoaded` を 1 回待ち、それでも無ければ `console.error` して何もしない app を返す (例外は投げない) |
 | `state` | オブジェクト | 監視するデータ。**浅く**監視する (トップレベルと 1 段目まで。2 段目以降は 15 章) |
-| `render` | 関数 `(s) => node` | 描画関数。`s` に state (の監視版) が渡る。オブジェクト / 配列 / 文字列 / 数値 / `null` を返す |
+| `render` | 関数 `(s) => node` | 描画関数。`s` に state (の監視版) が渡る。要素 (タグの関数の戻り値) / 配列 / 文字列 / 数値 / `null` を返す |
 | `options.setup` | 関数 `(app) => void` | 初回描画の直前に呼ばれる (部品の登録に使う。[GUIDE.md](GUIDE.md) §5) |
 
 **戻り値**: `state` を監視する Proxy (`app`)。`app.hu = 1` のように代入すると再描画が予約されます。`createApp()` は
@@ -706,7 +764,7 @@ JAVIS.js は `_Hz` (既定 144) で state を**ポーリング**していまし�
   9 章・10 章・12 章で配列を `push()` / `splice()` ではなく `[...s.items, x]` / `filter()` で差し替えていたのはこのためです。
   開発ビルドでは、再描画につながらなかった深い代入を `console.warn` で教えてくれます
 - **`key`**: リストの並べ替えで DOM を使い回すためのキー。兄弟内で一意にします
-- **島 (island)**: `{ tag: 'div', island: true }` と書くと、その中は ricdom が触りません。`<canvas>` や外部ライブラリの置き場です
+- **島 (island)**: `div({ island: true })` と書くと、その中は ricdom が触りません。`<canvas>` や外部ライブラリの置き場です
 - **UI 部品 `ricdom/ui`**: ボタン・入力・dialog・popup・toast・tooltip・dropdown・splitter・tabs・accordion・tweak パネル・
   Markdown 表示など 29 部品。JAVIS の振り返りで「ありがたい」と書いたアコーディオン・タブ・プルダウン・スプリッターは全部あります。
   CSS は 1 枚 (`ricdom-ui.css`。**自分の CSS より前に読み込みます**。後に読むと、同じ強さの自分の指定が黙って負けます)、
@@ -724,7 +782,7 @@ JAVIS の記事の末尾に、2024 年の振り返りメモがありました。
 | JAVIS のデメリット (2024) | ricdom (2026) |
 |---|---|
 | 知られていない | 変わらず。これはライブラリの出来ではなく発信の問題なので、この文書とサンプルを公開するところから |
-| JSAN 記法が独自で普及しにくい | 配列ではなく plain object に。JSON と同じ形なので説明が要らない。TypeScript の型も付く |
+| JSAN 記法が独自で普及しにくい | 普通のオブジェクトを返す、普通の関数の呼び出しに。覚える独自の記法が無い。TypeScript の型も付く |
 | UI 部品が少ない、自作するしかない | `ricdom/ui` に 29 部品。社内 14 アプリで使われて穴を塞いだもの |
 | resize イベントが 1 テンポ遅れる | splitter / scrollPane は rAF で実測して追従。ポーリング (`_Hz`) そのものが無くなった |
 | `bind()` が外せない | `app.unmount()` |

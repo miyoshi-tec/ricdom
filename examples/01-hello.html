@@ -43,24 +43,29 @@
   // その場に日本語を書き、何度も使う文字列は addDict にまとめて登録します。
   const { t, onLangChange } = ricdomI18n;
 
+  // ricdom.tags has one function per HTML / SVG tag. Pass the attributes first, then the children;
+  // the attributes may be left out. Each function returns a plain object that describes the element:
+  // button({ type: 'button' }, 'OK') is { tag: 'button', type: 'button', children: ['OK'] }.
+  // ricdom.tags には、HTML / SVG のタグごとの関数が入っています。属性を先に、子をその後ろに渡します。
+  // 属性は省略できます。どの関数も、要素を表す普通のオブジェクトを返します:
+  // button({ type: 'button' }, 'OK') は { tag: 'button', type: 'button', children: ['OK'] } です。
+  const { button, div, output, p } = ricdom.tags;
+
   // createApp(target, state, render): where to draw, the data, and how to draw it.
-  // render returns plain objects ({ tag, children, onclick, ... }) that describe the DOM.
+  // render returns the elements to show.
   // createApp(描画先, 状態, render): どこに・どのデータを・どう描くか、の 3 つを渡します。
-  // render は DOM の形を表す普通のオブジェクト ({ tag, children, onclick, ... }) を返します。
+  // render は、表示したい要素を返します。
   const app = ricdom.createApp(
     '#app',
     { count: 0 },
     // `s` is the reactive state: assigning to s.count redraws the page by itself.
     // `s` はリアクティブな状態です。s.count に代入するだけで、画面が自動的に描き直されます。
-    (s) => ({
-      tag: 'div',
-      children: [
-        { tag: 'p', children: [t('A counter in one createApp call. Click + and -.', { ja: 'createApp 1 回で作ったカウンターです。+ と - を押してみてください。' })] },
-        { tag: 'button', onclick: () => { s.count -= 1; }, children: ['-'] },
-        { tag: 'output', children: [String(s.count)] },
-        { tag: 'button', onclick: () => { s.count += 1; }, children: ['+'] },
-      ],
-    }),
+    (s) => div(
+      p(t('A counter in one createApp call. Click + and -.', { ja: 'createApp 1 回で作ったカウンターです。+ と - を押してみてください。' })),
+      button({ onclick: () => { s.count -= 1; } }, '-'),
+      output(s.count),
+      button({ onclick: () => { s.count += 1; } }, '+'),
+    ),
   );
 
   // Site helper: t() returns a plain string, so draw again once when the language changes.

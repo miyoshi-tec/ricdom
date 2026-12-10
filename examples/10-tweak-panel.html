@@ -49,6 +49,10 @@
   // UI 部品を短い名前で呼べるようにします。
   const U = ricdomUI;
 
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { div, h1 } = ricdom.tags;
+
   // Site helper: t(text, { ja: '...' }) returns the text in the chosen language. Every string on this
   // page is used once, so its Japanese is written right where it is used.
   // サイトの補助: t(文字列, { ja: '…' }) は選択中の言語の文字列を返します。このページの文字列は
@@ -86,83 +90,81 @@
 
   // The shape on the right, drawn straight from the parameters.
   // 右側の図形です。パラメータからそのまま描きます。
-  const shapeNode = (p) => ({
-    tag: 'div',
-    class: 'shape',
-    style: {
-      width: `${p.size}px`,
-      height: `${p.size}px`,
-      background: p.color,
-      borderRadius: p.mode === 'circle' ? '50%' : `${p.rounded}px`,
-      border: `${p.border.width}px solid ${p.border.color}`,
-      transform: `rotate(${p.rotation}deg)`,
-      transition: 'all 60ms linear',
+  const shapeNode = (p) => div(
+    {
+      class: 'shape',
+      style: {
+        width: `${p.size}px`,
+        height: `${p.size}px`,
+        background: p.color,
+        borderRadius: p.mode === 'circle' ? '50%' : `${p.rounded}px`,
+        border: `${p.border.width}px solid ${p.border.color}`,
+        transform: `rotate(${p.rotation}deg)`,
+        transition: 'all 60ms linear',
+      },
     },
-    children: [p.showLabel ? p.label : ''],
-  });
+    p.showLabel ? p.label : '',
+  );
 
   const app = ricdom.createApp(
     '#app',
     state,
     (s) =>
-      U.uiPanel({
-        class: 'app-shell',
-        children: [
-          { tag: 'h1', children: [t('ricdom — tweak panel', { ja: 'ricdom — tweak パネル' })] },
-          U.uiText({
-            children: [t(
-              'Pass only data and the rows are generated from the types (tier 1); override a few with keys (tier 2). Change a value in the panel and the shape on the right changes at once.',
-              { ja: 'data だけ渡すと型から行が自動生成され (Tier 1)、keys で一部だけ上書きできる (Tier 2)。パネルの値を変えると、右の図形がその場で変わる。' },
-            )],
-          }),
-          {
-            tag: 'div',
-            class: 'demo-row',
-            children: [
-              tweak({
-                title: t('Parameters', { ja: 'パラメータ' }),
-                width: 260,
-                data: s.params,
-                keys: {
-                  size: { type: 'range', min: 40, max: 220, step: 2 },
-                  rotation: { type: 'range', min: 0, max: 360, step: 5 },
-                  rounded: { type: 'range', min: 0, max: 60 },
-                  mode: { type: 'radiobutton', options: ['square', 'circle'] },
-                  // A folder can be given a label and start open.
-                  // フォルダには見出しを付け、最初から開いておくこともできます。
-                  border: {
-                    label: t('Border', { ja: '枠線' }),
-                    open: true,
-                    keys: { width: { type: 'range', min: 0, max: 10 } },
+      U.uiPanel(
+        { class: 'app-shell' },
+        h1(t('ricdom — tweak panel', { ja: 'ricdom — tweak パネル' })),
+        U.uiText(
+          t(
+            'Pass only data and the rows are generated from the types (tier 1); override a few with keys (tier 2). Change a value in the panel and the shape on the right changes at once.',
+            { ja: 'data だけ渡すと型から行が自動生成され (Tier 1)、keys で一部だけ上書きできる (Tier 2)。パネルの値を変えると、右の図形がその場で変わる。' },
+          ),
+        ),
+        div(
+          { class: 'demo-row' },
+          tweak({
+            title: t('Parameters', { ja: 'パラメータ' }),
+            width: 260,
+            data: s.params,
+            keys: {
+              size: { type: 'range', min: 40, max: 220, step: 2 },
+              rotation: { type: 'range', min: 0, max: 360, step: 5 },
+              rounded: { type: 'range', min: 0, max: 60 },
+              mode: { type: 'radiobutton', options: ['square', 'circle'] },
+              // A folder can be given a label and start open.
+              // フォルダには見出しを付け、最初から開いておくこともできます。
+              border: {
+                label: t('Border', { ja: '枠線' }),
+                open: true,
+                keys: { width: { type: 'range', min: 0, max: 10 } },
+              },
+              // `summary` is shown in the folder header only while it is closed, so a collapsed
+              // folder still shows its current values.
+              // `summary` はフォルダが閉じている間だけ見出しに表示されます。閉じていても今の値がわかります。
+              extra: {
+                label: t('Details', { ja: '詳細' }),
+                summary: `${s.params.extra.opacity}% / ${s.params.extra.shadow ? t('shadow', { ja: '影あり' }) : t('no shadow', { ja: '影なし' })}`,
+              },
+              // A row that is not in `data`: `get` computes the area from size. It is display-only
+              // and never stored in s.params.
+              // `data` に無い行です: `get` が size から面積を計算します。表示するだけで、s.params には保存されません。
+              area: { label: t('Area (approx.)', { ja: '面積 (概算)' }), get: () => Math.round(s.params.size * s.params.size) },
+            },
+            // Tier 3: your own rows (here a reset button) after the generated ones.
+            // Tier 3: 自動で作られた行の後ろに、自分の行 (ここではリセットボタン) を足せます。
+            rows: [
+              U.uiButton(
+                {
+                  onclick: () => {
+                    s.params = defaults();
                   },
-                  // `summary` is shown in the folder header only while it is closed, so a collapsed
-                  // folder still shows its current values.
-                  // `summary` はフォルダが閉じている間だけ見出しに表示されます。閉じていても今の値がわかります。
-                  extra: {
-                    label: t('Details', { ja: '詳細' }),
-                    summary: `${s.params.extra.opacity}% / ${s.params.extra.shadow ? t('shadow', { ja: '影あり' }) : t('no shadow', { ja: '影なし' })}`,
-                  },
-                  // A row that is not in `data`: `get` computes the area from size. It is display-only
-                  // and never stored in s.params.
-                  // `data` に無い行です: `get` が size から面積を計算します。表示するだけで、s.params には保存されません。
-                  area: { label: t('Area (approx.)', { ja: '面積 (概算)' }), get: () => Math.round(s.params.size * s.params.size) },
                 },
-                // Tier 3: your own rows (here a reset button) after the generated ones.
-                // Tier 3: 自動で作られた行の後ろに、自分の行 (ここではリセットボタン) を足せます。
-                rows: [
-                  U.uiButton({
-                    children: [t('Reset to defaults', { ja: '既定値に戻す' })],
-                    onclick: () => {
-                      s.params = defaults();
-                    },
-                  }),
-                ],
-              }),
-              { tag: 'div', class: 'stage', children: [shapeNode(s.params)] },
+                t('Reset to defaults', { ja: '既定値に戻す' }),
+              ),
             ],
-          },
-        ],
-      }),
+          }),
+          div({ class: 'stage' }, shapeNode(s.params)),
+        ),
+      ),
     { setup: (a) => { tweak = a.use(U.createTweakPanel()); } },
   );
 

@@ -4,11 +4,12 @@
 [![npm (alpha)](https://img.shields.io/npm/v/ricdom/alpha?label=npm)](https://www.npmjs.com/package/ricdom)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Write UI as plain objects. Assign to state. The real DOM updates.**
+**Build UI from plain functions and objects. Assign to state. The real DOM updates.**
 
-- **Plain-object UI tree.** No JSX, no template compiler, no DSL to learn — a component is
-  just an object literal (`{ tag: 'div', children: [...] }`). In TypeScript it is
-  type-checked and autocompleted; in plain JavaScript it runs as it is.
+- **One way to call everything.** No JSX, no template compiler, no DSL to learn. An HTML tag, a
+  component of `ricdom/ui` and a component of your own are all called as `f(props, ...children)`,
+  and each returns a plain object (`{ tag: 'div', children: [...] }`). In TypeScript the calls are
+  type-checked and autocompleted; in plain JavaScript they run as they are.
 - **Assign to state, and the screen follows.** `app.count += 1` re-renders. No store, no
   reducer, no subscription to wire up by hand.
 - **No build step for your app.** One `<script>` tag or one `import` and it runs. ricdom
@@ -34,14 +35,13 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.41/dist/ricdom.iife.min.js"></script>
 <script>
-  ricdom.createApp('#app', { count: 0 }, (s) => ({
-    tag: 'div',
-    children: [
-      { tag: 'button', onclick: () => { s.count -= 1; }, children: ['-'] },
-      { tag: 'output', children: [String(s.count)] },
-      { tag: 'button', onclick: () => { s.count += 1; }, children: ['+'] },
-    ],
-  }));
+  const { button, div, output } = ricdom.tags;
+
+  ricdom.createApp('#app', { count: 0 }, (s) => div(
+    button({ onclick: () => { s.count -= 1; } }, '-'),
+    output(s.count),
+    button({ onclick: () => { s.count += 1; } }, '+'),
+  ));
 </script>
 ```
 
@@ -55,13 +55,15 @@ npm install ricdom@alpha
 ```
 
 ```js
-import { createApp } from 'ricdom';
+import { createApp, tags } from 'ricdom';
+
+const { button, div, output } = tags;
 ```
 
 Native ES modules work without a bundler too:
 
 ```js
-import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.41';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.41';
 ```
 
 **ricdom is in alpha, so write the full version** in a CDN URL, as above. A range such as
@@ -106,17 +108,18 @@ branch always holds the latest released alpha. To pin an exact version instead, 
 | Preact + htm | tagged templates | VDOM diff (+ Signals) | ~4KB | yes | yes | npm/CDN |
 | Solid.js | JSX | signals (no VDOM) | ~7.6KB | **no** | first-class | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM diff, manual redraw | ~8.8KB | yes | bundled | npm/CDN |
-| **ricdom** | **hand-written plain objects** | **Proxy (shallow + dev warnings)** | **≤ 5.1KB (core)** | yes | first-class | npm/jsDelivr (alpha) |
+| **ricdom** | **function calls (`tags.div(...)`) that return plain objects** | **Proxy (shallow + dev warnings)** | **~5.2KB (core)** | yes | first-class | npm/jsDelivr (alpha) |
 
-Nothing else in this space combines a hand-written plain-object tree, Proxy-driven
-re-rendering, and zero required build step for the consumer. (ricdom is in alpha: on npm it
+What ricdom combines: a UI tree made of plain objects (you can also write, store or load the
+objects themselves), state you change by plain assignment, and no required build step. (ricdom is in alpha: on npm it
 is published under the `alpha` tag — see [Quick start](#quick-start).)
 
 ## What's in the box
 
-- **`ricdom`** — the core: plain-object tree → real DOM, shallow-Proxy reactivity, a
+- **`ricdom`** — the core: plain-object tree → real DOM, the tag functions (`tags`) and
+  `component()`, shallow-Proxy reactivity, a
   render scheduler with an rAF+timeout backstop, islands for externally-managed subtrees.
-  Core bundle is ≤ 5,200B gzipped.
+  The core bundle is about 5.2KB gzipped.
 - **`ricdom/ui`** — 29 components (buttons, inputs, layout, markdown/code display, dialog,
   popup, toast, tooltip, dropdown, splitter, tabs, accordion, a dat.GUI-style tweak panel,
   and more). The interactive ones follow the WAI-ARIA APG patterns (focus trap, roving
@@ -187,7 +190,7 @@ let toast;
 ricdom.createApp(
   '#app',
   {},
-  () => ricdomUI.uiButton({ children: ['Save'], onclick: () => toast.show('Saved!') }),
+  () => ricdomUI.uiButton({ onclick: () => toast.show('Saved!') }, 'Save'),
   { setup: (app) => { toast = app.use(ricdomUI.createToast()); } },
 );
 ```

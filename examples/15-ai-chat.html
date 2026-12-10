@@ -81,6 +81,10 @@
   // UI 部品を短い名前で呼べるようにします。
   const U = ricdomUI;
 
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { div, h1, p, span } = ricdom.tags;
+
   // Site helper: t(text, { ja: '...' }) returns the text in the chosen language, with the Japanese
   // written where the string is used. addDict holds the strings used in several places, and the
   // t`...${value}...` form, which puts a value into the text and is always looked up in the dictionary.
@@ -560,10 +564,11 @@
     }
   };
   const statusLine = (label, st) =>
-    U.uiText({
-      class: st.state === 'error' ? 'is-error' : 'is-ok',
-      children: [U.uiIcon(st.state === 'error' ? ICONS['triangle-alert'] : ICONS['circle-check'], { size: 14 }), ` ${label}: ${statusText(st)}`],
-    });
+    U.uiText(
+      { class: st.state === 'error' ? 'is-error' : 'is-ok' },
+      U.uiIcon(st.state === 'error' ? ICONS['triangle-alert'] : ICONS['circle-check'], { size: 14 }),
+      ` ${label}: ${statusText(st)}`,
+    );
 
   // ── The settings (the body of the dialog) ──
   // The tabs choose the kind of server. They have no panels of their own (no item has `children`),
@@ -576,38 +581,32 @@
   // 入力欄は、どれも setField を通して値を書き込みます。setField は s.cfg を置き換えて保存します。
   // リクエストの実行中は、そのボタンを無効にし、アイコンを回るものに替えます。
   const field = (id, label, control) =>
-    U.uiRow({
-      class: 'cfg__row',
-      children: [U.uiText({ variant: 'label', class: 'cfg__label', for: id, children: [label] }), { tag: 'div', class: 'cfg__field', children: [control] }],
-    });
+    U.uiRow(
+      { class: 'cfg__row' },
+      U.uiText({ variant: 'label', class: 'cfg__label', for: id }, label),
+      div({ class: 'cfg__field' }, control),
+    );
   const settingsBody = (s) => {
     const mode = s.cfg.mode;
-    const tabs = {
-      tag: 'div',
-      class: 'cfg__modes',
-      children: [
-        modeTabs({
-          variant: 'pill',
-          active: mode,
-          onChange: (key) => setMode(s, key),
-          items: MODES.map((m) => ({ key: m, label: modeLabel(m) })),
-        }),
-      ],
-    };
+    const tabs = div(
+      { class: 'cfg__modes' },
+      modeTabs({
+        variant: 'pill',
+        active: mode,
+        onChange: (key) => setMode(s, key),
+        items: MODES.map((m) => ({ key: m, label: modeLabel(m) })),
+      }),
+    );
     if (mode === 'demo') {
-      return U.uiCol({
-        children: [
-          tabs,
-          U.uiText({
-            children: [
-              t(
-                'The demo contacts no server and needs no settings. It plays back a prepared text a few characters at a time, so you can watch a reply arrive, scroll and stop.',
-                { ja: 'デモはどのサーバーにも接続せず、設定も要りません。用意した文章を数文字ずつ再生するので、応答が届く様子・スクロール・「止める」を試せます。' },
-              ),
-            ],
-          }),
-        ],
-      });
+      return U.uiCol(
+        tabs,
+        U.uiText(
+          t(
+            'The demo contacts no server and needs no settings. It plays back a prepared text a few characters at a time, so you can watch a reply arrive, scroll and stop.',
+            { ja: 'デモはどのサーバーにも接続せず、設定も要りません。用意した文章を数文字ずつ再生するので、応答が届く様子・スクロール・「止める」を試せます。' },
+          ),
+        ),
+      );
     }
 
     const cfg = s.cfg[mode];
@@ -616,84 +615,71 @@
     const testing = s.testStatus[mode];
     const isListing = listing?.state === 'loading';
     const isTesting = testing?.state === 'loading';
-    return U.uiCol({
-      children: [
-        tabs,
-        field(
-          'cfg-endpoint',
-          'Endpoint',
-          U.uiInput({ id: 'cfg-endpoint', value: cfg.baseURL, placeholder: DEFAULTS[mode].baseURL || 'https://…/v1', oninput: (e) => setField(s, mode, 'baseURL', e.target.value) }),
-        ),
-        needsKey(mode)
-          ? field(
-              'cfg-key',
-              'API Key',
-              U.uiInput({
-                id: 'cfg-key',
-                type: 'password',
-                autocomplete: 'off',
-                value: cfg.apiKey,
-                placeholder: t('sk-… (not saved)', { ja: 'sk-… (保存されません)' }),
-                oninput: (e) => setField(s, mode, 'apiKey', e.target.value),
+    return U.uiCol(
+      tabs,
+      field(
+        'cfg-endpoint',
+        'Endpoint',
+        U.uiInput({ id: 'cfg-endpoint', value: cfg.baseURL, placeholder: DEFAULTS[mode].baseURL || 'https://…/v1', oninput: (e) => setField(s, mode, 'baseURL', e.target.value) }),
+      ),
+      needsKey(mode)
+        ? field(
+            'cfg-key',
+            'API Key',
+            U.uiInput({
+              id: 'cfg-key',
+              type: 'password',
+              autocomplete: 'off',
+              value: cfg.apiKey,
+              placeholder: t('sk-… (not saved)', { ja: 'sk-… (保存されません)' }),
+              oninput: (e) => setField(s, mode, 'apiKey', e.target.value),
+            }),
+          )
+        : null,
+      U.uiRow(
+        { class: 'cfg__row' },
+        U.uiText({ variant: 'label', class: 'cfg__label', for: 'cfg-model' }, 'Model'),
+        div(
+          { class: 'cfg__field' },
+          // Once the list has been loaded the Model is chosen from it; until then it is typed.
+          // 一覧を読み込んだあとは、Model を一覧から選びます。それまでは手で入力します。
+          models.length > 0
+            ? U.uiSelect({ id: 'cfg-model', value: cfg.model, options: models, onchange: (e) => setField(s, mode, 'model', e.target.value) })
+            : U.uiInput({
+                id: 'cfg-model',
+                value: cfg.model,
+                placeholder: t('"Get models", or type a name', { ja: '「一覧取得」か、名前を入力' }),
+                oninput: (e) => setField(s, mode, 'model', e.target.value),
               }),
+        ),
+        U.uiButton(
+          { disabled: isListing, onclick: () => fetchModels(s, mode) },
+          U.uiIcon(isListing ? ICONS.loader : ICONS.search, { size: 14, spin: isListing }),
+          t('Get models'),
+        ),
+        U.uiButton(
+          { disabled: isTesting || !cfg.model.trim(), onclick: () => testConnection(s, mode) },
+          U.uiIcon(isTesting ? ICONS.loader : ICONS.play, { size: 14, spin: isTesting }),
+          t('Test'),
+        ),
+      ),
+      // role="status" asks screen readers to read a result when it appears, without moving the focus.
+      // role="status" を付けると、結果が現れたときに、スクリーンリーダーがフォーカスを動かさずに読み上げます。
+      div(
+        { class: 'cfg__status', role: 'status' },
+        listing && !isListing ? statusLine(t('Get models'), listing) : U.uiText({ variant: 'muted' }, modeHint(mode)),
+        testing && !isTesting ? statusLine(t('Test'), testing) : null,
+      ),
+      U.uiText(
+        { variant: 'muted' },
+        needsKey(mode)
+          ? t(
+              'Requests go straight from your browser to this Endpoint, so the server must allow them (CORS). The API key is sent only there, and is never saved: reloading the page clears it.',
+              { ja: 'リクエストは、ブラウザからこの Endpoint へ直接送ります。そのため、サーバー側の許可 (CORS) が必要です。API キーはそこにだけ送り、保存はしません。ページを読み込み直すと消えます。' },
             )
-          : null,
-        U.uiRow({
-          class: 'cfg__row',
-          children: [
-            U.uiText({ variant: 'label', class: 'cfg__label', for: 'cfg-model', children: ['Model'] }),
-            {
-              tag: 'div',
-              class: 'cfg__field',
-              children: [
-                // Once the list has been loaded the Model is chosen from it; until then it is typed.
-                // 一覧を読み込んだあとは、Model を一覧から選びます。それまでは手で入力します。
-                models.length > 0
-                  ? U.uiSelect({ id: 'cfg-model', value: cfg.model, options: models, onchange: (e) => setField(s, mode, 'model', e.target.value) })
-                  : U.uiInput({
-                      id: 'cfg-model',
-                      value: cfg.model,
-                      placeholder: t('"Get models", or type a name', { ja: '「一覧取得」か、名前を入力' }),
-                      oninput: (e) => setField(s, mode, 'model', e.target.value),
-                    }),
-              ],
-            },
-            U.uiButton({
-              disabled: isListing,
-              onclick: () => fetchModels(s, mode),
-              children: [U.uiIcon(isListing ? ICONS.loader : ICONS.search, { size: 14, spin: isListing }), t('Get models')],
-            }),
-            U.uiButton({
-              disabled: isTesting || !cfg.model.trim(),
-              onclick: () => testConnection(s, mode),
-              children: [U.uiIcon(isTesting ? ICONS.loader : ICONS.play, { size: 14, spin: isTesting }), t('Test')],
-            }),
-          ],
-        }),
-        // role="status" asks screen readers to read a result when it appears, without moving the focus.
-        // role="status" を付けると、結果が現れたときに、スクリーンリーダーがフォーカスを動かさずに読み上げます。
-        {
-          tag: 'div',
-          class: 'cfg__status',
-          role: 'status',
-          children: [
-            listing && !isListing ? statusLine(t('Get models'), listing) : U.uiText({ variant: 'muted', children: [modeHint(mode)] }),
-            testing && !isTesting ? statusLine(t('Test'), testing) : null,
-          ],
-        },
-        U.uiText({
-          variant: 'muted',
-          children: [
-            needsKey(mode)
-              ? t(
-                  'Requests go straight from your browser to this Endpoint, so the server must allow them (CORS). The API key is sent only there, and is never saved: reloading the page clears it.',
-                  { ja: 'リクエストは、ブラウザからこの Endpoint へ直接送ります。そのため、サーバー側の許可 (CORS) が必要です。API キーはそこにだけ送り、保存はしません。ページを読み込み直すと消えます。' },
-                )
-              : t('Requests go straight from your browser to this Endpoint, so the server must allow them (CORS).', { ja: 'リクエストは、ブラウザからこの Endpoint へ直接送ります。そのため、サーバー側の許可 (CORS) が必要です。' }),
-          ],
-        }),
-      ],
-    });
+          : t('Requests go straight from your browser to this Endpoint, so the server must allow them (CORS).', { ja: 'リクエストは、ブラウザからこの Endpoint へ直接送ります。そのため、サーバー側の許可 (CORS) が必要です。' }),
+      ),
+    );
   };
 
   // ── The chat ──
@@ -710,15 +696,12 @@
     const checked = mode === 'demo' || s.modelStatus[mode]?.state === 'ok' || s.testStatus[mode]?.state === 'ok';
     const dotLabel = checked ? t('Connection checked', { ja: '接続を確認済み' }) : t('Connection not checked yet', { ja: '接続は未確認' });
     const where = mode === 'demo' ? modeLabel(mode) : `${modeLabel(mode)}: ${s.cfg[mode].model.trim() || t('no model chosen', { ja: 'モデル未設定' })}`;
-    return {
-      tag: 'div',
-      class: 'chat__head',
-      children: [
-        { tag: 'span', class: checked ? 'chat__dot chat__dot--on' : 'chat__dot', role: 'img', 'aria-label': dotLabel, title: dotLabel },
-        U.uiText({ variant: 'muted', class: 'chat__where', children: [where] }),
-        U.uiButton({ size: 'sm', 'aria-haspopup': 'dialog', children: [t('Connection…', { ja: '接続設定…' })], onclick: () => { s.settingsOpen = true; } }),
-      ],
-    };
+    return div(
+      { class: 'chat__head' },
+      span({ class: checked ? 'chat__dot chat__dot--on' : 'chat__dot', role: 'img', 'aria-label': dotLabel, title: dotLabel }),
+      U.uiText({ variant: 'muted', class: 'chat__where' }, where),
+      U.uiButton({ size: 'sm', 'aria-haspopup': 'dialog', onclick: () => { s.settingsOpen = true; } }, t('Connection…', { ja: '接続設定…' })),
+    );
   };
 
   // One message. `key` ties each message to its own element. A reply is drawn by uiMdPre from the
@@ -726,17 +709,13 @@
   // メッセージ 1 件分です。`key` で、メッセージと要素を 1 対 1 に結び付けます。応答は、届いたところまでの
   // 文章を uiMdPre で描きます。最初のかけらが届くまでは、代わりに回るアイコンを出します。
   const bubble = (m) => {
-    if (m.role === 'user') return { tag: 'div', key: m.id, class: 'bubble bubble--user', children: [m.text] };
-    return {
-      tag: 'div',
-      key: m.id,
-      class: 'bubble bubble--assistant',
-      children: [
-        m.text
-          ? U.uiMdPre({ class: 'bubble__md', children: [m.text] })
-          : U.uiIcon(ICONS.loader, { spin: true, label: t('Waiting for the reply', { ja: '応答を待っています' }) }),
-      ],
-    };
+    if (m.role === 'user') return div({ key: m.id, class: 'bubble bubble--user' }, m.text);
+    return div(
+      { key: m.id, class: 'bubble bubble--assistant' },
+      m.text
+        ? U.uiMdPre({ class: 'bubble__md' }, m.text)
+        : U.uiIcon(ICONS.loader, { spin: true, label: t('Waiting for the reply', { ja: '応答を待っています' }) }),
+    );
   };
 
   // The history is a createScrollPane (follow: 'bottom', see `setup`): each time the page is drawn
@@ -746,24 +725,22 @@
   // 移動するのは、表示位置がすでに末尾にあったときだけです。role="log" は、ここにメッセージが追加されていくことを
   // スクリーンリーダーに伝え、aria-busy は、応答が終わるまで読み上げを待つように頼みます。
   const historyPane = (s) =>
-    chatPane({
-      class: 'chat__log',
-      role: 'log',
-      'aria-label': t('Conversation', { ja: '会話' }),
-      'aria-busy': s.busy ? 'true' : 'false',
-      children: [
-        s.messages.length > 0
-          ? U.uiCol({ gap: 12, children: s.messages.map(bubble) })
-          : U.uiText({
-              variant: 'muted',
-              children: [
-                s.cfg.mode === 'demo'
-                  ? t('Send any message: Enter sends, Shift+Enter starts a new line. In demo mode the reply is a prepared text, and no server is contacted.', { ja: '何かメッセージを送ってみてください (Enter で送信、Shift+Enter で改行)。デモでは、用意した文章が応答として返ります。どのサーバーにも接続しません。' })
-                  : t('Send a message to start: Enter sends, Shift+Enter starts a new line. The reply is streamed from the server chosen in "Connection…".', { ja: 'メッセージを送ると始まります (Enter で送信、Shift+Enter で改行)。応答は、「接続設定…」で選んだサーバーからストリーミングで届きます。' }),
-              ],
-            }),
-      ],
-    });
+    chatPane(
+      {
+        class: 'chat__log',
+        role: 'log',
+        'aria-label': t('Conversation', { ja: '会話' }),
+        'aria-busy': s.busy ? 'true' : 'false',
+      },
+      s.messages.length > 0
+        ? U.uiCol({ gap: 12 }, s.messages.map(bubble))
+        : U.uiText(
+          { variant: 'muted' },
+          s.cfg.mode === 'demo'
+            ? t('Send any message: Enter sends, Shift+Enter starts a new line. In demo mode the reply is a prepared text, and no server is contacted.', { ja: '何かメッセージを送ってみてください (Enter で送信、Shift+Enter で改行)。デモでは、用意した文章が応答として返ります。どのサーバーにも接続しません。' })
+            : t('Send a message to start: Enter sends, Shift+Enter starts a new line. The reply is streamed from the server chosen in "Connection…".', { ja: 'メッセージを送ると始まります (Enter で送信、Shift+Enter で改行)。応答は、「接続設定…」で選んだサーバーからストリーミングで届きます。' }),
+        ),
+    );
 
   // The input. autoResize lets the textarea grow from 1 row up to 6 with what is typed. Enter sends
   // and Shift+Enter starts a new line; e.isComposing is true while a Japanese (or other IME)
@@ -772,98 +749,85 @@
   // 入力欄です。autoResize を付けると、テキストエリアは入力に合わせて 1 行から 6 行まで伸びます。Enter で送信し、
   // Shift+Enter で改行します。日本語などの変換を Enter で確定している間は e.isComposing が true になるので、
   // その Enter では送信しません。応答が届いている間は、テキストエリアを無効にし、ボタンを「止める」に替えます。
-  const composer = (s) => ({
-    tag: 'div',
-    class: 'chat__foot',
-    children: [
-      s.chatError
-        ? U.uiText({ class: 'is-error', role: 'alert', children: [U.uiIcon(ICONS['triangle-alert'], { size: 14 }), ` ${statusText(s.chatError)}`] })
-        : null,
-      U.uiRow({
-        style: { alignItems: 'flex-end' },
-        children: [
-          {
-            tag: 'div',
-            class: 'chat__input',
-            children: [
-              U.uiTextarea({
-                ref: 'chatInput',
-                'aria-label': t('Message', { ja: 'メッセージ' }),
-                value: s.input,
-                placeholder: s.busy ? t('Replying…', { ja: '応答中…' }) : t('Type a message', { ja: 'メッセージを入力' }),
-                disabled: s.busy,
-                autoResize: { minRows: 1, maxRows: 6 },
-                oninput: (e) => { s.input = e.target.value; },
-                onkeydown: (e) => {
-                  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-                    e.preventDefault();
-                    send(s);
-                  }
-                },
-              }),
-            ],
+  const composer = (s) => div(
+    { class: 'chat__foot' },
+    s.chatError
+      ? U.uiText({ class: 'is-error', role: 'alert' }, U.uiIcon(ICONS['triangle-alert'], { size: 14 }), ` ${statusText(s.chatError)}`)
+      : null,
+    U.uiRow(
+      { style: { alignItems: 'flex-end' } },
+      div(
+        { class: 'chat__input' },
+        U.uiTextarea({
+          ref: 'chatInput',
+          'aria-label': t('Message', { ja: 'メッセージ' }),
+          value: s.input,
+          placeholder: s.busy ? t('Replying…', { ja: '応答中…' }) : t('Type a message', { ja: 'メッセージを入力' }),
+          disabled: s.busy,
+          autoResize: { minRows: 1, maxRows: 6 },
+          oninput: (e) => { s.input = e.target.value; },
+          onkeydown: (e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+              e.preventDefault();
+              send(s);
+            }
           },
-          s.busy
-            ? U.uiButton({ children: [U.uiIcon(ICONS.square, { size: 14 }), t('Stop', { ja: '止める' })], onclick: () => aborter?.abort() })
-            : U.uiButton({ variant: 'primary', disabled: !s.input.trim(), children: [U.uiIcon(ICONS.send, { size: 14 }), t('Send', { ja: '送信' })], onclick: () => send(s) }),
-        ],
-      }),
-    ],
-  });
+        }),
+      ),
+      s.busy
+        ? U.uiButton({ onclick: () => aborter?.abort() }, U.uiIcon(ICONS.square, { size: 14 }), t('Stop', { ja: '止める' }))
+        : U.uiButton({ variant: 'primary', disabled: !s.input.trim(), onclick: () => send(s) }, U.uiIcon(ICONS.send, { size: 14 }), t('Send', { ja: '送信' })),
+    ),
+  );
 
   const app = ricdom.createApp(
     '#app',
     state,
     (s) =>
-      U.uiPanel({
-        class: 'page',
-        children: [
-          { tag: 'h1', children: [t('ricdom — AI chat', { ja: 'ricdom — AI チャット' })] },
-          {
-            tag: 'p',
-            children: [
-              t(
-                'A chat screen made of ricdom components. The reply arrives a few characters at a time and is drawn as Markdown while it grows. The page starts in demo mode, which needs no server; "Connection…" switches to a local or a hosted server that has an OpenAI-compatible API.',
-                { ja: 'ricdom の部品で組んだチャット画面です。応答は数文字ずつ届き、届いたところまでを Markdown として描きます。最初は、サーバーの要らないデモになっています。「接続設定…」で、OpenAI 互換の API を持つローカルや外部のサーバーに切り替えられます。' },
-              ),
-            ],
-          },
-          { tag: 'div', class: 'chat', children: [header(s), historyPane(s), composer(s)] },
-          U.uiText({
-            variant: 'muted',
-            children: [
-              t(
-                'Outside demo mode, this page sends its requests straight from your browser to the Endpoint you enter, so that server must allow requests from other origins (CORS). An API key is sent only to that Endpoint; it is kept in memory and never saved, so reloading the page clears it. The other settings are saved in this browser (localStorage).',
-                { ja: 'デモ以外では、このページは、入力した Endpoint へブラウザから直接リクエストを送ります。そのため、サーバーが別のオリジンからのリクエストを許可している (CORS) 必要があります。API キーはその Endpoint にだけ送り、メモリ上に持つだけで保存しません (ページを読み込み直すと消えます)。それ以外の設定は、このブラウザ (localStorage) に保存します。' },
-              ),
-            ],
-          }),
+      U.uiPanel(
+        { class: 'page' },
+        h1(t('ricdom — AI chat', { ja: 'ricdom — AI チャット' })),
+        p(
+          t(
+            'A chat screen made of ricdom components. The reply arrives a few characters at a time and is drawn as Markdown while it grows. The page starts in demo mode, which needs no server; "Connection…" switches to a local or a hosted server that has an OpenAI-compatible API.',
+            { ja: 'ricdom の部品で組んだチャット画面です。応答は数文字ずつ届き、届いたところまでを Markdown として描きます。最初は、サーバーの要らないデモになっています。「接続設定…」で、OpenAI 互換の API を持つローカルや外部のサーバーに切り替えられます。' },
+          ),
+        ),
+        div({ class: 'chat' }, header(s), historyPane(s), composer(s)),
+        U.uiText(
+          { variant: 'muted' },
+          t(
+            'Outside demo mode, this page sends its requests straight from your browser to the Endpoint you enter, so that server must allow requests from other origins (CORS). An API key is sent only to that Endpoint; it is kept in memory and never saved, so reloading the page clears it. The other settings are saved in this browser (localStorage).',
+            { ja: 'デモ以外では、このページは、入力した Endpoint へブラウザから直接リクエストを送ります。そのため、サーバーが別のオリジンからのリクエストを許可している (CORS) 必要があります。API キーはその Endpoint にだけ送り、メモリ上に持つだけで保存しません (ページを読み込み直すと消えます)。それ以外の設定は、このブラウザ (localStorage) に保存します。' },
+          ),
+        ),
 
-          // Passing `open` puts the app's state in charge of the dialog: it is open exactly while
-          // s.settingsOpen is true, which is how send() can open it when a setting is missing.
-          // The ✕ button, Escape and a click on the backdrop call onClose. `width` replaces the
-          // default (at most 360px); min() keeps the dialog inside a narrow screen.
-          // `open` を渡すと、ダイアログの開閉をアプリの state で決められます。s.settingsOpen が true の間だけ開くので、
-          // 設定が足りないときに send() から開くこともできます。✕ ボタン・Escape・幕のクリックでは onClose が呼ばれます。
-          // `width` は既定の幅 (最大 360px) を置き換えます。min() で、幅の狭い画面でもダイアログが画面内に収まります。
-          settingsDlg({
+        // Passing `open` puts the app's state in charge of the dialog: it is open exactly while
+        // s.settingsOpen is true, which is how send() can open it when a setting is missing.
+        // The ✕ button, Escape and a click on the backdrop call onClose. `width` replaces the
+        // default (at most 360px); min() keeps the dialog inside a narrow screen.
+        // `open` を渡すと、ダイアログの開閉をアプリの state で決められます。s.settingsOpen が true の間だけ開くので、
+        // 設定が足りないときに send() から開くこともできます。✕ ボタン・Escape・幕のクリックでは onClose が呼ばれます。
+        // `width` は既定の幅 (最大 360px) を置き換えます。min() で、幅の狭い画面でもダイアログが画面内に収まります。
+        settingsDlg(
+          {
             open: s.settingsOpen,
             onClose: () => { s.settingsOpen = false; },
             title: t('Connection', { ja: '接続設定' }),
             width: 'min(640px, 94vw)',
-            children: [settingsBody(s)],
-            actions: [U.uiButton({ variant: 'primary', children: [t('Close', { ja: '閉じる' })], onclick: () => { s.settingsOpen = false; } })],
-          }),
+            actions: [U.uiButton({ variant: 'primary', onclick: () => { s.settingsOpen = false; } }, t('Close', { ja: '閉じる' }))],
+          },
+          settingsBody(s),
+        ),
 
-          // The textarea is disabled during a reply, which takes the focus away from it. focusWhen
-          // gives it back once, at the moment the condition turns true: when the reply ends.
-          // The second half of the condition keeps the page from taking the focus when it loads.
-          // 応答の間はテキストエリアが無効になり、フォーカスが外れます。focusWhen は、条件が true に変わった瞬間
-          // (応答が終わったとき) に 1 回だけ、フォーカスを戻します。
-          // 条件の後半は、ページを開いた直後にフォーカスを奪わないためのものです。
-          focusWhen('chatInput', !s.busy && s.messages.length > 0),
-        ],
-      }),
+        // The textarea is disabled during a reply, which takes the focus away from it. focusWhen
+        // gives it back once, at the moment the condition turns true: when the reply ends.
+        // The second half of the condition keeps the page from taking the focus when it loads.
+        // 応答の間はテキストエリアが無効になり、フォーカスが外れます。focusWhen は、条件が true に変わった瞬間
+        // (応答が終わったとき) に 1 回だけ、フォーカスを戻します。
+        // 条件の後半は、ページを開いた直後にフォーカスを奪わないためのものです。
+        focusWhen('chatInput', !s.busy && s.messages.length > 0),
+      ),
     {
       setup: (a) => {
         settingsDlg = a.use(U.createDialog());

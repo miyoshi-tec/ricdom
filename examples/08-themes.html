@@ -78,6 +78,10 @@
   // UI 部品を短い名前で呼べるようにします。
   const U = ricdomUI;
 
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { div, h1, h2 } = ricdom.tags;
+
   // Site helper: t(text, { ja: '...' }) returns the text in the chosen language. Every string on this
   // page is used once, so its Japanese is written right where it is used.
   // サイトの補助: t(文字列, { ja: '…' }) は選択中の言語の文字列を返します。このページの文字列は
@@ -105,100 +109,91 @@
   // One button per built-in theme; the current theme is drawn as the primary button.
   // 組み込みテーマごとに 1 つずつボタンを並べ、選択中のテーマを primary の見た目にします。
   const themeRow = (s) =>
-    U.uiRow({
-      children: [
-        U.uiText({ variant: 'label', children: [t('Theme:', { ja: 'テーマ:' })] }),
-        ...nav.THEMES.map((name) =>
-          U.uiButton({
-            variant: name === s.theme ? 'primary' : 'default',
-            children: [name],
-            onclick: () => nav.setTheme(name),
-          }),
+    U.uiRow(
+      U.uiText({ variant: 'label' }, t('Theme:', { ja: 'テーマ:' })),
+      ...nav.THEMES.map((name) =>
+        U.uiButton(
+          { variant: name === s.theme ? 'primary' : 'default', onclick: () => nav.setTheme(name) },
+          name,
         ),
-      ],
-    });
+      ),
+    );
 
   const app = ricdom.createApp(
     '#app',
     state,
     (s) =>
-      U.uiPanel({
-        style: { maxWidth: '760px', margin: '2rem auto' },
-        children: [
-          { tag: 'h1', children: [t('ricdom — themes and frosted glass', { ja: 'ricdom — テーマとフロストガラス' })] },
-          U.uiText({
-            children: [t(
-              'Frosted glass (Windows 11 Acrylic / iOS translucency) style theme. Check that the wallpaper behind this panel looks blurred.',
-              { ja: 'フロストガラス (Windows 11 Acrylic / iOS 半透明) 風テーマ。このパネル越しに背景の壁紙がぼけて見えることを確認してください。' },
-            )],
-          }),
-          themeRow(s),
-          U.uiSeparator(),
+      U.uiPanel(
+        { style: { maxWidth: '760px', margin: '2rem auto' } },
+        h1(t('ricdom — themes and frosted glass', { ja: 'ricdom — テーマとフロストガラス' })),
+        U.uiText(
+          t(
+            'Frosted glass (Windows 11 Acrylic / iOS translucency) style theme. Check that the wallpaper behind this panel looks blurred.',
+            { ja: 'フロストガラス (Windows 11 Acrylic / iOS 半透明) 風テーマ。このパネル越しに背景の壁紙がぼけて見えることを確認してください。' },
+          ),
+        ),
+        themeRow(s),
+        U.uiSeparator(),
 
-          // Each floating surface: open them under the glass themes to see the blur.
-          // 浮かぶ面をひととおり並べています。glass 系のテーマで開くと、背後のぼかしが確かめられます。
-          { tag: 'h2', children: [t('Floating surfaces (with backdrop-filter)', { ja: 'フローティング面 (backdrop-filter あり)' })] },
-          {
-            tag: 'div',
-            class: 'row',
-            children: [
-              dlg({
-                triggerChildren: [t('Open dialog', { ja: 'ダイアログを開く' })],
-                title: t('Confirm', { ja: '確認' }),
-                children: [t('The body of this dialog is frosted glass too.', { ja: 'このダイアログの本文の背景もフロストガラスです。' })],
-                actions: [U.uiButton({ variant: 'primary', children: ['OK'], onclick: () => dlg.close() })],
-              }),
-              menu({
-                trigger: [t('Popup menu ▾', { ja: 'ポップアップメニュー ▾' })],
-                children: [
-                  U.uiButton({ children: [t('Item A', { ja: '項目 A' })], onclick: () => toast.show(t('Selected item A', { ja: '項目 A を選択' })) }),
-                  U.uiButton({ children: [t('Item B', { ja: '項目 B' })], onclick: () => toast.show(t('Selected item B', { ja: '項目 B を選択' })) }),
-                ],
-              }),
-              dd({
-                label: t('Dropdown: ', { ja: 'ドロップダウン: ' }) + s.name,
-                chevron: true,
-                children: ['name', 'date', 'size'].map((v) => U.uiButton({ children: [v], onclick: () => dd.close() })),
-              }),
-              U.uiButton({ children: [t('Show a toast', { ja: 'トーストを出す' })], onclick: () => toast.show(t('Saved', { ja: '保存しました' }), { type: 'success' }) }),
-              tip({
-                content: t('The tooltip is frosted glass too', { ja: 'ツールチップもフロストガラスです' }),
-                children: [U.uiButton({ children: [t('Hover for a tooltip', { ja: 'ツールチップをホバー' })] })],
-              }),
-            ],
-          },
-          U.uiSeparator(),
+        // Each floating surface: open them under the glass themes to see the blur.
+        // 浮かぶ面をひととおり並べています。glass 系のテーマで開くと、背後のぼかしが確かめられます。
+        h2(t('Floating surfaces (with backdrop-filter)', { ja: 'フローティング面 (backdrop-filter あり)' })),
+        div(
+          { class: 'row' },
+          dlg(
+            {
+              triggerChildren: [t('Open dialog', { ja: 'ダイアログを開く' })],
+              title: t('Confirm', { ja: '確認' }),
+              actions: [U.uiButton({ variant: 'primary', onclick: () => dlg.close() }, 'OK')],
+            },
+            t('The body of this dialog is frosted glass too.', { ja: 'このダイアログの本文の背景もフロストガラスです。' }),
+          ),
+          menu(
+            { trigger: [t('Popup menu ▾', { ja: 'ポップアップメニュー ▾' })] },
+            U.uiButton({ onclick: () => toast.show(t('Selected item A', { ja: '項目 A を選択' })) }, t('Item A', { ja: '項目 A' })),
+            U.uiButton({ onclick: () => toast.show(t('Selected item B', { ja: '項目 B を選択' })) }, t('Item B', { ja: '項目 B' })),
+          ),
+          dd(
+            { label: t('Dropdown: ', { ja: 'ドロップダウン: ' }) + s.name, chevron: true },
+            ['name', 'date', 'size'].map((v) => U.uiButton({ onclick: () => dd.close() }, v)),
+          ),
+          U.uiButton({ onclick: () => toast.show(t('Saved', { ja: '保存しました' }), { type: 'success' }) }, t('Show a toast', { ja: 'トーストを出す' })),
+          tip(
+            { content: t('The tooltip is frosted glass too', { ja: 'ツールチップもフロストガラスです' }) },
+            U.uiButton(t('Hover for a tooltip', { ja: 'ツールチップをホバー' })),
+          ),
+        ),
+        U.uiSeparator(),
 
-          // Controls get a translucent background but no blur: blurring costs rendering time per element,
-          // and a screen can hold many controls but only a few floating surfaces at once.
-          // コントロールは半透明の背景だけで、ぼかしは掛けません。ぼかしは要素ごとに描画の負荷がかかり、
-          // 浮かぶ面は同時に数枚なのに対して、コントロールは 1 画面に大量に並びうるためです。
-          { tag: 'h2', children: [t(
+        // Controls get a translucent background but no blur: blurring costs rendering time per element,
+        // and a screen can hold many controls but only a few floating surfaces at once.
+        // コントロールは半透明の背景だけで、ぼかしは掛けません。ぼかしは要素ごとに描画の負荷がかかり、
+        // 浮かぶ面は同時に数枚なのに対して、コントロールは 1 画面に大量に並びうるためです。
+        h2(
+          t(
             'Controls (no backdrop-filter, only a translucent rgba background)',
             { ja: 'コントロール (backdrop-filter は掛けない、半透明の rgba 背景のみ)' },
-          )] },
-          U.uiCol({
-            children: [
-              U.bindInput(s, 'name', { placeholder: t('Name', { ja: '名前' }) }),
-              U.bindCheckbox(s, 'subscribe', { children: [t('Notify me', { ja: '通知を受け取る' })] }),
-              U.bindRange(s, 'volume', { min: 0, max: 100 }),
-            ],
-          }),
-          U.uiSeparator(),
+          ),
+        ),
+        U.uiCol(
+          U.bindInput(s, 'name', { placeholder: t('Name', { ja: '名前' }) }),
+          U.bindCheckbox(s, 'subscribe', t('Notify me', { ja: '通知を受け取る' })),
+          U.bindRange(s, 'volume', { min: 0, max: 100 }),
+        ),
+        U.uiSeparator(),
 
-          { tag: 'h2', children: [t('Tweak panel', { ja: 'tweak パネル' })] },
-          tweak({ title: t('Parameters', { ja: 'パラメータ' }), data: s.params }),
-          U.uiSeparator(),
+        h2(t('Tweak panel', { ja: 'tweak パネル' })),
+        tweak({ title: t('Parameters', { ja: 'パラメータ' }), data: s.params }),
+        U.uiSeparator(),
 
-          { tag: 'h2', children: [t('Legibility check', { ja: '可読性の確認' })] },
-          U.uiText({
-            children: [t(
-              'Normal text on a translucent surface must stay clearly readable. The quick brown fox jumps over the lazy dog. 0123456789.',
-              { ja: '半透明の面に乗った通常の文字も、はっきり読めることを確認してください。 The quick brown fox jumps over the lazy dog. 0123456789.' },
-            )],
-          }),
-        ],
-      }),
+        h2(t('Legibility check', { ja: '可読性の確認' })),
+        U.uiText(
+          t(
+            'Normal text on a translucent surface must stay clearly readable. The quick brown fox jumps over the lazy dog. 0123456789.',
+            { ja: '半透明の面に乗った通常の文字も、はっきり読めることを確認してください。 The quick brown fox jumps over the lazy dog. 0123456789.' },
+          ),
+        ),
+      ),
     {
       setup: (a) => {
         dlg = a.use(U.createDialog());

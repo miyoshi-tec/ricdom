@@ -35,6 +35,7 @@
   import * as icons from './dist/icons.js';
 
   const U = ricdomUI;
+  const { button, code, div, h1, label, p, span } = ricdom.tags;
   const { t, addDict, onLangChange } = ricdomI18n;
 
   addDict('ja', {
@@ -53,7 +54,7 @@
   });
 
   // A sentence with `code` in backticks, as text and <code> elements.
-  const withCode = (text) => text.split('`').map((part, i) => (i % 2 ? { tag: 'code', children: [part] } : part)).filter((part) => part !== '');
+  const withCode = (text) => text.split('`').map((part, i) => (i % 2 ? code(part) : part)).filter((part) => part !== '');
 
   // ICON_NAMES maps the camelCase export name to the kebab-case Lucide name.
   const entries = Object.keys(icons.ICON_NAMES).map((exportName) => ({
@@ -81,44 +82,38 @@
     (s) => {
       const query = s.query.trim().toLowerCase();
       const shown = entries.filter((e) => !query || e.kebab.includes(query) || e.exportName.toLowerCase().includes(query));
-      return {
-        tag: 'div',
-        children: [
-          { tag: 'h1', children: [t('Icons')] },
-          { tag: 'p', class: 'site-lede', children: [t('The icons bundled in ricdom/icons. Click one to copy its import line and descriptor.')] },
-          {
-            tag: 'div',
-            class: 'icon-controls',
-            children: [
-              { tag: 'label', children: [t('Size'), U.bindRange(s, 'size', { min: 12, max: 64, step: 2 }), String(s.size)] },
-              { tag: 'label', children: [t('Stroke width'), U.bindRange(s, 'strokeWidth', { min: 0.5, max: 4, step: 0.25 }), String(s.strokeWidth)] },
-              U.bindInput(s, 'query', { placeholder: t('Filter by name'), 'aria-label': t('Filter') }),
-            ],
-          },
-          shown.length === 0
-            ? { tag: 'p', class: 'site-note', children: [t('No icon matches.')] }
-            : {
-                tag: 'div',
-                class: 'icon-grid',
-                children: shown.map((e) => ({
-                  tag: 'button',
-                  key: e.exportName,
-                  type: 'button',
-                  class: 'icon-cell',
-                  title: `import { ${e.exportName} } from 'ricdom/icons'`,
-                  onclick: () => copy(e),
-                  children: [U.uiIcon(e.descriptor, { size: s.size, strokeWidth: s.strokeWidth }), { tag: 'span', children: [e.kebab] }],
-                })),
+      return div(
+        h1(t('Icons')),
+        p({ class: 'site-lede' }, t('The icons bundled in ricdom/icons. Click one to copy its import line and descriptor.')),
+        div(
+          { class: 'icon-controls' },
+          label(t('Size'), U.bindRange(s, 'size', { min: 12, max: 64, step: 2 }), String(s.size)),
+          label(t('Stroke width'), U.bindRange(s, 'strokeWidth', { min: 0.5, max: 4, step: 0.25 }), String(s.strokeWidth)),
+          U.bindInput(s, 'query', { placeholder: t('Filter by name'), 'aria-label': t('Filter') }),
+        ),
+        shown.length === 0
+          ? p({ class: 'site-note' }, t('No icon matches.'))
+          : div(
+            { class: 'icon-grid' },
+            shown.map((e) => button(
+              {
+                key: e.exportName,
+                type: 'button',
+                class: 'icon-cell',
+                title: `import { ${e.exportName} } from 'ricdom/icons'`,
+                onclick: () => copy(e),
               },
-          // Without ricdom installed, a bare `npx ricdom-icon` would look for an npm package of that
-          // name, which is not ricdom's. Naming the package (`--package=ricdom@alpha`) works anywhere.
-          {
-            tag: 'p',
-            class: 'site-footer',
-            children: withCode(t('Need an icon that is not bundled? Fetch it instead of writing the path by hand: `npx ricdom-icon <name>` in a project that has ricdom installed, or `npx --package=ricdom@alpha ricdom-icon <name>` anywhere else.')),
-          },
-        ],
-      };
+              U.uiIcon(e.descriptor, { size: s.size, strokeWidth: s.strokeWidth }),
+              span(e.kebab),
+            )),
+          ),
+        // Without ricdom installed, a bare `npx ricdom-icon` would look for an npm package of that
+        // name, which is not ricdom's. Naming the package (`--package=ricdom@alpha`) works anywhere.
+        p(
+          { class: 'site-footer' },
+          withCode(t('Need an icon that is not bundled? Fetch it instead of writing the path by hand: `npx ricdom-icon <name>` in a project that has ricdom installed, or `npx --package=ricdom@alpha ricdom-icon <name>` anywhere else.')),
+        ),
+      );
     },
     { setup: (a) => { toast = a.use(U.createToast()); } },
   );

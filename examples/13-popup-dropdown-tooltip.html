@@ -54,6 +54,10 @@
   // UI 部品を短い名前で呼べるようにします。
   const U = ricdomUI;
 
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { div, h1, h2, p, section } = ricdom.tags;
+
   // Site helper: t(text, { ja: '...' }) returns the text in the chosen language, with the Japanese
   // written where the string is used. addDict holds the strings used in several places, and the
   // t`...${value}...` form, which puts values into the text and is always looked up in the dictionary.
@@ -104,18 +108,19 @@
 
   // One demo on this page: a heading, a sentence that says what to try, then the live components.
   // このページの実演 1 つ分です: 見出し、試すことを書いた 1 文、その下に実際に動く部品を並べます。
-  const demo = (title, text, ...children) => ({
-    tag: 'section',
-    class: 'demo',
-    children: [{ tag: 'h2', children: [title] }, { tag: 'p', children: [text] }, ...children],
-  });
+  const demo = (title, text, ...children) => section(
+    { class: 'demo' },
+    h2(title),
+    p(text),
+    ...children,
+  );
 
-  // Demo 1. createPopup is a menu button: `trigger` is the button, `children` are the items. Every
+  // Demo 1. createPopup is a menu button: `trigger` is the button, the children are the items. Every
   // child becomes a menu item unless it carries another role, like the separator line here.
   // Choosing an item runs its onclick, closes the menu and puts the focus back on the button.
   // `trigger` is either the button's content (the first menu) or an object that describes the button
   // (the second: icon, label, ghost). closeOnSelect: false keeps a menu open after a choice.
-  // 実演 1。createPopup はメニューボタンです。`trigger` がボタン、`children` がメニューの項目です。
+  // 実演 1。createPopup はメニューボタンです。`trigger` がボタン、子がメニューの項目です。
   // 子はどれもメニュー項目になります。ただし、ここの区切り線のように、ほかの role を付けたものは項目になりません。
   // 項目を選ぶと、その onclick が実行され、メニューが閉じて、フォーカスがボタンに戻ります。
   // `trigger` には、ボタンの中身 (1 つ目のメニュー) か、ボタンの見た目を表すオブジェクト (2 つ目: icon・label・ghost) を渡します。
@@ -128,38 +133,37 @@
         'Open a menu, then press ↓ or ↑ to move through the items and Enter to choose one. Escape closes it and puts the focus back on the button; a click anywhere else closes it too. Only one menu is open at a time. The View menu stays open while you click its items.',
         { ja: 'メニューを開き、↓ ↑ で項目を移動して、Enter で選んでください。Escape で閉じると、フォーカスがボタンに戻ります。メニューの外をクリックしても閉じます。同時に開くメニューは 1 つだけです。「表示」メニューは、項目をクリックしても開いたままです。' },
       ),
-      U.uiRow({
-        class: 'wrap',
-        children: [
-          menu({
-            trigger: [t('Actions ▾', { ja: '操作 ▾' })],
-            children: [
-              U.uiButton({ children: [U.uiIcon(ICON_PENCIL, { size: 16 }), t('Rename')], onclick: act(t('Rename')) }),
-              U.uiButton({ children: [t('Duplicate')], onclick: act(t('Duplicate')) }),
-              { tag: 'div', role: 'separator', class: 'ric-popup__sep' },
-              U.uiButton({ children: [U.uiIcon(ICON_TRASH, { size: 16 }), t('Delete')], onclick: act(t('Delete')) }),
-            ],
-          }),
-          viewMenu({
+      U.uiRow(
+        { class: 'wrap' },
+        menu(
+          { trigger: [t('Actions ▾', { ja: '操作 ▾' })] },
+          U.uiButton({ onclick: act(t('Rename')) }, U.uiIcon(ICON_PENCIL, { size: 16 }), t('Rename')),
+          U.uiButton({ onclick: act(t('Duplicate')) }, t('Duplicate')),
+          div({ role: 'separator', class: 'ric-popup__sep' }),
+          U.uiButton({ onclick: act(t('Delete')) }, U.uiIcon(ICON_TRASH, { size: 16 }), t('Delete')),
+        ),
+        viewMenu(
+          {
             trigger: { icon: U.uiIcon(ICON_EYE, { size: 16 }), label: t('View', { ja: '表示' }), ghost: true },
             closeOnSelect: false,
-            children: [
-              U.uiButton({
-                // A checkbox-style item: say so with the role, and report its state with aria-checked.
-                // チェック式の項目です。role でそのことを示し、aria-checked で今の状態を伝えます。
-                role: 'menuitemcheckbox',
-                'aria-checked': String(s.showGrid),
-                children: [U.uiIcon(ICON_CHECK, { size: 16, style: { visibility: s.showGrid ? 'visible' : 'hidden' } }), t('Show grid', { ja: 'グリッドを表示' })],
-                onclick: () => { s.showGrid = !s.showGrid; },
-              }),
-              U.uiButton({ children: [t('Zoom in', { ja: '拡大' })], onclick: () => { s.zoom += 10; } }),
-              U.uiButton({ children: [t('Zoom out', { ja: '縮小' })], onclick: () => { s.zoom -= 10; } }),
-            ],
-          }),
-        ],
-      }),
-      U.uiText({ variant: 'muted', children: [t`Last action: ${s.lastAction}`] }),
-      U.uiText({ variant: 'muted', children: [t`Grid: ${s.showGrid ? t('on', { ja: 'オン' }) : t('off', { ja: 'オフ' })}, zoom: ${s.zoom}%`] }),
+          },
+          U.uiButton(
+            {
+              // A checkbox-style item: say so with the role, and report its state with aria-checked.
+              // チェック式の項目です。role でそのことを示し、aria-checked で今の状態を伝えます。
+              role: 'menuitemcheckbox',
+              'aria-checked': String(s.showGrid),
+              onclick: () => { s.showGrid = !s.showGrid; },
+            },
+            U.uiIcon(ICON_CHECK, { size: 16, style: { visibility: s.showGrid ? 'visible' : 'hidden' } }),
+            t('Show grid', { ja: 'グリッドを表示' }),
+          ),
+          U.uiButton({ onclick: () => { s.zoom += 10; } }, t('Zoom in', { ja: '拡大' })),
+          U.uiButton({ onclick: () => { s.zoom -= 10; } }, t('Zoom out', { ja: '縮小' })),
+        ),
+      ),
+      U.uiText({ variant: 'muted' }, t`Last action: ${s.lastAction}`),
+      U.uiText({ variant: 'muted' }, t`Grid: ${s.showGrid ? t('on', { ja: 'オン' }) : t('off', { ja: 'オフ' })}, zoom: ${s.zoom}%`),
     );
   };
 
@@ -175,10 +179,10 @@
         'This menu has 40 items. It never runs off the window: it gets shorter and scrolls inside.',
         { ja: 'このメニューには 40 個の項目があります。ウィンドウからはみ出さず、高さが縮んで、中がスクロールします。' },
       ),
-      pageMenu({
-        trigger: [t`Page ${s.page}`, ' ▾'],
-        children: Array.from({ length: 40 }, (_, i) => U.uiButton({ key: i, children: [t`Page ${i + 1}`], onclick: () => { s.page = i + 1; } })),
-      }),
+      pageMenu(
+        { trigger: [t`Page ${s.page}`, ' ▾'] },
+        Array.from({ length: 40 }, (_, i) => U.uiButton({ key: i, onclick: () => { s.page = i + 1; } }, t`Page ${i + 1}`)),
+      ),
     );
 
   // Demo 3. A "⋯" menu on every row, with one createPopup for all rows. Called without `trigger`, it
@@ -199,43 +203,41 @@
         'Click "⋯" on a row, or right-click a row. Near the bottom of the window the menu opens upward. Scroll the list while the menu from a "⋯" button is open: it closes, so it can never point at the wrong row.',
         { ja: '行の「⋯」をクリックするか、行を右クリックしてください。ウィンドウの下端に近い行では、メニューは上に開きます。「⋯」から開いたメニューは、開いたまま一覧をスクロールすると閉じます。別の行を指したまま残ることはありません。' },
       ),
-      rowMenu({
-        children: [
-          U.uiButton({ key: 'rename', children: [t('Rename')], onclick: act(t('Rename')) }),
-          U.uiButton({ key: 'duplicate', children: [t('Duplicate')], onclick: act(t('Duplicate')) }),
-          U.uiButton({ key: 'delete', children: [t('Delete')], onclick: act(t('Delete')) }),
-        ],
-      }),
-      {
-        tag: 'div',
-        class: 'file-list wide',
-        children: FILES.map((file) => ({
-          tag: 'div',
-          class: 'file-row',
-          oncontextmenu: (e) => {
-            e.preventDefault();
-            s.menuRow = file;
-            rowMenu.openAt(e);
+      rowMenu(
+        U.uiButton({ key: 'rename', onclick: act(t('Rename')) }, t('Rename')),
+        U.uiButton({ key: 'duplicate', onclick: act(t('Duplicate')) }, t('Duplicate')),
+        U.uiButton({ key: 'delete', onclick: act(t('Delete')) }, t('Delete')),
+      ),
+      div(
+        { class: 'file-list wide' },
+        FILES.map((file) => div(
+          {
+            class: 'file-row',
+            oncontextmenu: (e) => {
+              e.preventDefault();
+              s.menuRow = file;
+              rowMenu.openAt(e);
+            },
           },
-          children: [
-            file,
-            U.uiButton({
+          file,
+          U.uiButton(
+            {
               variant: 'ghost',
               size: 'sm',
               // The row buttons are your own elements, so give them the menu-button attributes yourself.
               // 行のボタンは自分の要素なので、メニューボタンであることを示す属性は自分で付けます。
               'aria-haspopup': 'menu',
               'aria-label': t`Actions for ${file}`,
-              children: [U.uiIcon(ICON_MORE, { size: 16 })],
               onclick: (e) => {
                 s.menuRow = file;
                 rowMenu.openAt(e.currentTarget);
               },
-            }),
-          ],
-        })),
-      },
-      U.uiText({ variant: 'muted', children: [t`Last action: ${s.rowAction}`] }),
+            },
+            U.uiIcon(ICON_MORE, { size: 16 }),
+          ),
+        )),
+      ),
+      U.uiText({ variant: 'muted' }, t`Last action: ${s.rowAction}`),
     );
   };
 
@@ -254,36 +256,26 @@
         'The first dropdown closes when you pick a sort order, because its buttons call close(). The second one holds checkboxes and stays open while you tick them.',
         { ja: '1 つ目のドロップダウンは、並び順を選ぶと閉じます。中のボタンが close() を呼んでいるからです。2 つ目はチェックボックスを入れてあり、チェックを付け外ししている間は開いたままです。' },
       ),
-      U.uiRow({
-        class: 'wrap',
-        children: [
-          sortDD({
-            label: t('Sort: ', { ja: '並び順: ' }) + s.sort,
-            chevron: true,
-            children: [
-              U.uiCol({
-                gap: 4,
-                children: ['name', 'date', 'size'].map((v) =>
-                  U.uiButton({ variant: v === s.sort ? 'primary' : 'ghost', children: [v], onclick: () => { s.sort = v; sortDD.close(); } }),
-                ),
-              }),
-            ],
-          }),
-          columnsDD({
-            icon: U.uiIcon(ICON_EYE, { size: 16, label: t('Visible columns', { ja: '表示する列' }) }),
-            ghost: true,
-            children: [
-              U.uiCol({
-                gap: 4,
-                children: [
-                  U.bindCheckbox(s, 'showSize', { children: [t('Size', { ja: 'サイズ' })] }),
-                  U.bindCheckbox(s, 'showDate', { children: [t('Date', { ja: '日付' })] }),
-                ],
-              }),
-            ],
-          }),
-        ],
-      }),
+      U.uiRow(
+        { class: 'wrap' },
+        sortDD(
+          { label: t('Sort: ', { ja: '並び順: ' }) + s.sort, chevron: true },
+          U.uiCol(
+            { gap: 4 },
+            ['name', 'date', 'size'].map((v) =>
+              U.uiButton({ variant: v === s.sort ? 'primary' : 'ghost', onclick: () => { s.sort = v; sortDD.close(); } }, v),
+            ),
+          ),
+        ),
+        columnsDD(
+          { icon: U.uiIcon(ICON_EYE, { size: 16, label: t('Visible columns', { ja: '表示する列' }) }), ghost: true },
+          U.uiCol(
+            { gap: 4 },
+            U.bindCheckbox(s, 'showSize', t('Size', { ja: 'サイズ' })),
+            U.bindCheckbox(s, 'showDate', t('Date', { ja: '日付' })),
+          ),
+        ),
+      ),
     );
 
   // Demo 5. createTooltip wraps the element it describes and shows `content` while the pointer is
@@ -303,23 +295,17 @@
         'Choose a direction, then move the pointer over the button, or move to it with Tab. Escape hides the tooltip.',
         { ja: '向きを選んでから、ボタンにポインターを乗せるか、Tab でボタンへ移動してください。Escape で消えます。' },
       ),
-      U.uiRow({
-        children: [
-          U.uiText({ variant: 'label', for: 'tip-dir', children: ['dir'] }),
-          U.bindSelect(s, 'tipDir', { id: 'tip-dir', style: { width: '120px' }, options: ['auto', 'top', 'bottom', 'left', 'right'] }),
-        ],
-      }),
-      {
-        tag: 'div',
-        class: 'stage wide',
-        children: [
-          tip({
-            dir: s.tipDir,
-            content: t('Saves the file', { ja: 'ファイルを保存します' }),
-            children: [U.uiButton({ children: [t('Save', { ja: '保存' })] })],
-          }),
-        ],
-      },
+      U.uiRow(
+        U.uiText({ variant: 'label', for: 'tip-dir' }, 'dir'),
+        U.bindSelect(s, 'tipDir', { id: 'tip-dir', style: { width: '120px' }, options: ['auto', 'top', 'bottom', 'left', 'right'] }),
+      ),
+      div(
+        { class: 'stage wide' },
+        tip(
+          { dir: s.tipDir, content: t('Saves the file', { ja: 'ファイルを保存します' }) },
+          U.uiButton(t('Save', { ja: '保存' })),
+        ),
+      ),
     );
 
   // Demo 6. createCollapseBox animates showing and hiding its content. It has no button of its own:
@@ -330,39 +316,39 @@
     demo(
       'createCollapseBox',
       t('The button is an ordinary button that flips a boolean in the state; the box follows it.', { ja: 'ボタンは、state の真偽値を反転させるだけの普通のボタンです。箱はその値に従います。' }),
-      U.uiButton({
-        'aria-expanded': String(s.detailsOpen),
-        'aria-controls': box.idFor(),
-        children: [s.detailsOpen ? t('Hide details', { ja: '詳細を隠す' }) : t('Show details', { ja: '詳細を表示' })],
-        onclick: () => { s.detailsOpen = !s.detailsOpen; },
-      }),
-      box({
-        visible: s.detailsOpen,
-        children: [U.uiPanel({ children: [t('The details go here. Opening and closing is animated.', { ja: 'ここに詳細な説明文が入ります。開閉はアニメーションします。' })] })],
-      }),
+      U.uiButton(
+        {
+          'aria-expanded': String(s.detailsOpen),
+          'aria-controls': box.idFor(),
+          onclick: () => { s.detailsOpen = !s.detailsOpen; },
+        },
+        s.detailsOpen ? t('Hide details', { ja: '詳細を隠す' }) : t('Show details', { ja: '詳細を表示' }),
+      ),
+      box(
+        { visible: s.detailsOpen },
+        U.uiPanel(t('The details go here. Opening and closing is animated.', { ja: 'ここに詳細な説明文が入ります。開閉はアニメーションします。' })),
+      ),
     );
 
   const app = ricdom.createApp(
     '#app',
     state,
     (s) =>
-      U.uiPanel({
-        class: 'page',
-        children: [
-          { tag: 'h1', children: [t('ricdom — popup, dropdown, tooltip, collapse box', { ja: 'ricdom — ポップアップ・ドロップダウン・ツールチップ・折りたたみ' })] },
-          menuDemo(s),
-          U.uiSeparator(),
-          longMenuDemo(s),
-          U.uiSeparator(),
-          rowMenuDemo(s),
-          U.uiSeparator(),
-          dropdownDemo(s),
-          U.uiSeparator(),
-          tooltipDemo(s),
-          U.uiSeparator(),
-          collapseBoxDemo(s),
-        ],
-      }),
+      U.uiPanel(
+        { class: 'page' },
+        h1(t('ricdom — popup, dropdown, tooltip, collapse box', { ja: 'ricdom — ポップアップ・ドロップダウン・ツールチップ・折りたたみ' })),
+        menuDemo(s),
+        U.uiSeparator(),
+        longMenuDemo(s),
+        U.uiSeparator(),
+        rowMenuDemo(s),
+        U.uiSeparator(),
+        dropdownDemo(s),
+        U.uiSeparator(),
+        tooltipDemo(s),
+        U.uiSeparator(),
+        collapseBoxDemo(s),
+      ),
     {
       setup: (a) => {
         menu = a.use(U.createPopup());

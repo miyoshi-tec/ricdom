@@ -94,6 +94,10 @@
   // UI 部品を短い名前で呼べるようにします。
   const U = ricdomUI;
 
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { button, code, div, h1, span } = ricdom.tags;
+
   // Site helper: t(text, { ja: '...' }) returns the text in the chosen language, with the Japanese
   // written where the string is used. addDict holds the strings used in several places, and the
   // t`...${value}...` form, which puts values into the text and is always looked up in the dictionary.
@@ -533,7 +537,7 @@
     // アイコンの小さなボタンです。アイコンだけではスクリーンリーダーに何も伝わらないので、ボタンの名前は
     // aria-label で付けます。`title` は、ホバーしたときに同じ文字を表示します。
     const act = (label, children, onclick) =>
-      U.uiButton({ variant: 'ghost', size: 'sm', class: 'je-act', disabled: busy, 'aria-label': label, title: label, onclick, children });
+      U.uiButton({ variant: 'ghost', size: 'sm', class: 'je-act', disabled: busy, 'aria-label': label, title: label, onclick }, children);
 
     // An ordinary row. Its main button does the row's main job: it opens or closes a folder, and
     // starts editing anything else. It is a real <button>, so Tab reaches it and Enter or Space
@@ -548,40 +552,32 @@
       const id = idOf(path);
       const folder = isFolder(value);
       const open = folder && !!s.expanded[id];
-      return {
-        tag: 'div',
-        class: 'je-row',
-        style: indent(path.length),
-        children: [
+      return div(
+        { class: 'je-row', style: indent(path.length) },
+        button(
           {
-            tag: 'button',
             class: 'je-main',
             ref: id,
             disabled: busy,
             ...(folder ? { 'aria-expanded': String(open), 'aria-controls': box.idFor(id) } : {}),
             onclick: () => (folder ? toggle(s, path) : beginEdit(s, path)),
-            children: [
-              folder ? U.uiIcon(ICONS[open ? 'chevron-down' : 'chevron-right'], { size: 14 }) : { tag: 'span', class: 'je-leaf' },
-              { tag: 'code', class: 'je-key', children: [name] },
-              { tag: 'span', class: 'je-colon', children: [':'] },
-              { tag: 'code', class: 'je-value', children: [preview(value)] },
-            ],
           },
-          // The action buttons are kept in one group, so that they move to the second line together.
-          // 操作ボタンは 1 つのまとまりにします。2 行目に回るときに、まとめて動くようにするためです。
-          {
-            tag: 'span',
-            class: 'je-acts',
-            children: [
-              folder && keyed ? act(t`Rename ${name}`, [U.uiIcon(ICONS.pencil, { size: 14 })], () => beginEdit(s, path)) : null,
-              folder ? act(t`Add a value to ${name}`, [U.uiIcon(ICONS.plus, { size: 14 })], () => addRow(s, path, '')) : null,
-              folder ? act(t`Add an object to ${name}`, [{ tag: 'code', children: ['{}'] }], () => addRow(s, path, {})) : null,
-              folder ? act(t`Add an array to ${name}`, [{ tag: 'code', children: ['[]'] }], () => addRow(s, path, [])) : null,
-              path.length > 0 ? act(t`Delete ${name}`, [U.uiIcon(ICONS.x, { size: 14 })], () => deleteRow(s, path)) : null,
-            ],
-          },
-        ],
-      };
+          folder ? U.uiIcon(ICONS[open ? 'chevron-down' : 'chevron-right'], { size: 14 }) : span({ class: 'je-leaf' }),
+          code({ class: 'je-key' }, name),
+          span({ class: 'je-colon' }, ':'),
+          code({ class: 'je-value' }, preview(value)),
+        ),
+        // The action buttons are kept in one group, so that they move to the second line together.
+        // 操作ボタンは 1 つのまとまりにします。2 行目に回るときに、まとめて動くようにするためです。
+        span(
+          { class: 'je-acts' },
+          folder && keyed ? act(t`Rename ${name}`, [U.uiIcon(ICONS.pencil, { size: 14 })], () => beginEdit(s, path)) : null,
+          folder ? act(t`Add a value to ${name}`, [U.uiIcon(ICONS.plus, { size: 14 })], () => addRow(s, path, '')) : null,
+          folder ? act(t`Add an object to ${name}`, [code('{}')], () => addRow(s, path, {})) : null,
+          folder ? act(t`Add an array to ${name}`, [code('[]')], () => addRow(s, path, [])) : null,
+          path.length > 0 ? act(t`Delete ${name}`, [U.uiIcon(ICONS.x, { size: 14 })], () => deleteRow(s, path)) : null,
+        ),
+      );
     };
 
     // The row that is being edited: a field for the key, a field for the value, OK and Cancel.
@@ -607,42 +603,35 @@
         if (ev.key === 'Enter') commitEdit(s);
         else cancelEdit(s);
       };
-      return {
-        tag: 'div',
-        class: 'je-row je-row--edit',
-        style: indent(path.length),
-        children: [
-          e.key === null
-            ? { tag: 'code', class: 'je-key', children: [name] }
-            : U.uiInput({
-                class: 'je-key-input',
-                ref: 'editKey',
-                'aria-label': t('Key', { ja: 'キー' }),
-                value: e.key,
-                oninput: (ev) => { s.editing = { ...s.editing, key: ev.target.value }; },
-                onkeydown,
-              }),
-          e.text === null
-            ? null
-            : U.uiInput({
-                class: 'je-value-input',
-                ref: 'editValue',
-                'aria-label': t('Value, as JSON', { ja: '値 (JSON の表記)' }),
-                placeholder: '"text" / 42 / true / null / {} / []',
-                value: e.text,
-                oninput: (ev) => { s.editing = { ...s.editing, text: ev.target.value }; },
-                onkeydown,
-              }),
-          {
-            tag: 'span',
-            class: 'je-edit-buttons',
-            children: [
-              U.uiButton({ variant: 'primary', children: [t('OK', { ja: 'OK' })], onclick: () => commitEdit(s) }),
-              U.uiButton({ children: [t('Cancel')], onclick: () => cancelEdit(s) }),
-            ],
-          },
-        ],
-      };
+      return div(
+        { class: 'je-row je-row--edit', style: indent(path.length) },
+        e.key === null
+          ? code({ class: 'je-key' }, name)
+          : U.uiInput({
+              class: 'je-key-input',
+              ref: 'editKey',
+              'aria-label': t('Key', { ja: 'キー' }),
+              value: e.key,
+              oninput: (ev) => { s.editing = { ...s.editing, key: ev.target.value }; },
+              onkeydown,
+            }),
+        e.text === null
+          ? null
+          : U.uiInput({
+              class: 'je-value-input',
+              ref: 'editValue',
+              'aria-label': t('Value, as JSON', { ja: '値 (JSON の表記)' }),
+              placeholder: '"text" / 42 / true / null / {} / []',
+              value: e.text,
+              oninput: (ev) => { s.editing = { ...s.editing, text: ev.target.value }; },
+              onkeydown,
+            }),
+        span(
+          { class: 'je-edit-buttons' },
+          U.uiButton({ variant: 'primary', onclick: () => commitEdit(s) }, t('OK', { ja: 'OK' })),
+          U.uiButton({ onclick: () => cancelEdit(s) }, t('Cancel')),
+        ),
+      );
     };
 
     // One node of the tree: its row, and for a folder a collapse box with the rows of its children
@@ -661,21 +650,17 @@
       const id = idOf(path);
       const name = path.length === 0 ? 'root' : inArray ? `[${last(path)}]` : last(path);
       const keys = isFolder(value) ? childKeys(value) : null;
-      const emptyRow = () => ({ tag: 'div', class: 'je-row', style: indent(path.length + 1), children: [{ tag: 'span', class: 'je-empty', children: [t('(empty)', { ja: '(空)' })] }] });
-      return {
-        tag: 'div',
-        key: id,
-        children: [
-          id === editingId ? editRow(path, name) : viewRow(value, path, name, path.length > 0 && !inArray),
-          keys === null
-            ? null
-            : box({
-                key: id,
-                visible: !!s.expanded[id],
-                children: keys.length === 0 ? [emptyRow()] : keys.map((k) => node(value[k], [...path, k], Array.isArray(value))),
-              }),
-        ],
-      };
+      const emptyRow = () => div({ class: 'je-row', style: indent(path.length + 1) }, span({ class: 'je-empty' }, t('(empty)', { ja: '(空)' })));
+      return div(
+        { key: id },
+        id === editingId ? editRow(path, name) : viewRow(value, path, name, path.length > 0 && !inArray),
+        keys === null
+          ? null
+          : box(
+            { key: id, visible: !!s.expanded[id] },
+            keys.length === 0 ? [emptyRow()] : keys.map((k) => node(value[k], [...path, k], Array.isArray(value))),
+          ),
+      );
     };
 
     return node(s.json, [], false);
@@ -688,20 +673,17 @@
     '#app',
     state,
     (s) =>
-      U.uiPanel({
-        class: 'page',
-        children: [
-          { tag: 'h1', children: [t('ricdom — JSON editor', { ja: 'ricdom — JSON エディタ' })] },
-          U.uiText({
-            children: [
-              t(
-                'Click a row to edit its key and value. A value is written as JSON: "text", 42, true, null. Enter confirms, Escape cancels. On an object or an array, the buttons on the right rename it, add a value, an object or an array, and delete it. Undo and Redo (Ctrl+Z and Ctrl+Y) go back and forward through your changes. To open a file, use Open or drop a .json file onto the editor.',
-                { ja: '行をクリックすると、キーと値を編集できます。値は JSON の表記で書きます: "text"、42、true、null。Enter で確定、Escape でキャンセルです。オブジェクトと配列の行では、右のボタンで名前の変更、値・オブジェクト・配列の追加、削除ができます。「元に戻す」と「やり直す」(Ctrl+Z と Ctrl+Y) で、変更を戻したり進めたりできます。ファイルを開くには、「開く」を押すか、.json ファイルをエディタにドロップします。' },
-              ),
-            ],
-          }),
+      U.uiPanel(
+        { class: 'page' },
+        h1(t('ricdom — JSON editor', { ja: 'ricdom — JSON エディタ' })),
+        U.uiText(
+          t(
+            'Click a row to edit its key and value. A value is written as JSON: "text", 42, true, null. Enter confirms, Escape cancels. On an object or an array, the buttons on the right rename it, add a value, an object or an array, and delete it. Undo and Redo (Ctrl+Z and Ctrl+Y) go back and forward through your changes. To open a file, use Open or drop a .json file onto the editor.',
+            { ja: '行をクリックすると、キーと値を編集できます。値は JSON の表記で書きます: "text"、42、true、null。Enter で確定、Escape でキャンセルです。オブジェクトと配列の行では、右のボタンで名前の変更、値・オブジェクト・配列の追加、削除ができます。「元に戻す」と「やり直す」(Ctrl+Z と Ctrl+Y) で、変更を戻したり進めたりできます。ファイルを開くには、「開く」を押すか、.json ファイルをエディタにドロップします。' },
+          ),
+        ),
+        div(
           {
-            tag: 'div',
             class: 'je-editor',
             // Dropping a file. A browser only delivers `drop` to an element that cancelled `dragover`.
             // ファイルのドロップです。ブラウザが `drop` を届けるのは、`dragover` をキャンセルした要素だけです。
@@ -710,60 +692,59 @@
               ev.preventDefault();
               if (ev.dataTransfer.files[0]) loadFile(s, ev.dataTransfer.files[0]);
             },
-            children: [
+          },
+          div(
+            { class: 'je-toolbar' },
+            U.uiButton({ onclick: () => openFile(s) }, U.uiIcon(ICONS.upload, { size: 16 }), t('Open', { ja: '開く' })),
+            U.uiText({ variant: 'muted', class: 'je-file' }, s.fileName),
+            // Undo and Redo. A button is disabled while there is no step to take, and while
+            // a row is being edited. `ref` names each button, so that restore() can move the
+            // focus to it.
+            // 「元に戻す」と「やり直す」です。進める段が無い間と、行を編集している間は、ボタンを
+            // 無効にします。`ref` でボタンに名前を付けて、restore() がフォーカスを移せるようにします。
+            ...[
+              ['undo', 'redo', 'undo-2', t('Undo', { ja: '元に戻す' })],
+              ['redo', 'undo', 'redo-2', t('Redo', { ja: 'やり直す' })],
+            ].map(([from, to, icon, label]) =>
+              U.uiButton(
+                {
+                  ref: from,
+                  disabled: s[from].length === 0 || s.editing !== null,
+                  'aria-label': label,
+                  title: label,
+                  onclick: () => restore(s, from, to),
+                },
+                U.uiIcon(ICONS[icon], { size: 16 }),
+              ),
+            ),
+            U.uiButton({ onclick: () => saveFile(s) }, U.uiIcon(ICONS.download, { size: 16 }), t('Save', { ja: '保存' })),
+            // With triggerChildren the dialog draws its own button, and gives the focus back to
+            // it when it closes.
+            // triggerChildren を渡すと、ダイアログが自分のボタンを描きます。閉じると、フォーカスは
+            // そのボタンに戻ります。
+            resetDlg(
               {
-                tag: 'div',
-                class: 'je-toolbar',
-                children: [
-                  U.uiButton({ children: [U.uiIcon(ICONS.upload, { size: 16 }), t('Open', { ja: '開く' })], onclick: () => openFile(s) }),
-                  U.uiText({ variant: 'muted', class: 'je-file', children: [s.fileName] }),
-                  // Undo and Redo. A button is disabled while there is no step to take, and while
-                  // a row is being edited. `ref` names each button, so that restore() can move the
-                  // focus to it.
-                  // 「元に戻す」と「やり直す」です。進める段が無い間と、行を編集している間は、ボタンを
-                  // 無効にします。`ref` でボタンに名前を付けて、restore() がフォーカスを移せるようにします。
-                  ...[
-                    ['undo', 'redo', 'undo-2', t('Undo', { ja: '元に戻す' })],
-                    ['redo', 'undo', 'redo-2', t('Redo', { ja: 'やり直す' })],
-                  ].map(([from, to, icon, label]) =>
-                    U.uiButton({
-                      ref: from,
-                      disabled: s[from].length === 0 || s.editing !== null,
-                      'aria-label': label,
-                      title: label,
-                      children: [U.uiIcon(ICONS[icon], { size: 16 })],
-                      onclick: () => restore(s, from, to),
-                    }),
-                  ),
-                  U.uiButton({ children: [U.uiIcon(ICONS.download, { size: 16 }), t('Save', { ja: '保存' })], onclick: () => saveFile(s) }),
-                  // With triggerChildren the dialog draws its own button, and gives the focus back to
-                  // it when it closes.
-                  // triggerChildren を渡すと、ダイアログが自分のボタンを描きます。閉じると、フォーカスは
-                  // そのボタンに戻ります。
-                  resetDlg({
-                    triggerChildren: [t('Reset…', { ja: 'リセット…' })],
-                    triggerVariant: 'default',
-                    title: t('Go back to the demo data?', { ja: 'デモデータに戻しますか？' }),
-                    children: [t('Your edits will be lost.', { ja: '編集した内容は失われます。' })],
-                    actions: [
-                      U.uiButton({ children: [t('Cancel')], onclick: () => resetDlg.close() }),
-                      U.uiButton({ variant: 'primary', children: [t('Reset', { ja: 'リセット' })], onclick: () => resetAll(s) }),
-                    ],
-                  }),
+                triggerChildren: [t('Reset…', { ja: 'リセット…' })],
+                triggerVariant: 'default',
+                title: t('Go back to the demo data?', { ja: 'デモデータに戻しますか？' }),
+                actions: [
+                  U.uiButton({ onclick: () => resetDlg.close() }, t('Cancel')),
+                  U.uiButton({ variant: 'primary', onclick: () => resetAll(s) }, t('Reset', { ja: 'リセット' })),
                 ],
               },
-              { tag: 'div', class: 'je-tree', children: [tree(s)] },
-            ],
-          },
-          // When editing starts, put the focus into the first field of the row: the key field, or
-          // the value field when the row has no key to edit. focusWhen acts once, at the moment its
-          // condition turns from false to true.
-          // 編集が始まったら、その行の最初の入力欄にフォーカスを入れます。キーの入力欄か、編集できるキーの無い行では
-          // 値の入力欄です。focusWhen は、条件が false から true に変わった瞬間に 1 回だけ働きます。
-          focusWhen('editKey', s.editing !== null && s.editing.key !== null),
-          focusWhen('editValue', s.editing !== null && s.editing.key === null),
-        ],
-      }),
+              t('Your edits will be lost.', { ja: '編集した内容は失われます。' }),
+            ),
+          ),
+          div({ class: 'je-tree' }, tree(s)),
+        ),
+        // When editing starts, put the focus into the first field of the row: the key field, or
+        // the value field when the row has no key to edit. focusWhen acts once, at the moment its
+        // condition turns from false to true.
+        // 編集が始まったら、その行の最初の入力欄にフォーカスを入れます。キーの入力欄か、編集できるキーの無い行では
+        // 値の入力欄です。focusWhen は、条件が false から true に変わった瞬間に 1 回だけ働きます。
+        focusWhen('editKey', s.editing !== null && s.editing.key !== null),
+        focusWhen('editValue', s.editing !== null && s.editing.key === null),
+      ),
     {
       setup: (a) => {
         box = a.use(U.createCollapseBox({ duration: 180 }));

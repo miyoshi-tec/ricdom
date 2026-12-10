@@ -61,6 +61,7 @@
 
   var I = window.ricdomI18n;
   var U = window.ricdomUI;
+  var tags = window.ricdom.tags;
   var t = I.t;
   var opts = window.RICDOM_NAV_OPTIONS || {};
   var samples = window.RICDOM_SAMPLES || [];
@@ -145,16 +146,11 @@
   };
 
   var sampleLink = function (sample, text) {
-    return {
-      tag: 'a',
-      href: sample.file,
-      title: sample.title[I.getLang()] || sample.title.en,
-      children: [text],
-    };
+    return tags.a({ href: sample.file, title: sample.title[I.getLang()] || sample.title.en }, text);
   };
 
   var field = function (labelText, node) {
-    return { tag: 'label', children: [labelText, node] };
+    return tags.label(labelText, node);
   };
 
   app = ricdom.createApp(
@@ -163,55 +159,58 @@
     function (s) {
       var prev = showSamples && index > 0 ? samples[index - 1] : null;
       var next = showSamples && index < samples.length - 1 ? samples[index + 1] : null;
-      return {
-        tag: 'nav',
-        'aria-label': t('Site navigation'),
-        style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 16px', padding: '8px 16px', fontSize: '0.9rem' },
-        children: [
-          { tag: 'strong', children: ['ricdom'] },
-          ...links.map(function (l) { return { tag: 'a', href: l.href, children: [t(l.label)] }; }),
-          prev ? sampleLink(prev, '← ' + t('Previous')) : null,
-          next ? sampleLink(next, t('Next') + ' →') : null,
-          { tag: 'span', style: { flex: '1 1 auto' } },
-          showSource
-            ? U.uiButton({
-                size: 'sm',
-                children: [t('Source')],
-                onclick: function () {
-                  loadSource().then(function (text) { s.source = text; dlg.open(); });
-                },
-              })
-            : null,
-          field(
-            t('Theme'),
-            U.uiSelect({
-              'aria-label': t('Theme'),
-              value: s.theme,
-              options: THEMES,
-              onchange: function (e) { setTheme(e.target.value); },
-            }),
-          ),
-          field(
-            t('Language'),
-            U.uiSelect({
-              'aria-label': t('Language'),
-              value: s.lang,
-              options: [{ value: 'en', label: 'English' }, { value: 'ja', label: '日本語' }],
-              onchange: function (e) { I.setLang(e.target.value); },
-            }),
-          ),
-          dlg
-            ? dlg({
-                title: t('Page source'),
-                width: 'min(900px, 94vw)',
-                // uiCodePre colours the page's HTML with window.hljs (loaded by every page; the
-                // `html` grammar also highlights the inline <script> blocks as JavaScript).
-                children: [U.uiCodePre({ lang: 'html', maxHeight: '60vh', style: { fontSize: '12px', tabSize: 2 }, children: [s.source] })],
-                actions: [U.uiButton({ children: [t('Close')], onclick: function () { dlg.close(); } })],
-              })
-            : null,
-        ],
-      };
+      return tags.nav(
+        {
+          'aria-label': t('Site navigation'),
+          style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 16px', padding: '8px 16px', fontSize: '0.9rem' },
+        },
+        tags.strong('ricdom'),
+        ...links.map(function (l) { return tags.a({ href: l.href }, t(l.label)); }),
+        prev ? sampleLink(prev, '← ' + t('Previous')) : null,
+        next ? sampleLink(next, t('Next') + ' →') : null,
+        tags.span({ style: { flex: '1 1 auto' } }),
+        showSource
+          ? U.uiButton(
+            {
+              size: 'sm',
+              onclick: function () {
+                loadSource().then(function (text) { s.source = text; dlg.open(); });
+              },
+            },
+            t('Source'),
+          )
+          : null,
+        field(
+          t('Theme'),
+          U.uiSelect({
+            'aria-label': t('Theme'),
+            value: s.theme,
+            options: THEMES,
+            onchange: function (e) { setTheme(e.target.value); },
+          }),
+        ),
+        field(
+          t('Language'),
+          U.uiSelect({
+            'aria-label': t('Language'),
+            value: s.lang,
+            options: [{ value: 'en', label: 'English' }, { value: 'ja', label: '日本語' }],
+            onchange: function (e) { I.setLang(e.target.value); },
+          }),
+        ),
+        dlg
+          ? dlg(
+            {
+              title: t('Page source'),
+              width: 'min(900px, 94vw)',
+              actions: [U.uiButton({ onclick: function () { dlg.close(); } }, t('Close'))],
+            },
+            // uiCodePre colours the page's HTML with window.hljs (loaded by every page; the
+            // `html` grammar also highlights the inline <script> blocks as JavaScript).
+            U.uiCodePre({ lang: 'html', maxHeight: '60vh', style: { fontSize: '12px', tabSize: 2 } }, s.source),
+          )
+          : null,
+      );
     },
     { setup: function (a) { dlg = a.use(U.createDialog()); } },
   );

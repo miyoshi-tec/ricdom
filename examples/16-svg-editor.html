@@ -85,6 +85,10 @@
   // UI 部品を短い名前で呼べるようにします。
   const U = ricdomUI;
 
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { button, circle, div, g, h1, label, path, pattern, rect, svg, text } = ricdom.tags;
+
   // Site helper: t(text, { ja: '...' }) returns the text in the chosen language.
   // サイトの補助: t(文字列, { ja: '…' }) は選択中の言語の文字列を返します。
   const { t, onLangChange } = ricdomI18n;
@@ -107,9 +111,9 @@
   // (ドラッグの途中でも)、要素は自分の図形に付いたままになります。
   const state = {
     shapes: [
-      { key: 1, tag: 'circle', cx: 80, cy: 110, r: 40, fill: '#3b82f6' },
-      { key: 2, tag: 'rect', x: 160, y: 60, width: 100, height: 100, rx: 8, fill: '#10b981' },
-      { key: 3, tag: 'text', x: 110, y: 40, 'font-size': 18, fill: '#111827', children: ['Hello SVG'] },
+      circle({ key: 1, cx: 80, cy: 110, r: 40, fill: '#3b82f6' }),
+      rect({ key: 2, x: 160, y: 60, width: 100, height: 100, rx: 8, fill: '#10b981' }),
+      text({ key: 3, x: 110, y: 40, 'font-size': 18, fill: '#111827' }, 'Hello SVG'),
     ],
     selected: 1,
     // Whether a drag snaps to the grid.
@@ -131,9 +135,9 @@
   // What a new shape looks like.
   // 新しく足す図形の初期値です。
   const NEW_SHAPE = {
-    circle: () => ({ tag: 'circle', cx: 150, cy: 100, r: 30, fill: '#f59e0b' }),
-    rect: () => ({ tag: 'rect', x: 110, y: 70, width: 80, height: 60, rx: 0, fill: '#8b5cf6' }),
-    text: () => ({ tag: 'text', x: 130, y: 180, 'font-size': 16, fill: '#111827', children: ['Text'] }),
+    circle: () => circle({ cx: 150, cy: 100, r: 30, fill: '#f59e0b' }),
+    rect: () => rect({ x: 110, y: 70, width: 80, height: 60, rx: 0, fill: '#8b5cf6' }),
+    text: () => text({ x: 130, y: 180, 'font-size': 16, fill: '#111827' }, 'Text'),
   };
 
   // The attributes that hold the position of each kind of shape: the centre of a circle, the
@@ -262,7 +266,7 @@
   // Where the pointer is, in the coordinates of the drawing (the viewBox), whatever size the
   // drawing is shown at.
   // ポインターの位置を、絵の座標 (viewBox) に直します。絵がどんな大きさで表示されていても同じです。
-  const toDrawing = (svg, e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  const toDrawing = (canvas, e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(canvas.getScreenCTM().inverse());
 
   const startDrag = (s, shape, e, patch) => {
     // From here on, pointer events go to the <svg> even when the pointer leaves it.
@@ -310,22 +314,18 @@
   // 選択中の図形の枠です。箱に沿った破線の長方形と、四隅のつまみです。
   const frame = (s, shape) => {
     const box = BOX[shape.tag](shape);
-    return {
-      tag: 'g',
-      key: 'frame',
-      children: [
-        { tag: 'rect', class: 'frame', x: box.x, y: box.y, width: box.width, height: box.height },
-        ...CORNERS.map((corner) => ({
-          tag: 'rect',
-          class: corner[0] === corner[1] ? 'handle nwse' : 'handle nesw',
-          x: box.x + corner[0] * box.width - HANDLE / 2,
-          y: box.y + corner[1] * box.height - HANDLE / 2,
-          width: HANDLE,
-          height: HANDLE,
-          onpointerdown: (e) => startDrag(s, shape, e, resizing(s, shape, corner, e)),
-        })),
-      ],
-    };
+    return g(
+      { key: 'frame' },
+      rect({ class: 'frame', x: box.x, y: box.y, width: box.width, height: box.height }),
+      ...CORNERS.map((corner) => rect({
+        class: corner[0] === corner[1] ? 'handle nwse' : 'handle nesw',
+        x: box.x + corner[0] * box.width - HANDLE / 2,
+        y: box.y + corner[1] * box.height - HANDLE / 2,
+        width: HANDLE,
+        height: HANDLE,
+        onpointerdown: (e) => startDrag(s, shape, e, resizing(s, shape, corner, e)),
+      })),
+    );
   };
 
   // The lines of the grid: a pattern of one grid cell, and a rectangle filled with it.
@@ -333,16 +333,11 @@
   // グリッドの線です。グリッド 1 ますぶんのパターンと、それで塗った長方形です。
   // この長方形は押した操作を通すので、ここを押しても「何も無いところを押した」ことになります。
   const gridLines = [
-    {
-      tag: 'pattern',
-      key: 'pattern',
-      id: 'grid',
-      width: GRID,
-      height: GRID,
-      patternUnits: 'userSpaceOnUse',
-      children: [{ tag: 'path', class: 'grid-line', d: `M${GRID} 0H0V${GRID}` }],
-    },
-    { tag: 'rect', key: 'grid', width: '100%', height: '100%', fill: 'url(#grid)', 'pointer-events': 'none' },
+    pattern(
+      { key: 'pattern', id: 'grid', width: GRID, height: GRID, patternUnits: 'userSpaceOnUse' },
+      path({ class: 'grid-line', d: `M${GRID} 0H0V${GRID}` }),
+    ),
+    rect({ key: 'grid', width: '100%', height: '100%', fill: 'url(#grid)', 'pointer-events': 'none' }),
   ];
 
   // The picture: the shapes from the state, each with a class and a handler added. Nothing else
@@ -351,28 +346,27 @@
   // 絵の部分です。状態の図形に、class とハンドラを足しただけです。ほかには何も変換しません。
   // それがこのページで見せたいことです。後ろの子ほど手前に描かれるので、枠は最後に置きます。
   // どの図形よりも手前になります。
-  const drawing = (s, selected) => ({
-    tag: 'svg',
-    class: 'canvas',
-    viewBox: '0 0 300 200',
-    role: 'img',
-    'aria-label': t('The drawing', { ja: '描いている絵' }),
-    // A press on the empty part of the drawing clears the selection.
-    // 絵の何も無いところを押すと、選択を外します。
-    onpointerdown: (e) => { if (e.target === e.currentTarget) s.selected = null; },
-    onpointermove: (e) => moveDrag(s, e),
-    onpointerup: endDrag,
-    onpointercancel: endDrag,
-    children: [
-      ...(s.grid ? gridLines : []),
-      ...s.shapes.map((shape) => ({
-        ...shape,
-        class: 'shape',
-        onpointerdown: (e) => startDrag(s, shape, e, moving(s, shape, e)),
-      })),
-      selected ? frame(s, selected) : null,
-    ],
-  });
+  const drawing = (s, selected) => svg(
+    {
+      class: 'canvas',
+      viewBox: '0 0 300 200',
+      role: 'img',
+      'aria-label': t('The drawing', { ja: '描いている絵' }),
+      // A press on the empty part of the drawing clears the selection.
+      // 絵の何も無いところを押すと、選択を外します。
+      onpointerdown: (e) => { if (e.target === e.currentTarget) s.selected = null; },
+      onpointermove: (e) => moveDrag(s, e),
+      onpointerup: endDrag,
+      onpointercancel: endDrag,
+    },
+    ...(s.grid ? gridLines : []),
+    ...s.shapes.map((shape) => ({
+      ...shape,
+      class: 'shape',
+      onpointerdown: (e) => startDrag(s, shape, e, moving(s, shape, e)),
+    })),
+    selected ? frame(s, selected) : null,
+  );
 
   // One shape as markup, for the list.
   // 図形 1 つをマークアップの文字にします。一覧に使います。
@@ -396,132 +390,116 @@
     ...Object.entries(shape)
       .filter(([name, value]) => name === 'fill' || typeof value === 'number')
       .filter(([name]) => name !== 'key')
-      .map(([name, value]) => ({
-        tag: 'label',
-        class: 'field',
-        children: [
-          U.uiText({ variant: 'muted', children: [name] }),
-          name === 'fill'
-            ? U.uiColor({ value, oninput: (e) => change(s, shape.key, { fill: e.target.value }, `${shape.key} fill`) })
-            : U.uiInput({
-                type: 'number',
-                value: String(value),
-                oninput: (e) => {
-                  // An empty or half-typed field is not a number yet: wait for the next keystroke.
-                  // 空の欄や打ちかけの欄は、まだ数値ではありません。次の入力を待ちます。
-                  if (e.target.value !== '' && Number.isFinite(Number(e.target.value))) change(s, shape.key, { [name]: Number(e.target.value) }, `${shape.key} ${name}`);
-                },
-              }),
-        ],
-      })),
+      .map(([name, value]) => label(
+        { class: 'field' },
+        U.uiText({ variant: 'muted' }, name),
+        name === 'fill'
+          ? U.uiColor({ value, oninput: (e) => change(s, shape.key, { fill: e.target.value }, `${shape.key} fill`) })
+          : U.uiInput({
+              type: 'number',
+              value: String(value),
+              oninput: (e) => {
+                // An empty or half-typed field is not a number yet: wait for the next keystroke.
+                // 空の欄や打ちかけの欄は、まだ数値ではありません。次の入力を待ちます。
+                if (e.target.value !== '' && Number.isFinite(Number(e.target.value))) change(s, shape.key, { [name]: Number(e.target.value) }, `${shape.key} ${name}`);
+              },
+            }),
+      )),
     shape.tag === 'text'
-      ? {
-          tag: 'label',
-          class: 'field',
-          children: [
-            U.uiText({ variant: 'muted', children: [t('text', { ja: '文字' })] }),
-            U.uiInput({ value: shape.children[0], oninput: (e) => change(s, shape.key, { children: [e.target.value] }, `${shape.key} text`) }),
-          ],
-        }
+      ? label(
+        { class: 'field' },
+        U.uiText({ variant: 'muted' }, t('text', { ja: '文字' })),
+        U.uiInput({ value: shape.children[0], oninput: (e) => change(s, shape.key, { children: [e.target.value] }, `${shape.key} text`) }),
+      )
       : null,
   ];
 
   const app = ricdom.createApp('#app', state, (s) => {
     const selected = s.shapes.find((shape) => shape.key === s.selected);
-    return {
-      tag: 'div',
-      class: 'page',
-      children: [
-        { tag: 'h1', children: [t('ricdom — SVG editor', { ja: 'ricdom — SVG エディタ' })] },
-        U.uiText({
-          children: [t('Drag a shape to move it, or a corner of its frame to resize it. Click a shape, or its row in the list, to edit its attributes.', { ja: '図形をドラッグすると動き、枠の角をドラッグすると大きさが変わります。図形か、一覧の行をクリックすると、属性を編集できます。' })],
-        }),
-        {
-          tag: 'div',
-          class: 'editor',
-          children: [
-            U.uiPanel({
-              children: [
-                // The list: one button per shape, so a shape can be chosen with the keyboard too.
-                // 一覧です。図形 1 つにつきボタン 1 つなので、キーボードでも図形を選べます。
+    return div(
+      { class: 'page' },
+      h1(t('ricdom — SVG editor', { ja: 'ricdom — SVG エディタ' })),
+      U.uiText(
+        t('Drag a shape to move it, or a corner of its frame to resize it. Click a shape, or its row in the list, to edit its attributes.', { ja: '図形をドラッグすると動き、枠の角をドラッグすると大きさが変わります。図形か、一覧の行をクリックすると、属性を編集できます。' }),
+      ),
+      div(
+        { class: 'editor' },
+        U.uiPanel(
+          // The list: one button per shape, so a shape can be chosen with the keyboard too.
+          // 一覧です。図形 1 つにつきボタン 1 つなので、キーボードでも図形を選べます。
+          div(
+            { class: 'rows' },
+            s.shapes.map((shape) => button(
+              {
+                key: shape.key,
+                class: shape.key === s.selected ? 'row is-selected' : 'row',
+                'aria-pressed': shape.key === s.selected ? 'true' : 'false',
+                onclick: () => { s.selected = shape.key; },
+              },
+              markup(shape),
+            )),
+          ),
+          U.uiRow(
+            { class: 'wrap' },
+            Object.keys(NEW_SHAPE).map((tag) =>
+              U.uiButton(
                 {
-                  tag: 'div',
-                  class: 'rows',
-                  children: s.shapes.map((shape) => ({
-                    tag: 'button',
-                    key: shape.key,
-                    class: shape.key === s.selected ? 'row is-selected' : 'row',
-                    'aria-pressed': shape.key === s.selected ? 'true' : 'false',
-                    onclick: () => { s.selected = shape.key; },
-                    children: [markup(shape)],
-                  })),
+                  // The new shape goes to the end of the array, so it is drawn on top.
+                  // 新しい図形は配列の末尾に入るので、いちばん手前に描かれます。
+                  onclick: () => {
+                    remember(s);
+                    s.shapes = [...s.shapes, { key: nextKey, ...NEW_SHAPE[tag]() }];
+                    s.selected = nextKey;
+                    nextKey += 1;
+                  },
                 },
-                U.uiRow({
-                  class: 'wrap',
-                  children: Object.keys(NEW_SHAPE).map((tag) =>
-                    U.uiButton({
-                      children: [U.uiIcon(ICONS.plus, { size: 14 }), tag],
-                      // The new shape goes to the end of the array, so it is drawn on top.
-                      // 新しい図形は配列の末尾に入るので、いちばん手前に描かれます。
-                      onclick: () => {
-                        remember(s);
-                        s.shapes = [...s.shapes, { key: nextKey, ...NEW_SHAPE[tag]() }];
-                        s.selected = nextKey;
-                        nextKey += 1;
-                      },
-                    }),
-                  ),
-                }),
-                U.uiSeparator(),
-                selected
-                  ? U.uiCol({
-                      children: [
-                        ...fields(s, selected),
-                        U.uiButton({
-                          variant: 'ghost',
-                          children: [U.uiIcon(ICONS['trash-2'], { size: 14 }), t('Delete this shape', { ja: 'この図形を削除' })],
-                          onclick: () => {
-                            remember(s);
-                            s.shapes = s.shapes.filter((shape) => shape.key !== selected.key);
-                            s.selected = null;
-                          },
-                        }),
-                      ],
-                    })
-                  : U.uiText({ variant: 'muted', children: [t('Nothing is selected.', { ja: '何も選択されていません。' })] }),
-              ],
-            }),
-            {
-              tag: 'div',
-              class: 'stage',
-              children: [
-                U.uiRow({
-                  class: 'wrap',
-                  children: [
-                    U.uiButton({
-                      disabled: s.undo.length === 0,
-                      children: [U.uiIcon(ICONS['undo-2'], { size: 14 }), t('Undo', { ja: '元に戻す' })],
-                      onclick: () => restore(s, 'undo', 'redo'),
-                    }),
-                    U.uiButton({
-                      disabled: s.redo.length === 0,
-                      children: [U.uiIcon(ICONS['redo-2'], { size: 14 }), t('Redo', { ja: 'やり直す' })],
-                      onclick: () => restore(s, 'redo', 'undo'),
-                    }),
-                    U.uiCheckbox({
-                      checked: s.grid,
-                      children: [t(`Snap to a ${GRID}px grid`, { ja: `${GRID}px のグリッドに吸着` })],
-                      onchange: (e) => { s.grid = e.target.checked; },
-                    }),
-                  ],
-                }),
-                drawing(s, selected),
-              ],
-            },
-          ],
-        },
-      ],
-    };
+                U.uiIcon(ICONS.plus, { size: 14 }),
+                tag,
+              ),
+            ),
+          ),
+          U.uiSeparator(),
+          selected
+            ? U.uiCol(
+              ...fields(s, selected),
+              U.uiButton(
+                {
+                  variant: 'ghost',
+                  onclick: () => {
+                    remember(s);
+                    s.shapes = s.shapes.filter((shape) => shape.key !== selected.key);
+                    s.selected = null;
+                  },
+                },
+                U.uiIcon(ICONS['trash-2'], { size: 14 }),
+                t('Delete this shape', { ja: 'この図形を削除' }),
+              ),
+            )
+            : U.uiText({ variant: 'muted' }, t('Nothing is selected.', { ja: '何も選択されていません。' })),
+        ),
+        div(
+          { class: 'stage' },
+          U.uiRow(
+            { class: 'wrap' },
+            U.uiButton(
+              { disabled: s.undo.length === 0, onclick: () => restore(s, 'undo', 'redo') },
+              U.uiIcon(ICONS['undo-2'], { size: 14 }),
+              t('Undo', { ja: '元に戻す' }),
+            ),
+            U.uiButton(
+              { disabled: s.redo.length === 0, onclick: () => restore(s, 'redo', 'undo') },
+              U.uiIcon(ICONS['redo-2'], { size: 14 }),
+              t('Redo', { ja: 'やり直す' }),
+            ),
+            U.uiCheckbox(
+              { checked: s.grid, onchange: (e) => { s.grid = e.target.checked; } },
+              t(`Snap to a ${GRID}px grid`, { ja: `${GRID}px のグリッドに吸着` }),
+            ),
+          ),
+          drawing(s, selected),
+        ),
+      ),
+    );
   });
 
   // Ctrl+Z and Ctrl+Y (on a Mac, Cmd+Z and Shift+Cmd+Z). While the focus is in a field that can

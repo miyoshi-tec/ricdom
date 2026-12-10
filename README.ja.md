@@ -4,11 +4,12 @@
 [![npm (alpha)](https://img.shields.io/npm/v/ricdom/alpha?label=npm)](https://www.npmjs.com/package/ricdom)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**UI をオブジェクトで書く。state に代入する。実 DOM が更新される。**
+**普通の関数とオブジェクトで UI を組み立てる。state に代入する。実 DOM が更新される。**
 
-- **オブジェクトで書く UI ツリー。** JSX もテンプレートコンパイラも専用構文も不要 —
-  コンポーネントはただのオブジェクトリテラル (`{ tag: 'div', children: [...] }`) です。
-  TypeScript で書けば型チェックと補完が効き、素の JavaScript でもそのまま動きます。
+- **呼び方は 1 つだけ。** JSX もテンプレートコンパイラも専用構文も不要。HTML のタグも、`ricdom/ui` の
+  部品も、自作の部品も、どれも `f(props, ...children)` の形で呼び、普通のオブジェクト
+  (`{ tag: 'div', children: [...] }`) を返します。TypeScript で書けば型チェックと補完が効き、
+  素の JavaScript でもそのまま動きます。
 - **代入するだけで画面が更新される。** `app.count += 1` で再描画されます。ストアもリデューサも
   手書きの購読も不要です。
 - **あなたのアプリにビルドは不要。** `<script>` 1 本、または `import` 1 本で動きます。ricdom 自身は
@@ -33,14 +34,13 @@ English version: [README.md](README.md)
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.41/dist/ricdom.iife.min.js"></script>
 <script>
-  ricdom.createApp('#app', { count: 0 }, (s) => ({
-    tag: 'div',
-    children: [
-      { tag: 'button', onclick: () => { s.count -= 1; }, children: ['-'] },
-      { tag: 'output', children: [String(s.count)] },
-      { tag: 'button', onclick: () => { s.count += 1; }, children: ['+'] },
-    ],
-  }));
+  const { button, div, output } = ricdom.tags;
+
+  ricdom.createApp('#app', { count: 0 }, (s) => div(
+    button({ onclick: () => { s.count -= 1; } }, '-'),
+    output(s.count),
+    button({ onclick: () => { s.count += 1; } }, '+'),
+  ));
 </script>
 ```
 
@@ -54,13 +54,15 @@ npm install ricdom@alpha
 ```
 
 ```js
-import { createApp } from 'ricdom';
+import { createApp, tags } from 'ricdom';
+
+const { button, div, output } = tags;
 ```
 
 bundler なしで、ブラウザの ES モジュールとして読み込むこともできます。
 
 ```js
-import { createApp } from 'https://esm.sh/ricdom@2.0.0-alpha.41';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.41';
 ```
 
 **ricdom は alpha 版です。CDN の URL には、上のように版を全部書いてください。** `ricdom@2` のような
@@ -105,17 +107,17 @@ npm run build
 | Preact + htm | タグ付きテンプレート | VDOM 差分 (+Signals) | ~4KB | 可 | あり | npm/CDN |
 | Solid.js | JSX | signal (VDOM なし) | ~7.6KB | **不可** | 型定義を同梱 (TS 製) | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM 差分、手動 redraw | ~8.8KB | 可 | 同梱 | npm/CDN |
-| **ricdom** | **手書き plain object** | **Proxy (浅い + dev 警告)** | **≤ 5.1KB (コア)** | 可 | 型定義を同梱 (TS 製) | npm/jsDelivr (alpha) |
+| **ricdom** | **普通のオブジェクトを返す関数呼び出し (`tags.div(...)`)** | **Proxy (浅い + dev 警告)** | **~5.2KB (コア)** | 可 | 型定義を同梱 (TS 製) | npm/jsDelivr (alpha) |
 
-「手書きの plain object ツリー × Proxy 再描画 × 利用側ビルド不要」を同時に満たす
-組み合わせは、この領域では他に見当たらない。(ricdom は alpha 版です。npm では `alpha` タグで
+ricdom は、普通のオブジェクトでできた UI ツリー (オブジェクトそのものを書く・保存する・読み込むこともできる)、
+代入するだけで変わる state、利用側のビルド不要、の 3 つを合わせたものです。(ricdom は alpha 版です。npm では `alpha` タグで
 公開しています → [Quick start](#quick-start))
 
 ## 中身
 
-- **`ricdom`** — コア: plain object のツリー → 実 DOM、浅い Proxy によるリアクティビティ、
+- **`ricdom`** — コア: plain object のツリー → 実 DOM、タグの関数 (`tags`) と `component()`、浅い Proxy によるリアクティビティ、
   rAF + タイムアウトのバックストップを持つ描画スケジューラ、外部管理サブツリー用の島。
-  コアバンドルは gzip ≤ 5,200B。
+  コアバンドルは gzip で約 5.2KB。
 - **`ricdom/ui`** — 29 部品 (ボタン・入力・レイアウト・Markdown/コード表示・dialog・
   popup・toast・tooltip・dropdown・splitter・tabs・accordion・dat.GUI 風パラメータ調整
   パネル 他)。操作する部品は WAI-ARIA APG のパターン (focus trap・roving tabindex・
@@ -183,7 +185,7 @@ let toast;
 ricdom.createApp(
   '#app',
   {},
-  () => ricdomUI.uiButton({ children: ['Save'], onclick: () => toast.show('Saved!') }),
+  () => ricdomUI.uiButton({ onclick: () => toast.show('Saved!') }, 'Save'),
   { setup: (app) => { toast = app.use(ricdomUI.createToast()); } },
 );
 ```

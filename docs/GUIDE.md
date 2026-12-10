@@ -11,7 +11,7 @@ app from RicDOM v1.
 - Every other block is a **fragment**: it shows only the part being discussed, and most are
   written with ESM `import`s so you can see where each name comes from. To run one in a plain
   HTML page, put it inside the `<script>` of the chapter 1 page, leave the `import` line out,
-  and use the globals instead (`ricdom.createApp`, `ricdomUI.uiButton`); fragments that use
+  and use the globals instead (`ricdom.createApp`, `ricdom.tags`, `ricdomUI.uiButton`); fragments that use
   `ricdom/ui` also need the three lines shown in chapter 4. Chapter 1 explains both forms.
 
 For whole pages that run as they are, see the numbered samples in [`examples/`](../examples/).
@@ -42,10 +42,9 @@ One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 <div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.41/dist/ricdom.iife.min.js"></script>
 <script>
-  ricdom.createApp('#app', { count: 0 }, (s) => ({
-    tag: 'div',
-    children: [`count: ${s.count}`],
-  }));
+  const { div } = ricdom.tags;
+
+  ricdom.createApp('#app', { count: 0 }, (s) => div(`count: ${s.count}`));
 </script>
 ```
 
@@ -58,7 +57,7 @@ build with dev-mode warnings (deep-assignment misses, duplicate keys, invalid th
 enabled. Ship `.iife.min.js`, which has that code removed. The same pair exists for `ricdom-ui`.
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
-(`import { createApp } from 'ricdom'`). Native ES modules work without a bundler too, from
+(`import { createApp, tags } from 'ricdom'`). Native ES modules work without a bundler too, from
 `https://esm.sh/ricdom@2.0.0-alpha.41`.
 
 For an app that has to work offline, or that should not depend on a CDN, keep your own copy
@@ -67,7 +66,9 @@ of the files: see [Which way to load ricdom](#which-way-to-load-ricdom) below.
 Both forms give you exactly the same API — `ricdom` (the global) and the module's exports are
 the same functions. The code below is written as ESM `import`s to show where each name comes
 from. **With the `<script>` tags, leave the `import` line out** and use the `ricdom.` /
-`ricdomUI.` global prefix instead (`ricdom.createApp(...)`, `ricdomUI.uiButton(...)`).
+`ricdomUI.` global prefix instead (`ricdom.createApp(...)`, `ricdomUI.uiButton(...)`). Where a
+fragment calls a tag by its name, such as `div(...)`, it assumes `const { div } = tags;`
+(`ricdom.tags` with the `<script>` tags).
 
 ### Which way to load ricdom
 
@@ -124,30 +125,74 @@ README's [From source](../README.md#from-source).
 
 ## 2. Writing a tree
 
-A ricdom tree is plain JavaScript objects and arrays — no JSX, no template syntax.
+`tags` has one function per HTML / SVG tag. No JSX, no template syntax: a tree is function calls
+inside function calls.
 
 ```js
-import { createApp } from 'ricdom';
+import { createApp, tags } from 'ricdom';
 
-createApp('#app', {}, () => ({
-  tag: 'ul',
-  children: [
-    { tag: 'li', children: ['one'] },
-    { tag: 'li', children: ['two'] },
-    { tag: 'li', children: ['three'] },
-  ],
-}));
+const { li, ul } = tags;
+
+createApp('#app', {}, () => ul(
+  li('one'),
+  li('two'),
+  li('three'),
+));
 ```
 
-- `tag` picks the element (any HTML or SVG tag name).
-- `children` is a node or array of nodes: strings/numbers become text, `null`/`false`/
-  `undefined` render as nothing, arrays are flattened.
-- Anything else you put on the object becomes an attribute, a property, or (for `on*`
-  keys) an event handler:
+- The arguments are the children: strings/numbers become text, `null`/`false`/`undefined` render
+  as nothing, and arrays are flattened, so `ul(items.map((x) => li(x)))` works as it is.
+- To set attributes, pass an object **first**. Its keys become attributes, properties, or (for
+  `on*` keys) event handlers:
 
 ```js
-{ tag: 'button', class: 'primary', disabled: false, onclick: () => alert('hi'), children: ['Click'] }
+button({ class: 'primary', disabled: false, onclick: () => alert('hi') }, 'Click')
 ```
+
+- Attribute names are the ones you write in HTML or SVG: `for`, `class`, `stroke-width`. In
+  TypeScript each tag accepts only its own attributes, so a misspelled name is an error.
+- A tag whose name is not a JavaScript identifier is reached with brackets: `tags['my-element']()`.
+
+### One way to call everything
+
+The components of `ricdom/ui` are called in the same way: the props first (they can be left out
+where none is required), then the children.
+
+```js
+div({ class: 'bar' }, 'Hello')               // a tag
+uiButton({ variant: 'primary' }, 'Save')     // a component of ricdom/ui
+card({ title: 'Settings' }, p('...'))        // a component of your own
+```
+
+To write that last one, wrap a function in `component()`. It receives the props and the children
+separately, so it does not have to sort out its arguments:
+
+```ts
+import { component, tags } from 'ricdom';
+
+const { h2, p, section } = tags;
+
+const card = component<{ title: string }>(({ title }, children) =>
+  section({ class: 'card' }, h2(title), children),
+);
+
+card({ title: 'Settings' }, p('First line'), p('Second line'));
+```
+
+A part that takes no children needs no wrapper: a plain function that returns a node is enough.
+
+### What these functions return
+
+Each call returns a plain object, and that object is what ricdom draws and compares:
+
+```js
+button({ type: 'button' }, 'OK')
+// → { tag: 'button', type: 'button', children: ['OK'] }
+```
+
+Writing the object yourself means exactly the same thing. Do that when the tree **is** data: shapes
+kept in the state (`examples/16-svg-editor.html`), or a screen loaded from JSON. Both forms can be
+mixed in one tree.
 
 ---
 
@@ -157,16 +202,15 @@ createApp('#app', {}, () => ({
 that handle schedules a re-render:
 
 ```js
-import { createApp } from 'ricdom';
+import { createApp, tags } from 'ricdom';
 
-const app = createApp('#app', { count: 0 }, (s) => ({
-  tag: 'div',
-  children: [
-    { tag: 'button', onclick: () => { app.count -= 1; }, children: ['-'] },
-    { tag: 'output', children: [String(s.count)] },
-    { tag: 'button', onclick: () => { app.count += 1; }, children: ['+'] },
-  ],
-}));
+const { button, div, output } = tags;
+
+const app = createApp('#app', { count: 0 }, (s) => div(
+  button({ onclick: () => { app.count -= 1; } }, '-'),
+  output(s.count),
+  button({ onclick: () => { app.count += 1; } }, '+'),
+));
 ```
 
 Notice the render callback's own parameter, `s`, and the outer `app` handle refer to the
@@ -176,7 +220,7 @@ object you originally passed in:
 
 ```js
 const state = { count: 0 };
-const app = createApp('#app', state, (s) => ({ tag: 'div', children: [s.count] }));
+const app = createApp('#app', state, (s) => div(s.count));
 
 state.count = 1;   // ❌ nothing happens — `state` was never made reactive, only wrapped
 app.count = 1;      // ✅ this is the reactive handle — re-renders
@@ -233,19 +277,18 @@ specificity wins only if it comes later. `injectStyles()` appends a `<style>` at
 `<head>`, so if you use it instead of a `<link>`, call it before your own stylesheets load.
 
 ```js
-import { createApp } from 'ricdom';
+import { createApp, tags } from 'ricdom';
 import { bindInput, uiText } from 'ricdom/ui';
 
-createApp('#app', { name: '' }, (s) => ({
-  tag: 'div',
-  children: [
-    bindInput(s, 'name', { placeholder: 'Your name' }),
-    uiText({ children: [`Hello, ${s.name || 'stranger'}!`] }),
-  ],
-}));
+const { div } = tags;
+
+createApp('#app', { name: '' }, (s) => div(
+  bindInput(s, 'name', { placeholder: 'Your name' }),
+  uiText(`Hello, ${s.name || 'stranger'}!`),
+));
 ```
 
-`bindInput(s, 'name', options)` is shorthand for wiring `value`/`oninput` yourself:
+`bindInput(s, 'name', props)` is shorthand for wiring `value`/`oninput` yourself:
 
 ```js
 uiInput({
@@ -255,7 +298,7 @@ uiInput({
 ```
 
 `bindTextarea`, `bindCheckbox`, `bindSelect`, and `bindRange` follow the same pattern for
-their respective controls. Reach for the plain `uiInput`/`uiCheckbox`/… functions directly
+their respective controls (`bindCheckbox(s, 'agree', 'I agree')` takes its label as a child). Reach for the plain `uiInput`/`uiCheckbox`/… functions directly
 whenever you need custom logic in the handler instead of a straight assignment.
 
 ---
@@ -278,10 +321,7 @@ const app = createApp(
   '#app',
   {},
   () => {
-    return uiButton({
-      children: ['Save'],
-      onclick: () => toast.show('Saved!', { type: 'success' }),
-    });
+    return uiButton({ onclick: () => toast.show('Saved!', { type: 'success' }) }, 'Save');
   },
   { setup: (a) => { toast = a.use(createToast()); } },
 );
@@ -304,7 +344,7 @@ outside `createApp`'s call site:
 ```js
 const app = createApp('#app', {}, () => null); // nothing to render yet
 const toast = app.use(createToast());
-app.render = () => { toast(); return uiButton({ children: ['Save'], onclick: () => toast.show('Saved!') }); };
+app.render = () => { toast(); return uiButton({ onclick: () => toast.show('Saved!') }, 'Save'); };
 ```
 
 Assigning to `app.render` re-renders synchronously right away, same as assigning to any
@@ -321,7 +361,7 @@ mistake above:
 // ❌ ReferenceError: Cannot access 'CONFIG' before initialization.
 // createApp's synchronous first render calls the render function immediately,
 // and CONFIG's `const` declaration hasn't executed yet at that point.
-const app = createApp('#app', {}, () => uiText({ children: [CONFIG.title] }));
+const app = createApp('#app', {}, () => uiText(CONFIG.title));
 const CONFIG = { title: 'Settings' };
 ```
 
@@ -542,7 +582,7 @@ way across all seven themes):
 ```
 
 ```js
-{ tag: 'line', class: 'gear-crosshair', x1: 0, y1: -10, x2: 0, y2: 10 }
+line({ class: 'gear-crosshair', x1: 0, y1: -10, x2: 0, y2: 10 })
 ```
 
 Plain browser apps with no native window still get a complete `glass`/`glass-dark` — the
@@ -567,12 +607,14 @@ const app = createApp(
   '#app',
   {},
   () =>
-    dlg({
-      triggerChildren: ['Delete item'],
-      title: 'Are you sure?',
-      children: ['This cannot be undone.'],
-      actions: [uiButton({ children: ['Delete'], variant: 'primary', onclick: () => { /* ... */ dlg.close(); } })],
-    }),
+    dlg(
+      {
+        triggerChildren: ['Delete item'],
+        title: 'Are you sure?',
+        actions: [uiButton({ variant: 'primary', onclick: () => { /* ... */ dlg.close(); } }, 'Delete')],
+      },
+      'This cannot be undone.',
+    ),
   { setup: (a) => { dlg = a.use(createDialog()); } },
 );
 ```
@@ -582,12 +624,14 @@ driven entirely by your own state (`controlled` mode), pass `open`/`onClose` ins
 `triggerChildren`:
 
 ```js
-dlg({
-  open: s.showDialog,
-  onClose: (reason) => { s.showDialog = false; }, // reason: 'overlay' | 'close-button' | 'escape' | 'api'
-  title: 'Are you sure?',
-  children: ['This cannot be undone.'],
-});
+dlg(
+  {
+    open: s.showDialog,
+    onClose: (reason) => { s.showDialog = false; }, // reason: 'overlay' | 'close-button' | 'escape' | 'api'
+    title: 'Are you sure?',
+  },
+  'This cannot be undone.',
+);
 ```
 
 **A trap when the dialog body starts with an input (App-E, pilot 8)**: a dialog's default
@@ -610,13 +654,11 @@ const app = createApp(
   '#app',
   {},
   () =>
-    menu({
-      trigger: ['⋯'],
-      children: [
-        uiButton({ children: ['Rename'], onclick: () => { /* ... */ } }),
-        uiButton({ children: ['Delete'], onclick: () => { /* ... */ } }),
-      ],
-    }),
+    menu(
+      { trigger: ['⋯'] },
+      uiButton({ onclick: () => { /* ... */ } }, 'Rename'),
+      uiButton({ onclick: () => { /* ... */ } }, 'Delete'),
+    ),
   { setup: (a) => { menu = a.use(createPopup()); } },
 );
 ```
@@ -628,7 +670,7 @@ further code on your part. Selecting a menuitem also closes the menu by default 
 One naming difference worth remembering: `createPopup`'s trigger look (icon/ghost/size) is
 configured *inside* the `trigger` object (`trigger: { icon, ghost, size }`), while
 `createDropdown`'s equivalent look is a set of **top-level props** (`label`/`icon`/`ghost`)
-passed alongside `children` — the two components don't share a `trigger` shape.
+— the two components don't share a `trigger` shape.
 
 `createAccordion` follows the same controlled/uncontrolled split as `createTabs`: leave
 `open` out and it manages itself, or pass `open` to drive it from your own state — for
@@ -643,22 +685,20 @@ const app = createApp(
   '#app',
   { acc: { a: true, b: false } },
   (s) =>
-    uiCol({
-      children: [
-        uiButton({ children: ['Close all'], onclick: () => { s.acc = { a: false, b: false }; } }),
-        acc({
-          items: [
-            { id: 'a', title: 'Section A', children: ['...'] },
-            { id: 'b', title: 'Section B', children: ['...'] },
-          ],
-          open: s.acc,
-          // Derive from the live state. `nextMap` (3rd arg) is computed from the `open`
-          // of the last render, so a click that lands before a heavy re-render finishes
-          // would be lost if you assigned it directly (see SPEC §10.3.3a).
-          onToggle: (id, next) => { s.acc = { ...s.acc, [id]: next }; },
-        }),
-      ],
-    }),
+    uiCol(
+      uiButton({ onclick: () => { s.acc = { a: false, b: false }; } }, 'Close all'),
+      acc({
+        items: [
+          { id: 'a', title: 'Section A', children: ['...'] },
+          { id: 'b', title: 'Section B', children: ['...'] },
+        ],
+        open: s.acc,
+        // Derive from the live state. `nextMap` (3rd arg) is computed from the `open`
+        // of the last render, so a click that lands before a heavy re-render finishes
+        // would be lost if you assigned it directly (see SPEC §10.3.3a).
+        onToggle: (id, next) => { s.acc = { ...s.acc, [id]: next }; },
+      }),
+    ),
   { setup: (a) => { acc = a.use(createAccordion()); } },
 );
 ```
@@ -721,13 +761,12 @@ animation loop drawing to a `<canvas>`, a third-party widget. Mark that subtree
 later render:
 
 ```js
-createApp('#app', { fps: 0 }, (s) => ({
-  tag: 'div',
-  children: [
-    { tag: 'output', children: [`${s.fps} fps`] },
-    { tag: 'canvas', island: true, width: 400, height: 300, ref: 'canvas' },
-  ],
-}));
+const { canvas, div, output } = tags;
+
+createApp('#app', { fps: 0 }, (s) => div(
+  output(`${s.fps} fps`),
+  canvas({ island: true, width: 400, height: 300, ref: 'canvas' }),
+));
 ```
 
 Grab the canvas element yourself via `app.refs.get('canvas')` and drive it however you

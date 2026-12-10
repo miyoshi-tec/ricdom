@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ricdom — Write UI as plain objects</title>
+<title>ricdom — Build UI from plain functions and objects</title>
 <link rel="stylesheet" href="dist/ricdom-ui.css">
 <link rel="stylesheet" href="_site.css">
 <link rel="stylesheet" href="examples/_fonts.css">
-<meta name="description" content="ricdom is a small JavaScript UI library: write the UI as plain objects, assign to state, and the real DOM updates. No build step, about 5 KB gzipped, MIT licensed.">
+<meta name="description" content="ricdom is a small JavaScript UI library: build the UI from plain functions and objects, assign to state, and the real DOM updates. No build step, about 5 KB gzipped, MIT licensed.">
 <!-- Readers that do not run JavaScript get the .site-static block below. This line hides it for everyone else. -->
 <script>document.documentElement.classList.add('js');</script>
 </head>
@@ -27,22 +27,21 @@
 -->
 <div class="site-static">
   <h1>ricdom</h1>
-  <p>ricdom is a small JavaScript UI library for web pages and Electron apps. You write the UI as plain objects and assign to state; the real DOM updates. There is no build step, the core is about 5 KB gzipped, and it is MIT licensed.</p>
-  <p lang="ja">ricdom は、Web ページと Electron アプリのための小さな JavaScript の UI ライブラリです。UI をオブジェクトで書き、state に代入すると、実 DOM が更新されます。</p>
+  <p>ricdom is a small JavaScript UI library for web pages and Electron apps. You build the UI from plain functions and objects and assign to state; the real DOM updates. There is no build step, the core is about 5 KB gzipped, and it is MIT licensed.</p>
+  <p lang="ja">ricdom は、Web ページと Electron アプリのための小さな JavaScript の UI ライブラリです。UI を普通の関数とオブジェクトで組み立て、state に代入すると、実 DOM が更新されます。</p>
   <p>ricdom 2 is in alpha: the current release is <code>2.0.0-alpha.41</code>, and the API can still change before 2.0.0.</p>
   <h2>Get started</h2>
   <p>Save this as an <code>.html</code> file and open it in a browser. Press <strong>+</strong> and <code>0</code> becomes <code>1</code>. There is nothing to install and nothing to build.</p>
   <pre><code>&lt;div id="app"&gt;&lt;/div&gt;
 &lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.41/dist/ricdom.iife.min.js"&gt;&lt;/script&gt;
 &lt;script&gt;
-  ricdom.createApp('#app', { count: 0 }, (s) =&gt; ({
-    tag: 'div',
-    children: [
-      { tag: 'button', onclick: () =&gt; { s.count -= 1; }, children: ['-'] },
-      { tag: 'output', children: [String(s.count)] },
-      { tag: 'button', onclick: () =&gt; { s.count += 1; }, children: ['+'] },
-    ],
-  }));
+  const { button, div, output } = ricdom.tags;
+
+  ricdom.createApp('#app', { count: 0 }, (s) =&gt; div(
+    button({ onclick: () =&gt; { s.count -= 1; } }, '-'),
+    output(s.count),
+    button({ onclick: () =&gt; { s.count += 1; } }, '+'),
+  ));
 &lt;/script&gt;</code></pre>
   <p>With a bundler, install the package and import it: <code>npm install ricdom@alpha</code>, then <code>import { createApp } from 'ricdom'</code>.</p>
   <h2>Documents</h2>
@@ -69,15 +68,16 @@
 <script src="examples/_nav.js"></script>
 <script>
   const U = ricdomUI;
+  const { a, div, h1, h2, li, output, p, section, small, strong, ul } = ricdom.tags;
   const { t, addDict, onLangChange } = ricdomI18n;
 
   addDict('ja', {
-    'Write UI as plain objects. Assign to state. The real DOM updates.': 'UI をオブジェクトで書く。state に代入する。実 DOM が更新される。',
+    'Build UI from plain functions and objects. Assign to state. The real DOM updates.': '普通の関数とオブジェクトで UI を組み立てる。state に代入する。実 DOM が更新される。',
     'ricdom 2 is in alpha: the current release is {0}, and the API can still change before 2.0.0.':
       'ricdom 2 は α 版です。いまの版は {0} で、2.0.0 までに API が変わることがあります。',
-    'Plain-object UI tree': 'オブジェクトで書く UI ツリー',
-    'No JSX, no template compiler, no DSL to learn. A component is just an object literal. In TypeScript it is type-checked and autocompleted; in plain JavaScript it runs as it is.':
-      'JSX もテンプレートコンパイラも専用構文も不要。コンポーネントはただのオブジェクトリテラルです。TypeScript で書けば型チェックと補完が効き、素の JavaScript でもそのまま動きます。',
+    'Plain functions, plain objects': '普通の関数と普通のオブジェクト',
+    'No JSX, no template compiler, no DSL to learn. HTML tags, the components of ricdom/ui and your own components are all called the same way, f(props, ...children), and return plain objects. In TypeScript they are type-checked and autocompleted; in plain JavaScript they run as they are.':
+      'JSX もテンプレートコンパイラも専用構文も不要。HTML のタグ・ricdom/ui の部品・自作の部品は、どれも同じ f(props, ...children) の形で呼び、普通のオブジェクトを返します。TypeScript で書けば型チェックと補完が効き、素の JavaScript でもそのまま動きます。',
     'Assign to state, and the screen follows': '代入するだけで画面が更新される',
     'app.count += 1 re-renders. No store, no reducer, no subscription to wire up by hand.':
       'app.count += 1 で再描画されます。ストアもリデューサも手書きの購読も不要です。',
@@ -116,106 +116,72 @@
   // carries one copy of it.
   const QUICK_START = document.querySelector('.site-static pre').textContent;
 
-  const link = (href, label, sub) => ({
-    tag: 'li',
-    children: [{ tag: 'a', href, children: [{ tag: 'strong', children: [t(label)] }, { tag: 'small', children: [t(sub)] }] }],
-  });
+  const link = (href, label, sub) => li(a({ href }, strong(t(label)), small(t(sub))));
 
-  const app = ricdom.createApp('#app', { count: 0 }, (s) => ({
-    tag: 'div',
-    children: [
-      { tag: 'h1', children: ['ricdom'] },
-      { tag: 'p', class: 'site-lede', children: [t('Write UI as plain objects. Assign to state. The real DOM updates.')] },
-      // ricdom.version is the version of the bundle this page loaded.
-      { tag: 'p', class: 'site-note site-alpha', children: [t`ricdom 2 is in alpha: the current release is ${ricdom.version}, and the API can still change before 2.0.0.`] },
-      {
-        tag: 'ul',
-        class: 'site-points',
-        children: [
-          {
-            tag: 'li',
-            children: [
-              { tag: 'strong', children: [t('Plain-object UI tree')] },
-              t('No JSX, no template compiler, no DSL to learn. A component is just an object literal. In TypeScript it is type-checked and autocompleted; in plain JavaScript it runs as it is.'),
-            ],
-          },
-          {
-            tag: 'li',
-            children: [
-              { tag: 'strong', children: [t('Assign to state, and the screen follows')] },
-              t('app.count += 1 re-renders. No store, no reducer, no subscription to wire up by hand.'),
-            ],
-          },
-          {
-            tag: 'li',
-            children: [
-              { tag: 'strong', children: [t('No build step, ever, for consumers')] },
-              t('One <script> tag or one import and it runs. ricdom itself is written in TypeScript, but your app does not have to be.'),
-            ],
-          },
-        ],
-      },
-      U.uiPanel({
-        class: 'site-code',
-        children: [
-          U.uiText({ children: [t('Try it: the counter below is a ricdom app.')] }),
-          U.uiRow({
-            children: [
-              U.uiButton({ children: ['-'], onclick: () => { s.count -= 1; } }),
-              { tag: 'output', children: [String(s.count)] },
-              U.uiButton({ children: ['+'], onclick: () => { s.count += 1; } }),
-            ],
-          }),
-        ],
-      }),
-      {
-        tag: 'section',
-        class: 'site-start',
-        children: [
-          { tag: 'h2', children: [t('Get started')] },
-          { tag: 'p', children: [t('Save this as an .html file and open it in a browser. Press + and 0 becomes 1. There is nothing to install and nothing to build.')] },
-          U.uiCodePre({ lang: 'html', children: [QUICK_START] }),
-          { tag: 'p', children: [t('With a bundler, install the package and import it.')] },
-          U.uiCodePre({ lang: 'sh', children: ["npm install ricdom@alpha\n# then, in your code:  import { createApp } from 'ricdom';"] }),
-          {
-            tag: 'p',
-            children: [
-              t('Not sure which one to use?'),
-              ' ',
-              { tag: 'a', href: 'guide.html#which-way-to-load-ricdom', children: [t('Which way to load ricdom (guide)')] },
-            ],
-          },
-        ],
-      },
-      {
-        tag: 'ul',
-        class: 'site-links',
-        children: [
-          link('examples/index.html', 'Examples', 'Build-free demo pages, from Hello to themes'),
-          link('tutorial.html', 'Tutorial', 'From the first button to data binding'),
-          link('guide.html', 'Guide', 'Components, themes, Electron, moving from v1'),
-          link('spec.html', 'Spec', 'Every API and the rules of how it behaves'),
-          link('icons.html', 'Icons', 'Icon playground and copy-ready snippets'),
-          link('https://github.com/miyoshi-tec/ricdom', 'GitHub', 'Source code and issues'),
-          link('https://www.npmjs.com/package/ricdom', 'npm', 'npm install ricdom@alpha, or load the files from a CDN'),
-          link('https://github.com/miyoshi-tec/ricdom/blob/main/CHANGELOG.md', 'Changelog', 'What changed in every release'),
-        ],
-      },
-      {
-        tag: 'p',
-        class: 'site-footer',
-        children: [
-          t('MIT licensed. Core is about 5 KB gzipped.'),
-          ' ',
-          t('Developed and maintained by Miyoshi Seisakusyo.'),
-          ' ',
-          t('Contact:'),
-          ' ',
-          { tag: 'a', href: 'mailto:support@miyoshi-seisakusyo.jp', children: ['support@miyoshi-seisakusyo.jp'] },
-        ],
-      },
-    ],
-  }));
+  const app = ricdom.createApp('#app', { count: 0 }, (s) => div(
+    h1('ricdom'),
+    p({ class: 'site-lede' }, t('Build UI from plain functions and objects. Assign to state. The real DOM updates.')),
+    // ricdom.version is the version of the bundle this page loaded.
+    p({ class: 'site-note site-alpha' }, t`ricdom 2 is in alpha: the current release is ${ricdom.version}, and the API can still change before 2.0.0.`),
+    ul(
+      { class: 'site-points' },
+      li(
+        strong(t('Plain functions, plain objects')),
+        t('No JSX, no template compiler, no DSL to learn. HTML tags, the components of ricdom/ui and your own components are all called the same way, f(props, ...children), and return plain objects. In TypeScript they are type-checked and autocompleted; in plain JavaScript they run as they are.'),
+      ),
+      li(
+        strong(t('Assign to state, and the screen follows')),
+        t('app.count += 1 re-renders. No store, no reducer, no subscription to wire up by hand.'),
+      ),
+      li(
+        strong(t('No build step, ever, for consumers')),
+        t('One <script> tag or one import and it runs. ricdom itself is written in TypeScript, but your app does not have to be.'),
+      ),
+    ),
+    U.uiPanel(
+      { class: 'site-code' },
+      U.uiText(t('Try it: the counter below is a ricdom app.')),
+      U.uiRow(
+        U.uiButton({ onclick: () => { s.count -= 1; } }, '-'),
+        output(String(s.count)),
+        U.uiButton({ onclick: () => { s.count += 1; } }, '+'),
+      ),
+    ),
+    section(
+      { class: 'site-start' },
+      h2(t('Get started')),
+      p(t('Save this as an .html file and open it in a browser. Press + and 0 becomes 1. There is nothing to install and nothing to build.')),
+      U.uiCodePre({ lang: 'html' }, QUICK_START),
+      p(t('With a bundler, install the package and import it.')),
+      U.uiCodePre({ lang: 'sh' }, "npm install ricdom@alpha\n# then, in your code:  import { createApp } from 'ricdom';"),
+      p(
+        t('Not sure which one to use?'),
+        ' ',
+        a({ href: 'guide.html#which-way-to-load-ricdom' }, t('Which way to load ricdom (guide)')),
+      ),
+    ),
+    ul(
+      { class: 'site-links' },
+      link('examples/index.html', 'Examples', 'Build-free demo pages, from Hello to themes'),
+      link('tutorial.html', 'Tutorial', 'From the first button to data binding'),
+      link('guide.html', 'Guide', 'Components, themes, Electron, moving from v1'),
+      link('spec.html', 'Spec', 'Every API and the rules of how it behaves'),
+      link('icons.html', 'Icons', 'Icon playground and copy-ready snippets'),
+      link('https://github.com/miyoshi-tec/ricdom', 'GitHub', 'Source code and issues'),
+      link('https://www.npmjs.com/package/ricdom', 'npm', 'npm install ricdom@alpha, or load the files from a CDN'),
+      link('https://github.com/miyoshi-tec/ricdom/blob/main/CHANGELOG.md', 'Changelog', 'What changed in every release'),
+    ),
+    p(
+      { class: 'site-footer' },
+      t('MIT licensed. Core is about 5 KB gzipped.'),
+      ' ',
+      t('Developed and maintained by Miyoshi Seisakusyo.'),
+      ' ',
+      t('Contact:'),
+      ' ',
+      a({ href: 'mailto:support@miyoshi-seisakusyo.jp' }, 'support@miyoshi-seisakusyo.jp'),
+    ),
+  ));
 
   // Strings read through t() are plain values, so re-render when the language changes.
   onLangChange(() => app.renderNow());

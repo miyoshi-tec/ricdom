@@ -58,6 +58,10 @@
   // UI 部品を短い名前で呼べるようにします。
   const U = ricdomUI;
 
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { div, h1, h2, input, pre, span } = ricdom.tags;
+
   // Site helper: t(text, { ja: '...' }) returns the text in the chosen language.
   // サイトの補助: t(文字列, { ja: '…' }) は選択中の言語の文字列を返します。
   const { t, onLangChange } = ricdomI18n;
@@ -69,14 +73,11 @@
   // 開発用ビルドが console.warn で出した内容を表示する、もう 1 つの独立したアプリです。
   // 分けているのには理由があります。警告をメインのアプリの状態に書くとメインのアプリが描き直され、
   // 描くたびに警告が出る間違いでは、それが止まらなくなるからです。
-  const logApp = ricdom.createApp('#log', { lines: [] }, (s) => ({
-    tag: 'div',
-    children: [
-      { tag: 'h2', children: [t('Warnings from the development build', { ja: '開発用ビルドの警告' })] },
-      { tag: 'pre', class: 'log', children: [s.lines.length ? s.lines.join('\n') : t('(none yet)', { ja: '(まだありません)' })] },
-      U.uiButton({ variant: 'ghost', children: [t('Clear', { ja: '消す' })], onclick: () => { s.lines = []; } }),
-    ],
-  }));
+  const logApp = ricdom.createApp('#log', { lines: [] }, (s) => div(
+    h2(t('Warnings from the development build', { ja: '開発用ビルドの警告' })),
+    pre({ class: 'log' }, s.lines.length ? s.lines.join('\n') : t('(none yet)', { ja: '(まだありません)' })),
+    U.uiButton({ variant: 'ghost', onclick: () => { s.lines = []; } }, t('Clear', { ja: '消す' })),
+  ));
   const originalWarn = console.warn;
   console.warn = (...args) => {
     originalWarn(...args);
@@ -109,116 +110,107 @@
   // uiInput の見た目を借りているだけです)。ricdom は中身を書き換えないので、打った文字はその要素の中に
   // だけあります。これで「どの要素か」が目で分かります。uiInput はこの用途に向きません。`value` を
   // 必ず渡す部品なので、描き直すたびに ricdom が入力欄をその値に戻すからです。
-  const row = (item, key) => ({
-    tag: 'div',
-    class: 'item',
-    // `key` is only added when one is given.
-    // `key` は、渡されたときだけ付けます。
-    ...(key === undefined ? {} : { key }),
-    children: [
-      { tag: 'span', class: item.done ? 'done' : '', children: [item.name] },
-      { tag: 'input', class: 'ric-input', placeholder: t('note for this item', { ja: 'この項目のメモ' }) },
-    ],
-  });
+  const row = (item, key) => div(
+    {
+      class: 'item',
+      // `key` is only added when one is given.
+      // `key` は、渡されたときだけ付けます。
+      ...(key === undefined ? {} : { key }),
+    },
+    span({ class: item.done ? 'done' : '' }, item.name),
+    input({ class: 'ric-input', placeholder: t('note for this item', { ja: 'この項目のメモ' }) }),
+  );
 
   const app = ricdom.createApp('#app', state, (s) =>
-    U.uiCol({
-      children: [
-        { tag: 'h1', children: [t('Lists and key', { ja: 'リストと key' })] },
+    U.uiCol(
+      h1(t('Lists and key', { ja: 'リストと key' })),
 
-        { tag: 'h2', children: [t('1. Reordering', { ja: '1. 並べ替え' })] },
-        U.uiText({
-          children: [t('Type a note into the first row of both lists, then reverse. Both lists show the same items in the same order; only the notes differ.', { ja: '両方のリストの 1 行目にメモを打ってから、逆順にしてください。どちらのリストも同じ項目が同じ順に並びますが、メモの行き先が違います。' })],
-        }),
-        U.uiRow({
-          class: 'wrap',
-          children: [
-            // A new array is assigned each time: `reverse()` and `sort()` change an array in place,
-            // so copy it first with [...s.items].
-            // 毎回、新しい配列を代入しています。`reverse()` や `sort()` は配列そのものを書き換えるので、
-            // 先に [...s.items] で写しを作ります。
-            U.uiButton({ children: [t('Reverse', { ja: '逆順にする' })], onclick: () => { s.items = [...s.items].reverse(); } }),
-            U.uiButton({
-              children: [t('Add to the top', { ja: '先頭に足す' })],
-              onclick: () => {
-                s.items = [{ id: nextId, name: `Item ${nextId}`, done: false }, ...s.items];
-                nextId += 1;
-              },
-            }),
-            U.uiButton({ children: [t('Remove the first', { ja: '先頭を消す' })], onclick: () => { s.items = s.items.slice(1); } }),
-          ],
-        }),
-        {
-          tag: 'div',
-          class: 'lists',
-          children: [
-            U.uiPanel({
-              children: [
-                // Without key: rows are matched by position. The first element stays first and gets
-                // the new first item's name, so your note ends up next to a different item.
-                // key なし: 行は位置で対応づけられます。1 番目の要素は 1 番目のまま、新しい 1 番目の項目の
-                // 名前に書き換わるので、打ったメモは別の項目の隣に残ります。
-                { tag: 'h2', children: [t('Without key', { ja: 'key なし' })] },
-                { tag: 'div', children: s.items.map((item) => row(item)) },
-              ],
-            }),
-            U.uiPanel({
-              children: [
-                // With key: rows are matched by key. The element that showed this item before is
-                // moved to the item's new position, so the note stays with its item.
-                // key あり: 行は key で対応づけられます。この項目を表示していた要素が、項目の新しい位置へ
-                // 移されるので、メモは項目と一緒に動きます。
-                { tag: 'h2', children: [t('With key: item.id', { ja: 'key あり: item.id' })] },
-                // The checkbox below the lists gives the first two rows the same key, which is a mistake:
-                // a key must be unique among the rows of one list.
-                // 下のチェックボックスを入れると、先頭の 2 行が同じ key になります。これは間違いです。
-                // key は、1 つのリストの行の中で重複してはいけません。
-                { tag: 'div', children: s.items.map((item, i) => row(item, s.sameKey && i < 2 ? 'same' : item.id)) },
-              ],
-            }),
-          ],
-        },
-        U.uiCheckbox({
-          checked: s.sameKey,
-          children: [t('Mistake: give the first two rows of the "With key" list the same key', { ja: '間違いの例: 「key あり」のリストの先頭 2 行に同じ key を付ける' })],
-          onchange: (e) => { s.sameKey = e.target.checked; },
-        }),
-        U.uiSeparator(),
+      h2(t('1. Reordering', { ja: '1. 並べ替え' })),
+      U.uiText(
+        t('Type a note into the first row of both lists, then reverse. Both lists show the same items in the same order; only the notes differ.', { ja: '両方のリストの 1 行目にメモを打ってから、逆順にしてください。どちらのリストも同じ項目が同じ順に並びますが、メモの行き先が違います。' }),
+      ),
+      U.uiRow(
+        { class: 'wrap' },
+        // A new array is assigned each time: `reverse()` and `sort()` change an array in place,
+        // so copy it first with [...s.items].
+        // 毎回、新しい配列を代入しています。`reverse()` や `sort()` は配列そのものを書き換えるので、
+        // 先に [...s.items] で写しを作ります。
+        U.uiButton({ onclick: () => { s.items = [...s.items].reverse(); } }, t('Reverse', { ja: '逆順にする' })),
+        U.uiButton(
+          {
+            onclick: () => {
+              s.items = [{ id: nextId, name: `Item ${nextId}`, done: false }, ...s.items];
+              nextId += 1;
+            },
+          },
+          t('Add to the top', { ja: '先頭に足す' }),
+        ),
+        U.uiButton({ onclick: () => { s.items = s.items.slice(1); } }, t('Remove the first', { ja: '先頭を消す' })),
+      ),
+      div(
+        { class: 'lists' },
+        U.uiPanel(
+          // Without key: rows are matched by position. The first element stays first and gets
+          // the new first item's name, so your note ends up next to a different item.
+          // key なし: 行は位置で対応づけられます。1 番目の要素は 1 番目のまま、新しい 1 番目の項目の
+          // 名前に書き換わるので、打ったメモは別の項目の隣に残ります。
+          h2(t('Without key', { ja: 'key なし' })),
+          div(s.items.map((item) => row(item))),
+        ),
+        U.uiPanel(
+          // With key: rows are matched by key. The element that showed this item before is
+          // moved to the item's new position, so the note stays with its item.
+          // key あり: 行は key で対応づけられます。この項目を表示していた要素が、項目の新しい位置へ
+          // 移されるので、メモは項目と一緒に動きます。
+          h2(t('With key: item.id', { ja: 'key あり: item.id' })),
+          // The checkbox below the lists gives the first two rows the same key, which is a mistake:
+          // a key must be unique among the rows of one list.
+          // 下のチェックボックスを入れると、先頭の 2 行が同じ key になります。これは間違いです。
+          // key は、1 つのリストの行の中で重複してはいけません。
+          div(s.items.map((item, i) => row(item, s.sameKey && i < 2 ? 'same' : item.id))),
+        ),
+      ),
+      U.uiCheckbox(
+        { checked: s.sameKey, onchange: (e) => { s.sameKey = e.target.checked; } },
+        t('Mistake: give the first two rows of the "With key" list the same key', { ja: '間違いの例: 「key あり」のリストの先頭 2 行に同じ key を付ける' }),
+      ),
+      U.uiSeparator(),
 
-        { tag: 'h2', children: [t('2. Changing one item', { ja: '2. 項目 1 つを変える' })] },
-        U.uiText({
-          children: [t('ricdom notices an assignment to the state itself (s.items = …) and one level below it (s.items[0] = …). It does not notice a change two levels down (s.items[0].done = …).', { ja: 'ricdom が気づくのは、状態そのものへの代入 (s.items = …) と、その 1 つ下への代入 (s.items[0] = …) です。2 つ下の変更 (s.items[0].done = …) には気づきません。' })],
-        }),
-        U.uiRow({
-          class: 'wrap',
-          children: [
-            // The right way: build a new array in which the changed item is a new object.
-            // 正しい書き方: 変える項目だけ新しいオブジェクトにした、新しい配列を作って代入します。
-            U.uiButton({
-              variant: 'primary',
-              children: [t('Toggle the first item (new array)', { ja: '先頭の項目を切り替える (新しい配列)' })],
-              onclick: () => {
-                s.items = s.items.map((item, i) => (i === 0 ? { ...item, done: !item.done } : item));
-              },
-            }),
-            // The mistake: the data changes, but nothing is redrawn until something else causes a
-            // render. The development build reports it in the log below.
-            // 間違いの例: データは変わりますが、ほかの何かが描き直しを起こすまで画面は変わりません。
-            // 開発用ビルドは、これを下のログに報告します。
-            U.uiButton({
-              children: [t('Mistake: s.items[0].done = …', { ja: '間違いの例: s.items[0].done = …' })],
-              onclick: () => {
-                s.items[0].done = !s.items[0].done;
-              },
-            }),
-          ],
-        }),
-        // What the data says right now, to compare with the lists above.
-        // いまのデータの中身です。上のリストと見比べられます。
-        U.uiCodePre({ lang: 'json', children: [JSON.stringify(s.items)] }),
-        U.uiSeparator(),
-      ],
-    }),
+      h2(t('2. Changing one item', { ja: '2. 項目 1 つを変える' })),
+      U.uiText(
+        t('ricdom notices an assignment to the state itself (s.items = …) and one level below it (s.items[0] = …). It does not notice a change two levels down (s.items[0].done = …).', { ja: 'ricdom が気づくのは、状態そのものへの代入 (s.items = …) と、その 1 つ下への代入 (s.items[0] = …) です。2 つ下の変更 (s.items[0].done = …) には気づきません。' }),
+      ),
+      U.uiRow(
+        { class: 'wrap' },
+        // The right way: build a new array in which the changed item is a new object.
+        // 正しい書き方: 変える項目だけ新しいオブジェクトにした、新しい配列を作って代入します。
+        U.uiButton(
+          {
+            variant: 'primary',
+            onclick: () => {
+              s.items = s.items.map((item, i) => (i === 0 ? { ...item, done: !item.done } : item));
+            },
+          },
+          t('Toggle the first item (new array)', { ja: '先頭の項目を切り替える (新しい配列)' }),
+        ),
+        // The mistake: the data changes, but nothing is redrawn until something else causes a
+        // render. The development build reports it in the log below.
+        // 間違いの例: データは変わりますが、ほかの何かが描き直しを起こすまで画面は変わりません。
+        // 開発用ビルドは、これを下のログに報告します。
+        U.uiButton(
+          {
+            onclick: () => {
+              s.items[0].done = !s.items[0].done;
+            },
+          },
+          t('Mistake: s.items[0].done = …', { ja: '間違いの例: s.items[0].done = …' }),
+        ),
+      ),
+      // What the data says right now, to compare with the lists above.
+      // いまのデータの中身です。上のリストと見比べられます。
+      U.uiCodePre({ lang: 'json' }, JSON.stringify(s.items)),
+      U.uiSeparator(),
+    ),
   );
 
   // Site helper: t() returns a plain string, so draw again once when the language changes.
