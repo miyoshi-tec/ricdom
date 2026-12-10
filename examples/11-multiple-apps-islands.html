@@ -225,11 +225,9 @@
       () =>
         U.uiRow(
           U.uiText({ class: 'nowrap' }, title()),
-          // With triggerChildren the dialog draws its own "open" button.
-          // triggerChildren を渡すと、ダイアログが自分の「開く」ボタンを描きます。
+          U.uiButton({ variant: 'primary', 'aria-haspopup': 'dialog', onclick: () => dlg.open() }, t('Open dialog', { ja: 'ダイアログを開く' })),
           dlg(
             {
-              triggerChildren: [t('Open dialog', { ja: 'ダイアログを開く' })],
               title: title(),
               actions: [U.uiButton({ variant: 'primary', onclick: () => dlg.close() }, t('Close', { ja: '閉じる' }))],
             },

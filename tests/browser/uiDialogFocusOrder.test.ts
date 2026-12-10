@@ -28,7 +28,7 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
     let dlg: ReturnType<typeof createDialog>;
     const handle = createApp('#app', {}, () =>
       dlg
-        ? dlg({ triggerChildren: ['開く'], title: 't', actions: [uiButton('OK')] }, { tag: 'input', id: 'name' })
+        ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't', actions: [uiButton('OK')] }, { tag: 'input', id: 'name' })]
         : null,
     );
     dlg = handle.use(createDialog());
@@ -47,10 +47,10 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
     let dlg: ReturnType<typeof createDialog>;
     const handle = createApp('#app', {}, () =>
       dlg
-        ? dlg(
-          { triggerChildren: ['開く'], title: 't', actions: [uiButton('キャンセル'), uiButton('OK')] },
+        ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg(
+          { title: 't', actions: [uiButton('キャンセル'), uiButton('OK')] },
           'ただのテキスト (focusable 無し)',
-        )
+        )]
         : null,
     );
     dlg = handle.use(createDialog());
@@ -68,7 +68,7 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
   it('本文にもフッターにも focusable が無ければ、ヘッダの ✕ へフォーカスする (最終フォールバック)', async () => {
     const app = setupApp();
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't' }, 'ただのテキスト') : null));
+    const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't' }, 'ただのテキスト')] : null));
     dlg = handle.use(createDialog());
     await flush();
 
@@ -85,13 +85,13 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
     let dlg: ReturnType<typeof createDialog>;
     const handle = createApp('#app', {}, () =>
       dlg
-        ? dlg(
-          { triggerChildren: ['開く'], title: 't', actions: [uiButton('OK')] },
+        ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg(
+          { title: 't', actions: [uiButton('OK')] },
           // 本文の最初の focusable は「先頭」ボタンだが、autofocus 付きの textarea が
           // 別にあるので、新順序 (本文優先) より autofocus がさらに優先されるはず。
           uiButton('先頭'),
           { tag: 'textarea', autofocus: true },
-        )
+        )]
         : null,
     );
     dlg = handle.use(createDialog());

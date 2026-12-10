@@ -21,11 +21,11 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     let dlg: ReturnType<typeof createDialog>;
     const handle = createApp('#app', {}, () =>
       dlg
-        ? dlg(
-          { triggerChildren: ['開く'], title: 't' },
+        ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg(
+          { title: 't' },
           uiButton('最初'),
           uiButton('次'),
-        )
+        )]
         : null,
     );
     dlg = handle.use(createDialog());
@@ -47,11 +47,11 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     let dlg: ReturnType<typeof createDialog>;
     const handle = createApp('#app', {}, () =>
       dlg
-        ? dlg(
-          { triggerChildren: ['開く'], title: 't' },
+        ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg(
+          { title: 't' },
           uiButton('A'),
           uiButton('B'),
-        )
+        )]
         : null,
     );
     dlg = handle.use(createDialog());
@@ -84,7 +84,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
   it('Esc で閉じ、起動元 (trigger ボタン) へフォーカスが復帰する', async () => {
     const app = setupApp();
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't' }, uiButton('x')) : null));
+    const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't' }, uiButton('x'))] : null));
     dlg = handle.use(createDialog());
     await flush();
 
@@ -159,7 +159,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     let dlg: ReturnType<typeof createDialog>;
     const state = createApp('#app', { show: false }, (s) => [
       { tag: 'input', id: 'unrelated' },
-      dlg ? dlg({ title: 't', open: s.show, returnFocus: false, onClose: () => { s.show = false; } }, '本文') : null,
+      dlg ? dlg({ title: 't', open: s.show, returnFocus: false, onOpenChange: (next) => { s.show = next; } }, '本文') : null,
     ]);
     dlg = state.use(createDialog());
     await flush();
@@ -202,14 +202,14 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     let dlg: ReturnType<typeof createDialog>;
     const handle = createApp('#app', {}, () =>
       dlg
-        ? dlg(
-          { triggerChildren: ['開く'], title: 't' },
+        ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg(
+          { title: 't' },
           // DOM 順は [close (header), 先頭, autofocus 対象, 末尾] — autofocus 属性が
           // 無ければ close が最初の focusable として勝つはずの配置。
           uiButton('先頭'),
           { tag: 'textarea', autofocus: true },
           uiButton('末尾'),
-        )
+        )]
         : null,
     );
     dlg = handle.use(createDialog());
@@ -231,7 +231,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
       dlg
         ? [
             { tag: 'button', id: 'outside', children: [String(s.count)] },
-            dlg({ triggerChildren: ['開く'], title: 't' }, '本文'),
+            [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't' }, '本文')],
           ]
         : null,
     );

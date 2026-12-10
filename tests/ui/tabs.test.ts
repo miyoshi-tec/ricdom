@@ -78,13 +78,13 @@ describe('createTabs: uncontrolled', () => {
     expect(tabEls[1]!.getAttribute('tabindex')).toBe('0');
     expect(tabEls[0]!.getAttribute('tabindex')).toBe('-1');
     expect(app.querySelector('[role="tabpanel"]')!.textContent).toBe('content-b');
-    expect(tabs!.active()).toBe('b');
+    expect(tabs!.getValue()).toBe('b');
   });
 
-  it('defaultActive で初期タブを指定できる', async () => {
+  it('defaultValue で初期タブを指定できる', async () => {
     const app = setupApp();
     let tabs: ReturnType<typeof createTabs>;
-    const handle = createApp('#app', {}, () => (tabs ? tabs({ items: ITEMS, defaultActive: 'c' }) : null));
+    const handle = createApp('#app', {}, () => (tabs ? tabs({ items: ITEMS, defaultValue: 'c' }) : null));
     tabs = handle.use(createTabs());
     await flush();
     expect(app.querySelector('[role="tabpanel"]')!.textContent).toBe('content-c');
@@ -100,21 +100,21 @@ describe('createTabs: uncontrolled', () => {
     const firstTab = () => app.querySelectorAll('[role="tab"]')[0] as HTMLElement;
     firstTab().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await flush();
-    expect(tabs!.active()).toBe('b');
+    expect(tabs!.getValue()).toBe('b');
 
     const activeTab = () => app.querySelector('[aria-selected="true"]') as HTMLElement;
     activeTab().dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     await flush();
-    expect(tabs!.active()).toBe('c');
+    expect(tabs!.getValue()).toBe('c');
 
     activeTab().dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     await flush();
-    expect(tabs!.active()).toBe('a');
+    expect(tabs!.getValue()).toBe('a');
   });
 });
 
 describe('createTabs: controlled', () => {
-  it('active props で表示が決まり、選択は onChange 経由でのみ反映される', async () => {
+  it('value で表示が決まり、選択は onValueChange 経由でのみ反映される', async () => {
     const app = setupApp();
     const changes: string[] = [];
     let tabs: ReturnType<typeof createTabs>;
@@ -123,8 +123,8 @@ describe('createTabs: controlled', () => {
       tabs
         ? tabs({
             items: ITEMS,
-            active: s.tab,
-            onChange: (k) => {
+            value: s.tab,
+            onValueChange: (k) => {
               changes.push(k);
             },
           })
@@ -136,7 +136,7 @@ describe('createTabs: controlled', () => {
     (Array.from(app.querySelectorAll('[role="tab"]'))[1] as HTMLElement).click();
     await flush();
     expect(changes).toEqual(['b']);
-    // 親が active を更新しない限り表示は変わらない (controlled)
+    // 親が value を更新しない限り表示は変わらない (controlled)
     expect(app.querySelector('[role="tabpanel"]')!.textContent).toBe('content-a');
 
     handle.tab = 'b';
@@ -183,7 +183,7 @@ describe('createTabs: パネル無しモード (2.0.0-alpha.2、v1 parity — �
     const app = setupApp();
     const mixedItems = [{ key: 'a', label: 'A' }, { key: 'b', label: 'B', children: [{ tag: 'span', children: ['content-b'] }] }];
     let tabs: ReturnType<typeof createTabs>;
-    const handle = createApp('#app', {}, () => (tabs ? tabs({ items: mixedItems, active: 'b', onChange: () => {} }) : null));
+    const handle = createApp('#app', {}, () => (tabs ? tabs({ items: mixedItems, value: 'b', onValueChange: () => {} }) : null));
     tabs = handle.use(createTabs());
     await flush();
 

@@ -88,16 +88,13 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     let split: ReturnType<typeof createSplitter>;
     const splitterHandle = createApp('#app', {}, () =>
       split
-        ? split({
-            side: [{ tag: 'div', children: ['side'] }],
-            main: [{ tag: 'div', id: 'portal-host' }],
-          })
+        ? split({ defaultSize: Math.round(window.innerWidth / 2), side: 'side' }, { tag: 'div', id: 'portal-host' })
         : null,
     );
     // side 幅を viewport 幅の半分にする → divider は viewport 水平中央のすぐ近くに来る。
     // divider は .ric-splitter__main と同じ高さ (100%) を占めるため、垂直方向は
     // viewport 全域をカバーする (計算不要)。
-    split = splitterHandle.use(createSplitter({ size: Math.round(window.innerWidth / 2) }));
+    split = splitterHandle.use(createSplitter());
     await flush();
 
     const portalHost = document.getElementById('portal-host')!;
@@ -162,16 +159,17 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     let dlg: ReturnType<typeof createDialog>;
     const handle = createApp('#app', {}, () => {
       if (!split || !dlg) return null;
-      return split({
-        side: [{ tag: 'div', children: ['side'] }],
-        main: [dlg({ triggerChildren: ['開く'], title: 't' }, '本文')],
-      });
+      return split(
+        { defaultSize: Math.round(window.innerWidth / 2), side: 'side' },
+        { tag: 'button', onclick: () => dlg!.open(), children: ['開く'] },
+        dlg({ title: 't' }, '本文'),
+      );
     });
-    split = handle.use(createSplitter({ size: Math.round(window.innerWidth / 2) }));
+    split = handle.use(createSplitter());
     dlg = handle.use(createDialog());
     await flush();
 
-    const trigger = app.querySelector('button.ric-button') as HTMLButtonElement;
+    const trigger = app.querySelector('.ric-splitter__main button') as HTMLButtonElement;
     expect(trigger).not.toBeNull();
     trigger.click();
     await flush(300); // entrance animationend を待つ (他 dialog テストと同じ待ち方)
@@ -229,12 +227,9 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () => {
       if (!split || !menu) return null;
-      return split({
-        side: [{ tag: 'div', children: ['side'] }],
-        main: [menu({ trigger: ['⋯'] }, { tag: 'div', children: ['項目'] })],
-      });
+      return split({ defaultSize: Math.round(window.innerWidth / 2), side: 'side' }, menu({ trigger: '⋯' }, { tag: 'div', children: ['項目'] }));
     });
-    split = handle.use(createSplitter({ size: Math.round(window.innerWidth / 2) }));
+    split = handle.use(createSplitter());
     menu = handle.use(createPopup());
     await flush();
 

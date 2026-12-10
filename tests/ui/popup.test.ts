@@ -5,6 +5,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
+import type { RicNode } from '../../src/types.js';
+import { uiButton } from '../../src/ui/button.js';
 import { createPopup } from '../../src/ui/popup.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 
@@ -139,41 +141,64 @@ describe('createPopup: portal サブパーツの data-ricdom-role (2.0.0-alpha.2
   });
 });
 
-describe('createPopup: object 形トリガー (2.0.0-alpha.2、v1 parity)', () => {
-  it('icon/label/ghost/size/class/style から uiButton 相当の見た目を組み立てる', async () => {
+describe('createPopup: trigger (2.0.0-alpha.43)', () => {
+  const mount = async (trigger: RicNode | RicNode[]) => {
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu
-        ? menu({
-          trigger: { icon: { tag: 'span', children: ['★'] }, label: '開く', ghost: true, size: 'sm', class: 'my-trigger', style: { color: 'red' } },
-        })
-        : null,
-    );
+    const handle = createApp('#app', {}, () => (menu ? menu({ trigger }, uiButton('項目')) : null));
     menu = handle.use(createPopup());
     await flush();
+    return { app, menu: menu!, button: app.querySelector('button')! };
+  };
 
-    const trigger = app.querySelector('button')!;
-    expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
-    expect(trigger.className).toContain('ric-button');
-    expect(trigger.className).toContain('ric-button--ghost');
-    expect(trigger.className).toContain('ric-button--sm');
-    expect(trigger.className).toContain('my-trigger');
-    expect((trigger as HTMLElement).style.color).toBe('red');
-    expect(trigger.textContent).toContain('★');
-    expect(trigger.textContent).toContain('開く');
+  it('uiButton をそのまま渡せる。見た目と利用者の onclick は残り、開く働きが足される', async () => {
+    const order: string[] = [];
+    const { app, menu, button } = await mount(uiButton({ variant: 'ghost', size: 'sm', class: 'my-trigger', style: { color: 'red' }, onclick: () => order.push(`onclick:${menu.isOpen()}`) }, '★', '開く'));
+    expect(app.querySelectorAll('button').length).toBe(1); // ボタンの中にボタンを作らない
+    expect(button.className).toBe('ric-button ric-button--ghost ric-button--sm my-trigger');
+    expect(button.style.color).toBe('red');
+    expect(button.textContent).toBe('★開く');
+    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    button.click();
+    expect(order).toEqual(['onclick:false']);
+    expect(menu.isOpen()).toBe(true);
   });
 
-  it('従来の RicNode/RicNode[] 形も引き続き動く (後方互換)', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }) : null));
-    menu = handle.use(createPopup());
-    await flush();
+  it('ボタンを含まないもの (文字・配列) は、ふつうの uiButton の中身になる', async () => {
+    for (const trigger of ['⋯', ['⋯'], { tag: 'span', children: ['⋯'] }] as RicNode[]) {
+      const { button } = await mount(trigger);
+      expect(button.textContent).toBe('⋯');
+      expect(button.className).toBe('ric-button');
+      expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    }
+  });
 
-    const trigger = app.querySelector('button')!;
-    expect(trigger.textContent).toBe('⋯');
-    expect(trigger.className).toBe('ric-button');
+  it('包まれたボタンも見つける', async () => {
+    const { app, menu, button } = await mount({ tag: 'span', class: 'wrap', children: [uiButton('⋯')] });
+    expect(app.querySelector('.wrap > button')).toBe(button);
+    button.click();
+    expect(menu.isOpen()).toBe(true);
+  });
+
+  it('無効なボタンは押しても開かない', async () => {
+    const { menu, button } = await mount(uiButton({ disabled: true }, '⋯'));
+    button.click();
+    expect(menu.isOpen()).toBe(false);
+  });
+
+  it('onclick が関数でなくても (条件 && 関数 の false) 開く', async () => {
+    const { app, menu, button } = await mount(uiButton({ onclick: false as never }, '⋯'));
+    button.click();
+    await flush();
+    expect(menu.isOpen()).toBe(true);
+    expect(app.querySelector('[role="menu"]')).not.toBeNull();
+  });
+
+  it('渡したノードは書き換えない (同じものを描き直しのたびに渡せる)', async () => {
+    const node = uiButton({ onclick: () => {} }, '⋯');
+    const before = { ...(node as object) };
+    await mount(node);
+    expect(node).toEqual(before);
   });
 });
 

@@ -52,7 +52,7 @@ describe('実ブラウザ: createFocusWhen', () => {
         ? dlg(
           {
             open: s.open,
-            onClose: () => {
+            onOpenChange: () => {
               state.open = false;
             },
             title: 't',

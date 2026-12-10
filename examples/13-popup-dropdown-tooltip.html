@@ -74,12 +74,13 @@
     'Actions for {0}': '{0} の操作',
   });
 
-  // Icon data (SVG paths) comes from `npx ricdom-icon <name>` (here: more-horizontal, check, eye,
+  // Icon data (SVG paths) comes from `npx ricdom-icon <name>` (here: more-horizontal, check, chevron-down, eye,
   // pencil, trash-2). Copy it; do not write it by hand.
-  // アイコンのデータ (SVG のパス) は `npx ricdom-icon <名前>` で取得します (ここでは more-horizontal・check・eye・
+  // アイコンのデータ (SVG のパス) は `npx ricdom-icon <名前>` で取得します (ここでは more-horizontal・check・chevron-down・eye・
   // pencil・trash-2)。手書きはしません。
   const ICON_MORE = { p: 'M5 12h.01M12 12h.01M19 12h.01' };
   const ICON_CHECK = { p: 'M20 6 9 17l-5-5' };
+  const ICON_DOWN = { p: 'm6 9 6 6 6-6' };
   const ICON_EYE = { p: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z', 'M12 15a3 3 0 1 0 0-6 3 3 0 1 0 0 6z'] };
   const ICON_PENCIL = { p: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z' };
   const ICON_TRASH = { p: 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6' };
@@ -96,7 +97,7 @@
     sort: 'name',
     showSize: true,
     showDate: false,
-    tipDir: 'auto',
+    tipPlacement: 'auto',
     detailsOpen: false,
   };
 
@@ -118,12 +119,13 @@
   // Demo 1. createPopup is a menu button: `trigger` is the button, the children are the items. Every
   // child becomes a menu item unless it carries another role, like the separator line here.
   // Choosing an item runs its onclick, closes the menu and puts the focus back on the button.
-  // `trigger` is either the button's content (the first menu) or an object that describes the button
-  // (the second: icon, label, ghost). closeOnSelect: false keeps a menu open after a choice.
+  // `trigger` is a uiButton of yours, with any props you like (the second menu). Something without a
+  // button in it, like the text of the first menu, is put into an ordinary uiButton. closeOnSelect: false keeps a menu open after a choice.
   // 実演 1。createPopup はメニューボタンです。`trigger` がボタン、子がメニューの項目です。
   // 子はどれもメニュー項目になります。ただし、ここの区切り線のように、ほかの role を付けたものは項目になりません。
   // 項目を選ぶと、その onclick が実行され、メニューが閉じて、フォーカスがボタンに戻ります。
-  // `trigger` には、ボタンの中身 (1 つ目のメニュー) か、ボタンの見た目を表すオブジェクト (2 つ目: icon・label・ghost) を渡します。
+  // `trigger` には、好きな props を付けた自分の uiButton を渡します (2 つ目のメニュー)。1 つ目のメニューの文字のように
+  // ボタンを含まないものは、ふつうの uiButton の中身になります。
   // closeOnSelect: false にすると、項目を選んでもメニューは開いたままになります。
   const menuDemo = (s) => {
     const act = (name) => () => { s.lastAction = name; };
@@ -136,7 +138,7 @@
       U.uiRow(
         { class: 'wrap' },
         menu(
-          { trigger: [t('Actions ▾', { ja: '操作 ▾' })] },
+          { trigger: t('Actions ▾', { ja: '操作 ▾' }) },
           U.uiButton({ onclick: act(t('Rename')) }, U.uiIcon(ICON_PENCIL, { size: 16 }), t('Rename')),
           U.uiButton({ onclick: act(t('Duplicate')) }, t('Duplicate')),
           div({ role: 'separator', class: 'ric-popup__sep' }),
@@ -144,7 +146,7 @@
         ),
         viewMenu(
           {
-            trigger: { icon: U.uiIcon(ICON_EYE, { size: 16 }), label: t('View', { ja: '表示' }), ghost: true },
+            trigger: U.uiButton({ variant: 'ghost' }, U.uiIcon(ICON_EYE, { size: 16 }), t('View', { ja: '表示' })),
             closeOnSelect: false,
           },
           U.uiButton(
@@ -243,12 +245,11 @@
 
   // Demo 4. createDropdown is a button that opens a panel. Unlike a popup it is not a menu: the
   // panel holds whatever you put in it, and a click inside does not close it. Escape, a click
-  // outside, or close() from your code does. The button shows a text `label` (with `chevron`), or
-  // an `icon`. An icon-only button needs a name for screen readers: uiIcon's `label` gives it one.
+  // outside, or close() from your code does. `trigger` is the button, as for createPopup. An
+  // icon-only button needs a name for screen readers: `aria-label` gives it one.
   // 実演 4。createDropdown は、パネルを開くボタンです。ポップアップと違ってメニューではありません。
   // パネルには好きな内容を入れられ、中をクリックしても閉じません。閉じるのは、Escape、外側のクリック、コードからの close() です。
-  // ボタンには、文字の `label` (`chevron` 付き) か `icon` を表示します。アイコンだけのボタンには読み上げ用の名前が必要なので、
-  // uiIcon の `label` で付けています。
+  // `trigger` は、createPopup と同じくボタンです。アイコンだけのボタンには読み上げ用の名前が必要なので、`aria-label` で付けています。
   const dropdownDemo = (s) =>
     demo(
       'createDropdown',
@@ -259,7 +260,7 @@
       U.uiRow(
         { class: 'wrap' },
         sortDD(
-          { label: t('Sort: ', { ja: '並び順: ' }) + s.sort, chevron: true },
+          { trigger: U.uiButton(t('Sort: ', { ja: '並び順: ' }) + s.sort, U.uiIcon(ICON_DOWN, { size: 16 })) },
           U.uiCol(
             { gap: 4 },
             ['name', 'date', 'size'].map((v) =>
@@ -268,7 +269,7 @@
           ),
         ),
         columnsDD(
-          { icon: U.uiIcon(ICON_EYE, { size: 16, label: t('Visible columns', { ja: '表示する列' }) }), ghost: true },
+          { trigger: U.uiButton({ variant: 'ghost', 'aria-label': t('Visible columns', { ja: '表示する列' }) }, U.uiIcon(ICON_EYE, { size: 16 })) },
           U.uiCol(
             { gap: 4 },
             U.bindCheckbox(s, 'showSize', t('Size', { ja: 'サイズ' })),
@@ -281,12 +282,12 @@
   // Demo 5. createTooltip wraps the element it describes and shows `content` while the pointer is
   // over it or the keyboard focus is on it; Escape hides it. The element is also told that the
   // tooltip describes it (aria-describedby), so a screen reader reads the hint after its name.
-  // `dir` is where the tooltip goes; 'auto' (the default) picks a side with enough room.
+  // `placement` is where the tooltip goes; 'auto' (the default) picks a side with enough room.
   // A tooltip keeps its own state, so register one per element.
   // 実演 5。createTooltip は説明したい要素を包み、ポインターが乗っている間と、キーボードのフォーカスが
   // ある間、`content` を表示します。Escape で消えます。その要素には「このツールチップが説明している」
   // という印 (aria-describedby) も付くので、読み上げでは名前の後にヒントが読まれます。
-  // `dir` はツールチップを出す向きです。'auto' (既定) は、余地のある側を選びます。
+  // `placement` はツールチップを出す向きです。'auto' (既定) は、余地のある側を選びます。
   // ツールチップは自分の状態を持つので、要素 1 つにつき 1 つ登録します。
   const tooltipDemo = (s) =>
     demo(
@@ -296,22 +297,22 @@
         { ja: '向きを選んでから、ボタンにポインターを乗せるか、Tab でボタンへ移動してください。Escape で消えます。' },
       ),
       U.uiRow(
-        U.uiText({ variant: 'label', for: 'tip-dir' }, 'dir'),
-        U.bindSelect(s, 'tipDir', { id: 'tip-dir', style: { width: '120px' }, options: ['auto', 'top', 'bottom', 'left', 'right'] }),
+        U.uiText({ variant: 'label', for: 'tip-placement' }, 'placement'),
+        U.bindSelect(s, 'tipPlacement', { id: 'tip-placement', style: { width: '120px' }, options: ['auto', 'top', 'bottom', 'left', 'right'] }),
       ),
       div(
         { class: 'stage wide' },
         tip(
-          { dir: s.tipDir, content: t('Saves the file', { ja: 'ファイルを保存します' }) },
+          { placement: s.tipPlacement, content: t('Saves the file', { ja: 'ファイルを保存します' }) },
           U.uiButton(t('Save', { ja: '保存' })),
         ),
       ),
     );
 
   // Demo 6. createCollapseBox animates showing and hiding its content. It has no button of its own:
-  // you tell it `visible`. box.idFor() gives the id to put in aria-controls on your own toggle button.
+  // you tell it `open`. box.idFor() gives the id to put in aria-controls on your own toggle button.
   // 実演 6。createCollapseBox は中身の表示・非表示をアニメーションで切り替えます。自分のボタンは持たず、
-  // 表示するかどうかを `visible` で渡します。box.idFor() は、自分で作った開閉ボタンの aria-controls に入れる id を返します。
+  // 開くかどうかを `open` で渡します。box.idFor() は、自分で作った開閉ボタンの aria-controls に入れる id を返します。
   const collapseBoxDemo = (s) =>
     demo(
       'createCollapseBox',
@@ -325,7 +326,7 @@
         s.detailsOpen ? t('Hide details', { ja: '詳細を隠す' }) : t('Show details', { ja: '詳細を表示' }),
       ),
       box(
-        { visible: s.detailsOpen },
+        { open: s.detailsOpen },
         U.uiPanel(t('The details go here. Opening and closing is animated.', { ja: 'ここに詳細な説明文が入ります。開閉はアニメーションします。' })),
       ),
     );

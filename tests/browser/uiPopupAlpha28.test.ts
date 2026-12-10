@@ -12,6 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
+import { uiButton } from '../../src/ui/button.js';
 import { createPopup } from '../../src/ui/popup.js';
 import { createDropdown } from '../../src/ui/dropdown.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
@@ -84,7 +85,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     themedHost('<div style="height:40px"></div><div id="app"></div><div style="height:3000px"></div>');
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () =>
-      dd ? dd({ label: 'Sort' }, Array.from({ length: 40 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] }))) : null,
+      dd ? dd({ trigger: 'Sort' }, Array.from({ length: 40 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] }))) : null,
     );
     dd = handle.use(createDropdown());
     await flush();
@@ -139,7 +140,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     themedHost(`<div style="height:${Math.round(innerHeight / 2) - 20}px"></div><div id="app"></div>`);
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () =>
-      dd ? dd({ label: '一覧' }, Array.from({ length: 60 }, (_, i) => ({ tag: 'div', children: [`item ${i}`] }))) : null,
+      dd ? dd({ trigger: '一覧' }, Array.from({ length: 60 }, (_, i) => ({ tag: 'div', children: [`item ${i}`] }))) : null,
     );
     dd = handle.use(createDropdown());
     await flush();
@@ -175,14 +176,14 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     handle.unmount();
   });
 
-  it('5. trigger のオブジェクト形は title / aria-label / data-* をボタンへ素通しし、契約の属性は上書きさせない', async () => {
+  it('5. trigger に渡したボタンの title / aria-label / data-* はそのまま残り、契約の属性は上書きさせない', async () => {
     themedHost('<div id="app"></div>');
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
       menu
         ? menu(
           {
-            trigger: { label: ['◐'], ghost: true, title: 'Theme (now: light)', 'aria-label': 'Theme', 'data-test': 'theme', 'aria-haspopup': 'false' } as never,
+            trigger: uiButton({ variant: 'ghost', title: 'Theme (now: light)', 'aria-label': 'Theme', 'data-test': 'theme', 'aria-haspopup': 'false' }, '◐'),
           },
           { tag: 'button', children: ['light'] },
         )

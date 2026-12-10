@@ -106,8 +106,8 @@ describe('createScrollPane: rAF + 200ms バックストップの二重化 (App-E
     globalThis.requestAnimationFrame = (() => 0) as typeof requestAnimationFrame; // 何もしない rAF
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
-    const handle = createApp('#app', {}, () => (pane ? pane({}) : null));
-    pane = handle.use(createScrollPane({ follow: 'bottom' }));
+    const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom' }) : null));
+    pane = handle.use(createScrollPane());
     // .use() 自体もコアのスケジューラ (scheduleRender) 経由で再描画を予約するだけなので、
     // rAF を止めている今回はそれも 200ms バックストップ待ちになってしまう —
     // renderNow() で同期的に初回マウントを終わらせる (この rAF スタブは
@@ -140,8 +140,8 @@ describe('createScrollPane: rAF + 200ms バックストップの二重化 (App-E
     globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => setTimeout(() => cb(0), 0)) as unknown as typeof requestAnimationFrame;
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
-    const handle = createApp('#app', {}, () => (pane ? pane({}) : null));
-    pane = handle.use(createScrollPane({ follow: 'bottom' }));
+    const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom' }) : null));
+    pane = handle.use(createScrollPane());
     handle.renderNow(); // 初回マウントを同期的に終わらせる (上のテストと同じ理由)
 
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;

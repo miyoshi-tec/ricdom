@@ -13,6 +13,7 @@
 //   - props の中に children があれば、先頭の子にする。型では書けないが、変数で渡したときや
 //     型検査の無い JavaScript から来る。捨てると無言で消えるので、捨てない
 
+import { styleToObject } from './normalize.js';
 import { bakedDevMode, isDevMode } from './reactivity.js';
 import type { AttrsOf, KnownTag, RicElementNode, RicNode } from './types.js';
 
@@ -54,6 +55,7 @@ export const component = <P extends { tag?: never; children?: never; [name: stri
       console.warn('ricdom: .map(li) の形で渡すと、番号と配列も子になります。.map((x) => li(x)) と書いてください。', item);
     }
     const { children, ...props } = isProps(args[0]) ? (args.shift() as Record<string, unknown>) : {};
+    if (props.style) props.style = styleToObject(props.style);
     return render(props as P, [children, ...args].flat(Infinity).filter((c) => c != null && c !== false) as C[]);
   }) as ComponentFn<P, C, R>;
 

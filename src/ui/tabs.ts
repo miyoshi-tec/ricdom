@@ -3,30 +3,23 @@
 // v1 (ric_ui/composite/ui_tabs.js + bind_tabs.js) の移植。
 //
 // v1 との相違点:
-//   - v1 の ui_tabs は状態を持たない純粋関数 (どのタブがアクティブかは常に呼び出し側の
-//     state、`bind_tabs` はその双方向バインド糖衣) だった。v2 の createTabs は
-//     **controlled/uncontrolled 両対応**にする —
-//     `active` props を渡せば controlled (v1 の ui_tabs 相当)、省略すれば
-//     uncontrolled (内部状態で管理、`bind_tabs` 相当の糖衣が要らなくなる)。
+//   - v1 の ui_tabs は状態を持たない純粋関数 (`bind_tabs` はその双方向バインド糖衣) だった。
+//     v2 は、選ばれているタブをアプリが持つ (`value`) ことも、部品が持つこともできる。
 //     状態を持ちうるため `app.use(createTabs())` で明示登録する (設計書 §3.4)。
 //   - a11y を新規実装 (v1 未対応): `role="tablist"/"tab"/"tabpanel"`、`aria-selected`、
 //     **roving tabindex** (アクティブなタブだけ `tabindex=0`、他は `-1`) +
 //     矢印キー/Home/End でのタブ移動 (付録 E、automatic activation — フォーカス移動が
 //     即アクティブ切り替えを兼ねる。v1 のクリック切り替えと同じ単純さを保つ選択、
 //     最終報告に記載)。
-//   - `onChange` はモードに関わらずタブ選択のたびに呼ぶ (splitter の `onResizeEnd` と
-//     同じ考え方 — 「選択が起きた」という事実の通知と、controlled/uncontrolled の
-//     区別は独立の関心事にする)。uncontrolled では内部状態も同時に更新するので、
-//     `onChange` の実装を省略しても見た目は正しく切り替わる。
 //
 // 使い方:
 //   const tabs = app.use(createTabs());
-//   uncontrolled: tabs({ items: [{ key:'a', label:'A', children:[...] }, ...] })
-//   controlled:   tabs({ items, active: s.tab, onChange: (k) => { s.tab = k; } })
+//   部品が状態を持つ:   tabs({ items: [{ key:'a', label:'A', children:[...] }, ...] })
+//   アプリが状態を持つ: tabs({ items, value: s.tab, onValueChange: (next) => { s.tab = next; } })
 
 import type { RicNode } from '../types.js';
-import { type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
-import { UI_ROLE } from './internal/pureHelpers.js';
+import { type AttachGuard, type Component, createAttachGuard, createPartValue } from './internal/component.js';
+import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div } from './internal/tags.js';
 
 export interface TabItem {
@@ -39,33 +32,33 @@ export type TabsVariant = 'line' | 'pill';
 
 export interface TabsProps {
   items: TabItem[];
-  /** controlled mode のアクティブキー。指定すると controlled になる。 */
-  active?: string;
-  /** タブ選択のたびに呼ばれる (controlled/uncontrolled 共通) */
-  onChange?: (key: string) => void;
+  /** 選ばれているタブの key。アプリが状態を持つときに渡す */
+  value?: string;
+  /** 最初に選んでおくタブの key (省略時は先頭)。選択は部品が持つ */
+  defaultValue?: string;
+  /** 利用者がタブを選んだときに呼ばれる */
+  onValueChange?: (next: string) => void;
   variant?: TabsVariant;
-  /** uncontrolled mode の初期アクティブキー (省略時は items[0].key) */
-  defaultActive?: string;
 }
 
 export interface TabsInstance extends Component<TabsProps> {
-  /** 現在のアクティブキー (uncontrolled 時は内部状態、controlled 時は直近の active props) */
-  active(): string | null;
+  /** 表示しているタブの key */
+  getValue(): string | null;
 }
 
 let nextTabsId = 0;
 
 /**
- * タブ切り替え (controlled/uncontrolled 両対応) を作る。状態を持つため `app.use()` で登録する。
+ * タブ切り替えを作る。状態を持つため `app.use()` で登録する。
  *   const tabs = app.use(createTabs());
  *   tabs({ items: [{ key: 'a', label: 'A', children: [...] }] })
  */
-export const createTabs = (): TabsInstance => {
+export const createTabs: () => TabsInstance = (...args: unknown[]) => {
   const id = ++nextTabsId;
-  const guard: AttachGuard = createAttachGuard('createTabs');
+  const guard: AttachGuard = createAttachGuard('createTabs', { args });
+  const value = createPartValue<string>(guard, '');
 
-  let activeInternal: string | null = null; // uncontrolled 用
-  let lastActive: string | null = null; // active() 用 (どちらのモードでも直近値を保持)
+  let shownKey: string | null = null; // 直近に表示したタブ (getValue 用)
   const tablistMarker = `ricdom-tabs-${id}`;
   const tabId = (key: string): string => `ricdom-tabs-${id}-${encodeURIComponent(key)}-tab`;
   const panelId = `ricdom-tabs-${id}-panel`;
@@ -76,34 +69,19 @@ export const createTabs = (): TabsInstance => {
     return bar ? Array.from(bar.querySelectorAll<HTMLElement>(`[data-ricdom-role="${UI_ROLE.tabsTab}"]`)) : [];
   };
 
-  const inst = ((props: TabsProps): RicNode => {
-    const host = guard.ensure();
-    if (!host) return null;
-
-    const { items = [], active, onChange, variant = 'line', defaultActive } = props;
-    const controlled = active !== undefined;
+  const inst = guard.part<TabsInstance, TabsProps>((bakedDevMode ?? isDevMode()) && { items: 'items', value: 'string', defaultValue: 'string', onValueChange: 'function', variant: 'string' }, (props) => {
+    const { items = [], variant = 'line' } = props;
     // パネル無しモード (2.0.0-alpha.2、v1 parity — セグメントコントロール用途)。
     // 全 item に children が無ければ tabpanel 自体を描かず、aria-controls も省略する。
     // 1 つでも children があれば (undefined でない item が 1 つでもあれば) 従来どおり。
     const hasAnyPanel = items.some((it) => it.children !== undefined);
 
-    const select = (key: string): void => {
-      onChange?.(key);
-      if (!controlled) {
-        activeInternal = key;
-        guard.host?.notify();
-      }
-    };
+    const select = (key: string): void => value.change(key);
 
-    // active 未指定/範囲外のときは先頭を fallback (state が空でも壊れないため、v1 継承)
-    const resolveActiveKey = (): string | null => {
-      const candidate = controlled ? active : (activeInternal ?? defaultActive);
-      if (candidate != null && items.some((it) => it.key === candidate)) return candidate;
-      return items[0]?.key ?? null;
-    };
-    const activeKey = resolveActiveKey();
-    if (!controlled && activeInternal === null && activeKey !== null) activeInternal = activeKey; // 初回だけ内部状態を確定させる
-    lastActive = activeKey;
+    // 値が無い・items に無いときは先頭を出す (state が空でも壊れないため、v1 継承)
+    const wanted = value.read(props.value, props.defaultValue ?? items[0]?.key, props.onValueChange);
+    const activeKey = items.some((it) => it.key === wanted) ? wanted : (items[0]?.key ?? null);
+    shownKey = activeKey;
 
     const moveFocus = (fromKey: string, delta: number): void => {
       const idx = items.findIndex((it) => it.key === fromKey);
@@ -192,11 +170,9 @@ export const createTabs = (): TabsInstance => {
       tabBar,
       panel,
     );
-  }) as TabsInstance;
+  });
 
-  inst.attach = guard.attach;
-  inst.dispose = (): void => guard.dispose();
-  inst.active = (): string | null => lastActive;
+  inst.getValue = (): string | null => shownKey;
 
   return inst;
 };

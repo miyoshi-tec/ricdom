@@ -83,7 +83,7 @@
         {
           title: 'Send this?',
           open: s.confirming,
-          onClose: () => { if (!s.sending) s.confirming = false; },
+          onOpenChange: (next) => { if (!s.sending) s.confirming = next; },
           actions: [
             uiButton({ disabled: s.sending, onclick: () => { s.confirming = false; } }, 'Back'),
             uiButton({ variant: 'primary', disabled: s.sending, onclick: () => send(s) }, s.sending ? 'Sending…' : 'Send'),

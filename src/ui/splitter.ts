@@ -1,71 +1,61 @@
 // ricdom/ui — createSplitter (設計書 §3.4 部品契約 + 付録 E a11y)
 //
 // v1 (ric_ui/composite/create_ui_splitter.js) の移植。v1 との相違点:
-//   - 状態を持つので `app.use(createSplitter(options))` で明示登録する (設計書 §3.4)。
+//   - 状態を持つので `app.use(createSplitter())` で明示登録する (設計書 §3.4)。
 //     `host.notify()` で再描画を要求する (v1 の `safe_notify` 相当)。
 //   - サイドパネル/仕切り線の DOM 参照は v1 の `data-ric-role` + `querySelector` ではなく、
 //     コアの `ref` / `app.refs` をそのまま使う (v2 に既にある機構を再実装しない)。
 //   - a11y を新規実装 (v1 未対応): 仕切り線に `role="separator"` + `aria-orientation` +
 //     `aria-valuenow`/`aria-valuemin`/`aria-valuemax`、`tabindex=0`、矢印キーでの
 //     リサイズ (APG window splitter パターン)。
-//   - per-render の props 名を v1 から少し整理した: v1 は `side` を「生成時オプション
-//     (分割方向)」と「render 時 props (サイドパネルの中身、`{ ctx }` でラップ)」の
-//     両方に使っていた (同名で意味が違う)。v2 は生成時オプションの `side` はそのまま、
-//     render 時 props は `side`/`main` に直接ノード (or ノード配列) を渡す形にして
-//     `{ ctx }` ラッパーを廃止した (v2 の children 直渡し方針に合わせる、最終報告に記載)。
+//   - v1 は `side` を「どちら側に置くか」と「サイドパネルの中身」の両方に使っていた。
+//     2.0.0-alpha.43 で、置く側は `placement`、中身は `side`、メインの中身は子にした (設計書 §68)。
 //
 // 使い方:
-//   const split = app.use(createSplitter({ side: 'left', size: 240, min: 60,
-//     onResizeEnd: (size) => save(size) }));
-//   render 内で毎回呼ぶ:
-//     split({ side: [sideContent], main: [mainContent] })
-//   controlled (折り畳み状態を外部管理):
-//     split({ collapsed: s.collapsed, onCollapseChange: (v) => { s.collapsed = v; },
-//             side: [...], main: [...] })
+//   const split = app.use(createSplitter());
+//   部品が状態を持つ:   split({ side: nav, defaultSize: 240, onSizeChange: (px) => save(px) }, 本文)
+//   アプリが状態を持つ: split({ side: nav, open: s.nav, onOpenChange: (next) => { s.nav = next; } }, 本文)
 
 import type { RicNode } from '../types.js';
-import { type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
-import { UI_ROLE } from './internal/pureHelpers.js';
+import { type AttachGuard, type Component, createAttachGuard, createPartValue, type PropShapes } from './internal/component.js';
+import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div } from './internal/tags.js';
 
-export type SplitterSide = 'left' | 'right' | 'top' | 'bottom';
+export type SplitterPlacement = 'left' | 'right' | 'top' | 'bottom';
 
-export interface CreateSplitterOptions {
-  /** サイドパネルをどちらに置くか (既定 'left') */
-  side?: SplitterSide;
-  /** サイドパネルの初期サイズ (px、既定 240) */
-  size?: number;
-  /** 最小サイズ (px、既定 60) */
-  min?: number;
-  /** 最大サイズ (px、既定 null = 制限なし) */
-  max?: number | null;
-  /** 折り畳みボタンを表示するか (既定 true) */
-  collapsible?: boolean;
-  /** ドラッグ終了 (mouseup) または矢印キーでのリサイズ確定時に最終サイズを 1 回受け取る */
-  onResizeEnd?: (size: number) => void;
-}
-
+/** 子は、メインパネル (残り全部) の中身 */
 export interface SplitterProps {
-  /** サイドパネル (固定サイズ側) の中身 */
+  /** サイドパネル (幅か高さを持つ側) の中身 */
   side?: RicNode | RicNode[];
-  /** メインパネル (残り全部) の中身 */
-  main?: RicNode | RicNode[];
-  /** controlled mode の折り畳み状態。指定すると controlled になる。 */
-  collapsed?: boolean;
-  // v1 の on_collapse_change 継承。
-  /** controlled mode の折り畳みトグル通知 */
-  onCollapseChange?: (collapsed: boolean) => void;
+  /** サイドパネルをどちら側に置くか (既定 'left') */
+  placement?: SplitterPlacement;
+  /** サイドパネルの大きさ (px)。アプリが状態を持つときに渡す */
+  size?: number;
+  /** 最初の大きさ (px、既定 240)。大きさは部品が持つ */
+  defaultSize?: number;
+  /** ドラッグを終えたとき (矢印キーでは押すたび) に、決まった大きさで呼ばれる。ドラッグの途中では呼ばれない */
+  onSizeChange?: (next: number) => void;
+  /** 最小の大きさ (px、既定 60) */
+  minSize?: number;
+  /** 最大の大きさ (px、既定は制限なし) */
+  maxSize?: number;
+  /** 折り畳むボタンを出すか (既定 true) */
+  collapsible?: boolean;
+  /** サイドパネルが見えているか。アプリが状態を持つときに渡す */
+  open?: boolean;
+  /** 最初に見せておくか (既定 true)。開閉は部品が持つ */
+  defaultOpen?: boolean;
+  /** 利用者がサイドパネルを折り畳んだ・戻したときに呼ばれる */
+  onOpenChange?: (next: boolean) => void;
 }
 
-export interface SplitterInstance extends Component<SplitterProps> {
-  /** 外部から折り畳みをトグルする (uncontrolled のみ。controlled では no-op) */
+export interface SplitterInstance extends Component<SplitterProps, RicNode> {
+  /** サイドパネルの開閉を切り替える。アプリが状態を持つときは onOpenChange を呼ぶ */
   toggle(): void;
-  /** 現在の折り畳み状態 */
-  collapsed(): boolean;
-  /** 現在のサイドパネルサイズ (px) */
+  /** サイドパネルが見えているか */
+  isOpen(): boolean;
+  /** サイドパネルの大きさ (px) */
   getSize(): number;
-  /** サイズを外部から設定する (min/max clamp 済み。DOM が既にあれば即時反映) */
-  setSize(px: number): void;
 }
 
 let nextSplitterId = 0;
@@ -76,51 +66,42 @@ const KEY_STEP = 10;
 
 /**
  * ドラッグ/矢印キーでリサイズできる 2 分割パネルを作る。状態を持つため `app.use()` で登録する。
- *   const split = app.use(createSplitter({ side: 'left', size: 240 }));
- *   split({ side: [sideContent], main: [mainContent] })
+ *   const split = app.use(createSplitter());
+ *   split({ side: nav, defaultSize: 240 }, 本文)
  */
-export const createSplitter = (options: CreateSplitterOptions = {}): SplitterInstance => {
-  const { side = 'left', size: initialSize = 240, min = 60, max = null, collapsible = true, onResizeEnd } = options;
+export const createSplitter: () => SplitterInstance = (...args: unknown[]) => {
   const id = ++nextSplitterId;
-  const isHorizontal = side === 'left' || side === 'right'; // 水平分割 (サイドパネルが左右)
-  const isSideBefore = side === 'left' || side === 'top';
   const sideRefName = `ricdom-splitter-${id}-side`;
   const dividerRefName = `ricdom-splitter-${id}-divider`;
 
-  const guard: AttachGuard = createAttachGuard('createSplitter');
+  const guard: AttachGuard = createAttachGuard('createSplitter', { args });
+  const openValue = createPartValue(guard, true);
+  const sizeValue = createPartValue(guard, 240);
 
-  let currentSize = initialSize;
-  let isCollapsed = false;
+  let placement: SplitterPlacement = 'left';
+  let min = 60;
+  let max: number | undefined;
+  let dragSize: number | null = null; // ドラッグ中の大きさ (終わるまで外には知らせない)
+  let shownOpen: boolean | null = null; // 直近に描いた開閉 (変わったときだけアニメーションする)
   let isToggling = false;
-  let isControlled = false;
-  let onCollapseChangeLast: ((v: boolean) => void) | undefined;
 
-  const clampSize = (px: number): number => Math.max(min, max !== null ? Math.min(max, px) : px);
+  const isHorizontal = (): boolean => placement === 'left' || placement === 'right'; // サイドパネルが左右
+  const isSideBefore = (): boolean => placement === 'left' || placement === 'top';
+  const clampSize = (px: number): number => Math.max(min, max !== undefined ? Math.min(max, px) : px);
+  const getSize = (): number => clampSize(dragSize ?? sizeValue.get());
 
   // 折り畳み状態に応じた矢印文字 (「どちらに閉じるか」を示す向き、v1 継承)
   const arrowFor = (): string => {
-    if (side === 'left') return isCollapsed ? '›' : '‹';
-    if (side === 'right') return isCollapsed ? '‹' : '›';
-    if (side === 'top') return isCollapsed ? '▼' : '▲';
-    return isCollapsed ? '▲' : '▼';
+    const [whenOpen, whenClosed] = isHorizontal() ? ['‹', '›'] : ['▲', '▼'];
+    return (openValue.get() === isSideBefore() ? whenOpen : whenClosed)!;
   };
 
-  const toggle = (): void => {
-    if (isControlled) {
-      onCollapseChangeLast?.(!isCollapsed);
-      return;
-    }
-    isCollapsed = !isCollapsed;
-    // トグル時のみ flex-basis transition を有効化する (タブ切り替え等の意図しない
-    // flex-basis 変化でアニメーションが走るのを防ぐ、v1 継承)。
-    isToggling = true;
-    guard.host?.notify();
-  };
+  const toggle = (): void => openValue.change(!openValue.get());
 
   const handleMouseDown = (ev: MouseEvent): void => {
     // 折り畳みボタンのクリックはドラッグ開始させない (ボタン側の onclick に任せる)
     if ((ev.target as HTMLElement).closest('.ric-splitter__collapse-btn')) return;
-    if (isCollapsed) return; // 折り畳み中はドラッグ無効 (展開は onclick で行う)
+    if (!openValue.get()) return; // 折り畳み中はドラッグ無効 (展開は onclick で行う)
 
     ev.preventDefault();
     const host = guard.host;
@@ -128,10 +109,10 @@ export const createSplitter = (options: CreateSplitterOptions = {}): SplitterIns
     const sideEl = host.app.refs.get(sideRefName) as HTMLElement | undefined;
     const dividerEl = host.app.refs.get(dividerRefName) as HTMLElement | undefined;
 
-    const startCoord = isHorizontal ? ev.clientX : ev.clientY;
-    const startSize = currentSize;
+    const startCoord = isHorizontal() ? ev.clientX : ev.clientY;
+    const startSize = getSize();
     // サイドパネルが左/上にある場合は正方向ドラッグで拡大、右/下は逆
-    const sign = side === 'left' || side === 'top' ? 1 : -1;
+    const sign = isSideBefore() ? 1 : -1;
 
     // ドラッグ中: トランジション無効化・仕切り線ハイライト (DOM 直接操作、60fps を保つため
     // 再描画しない。v1 継承)
@@ -139,9 +120,9 @@ export const createSplitter = (options: CreateSplitterOptions = {}): SplitterIns
     dividerEl?.classList.add('ric-splitter__divider--dragging');
 
     const onMove = (moveEv: MouseEvent): void => {
-      const delta = (isHorizontal ? moveEv.clientX : moveEv.clientY) - startCoord;
-      currentSize = clampSize(startSize + sign * delta);
-      if (sideEl) sideEl.style.flexBasis = `${currentSize}px`;
+      const delta = (isHorizontal() ? moveEv.clientX : moveEv.clientY) - startCoord;
+      dragSize = clampSize(startSize + sign * delta);
+      if (sideEl) sideEl.style.flexBasis = `${dragSize}px`;
     };
     const onUp = (): void => {
       if (sideEl) sideEl.style.transition = '';
@@ -149,42 +130,43 @@ export const createSplitter = (options: CreateSplitterOptions = {}): SplitterIns
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
       // ドラッグ終了を 1 回だけ通知 (永続化などのため、リスナー解除後に呼ぶ、v1 継承)
-      onResizeEnd?.(currentSize);
+      const next = getSize();
+      dragSize = null;
+      if (next !== sizeValue.get()) sizeValue.change(next);
+      guard.host?.notify(); // アプリが大きさを持っていて変えなかったときは、元の大きさに戻す
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   };
 
   // 矢印キーでのリサイズ (APG window splitter、v1 未対応の a11y 新規実装)。
-  // side==='left'/'top' は正方向キーで拡大、'right'/'bottom' は逆方向キーで拡大
+  // placement が 'left'/'top' なら正方向キーで拡大、'right'/'bottom' は逆方向キーで拡大
   // (マウスドラッグの sign と揃える)。キーボードには mouseup 相当の「確定」イベントが
-  // 無いため、1 回の押下を 1 回の確定リサイズとみなし、その場で onResizeEnd を呼ぶ。
+  // 無いため、1 回の押下を 1 回の確定リサイズとみなし、その場で onSizeChange を呼ぶ。
   const handleKeydown = (ev: KeyboardEvent): void => {
-    if (isCollapsed) return;
-    const growKey = isHorizontal ? (side === 'left' ? 'ArrowRight' : 'ArrowLeft') : side === 'top' ? 'ArrowDown' : 'ArrowUp';
-    const shrinkKey = isHorizontal ? (side === 'left' ? 'ArrowLeft' : 'ArrowRight') : side === 'top' ? 'ArrowUp' : 'ArrowDown';
+    if (!openValue.get()) return;
+    const growKey = isHorizontal() ? (isSideBefore() ? 'ArrowRight' : 'ArrowLeft') : isSideBefore() ? 'ArrowDown' : 'ArrowUp';
+    const shrinkKey = isHorizontal() ? (isSideBefore() ? 'ArrowLeft' : 'ArrowRight') : isSideBefore() ? 'ArrowUp' : 'ArrowDown';
     if (ev.key !== growKey && ev.key !== shrinkKey) return;
     ev.preventDefault();
-    const next = clampSize(currentSize + (ev.key === growKey ? KEY_STEP : -KEY_STEP));
-    if (next === currentSize) return;
-    currentSize = next;
-    guard.host?.notify();
-    onResizeEnd?.(currentSize);
+    const next = clampSize(getSize() + (ev.key === growKey ? KEY_STEP : -KEY_STEP));
+    if (next !== getSize()) sizeValue.change(next);
   };
 
-  const inst = ((props: SplitterProps = {}): RicNode => {
-    const host = guard.ensure();
-    if (!host) return null;
+  const known: PropShapes<SplitterProps> | false = (bakedDevMode ?? isDevMode()) && {
+    side: 'any', placement: 'string', size: 'number', defaultSize: 'number', onSizeChange: 'function', minSize: 'number', maxSize: 'number',
+    collapsible: 'boolean', open: 'boolean', defaultOpen: 'boolean', onOpenChange: 'function', children: 'any',
+  };
+  const inst = guard.part<SplitterInstance, SplitterProps>(known, (props, mainChildren) => {
+    ({ placement = 'left', minSize: min = 60, maxSize: max } = props);
+    const { side: sideChildren = [], collapsible = true } = props;
+    sizeValue.read(props.size, props.defaultSize, props.onSizeChange);
+    const isCollapsed = !openValue.read(props.open, props.defaultOpen, props.onOpenChange);
+    const currentSize = getSize();
 
-    const { side: sideChildren = [], main: mainChildren = [], collapsed, onCollapseChange } = props;
-    isControlled = collapsed !== undefined;
-    onCollapseChangeLast = isControlled ? onCollapseChange : undefined;
-
-    // controlled: collapsed の変化を検出してアニメーションを有効化 (v1 継承)
-    if (collapsed !== undefined && collapsed !== isCollapsed) {
-      isToggling = true;
-      isCollapsed = collapsed;
-    }
+    // 開閉が変わった描画から、幅のアニメーションを有効にする (最初の描画では動かさない)
+    if (shownOpen !== null && shownOpen === isCollapsed) isToggling = true;
+    shownOpen = !isCollapsed;
 
     const sidePanel = div(
       {
@@ -215,11 +197,11 @@ export const createSplitter = (options: CreateSplitterOptions = {}): SplitterIns
         'data-ricdom-role': UI_ROLE.splitterDivider,
         ref: dividerRefName,
         role: 'separator',
-        'aria-orientation': isHorizontal ? 'vertical' : 'horizontal',
+        'aria-orientation': isHorizontal() ? 'vertical' : 'horizontal',
         'aria-valuenow': valueNow,
         'aria-valuemin': min,
-        // max が無制限 (null) のときは aria-valuemax を省略する (論理的な上限が無いため)
-        ...(max !== null ? { 'aria-valuemax': max } : {}),
+        // max が無いときは aria-valuemax を省略する (論理的な上限が無いため)
+        ...(max !== undefined ? { 'aria-valuemax': max } : {}),
         tabIndex: 0,
         onmousedown: handleMouseDown,
         onkeydown: handleKeydown,
@@ -255,30 +237,21 @@ export const createSplitter = (options: CreateSplitterOptions = {}): SplitterIns
     );
 
     // left/top: サイドパネルが先 (左/上)、right/bottom: メインが先
-    const children = isSideBefore ? [sidePanel, divider, mainPanel] : [mainPanel, divider, sidePanel];
+    const children = isSideBefore() ? [sidePanel, divider, mainPanel] : [mainPanel, divider, sidePanel];
 
     return div(
       {
-        class: `ric-splitter ric-splitter--${isHorizontal ? 'horizontal' : 'vertical'}${isCollapsed ? ' ric-splitter--collapsed' : ''}`,
+        class: `ric-splitter ric-splitter--${isHorizontal() ? 'horizontal' : 'vertical'}${isCollapsed ? ' ric-splitter--collapsed' : ''}`,
         'data-ricdom-role': UI_ROLE.splitter,
-        style: { display: 'flex', flexDirection: isHorizontal ? 'row' : 'column', width: '100%', height: '100%', overflow: 'hidden' },
+        style: { display: 'flex', flexDirection: isHorizontal() ? 'row' : 'column', width: '100%', height: '100%', overflow: 'hidden' },
       },
       children,
     );
-  }) as SplitterInstance;
-
-  inst.attach = guard.attach;
-  inst.dispose = (): void => guard.dispose();
+  });
 
   inst.toggle = toggle;
-  inst.collapsed = (): boolean => isCollapsed;
-  inst.getSize = (): number => currentSize;
-  inst.setSize = (px: number): void => {
-    currentSize = clampSize(px);
-    // キャッシュ済み DOM 要素があれば即時反映。無ければ次の再描画で反映 (v1 継承)。
-    const sideEl = guard.host?.app.refs.get(sideRefName) as HTMLElement | undefined;
-    if (sideEl && !isCollapsed) sideEl.style.flexBasis = `${currentSize}px`;
-  };
+  inst.isOpen = openValue.get;
+  inst.getSize = getSize;
 
   return inst;
 };

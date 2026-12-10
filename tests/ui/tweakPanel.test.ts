@@ -156,7 +156,7 @@ describe('createTweakPanel: 値の変更が data に反映される (set)', () =
     const app = setupApp();
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { nested: { inner: 1 } };
-    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { nested: { open: true } } }) : null));
+    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, defaultOpen: { nested: true } }) : null));
     tweak = handle.use(createTweakPanel());
     await flush();
 
@@ -349,11 +349,11 @@ describe('createTweakPanel: folder 開閉', () => {
     expect(body().hasAttribute('inert')).toBe(true);
   });
 
-  it('keys.open で初期展開状態を指定できる', async () => {
+  it('defaultOpen で初期展開状態を指定できる', async () => {
     const app = setupApp();
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { nested: { inner: 1 } };
-    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { nested: { open: true } } }) : null));
+    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, defaultOpen: { nested: true } }) : null));
     tweak = handle.use(createTweakPanel());
     await flush();
     expect(tweak!.isOpen('nested')).toBe(true);
@@ -364,7 +364,7 @@ describe('createTweakPanel: folder 開閉', () => {
     const app = setupApp();
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { outer: { inner: { deep: 1 } } };
-    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { outer: { open: true, keys: { inner: { open: true } } } } }) : null));
+    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, defaultOpen: { outer: true, 'outer.inner': true } }) : null));
     tweak = handle.use(createTweakPanel());
     await flush();
     expect(tweak!.isOpen('outer')).toBe(true);
@@ -524,9 +524,9 @@ describe('createTweakPanel: folder override の rows (Tier3 の folder 版)', ()
       tweak
         ? tweak({
             data,
+            defaultOpen: { nested: true },
             keys: {
               nested: {
-                open: true,
                 rows: [{ tag: 'div', class: 'folder-custom-row', children: ['x'] }],
               },
             },
@@ -592,7 +592,7 @@ describe('createTweakPanel: leaf row の安定フック (data-ricdom-role="tweak
     const app = setupApp();
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { outer: { inner: 1 } };
-    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { outer: { open: true } } }) : null));
+    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, defaultOpen: { outer: true } }) : null));
     tweak = handle.use(createTweakPanel());
     await flush();
 
@@ -695,11 +695,6 @@ describe('createTweakPanel: folder の summary (閉じている間だけ、alpha
     expect(el.querySelector('b.sum-b')!.textContent).toBe('bold');
   });
 
-  it('keys[k].open: true で最初から開いていれば summary は出ない', async () => {
-    const { app } = await mount('x', { open: true });
-    expect(summaryEl(app)).toBeNull();
-  });
-
   it('null / undefined / 空文字なら出さない', async () => {
     for (const v of [null, undefined, '']) {
       const { app } = await mount(v);
@@ -731,16 +726,16 @@ describe('createTweakPanel: folder に data-ricdom-tweak-key (alpha.23)', () => 
   });
 });
 
-describe('createTweakPanel: folder の controlled open / onToggle (alpha.23)', () => {
+describe('createTweakPanel: folder の open / onOpenChange (alpha.23、名前は alpha.43)', () => {
   const NESTED = () => ({ outer: { inner: { deep: 1 } }, other: { x: 1 } });
 
-  it('controlled: クリックは onToggle(path, next, nextMap) を呼ぶだけで、props が変わるまで表示は変わらない', async () => {
+  it('controlled: クリックは onOpenChange(next, path) を呼ぶだけで、props が変わるまで表示は変わらない', async () => {
     const app = setupApp();
     let tweak: ReturnType<typeof createTweakPanel>;
-    const calls: [string, boolean, Record<string, boolean>][] = [];
+    const calls: [Record<string, boolean>, string][] = [];
     let open: Record<string, boolean> = { outer: true };
     const data = NESTED();
-    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, open, onToggle: (p, n, m) => calls.push([p, n, m]) }) : null));
+    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, open, onOpenChange: (next, path) => calls.push([next, path]) }) : null));
     tweak = handle.use(createTweakPanel());
     await flush();
 
@@ -752,15 +747,15 @@ describe('createTweakPanel: folder の controlled open / onToggle (alpha.23)', (
 
     header('other').click();
     await flush();
-    expect(calls).toEqual([['other', true, { outer: true, other: true }]]);
+    expect(calls).toEqual([[{ outer: true, other: true }, 'other']]);
     // 親が open を更新しない限り表示は変わらない
     expect(header('other').getAttribute('aria-expanded')).toBe('false');
     expect(tweak!.isOpen('other')).toBe(false);
 
-    // 開いている folder のクリックは next=false
+    // 開いている folder のクリックは、その folder が false
     header('outer').click();
     await flush();
-    expect(calls[1]).toEqual(['outer', false, { outer: false }]);
+    expect(calls[1]).toEqual([{ outer: false }, 'outer']);
     expect(header('outer').getAttribute('aria-expanded')).toBe('true');
 
     // props を差し替えると反映される。isOpen() も controlled の値を返す
@@ -773,11 +768,11 @@ describe('createTweakPanel: folder の controlled open / onToggle (alpha.23)', (
     expect(tweak!.isOpen('nope')).toBe(false);
   });
 
-  it('controlled では keys[k].open の初期値は無視される', async () => {
+  it('open を渡している間は defaultOpen を使わない', async () => {
     const app = setupApp();
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { nested: { inner: 1 } };
-    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, open: {}, keys: { nested: { open: true } } }) : null));
+    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, open: {}, defaultOpen: { nested: true } }) : null));
     tweak = handle.use(createTweakPanel());
     await flush();
     expect(tweak!.isOpen('nested')).toBe(false);
@@ -785,7 +780,7 @@ describe('createTweakPanel: folder の controlled open / onToggle (alpha.23)', (
     expect(app.querySelector('.ric-tweak-folder__body')!.hasAttribute('inert')).toBe(true);
   });
 
-  it('controlled で onToggle 未指定ならクリックしても何も起きない (例外も出ない)', async () => {
+  it('controlled で onOpenChange 未指定ならクリックしても何も起きない (例外も出ない)', async () => {
     const app = setupApp();
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { nested: { inner: 1 } };
@@ -798,35 +793,20 @@ describe('createTweakPanel: folder の controlled open / onToggle (alpha.23)', (
     expect(header.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('uncontrolled は従来どおり内部状態で開閉し、onToggle は呼ばれない (createAccordion と同じ)', async () => {
+  it('部品が開閉を持つときも onOpenChange が呼ばれる (createAccordion と同じ)', async () => {
     const app = setupApp();
     let tweak: ReturnType<typeof createTweakPanel>;
-    const onToggle = vi.fn();
+    const onOpenChange = vi.fn();
     const data = { nested: { inner: 1 } };
-    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, onToggle, keys: { nested: { open: true } } }) : null));
+    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, onOpenChange, defaultOpen: { nested: true } }) : null));
     tweak = handle.use(createTweakPanel());
     await flush();
     const header = app.querySelector('.ric-tweak-folder__header') as HTMLElement;
-    expect(header.getAttribute('aria-expanded')).toBe('true'); // keys.open が seed
+    expect(header.getAttribute('aria-expanded')).toBe('true');
     header.click();
     await flush();
     expect(header.getAttribute('aria-expanded')).toBe('false');
     expect(tweak!.isOpen('nested')).toBe(false);
-    expect(onToggle).not.toHaveBeenCalled();
-  });
-
-  it('controlled から uncontrolled に戻すと内部 openMap (keys.open の seed) に従う', async () => {
-    const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
-    let open: Record<string, boolean> | undefined = { nested: false };
-    const data = { nested: { inner: 1 } };
-    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, open, keys: { nested: { open: true } } }) : null));
-    tweak = handle.use(createTweakPanel());
-    await flush();
-    expect(tweak!.isOpen('nested')).toBe(false);
-    open = undefined;
-    handle.renderNow();
-    expect(tweak!.isOpen('nested')).toBe(true);
-    expect((app.querySelector('.ric-tweak-folder__header') as HTMLElement).getAttribute('aria-expanded')).toBe('true');
+    expect(onOpenChange.mock.calls).toEqual([[{ nested: false }, 'nested']]);
   });
 });

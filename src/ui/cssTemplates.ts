@@ -109,7 +109,6 @@ const CONTROL_BASE_CSS = (): string => `
 .ric-select,
 .ric-accordion__header,
 .ric-tabs__tab,
-.ric-dropdown__trigger,
 .ric-splitter__collapse-btn,
 .ric-dialog__close,
 .ric-toast__close,
@@ -1344,9 +1343,7 @@ const TABS_CSS = (): string => `
   box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 }`;
 
-// createDropdown (v1 create_ui_popup の label/icon/chevron モード後継)。トリガーの
-// 見た目は v1 の .ric-popup__trigger* を移植して `.ric-dropdown__trigger*` に改名した
-// (createPopup の menu 専用トリガーは .ric-button を流用しており名前が衝突しないため)。
+// createDropdown の本体。開くボタンは利用者が渡すので (2.0.0-alpha.43)、トリガーの規則は持たない。
 // 本体の開閉アニメ (@keyframes ric-popup-in/out) とオーバーレイ (.ric-popup__overlay) は
 // POPUP_CSS で既に定義済みのものをそのまま再利用する (buildStylesheet が両方を結合する
 // ため、同じスタイルシート内で参照できる。重複定義しない)。
@@ -1359,30 +1356,6 @@ const TABS_CSS = (): string => `
 // 下のテンプレートの「z-index: 401」についてのメモ (配布する CSS に入れないよう、外に置く):
 //   App-E #1、2.0.0-alpha.9: .ric-popup__body/overlay と同じ序列に揃える
 const DROPDOWN_CSS = (): string => `
-.ric-dropdown__trigger {
-  padding: 0;
-  width: ${ch}; height: ${ch};
-  border-radius: ${r};
-  background: ${ct}; border: ${b1};
-  cursor: pointer; font-size: 18px; color: ${fg};
-  display: flex; align-items: center; justify-content: center;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-.ric-dropdown__trigger:hover { border-color: ${ac}; }
-.ric-dropdown__trigger--label {
-  width: auto; justify-content: space-between;
-  gap: ${g};
-  padding: 0 ${px};
-  font-size: 1em;
-}
-.ric-dropdown__trigger--ghost { border-color: transparent; background: transparent; }
-.ric-dropdown__trigger--ghost:hover { border-color: ${bd}; background: ${ct}; }
-.ric-dropdown__trigger--open {
-  background: ${ac}; color: ${af};
-  border-color: ${ac};
-}
-.ric-dropdown__chevron { transition: transform 0.2s ${eas}; opacity: 0.7; }
-.ric-dropdown__chevron--open { transform: rotate(180deg); }
 .ric-dropdown__body {
   box-sizing: border-box;
   position: fixed;

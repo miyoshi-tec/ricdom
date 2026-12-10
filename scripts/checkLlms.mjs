@@ -236,7 +236,8 @@ for (const title of Object.keys(SCENARIOS)) if (!seen.has(title)) errors.push(`S
 
 // --- 3. リンク
 const REPO = 'https://github.com/miyoshi-tec/ricdom/blob/main/';
-const RAW = 'https://raw.githubusercontent.com/miyoshi-tec/ricdom/main/';
+// サンプルと文書は、この版のタグのものを指す (版を固定した文書から、別の版のサンプルに飛ばないように)
+const RAW = `https://raw.githubusercontent.com/miyoshi-tec/ricdom/v${version}/`;
 const SITE = 'https://miyoshi-tec.github.io/ricdom/';
 const urls = new Set();
 for (const file of ['llms.txt', 'llms-full.txt']) for (const [url] of read(file).matchAll(/https:\/\/[^\s"'`<>)\]]+/g)) urls.add(url.replace(/[.,;:]$/, '').replace(/#.*$/, ''));

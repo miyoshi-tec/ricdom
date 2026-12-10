@@ -6,7 +6,7 @@
 // 高評価だった機能)。
 //
 // v1 との相違点:
-//   - 状態を持つので `app.use(createScrollPane(options))` で明示登録する (設計書 §3.4)。
+//   - 状態を持つので `app.use(createScrollPane())` で明示登録する (設計書 §3.4)。
 //     `scrollToBottom()`/`scrollToTop()` は host.notify() 経由で強制スクロールを予約する
 //     (v1 の safe_notify 相当)。
 //   - DOM 要素の特定は v1 の `data-ric-sp` + querySelector と同じ考え方だが、
@@ -15,11 +15,10 @@
 //     同じ二層構成) を持たせる。
 //
 // 使い方:
-//   const pane = app.use(createScrollPane({ follow: 'bottom', threshold: 50 }));
-//   render 内で毎回呼ぶ: pane(messages)
+//   const pane = app.use(createScrollPane());
+//   render 内で毎回呼ぶ: pane(messages)  (追従の向きを変えるなら pane({ follow: 'top' }, messages))
 //   強制的に端まで (例: ユーザー送信時): pane.scrollToBottom() / pane.scrollToTop()
 
-import { component } from '../tags.js';
 import type { AttrsOf, RicNode } from '../types.js';
 import { type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
@@ -27,15 +26,13 @@ import { div } from './internal/tags.js';
 
 export type ScrollPaneFollow = 'bottom' | 'top' | 'none';
 
-export interface CreateScrollPaneOptions {
+/** `<div>` の属性とイベント + 次の props */
+export interface ScrollPaneProps extends AttrsOf<'div'> {
   /** 追従方向 (既定 'bottom') */
   follow?: ScrollPaneFollow;
   /** 端からこの px 以内なら「追従対象」とみなす (既定 50) */
   threshold?: number;
 }
-
-/** `<div>` の属性とイベント */
-export type ScrollPaneProps = AttrsOf<'div'>;
 
 export interface ScrollPaneInstance extends Component<ScrollPaneProps, RicNode> {
   scrollToBottom(): void;
@@ -46,13 +43,15 @@ let nextScrollPaneId = 0;
 
 /**
  * 端まで自動追従するスクロール領域を作る (チャット UI 等)。状態を持つため `app.use()` で登録する。
- *   const pane = app.use(createScrollPane({ follow: 'bottom' }));
+ *   const pane = app.use(createScrollPane());
  *   pane(messages)
  */
-export const createScrollPane = (options: CreateScrollPaneOptions = {}): ScrollPaneInstance => {
-  const { follow = 'bottom', threshold = 50 } = options;
+export const createScrollPane: () => ScrollPaneInstance = (...args: unknown[]) => {
   const id = ++nextScrollPaneId;
-  const guard: AttachGuard = createAttachGuard('createScrollPane');
+  const guard: AttachGuard = createAttachGuard('createScrollPane', { args });
+
+  let follow: ScrollPaneFollow = 'bottom';
+  let threshold = 50;
 
   let followNow = false; // render 前に計測した「追従すべきか」
   let forceTo: 'bottom' | 'top' | null = null;
@@ -140,11 +139,12 @@ export const createScrollPane = (options: CreateScrollPaneOptions = {}): ScrollP
     if (typeof setTimeout !== 'undefined') applyBackstopId = setTimeout(run, 200);
   };
 
-  const inst = component<ScrollPaneProps>((props, children) => {
-    const host = guard.ensure();
-    if (!host) return null;
-
-    const { class: extraClass, style, onscroll, ...rest } = props;
+  // 知らない指定は <div> の属性になるので、検査の表は渡さない
+  const inst = guard.part<ScrollPaneInstance, ScrollPaneProps>(false, (props, children) => {
+    const { follow: nextFollow = 'bottom', threshold: nextThreshold = 50, class: extraClass, style, onscroll, ...rest } = props;
+    if (nextFollow !== follow) userAway = false; // 追う端が変わったら、「離れた」の記録は意味を失う
+    follow = nextFollow;
+    threshold = nextThreshold;
 
     // render 前に「追従中か」を計測。DOM がまだ無い場合 (初回) は false。
     const el = findEl();
@@ -171,9 +171,8 @@ export const createScrollPane = (options: CreateScrollPaneOptions = {}): ScrollP
       },
       children,
     );
-  }) as ScrollPaneInstance;
+  });
 
-  inst.attach = guard.attach;
   inst.dispose = (): void => {
     // 保留中の rAF/バックストップを解除する (unmount 後に発火して findEl() が null を
     // 返すだけの空振りになるとはいえ、タイマーを残さないほうが行儀が良い)。

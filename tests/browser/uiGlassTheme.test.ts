@@ -46,7 +46,7 @@ const dialogBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { theme });
   let dlg: ReturnType<typeof createDialog>;
-  const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't' }, '本文') : null));
+  const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null));
   dlg = handle.use(createDialog());
   await flush();
   await userEvent.click(app.querySelector('button')!);
@@ -97,7 +97,7 @@ const dropdownBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { theme });
   let dd: ReturnType<typeof createDropdown>;
-  const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢' }, { tag: 'div', children: ['項目'] }) : null));
+  const handle = createApp('#app', {}, () => (dd ? dd({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }) : null));
   dd = handle.use(createDropdown());
   await flush();
   await userEvent.click(app.querySelector('button')!);
@@ -162,7 +162,7 @@ describe('実ブラウザ: 透明ウィンドウ対応 (createTheme override、2
     expect(app.getAttribute('data-ricdom-theme')).toBe('glass');
 
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't' }, '本文') : null));
+    const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null));
     dlg = handle.use(createDialog());
     await flush();
     await userEvent.click(app.querySelector('button')!);

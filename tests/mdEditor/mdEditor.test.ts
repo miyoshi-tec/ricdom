@@ -237,8 +237,8 @@ describe('createMdEditor: maxHighlightLength 超えのフォールバック', ()
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const longValue = 'x'.repeat(50);
-    const handle = createApp('#app', {}, () => (md ? md({ value: longValue }) : null));
-    md = handle.use(createMdEditor({ maxHighlightLength: 10 }));
+    const handle = createApp('#app', {}, () => (md ? md({ value: longValue, maxHighlightLength: 10 }) : null));
+    md = handle.use(createMdEditor());
     await flush();
 
     expect(app.querySelector('.ric-md-editor')).toBeNull();

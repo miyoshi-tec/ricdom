@@ -80,7 +80,7 @@
   // App state: the first splitter (demo 1), the file list and its log (demo 2), the messages (demo 3).
   // アプリの状態です。最初のスプリッター (実演 1)、ファイル一覧とそのログ (実演 2)、メッセージ (実演 3) で使います。
   const state = {
-    sideCollapsed: false,
+    sideOpen: true,
     sideSize: 180,
     file: 'main.js',
     log: ['main.js'],
@@ -109,15 +109,16 @@
     ...children,
   );
 
-  // Demo 1. The splitter fills its parent, so give the parent a height. `side` and `main` are the
-  // contents of the two panels. Passing `collapsed` and `onCollapseChange` keeps "is the side panel
-  // folded away" in your own state, so a button elsewhere on the page can fold it too.
-  // split.setSize(px) sets the size from code. The size limits and onResizeEnd are options of
-  // createSplitter: see `setup` at the bottom.
-  // 実演 1。スプリッターは親要素いっぱいに広がるので、親に高さを指定します。`side` と `main` が 2 つのパネルの中身です。
-  // `collapsed` と `onCollapseChange` を渡すと、「サイドパネルを折りたたんでいるか」を自分の state で持てるので、
-  // ページの別の場所にあるボタンからも折りたためます。split.setSize(px) は、コードから大きさを設定します。
-  // 大きさの上限・下限と onResizeEnd は createSplitter のオプションです (いちばん下の `setup` を見てください)。
+  // Demo 1. The splitter fills its parent, so give the parent a height. `side` is the content of the
+  // side panel, the children are the main panel. The splitter has two states, and here both live in your
+  // own state: `open` + `onOpenChange` (is the side panel shown) and `size` + `onSizeChange` (its
+  // size in px). So the buttons below can change them too. onSizeChange gets the final size once when a
+  // drag ends, and once per arrow key press: also the place to save the size.
+  // 実演 1。スプリッターは親要素いっぱいに広がるので、親に高さを指定します。`side` がサイドパネルの中身、子がメインパネルの中身です。
+  // スプリッターの状態は 2 つあり、ここではどちらも自分の state で持っています。`open` と `onOpenChange` (サイドパネルを
+  // 見せているか)、`size` と `onSizeChange` (大きさ、px) です。そのため、下のボタンからも変えられます。
+  // onSizeChange は、ドラッグが終わったときに 1 回、矢印キーでは押すたびに 1 回、決まった大きさを受け取ります。
+  // 大きさを保存するのも、ここです。
   const splitterDemo = (s) =>
     demo(
       'createSplitter',
@@ -127,37 +128,37 @@
       ),
       div(
         { class: 'frame', style: { height: '160px' } },
-        split({
-          collapsed: s.sideCollapsed,
-          onCollapseChange: (v) => { s.sideCollapsed = v; },
-          side: [div({ class: 'pad' }, t('Side panel', { ja: 'サイドパネル' }))],
-          main: [div({ class: 'pad' }, t('Main panel: it takes all the space that is left.', { ja: 'メインパネル: 残りの領域をすべて使います。' }))],
-        }),
+        split(
+          {
+            open: s.sideOpen,
+            onOpenChange: (next) => { s.sideOpen = next; },
+            size: s.sideSize,
+            onSizeChange: (next) => { s.sideSize = next; },
+            minSize: 100,
+            maxSize: 320,
+            side: div({ class: 'pad' }, t('Side panel', { ja: 'サイドパネル' })),
+          },
+          div({ class: 'pad' }, t('Main panel: it takes all the space that is left.', { ja: 'メインパネル: 残りの領域をすべて使います。' })),
+        ),
       ),
       U.uiRow(
         { class: 'wrap' },
         U.uiButton(
-          { onclick: () => { s.sideCollapsed = !s.sideCollapsed; } },
-          s.sideCollapsed ? t('Show the side panel', { ja: 'サイドパネルを表示' }) : t('Hide the side panel', { ja: 'サイドパネルを隠す' }),
+          { onclick: () => { s.sideOpen = !s.sideOpen; } },
+          s.sideOpen ? t('Hide the side panel', { ja: 'サイドパネルを隠す' }) : t('Show the side panel', { ja: 'サイドパネルを表示' }),
         ),
-        U.uiButton(
-          {
-            onclick: () => {
-              split.setSize(180);
-              s.sideSize = 180;
-            },
-          },
-          t('Back to 180px', { ja: '180px に戻す' }),
-        ),
+        U.uiButton({ onclick: () => { s.sideSize = 180; } }, t('Back to 180px', { ja: '180px に戻す' })),
         U.uiText({ variant: 'muted' }, t`Side panel: ${s.sideSize}px (min 100, max 320)`),
       ),
     );
 
-  // Demo 2. A splitter can sit inside another one. The outer one puts the file list on the left;
-  // the inner one (side: 'bottom') puts a log under the "editor". The log is a createScrollPane
+  // Demo 2. A splitter can sit inside another one. The outer one puts the file list on the left
+  // (the default `placement`); the inner one (placement: 'bottom') puts a log under the "editor". With
+  // `defaultSize` each splitter starts at that size and remembers the rest itself. The log is a createScrollPane
   // that fills its panel (height: 100%) and follows its end as lines are added.
-  // 実演 2。スプリッターは入れ子にできます。外側のスプリッターはファイル一覧を左に置き、
-  // 内側のスプリッター (side: 'bottom') は「エディタ」の下にログを置きます。ログは createScrollPane で、
+  // 実演 2。スプリッターは入れ子にできます。外側のスプリッターはファイル一覧を左 (`placement` の既定) に置き、
+  // 内側のスプリッター (placement: 'bottom') は「エディタ」の下にログを置きます。`defaultSize` を渡すと、
+  // その大きさで始まり、あとはスプリッターが自分で覚えます。ログは createScrollPane で、
   // パネルいっぱいに広げ (height: 100%)、行が増えるたびに末尾へ追従します。
   const FILES = ['main.js', 'app.css', 'index.html', 'README.md'];
   const layoutDemo = (s) =>
@@ -169,9 +170,12 @@
       ),
       div(
         { class: 'frame', style: { height: '260px' } },
-        outerSplit({
-          side: [
-            U.uiCol(
+        outerSplit(
+          {
+            defaultSize: 130,
+            minSize: 90,
+            maxSize: 220,
+            side: U.uiCol(
               { class: 'pad', gap: 2 },
               FILES.map((f) =>
                 U.uiButton(
@@ -187,33 +191,35 @@
                 ),
               ),
             ),
-          ],
-          main: [
-            innerSplit({
-              main: [div({ class: 'pad' }, t`Contents of ${s.file}`)],
-              side: [
-                logPane(
-                  { class: 'pad', style: { boxSizing: 'border-box', height: '100%' } },
-                  s.log.map((f) => div(t`Opened ${f}`)),
-                ),
-              ],
-            }),
-          ],
-        }),
+          },
+          innerSplit(
+            {
+              placement: 'bottom',
+              defaultSize: 90,
+              minSize: 50,
+              maxSize: 150,
+              side: logPane(
+                { class: 'pad', style: { boxSizing: 'border-box', height: '100%' } },
+                s.log.map((f) => div(t`Opened ${f}`)),
+              ),
+            },
+            div({ class: 'pad' }, t`Contents of ${s.file}`),
+          ),
+        ),
       ),
     );
 
-  // Demo 3. createScrollPane({ follow }) is a scrolling box that goes back to its newest edge each time
+  // Demo 3. createScrollPane is a scrolling box that goes back to its newest edge (`follow`) each time
   // the page is drawn, but only if the view was already at that edge (within 50px unless you
   // pass `threshold`); once the reader has scrolled away, it leaves the view alone.
   // pane.scrollToBottom() and pane.scrollToTop() jump there regardless.
-  // The two panes below show the same messages: oldest first with follow: 'bottom', and newest
+  // The two panes below show the same messages: oldest first with follow: 'bottom' (the default), and newest
   // first with follow: 'top'.
-  // 実演 3。createScrollPane({ follow }) は、画面が描き直されるたびに新しい側の端へ移動するスクロール領域です。
+  // 実演 3。createScrollPane は、画面が描き直されるたびに新しい側の端 (`follow`) へ移動するスクロール領域です。
   // ただし移動するのは、表示位置がすでにその端にあったとき (`threshold` を渡さなければ 50px 以内) だけです。
   // 読み手がスクロールして端を離れている間は、表示位置を動かしません。
   // pane.scrollToBottom() と pane.scrollToTop() は、どこを見ていてもそこへ移動します。
-  // 下の 2 つのペインは同じメッセージを表示しています。古い順は follow: 'bottom'、新しい順は follow: 'top' です。
+  // 下の 2 つのペインは同じメッセージを表示しています。古い順は follow: 'bottom' (既定)、新しい順は follow: 'top' です。
   const messageLine = (m) => div(m.n ? t`Incoming message ${m.n}` : t(m.text));
   const scrollPaneDemo = (s) =>
     demo(
@@ -232,7 +238,7 @@
         U.uiCol(
           { gap: 4 },
           U.uiText({ variant: 'label' }, "follow: 'top'"),
-          newestPane({ class: 'frame pad', style: { height: '130px' } }, [...s.messages].reverse().map(messageLine)),
+          newestPane({ follow: 'top', class: 'frame pad', style: { height: '130px' } }, [...s.messages].reverse().map(messageLine)),
         ),
       ),
       U.uiRow(
@@ -275,18 +281,12 @@
       ),
     {
       setup: (a) => {
-        // side: which edge the side panel sits on ('left', 'right', 'top' or 'bottom'). size, min and
-        // max are in px. onResizeEnd gets the final size once when a drag ends, and once per arrow
-        // key press: the place to save the size. Here it only copies the size into the state.
-        // side: サイドパネルを置く辺です ('left'・'right'・'top'・'bottom')。size・min・max の単位は px です。
-        // onResizeEnd は、ドラッグが終わったときに 1 回、矢印キーでは押すたびに 1 回、確定した大きさを受け取ります。
-        // 大きさを保存するならここです。この例では state に写すだけにしています。
-        split = a.use(U.createSplitter({ side: 'left', size: 180, min: 100, max: 320, onResizeEnd: (size) => { a.sideSize = size; } }));
-        outerSplit = a.use(U.createSplitter({ side: 'left', size: 130, min: 90, max: 220 }));
-        innerSplit = a.use(U.createSplitter({ side: 'bottom', size: 90, min: 50, max: 150 }));
-        logPane = a.use(U.createScrollPane({ follow: 'bottom' }));
-        chatPane = a.use(U.createScrollPane({ follow: 'bottom' }));
-        newestPane = a.use(U.createScrollPane({ follow: 'top' }));
+        split = a.use(U.createSplitter());
+        outerSplit = a.use(U.createSplitter());
+        innerSplit = a.use(U.createSplitter());
+        logPane = a.use(U.createScrollPane());
+        chatPane = a.use(U.createScrollPane());
+        newestPane = a.use(U.createScrollPane());
       },
     },
   );

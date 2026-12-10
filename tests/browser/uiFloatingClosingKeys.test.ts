@@ -139,7 +139,7 @@ describe('実ブラウザ: 閉じている途中の dropdown は Escape でフ�
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () => ({
       tag: 'div',
-      children: [dd ? dd({ label: '並び順' }, { tag: 'div', children: ['項目'] }) : null, { tag: 'input', id: 'elsewhere' }],
+      children: [dd ? dd({ trigger: '並び順' }, { tag: 'div', children: ['項目'] }) : null, { tag: 'input', id: 'elsewhere' }],
     }));
     dd = handle.use(createDropdown());
     await flush();

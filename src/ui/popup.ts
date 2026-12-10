@@ -17,42 +17,25 @@
 //
 // 使い方:
 //   const menu = app.use(createPopup());
-//   render 内: menu({ trigger: ['⋯'] }, uiButton({ onclick: … }, '削除'))
-//   → 戻り値はトリガーボタンの RicNode。
+//   render 内: menu({ trigger: uiButton({ variant: 'ghost', 'aria-label': '操作' }, '⋯') }, uiButton({ onclick: … }, '削除'))
+//   → 戻り値は、開く働きを足したボタン。
 //   任意の座標に開く: menu.openAt(event) / menu.openAt({ x, y })
 
-import { component } from '../tags.js';
-import type { AttrsOf, ClassValue, RicNode } from '../types.js';
+import type { ClassValue, RicNode } from '../types.js';
 import { type AttachGuard, type Component, createAttachGuard, type Host } from './internal/component.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode, mergeClass, UI_ROLE } from './internal/pureHelpers.js';
 import { registerExclusive, unregisterExclusive } from './internal/exclusiveRegistry.js';
 import { createFloatingMenu } from './internal/floatingMenu.js';
-import { button, div } from './internal/tags.js';
-
-// 2.0.0-alpha.2、v1 parity — v1 の icon/ghost トリガーが再現できず consumer が
-// 構造セレクタで CSS 上書きしていた報告への対応。
-/**
- * トリガーの見た目を `uiButton` 相当 (icon + ghost の丸ボタン等) にしたいケース向けの
- * オブジェクト形。`trigger` に直接 `RicNode`/`RicNode[]` (中身をそのままボタンに詰める形)
- * を渡すのと二者択一。
- */
-export interface PopupTriggerObject extends AttrsOf<'button'> {
-  icon?: RicNode;
-  label?: RicNode | RicNode[];
-  ghost?: boolean;
-  size?: 'sm' | 'md' | 'lg';
-  // 属性の素通しは 2.0.0-alpha.28 で追加。アイコンだけのトリガーでは title と aria-label を付ける。
-  // data-ricdom-role・aria-haspopup・aria-expanded・onclick は契約側が優先する。
-}
+import { div } from './internal/tags.js';
+import { asTrigger } from './internal/trigger.js';
 
 /** 子はメニュー項目 (各要素に role="menuitem" が自動付与される) */
 export interface PopupProps {
   // trigger の省略 (openAt 専用のメニュー) は 2.0.0-alpha.27 で追加。
-  /** トリガーボタンの中身。`RicNode`/`RicNode[]` (中身をそのまま詰める) か、
-   *  見た目を指定する `PopupTriggerObject` のどちらか。
-   *  省略すると何も描かず (戻り値 null)、`openAt()` 専用のメニューになる — 行ごとの「…」
-   *  メニューを 1 インスタンスで賄う使い方 (SPEC §10.3.1f)。 */
-  trigger?: RicNode | RicNode[] | PopupTriggerObject;
+  /** 開くボタン。`uiButton(…)` をそのまま渡す。ボタンを含まないもの (文字・アイコン) は、ふつうの
+   *  uiButton の中身になる。省略すると何も描かず、`openAt()` 専用のメニューになる — 行ごとの「…」
+   *  メニューを 1 つの部品で賄う使い方 (SPEC §10.3.1f)。 */
+  trigger?: RicNode | RicNode[];
   // 2.0.0-alpha.3 #10 で追加。
   /**
    * menuitem の活性化 (click。button 項目なら Enter/Space は native click として発火する)
@@ -64,11 +47,6 @@ export interface PopupProps {
    */
   closeOnSelect?: boolean;
 }
-
-// trigger が PopupTriggerObject かどうかの判定。RicElementNode は型上 `tag` が必須
-// (設計書 §3.1) なので、「object かつ配列でない かつ tag を持たない」で確実に区別できる。
-const isTriggerObject = (t: PopupProps['trigger']): t is PopupTriggerObject =>
-  t !== null && typeof t === 'object' && !Array.isArray(t) && !('tag' in (t as Record<string, unknown>));
 
 export interface PopupPoint {
   x?: number;
@@ -152,12 +130,12 @@ const wrapMenuItem = (node: RicNode, opts: WrapMenuItemOptions): RicNode => {
 /**
  * `role="menu"` のドロップダウンメニューを作る。状態を持つため `app.use(createPopup())` で登録する。
  *   const menu = app.use(createPopup());
- *   menu({ trigger: ['⋯'] }, uiButton({ onclick: … }, '削除'))
+ *   menu({ trigger: uiButton('⋯') }, uiButton({ onclick: … }, '削除'))
  */
-export const createPopup = (): PopupInstance => {
+export const createPopup: () => PopupInstance = (...args: unknown[]) => {
   const id = ++nextPopupId;
   const bodyMarker = `ricdom-popup-${id}`;
-  const guard: AttachGuard = createAttachGuard('createPopup', { topLayer: true });
+  const guard: AttachGuard = createAttachGuard('createPopup', { topLayer: true, args });
 
   let menuChildrenLast: RicNode[] = [];
   let closeOnSelectLast = true;
@@ -203,52 +181,28 @@ export const createPopup = (): PopupInstance => {
   // 点で開いたときは基準なし = ページのスクロールでだけ閉じる)。
   const menu = createFloatingMenu({ host: () => guard.host, bodyEl: getBodyEl, triggerEl: getTriggerEl, onKey: handleMenuKey });
 
-  const inst = component<PopupProps>((props, children) => {
-    const host = guard.ensure();
-    if (!host) return null;
+  const inst = guard.part<PopupInstance, PopupProps>(
+    (bakedDevMode ?? isDevMode()) && { trigger: 'node', closeOnSelect: 'boolean', children: 'any' },
+    (props, children) => {
+      menuChildrenLast = children;
+      closeOnSelectLast = props.closeOnSelect ?? true;
+      menu.syncListeners();
 
-    menuChildrenLast = children;
-    closeOnSelectLast = props.closeOnSelect ?? true;
-    menu.syncListeners();
+      // trigger 省略 = openAt() 専用 (2.0.0-alpha.27)
+      if (props.trigger === undefined) return null;
 
-    // trigger 省略 = openAt() 専用 (2.0.0-alpha.27)。メニューの中身 (children / closeOnSelect) は
-    // 上で記録済みなので、トリガーボタンを描かずに終える。
-    if (props.trigger === undefined) return null;
-
-    // object 形トリガー (2.0.0-alpha.2、PopupTriggerObject) は icon/label を uiButton 相当の見た目
-    // (.ric-button + --ghost + --sm/--lg) に組み立てる。RicNode/RicNode[] 形は label だけの object と同じ。
-    // 予約外のキー (title, aria-label, data-*, id 等) はボタンへ素通しする (2.0.0-alpha.28、App-B の報告:
-    // アイコンだけのトリガーにツールチップもアクセシブルネームも付けられなかった)。§10.5 の rest-spread
-    // 契約と同じく先に展開し、後に書く role・aria-haspopup・aria-expanded・onclick 等の契約の属性は上書きさせない。
-    const { icon, label, ghost, size = 'md', class: extraClass, ...triggerRest }: PopupTriggerObject = isTriggerObject(props.trigger) ? props.trigger : { label: props.trigger };
-    const baseClass = `ric-button${ghost ? ' ric-button--ghost' : ''}${size && size !== 'md' ? ` ric-button--${size}` : ''}`;
-
-    return button(
-      {
-        ...triggerRest,
-        class: `${mergeClass(baseClass, extraClass)}${menu.isOpen() ? ' ric-popup__trigger--open' : ''}`,
-        // dropdown には dropdownTrigger role があるのに popup のトリガーには無かった非対称を
-        // 解消 (#2 の役割棚卸しで発見、2.0.0-alpha.8)。
+      return asTrigger(props.trigger, {
         'data-ricdom-role': UI_ROLE.popupTrigger,
         // getTriggerEl が問い合わせる安定セレクタ。getBodyEl の data-ricdom-popup-id と対になる
         // (両方とも bodyMarker を共有する)。
         'data-ricdom-popup-trigger-id': bodyMarker,
         'aria-haspopup': 'menu',
         'aria-expanded': menu.isOpen() ? 'true' : 'false',
-        onclick: (ev: MouseEvent) => {
-          if (menu.isClosing()) return;
-          if (menu.isOpen()) {
-            menu.closeAndRestoreFocus();
-            return;
-          }
-          // トリガー経路は基準要素として覚えない (getTriggerEl が「この上では閉じない」を担う)
-          menu.openFromElement(ev.currentTarget as HTMLElement);
-        },
-      },
-      icon,
-      label,
-    );
-  }) as PopupInstance;
+        // トリガー経路は基準要素として覚えない (getTriggerEl が「この上では閉じない」を担う)
+        onclick: (ev) => menu.toggleFrom(ev.currentTarget as HTMLElement),
+      });
+    },
+  );
 
   inst.renderPortal = (): RicNode => {
     if (!guard.host || !menu.isOpen()) return null;
@@ -282,7 +236,7 @@ export const createPopup = (): PopupInstance => {
   };
 
   inst.close = (): void => menu.closeFromApi();
-  inst.isOpen = (): boolean => menu.isOpen();
+  inst.isOpen = (): boolean => menu.isOpen() && !menu.isClosing();
 
   inst.openAt = (point: PopupPoint | Element): void => {
     // 要素の形 (2.0.0-alpha.27): 行ごとの「…」ボタン等を基準に、トリガーと同じ規則で開く。

@@ -15,6 +15,9 @@
 - **No build step for your app.** One `<script>` tag or one `import` and it runs. ricdom
   itself is written in TypeScript, but your app does not have to be.
 
+**[See it running](https://miyoshi-tec.github.io/ricdom/)**: [16 samples, sorted by component](https://miyoshi-tec.github.io/ricdom/examples/index.html),
+and the [7 themes](https://miyoshi-tec.github.io/ricdom/examples/08-themes.html).
+
 日本語版: [README.ja.md](README.ja.md)
 
 **Where to start**
@@ -34,8 +37,12 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 `0` becomes `1`. There is nothing to install and nothing to build.
 
 ```html
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counter</title>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -50,10 +57,14 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 `ricdom/ui` (components and themes) is a second script and a stylesheet:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hello</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { applyTheme, bindInput, createDialog, uiButton, uiRow } = ricdomUI;
   applyTheme(document.body, { theme: 'light' }); // or dark, teal, cyber, aqua, glass, glass-dark
@@ -85,7 +96,7 @@ const { button, div, output } = tags;
 Native ES modules work without a bundler too:
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.42';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.43';
 ```
 
 **ricdom is in alpha, so write the full version** in a CDN URL, as above. A range such as

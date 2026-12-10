@@ -47,9 +47,9 @@ describe('子を取る、状態を持つ部品', () => {
   const cases: Record<string, { create: () => unknown; props: object; open?: (p: never) => void }> = {
     createDialog: { create: ui.createDialog, props: {}, open: (p: ui.DialogInstance) => p.open() },
     createPopup: { create: ui.createPopup, props: {}, open: (p: ui.PopupInstance) => p.openAt({ x: 1, y: 1 }) },
-    createDropdown: { create: ui.createDropdown, props: { label: 'l' }, open: () => document.querySelector<HTMLElement>('[data-ricdom-role="dropdown-trigger"]')!.click() },
+    createDropdown: { create: ui.createDropdown, props: { trigger: 'l' }, open: () => document.querySelector<HTMLElement>('[data-ricdom-role="dropdown-trigger"]')!.click() },
     createTooltip: { create: ui.createTooltip, props: { content: 'c' } },
-    createCollapseBox: { create: ui.createCollapseBox, props: { visible: true } },
+    createCollapseBox: { create: ui.createCollapseBox, props: { open: true } },
     createScrollPane: { create: ui.createScrollPane, props: {} },
   };
   const forms: Record<string, (p: AnyFn, props: object) => unknown> = {

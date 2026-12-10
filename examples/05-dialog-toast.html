@@ -61,7 +61,7 @@
   addDict('ja', {
     'Cancel': 'キャンセル',
     'Keyboard focus is on: {0}': 'キーボードのフォーカスの位置: {0}',
-    'Last reason passed to onClose: {0}': '最後に onClose へ渡された理由: {0}',
+    'Last reason passed to onOpenChange: {0}': '最後に onOpenChange へ渡された理由: {0}',
     'Message {0}': 'メッセージ {0}',
   });
 
@@ -98,11 +98,11 @@
     ...children,
   );
 
-  // Demo 1. With triggerChildren the dialog draws its own "open" button. `actions` are the buttons
-  // in the footer; dlg.close() closes the dialog from code. Opening puts the focus on the first
+  // Demo 1. Your own button opens the dialog with dlg.open(), and dlg.close() closes it from code.
+  // `actions` are the buttons in the footer, the children are the body. Opening puts the focus on the first
   // control in the body, or (as here, where the body is only text) on the first footer button.
-  // 実演 1。triggerChildren を渡すと、ダイアログが自分の「開く」ボタンを描きます。`actions` はフッターのボタンで、
-  // dlg.close() でコードから閉じます。開くと、本文の最初の操作部品にフォーカスが移ります。
+  // 実演 1。自分のボタンから dlg.open() で開き、dlg.close() でコードから閉じます。`actions` はフッターのボタン、
+  // 子は本文です。開くと、本文の最初の操作部品にフォーカスが移ります。
   // ここのように本文が文字だけのときは、フッターの最初のボタンに移ります。
   const quickDemo = () =>
     demo(
@@ -111,9 +111,9 @@
         'Open it, then close it in four ways: the ✕ button, the Escape key, a click on the backdrop (the dimmed area around it), or a button of your own that calls dlg.close().',
         { ja: '開いてから、4 通りの方法で閉じてみてください: ✕ ボタン、Escape キー、幕 (まわりの暗くなった部分) のクリック、dlg.close() を呼ぶ自分のボタン。' },
       ),
+      U.uiButton({ variant: 'primary', 'aria-haspopup': 'dialog', onclick: () => confirmDlg.open() }, t('Delete 3 files…', { ja: '3 個のファイルを削除…' })),
       confirmDlg(
         {
-          triggerChildren: [t('Delete 3 files…', { ja: '3 個のファイルを削除…' })],
           title: t('Delete files', { ja: 'ファイルの削除' }),
           actions: [
             U.uiButton({ onclick: () => confirmDlg.close() }, t('Cancel')),
@@ -133,12 +133,10 @@
       ),
     );
 
-  // Demo 2. Without triggerChildren the dialog draws no button: your own button calls dlg.open().
-  // While the dialog is open, Tab and Shift+Tab go round inside it (✕, the fields, the footer
+  // Demo 2. While the dialog is open, Tab and Shift+Tab go round inside it (✕, the fields, the footer
   // buttons) and the rest of the page cannot be reached. When it closes, focus goes back to the
   // element that had it when the dialog opened; `returnFocus` names that element explicitly.
-  // 実演 2。triggerChildren を渡さなければ、ダイアログはボタンを描きません。自分のボタンから dlg.open() を呼びます。
-  // 開いている間、Tab と Shift+Tab はダイアログの中 (✕・入力欄・フッターのボタン) を巡回し、ページの残りの部分には届きません。
+  // 実演 2。開いている間、Tab と Shift+Tab はダイアログの中 (✕・入力欄・フッターのボタン) を巡回し、ページの残りの部分には届きません。
   // 閉じると、開いたときにフォーカスのあった要素へ戻ります。`returnFocus` を渡すと、戻り先の要素を明示できます。
   const focusLine = (s) => U.uiText({ variant: 'muted' }, t`Keyboard focus is on: ${s.focusOn}`);
   const keyboardDemo = (s) =>
@@ -175,28 +173,28 @@
     );
 
   // Demo 3. Passing `open` puts your state in charge: the dialog is open exactly while s.discardOpen
-  // is true. The user's ways of closing call onClose(reason) with 'close-button', 'escape' or
-  // 'overlay' (the backdrop), and dlg.close() gives 'api'; you close it by writing the state.
+  // is true. The user's ways of closing call onOpenChange(next, reason): next is false, and reason is
+  // 'close-button', 'escape' or 'overlay' (the backdrop); dlg.close() gives 'api'. You close it by writing the state.
   // `autofocus: true` on a control makes it the one that gets the focus when the dialog opens.
   // 実演 3。`open` を渡すと、開閉を自分の state で決められます。s.discardOpen が true の間だけ開きます。
-  // 利用者が閉じようとすると onClose(reason) が呼ばれます。理由は 'close-button'・'escape'・'overlay' (幕) で、
-  // dlg.close() なら 'api' です。実際に閉じるのは、state への代入です。
+  // 利用者が閉じようとすると onOpenChange(next, reason) が呼ばれます。next は false、reason (理由) は 'close-button'・
+  // 'escape'・'overlay' (幕) で、dlg.close() なら 'api' です。実際に閉じるのは、state への代入です。
   // 操作部品に `autofocus: true` を付けると、開いたときにその部品へフォーカスが移ります。
   const reasonDemo = (s) =>
     demo(
-      t('Your state decides, onClose says why', { ja: '開閉は自分の state で、閉じた理由は onClose で' }),
+      t('Your state decides, onOpenChange says why', { ja: '開閉は自分の state で、閉じた理由は onOpenChange で' }),
       t(
         'Close this one in different ways and watch the reason below. It opens with the focus on "Keep editing", the safe choice.',
         { ja: 'いろいろな方法で閉じて、下の理由を見比べてください。開くと、安全な選択肢の「編集を続ける」にフォーカスが移ります。' },
       ),
       U.uiButton({ 'aria-haspopup': 'dialog', onclick: () => { s.discardOpen = true; } }, t('Close the editor…', { ja: 'エディタを閉じる…' })),
-      U.uiText({ variant: 'muted' }, t`Last reason passed to onClose: ${s.closeReason}`),
+      U.uiText({ variant: 'muted' }, t`Last reason passed to onOpenChange: ${s.closeReason}`),
       discardDlg(
         {
           open: s.discardOpen,
-          onClose: (reason) => {
+          onOpenChange: (next, reason) => {
             s.closeReason = reason;
-            s.discardOpen = false;
+            s.discardOpen = next;
           },
           title: t('Discard changes?', { ja: '変更を破棄しますか？' }),
           actions: [
@@ -282,7 +280,7 @@
       reportDlg(
         {
           open: s.reportOpen,
-          onClose: () => { s.reportOpen = false; },
+          onOpenChange: (next) => { s.reportOpen = next; },
           title: t('Report a problem', { ja: '問題の報告' }),
           actions: [
             U.uiButton({ onclick: () => { s.reportOpen = false; } }, t('Cancel')),

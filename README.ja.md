@@ -15,6 +15,9 @@
 - **あなたのアプリにビルドは不要。** `<script>` 1 本、または `import` 1 本で動きます。ricdom 自身は
   TypeScript で書いていますが、使う側は JavaScript のままで構いません。
 
+**[動いているところを見る](https://miyoshi-tec.github.io/ricdom/?lang=ja)**: [部品ごとのサンプル 16 本](https://miyoshi-tec.github.io/ricdom/examples/index.html?lang=ja) と
+[テーマ 7 種](https://miyoshi-tec.github.io/ricdom/examples/08-themes.html?lang=ja)。
+
 English version: [README.md](README.md)
 
 **どこから始めるか**
@@ -33,8 +36,12 @@ English version: [README.md](README.md)
 **+** を押すと `0` が `1` になります。インストールもビルドも要りません。
 
 ```html
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counter</title>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -49,10 +56,14 @@ English version: [README.md](README.md)
 `ricdom/ui` (部品とテーマ) は、スクリプトとスタイルシートを 1 本ずつ足して使います。
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hello</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { applyTheme, bindInput, createDialog, uiButton, uiRow } = ricdomUI;
   applyTheme(document.body, { theme: 'light' }); // ほかに dark, teal, cyber, aqua, glass, glass-dark
@@ -84,7 +95,7 @@ const { button, div, output } = tags;
 bundler なしで、ブラウザの ES モジュールとして読み込むこともできます。
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.42';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.43';
 ```
 
 **ricdom は alpha 版です。CDN の URL には、上のように版を全部書いてください。** `ricdom@2` のような

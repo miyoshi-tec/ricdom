@@ -41,25 +41,25 @@ llms.txt の原稿。書き出すのは scripts/build-llms.mjs (npm run build:ll
 - HTML tags (`tags.div`), components (`uiButton`) and your own (`component(render)`) are all called as `f(props?, ...children)`. The props can be left out. Content is never a `children` prop.
 - Attribute and event names are those of HTML: `class`, `for`, `onclick`. `style` is an object.
 - An assignment to the state draws again: `s.count += 1`, `s.user.name = 'x'`. Deeper changes and changes inside arrays, `Map` and `Set` do not: assign a new array or object.
-- Components named `create…` (dialog, toast, tabs, menu, …) are registered once with `app.use()` in `setup`.
+- Components named `create…` (dialog, toast, tabs, menu, …) take no arguments and are registered once with `app.use()` in `setup`; settings are passed when you draw.
 - Items of a list need a stable `key`.
 - ricdom is not React, Vue or VanJS, and RicDOM v1 (names with `_`) is a different library.
 
 ## Documentation
 
-- [llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-full.txt): everything needed to write an app, in one file
+- [llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-full.txt): everything needed to write an app with the latest version, in one file
 - [llms-full.txt of exactly this version](https://cdn.jsdelivr.net/npm/ricdom@{{version}}/llms-full.txt): the same text, fixed to {{version}}. It is also in the npm package
-- [Guide](https://miyoshi-tec.github.io/ricdom/docs/GUIDE.md): longer explanations by task, Electron, moving from RicDOM v1
-- [Specification](https://miyoshi-tec.github.io/ricdom/docs/SPEC.md): exact behavior of the core and of every component. Long; search it for one name
-- [Tutorial](https://miyoshi-tec.github.io/ricdom/docs/TUTORIAL.md): an introduction for people
+- [Guide](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/docs/GUIDE.md): longer explanations by task, Electron, moving from RicDOM v1
+- [Specification](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/docs/SPEC.md): exact behavior of the core and of every component. Long; search it for one name
+- [Tutorial](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/docs/TUTORIAL.md): an introduction for people
 - [Changelog](https://miyoshi-tec.github.io/ricdom/CHANGELOG.md): what changed in each version
 
 ## Examples
 
-- [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/main/examples/14-json-editor.html): tree and text views of the same data
-- [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/main/examples/15-ai-chat.html): streamed answers, Markdown, a pane that follows
-- [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/main/examples/16-svg-editor.html): drawing, dragging, resizing, undo
-- [All samples](https://miyoshi-tec.github.io/ricdom/examples/index.html): 16 pages that run in the browser
+- [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/14-json-editor.html): tree and text views of the same data
+- [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/15-ai-chat.html): streamed answers, Markdown, a pane that follows
+- [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/16-svg-editor.html): drawing, dragging, resizing, undo
+- [All samples](https://miyoshi-tec.github.io/ricdom/examples/index.html): 16 pages that run in the browser, always with the latest version
 
 ## Project
 

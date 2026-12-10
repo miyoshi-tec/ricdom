@@ -16,10 +16,8 @@
 //     閉じたパネルは createAccordion と同じく `inert` 属性でフォーカスと a11y ツリーから
 //     除外する (role="region" は維持。2.0.0-alpha.23 で `hidden` から変更 — CSS の
 //     `display: grid` が UA の `[hidden]` に勝つため hidden は無効だった)。
-//   - **controlled / uncontrolled 両対応** (2.0.0-alpha.23、createAccordion と同じ規約):
-//     props の `open` (path → boolean の map) を渡せば controlled。折りたたみ状態は外部 state が
-//     唯一の真実で、ヘッダクリックは内部 openMap を更新せず `onToggle(path, next, nextMap)`
-//     を呼ぶだけ。`open` を省略すれば従来どおり内部 openMap (`keys[k].open` で初期化) を使う。
+//   - 開閉はアプリが持つ (`open`) ことも、部品が持つ (`defaultOpen`) こともできる。形は
+//     createAccordion と同じ `{ [path]: true }` で、`onOpenChange(next, path)` に次の状態の全体を渡す。
 //   - number 行の「編集中ガード」: v1 は `onfocus` でマーカーを付け、render 時に
 //     `document.activeElement` と突き合わせて vdom から `value` キーを落としていた
 //     (ローカルな局所対応)。v2 はコアの編集中ガード (`src/dom.ts` の
@@ -38,7 +36,7 @@
 //
 // 3 段階の使い方 (v1 継承):
 //   ① data だけ渡す      … 全自動 GUI 化 (値の型から UI コントロールを推論、inferTweakType)
-//   ② keys で部分上書き  … 一部の行だけ type/min/max/step/options/open を指定
+//   ② keys で部分上書き  … 一部の行だけ type/min/max/step/options を指定
 //   ③ rows に自由 RicNode … 自前で組んだ行 (uiInput 等) をそのまま末尾に追加
 //
 // 使い方:
@@ -53,8 +51,8 @@
 //   })
 
 import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
-import { type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { type AttachGuard, type Component, checkProps, createAttachGuard, createPartValue, type PartValue, type PropShapes } from './internal/component.js';
+import { bakedDevMode, isDevMode, UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 import { uiIcon } from './icon.js';
 import { uiInput } from './input.js';
 import { uiRange } from './range.js';
@@ -123,12 +121,6 @@ export interface TweakKeyOverride {
   placeholder?: string;
   /** text 行の maxlength */
   maxlength?: number;
-  // v1 の `<details open>` が初回のみ有効な属性だったのと同じ位置づけ。
-  /** folder の初期展開状態 (省略時 false)。2 回目以降の render では無視される
-   *  (state は inst 内部の openMap が正で、これは「初期値」としての位置づけ)。
-   *  props の `open` (controlled モード) が
-   *  渡されているときは常に無視される (controlled では props が唯一の真実) */
-  open?: boolean;
   /**
    * **folder 専用** (leaf 行では無視される): folder が **閉じている間だけ** ヘッダのラベルと
    * 開閉矢印の間に出す要約 (例: 中身の現在値 `'M2.5 / 24T'`)。開くと消える。幅が足りなければ
@@ -178,23 +170,12 @@ export interface TweakPanelProps {
   width?: number | string;
   style?: StyleValue;
   class?: ClassValue;
-  /**
-   * 指定すると folder の開閉が controlled モードになる ({ [path]: boolean }、キーは
-   * `isOpen(path)` と同じ dot 連結のキー鎖、例 `'outer.inner'`)。表示は常にこの map に従い
-   * (キーが無い folder は閉じている扱い)、`keys[k].open` の初期値は無視される。ヘッダクリック
-   * (Enter/Space 含む) は内部状態を一切更新せず `onToggle` を呼ぶだけ。省略すれば
-   * uncontrolled (内部状態で管理)。createAccordion の controlled と同じ契約
-   * (SPEC §10.3.3a)。
-   */
+  /** 開いている folder (`{ 'outer.inner': true }`、path はキーを `.` でつないだもの)。アプリが状態を持つときに渡す */
   open?: Record<string, boolean>;
-  /**
-   * controlled モードで folder のヘッダがクリックされるたびに呼ばれる (uncontrolled では
-   * 呼ばれない — createAccordion と同じ)。`nextMap` は `{ ...open, [path]: next }` =
-   * 「uncontrolled ならこうなっていた」完全な次状態で、`s.open = nextMap` と代入するだけで
-   * 良い形。直近の render の `open` から導くため、再 render 完了前の連続クリックでは
-   * 中間のトグルが落ちうる (通常の controlled コンポーネントの契約、SPEC §10.3.3a)。
-   */
-  onToggle?: (path: string, next: boolean, nextMap: Record<string, boolean>) => void;
+  /** 最初に開いておく folder (`{ shadow: true }`)。開閉は部品が持つ */
+  defaultOpen?: Record<string, boolean>;
+  /** 利用者が folder を開閉したときに呼ばれる。next は全 folder の次の状態、path は押された folder */
+  onOpenChange?: (next: Record<string, boolean>, path: string) => void;
 }
 
 export interface TweakPanelInstance extends Component<TweakPanelProps> {
@@ -410,18 +391,14 @@ const encodePathSegment = (s: string): string => encodeURIComponent(s);
 
 interface FolderCtx {
   fid: number;
-  openMap: Record<string, boolean>;
+  open: PartValue<Record<string, boolean>>;
   notify: () => void;
-  /** controlled モードのとき props の `open` (null なら uncontrolled) */
-  controlledOpen: Record<string, boolean> | null;
-  onToggle?: TweakPanelProps['onToggle'];
+  /** 検査で知らせ済みの名前 (path ごと) */
+  told: Map<string, Set<string>>;
 }
 
 const buildFolder = (path: string, label: string, obj: Record<string, unknown>, override: TweakKeyOverride | undefined, ctx: FolderCtx): RicNode => {
-  const controlled = ctx.controlledOpen;
-  // controlled では props が唯一の真実 (keys[k].open の seed も内部 openMap も使わない)。
-  if (!controlled && !(path in ctx.openMap)) ctx.openMap[path] = override?.open ?? false;
-  const isOpen = controlled ? !!controlled[path] : !!ctx.openMap[path];
+  const isOpen = !!ctx.open.get()[path];
   const summary = override?.summary;
   // 要約は「閉じている間だけ」「中身がある場合だけ」出す。
   const showSummary = !isOpen && summary != null && summary !== '';
@@ -448,15 +425,8 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
         'aria-expanded': isOpen ? 'true' : 'false',
         'aria-controls': bodyId,
         onclick: () => {
-          if (controlled) {
-            // controlled: 内部状態には一切触れず、次状態を計算して onToggle に渡すだけ
-            // (createAccordion と同じ。onToggle 未指定なら何も起きない)。
-            const next = !isOpen;
-            ctx.onToggle?.(path, next, { ...controlled, [path]: next });
-            return;
-          }
-          ctx.openMap[path] = !isOpen;
-          ctx.notify();
+          const now = ctx.open.get();
+          ctx.open.change({ ...now, [path]: !now[path] }, path);
         },
       },
       span({ class: 'ric-tweak-folder__label' }, label),
@@ -512,6 +482,14 @@ const safeSetOverrideValue = (label: string, set: (v: unknown) => void, val: unk
 // data[k] を読み書きする (パイロット移行の報告 #1)。
 const buildDataDrivenRow = (k: string, data: Record<string, unknown>, ov: TweakKeyOverride | undefined, pathPrefix: string, ctx: FolderCtx): RicNode => {
   const path = pathPrefix ? `${pathPrefix}.${k}` : k;
+  if ((bakedDevMode ?? isDevMode()) && ov) {
+    const known: PropShapes<TweakKeyOverride> = {
+      label: 'any', type: 'string', min: 'number', max: 'number', step: 'number', options: 'array', disabled: 'boolean', placeholder: 'string', maxlength: 'number',
+      summary: 'any', keys: 'any', rows: 'array', get: 'function', set: 'function',
+    };
+    if (!ctx.told.has(path)) ctx.told.set(path, new Set());
+    checkProps(`createTweakPanel の keys (${path})`, ov, known, ctx.told.get(path)!);
+  }
   const label = (ov && ov.label) || k;
   const hasGetOverride = typeof ov?.get === 'function';
   const hasSetOverride = typeof ov?.set === 'function';
@@ -574,24 +552,19 @@ let nextFactoryId = 0;
  *   const tweak = app.use(createTweakPanel());
  *   tweak({ title: 'パラメータ', data: s.params })
  */
-export const createTweakPanel = (): TweakPanelInstance => {
+export const createTweakPanel: () => TweakPanelInstance = (...args: unknown[]) => {
   const fid = ++nextFactoryId;
-  const guard: AttachGuard = createAttachGuard('createTweakPanel');
-  const openMap: Record<string, boolean> = {};
-  // controlled モード時の直近の `open` props (isOpen() が両モードで正しい値を返すための参照。
-  // createAccordion の lastControlledOpen と同じ — render のたびに更新し、uncontrolled に
-  // 戻ったら null に戻す)。
-  let lastControlledOpen: Record<string, boolean> | null = null;
+  const guard: AttachGuard = createAttachGuard('createTweakPanel', { args });
+  const openValue = createPartValue<Record<string, boolean>>(guard, {});
+  const told = new Map<string, Set<string>>();
 
-  const inst = ((props: TweakPanelProps = {}): RicNode => {
-    const host = guard.ensure();
-    if (!host) return null;
-
-    const { title, data, keys = {}, rows = [], width, style, class: extraClass, open, onToggle } = props;
-    const notify = (): void => guard.host?.notify();
-    const controlledOpen = open !== undefined ? open : null;
-    lastControlledOpen = controlledOpen;
-    const ctx: FolderCtx = { fid, openMap, notify, controlledOpen, onToggle };
+  const known: PropShapes<TweakPanelProps> | false = (bakedDevMode ?? isDevMode()) && {
+    title: 'any', data: 'any', keys: 'any', rows: 'array', width: 'any', style: 'any', class: 'any', open: 'map', defaultOpen: 'map', onOpenChange: 'function',
+  };
+  const inst = guard.part<TweakPanelInstance, TweakPanelProps>(known, (props) => {
+    const { title, data, keys = {}, rows = [], width, style, class: extraClass } = props;
+    openValue.read(props.open, props.defaultOpen, props.onOpenChange);
+    const ctx: FolderCtx = { fid, open: openValue, notify: () => guard.host?.notify(), told };
 
     // data 省略でも keys だけで get 行を宣言できる (パイロット移行の報告 #1)。
     const autoRows = data || Object.keys(keys).length > 0 ? buildRows(data ?? {}, keys, '', ctx) : [];
@@ -615,15 +588,9 @@ export const createTweakPanel = (): TweakPanelInstance => {
       ...autoRows,
       ...rows,
     );
-  }) as TweakPanelInstance;
+  });
 
-  inst.attach = guard.attach;
-  inst.dispose = (): void => {
-    for (const k of Object.keys(openMap)) delete openMap[k];
-    lastControlledOpen = null;
-    guard.dispose();
-  };
-  inst.isOpen = (path: string): boolean => (lastControlledOpen ? !!lastControlledOpen[path] : !!openMap[path]);
+  inst.isOpen = (path: string): boolean => !!openValue.get()[path];
 
   return inst;
 };

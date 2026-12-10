@@ -42,8 +42,8 @@ export interface ToastInstance extends Component<void> {
  *   const toast = app.use(createToast());
  *   toast.show('保存しました', { type: 'success' });
  */
-export const createToast = (): ToastInstance => {
-  const guard: AttachGuard = createAttachGuard('createToast', { topLayer: true });
+export const createToast: () => ToastInstance = (...args: unknown[]) => {
+  const guard: AttachGuard = createAttachGuard('createToast', { topLayer: true, args });
   const items: ToastItem[] = [];
   let nextId = 0;
 

@@ -657,7 +657,7 @@
         keys === null
           ? null
           : box(
-            { key: id, visible: !!s.expanded[id] },
+            { key: id, open: !!s.expanded[id], duration: 180 },
             keys.length === 0 ? [emptyRow()] : keys.map((k) => node(value[k], [...path, k], Array.isArray(value))),
           ),
       );
@@ -718,14 +718,11 @@
               ),
             ),
             U.uiButton({ onclick: () => saveFile(s) }, U.uiIcon(ICONS.download, { size: 16 }), t('Save', { ja: '保存' })),
-            // With triggerChildren the dialog draws its own button, and gives the focus back to
-            // it when it closes.
-            // triggerChildren を渡すと、ダイアログが自分のボタンを描きます。閉じると、フォーカスは
-            // そのボタンに戻ります。
+            // When the dialog closes, the focus goes back to the button that opened it.
+            // ダイアログを閉じると、フォーカスは開いたボタンに戻ります。
+            U.uiButton({ 'aria-haspopup': 'dialog', onclick: () => resetDlg.open() }, t('Reset…', { ja: 'リセット…' })),
             resetDlg(
               {
-                triggerChildren: [t('Reset…', { ja: 'リセット…' })],
-                triggerVariant: 'default',
                 title: t('Go back to the demo data?', { ja: 'デモデータに戻しますか？' }),
                 actions: [
                   U.uiButton({ onclick: () => resetDlg.close() }, t('Cancel')),
@@ -747,7 +744,7 @@
       ),
     {
       setup: (a) => {
-        box = a.use(U.createCollapseBox({ duration: 180 }));
+        box = a.use(U.createCollapseBox());
         resetDlg = a.use(U.createDialog());
         toast = a.use(U.createToast());
         focusWhen = a.use(U.createFocusWhen());

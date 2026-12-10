@@ -100,9 +100,9 @@
 
   // Demo 1. Uncontrolled tabs: pass `items` (key, label, children) and nothing else. The component
   // remembers the selected tab; the first one is selected at the start unless you pass
-  // `defaultActive`. Only the selected tab is in the Tab key order; the arrow keys move between tabs.
+  // `defaultValue`. Only the selected tab is in the Tab key order; the arrow keys move between tabs.
   // 実演 1。部品に任せる書き方のタブです。`items` (key・label・children) だけを渡します。選択中のタブは部品が覚えます。
-  // `defaultActive` を渡さなければ、最初は先頭のタブが選ばれます。Tab キーで移動できるのは選択中のタブだけで、
+  // `defaultValue` を渡さなければ、最初は先頭のタブが選ばれます。Tab キーで移動できるのは選択中のタブだけで、
   // タブの間は矢印キーで移動します。
   const plainTabsDemo = () =>
     demo(
@@ -112,7 +112,7 @@
         { ja: 'タブをクリックしてください。キーボードでは、Tab キーで選択中のタブへ移動し、← → でタブを切り替え、Home / End で先頭 / 末尾のタブへ移動します。' },
       ),
       plainTabs({
-        defaultActive: 'notifications',
+        defaultValue: 'notifications',
         items: [
           { key: 'profile', label: t('Profile', { ja: 'プロフィール' }), children: [t('Your name and photo.', { ja: '名前と写真の設定です。' })] },
           { key: 'notifications', label: t('Notifications', { ja: '通知' }), children: [t('Choose which emails you receive.', { ja: '受け取るメールの種類を選びます。' })] },
@@ -121,11 +121,11 @@
       }),
     );
 
-  // Demo 2. Controlled tabs: `active` says which tab is selected, and it comes from your state.
-  // Selecting a tab calls onChange(key); the tab only changes because the handler writes the state.
+  // Demo 2. Controlled tabs: `value` says which tab is selected, and it comes from your state.
+  // Selecting a tab calls onValueChange(next); the tab only changes because the handler writes the state.
   // Anything else that writes s.step, like the Back and Next buttons here, switches the tab as well.
-  // 実演 2。state で持つ書き方のタブです。`active` に選択中のタブを渡し、その値は自分の state から取ります。
-  // タブを選ぶと onChange(key) が呼ばれます。タブが切り替わるのは、その中で state に書き込むからです。
+  // 実演 2。state で持つ書き方のタブです。`value` に選択中のタブの key を渡し、その値は自分の state から取ります。
+  // タブを選ぶと onValueChange(next) が呼ばれます。タブが切り替わるのは、その中で state に書き込むからです。
   // s.step に書き込むものなら何でも (ここでは「戻る」「次へ」ボタン)、同じようにタブを切り替えられます。
   const STEPS = ['account', 'plan', 'confirm'];
   const stepTabsDemo = (s) => {
@@ -133,12 +133,12 @@
     return demo(
       t('createTabs: your state decides', { ja: 'createTabs: 自分の state で持つ' }),
       t(
-        'The Back and Next buttons are outside the tabs: they just assign s.step. Clicking a tab does the same through onChange.',
-        { ja: '「戻る」「次へ」ボタンはタブの外にあり、s.step に代入しているだけです。タブのクリックも、onChange を通して同じことをしています。' },
+        'The Back and Next buttons are outside the tabs: they just assign s.step. Clicking a tab does the same through onValueChange.',
+        { ja: '「戻る」「次へ」ボタンはタブの外にあり、s.step に代入しているだけです。タブのクリックも、onValueChange を通して同じことをしています。' },
       ),
       stepTabs({
-        active: s.step,
-        onChange: (key) => { s.step = key; },
+        value: s.step,
+        onValueChange: (next) => { s.step = next; },
         items: [
           { key: 'account', label: t('1. Account', { ja: '1. アカウント' }), children: [t('Step 1: who are you?', { ja: '手順 1: アカウントの情報を入力します。' })] },
           { key: 'plan', label: t('2. Plan', { ja: '2. プラン' }), children: [t('Step 2: pick a plan.', { ja: '手順 2: プランを選びます。' })] },
@@ -170,8 +170,8 @@
       ),
       viewTabs({
         variant: 'pill',
-        active: s.view,
-        onChange: (key) => { s.view = key; },
+        value: s.view,
+        onValueChange: (next) => { s.view = next; },
         items: [
           { key: 'list', label: t('List', { ja: '一覧' }) },
           { key: 'grid', label: t('Grid', { ja: '格子' }) },
@@ -181,12 +181,11 @@
     );
   };
 
-  // Demo 4. Uncontrolled accordion: pass `items` (id, title, children). The component remembers
-  // which panels are open; `defaultOpen` (an option of createAccordion, see `setup`) opens q1 at
-  // the start. With multi: false, opening one panel closes the others; the default lets several
+  // Demo 4. Uncontrolled accordion: pass `items` (key, label, children), as for the tabs. The
+  // component remembers which panels are open; `defaultOpen` ({ key: true }) opens q1 at the start. With multi: false, opening one panel closes the others; the default lets several
   // stay open. Each header is a real button, so Enter and Space work on it.
-  // 実演 4。部品に任せる書き方のアコーディオンです。`items` (id・title・children) を渡します。どのパネルが開いているかは
-  // 部品が覚えます。`defaultOpen` (createAccordion のオプション。`setup` を見てください) で、最初に q1 を開いています。
+  // 実演 4。部品に任せる書き方のアコーディオンです。タブと同じ `items` (key・label・children) を渡します。
+  // どのパネルが開いているかは部品が覚えます。`defaultOpen` ({ key: true }) で、最初に q1 を開いています。
   // multi: false にすると、1 つを開けばほかは閉じます。既定では複数を同時に開けます。
   // 見出しは本物のボタンなので、Enter キーと Space キーで開閉できます。
   const faqDemo = (s) =>
@@ -199,32 +198,33 @@
       U.bindCheckbox(s, 'multi', t('Let several panels stay open (multi: true)', { ja: '複数のパネルを同時に開けるようにする (multi: true)' })),
       faq({
         multi: s.multi,
+        defaultOpen: { q1: true },
         items: [
           {
-            id: 'q1',
-            title: t('Do I need a build step?', { ja: 'ビルドは必要ですか？' }),
+            key: 'q1',
+            label: t('Do I need a build step?', { ja: 'ビルドは必要ですか？' }),
             children: [t('No. Two <script> tags and one CSS <link> are enough.', { ja: 'いいえ。<script> 2 本と CSS の <link> 1 本だけで動きます。' })],
           },
           {
-            id: 'q2',
-            title: t('How do I register a stateful component?', { ja: '状態を持つ部品はどう登録しますか？' }),
+            key: 'q2',
+            label: t('How do I register a stateful component?', { ja: '状態を持つ部品はどう登録しますか？' }),
             children: [t('Once, with app.use(createAccordion()).', { ja: 'app.use(createAccordion()) で 1 回だけ登録します。' })],
           },
           {
-            id: 'q3',
-            title: [U.uiIcon(ICON_INFO, { size: 16 }), ' ', t('Can a title contain more than text?', { ja: '見出しに文字以外を入れられますか？' })],
-            children: [t('Yes. A title can be any nodes, for example an icon followed by text.', { ja: 'はい。見出しには、アイコンと文字の組み合わせなど、任意のノードを渡せます。' })],
+            key: 'q3',
+            label: [U.uiIcon(ICON_INFO, { size: 16 }), ' ', t('Can a label contain more than text?', { ja: '見出しに文字以外を入れられますか？' })],
+            children: [t('Yes. A label can be any nodes, for example an icon followed by text.', { ja: 'はい。見出しには、アイコンと文字の組み合わせなど、任意のノードを渡せます。' })],
           },
         ],
       }),
     );
 
-  // Demo 5. Controlled accordion: `open` is an object { id: true or false } from your state.
-  // Clicking a header calls onToggle(id, nextOpen, nextMap); nextMap is the whole next object, so
-  // storing it is all the handler has to do. The buttons below write the same state directly.
+  // Demo 5. Controlled accordion: `open` is an object { key: true or false } from your state.
+  // Clicking a header calls onOpenChange(next, key); next is the whole next object, so storing
+  // it is all the handler has to do. The buttons below write the same state directly.
   // A closed panel is inert: its controls are skipped by the Tab key and hidden from screen readers.
-  // 実演 5。state で持つ書き方のアコーディオンです。`open` に、自分の state にある { id: true か false } のオブジェクトを渡します。
-  // 見出しをクリックすると onToggle(id, nextOpen, nextMap) が呼ばれます。nextMap は次の状態のオブジェクト全体なので、
+  // 実演 5。state で持つ書き方のアコーディオンです。`open` に、自分の state にある { key: true か false } のオブジェクトを渡します。
+  // 見出しをクリックすると onOpenChange(next, key) が呼ばれます。next は次の状態のオブジェクト全体なので、
   // それを state に入れるだけで済みます。下のボタンは、同じ state に直接書き込んでいます。
   // 閉じたパネルは inert になり、中の操作部品は Tab キーで飛ばされ、スクリーンリーダーからも隠されます。
   const settingsDemo = (s) =>
@@ -241,21 +241,21 @@
       ),
       settings({
         open: s.open,
-        onToggle: (id, nextOpen, nextMap) => { s.open = nextMap; },
+        onOpenChange: (next) => { s.open = next; },
         items: [
           {
-            id: 'general',
-            title: t('General', { ja: '一般' }),
+            key: 'general',
+            label: t('General', { ja: '一般' }),
             children: [U.bindInput(s, 'nickname', { 'aria-label': t('Nickname', { ja: 'ニックネーム' }), placeholder: t('Nickname', { ja: 'ニックネーム' }) })],
           },
           {
-            id: 'network',
-            title: t('Network', { ja: 'ネットワーク' }),
+            key: 'network',
+            label: t('Network', { ja: 'ネットワーク' }),
             children: [U.bindInput(s, 'proxy', { 'aria-label': t('Proxy server', { ja: 'プロキシサーバー' }), placeholder: t('Proxy server', { ja: 'プロキシサーバー' }) })],
           },
           {
-            id: 'advanced',
-            title: t('Advanced', { ja: '詳細' }),
+            key: 'advanced',
+            label: t('Advanced', { ja: '詳細' }),
             children: [U.uiButton(t('Reset all settings', { ja: 'すべての設定を初期化' }))],
           },
         ],
@@ -285,7 +285,7 @@
         plainTabs = a.use(U.createTabs());
         stepTabs = a.use(U.createTabs());
         viewTabs = a.use(U.createTabs());
-        faq = a.use(U.createAccordion({ defaultOpen: { q1: true } }));
+        faq = a.use(U.createAccordion());
         settings = a.use(U.createAccordion());
       },
     },

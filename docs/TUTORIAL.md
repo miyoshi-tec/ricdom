@@ -150,7 +150,7 @@ Now, let's look at some actual code.
 First, load ricdom. It takes one `<script>` tag. Your page needs no build.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
 ```
 
 (This loads the file from jsDelivr, a CDN that serves the files of the npm package. There is
@@ -224,8 +224,8 @@ button({ style: { height: '70px', background: '#e77' }, onclick: () => alert('HE
 
 I think you can see that the content of the HTML is expressed almost as is.
 
-- `style` is written **as an object**. JAVIS also accepted a string, but ricdom takes objects only
-  (the reason is in chapter 7). Write the keys as they are, like `background`, or in camelCase, like
+- `style` is written **as an object**. A string works too, as it did in JAVIS, but ricdom recommends the
+  object (the reason is in chapter 7). Write the keys as they are, like `background`, or in camelCase, like
   `backgroundColor`
 - For `onclick`, specify the function to be called when the element is clicked
 
@@ -451,15 +451,16 @@ ricdom.createApp('#app', { r: 200, g: 200, b: 200 }, (s) => div(
 </script>
 ```
 
-### Why `style` became objects only
+### Why `style` is better as an object
 
-In JAVIS you could write `style` as either a string or an object. ricdom takes objects only. The
-reason is "updating only a part".
+In JAVIS you could write `style` as either a string or an object. ricdom also accepts a string, but it
+turns it into an object first. The reason is "updating only a part".
 
 ricdom compares the object it drew last time with the object this time, and updates the DOM
 **only where something changed**. If `style` is an object, it can tell that "only `background`
-changed", so it does not touch `padding`. With a string, all it can do is compare the whole thing
-again; it cannot tell which property changed, so it ends up rewriting the lot.
+changed", so it does not touch `padding`. As long as it is a string, all you can do is compare the
+whole thing; you cannot tell which property changed. If you write the object yourself, that extra step is
+not needed, and an editor can check the names.
 
 ```js
 // last time

@@ -140,21 +140,21 @@
         h2(t('Floating surfaces (with backdrop-filter)', { ja: 'フローティング面 (backdrop-filter あり)' })),
         div(
           { class: 'row' },
+          U.uiButton({ variant: 'primary', 'aria-haspopup': 'dialog', onclick: () => dlg.open() }, t('Open dialog', { ja: 'ダイアログを開く' })),
           dlg(
             {
-              triggerChildren: [t('Open dialog', { ja: 'ダイアログを開く' })],
               title: t('Confirm', { ja: '確認' }),
               actions: [U.uiButton({ variant: 'primary', onclick: () => dlg.close() }, 'OK')],
             },
             t('The body of this dialog is frosted glass too.', { ja: 'このダイアログの本文の背景もフロストガラスです。' }),
           ),
           menu(
-            { trigger: [t('Popup menu ▾', { ja: 'ポップアップメニュー ▾' })] },
+            { trigger: t('Popup menu ▾', { ja: 'ポップアップメニュー ▾' }) },
             U.uiButton({ onclick: () => toast.show(t('Selected item A', { ja: '項目 A を選択' })) }, t('Item A', { ja: '項目 A' })),
             U.uiButton({ onclick: () => toast.show(t('Selected item B', { ja: '項目 B を選択' })) }, t('Item B', { ja: '項目 B' })),
           ),
           dd(
-            { label: t('Dropdown: ', { ja: 'ドロップダウン: ' }) + s.name, chevron: true },
+            { trigger: t('Dropdown: ', { ja: 'ドロップダウン: ' }) + s.name + ' ▾' },
             ['name', 'date', 'size'].map((v) => U.uiButton({ onclick: () => dd.close() }, v)),
           ),
           U.uiButton({ onclick: () => toast.show(t('Saved', { ja: '保存しました' }), { type: 'success' }) }, t('Show a toast', { ja: 'トーストを出す' })),

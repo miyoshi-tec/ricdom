@@ -16,9 +16,9 @@ describe('実ブラウザ: createCollapseBox', () => {
     let box: ReturnType<typeof createCollapseBox>;
     let visible = false;
     const handle = createApp('#app', {}, () =>
-      box ? box({ visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
+      box ? box({ duration: 50, open: visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
     );
-    box = handle.use(createCollapseBox({ duration: 50 }));
+    box = handle.use(createCollapseBox());
     await flush();
     expect(app.querySelector('.ric-collapse-box')).toBeNull();
 
@@ -38,9 +38,9 @@ describe('実ブラウザ: createCollapseBox', () => {
     let box: ReturnType<typeof createCollapseBox>;
     let visible = true;
     const handle = createApp('#app', {}, () =>
-      box ? box({ visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
+      box ? box({ duration: 50, open: visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
     );
-    box = handle.use(createCollapseBox({ duration: 50 }));
+    box = handle.use(createCollapseBox());
     await flush();
     await flush(300); // open 完了まで待つ
     expect(app.querySelector('.ric-collapse-box')).not.toBeNull();
@@ -59,19 +59,19 @@ describe('実ブラウザ: createCollapseBox', () => {
 // 来ない。「開いている途中」の状態が 700ms の保険のタイマーまで続き、その間は height: 0px が
 // 付いたままなので、**開いた直後に足した中身が見えない** (空のフォルダを開いてから値を足す操作)。
 describe('実ブラウザ: createCollapseBox を中身が空のまま開いても、後から足した中身がすぐ見える (2.0.0-alpha.36)', () => {
-  const mount = async (direction: 'v' | 'h' | 'both') => {
+  const mount = async (direction: 'vertical' | 'horizontal' | 'both') => {
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
     const data = { visible: false, rows: [] as string[] };
     const handle = createApp('#app', {}, () =>
-      box ? box({ visible: data.visible }, data.rows.map((r) => ({ tag: 'p', style: { margin: '0', height: '30px', width: '80px' }, children: [r] }))) : null,
+      box ? box({ direction, duration: 50, open: data.visible }, data.rows.map((r) => ({ tag: 'p', style: { margin: '0', height: '30px', width: '80px' }, children: [r] }))) : null,
     );
-    box = handle.use(createCollapseBox({ direction, duration: 50 }));
+    box = handle.use(createCollapseBox());
     await flush();
     return { app, handle, data };
   };
 
-  for (const direction of ['v', 'h', 'both'] as const) {
+  for (const direction of ['vertical', 'horizontal', 'both'] as const) {
     it(`direction: '${direction}' — 空で開いて 100ms 後に中身を足すと、700ms を待たずに見える`, async () => {
       const { app, handle, data } = await mount(direction);
       data.visible = true;
@@ -94,8 +94,8 @@ describe('実ブラウザ: createCollapseBox を中身が空のまま開いて�
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
     const data = { visible: false };
-    const handle = createApp('#app', {}, () => (box ? box({ visible: data.visible }, { tag: 'p', style: { margin: '0', height: '200px' }, children: ['x'] }) : null));
-    box = handle.use(createCollapseBox({ duration: 300 }));
+    const handle = createApp('#app', {}, () => (box ? box({ duration: 300, open: data.visible }, { tag: 'p', style: { margin: '0', height: '200px' }, children: ['x'] }) : null));
+    box = handle.use(createCollapseBox());
     await flush();
     data.visible = true;
     handle.renderNow();

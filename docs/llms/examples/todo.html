@@ -60,8 +60,8 @@
       ),
       tabs({
         variant: 'pill',
-        active: s.filter,
-        onChange: (key) => { s.filter = key; },
+        value: s.filter,
+        onValueChange: (next) => { s.filter = next; },
         items: [{ key: 'all', label: 'All' }, { key: 'open', label: 'Open' }, { key: 'done', label: 'Done' }],
       }),
       uiPanel(shown.length ? shown.map((it) => row(s, it)) : uiText({ variant: 'muted' }, 'Nothing here.')),

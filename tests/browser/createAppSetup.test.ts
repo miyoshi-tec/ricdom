@@ -16,7 +16,7 @@ describe('実ブラウザ: createApp の setup オプション', () => {
   it('setup 内で use() した dialog が初回 render から開閉できる', async () => {
     const app = setupApp();
     let dlg: ReturnType<typeof createDialog>;
-    createApp('#app', {}, () => dlg!({ triggerChildren: ['開く'], title: 't' }, '本文'), {
+    createApp('#app', {}, () => [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg!({ title: 't' }, '本文')], {
       setup: (a) => {
         dlg = a.use(createDialog());
       },

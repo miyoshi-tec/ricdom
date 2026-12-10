@@ -45,6 +45,8 @@ export interface MdEditorProps extends UiTextareaProps {
   value?: string;
   /** 'none' で装飾なしの素の uiTextarea にフォールバックする (既定 'markdown') */
   highlight?: 'markdown' | 'none';
+  /** この文字数を超える入力は色分けせず、素の textarea として描く (既定 200,000)。 */
+  maxHighlightLength?: number;
   // consumer がラッパーを flex item としてサイズ指定したい、という要望
   // (App-C 追報 4、2026-09-17) に対応して追加した。
   /**
@@ -115,23 +117,15 @@ const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
 
 let nextMdEditorId = 0;
 
-// 公開 API の点検 (2026-11-14) で名前を付けた: ほかの部品は CreateXxxOptions を export しているのに、
-// ここだけ引数の型が無名で、利用者が自分の設定オブジェクトに型を付けられなかった。
-export interface CreateMdEditorOptions {
-  /** この文字数を超える入力は色分けせず、素の textarea として描く (既定 200,000)。 */
-  maxHighlightLength?: number;
-}
-
 /**
  * uiTextarea と同じ props/DOM 挙動を保ったまま、Markdown ソースを VS Code 風に色分け表示する
  * textarea を作る。状態を持つため `app.use()` で登録する。
  *   const md = app.use(createMdEditor());
  *   md({ value: s.body, oninput: (ev) => { s.body = ev.target.value; } })
  */
-export const createMdEditor = (options: CreateMdEditorOptions = {}): MdEditorInstance => {
-  const { maxHighlightLength = 200_000 } = options;
+export const createMdEditor: () => MdEditorInstance = (...args: unknown[]) => {
   const id = ++nextMdEditorId;
-  const guard: AttachGuard = createAttachGuard('createMdEditor');
+  const guard: AttachGuard = createAttachGuard('createMdEditor', { args });
 
   // 直近にミラーへ反映済みのテキスト (再構築が必要かどうかの同期比較用)
   let lastMirroredText: string | null = null;
@@ -286,14 +280,12 @@ export const createMdEditor = (options: CreateMdEditorOptions = {}): MdEditorIns
     if (typeof setTimeout !== 'undefined') syncBackstopId = setTimeout(run, SYNC_BACKSTOP_MS);
   };
 
-  const inst = ((props: MdEditorProps = {}): RicNode => {
-    const host = guard.ensure();
-    if (!host) return null;
-
+  // 知らない指定は <textarea> の属性になるので、検査の表は渡さない
+  const inst = guard.part<MdEditorInstance, MdEditorProps>(false, (props) => {
     // wrapperClass/wrapperStyle はここで最初に取り除く — 'none'/閾値超えのフォールバック
     // (下記) は rest をそのまま uiTextarea に渡すだけなので、この時点で除いておけば
     // 「ラッパーが無いフォールバックでは静かに無視される」契約が自動的に成り立つ。
-    const { highlight = 'markdown', wrapperClass, wrapperStyle, ...rest } = props;
+    const { highlight = 'markdown', maxHighlightLength = 200_000, wrapperClass, wrapperStyle, ...rest } = props;
     const value = typeof rest.value === 'string' ? rest.value : '';
 
     // エスケープハッチ: 'none' または閾値超えは「装飾なしの uiTextarea そのもの」を返す
@@ -349,9 +341,8 @@ export const createMdEditor = (options: CreateMdEditorOptions = {}): MdEditorIns
       mirrorNode,
       textareaNode,
     );
-  }) as MdEditorInstance;
+  });
 
-  inst.attach = guard.attach;
   inst.dispose = (): void => {
     if (syncScheduled) {
       syncScheduled = false;

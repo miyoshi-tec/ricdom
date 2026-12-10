@@ -52,9 +52,9 @@ describe('実ブラウザ smoke: ricdom + ricdom/ui の IIFE 2 本 + CSS <link>'
     expect(typeof ricdomUI!.createDialog).toBe('function');
 
     document.body.innerHTML = '<div id="app"></div>';
-    let dlg: (props: unknown, ...children: unknown[]) => unknown;
-    const app = ricdom!.createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 'smoke' }, '本文') : null)) as Record<string, unknown> & {
-      use: (part: unknown) => (props: unknown, ...children: unknown[]) => unknown;
+    let dlg: ((props: unknown, ...children: unknown[]) => unknown) & { open(): void };
+    const app = ricdom!.createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 'smoke' }, '本文')] : null)) as Record<string, unknown> & {
+      use: (part: unknown) => typeof dlg;
     };
     dlg = app.use(ricdomUI!.createDialog());
     await flush(100);

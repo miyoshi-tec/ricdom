@@ -10,19 +10,19 @@
 //   const tip = app.use(createTooltip());
 //   render 内: tip({ content: 'ヒントテキスト' }, uiButton('?'))
 
-import { component } from '../tags.js';
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
-import { UI_ROLE } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { type Pos, posToStyle } from './internal/popupPosition.js';
 import { div, span } from './internal/tags.js';
 
-export type TooltipDir = 'auto' | 'top' | 'bottom' | 'right' | 'left';
+export type TooltipPlacement = 'auto' | 'top' | 'bottom' | 'right' | 'left';
 
 /** 子は、ホバー・フォーカスの対象 */
 export interface TooltipProps {
   content: RicNode;
-  dir?: TooltipDir;
+  /** どちら側に出すか (既定 'auto' = 入る側) */
+  placement?: TooltipPlacement;
 }
 
 let nextTooltipId = 0;
@@ -34,17 +34,17 @@ export type TooltipInstance = Component<TooltipProps, RicNode>;
  *   const tip = app.use(createTooltip());
  *   tip({ content: 'ヒント' }, uiButton('?'))
  */
-export const createTooltip = (): TooltipInstance => {
+export const createTooltip: () => TooltipInstance = (...args: unknown[]) => {
   const id = ++nextTooltipId;
   const tooltipId = `ricdom-tooltip-${id}`;
-  const guard: AttachGuard = createAttachGuard('createTooltip', { topLayer: true });
+  const guard: AttachGuard = createAttachGuard('createTooltip', { topLayer: true, args });
 
   let isOpen = false;
   let pos: Pos = {};
   let dir: 'top' | 'bottom' | 'right' | 'left' = 'top';
   let contentLast: RicNode = null;
 
-  const show = (triggerEl: Element, preferredDir: TooltipDir): void => {
+  const show = (triggerEl: Element, preferredDir: TooltipPlacement): void => {
     const rect = triggerEl.getBoundingClientRect();
     const POP_H = 34;
     const POP_W = 120;
@@ -93,12 +93,12 @@ export const createTooltip = (): TooltipInstance => {
   // そこで document の focusin / focusout を登録中ずっと聞き、「この tooltip の span の中か」を
   // マーカー属性で判定する。keydown は出ている間だけ聞く。
   const marker = String(id);
-  let dirLast: TooltipDir = 'auto';
+  let placementLast: TooltipPlacement = 'auto';
   const triggerOf = (target: EventTarget | null): Element | null =>
     target instanceof Element ? target.closest(`[data-ricdom-tooltip-id="${marker}"]`) : null;
   const handleFocusIn = (ev: FocusEvent): void => {
     const el = triggerOf(ev.target);
-    if (el) show(el, dirLast);
+    if (el) show(el, placementLast);
   };
   const handleFocusOut = (ev: FocusEvent): void => {
     const el = triggerOf(ev.target);
@@ -131,13 +131,10 @@ export const createTooltip = (): TooltipInstance => {
     return { children: next, onChild: true };
   };
 
-  const inst = component<TooltipProps>((props, children) => {
-    const host = guard.ensure();
-    if (!host) return null;
-
+  const inst = guard.part<TooltipInstance, TooltipProps>((bakedDevMode ?? isDevMode()) && { content: 'any', placement: 'string', children: 'any' }, (props, children) => {
     contentLast = props.content;
-    const dirOpt = props.dir ?? 'auto';
-    dirLast = dirOpt;
+    const placement = props.placement ?? 'auto';
+    placementLast = placement;
     const described = describe(children);
 
     return span(
@@ -150,12 +147,12 @@ export const createTooltip = (): TooltipInstance => {
         // document の focusin / focusout が「この tooltip の中か」を判定するためのマーカー
         'data-ricdom-tooltip-id': marker,
         ...(described.onChild ? {} : { 'aria-describedby': tooltipId }),
-        onmouseenter: (ev: MouseEvent) => show(ev.currentTarget as Element, dirOpt),
+        onmouseenter: (ev: MouseEvent) => show(ev.currentTarget as Element, placement),
         onmouseleave: hide,
       },
       described.children,
     );
-  }) as TooltipInstance;
+  });
 
   inst.renderPortal = (): RicNode => {
     if (!guard.host || !isOpen) return null;

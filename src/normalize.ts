@@ -3,13 +3,14 @@
 // v1 (src/ricdom.js) の normalize_ric_node / normalize_style / is_json_equal /
 // normalize_children を TypeScript + camelCase + `children` 命名へ移植したもの。
 // アルゴリズム自体は v1 から変更していない (v1 踏襈)。差分:
-//   - style は object のみ (v1 は string/array/object の 3 形態、設計書 §3.1 で統一)
+//   - style の正規の形は object (設計書 §3.1)。文字列も受けて object に直す (2.0.0-alpha.43、設計書 §68)
 //   - ctx → children
 //   - 島は明示フラグ `island: true` (v1 は「ctx 省略」で暗黙に島だった、設計書 §3.1 判断 e)
 //   - tag は必須 (v1 は `raw_node.tag ?? 'div'` で省略時に暗黙に div 扱いだったが、
 //     v2 では型上必須にし、実行時に tag 欠落なら console.error + 不可視扱いにする。
 //     設計書 §12)
 
+import { bakedDevMode, isDevMode } from './reactivity.js';
 import type { RicNode } from './types.js';
 
 // =====================================================================
@@ -23,12 +24,29 @@ export const convertStyleKeyToCamel = (key: string): string => {
   return key.replace(/-([a-z])/g, (_, char: string) => char.toUpperCase());
 };
 
-// object 限定は設計書 §3.1。
-/** style は object 限定。キーをキャメルケースに統一して返す。 */
-export const normalizeStyle = (style: Record<string, string | number> | undefined): Record<string, string | number> => {
+// 文字列の style (HTML の書き方) を object に直す。型は object だけを許すので、来るのは主に JavaScript から。
+// component() も同じ関数を通す: 部品は `{ ...style, gap }` のように重ねるので、描く前に object になっている必要がある。
+// 区切りの `;` は、引用符と括弧の中 (url(data:…;base64,…)) では区切りと見ない。inline の style は
+// もともと通常の規則に勝つので、`!important` は外して値だけを使う (DOM の style への代入は、付いていると無視する)。
+let toldStringStyle = false;
+export const styleToObject = <T>(style: T): T | Record<string, string> => {
+  if (typeof style !== 'string') return style;
+  const result: Record<string, string> = {};
+  for (const [, key, value] of style.matchAll(/([\w-]+)\s*:((?:[^;"'(]|"[^"]*"|'[^']*'|\([^)]*\))+)/g)) result[convertStyleKeyToCamel(key!)] = value!.replace(/!important/i, '').trim();
+  if ((bakedDevMode ?? isDevMode()) && !toldStringStyle) {
+    toldStringStyle = true;
+    console.info(`ricdom: style は文字列でも動きますが、できるだけオブジェクトで書いてください (値ごとに差し替えられ、型の検査も効きます)。
+  "${style}"
+  → style: ${JSON.stringify(result)}`);
+  }
+  return result;
+};
+
+/** キーをキャメルケースに統一して返す。 */
+export const normalizeStyle = (style: Record<string, string | number> | string | undefined): Record<string, string | number> => {
   if (!style) return {};
   const result: Record<string, string | number> = {};
-  for (const [key, val] of Object.entries(style)) {
+  for (const [key, val] of Object.entries(styleToObject(style))) {
     result[convertStyleKeyToCamel(key)] = val;
   }
   return result;

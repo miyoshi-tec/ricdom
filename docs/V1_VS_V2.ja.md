@@ -31,7 +31,7 @@
 | 元 state の直接変更 | 反応しない | 反応しない (**FACT として docs に明記**) |
 | diff 対象外の島 | `ctx` を省略した要素 | **`island: true`** の明示フラグ (`children` 省略は空要素) |
 | `{}` ノード | 不可視 | **`tag` は型上必須** (実行時欠落は console.error + 不可視) |
-| `style` | string / object / array | **object のみ** |
+| `style` | string / object / array | **object** (string も受け付けて object に直す。dev ビルドは object を勧める知らせを 1 回出す、alpha.43)。array は無い |
 | `class` | string / array | **string / array / `Record<string, boolean>`** (上位互換の追加。v1 の 2 形はそのまま動き、真偽値マップ `{ active: true, disabled: false }` も新たに受け付ける — v1→v2 パリティ一括監査 #13) |
 | 編集中ガード | ui_tweak の number 行だけ部品側で実装 | **コアの規則**: フォーカス中の input/textarea/select に `value` を再適用しない |
 | select の value/option 順 | v0.3.38 でコア修正 | 同じ (継承) |
@@ -52,7 +52,7 @@
 | page 部品 | `create_ui_page` (テーマ + CSS 注入 + portal drain の要 + `.ric-page` への bg/fg/font-size 塗り + `padding: var(--ric-gap-md)` / `overflow: hidden` / `box-sizing: border-box`) | **廃止** (役割は `applyTheme` / CSS 1 枚 / portal ホストに分解)。`create_ui_page` が塗っていた **bg/fg/font-size のみ** `applyTheme` した要素自身に塗られる形でパリティ確保 (bg/fg は alpha.3〜、font-size は alpha.6〜)。**`padding`/`overflow`/`box-sizing` はパリティ対象外** — `applyTheme` を当てた要素がページ全体とは限らないため (詳細・補償 CSS は下記「移行の落とし穴」節) |
 | panel (状態を持つ) | `create_ui_panel` (state を持つ panel ファクトリ、`app.use()` 相当の暗黙注入で theme/density/fontSize を自身に適用) | **廃止** (v1→v2 パリティ一括監査 #11)。状態を持たない **`uiPanel`** (レイアウトのみ) + 要素への **`applyTheme`**(テーマの島) の組み合わせで同じ結果を表現する。`create_ui_panel` が内部で持っていた「自分の theme/density/fontSize を自分に適用する」処理を、`uiPanel` が返す要素の ref に対して呼び出し側が `applyTheme(el, {...})` するだけで再現できるため、専用ファクトリを維持する理由が無かった |
 | a11y | 意図的に最小 (inline_menu に ARIA なし、dialog に focus trap なし) | **APG 準拠を初期設計に**: dialog = focus trap + `inert` + Esc 復帰、menu = 矢印キー、tabs = roving tabindex、splitter = 矢印キーリサイズ、toast = `aria-live` |
-| popup | `create_ui_popup` (label / icon / menu モード混在、`open_at` v0.4.3) | **`createPopup` = menu 専用** (`openAt` 継承) + **`createDropdown`** (Popover、新設)。トリガーの見た目 (icon+ghost の丸ボタン等) は `trigger` に **object 形** `{ icon?, label?, ghost?, size?, class?, style? }` を渡すと再現できる (alpha.2、v1 parity)。従来の `RicNode`/`RicNode[]` 形と二択。**`createDropdown` は同じ見た目を top-level props (`label`/`icon`/`chevron`/`ghost`) で指定する** (`trigger` object 形は持たない、canon 1 つ) — 見た目の指定場所が部品によって違う点に注意。指定場所だけでなく **`label` の型の幅まで違っていた** (`PopupTriggerObject.label` は `RicNode \| RicNode[]` なのに `DropdownProps.label` は `string` のみ) が、App-F (第 10 号) の報告で `DropdownProps.label` も `RicNode \| RicNode[]` に揃え解消した (2.0.0-alpha.12)。**`.ric-dropdown__trigger--label` の CSS `width` は v1 `100%` → v2 `auto`** (意図的な変更。v1 は親幅いっぱいに広がる見た目だったが、v2 は内容幅に収まる見た目にした。App-F / App-D / App-A の 3 パイロットが `auto` の見た目のまま移行を確認済み — v1→v2 パリティ一括監査 #9。再検討条件: 親幅いっぱいに依存したレイアウトを組んでいた consumer から実害報告があった場合) |
+| popup | `create_ui_popup` (label / icon / menu モード混在、`open_at` v0.4.3) | **`createPopup` = menu 専用** (`openAt` 継承) + **`createDropdown`** (Popover、新設)。開くボタンは、どちらも `trigger` に **`uiButton(…)` をそのまま渡す** (文字だけなら `trigger: 'ファイル'`、alpha.43)。alpha.42 までの object 形 `{ icon, label, ghost, size }` と、`createDropdown` の `label`/`icon`/`chevron`/`ghost` は廃止。ボタンの幅は内容の幅 (v1 は親の幅いっぱい)。広げたいときは `uiButton` に `style: { width: '100%' }` を渡す |
 | 外側クリック検知 | `watch_outside_click(el, handler)` (公開ヘルパー、`ric_ui/dom_helpers.js`) | **廃止** (v1→v2 パリティ一括監査 #10)。中身は `document.addEventListener('pointerdown', handler)` 1 行相当 (v1 実装も 5 行程度) だったため、専用ヘルパーを持たず consumer が直接書く方針にした。代替:<br>`document.addEventListener('pointerdown', (ev) => { if (!el.contains(ev.target as Node)) handler(ev); });`<br>（`createPopup`/`createDropdown` 自身の light-dismiss は内部で同種のロジックを持っており、この項は「自作コンポーネントで同じことをしたい」consumer 向け）。再検討条件: 2 consumer 以上から専用ヘルパーの要望があった場合 |
 | tabs | `ui_tabs` は**純関数** (`bind_tabs` で外側から controlled 制御、部品自体は状態を持たない) | **`createTabs` は状態を持つ部品** (`app.use(createTabs())` が必須、v1 の `ui_tabs` をそのまま呼ぶだけのコードは動かない)。controlled / **uncontrolled**。全 item に `children` が無ければ tabpanel を描かない**パネル無しモード** (alpha.2、セグメントコントロール用途)。**`bind_tabs` に対応する v2 専用ヘルパーは無い** (v1→v2 パリティ一括監査 #17) — `createTabs` 自体が controlled/uncontrolled の両方を内包する設計になったため、外付けの bind ヘルパーで controlled 化する必要がそもそも無くなった |
 | layout の `gap` | `ui_row({gap})` は正式 prop | **`uiRow`/`uiCol` の `gap` prop は復活** (alpha.2 — v2 は当初 rest 経由の属性化で黙って崩れていた、25 箇所以上で報告)。`uiGrid` の `gap` は元から存在 |
@@ -119,10 +119,10 @@ v1 では `s.acc = create_ui_accordion()` のように **state のどのキー�
 
 | v1 | v2 |
 |---|---|
-| `s.acc = create_ui_accordion({ default_open: { a: true } })` | `setup: (a) => { acc = a.use(createAccordion({ defaultOpen: { a: true } })); }` |
+| `s.acc = create_ui_accordion({ default_open: { a: true } })` | `setup: (a) => { acc = a.use(createAccordion()); }`。`defaultOpen: { a: true }` は描くときに渡す |
 | `s.dlg = create_ui_dialog()` | `setup: (a) => { dlg = a.use(createDialog()); }` |
 
-（render 内で使う呼び出し自体は `s.acc({ items, ctx })` → `acc({ items, children })` のような
+（render 内で使う呼び出し自体は `s.acc({ items })` → `acc({ items })` のような
 ノード変換のみで、部品オブジェクトそのものの呼び出し方は変わらない。)
 
 ### 二段階配線のもう 1 つの解: `app.render` の後付け (第 5〜7 号・App-C/App-B 同型の報告より)

@@ -93,7 +93,10 @@ const openPage = async (browser, baseUrl, path, { lang, javaScriptEnabled = true
     if (msg.type() === 'error') problems.push(`console error: ${msg.text()}`);
   });
   page.on('pageerror', (err) => problems.push(`pageerror: ${String(err)}`));
-  page.on('requestfailed', (req) => problems.push(`request failed: ${req.url()}`));
+  page.on('requestfailed', (req) => {
+    // 読み込みの途中でページを移ると、ブラウザが取り消す (失敗ではない。ファイルが無ければ下の 404 で分かる)
+    if (req.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`request failed: ${req.url()}`);
+  });
   page.on('response', (res) => {
     if (res.status() >= 400) problems.push(`HTTP ${res.status()}: ${res.url()}`);
   });

@@ -1,16 +1,16 @@
-# ricdom 2.0.0-alpha.42: complete reference for code generation
+# ricdom 2.0.0-alpha.43: complete reference for code generation
 
 > ricdom is a small JavaScript UI library for web pages and Electron apps. You build the UI with plain functions, `f(props?, ...children)`, and change it by assigning to state. No build step is needed: one HTML file with two `<script>` tags is a complete app. `ricdom/ui` adds ready-made accessible components and themes.
 
-This file is enough to write an app. You do not need the source code or other documents. It describes version 2.0.0-alpha.42 only. ricdom is in alpha and the API can change before 2.0.0, so always use the exact version in URLs.
+This file is enough to write an app. You do not need the source code or other documents. It describes version 2.0.0-alpha.43 only. ricdom is in alpha and the API can change before 2.0.0, so always use the exact version in URLs.
 
 ## 1. Rules to follow
 
 1. Load ricdom from the CDN with the URLs in §2. Never paste the library's code into the HTML.
-2. Use only the names in this file. If a name is not here, it does not exist. ricdom is not React, Vue or VanJS: there is no JSX, `h()`, `useState`, `ref()`, `van.state`, `className`, `onClick` or `htmlFor`.
+2. Use only the public API described in this file. Do not guess other names, and do not use internals that you find in the source code. ricdom is not React, Vue or VanJS: there is no JSX, `h()`, `useState`, `ref()`, `van.state`, `className`, `onClick` or `htmlFor`.
 3. Everything is called the same way: `f(props?, ...children)`. Content goes in the arguments, not in a `children` prop.
 4. Change the screen only by assigning to state, through the `s` that `render` receives or the `app` that `createApp` returns. Assign a **new** array or object for anything below the second level (§4).
-5. Names that start with `create` (`createDialog`, `createToast`, …) must be registered once with `app.use()` in `setup` (§6).
+5. Names that start with `create` (`createDialog`, `createToast`, …) are called without arguments and registered once with `app.use()` in `setup`. Settings are passed when you draw (§6).
 6. For ordinary UI (buttons, forms, dialogs, tabs, menus, layout) use `ricdom/ui` and its theme before writing HTML and CSS of your own. Write your own elements for what is special to the app: a game board, a chart, a drawing.
 7. Give every item of a list that can change a stable, unique `key`.
 8. Event handlers are lowercase DOM names: `onclick`, `oninput`, `onchange`, `onkeydown`, `onpointerdown`.
@@ -27,7 +27,7 @@ This file is enough to write an app. You do not need the source code or other do
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Starter</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
 <style>
   /* your own CSS comes after ricdom-ui.css */
   body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
@@ -36,8 +36,8 @@ This file is enough to write an app. You do not need the source code or other do
 </head>
 <body>
 <main id="app"></main>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, component, tags } = ricdom;
   const { applyTheme, createToast, bindInput, uiButton, uiPanel, uiRow, uiText } = ricdomUI;
@@ -58,7 +58,7 @@ This file is enough to write an app. You do not need the source code or other do
 
 Start from this page. Order: the stylesheet, then your CSS; `ricdom.iife.min.js`, then `ricdom-ui.iife.min.js`, then your script at the end of `<body>`.
 
-| File under `https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/` | Global | Contents |
+| File under `https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/` | Global | Contents |
 |---|---|---|
 | `ricdom.iife.min.js` | `ricdom` | the core, 5 KB gzipped. Enough by itself if you write all elements and CSS yourself |
 | `ricdom-ui.iife.min.js` | `ricdomUI` | components and themes, 27 KB gzipped |
@@ -66,13 +66,13 @@ Start from this page. Order: the stylesheet, then your CSS; `ricdom.iife.min.js`
 | `ricdom-md-editor.iife.min.js` | `ricdomMdEditor` | optional Markdown textarea (§8.6) |
 
 - While developing, load `ricdom.iife.js` and `ricdom-ui.iife.js` (without `.min`): the same code plus warnings about common mistakes. Some messages are in Japanese; §13 explains them.
-- Always write `ricdom@2.0.0-alpha.42` in the URL. During the alpha `ricdom@2` does not resolve, and `ricdom@latest` would change under your app.
+- Always write `ricdom@2.0.0-alpha.43` in the URL. During the alpha `ricdom@2` does not resolve, and `ricdom@latest` would change under your app.
 - `ricdom/icons` has no `<script>` build. Copy the icon data you need from §8.5.
 
 ### With a bundler or ES modules
 
 ```sh
-npm install --save-exact ricdom@2.0.0-alpha.42
+npm install --save-exact ricdom@2.0.0-alpha.43
 ```
 
 ```js
@@ -83,7 +83,7 @@ import { plus, trash2 } from 'ricdom/icons';
 // and once, in an entry file that your bundler handles: import 'ricdom/ui.css';
 ```
 
-The globals and the modules have the same members. Without a bundler, `https://esm.sh/ricdom@2.0.0-alpha.42` works as a module URL. For an app that must run offline (Electron, kiosk), copy the files out of `node_modules/ricdom/dist/` and load them with relative paths.
+The globals and the modules have the same members. Without a bundler, `https://esm.sh/ricdom@2.0.0-alpha.43` works as a module URL. For an app that must run offline (Electron, kiosk), copy the files out of `node_modules/ricdom/dist/` and load them with relative paths.
 
 ### Facts
 
@@ -115,7 +115,7 @@ ul(['x', 'y'].map((t) => li({ key: t }, t)));       // an array is one argument;
 | Prop | Value |
 |---|---|
 | `class` | `'a b'`, `['a', 'b']` or `{ active: s.on, big: false }`. Not `className` |
-| `style` | an object: `{ marginTop: '8px', '--size': 3 }`. Never a string. Numbers get no `px`; write the unit |
+| `style` | an object: `{ marginTop: '8px', '--size': 3 }`. Numbers get no `px`; write the unit. (A string works in JavaScript, but is a type error in TypeScript and slower) |
 | `onclick`, `oninput`, … | `(ev) => void`. Lowercase. A new function on every render is fine |
 | `key` | string or number; identity among siblings (§5) |
 | `ref` | string; the element is then `app.refs.get('name')` |
@@ -310,7 +310,8 @@ A component that keeps a state of its own (open or closed, position) is made by 
 ```js
 let confirmDialog;
 createApp('#app', {}, () => uiRow(
-  confirmDialog({ triggerChildren: 'Delete', title: 'Delete the file?' }, 'This cannot be undone.'),
+  uiButton({ onclick: () => confirmDialog.open() }, 'Delete'),
+  confirmDialog({ title: 'Delete the file?' }, 'This cannot be undone.'),
 ), {
   setup: (app) => { confirmDialog = app.use(createDialog()); },
 });
@@ -319,6 +320,16 @@ createApp('#app', {}, () => uiRow(
 - One handle is for one place on the screen. For two dialogs, or a tooltip on each of five buttons, create that many handles. Exceptions: one `createToast()` is enough for the app, and one `createPopup()` can serve all rows of a list (§8.4).
 - Without `app.use()` the component shows nothing and logs one error.
 - Do not call `create…` inside `render`: it would be a new, closed component at every draw.
+- `create…()` takes no arguments. All settings are props of the handle.
+
+**Who holds the state.** For a state `x` every component has the same three props. Choose one way per component:
+
+| You pass | Meaning |
+|---|---|
+| nothing, or `defaultX` | the component holds the state. `defaultX` is only its first value |
+| `x: s.something` and `onXChange: (next) => { s.something = next; }` | your state decides. Without `onXChange` the user cannot change it |
+
+`next` is always the complete new value. The states are `open` (dialog, accordion, collapse box, folders of the tweak panel, side area of a splitter), `value` (tabs) and `size` (splitter).
 
 ### Other exports
 
@@ -326,10 +337,9 @@ createApp('#app', {}, () => uiRow(
 |---|---|
 | `tags` | the tag functions (§3) |
 | `component(render)` | makes a component (§3) |
-| `version` | `'2.0.0-alpha.42'`. `ricdomUI.version` must be the same |
+| `version` | `'2.0.0-alpha.43'`. `ricdomUI.version` must be the same |
 | `createNoopApp()` | returns an app object that does nothing. For tests |
 
-`buildDomNode`, `patchChildren`, `createRenderScheduler`, `createReactiveState`, `normalizeNode`, `normalizeStyle`, `normalizeClass` and `isJsonEqual` are also exported, but they are internal and can change in any version. Do not use them.
 
 ## 7. Which component for what
 
@@ -541,34 +551,34 @@ uiInput({
 
 All names from here that start with `create` need `app.use()` (§6). In the examples the handle already exists: `dialog = app.use(createDialog())`.
 
-**`createDialog()`** → `dialog(props?, ...children)`: a modal dialog. Focus moves into it and back, Escape and the backdrop close it. Three ways to open it:
+**`createDialog()`** → `dialog(props?, ...children)`: a modal dialog. Focus moves into it and back, Escape and the backdrop close it. You write the button that opens it:
 
 ```js
 const dialog = app.use(createDialog());
-// 1. It draws its own button
-dialog({ triggerChildren: 'About', title: 'About' }, 'Version 1');
-// 2. You open it: call dialog(...) in render, and dialog.open() in a handler
-dialog({ title: 'Rename', actions: [uiButton({ variant: 'primary', onclick: () => { save(); dialog.close(); } }, 'OK')] }, bindInput(s, 'name'));
-// 3. The state decides (best when the content depends on the state)
-dialog({ title: 'Edit', open: s.editing !== null, onClose: () => { s.editing = null; } }, s.editing && bindInput(s.editing, 'title'));
+// 1. The dialog remembers whether it is open
+uiRow(
+  uiButton({ onclick: () => dialog.open() }, 'Rename'),
+  dialog({ title: 'Rename', actions: [uiButton({ variant: 'primary', onclick: () => { save(); dialog.close(); } }, 'OK')] }, bindInput(s, 'name')),
+);
+// 2. Your state decides (best when the content depends on the state)
+dialog({ title: 'Edit', open: s.editing !== null, onOpenChange: () => { s.editing = null; } }, s.editing && bindInput(s.editing, 'title'));
 ```
 
-Call `dialog(...)` in every draw, also while it is closed. It returns nothing visible in ways 2 and 3. While it is closed its content is not in the page, so inputs in it start fresh from the state each time. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
+Call `dialog(...)` in every draw, also while it is closed: `open()` shows nothing if it is not drawn. While it is closed its content is not in the page, so inputs in it start fresh from the state each time. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
 
 `DialogProps`:
-- `triggerChildren?: RicNode | RicNode[]` — content of the button in way 1
-- `triggerVariant?: 'default' | 'primary' | 'ghost' | 'link'` (default `'primary'`) — look of that button
 - `title?: string`
 - `actions?: RicNode[]` — buttons at the bottom right
-- `open?: boolean` — way 3. With this prop, `dialog.open()` does nothing
-- `onClose?: (reason: 'overlay' | 'close-button' | 'escape' | 'api') => void` — way 3. Called when the user wants to close; set your state here
+- `open?: boolean` — from your state
+- `defaultOpen?: boolean` (default `false`)
+- `onOpenChange?: (next: boolean, reason: 'overlay' | 'close-button' | 'escape' | 'api') => void` — `reason` is how it was closed
 - `width?: number | string` — number in px or a CSS length. Default `min(360px, 90vw)`
 - `returnFocus?: false | Element` — where the focus goes after closing. Default: the element that had it before
 
 `DialogInstance`:
-- `open(opts?: DialogOpenOptions): void` — way 2
-- `close(reason?: 'overlay' | 'close-button' | 'escape' | 'api'): void`
-- `isOpen(): boolean` — for ways 1 and 2
+- `open(opts?: DialogOpenOptions): void` — with the `open` prop, it only calls `onOpenChange`
+- `close(reason?: 'overlay' | 'close-button' | 'escape' | 'api'): void` — the same
+- `isOpen(): boolean`
 
 `DialogOpenOptions`:
 - `returnFocus?: false | Element` — as the prop, for this one time
@@ -588,7 +598,7 @@ To focus a certain field when a dialog opens, give that field `autofocus: true`.
 
 `TooltipProps`:
 - `content: RicNode`
-- `dir?: 'auto' | 'top' | 'bottom' | 'right' | 'left'` (default `'auto'`)
+- `placement?: 'auto' | 'top' | 'bottom' | 'right' | 'left'` (default `'auto'`)
 
 ```js
 const tip = app.use(createTooltip());
@@ -602,7 +612,7 @@ tip({ content: 'Delete the selected rows' }, uiButton('Delete'));
 ```js
 const menu = app.use(createPopup());
 menu(
-  { trigger: 'File' },
+  { trigger: uiButton({ variant: 'ghost' }, 'File') },
   uiButton({ variant: 'ghost', onclick: save }, 'Save'),
   div({ role: 'separator', class: 'ric-popup__sep' }),
   uiButton({ variant: 'ghost', disabled: !s.dirty, onclick: save }, 'Save as…'),
@@ -610,17 +620,8 @@ menu(
 ```
 
 `PopupProps`:
-- `trigger?: RicNode | RicNode[] | PopupTriggerObject` — content of the button, or `PopupTriggerObject`. Leave it out to open the menu only with `openAt`
+- `trigger?: RicNode | RicNode[]` — the button, `uiButton(…)` with any props; a text alone also becomes a button. Leave it out to open the menu only with `openAt`
 - `closeOnSelect?: boolean` (default `true`) — `false` for menus with check marks
-
-`PopupTriggerObject` describes the button; `class`, `style` and other attributes such as `aria-label` are passed on.
-
-`PopupTriggerObject`:
-- `icon?: RicNode` — `uiIcon(…)`
-- `label?: RicNode | RicNode[]`
-- `ghost?: boolean` (default `false`)
-- `size?: 'sm' | 'md' | 'lg'` (default `'md'`)
-- plus every attribute and event of `<button>`
 
 `PopupInstance`:
 - `close(): void`
@@ -644,10 +645,7 @@ div(
 **`createDropdown()`** → `dd(props?, ...children)`: any content that opens from a button. It stays open while you use the content.
 
 `DropdownProps`:
-- `label?: RicNode | RicNode[]` — content of the button. Use either `label` or `icon`
-- `icon?: RicNode` — for a square icon button
-- `chevron?: boolean` (default `false`) — adds ▼ to a `label`
-- `ghost?: boolean` (default `false`) — no frame until hovered
+- `trigger: RicNode | RicNode[]` — the button, as for `createPopup`. Required
 
 `DropdownInstance`:
 - `close(): void`
@@ -655,12 +653,12 @@ div(
 
 ```js
 const dd = app.use(createDropdown());
-dd({ label: 'Filter', chevron: true }, bindCheckbox(s, 'showDone', 'Show done'), bindCheckbox(s, 'showOld', 'Show old'));
+dd({ trigger: 'Filter ▾' }, bindCheckbox(s, 'showDone', 'Show done'), bindCheckbox(s, 'showOld', 'Show old'));
 ```
 
 ### 8.5 Icons
 
-`uiIcon(descriptor, props?)` draws an icon in the color and size of the text around it. A descriptor (`IconDescriptor`) is data: `{ p, v?, s? }` = path or paths, viewBox, stroke width. **Do not invent path data.** Use these, the names exported by `ricdom/icons`, or `npx --package=ricdom@2.0.0-alpha.42 ricdom-icon <lucide-name>`, or use a text character.
+`uiIcon(descriptor, props?)` draws an icon in the color and size of the text around it. A descriptor (`IconDescriptor`) is data: `{ p, v?, s? }` = path or paths, viewBox, stroke width. **Do not invent path data.** Use these, the names exported by `ricdom/icons`, or `npx --package=ricdom@2.0.0-alpha.43 ricdom-icon <lucide-name>`, or use a text character.
 
 `UiIconOptions`:
 - `size?: number | string` (default `'1em'`)
@@ -703,47 +701,43 @@ With a bundler, `import { plus } from 'ricdom/icons'`. It exports: `arrowDown`, 
 
 `TabsProps`:
 - `items: TabItem[]` — `TabItem` = `{ key, label, children? }`
-- `active?: string` — the key of the current tab, from your state
-- `onChange?: (key: string) => void`
+- `value?: string` — the key of the current tab, from your state
+- `defaultValue?: string` — the key of the first tab to show. Default: the first item
+- `onValueChange?: (next: string) => void`
 - `variant?: 'line' | 'pill'` (default `'line'`)
-- `defaultActive?: string` — first tab if you do not pass `active`. Default: the first item
 
 ```js
 const tabs = app.use(createTabs());
 tabs({
-  active: s.tab,
-  onChange: (key) => { s.tab = key; },
+  value: s.tab,
+  onValueChange: (next) => { s.tab = next; },
   items: [{ key: 'list', label: 'List', children: uiText('…') }, { key: 'chart', label: 'Chart', children: uiText('…') }],
 });
 ```
 
 `TabsInstance`:
-- `active(): string | null`
+- `getValue(): string | null`
 
-**`createAccordion(options?)`** → `acc(props)`.
-
-`CreateAccordionOptions`:
-- `defaultOpen?: Record<string, boolean>` — `{ [id]: true }`, if you do not pass `open`
+**`createAccordion()`** → `acc(props)`.
 
 `AccordionProps`:
-- `items: AccordionItem[]` — `AccordionItem` = `{ id, title, children? }`
+- `items: AccordionItem[]` — `AccordionItem` = `{ key, label, children? }`
 - `multi?: boolean` (default `true`) — `false` = only one is open at a time
-- `open?: Record<string, boolean>` — `{ [id]: boolean }` from your state
-- `onToggle?: (id: string, nextOpen: boolean, nextMap: Record<string, boolean>) => void` — with `open`: `(id, next, map) => { s.open = map; }`
+- `open?: Record<string, boolean>` — `{ [key]: boolean }` from your state
+- `defaultOpen?: Record<string, boolean>` — for example `{ general: true }`
+- `onOpenChange?: (next: Record<string, boolean>, key: string) => void` — `next` is the whole object, `key` the item that was clicked
 
 `AccordionInstance`:
-- `isOpen(id: string): boolean`
+- `isOpen(key: string): boolean`
 
-**`createCollapseBox(options?)`** → `fold({ visible }, ...children)`: shows and hides its content with an animation. You write the button.
-
-`CreateCollapseBoxOptions`:
-- `direction?: 'v' | 'h' | 'both'` (default `'v'`) — vertical, horizontal or both
-- `duration?: number` (default `200`) — milliseconds
-- `easing?: string` (default `'ease'`)
+**`createCollapseBox()`** → `fold({ open }, ...children)`: shows and hides its content with an animation. You write the button, and your state holds `open`.
 
 `CollapseBoxProps`:
 - `key?: string` — if one handle is used in several places
-- `visible?: boolean` (default `false`)
+- `open?: boolean` (default `false`)
+- `direction?: 'vertical' | 'horizontal' | 'both'` (default `'vertical'`)
+- `duration?: number` (default `200`) — milliseconds
+- `easing?: string` (default `'ease'`)
 - `id?: string`
 
 `CollapseBoxInstance`:
@@ -754,37 +748,41 @@ tabs({
 const fold = app.use(createCollapseBox());
 div(
   uiButton({ 'aria-expanded': s.more ? 'true' : 'false', 'aria-controls': fold.idFor(), onclick: () => { s.more = !s.more; } }, 'More'),
-  fold({ visible: s.more }, p('Details')),
+  fold({ open: s.more }, p('Details')),
 );
 ```
 
-**`createSplitter(options?)`** → `split({ side, main })`: two areas with a border that can be dragged. It fills its parent, so the parent needs a height (`height: 100vh`).
-
-`CreateSplitterOptions`:
-- `side?: 'left' | 'right' | 'top' | 'bottom'` (default `'left'`) — where the side area is
-- `size?: number` (default `240`) — its first size in px
-- `min?: number` (default `60`)
-- `max?: number | null` (default `null`) — `null` = no limit
-- `collapsible?: boolean` (default `true`) — shows a button to fold it
-- `onResizeEnd?: (size: number) => void` — for saving the size
+**`createSplitter()`** → `split({ side }, ...children)`: two areas with a border that can be dragged. `side` is the content of the area that has a size, the children are the rest. It fills its parent, so the parent needs a height (`height: 100vh`).
 
 `SplitterProps`:
 - `side?: RicNode | RicNode[]` — content of the side area
-- `main?: RicNode | RicNode[]` — content of the rest
-- `collapsed?: boolean` — from your state, if you want to control it
-- `onCollapseChange?: (collapsed: boolean) => void` — with `collapsed`
+- `placement?: 'left' | 'right' | 'top' | 'bottom'` (default `'left'`) — where the side area is
+- `size?: number` — in px, from your state
+- `defaultSize?: number` (default `240`)
+- `onSizeChange?: (next: number) => void` — after a drag or a key press, not during a drag
+- `minSize?: number` (default `60`)
+- `maxSize?: number` — default: no limit
+- `collapsible?: boolean` (default `true`) — shows a button to fold the side area
+- `open?: boolean` — whether the side area is shown, from your state
+- `defaultOpen?: boolean` (default `true`)
+- `onOpenChange?: (next: boolean) => void`
 
 `SplitterInstance`:
 - `toggle(): void`
-- `collapsed(): boolean`
+- `isOpen(): boolean`
 - `getSize(): number`
-- `setSize(px: number): void`
 
-**`createScrollPane(options?)`** → `pane(props?, ...children)`: a scrolling area that stays at the end when content is added, until the user scrolls away. Give it a height. `ScrollPaneProps` is the attributes of `<div>`.
+```js
+const split = app.use(createSplitter());
+div({ style: { height: '100vh' } }, split({ side: uiText('Files'), defaultSize: 200 }, uiText('Content')));
+```
 
-`CreateScrollPaneOptions`:
+**`createScrollPane()`** → `pane(props?, ...children)`: a scrolling area that stays at the end when content is added, until the user scrolls away. Give it a height.
+
+`ScrollPaneProps`:
 - `follow?: 'bottom' | 'top' | 'none'` (default `'bottom'`)
 - `threshold?: number` (default `50`) — px from the edge that still count as "at the end"
+- plus every attribute and event of `<div>`
 
 `ScrollPaneInstance`:
 - `scrollToBottom(): void`
@@ -806,7 +804,8 @@ pane({ style: { height: '300px' } }, s.log.map((entry) => div({ key: entry.id },
 - `style?: StyleValue`
 - `class?: ClassValue`
 - `open?: Record<string, boolean>` — open folders from your state: `{ 'a.b': true }`
-- `onToggle?: (path: string, next: boolean, nextMap: Record<string, boolean>) => void` — with `open`
+- `defaultOpen?: Record<string, boolean>` — the same, only for the first draw
+- `onOpenChange?: (next: Record<string, boolean>, path: string) => void` — `next` is the whole object, `path` the folder that was clicked
 
 `TweakKeyOverride`:
 - `label?: string`
@@ -818,7 +817,6 @@ pane({ style: { height: '300px' } }, s.log.map((entry) => div({ key: entry.id },
 - `disabled?: boolean`
 - `placeholder?: string`
 - `maxlength?: number`
-- `open?: boolean` — folder: open at first
 - `summary?: string | RicNode` — folder: text in the header while it is closed
 - `keys?: TweakKeys` — folder: the same for its properties
 - `rows?: RicNode[]` — folder: your own rows at its end
@@ -845,14 +843,12 @@ fw('title', s.editing);
 div(s.editing && bindInput(s, 'title', { ref: 'title' }));
 ```
 
-**`createMdEditor(options?)`** (`ricdom/md-editor`, global `ricdomMdEditor`) → `md(props)`: a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. `MdEditorInstance` has no methods. `tokenizeMarkdown(text)` is the function behind it and returns an array of lines of `MdToken`.
-
-`CreateMdEditorOptions`:
-- `maxHighlightLength?: number` (default `200000`) — longer texts are not colored
+**`createMdEditor()`** (`ricdom/md-editor`, global `ricdomMdEditor`) → `md(props)`: a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. `MdEditorInstance` has no methods. `tokenizeMarkdown(text)` is the function behind it and returns an array of lines of `MdToken`.
 
 `MdEditorProps`:
 - `value?: string`
 - `highlight?: 'markdown' | 'none'` (default `'markdown'`)
+- `maxHighlightLength?: number` (default `200000`) — longer texts are not colored
 - `wrapperClass?: ClassValue` — for the element around the textarea
 - `wrapperStyle?: StyleValue`
 - `autoResize?: UiTextareaAutoResize` — as in `uiTextarea`
@@ -1013,7 +1009,7 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -1036,7 +1032,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>To-do list</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
 <style>
   body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
   main { max-width: 32rem; margin: 0 auto; padding: 16px; }
@@ -1045,8 +1041,8 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <main id="app"></main>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { applyTheme, bindInput, createTabs, uiButton, uiCheckbox, uiCol, uiPanel, uiProgress, uiRow, uiText } = ricdomUI;
@@ -1092,8 +1088,8 @@ Each one is a whole file. Save it as `.html` and open it.
       ),
       tabs({
         variant: 'pill',
-        active: s.filter,
-        onChange: (key) => { s.filter = key; },
+        value: s.filter,
+        onValueChange: (next) => { s.filter = next; },
         items: [{ key: 'all', label: 'All' }, { key: 'open', label: 'Open' }, { key: 'done', label: 'Done' }],
       }),
       uiPanel(shown.length ? shown.map((it) => row(s, it)) : uiText({ variant: 'muted' }, 'Nothing here.')),
@@ -1114,7 +1110,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Form with a confirmation dialog</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
 <style>
   body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
   main { max-width: 36rem; margin: 0 auto; padding: 16px; }
@@ -1123,8 +1119,8 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <main id="app"></main>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { component, createApp, tags } = ricdom;
   const {
@@ -1193,7 +1189,7 @@ Each one is a whole file. Save it as `.html` and open it.
         {
           title: 'Send this?',
           open: s.confirming,
-          onClose: () => { if (!s.sending) s.confirming = false; },
+          onOpenChange: (next) => { if (!s.sending) s.confirming = next; },
           actions: [
             uiButton({ disabled: s.sending, onclick: () => { s.confirming = false; } }, 'Back'),
             uiButton({ variant: 'primary', disabled: s.sending, onclick: () => send(s) }, s.sending ? 'Sending…' : 'Send'),
@@ -1219,7 +1215,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Themes and a responsive layout</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
 <style>
   body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
   .page { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; padding: 16px; }
@@ -1228,8 +1224,8 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { applyTheme, createTheme, uiButton, uiCol, uiGrid, uiPanel, uiSelect, uiText } = ricdomUI;
@@ -1287,7 +1283,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Animation</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
 <style>
   body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
   main { max-width: 40rem; margin: 0 auto; padding: 16px; }
@@ -1299,8 +1295,8 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <main id="app"></main>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { applyTheme, uiButton, uiCol, uiRow, uiText } = ricdomUI;
@@ -1354,7 +1350,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JSON editor</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
 <style>
   body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
   #app { max-width: 60rem; margin: 0 auto; padding: 16px; }
@@ -1366,8 +1362,8 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { applyTheme, uiButton, uiCheckbox, uiCol, uiGrid, uiInput, uiPanel, uiRow, uiText, uiTextarea } = ricdomUI;
@@ -1449,7 +1445,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SVG editor</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
 <style>
   body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
   #app { max-width: 60rem; margin: 0 auto; padding: 16px; }
@@ -1462,8 +1458,8 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { applyTheme, createTweakPanel, uiButton, uiCol, uiRow, uiText } = ricdomUI;
@@ -1548,7 +1544,7 @@ Each one is a whole file. Save it as `.html` and open it.
 </html>
 ```
 
-Larger samples, with comments: [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/main/examples/14-json-editor.html), [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/main/examples/15-ai-chat.html), [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/main/examples/16-svg-editor.html).
+Larger samples of this version, with comments: [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.43/examples/14-json-editor.html), [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.43/examples/15-ai-chat.html), [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.43/examples/16-svg-editor.html).
 
 ## 13. Common mistakes, and checking the result
 
@@ -1561,7 +1557,8 @@ uiButton({ children: ['OK'] })                       uiButton('OK')
 uiButton('OK', { onclick })                          uiButton({ onclick }, 'OK')        // props come first
 button({ onClick: f, className: 'x' }, 'OK')         button({ onclick: f, class: 'x' }, 'OK')
 button({ onclick: save() }, 'OK')                    button({ onclick: () => save() }, 'OK')
-div({ style: 'color: red' })                         div({ style: { color: 'red' } })
+createTabs({ items })                                tabs({ items })                    // settings go to the handle, in render
+tabs({ items, value: s.tab })                        tabs({ items, value: s.tab, onValueChange: (next) => { s.tab = next; } })
 label({ htmlFor: 'a' }, 'A')                         label({ for: 'a' }, 'A')
 render: () => createDialog()({ title: 'x' })         setup: (app) => { dialog = app.use(createDialog()); }   // then dialog({ title: 'x' }) in render
 const [n, setN] = useState(0)                        createApp('#app', { n: 0 }, render)
@@ -1585,7 +1582,7 @@ Also wrong:
 
 Do not report that an app works because the code looks right. Open it, and check in this order:
 
-1. **Loaded**: no failed request in the network panel; `ricdom.version` and `ricdomUI.version` both give `2.0.0-alpha.42`.
+1. **Loaded**: no failed request in the network panel; `ricdom.version` and `ricdomUI.version` both give `2.0.0-alpha.43`.
 2. **Started**: `document.querySelector('#app').children.length > 0`, and no error in the console. Use the files without `.min` for this, so that warnings appear.
 3. **State → screen, events**: click and type, and look at the text that should change.
 4. **Focus**: type several letters into each field. If the focus is lost after one letter, the field is built again: give it a stable `key`.
@@ -1625,6 +1622,7 @@ await browser.close();
 | `ノードに tag がありません` | an object that is not a node was used as a child, for example props after the first argument |
 | `.map(li) の形で渡すと…` | write `.map((x) => li(x))` |
 | `attribute "…" received a function` | a function was given to something that is not an event, for example `click:` instead of `onclick:`. A misspelled `onclik:` gives no message |
+| `… に "…" という指定はありません` | a prop that the component does not have; the message lists the right ones |
 | a message with `app.use(` | a `create…` component was not registered |
 | components without styles | `ricdom-ui.css` is missing. Without colors only: `applyTheme` was not called |
 | `uiMdPre/uiCodePre は window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |

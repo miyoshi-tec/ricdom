@@ -398,7 +398,9 @@ dist/ricdom-ui.iife.min.js` → 0 を確認済み、最終報告に記載)。CSS
 | SPEC の誤り (`'link'` と `size`、uiCodePre の色、相互参照、md-editor の記載) | 済み |
 | SPEC に無かった動き (`bindRadiobutton` / `bindColor`、`oninput` に渡る簡易オブジェクト、`uiRow` の寄せ、`toast()`、`autoResize`) | FACT として追記 |
 
-### 14.3 名前が変わる候補 (オーナー判断待ち。使用状況は手元の全プロジェクトの検索による概数)
+### 14.3 名前が変わる候補 (使用状況は手元の全プロジェクトの検索による概数)
+
+**結果 (2026-12-10、2.0.0-alpha.43)**: A〜D を入れた。新しい名前は設計書 §68 と CHANGELOG。E と G は変えない。F は `component` を公開したので名前はそのまま。14.4 の `collapseBox.visible` も `open` に変えた。下の表は、判断する前の記録。
 
 | # | 内容 | 影響するアプリ | 統括のおすすめ |
 |---|---|---|---|

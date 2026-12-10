@@ -12,13 +12,13 @@ import { flush, setupApp } from '../_helpers/dom.js';
 injectStyles(document);
 
 describe('実ブラウザ: createSplitter', () => {
-  it('divider を実ドラッグするとサイドパネルの実サイズが変わり、mouseup で onResizeEnd(size) が 1 回呼ばれる', async () => {
+  it('divider を実ドラッグするとサイドパネルの実サイズが変わり、離したときに onSizeChange(size) が 1 回呼ばれる', async () => {
     const app = setupApp();
     app.style.height = '400px';
     let split: ReturnType<typeof createSplitter>;
     const sizes: number[] = [];
-    const handle = createApp('#app', {}, () => (split ? split({ side: [{ tag: 'div', children: ['side'] }], main: [{ tag: 'div', children: ['main'] }] }) : null));
-    split = handle.use(createSplitter({ size: 200, min: 60, max: 400, onResizeEnd: (s) => sizes.push(s) }));
+    const handle = createApp('#app', {}, () => (split ? split({ defaultSize: 200, minSize: 60, maxSize: 400, onSizeChange: (s) => sizes.push(s), side: 'side' }, 'main') : null));
+    split = handle.use(createSplitter());
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -46,8 +46,8 @@ describe('実ブラウザ: createSplitter', () => {
     const app = setupApp();
     app.style.height = '400px';
     let split: ReturnType<typeof createSplitter>;
-    const handle = createApp('#app', {}, () => (split ? split({}) : null));
-    split = handle.use(createSplitter({ size: 200, min: 60, max: 400 }));
+    const handle = createApp('#app', {}, () => (split ? split({ defaultSize: 200, minSize: 60, maxSize: 400 }) : null));
+    split = handle.use(createSplitter());
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -67,8 +67,8 @@ describe('実ブラウザ: createSplitter', () => {
     app.style.height = '400px';
     let split: ReturnType<typeof createSplitter>;
     const sizes: number[] = [];
-    const handle = createApp('#app', {}, () => (split ? split({}) : null));
-    split = handle.use(createSplitter({ size: 200, min: 60, max: 400, onResizeEnd: (s) => sizes.push(s) }));
+    const handle = createApp('#app', {}, () => (split ? split({ defaultSize: 200, minSize: 60, maxSize: 400, onSizeChange: (s) => sizes.push(s) }) : null));
+    split = handle.use(createSplitter());
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;

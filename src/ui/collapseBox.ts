@@ -5,7 +5,7 @@
 // 1 factory を `key` で区別される多数の独立アニメーションに使える (sparse list animation 用途)。
 //
 // v1 との相違点:
-//   - 状態を持つので `app.use(createCollapseBox(options))` で明示登録する (設計書 §3.4)。
+//   - 状態を持つので `app.use(createCollapseBox())` で明示登録する (設計書 §3.4)。
 //   - **完了検知は `transitionend` + 700ms setTimeout backstop** (§13 で確立した
 //     animationend+backstop の考え方を transitionend に適用したもの)。v1 も元々
 //     `ontransitionend` を使っていた (height/width は個体ごとに実測値が異なる動的な
@@ -19,36 +19,36 @@
 //     ヘッドレスな primitive) ため、`aria-expanded` は付けられる側 (consumer が用意する
 //     trigger) に置くのが正しい。collapseBox は代わりに各 key に対応する安定 `id`
 //     (未指定なら自動生成) を要素に付与し、`inst.idFor(key)` で取得できるようにする —
-//     consumer は自分の trigger に `aria-expanded={visible}` +
+//     consumer は自分の trigger に `aria-expanded={open}` +
 //     `aria-controls={box.idFor(key)}` を付ければ APG の disclosure パターンを満たせる
 //     (createAccordion のように専用の trigger を持つ部品とはここが異なる、最終報告に記載)。
 //
 // 使い方:
-//   const box = app.use(createCollapseBox({ direction: 'v', duration: 200 }));
-//   単独 (key 省略 → 内部的に '_default'): box({ visible: s.expanded }, ...中身)
+//   const box = app.use(createCollapseBox());
+//   単独 (key 省略 → 内部的に '_default'): box({ open: s.expanded }, ...中身)
 //   複数 (sparse animation):
 //     ul(sorted.map((f) => animating.has(f.path)
-//       ? box({ key: f.path, visible: animating.get(f.path) }, row)
+//       ? box({ key: f.path, open: animating.get(f.path) }, row)
 //       : row)
 
-import { component } from '../tags.js';
 import type { RicNode } from '../types.js';
 import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
-import { UI_ROLE } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { div } from './internal/tags.js';
 
-export type CollapseBoxDirection = 'v' | 'h' | 'both';
-
-export interface CreateCollapseBoxOptions {
-  direction?: CollapseBoxDirection;
-  duration?: number;
-  easing?: string;
-}
+export type CollapseBoxDirection = 'vertical' | 'horizontal' | 'both';
 
 export interface CollapseBoxProps {
   /** 複数インスタンス識別用のキー (省略時 '_default') */
   key?: string;
-  visible?: boolean;
+  /** 中身を見せるか (既定 false)。開閉は必ずアプリが持つ (この部品は開くボタンを描かない) */
+  open?: boolean;
+  /** 伸び縮みする向き (既定 'vertical') */
+  direction?: CollapseBoxDirection;
+  /** アニメーションの長さ (ミリ秒、既定 200) */
+  duration?: number;
+  /** CSS の easing (既定 'ease') */
+  easing?: string;
   /** 要素の id を明示指定したいとき (省略時は自動生成、aria-controls 用に安定) */
   id?: string;
 }
@@ -70,27 +70,26 @@ interface BoxState {
   // 済みか。render のたびに際限なく setTimeout を積み増さないためのガード
   // (1 フェーズにつき 1 回だけ仕掛ける)。
   backstopArmed: boolean;
+  // 幅・高さのどちらを動かすか (direction)
+  doW: boolean;
+  doH: boolean;
 }
 
 let nextFactoryId = 0;
 
 /**
  * 開閉をアニメーションするコンテナ primitive を作る (複数 instance は `key` で区別)。
- *   const box = app.use(createCollapseBox({ direction: 'v' }));
- *   box({ visible: s.expanded }, ...中身)
+ *   const box = app.use(createCollapseBox());
+ *   box({ open: s.expanded }, ...中身)
  */
-export const createCollapseBox = (options: CreateCollapseBoxOptions = {}): CollapseBoxInstance => {
-  const { direction = 'v', duration = 200, easing = 'ease' } = options;
+export const createCollapseBox: () => CollapseBoxInstance = (...args: unknown[]) => {
   const fid = ++nextFactoryId;
-  const doH = direction !== 'h';
-  const doW = direction !== 'v';
-  const transitionValue = [doW && `width ${duration}ms ${easing}`, doH && `height ${duration}ms ${easing}`].filter(Boolean).join(', ');
 
-  const guard: AttachGuard = createAttachGuard('createCollapseBox');
+  const guard: AttachGuard = createAttachGuard('createCollapseBox', { args });
 
   // key → state。closing 完了 / corner case の即 closed で entry を delete する (GC、v1 継承)。
   const states = new Map<string, BoxState>();
-  const newState = (): BoxState => ({ open: false, entering: false, closing: false, tw: 0, th: 0, backstopArmed: false });
+  const newState = (): BoxState => ({ open: false, entering: false, closing: false, tw: 0, th: 0, backstopArmed: false, doW: false, doH: true });
 
   const attrValue = (key: string): string => `${fid}-${encodeURIComponent(key)}`;
   const idFor = (key = '_default'): string => `ricdom-collapse-box-${attrValue(key)}`;
@@ -103,6 +102,7 @@ export const createCollapseBox = (options: CreateCollapseBoxOptions = {}): Colla
     if (!st || !st.entering) return;
     const el = findEl(key);
     if (!el) return;
+    const { doW, doH } = st;
     if (doW) st.tw = el.scrollWidth;
     if (doH) st.th = el.scrollHeight;
     // 測った大きさが 0 (中身が空) なら、動かすものが無い: `0px → 0px` では transition が起きず
@@ -113,28 +113,28 @@ export const createCollapseBox = (options: CreateCollapseBoxOptions = {}): Colla
     guard.host?.notify();
   };
 
-  const inst = component<CollapseBoxProps>((props, children) => {
-    const host = guard.ensure();
-    if (!host) return null;
-
-    const { key = '_default', visible = false, id } = props;
+  const inst = guard.part<CollapseBoxInstance, CollapseBoxProps>((bakedDevMode ?? isDevMode()) && { key: 'any', open: 'boolean', id: 'string', direction: 'string', duration: 'number', easing: 'string', children: 'any' }, (props, children) => {
+    const { key = '_default', open = false, id, direction = 'vertical', duration = 200, easing = 'ease' } = props;
+    const doH = direction !== 'horizontal';
+    const doW = direction !== 'vertical';
+    const transitionValue = [doW && `width ${duration}ms ${easing}`, doH && `height ${duration}ms ${easing}`].filter(Boolean).join(', ');
     let st = states.get(key);
 
     // ── 状態遷移 (v1 継承) ──
-    if (visible && !st) {
+    if (open && !st) {
       // 通常 enter (mount)
       st = newState();
       st.open = true;
       st.entering = true;
       states.set(key, st);
       if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => measure(key));
-    } else if (visible && st && st.closing) {
+    } else if (open && st && st.closing) {
       // 中断: closing → entering (再 measure。transition は VDOM diff が発動)
       st.closing = false;
       st.entering = true;
       st.backstopArmed = false; // フェーズが変わったので backstop を仕切り直す
       if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => measure(key));
-    } else if (!visible && st && !st.closing) {
+    } else if (!open && st && !st.closing) {
       // 通常 close (entering 中断含む)
       st.entering = false;
       // open 中に content が変わって th が古くなっている可能性があるので、この瞬間の
@@ -170,8 +170,10 @@ export const createCollapseBox = (options: CreateCollapseBoxOptions = {}): Colla
         }
       }
     }
-    // visible && st && (entering/open/closing→entering 既処理): 何もしない (steady state)
-    // !visible && !st: state 未存在 = 既に closed、何もしない
+    // open && st && (entering/open/closing→entering 既処理): 何もしない (steady state)
+    // !open && !st: state 未存在 = 既に closed、何もしない
+
+    if (st) Object.assign(st, { doW, doH });
 
     // 描画不要 (= 完全に closed) なら state を GC して null を返す
     if (!st || (!st.open && !st.closing)) {
@@ -227,9 +229,8 @@ export const createCollapseBox = (options: CreateCollapseBoxOptions = {}): Colla
       },
       children,
     );
-  }) as CollapseBoxInstance;
+  });
 
-  inst.attach = guard.attach;
   inst.dispose = (): void => {
     states.clear();
     guard.dispose();

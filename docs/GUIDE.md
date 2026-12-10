@@ -40,7 +40,7 @@ One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
 <script>
   const { div } = ricdom.tags;
 
@@ -58,7 +58,7 @@ enabled. Ship `.iife.min.js`, which has that code removed. The same pair exists 
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
 (`import { createApp, tags } from 'ricdom'`). Native ES modules work without a bundler too, from
-`https://esm.sh/ricdom@2.0.0-alpha.42`.
+`https://esm.sh/ricdom@2.0.0-alpha.43`.
 
 For an app that has to work offline, or that should not depend on a CDN, keep your own copy
 of the files: see [Which way to load ricdom](#which-way-to-load-ricdom) below.
@@ -88,7 +88,7 @@ down, should carry its own copy.
 `node_modules/ricdom/dist/`:
 
 ```sh
-npm install --save-dev --save-exact ricdom@2.0.0-alpha.42
+npm install --save-dev --save-exact ricdom@2.0.0-alpha.43
 ```
 
 | File | What it is |
@@ -115,7 +115,7 @@ Then point `<script src>` and `<link href>` at your copies.
 
 **An Electron app without a bundler** can also skip the copy and point at the package
 directly (`<script src="../node_modules/ricdom/dist/ricdom.iife.min.js">`). In that case put
-ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.42`): packagers such as
+ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.43`): packagers such as
 electron-builder leave `devDependencies` out of the app.
 
 To run the sample pages in `examples/`, get the source and build it once: see the
@@ -264,9 +264,9 @@ warning is for.
 two-way case. Add the UI package:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.iife.min.js"></script>
 ```
 
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
@@ -329,8 +329,8 @@ const app = createApp(
 
 A toast draws nothing at the place where you would call it, so this `render` does not call
 `toast()` at all: registering it and calling `toast.show()` is enough. Components that do draw
-something in place — a dialog with its trigger button, a tooltip around a button — are called
-inside `render`, as chapter 7 shows.
+something — a dialog, a menu with its button, a tooltip around a button — are called inside
+`render`, as chapter 7 shows.
 
 (Without `setup`, you'd have to make `render` return a placeholder until `use()` has run,
 then trigger another render — `setup` exists so you don't have to.)
@@ -595,44 +595,49 @@ themes, no app-side workarounds).
 ## 7. Dialog and popup
 
 Accessibility (focus trap, `Escape` handling, ARIA roles) is the library's job, not yours
-— you just supply content. For the common "click a button to open" case, `createDialog`
-can render its own trigger button for you:
+— you just supply content. Call the dialog in `render`, also while it is closed, and open it from a
+button of your own:
 
 ```js
 import { createApp } from 'ricdom';
-import { createDialog, uiButton } from 'ricdom/ui';
+import { createDialog, uiButton, uiRow } from 'ricdom/ui';
 
 let dlg;
 const app = createApp(
   '#app',
   {},
-  () =>
+  () => uiRow(
+    uiButton({ onclick: () => dlg.open() }, 'Delete item'),
     dlg(
       {
-        triggerChildren: ['Delete item'],
         title: 'Are you sure?',
         actions: [uiButton({ variant: 'primary', onclick: () => { /* ... */ dlg.close(); } }, 'Delete')],
       },
       'This cannot be undone.',
     ),
+  ),
   { setup: (a) => { dlg = a.use(createDialog()); } },
 );
 ```
 
-This is *uncontrolled* mode: the dialog manages its own open/closed state. For a dialog
-driven entirely by your own state (`controlled` mode), pass `open`/`onClose` instead of
-`triggerChildren`:
+Here the dialog remembers by itself whether it is open. If your own state should decide, pass `open`, and
+`onOpenChange` to hear what the user wants:
 
 ```js
 dlg(
   {
     open: s.showDialog,
-    onClose: (reason) => { s.showDialog = false; }, // reason: 'overlay' | 'close-button' | 'escape' | 'api'
+    onOpenChange: (next, reason) => { s.showDialog = next; }, // reason: 'overlay' | 'close-button' | 'escape' | 'api'
     title: 'Are you sure?',
   },
   'This cannot be undone.',
 );
 ```
+
+**Every component with a state works this way.** For a state `x` there is `x` (your app decides),
+`defaultX` (only the first value; the component decides from then on) and `onXChange(next)`: `open` for
+dialogs, accordions and folders, `value` for tabs, `size` and `open` for a splitter
+([SPEC.md §6](SPEC.md#6-use-and-the-component-contract)).
 
 **A trap when the dialog body starts with an input (App-E, pilot 8)**: a dialog's default
 initial focus (SPEC.md §10.3.1c) can land on the first focusable element in the body, so if
@@ -655,7 +660,7 @@ const app = createApp(
   {},
   () =>
     menu(
-      { trigger: ['⋯'] },
+      { trigger: uiButton({ variant: 'ghost', 'aria-label': 'Actions' }, '⋯') },
       uiButton({ onclick: () => { /* ... */ } }, 'Rename'),
       uiButton({ onclick: () => { /* ... */ } }, 'Delete'),
     ),
@@ -667,14 +672,12 @@ const app = createApp(
 further code on your part. Selecting a menuitem also closes the menu by default (pass
 `closeOnSelect: false` for a checkbox-style menu that should stay open).
 
-One naming difference worth remembering: `createPopup`'s trigger look (icon/ghost/size) is
-configured *inside* the `trigger` object (`trigger: { icon, ghost, size }`), while
-`createDropdown`'s equivalent look is a set of **top-level props** (`label`/`icon`/`ghost`)
-— the two components don't share a `trigger` shape.
+`trigger` is an ordinary button, with any look and attributes you like; the menu adds the click and the
+ARIA attributes. For a plain button, its text is enough: `trigger: 'File'`. `createDropdown`, for content
+that is not a menu, takes `trigger` in the same way.
 
-`createAccordion` follows the same controlled/uncontrolled split as `createTabs`: leave
-`open` out and it manages itself, or pass `open` to drive it from your own state — for
-example, a "Close all" button that no header click could express on its own:
+`createAccordion` manages itself if you leave `open` out (`defaultOpen: { a: true }` opens a section at
+first). Pass `open` to drive it from your own state — for example, a "Close all" button that no header click could express on its own:
 
 ```js
 import { createApp } from 'ricdom';
@@ -689,14 +692,11 @@ const app = createApp(
       uiButton({ onclick: () => { s.acc = { a: false, b: false }; } }, 'Close all'),
       acc({
         items: [
-          { id: 'a', title: 'Section A', children: ['...'] },
-          { id: 'b', title: 'Section B', children: ['...'] },
+          { key: 'a', label: 'Section A', children: '...' },
+          { key: 'b', label: 'Section B', children: '...' },
         ],
         open: s.acc,
-        // Derive from the live state. `nextMap` (3rd arg) is computed from the `open`
-        // of the last render, so a click that lands before a heavy re-render finishes
-        // would be lost if you assigned it directly (see SPEC §10.3.3a).
-        onToggle: (id, next) => { s.acc = { ...s.acc, [id]: next }; },
+        onOpenChange: (next) => { s.acc = next; },
       }),
     ),
   { setup: (a) => { acc = a.use(createAccordion()); } },
@@ -739,7 +739,7 @@ specifically (the top-level `rows` prop only ever appends to the end of the whol
 
 A folder can show a one-line `summary` in its header while it is closed (it disappears when the
 folder opens, and is clipped with an ellipsis if it doesn't fit), and its open/closed state can be
-owned by your own state instead of the panel's — pass `open` and `onToggle` (the same contract as
+owned by your own state instead of the panel's — pass `open` and `onOpenChange` (as for
 `createAccordion`, keyed by the dot path such as `'border'` or `'outer.inner'`):
 
 ```js
@@ -747,7 +747,7 @@ tweak({
   data: s.params,
   keys: { border: { summary: `${s.params.border.width}px` } },  // shown only while closed
   open: s.folders,                                              // { border: true }
-  onToggle: (path, next, map) => { s.folders = map; },
+  onOpenChange: (next) => { s.folders = next; },
 });
 ```
 
@@ -828,10 +828,10 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 `ricdom/ui`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-ui.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom-md-editor.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom-md-editor.iife.min.js"></script>
 ```
 
 `ricdomMdEditor.createMdEditor` is then available as its own global — see

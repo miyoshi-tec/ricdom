@@ -125,16 +125,18 @@
             title: t('Parameters', { ja: 'パラメータ' }),
             width: 260,
             data: s.params,
+            // The folders that start open. The panel remembers the rest.
+            // 最初から開いておくフォルダです。その後の開閉は、パネルが覚えます。
+            defaultOpen: { border: true },
             keys: {
               size: { type: 'range', min: 40, max: 220, step: 2 },
               rotation: { type: 'range', min: 0, max: 360, step: 5 },
               rounded: { type: 'range', min: 0, max: 60 },
               mode: { type: 'radiobutton', options: ['square', 'circle'] },
-              // A folder can be given a label and start open.
-              // フォルダには見出しを付け、最初から開いておくこともできます。
+              // A folder can be given a label, and `keys` of its own.
+              // フォルダには見出しと、中の行の `keys` を付けられます。
               border: {
                 label: t('Border', { ja: '枠線' }),
-                open: true,
                 keys: { width: { type: 'range', min: 0, max: 10 } },
               },
               // `summary` is shown in the folder header only while it is closed, so a collapsed

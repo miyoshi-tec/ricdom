@@ -99,7 +99,6 @@ describe('実ブラウザ: フォームコントロールはページの書体�
       let acc: ReturnType<typeof createAccordion>;
       let tabs: ReturnType<typeof createTabs>;
       let ddLabel: ReturnType<typeof createDropdown>;
-      let ddIcon: ReturnType<typeof createDropdown>;
       let split: ReturnType<typeof createSplitter>;
       let dlg: ReturnType<typeof createDialog>;
       let toast: ReturnType<typeof createToast>;
@@ -111,21 +110,19 @@ describe('実ブラウザ: フォームコントロールはページの書体�
         return {
           tag: 'div',
           children: [
-            acc({ items: [{ id: 'a', title: '見出し Header', children: ['a'] }] }),
+            acc({ items: [{ key: 'a', label: '見出し Header', children: ['a'] }] }),
             tabs({ items: [{ key: 'a', label: 'タブ Tab', children: ['a'] }] }),
-            ddLabel({ label: '選択 Choose' }, { tag: 'div', children: ['x'] }),
-            ddIcon({ tag: 'div', children: ['x'] }),
-            split({ side: [{ tag: 'div', children: ['side'] }], main: [{ tag: 'div', children: ['main'] }] }),
-            dlg({ triggerChildren: ['開く Open'], title: 't' }, '本文 Body'),
+            ddLabel({ trigger: '選択 Choose' }, { tag: 'div', children: ['x'] }),
+            split({ side: 'side' }, 'main'),
+            dlg({ title: 't' }, '本文 Body'),
             tweak({ data: { gear: { teeth: 20 } }, keys: { gear: { summary: '要約 Summary' } } }),
-            pop({ trigger: { children: ['メニュー Menu'] } }, uiButton('項目 Item')),
+            pop({ trigger: 'メニュー Menu' }, uiButton('項目 Item')),
           ],
         };
       });
       acc = handle.use(createAccordion());
       tabs = handle.use(createTabs());
       ddLabel = handle.use(createDropdown());
-      ddIcon = handle.use(createDropdown());
       split = handle.use(createSplitter());
       dlg = handle.use(createDialog());
       toast = handle.use(createToast());
@@ -138,7 +135,7 @@ describe('実ブラウザ: フォームコントロールはページの書体�
 
       // 前提: 見落としやすい部品が実際に描かれている (描かれていなければ走査が空振りする)
       for (const sel of [
-        '.ric-accordion__header', '.ric-tabs__tab', '.ric-dropdown__trigger--label', '.ric-dropdown__trigger',
+        '.ric-accordion__header', '.ric-tabs__tab', '[data-ricdom-role="dropdown-trigger"]',
         '.ric-splitter__collapse-btn', '.ric-dialog__close', '.ric-toast__close',
         '.ric-tweak-folder__header', '.ric-tweak-folder__label', '.ric-tweak-folder__summary',
       ]) {
@@ -151,7 +148,7 @@ describe('実ブラウザ: フォームコントロールはページの書体�
           'button, select, textarea, input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"])',
         ),
       ).filter((el) => !el.closest('[data-vitest], #vitest-tester') && (app.contains(el) || el.closest('[data-ricdom-role="portal"]')));
-      expect(formEls.length).toBeGreaterThan(10);
+      expect(formEls.length).toBeGreaterThan(8);
       const wrong = [
         ...formEls,
         ...document.querySelectorAll<HTMLElement>('.ric-tweak-folder__label, .ric-tweak-folder__summary'),
@@ -176,7 +173,6 @@ describe('実ブラウザ: フォームコントロールはページの書体�
       let acc: ReturnType<typeof createAccordion>;
       let tabs: ReturnType<typeof createTabs>;
       let ddLabel: ReturnType<typeof createDropdown>;
-      let ddIcon: ReturnType<typeof createDropdown>;
       let split: ReturnType<typeof createSplitter>;
       let dlg: ReturnType<typeof createDialog>;
       let toast: ReturnType<typeof createToast>;
@@ -191,11 +187,10 @@ describe('実ブラウザ: フォームコントロールはページの書体�
             uiInput({ value: 'Input' }),
             uiTextarea({ value: 'Textarea' }),
             uiSelect({ value: 'a', options: ['a', 'b'] }),
-            acc({ items: [{ id: 'a', title: 'Header', children: ['a'] }] }),
+            acc({ items: [{ key: 'a', label: 'Header', children: ['a'] }] }),
             tabs({ items: [{ key: 'a', label: 'Tab A', children: ['a'] }, { key: 'b', label: 'Tab B', children: ['b'] }] }),
-            ddLabel({ label: 'Choose' }, { tag: 'div', children: ['x'] }),
-            ddIcon({ tag: 'div', children: ['x'] }),
-            split({ side: [{ tag: 'div', children: ['side'] }], main: [{ tag: 'div', children: ['main'] }] }),
+            ddLabel({ trigger: 'Choose' }, { tag: 'div', children: ['x'] }),
+            split({ side: 'side' }, 'main'),
             dlg({ title: 't' }, 'Body'),
             tweak({ data: { gear: { teeth: 20 } } }),
           ],
@@ -204,7 +199,6 @@ describe('実ブラウザ: フォームコントロールはページの書体�
       acc = handle.use(createAccordion());
       tabs = handle.use(createTabs());
       ddLabel = handle.use(createDropdown());
-      ddIcon = handle.use(createDropdown());
       split = handle.use(createSplitter());
       dlg = handle.use(createDialog());
       toast = handle.use(createToast());
@@ -218,7 +212,7 @@ describe('実ブラウザ: フォームコントロールはページの書体�
       const textControls = Array.from(
         app.querySelectorAll<HTMLElement>('button, select, textarea, input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"])'),
       ).filter((el) => !el.closest('select') || el.tagName === 'SELECT'); // select の中の表示用 <button> は select と同じ
-      expect(textControls.length).toBeGreaterThan(12);
+      expect(textControls.length).toBeGreaterThan(11);
 
       const wrongSpacing = textControls.filter((el) => getComputedStyle(el).letterSpacing !== '1.5px').map((el) => `${name(el)} = ${getComputedStyle(el).letterSpacing}`);
       expect(wrongSpacing, 'letter-spacing').toEqual([]);
@@ -228,7 +222,7 @@ describe('実ブラウザ: フォームコントロールはページの書体�
       // 太さは、部品が意図して決めているもの (ボタン・見出し・選択中のタブ) を除いて従う
       const OWN_WEIGHT = '.ric-button, .ric-accordion__header, .ric-tweak-folder__header, .ric-tabs__tab--active';
       const followWeight = textControls.filter((el) => !el.matches(OWN_WEIGHT));
-      for (const sel of ['.ric-input', '.ric-textarea', '.ric-select', '.ric-tabs__tab', '.ric-dropdown__trigger', '.ric-dialog__close', '.ric-toast__close']) {
+      for (const sel of ['.ric-input', '.ric-textarea', '.ric-select', '.ric-tabs__tab', '.ric-dialog__close', '.ric-toast__close']) {
         expect(followWeight.some((el) => el.matches(sel)), `前提: ${sel} が対象に入っている`).toBe(true);
       }
       const wrongWeight = followWeight.filter((el) => getComputedStyle(el).fontWeight !== '300').map((el) => `${name(el)} = ${getComputedStyle(el).fontWeight}`);

@@ -244,9 +244,9 @@ describe('実ブラウザ: createTweakPanel folder の summary レイアウト (
   });
 });
 
-// ── controlled open / onToggle (alpha.23): consumer が state の open を書き換えると folder が開く。
+// ── controlled open / onOpenChange (alpha.23、名前は alpha.43): consumer が state の open を書き換えると folder が開く。
 describe('実ブラウザ: createTweakPanel folder の controlled open', () => {
-  it('open を state で書き換えると folder が開閉し、ヘッダクリックは onToggle 経由で state を更新する', async () => {
+  it('open を state で書き換えると folder が開閉し、ヘッダクリックは onOpenChange 経由で state を更新する', async () => {
     const app = setupApp();
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { nested: { inner: 1 } };
@@ -256,7 +256,7 @@ describe('実ブラウザ: createTweakPanel folder の controlled open', () => {
         ? tweak({
             data,
             open: s.open,
-            onToggle: (_p, _n, map) => {
+            onOpenChange: (map) => {
               handle.open = map;
             },
           })
@@ -278,7 +278,7 @@ describe('実ブラウザ: createTweakPanel folder の controlled open', () => {
     await flush(400);
     expect(body().getBoundingClientRect().height).toBeGreaterThan(0);
 
-    // ヘッダクリック → onToggle → state 更新 → 閉じる
+    // ヘッダクリック → onOpenChange → state 更新 → 閉じる
     await userEvent.click(header());
     await flush();
     expect(handle.open).toEqual({ nested: false });

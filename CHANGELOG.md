@@ -5,6 +5,79 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.43] — the same names in every component
+
+The components that are registered with `app.use()` now use the same names for the same things, and all
+settings are passed in the same place. **The old names are gone.** An app that uses any of these
+components has to be changed; the table below lists every change.
+
+**Updating an app**
+
+1. Load the development build (`ricdom-ui.iife.js`, or your bundler's development mode). It logs one
+   warning for each old name, with the names that exist. TypeScript reports them as errors.
+2. Change the code with this table. `part` is what `app.use(create…())` returns.
+
+| Component | Up to alpha.42 | From alpha.43 |
+|---|---|---|
+| all | `create…({ … })` | `create…()`; the settings go to `part({ … })` in `render` |
+| `createDialog` | `triggerChildren: 'Edit'`, `triggerVariant` | a button of your own: `uiButton({ onclick: () => dlg.open() }, 'Edit')` |
+| | `onClose: (reason) => { s.open = false; }` | `onOpenChange: (next, reason) => { s.open = next; }` |
+| `createPopup` | `trigger: { icon, label, ghost: true, size }` | `trigger: uiButton({ variant: 'ghost', size }, icon, label)` |
+| `createDropdown` | `label`, `icon`, `ghost` | `trigger: uiButton({ variant: 'ghost' }, …)`, or `trigger: 'Filter'` |
+| | `chevron: true` | write the arrow into the button: `trigger: 'Filter ▾'` |
+| `createTabs` | `active`, `defaultActive`, `onChange` | `value`, `defaultValue`, `onValueChange` |
+| | `tabs.active()` | `tabs.getValue()` |
+| `createAccordion` | `items: [{ id, title, children }]` | `items: [{ key, label, children }]` |
+| | `onToggle: (id, next, map) => { s.open = map; }` | `onOpenChange: (next) => { s.open = next; }` (second argument: the key) |
+| | `createAccordion({ defaultOpen })` | `acc({ defaultOpen })` |
+| `createCollapseBox` | `visible` | `open` |
+| | `createCollapseBox({ direction: 'v', duration, easing })` | `box({ direction: 'vertical', duration, easing })`; `'h'` is `'horizontal'` |
+| `createSplitter` | `split({ side, main })` | `split({ side }, main)` |
+| | `createSplitter({ side: 'left', size, min, max, collapsible })` | `split({ placement: 'left', defaultSize, minSize, maxSize, collapsible })` |
+| | `createSplitter({ onResizeEnd })` | `split({ onSizeChange })` |
+| | `split.setSize(px)` | pass `size` |
+| | `collapsed`, `onCollapseChange`, `split.collapsed()` | `open`, `onOpenChange`, `split.isOpen()`. **True and false are swapped** |
+| `createTooltip` | `dir` | `placement` |
+| `createTweakPanel` | `onToggle: (path, next, map) => …` | `onOpenChange: (next, path) => …`; `next` is the whole object |
+| | `keys: { shadow: { open: true } }` | `defaultOpen: { shadow: true }` on the panel |
+| `createScrollPane` | `createScrollPane({ follow, threshold })` | `pane({ follow, threshold })` |
+| `createMdEditor` | `createMdEditor({ maxHighlightLength })` | `md({ maxHighlightLength })` |
+
+Nothing changes for `uiButton` and the other `ui…` functions, `bind…`, `createToast` and `createFocusWhen`.
+
+### Added
+
+- **The same three props for every state**: `x`, `defaultX` and `onXChange(next)`. New through this are
+  `defaultOpen` for dialog, splitter and tweak panel, and `size` for the splitter. `onXChange` is now called
+  also when the component holds the state itself. SPEC §6.
+- **`trigger` takes any button.** Until now some things could not be written, for example a disabled
+  dropdown button. SPEC §10.3.1a.
+- **The development build reports settings that would be ignored**: unknown names, values of the wrong
+  shape, arguments of `create…()`, and a `value` or event handler passed to `bind…()`. SPEC §6.
+- **`style` accepts a string** in JavaScript. It is turned into an object, and the development build shows
+  that object once, because an object is the better way to write it. Until now a string threw an exception.
+  The TypeScript types accept objects only, as before. SPEC §1.
+
+### Changed
+
+- `dropdown.isOpen()` and `popup.isOpen()` are false as soon as closing starts, not after the animation.
+- The button of a dropdown is an ordinary `uiButton`. The classes `ric-dropdown__trigger…` and
+  `ric-dropdown__chevron` are gone; `data-ricdom-role="dropdown-trigger"` stays.
+
+### Removed
+
+- **Eight functions for internal use are no longer exported from `ricdom`**: `buildDomNode`,
+  `patchChildren`, `createRenderScheduler`, `createReactiveState`, `normalizeNode`, `normalizeStyle`,
+  `normalizeClass` and `isJsonEqual`. They were never part of the stable API.
+- The types `PopupTriggerObject` and `Create…Options` of the components above. `TooltipDir` is now
+  `TooltipPlacement`, `SplitterSide` is `SplitterPlacement`.
+
+### Documentation
+
+- The README links to the running samples at the top, and its examples are complete HTML pages (doctype,
+  character set, viewport).
+- `llms.txt` and `llms-full.txt` link to the samples and documents of their own version.
+
 ## [2.0.0-alpha.42] — one way to call everything: `f(props, ...children)`
 
 HTML tags, the components of `ricdom/ui` and your own components are now all called in the same

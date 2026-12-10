@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createScrollPane } from '../../src/ui/scrollPane.js';
+import { createScrollPane, type ScrollPaneFollow } from '../../src/ui/scrollPane.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 
@@ -17,8 +17,8 @@ describe('実ブラウザ: createScrollPane', () => {
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     let messages = Array.from({ length: 20 }, (_, i) => `msg ${i}`);
-    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' } }, renderMessages(messages)) : null));
-    pane = handle.use(createScrollPane({ follow: 'bottom' }));
+    const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom', style: { height: '200px' } }, renderMessages(messages)) : null));
+    pane = handle.use(createScrollPane());
     await flush();
     await flush(50);
 
@@ -41,8 +41,8 @@ describe('実ブラウザ: createScrollPane', () => {
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     let messages = Array.from({ length: 20 }, (_, i) => `msg ${i}`);
-    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' } }, renderMessages(messages)) : null));
-    pane = handle.use(createScrollPane({ follow: 'bottom', threshold: 20 }));
+    const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom', threshold: 20, style: { height: '200px' } }, renderMessages(messages)) : null));
+    pane = handle.use(createScrollPane());
     await flush();
     await flush(50);
 
@@ -72,12 +72,12 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
   };
   const distanceFromEnd = (el: HTMLElement): number => el.scrollHeight - el.scrollTop - el.clientHeight;
 
-  const mount = async (options: Parameters<typeof createScrollPane>[0] = { follow: 'bottom' }, extra: Record<string, unknown> = {}) => {
+  const mount = async (options: { follow?: ScrollPaneFollow; threshold?: number } = { follow: 'bottom' }, extra: Record<string, unknown> = {}) => {
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     const data = { messages: Array.from({ length: 30 }, (_, i) => `msg ${i}`) };
-    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' }, ...extra }, renderMessages(data.messages)) : null));
-    pane = handle.use(createScrollPane(options));
+    const handle = createApp('#app', {}, () => (pane ? pane({ ...options, style: { height: '200px' }, ...extra }, renderMessages(data.messages)) : null));
+    pane = handle.use(createScrollPane());
     await flush(50);
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
     pane!.scrollToBottom();
@@ -140,8 +140,8 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     const data = { messages: Array.from({ length: 30 }, (_, i) => `msg ${i}`) };
-    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' } }, renderMessages(data.messages)) : null));
-    pane = handle.use(createScrollPane({ follow: 'bottom' }));
+    const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom', style: { height: '200px' } }, renderMessages(data.messages)) : null));
+    pane = handle.use(createScrollPane());
     await flush(50);
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
     pane!.scrollToBottom();
@@ -163,8 +163,8 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     const data = { messages: Array.from({ length: 30 }, (_, i) => `msg ${i}`) };
-    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' } }, renderMessages(data.messages)) : null));
-    pane = handle.use(createScrollPane({ follow: 'top', threshold: 50 }));
+    const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'top', threshold: 50, style: { height: '200px' } }, renderMessages(data.messages)) : null));
+    pane = handle.use(createScrollPane());
     await flush(50);
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
     const prepend = (): void => {

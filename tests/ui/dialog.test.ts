@@ -2,7 +2,7 @@
 // 実フォーカス移動 (Tab 循環・Esc 復帰) は jsdom のレイアウト非対応のため
 // tests/browser/uiDialog.test.ts (実ブラウザ) で検証する。ここでは:
 //   - use() を経由しない呼び出しの NOOP (console.error)
-//   - controlled/uncontrolled の開閉・ARIA 属性・onClose(reason)
+//   - 開閉を部品が持つ場合・アプリが持つ場合・ARIA 属性・onOpenChange(next, reason)
 //   - dispose() でイベント解除
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,18 +34,16 @@ describe('createDialog: use() 忘れ検知 (設計書 A)', () => {
 });
 
 describe('createDialog: uncontrolled', () => {
-  it('trigger ボタンをクリックすると開き、role/aria 属性を持つ dialog が portal に現れる', async () => {
+  it('dlg.open() で開き、role/aria 属性を持つ dialog が portal に現れる。ボタンは描かない', async () => {
     const app = setupApp();
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 'タイトル' }, '本文') : null));
+    const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 'タイトル' }, '本文') : null));
     dlg = handle.use(createDialog());
     await flush();
-
-    const trigger = app.querySelector('button')!;
-    expect(trigger.textContent).toBe('開く');
+    expect(app.querySelector('button')).toBeNull();
     expect(app.querySelector('[role="dialog"]')).toBeNull(); // まだ閉じている
 
-    trigger.click();
+    dlg!.open();
     await flush();
 
     const dialogEl = app.querySelector('[role="dialog"]')!;
@@ -57,53 +55,6 @@ describe('createDialog: uncontrolled', () => {
     expect(document.getElementById(describedBy)!.textContent).toBe('本文');
     expect(dlg!.isOpen()).toBe(true);
     expect(dialogEl.getAttribute('data-ricdom-role')).toBe('dialog'); // portal ルートの安定セレクタ
-  });
-
-  // v1 create_ui_dialog.js の trigger_variant 継承 (v1→v2 パリティ一括監査 #4)
-  it('triggerVariant 省略時は既定 (primary) の class が付く (v1 と同じ既定)', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't' }) : null));
-    dlg = handle.use(createDialog());
-    await flush();
-
-    const trigger = app.querySelector('button')!;
-    expect(trigger.className).toBe('ric-button ric-button--primary');
-  });
-
-  it('triggerVariant を指定すると uiButton と同じ命名規則のクラスが付く', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], triggerVariant: 'ghost', title: 't' }) : null));
-    dlg = handle.use(createDialog());
-    await flush();
-
-    const trigger = app.querySelector('button')!;
-    expect(trigger.className).toBe('ric-button ric-button--ghost');
-  });
-
-  it("triggerVariant: 'default' では修飾クラスを付けない", async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], triggerVariant: 'default', title: 't' }) : null));
-    dlg = handle.use(createDialog());
-    await flush();
-
-    const trigger = app.querySelector('button')!;
-    expect(trigger.className).toBe('ric-button');
-  });
-
-  it('triggerChildren を省略すると trigger ボタンを描画しない (自前トリガー用)', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 't' }) : null));
-    dlg = handle.use(createDialog());
-    await flush();
-    expect(app.querySelector('button')).toBeNull();
-
-    dlg!.open();
-    await flush();
-    expect(app.querySelector('[role="dialog"]')).not.toBeNull();
   });
 
   it('dlg.close() で閉じ、Esc ハンドラも解除される', async () => {
@@ -118,6 +69,7 @@ describe('createDialog: uncontrolled', () => {
     expect(app.querySelector('[role="dialog"]')).not.toBeNull();
 
     dlg!.close();
+    await flush();
     // jsdom は onanimationend プロパティハンドラを dispatchEvent(new Event(...)) では
     // 起動しない (onclick 等と違い CSS Animations イベントの IDL 配線が無いため)。
     // 実ブラウザでは実アニメーション終了で自然に発火する (tests/browser/ で確認)。
@@ -133,10 +85,10 @@ describe('createDialog: サブパーツの data-ricdom-role (2.0.0-alpha.2、§1
   it('overlay/header/body/footer/close にそれぞれの role が付く', async () => {
     const app = setupApp();
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't', actions: [{ tag: 'button', children: ['OK'] }] }, '本文') : null));
+    const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 't', actions: [{ tag: 'button', children: ['OK'] }] }, '本文') : null));
     dlg = handle.use(createDialog());
     await flush();
-    app.querySelector('button')!.click();
+    dlg.open();
     await flush();
 
     expect(app.querySelector('.ric-dialog__overlay')!.getAttribute('data-ricdom-role')).toBe('dialog-overlay');
@@ -148,18 +100,18 @@ describe('createDialog: サブパーツの data-ricdom-role (2.0.0-alpha.2、§1
 });
 
 describe('createDialog: controlled', () => {
-  it('open props で開閉し、onClose に reason が渡る', async () => {
+  it('open で開閉し、onOpenChange に次の値と reason が渡る', async () => {
     const app = setupApp();
-    const reasons: string[] = [];
+    const calls: [boolean, string][] = [];
     let dlg: ReturnType<typeof createDialog>;
     const state = { show: true };
     const handle = createApp('#app', state, (s) =>
       dlg
         ? dlg({
             open: s.show,
-            onClose: (reason) => {
-              reasons.push(reason);
-              s.show = false;
+            onOpenChange: (next, reason) => {
+              calls.push([next, reason]);
+              s.show = next;
             },
             title: 't',
           })
@@ -173,16 +125,79 @@ describe('createDialog: controlled', () => {
 
     app.querySelector('.ric-dialog__close')!.dispatchEvent(new Event('click', { bubbles: true }));
     await flush();
-    expect(reasons).toEqual(['close-button']);
+    expect(calls).toEqual([[false, 'close-button']]);
   });
 
-  it('triggerChildren と open の併用は console.error になる', async () => {
+  it('アプリが開閉を持つときは、open() / close() は onOpenChange を呼ぶだけ', async () => {
+    const app = setupApp();
+    const calls: [boolean, string][] = [];
+    let dlg: ReturnType<typeof createDialog>;
+    const handle = createApp('#app', { show: false }, (s) => (dlg ? dlg({ title: 't', open: s.show, onOpenChange: (next, reason) => calls.push([next, reason]) }) : null));
+    dlg = handle.use(createDialog());
+    await flush();
+    dlg!.close(); // 開いていないので何も起きない
+    dlg!.open();
+    await flush();
+    expect(calls).toEqual([[true, 'api']]);
+    expect(dlg!.isOpen()).toBe(false); // アプリが変えなければ開かない
+    handle.show = true;
+    await flush();
+    expect(app.querySelector('[role="dialog"]')).not.toBeNull();
+    dlg!.close();
+    expect(calls[1]).toEqual([false, 'api']);
+    expect(dlg!.isOpen()).toBe(true);
+  });
+
+  it('部品が開閉を持つときも onOpenChange が呼ばれる (開く・閉じるの両方)', async () => {
     setupApp();
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const handle = createApp('#app', {}, () => ({ tag: 'div' }));
-    const dlg = handle.use(createDialog());
-    dlg({ open: true, triggerChildren: ['x'] });
-    expect(errorSpy).toHaveBeenCalled();
-    errorSpy.mockRestore();
+    const calls: [boolean, string][] = [];
+    let dlg: ReturnType<typeof createDialog>;
+    const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 't', onOpenChange: (next, reason) => calls.push([next, reason]) }) : null));
+    dlg = handle.use(createDialog());
+    await flush();
+    dlg!.open();
+    await flush();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await flush();
+    expect(calls).toEqual([[true, 'api'], [false, 'escape']]);
+    expect(dlg!.isOpen()).toBe(false); // 閉じ始めたら false
+  });
+});
+
+describe('createDialog: 背景の inert (2.0.0-alpha.43)', () => {
+  const page = { tag: 'main', id: 'page', children: ['x'] };
+  const inert = (): boolean => (document.querySelector('#page') as HTMLElement).inert;
+  const finish = (app: HTMLElement): void => (app.querySelector('.ric-dialog') as unknown as { onanimationend: (ev: Partial<AnimationEvent>) => void }).onanimationend({ animationName: 'ric-dlg-out' });
+
+  for (const props of [{ defaultOpen: true }, { open: true }]) {
+    it(`最初の描画から開いていても (${Object.keys(props)[0]})、背景は inert になる`, async () => {
+      setupApp();
+      let dlg!: ReturnType<typeof createDialog>;
+      createApp('#app', {}, () => [page, dlg({ title: 't', ...props })], { setup: (a) => { dlg = a.use(createDialog()); } });
+      await flush(50);
+      expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(inert()).toBe(true);
+    });
+  }
+
+  it('閉じている途中で開き直して閉じても、背景の inert が残らない', async () => {
+    const app = setupApp();
+    let dlg!: ReturnType<typeof createDialog>;
+    createApp('#app', {}, () => [page, dlg({ title: 't' })], { setup: (a) => { dlg = a.use(createDialog()); } });
+    dlg.open();
+    await flush(50);
+    expect(inert()).toBe(true);
+    dlg.close();
+    await flush();
+    dlg.open(); // アニメーションの途中
+    await flush(50);
+    expect(dlg.isOpen()).toBe(true);
+    expect(inert()).toBe(true);
+    dlg.close();
+    await flush();
+    finish(app);
+    await flush();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(inert()).toBe(false);
   });
 });

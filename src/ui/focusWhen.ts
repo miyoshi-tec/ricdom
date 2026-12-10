@@ -46,8 +46,8 @@ export interface FocusWhenInstance {
  *   const fw = app.use(createFocusWhen());
  *   fw('emailInput', s.dialogJustOpened);
  */
-export const createFocusWhen = (): FocusWhenInstance => {
-  const guard: AttachGuard = createAttachGuard('createFocusWhen');
+export const createFocusWhen: () => FocusWhenInstance = (...args: unknown[]) => {
+  const guard: AttachGuard = createAttachGuard('createFocusWhen', { args });
   // ref 名ごとに前回の condition を持つ (1 インスタンスで複数 ref を扱えるように、
   // ヘッダコメント参照)。
   const lastByRef = new Map<string, boolean>();

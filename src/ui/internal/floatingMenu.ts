@@ -46,7 +46,7 @@ export interface OpenFromElementOptions {
    * になって閉じられない。部品自身のトリガーは triggerEl が同じ役を担うので false でよい。
    */
   asAnchor?: boolean;
-  /** 本体の最小幅を基準要素の幅にする (dropdown のラベル形)。 */
+  /** 本体を基準要素の幅より狭くしない (dropdown)。 */
   minWidthFromElement?: boolean;
 }
 
@@ -76,6 +76,8 @@ export interface FloatingMenu {
   syncListeners(): void;
   /** 要素の矩形を基準に開く (トリガー、または openAt(element))。 */
   openFromElement(el: HTMLElement, opts?: OpenFromElementOptions): void;
+  /** トリガーのクリック: 開いていれば閉じてフォーカスを戻し、閉じていれば開く。閉じている途中は何もしない。 */
+  toggleFrom(el: HTMLElement, opts?: OpenFromElementOptions): void;
   /** 点を基準に開く (openAt({ x, y }))。restoreFocusTo は閉じたときにフォーカスを戻す先。 */
   openAtPoint(x: number, y: number, restoreFocusTo: HTMLElement | null): void;
   /** リスナーを外す (部品の dispose から)。 */
@@ -220,7 +222,8 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     top: chosen === 'below' ? rect.bottom + GAP : undefined,
     bottom: chosen === 'above' ? window.innerHeight - rect.top + GAP : undefined,
     left: measuredW === undefined ? measuringLeft() : computeAnchoredLeft(rect, measuredW),
-    ...(minWidth ? { minWidth: rect.width } : {}),
+    // CSS の min-width (160px) より広いときだけ上書きする (アイコンだけの小さなボタンで、本体まで狭くしない)
+    ...(minWidth && rect.width > 160 ? { minWidth: rect.width } : {}),
     maxHeight: measuredH === undefined ? undefined : fitHeight(chosen, chosen === 'below' ? rect.bottom + GAP : rect.top - GAP, measuredH),
   });
 
@@ -277,6 +280,12 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     );
   };
 
+  const toggleFrom = (el: HTMLElement, opts?: OpenFromElementOptions): void => {
+    if (isClosing) return;
+    if (isOpen) closeAndRestoreFocus();
+    else openFromElement(el, opts);
+  };
+
   // 点を基準に開く。基準要素を持たないので、前回の openAt(element) の値は残さない。
   const openAtPoint = (x: number, y: number, restoreFocusTo: HTMLElement | null): void => {
     anchorEl = null;
@@ -301,6 +310,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     handleAnimEnd,
     syncListeners,
     openFromElement,
+    toggleFrom,
     openAtPoint,
     dispose,
   };

@@ -100,7 +100,7 @@ const CASES: PortalCase[] = [
       let dd: ReturnType<typeof createDropdown>;
       const handle = createApp('#app', {}, () => [
         { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
-        dd ? dd({ label: '選択肢' }, { tag: 'div', children: ['項目'] }) : null,
+        dd ? dd({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }) : null,
       ]);
       dd = handle.use(createDropdown());
       await flush();
@@ -179,7 +179,7 @@ const CASES: PortalCase[] = [
       let dlg: ReturnType<typeof createDialog>;
       const handle = createApp('#app', {}, () => [
         { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
-        dlg ? dlg({ triggerChildren: ['開く'], title: 't' }, '本文') : null,
+        dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null,
       ]);
       dlg = handle.use(createDialog());
       await flush();
@@ -244,7 +244,7 @@ const WIDTH_CASES: WidthCase[] = [
     build: async (triggerStyle) => {
       const app = setupApp();
       let dd: ReturnType<typeof createDropdown>;
-      const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢' }, { tag: 'div', children: [LONG_TEXT] }) : null));
+      const handle = createApp('#app', {}, () => (dd ? dd({ trigger: '選択肢' }, { tag: 'div', children: [LONG_TEXT] }) : null));
       dd = handle.use(createDropdown());
       await flush();
       const trigger = app.querySelector('button')!;

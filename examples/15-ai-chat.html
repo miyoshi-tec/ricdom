@@ -392,7 +392,7 @@
     'No AI wrote this. The text was prepared in advance, and a timer hands it to the page a few characters at a time, along the same path as a reply streamed from a server. While it arrives, you can see:',
     '',
     '- **Markdown that grows**: `uiMdPre` draws the text received so far each time the page is drawn again.',
-    "- **The newest line in view**: `createScrollPane({ follow: 'bottom' })` scrolls along with the reply. Scroll up, and it stops following.",
+    "- **The newest line in view**: `createScrollPane` scrolls along with the reply. Scroll up, and it stops following.",
     '- **Stop**: the button ends the reply through an `AbortController`. What has arrived stays.',
     '',
     '### One assignment for each piece',
@@ -423,7 +423,7 @@
     'この文章は AI が書いたものではありません。あらかじめ用意した文章を、タイマーが数文字ずつページに渡しています。通り道は、サーバーからストリーミングで届く応答と同じです。届いている間に、次のことが見えます。',
     '',
     '- **伸びていく Markdown**: `uiMdPre` が、画面を描き直すたびに、届いたところまでの文章を描きます。',
-    "- **最新の行を表示し続ける**: `createScrollPane({ follow: 'bottom' })` が、応答に合わせてスクロールします。上へスクロールすると、追従をやめます。",
+    "- **最新の行を表示し続ける**: `createScrollPane` が、応答に合わせてスクロールします。上へスクロールすると、追従をやめます。",
     '- **止める**: ボタンが `AbortController` で応答を打ち切ります。届いた分は残ります。',
     '',
     '### かけら 1 つにつき、代入 1 回',
@@ -592,8 +592,8 @@
       { class: 'cfg__modes' },
       modeTabs({
         variant: 'pill',
-        active: mode,
-        onChange: (key) => setMode(s, key),
+        value: mode,
+        onValueChange: (next) => setMode(s, next),
         items: MODES.map((m) => ({ key: m, label: modeLabel(m) })),
       }),
     );
@@ -718,10 +718,10 @@
     );
   };
 
-  // The history is a createScrollPane (follow: 'bottom', see `setup`): each time the page is drawn
+  // The history is a createScrollPane (follow: 'bottom' is the default): each time the page is drawn
   // it goes to the end, but only if the view was already there. role="log" tells screen readers
   // that messages are added here, and aria-busy asks them to wait until the reply is complete.
-  // 履歴は createScrollPane (follow: 'bottom'。`setup` を見てください) です。画面が描き直されるたびに末尾へ移動しますが、
+  // 履歴は createScrollPane (follow: 'bottom' が既定) です。画面が描き直されるたびに末尾へ移動しますが、
   // 移動するのは、表示位置がすでに末尾にあったときだけです。role="log" は、ここにメッセージが追加されていくことを
   // スクリーンリーダーに伝え、aria-busy は、応答が終わるまで読み上げを待つように頼みます。
   const historyPane = (s) =>
@@ -804,15 +804,15 @@
 
         // Passing `open` puts the app's state in charge of the dialog: it is open exactly while
         // s.settingsOpen is true, which is how send() can open it when a setting is missing.
-        // The ✕ button, Escape and a click on the backdrop call onClose. `width` replaces the
+        // The ✕ button, Escape and a click on the backdrop call onOpenChange(false). `width` replaces the
         // default (at most 360px); min() keeps the dialog inside a narrow screen.
         // `open` を渡すと、ダイアログの開閉をアプリの state で決められます。s.settingsOpen が true の間だけ開くので、
-        // 設定が足りないときに send() から開くこともできます。✕ ボタン・Escape・幕のクリックでは onClose が呼ばれます。
+        // 設定が足りないときに send() から開くこともできます。✕ ボタン・Escape・幕のクリックでは onOpenChange(false) が呼ばれます。
         // `width` は既定の幅 (最大 360px) を置き換えます。min() で、幅の狭い画面でもダイアログが画面内に収まります。
         settingsDlg(
           {
             open: s.settingsOpen,
-            onClose: () => { s.settingsOpen = false; },
+            onOpenChange: (next) => { s.settingsOpen = next; },
             title: t('Connection', { ja: '接続設定' }),
             width: 'min(640px, 94vw)',
             actions: [U.uiButton({ variant: 'primary', onclick: () => { s.settingsOpen = false; } }, t('Close', { ja: '閉じる' }))],
@@ -832,7 +832,7 @@
       setup: (a) => {
         settingsDlg = a.use(U.createDialog());
         modeTabs = a.use(U.createTabs());
-        chatPane = a.use(U.createScrollPane({ follow: 'bottom' }));
+        chatPane = a.use(U.createScrollPane());
         focusWhen = a.use(U.createFocusWhen());
       },
     },

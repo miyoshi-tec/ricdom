@@ -74,25 +74,23 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
     }
   });
 
-  it('大きさを固定した小さなボタン (✕・アイコンのトリガー) は、内側の余白を UA に任せない', async () => {
+  it('大きさを固定した小さなボタン (✕) は、内側の余白を UA に任せない', async () => {
     const app = themedApp();
     let dlg: ReturnType<typeof createDialog>;
     let toast: ReturnType<typeof createToast>;
-    let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () => {
       if (!dlg) return null;
       toast();
-      return { tag: 'div', children: [dlg({ title: 'T' }, 'body'), dd({ tag: 'div', children: ['x'] })] };
+      return { tag: 'div', children: [dlg({ title: 'T' }, 'body')] };
     });
     dlg = handle.use(createDialog());
     toast = handle.use(createToast());
-    dd = handle.use(createDropdown());
     handle.renderNow();
     dlg.open();
     toast.show('toast');
     await dialogOpened();
 
-    for (const sel of ['.ric-dialog__close', '.ric-toast__close', '.ric-dropdown__trigger']) {
+    for (const sel of ['.ric-dialog__close', '.ric-toast__close']) {
       const el = app.querySelector(sel)!;
       expect(el, `${sel} が描画されている`).not.toBeNull();
       for (const side of ['top', 'right', 'bottom', 'left']) expect(px(el, `padding-${side}`), `${sel} padding-${side}`).toBe(0);

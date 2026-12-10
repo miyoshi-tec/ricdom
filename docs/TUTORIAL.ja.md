@@ -43,7 +43,7 @@ JAVIS.js の API は `render()` と `bind()` の 2 つでした。ricdom はそ�
 
 シンプルさは、放っておくとカオスに向かう自然に対する、1 つの明確な価値だと確信しています。
 
-### 特徴 2: UI を plain object で書く
+### 特徴 2: UI を普通の関数で書く
 
 2 つ目の特徴は、HTML を **JavaScript の普通の関数の呼び出し**で書くことです。
 
@@ -129,7 +129,7 @@ ricdom が扱うのは、このオブジェクトです。このオブジェク�
 まず、ricdom を読み込みます。`<script>` 1 本です。あなたのページにビルドは要りません。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.42/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.43/dist/ricdom.iife.min.js"></script>
 ```
 
 (jsDelivr という CDN から読み込んでいます。npm のパッケージの中のファイルを、そのまま配っているサービスです。
@@ -197,7 +197,7 @@ button({ style: { height: '70px', background: '#e77' }, onclick: () => alert('HE
 
 HTML の内容がほぼそのまま表現できていることが分かると思います。
 
-- `style` は**オブジェクトで**書きます。JAVIS では文字列でも書けましたが、ricdom はオブジェクトだけにしました
+- `style` は**オブジェクトで**書きます。JAVIS と同じように文字列でも動きますが、ricdom ではオブジェクトをおすすめします
   (理由は 7 章で)。キーは `background` のようにそのまま書くか、`backgroundColor` のように camelCase で書きます
 - `onclick` にはクリックされたときに呼ばれる関数を指定します
 
@@ -409,13 +409,14 @@ ricdom.createApp('#app', { r: 200, g: 200, b: 200 }, (s) => div(
 </script>
 ```
 
-### `style` がオブジェクトだけになった理由
+### `style` をオブジェクトで書く理由
 
-JAVIS では `style` を文字列でもオブジェクトでも書けました。ricdom はオブジェクトだけです。理由は「一部だけ更新する」ためです。
+JAVIS では `style` を文字列でもオブジェクトでも書けました。ricdom も文字列を受け付けますが、先にオブジェクトに直してから使います。
+理由は「一部だけ更新する」ためです。
 
 ricdom は前回描いたオブジェクトと今回のオブジェクトを比べて、**変わったところだけ** DOM を更新します。`style` がオブジェクトなら
-「`background` だけ変わった」と分かるので、`padding` には触りません。文字列だと全体を比べ直すしかなく、
-どのプロパティが変わったか分からないので、まるごと書き直すことになります。
+「`background` だけ変わった」と分かるので、`padding` には触りません。文字列のままだと全体を比べるしかなく、
+どのプロパティが変わったか分かりません。初めからオブジェクトで書けば、直す手間がいらず、エディタが名前を確かめてくれます。
 
 ```js
 // 前回

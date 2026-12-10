@@ -17,25 +17,25 @@ describe('createCollapseBox: use() 忘れ検知 (設計書 A)', () => {
 
   it('use() されていない box を直接呼ぶと console.error を出し null を返す', () => {
     const box = createCollapseBox();
-    expect(box({ visible: true })).toBeNull();
+    expect(box({ open: true })).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
   });
 });
 
 describe('createCollapseBox: 基本の開閉', () => {
-  it('visible:false かつ未マウントなら null (DOM に何も現れない)', async () => {
+  it('open: false かつ未マウントなら null (DOM に何も現れない)', async () => {
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ visible: false }, 'x') : null));
+    const handle = createApp('#app', {}, () => (box ? box({ open: false }, 'x') : null));
     box = handle.use(createCollapseBox());
     await flush();
     expect(app.querySelector('.ric-collapse-box')).toBeNull();
   });
 
-  it('visible:true で mount し、entering クラス + data-ricdom-visible=true を持つ', async () => {
+  it('open: true で mount し、entering クラス + data-ricdom-visible=true を持つ', async () => {
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ visible: true }, { tag: 'span', children: ['本文'] }) : null));
+    const handle = createApp('#app', {}, () => (box ? box({ open: true }, { tag: 'span', children: ['本文'] }) : null));
     box = handle.use(createCollapseBox());
     await flush();
 
@@ -47,16 +47,16 @@ describe('createCollapseBox: 基本の開閉', () => {
     expect(el.textContent).toBe('本文');
   });
 
-  it('entering 直後に visible:false にすると、測定値も 0 (jsdom はレイアウト無し) なので即 closed になる (v1 の corner case 継承)', async () => {
+  it('entering 直後に open: false にすると、測定値も 0 (jsdom はレイアウト無し) なので即 closed になる (v1 の corner case 継承)', async () => {
     const app = setupApp();
-    let visible = true;
+    let open = true;
     let box: ReturnType<typeof createCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ visible }, 'x') : null));
+    const handle = createApp('#app', {}, () => (box ? box({ open }, 'x') : null));
     box = handle.use(createCollapseBox());
     await flush();
     expect(app.querySelector('.ric-collapse-box')).not.toBeNull();
 
-    visible = false;
+    open = false;
     handle.renderNow();
     expect(app.querySelector('.ric-collapse-box')).toBeNull(); // 即 closed (アニメ無し)
   });
@@ -69,12 +69,12 @@ describe('createCollapseBox: 複数インスタンス (key)', () => {
     const heightSpy = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(40);
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
-    const visible: Record<string, boolean> = { a: true, b: false };
+    const open: Record<string, boolean> = { a: true, b: false };
     const handle = createApp('#app', {}, () =>
       box
         ? [
-            box({ key: 'a', visible: visible.a, id: 'box-a' }, 'A'),
-            box({ key: 'b', visible: visible.b, id: 'box-b' }, 'B'),
+            box({ key: 'a', open: open.a, id: 'box-a' }, 'A'),
+            box({ key: 'b', open: open.b, id: 'box-b' }, 'B'),
           ]
         : null,
     );
@@ -93,7 +93,7 @@ describe('createCollapseBox: idFor', () => {
   it('id 未指定時は key から安定した id を自動生成する', async () => {
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ key: 'row1', visible: true }, 'x') : null));
+    const handle = createApp('#app', {}, () => (box ? box({ key: 'row1', open: true }, 'x') : null));
     box = handle.use(createCollapseBox());
     await flush();
 
@@ -105,7 +105,7 @@ describe('createCollapseBox: idFor', () => {
   it('id 指定時はそれを使う (consumer の aria-controls 連携用)', async () => {
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ visible: true, id: 'custom-id' }, 'x') : null));
+    const handle = createApp('#app', {}, () => (box ? box({ open: true, id: 'custom-id' }, 'x') : null));
     box = handle.use(createCollapseBox());
     await flush();
     expect((app.querySelector('.ric-collapse-box') as HTMLElement).id).toBe('custom-id');
@@ -116,13 +116,13 @@ describe('createCollapseBox: dispose', () => {
   it('unmount で内部状態がクリアされ、再度呼んでも描画されない', async () => {
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ visible: true }, 'x') : null));
+    const handle = createApp('#app', {}, () => (box ? box({ open: true }, 'x') : null));
     box = handle.use(createCollapseBox());
     await flush();
     handle.unmount();
 
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(box!({ visible: true })).toBeNull();
+    expect(box!({ open: true })).toBeNull();
     errorSpy.mockRestore();
   });
 });
