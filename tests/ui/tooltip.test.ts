@@ -14,7 +14,7 @@ describe('createTooltip: use() 忘れ検知 (設計書 A)', () => {
 
   it('use() されていない tooltip を直接呼ぶと console.error を出し null を返す', () => {
     const tip = createTooltip();
-    expect(tip({ content: 'x', children: ['y'] })).toBeNull();
+    expect(tip({ content: 'x' }, 'y')).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
   });
 });
@@ -24,7 +24,7 @@ describe('createTooltip: aria-describedby / 表示', () => {
   it('子の要素に aria-describedby が付き、対応する id を持つ tooltip 要素が hover で現れる', async () => {
     const app = setupApp();
     let tip: ReturnType<typeof createTooltip>;
-    const handle = createApp('#app', {}, () => (tip ? tip({ content: 'ヒント', children: [{ tag: 'button', children: ['?'] }] }) : null));
+    const handle = createApp('#app', {}, () => (tip ? tip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }) : null));
     tip = handle.use(createTooltip());
     await flush();
 
@@ -46,7 +46,7 @@ describe('createTooltip: aria-describedby / 表示', () => {
   it('mouseleave で消える', async () => {
     const app = setupApp();
     let tip: ReturnType<typeof createTooltip>;
-    const handle = createApp('#app', {}, () => (tip ? tip({ content: 'ヒント', children: ['x'] }) : null));
+    const handle = createApp('#app', {}, () => (tip ? tip({ content: 'ヒント' }, 'x') : null));
     tip = handle.use(createTooltip());
     await flush();
 
@@ -69,7 +69,7 @@ describe('createTooltip: aria-describedby / 表示', () => {
   it('中の要素の focusin で表示し、Esc で消える。focusout でも消える', async () => {
     const app = setupApp();
     let tip: ReturnType<typeof createTooltip>;
-    const handle = createApp('#app', {}, () => (tip ? tip({ content: 'ヒント', children: [{ tag: 'button', children: ['x'] }] }) : null));
+    const handle = createApp('#app', {}, () => (tip ? tip({ content: 'ヒント' }, { tag: 'button', children: ['x'] }) : null));
     tip = handle.use(createTooltip());
     await flush();
 

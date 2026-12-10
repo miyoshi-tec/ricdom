@@ -26,6 +26,7 @@
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
 import { UI_ROLE } from './internal/pureHelpers.js';
+import { button, div } from './internal/tags.js';
 
 export type SplitterSide = 'left' | 'right' | 'top' | 'bottom';
 
@@ -185,80 +186,85 @@ export const createSplitter = (options: CreateSplitterOptions = {}): SplitterIns
       isCollapsed = collapsed;
     }
 
-    const sidePanel = {
-      tag: 'div',
-      class: `ric-splitter__side${isCollapsed ? ' ric-splitter__side--collapsed' : ''}`,
-      'data-ricdom-role': UI_ROLE.splitterSide,
-      ref: sideRefName,
-      style: {
-        flexShrink: 0,
-        flexBasis: `${isCollapsed ? 0 : currentSize}px`,
-        overflow: isCollapsed || isToggling ? 'hidden' : 'auto',
-        // isToggling 中だけ transition を効かせる (inline style フラグ管理、v1 継承)
-        ...(isToggling ? { transition: 'flex-basis var(--ric-duration, 200ms) var(--ric-easing, ease)' } : {}),
+    const sidePanel = div(
+      {
+        class: `ric-splitter__side${isCollapsed ? ' ric-splitter__side--collapsed' : ''}`,
+        'data-ricdom-role': UI_ROLE.splitterSide,
+        ref: sideRefName,
+        style: {
+          flexShrink: 0,
+          flexBasis: `${isCollapsed ? 0 : currentSize}px`,
+          overflow: isCollapsed || isToggling ? 'hidden' : 'auto',
+          // isToggling 中だけ transition を効かせる (inline style フラグ管理、v1 継承)
+          ...(isToggling ? { transition: 'flex-basis var(--ric-duration, 200ms) var(--ric-easing, ease)' } : {}),
+        },
+        ontransitionend: isToggling
+          ? () => {
+              isToggling = false;
+              guard.host?.notify();
+            }
+          : undefined,
       },
-      ontransitionend: isToggling
-        ? () => {
-            isToggling = false;
-            guard.host?.notify();
-          }
-        : undefined,
-      children: sideChildren,
-    };
+      sideChildren,
+    );
 
     const valueNow = isCollapsed ? min : currentSize;
-    const divider = {
-      tag: 'div',
-      class: 'ric-splitter__divider',
-      'data-ricdom-role': UI_ROLE.splitterDivider,
-      ref: dividerRefName,
-      role: 'separator',
-      'aria-orientation': isHorizontal ? 'vertical' : 'horizontal',
-      'aria-valuenow': valueNow,
-      'aria-valuemin': min,
-      // max が無制限 (null) のときは aria-valuemax を省略する (論理的な上限が無いため)
-      ...(max !== null ? { 'aria-valuemax': max } : {}),
-      tabIndex: 0,
-      onmousedown: handleMouseDown,
-      onkeydown: handleKeydown,
-      onclick: isCollapsed
-        ? (ev: MouseEvent) => {
-            // 折り畳みボタン由来のバブルはスキップ (二重トグル防止、v1 継承)
-            if (!(ev.target as HTMLElement).closest('.ric-splitter__collapse-btn')) toggle();
-          }
-        : undefined,
-      children: collapsible
+    const divider = div(
+      {
+        class: 'ric-splitter__divider',
+        'data-ricdom-role': UI_ROLE.splitterDivider,
+        ref: dividerRefName,
+        role: 'separator',
+        'aria-orientation': isHorizontal ? 'vertical' : 'horizontal',
+        'aria-valuenow': valueNow,
+        'aria-valuemin': min,
+        // max が無制限 (null) のときは aria-valuemax を省略する (論理的な上限が無いため)
+        ...(max !== null ? { 'aria-valuemax': max } : {}),
+        tabIndex: 0,
+        onmousedown: handleMouseDown,
+        onkeydown: handleKeydown,
+        onclick: isCollapsed
+          ? (ev: MouseEvent) => {
+              // 折り畳みボタン由来のバブルはスキップ (二重トグル防止、v1 継承)
+              if (!(ev.target as HTMLElement).closest('.ric-splitter__collapse-btn')) toggle();
+            }
+          : undefined,
+      },
+      collapsible
         ? [
-            {
-              tag: 'button',
-              class: 'ric-splitter__collapse-btn',
-              'data-ricdom-role': UI_ROLE.splitterToggle,
-              'aria-label': isCollapsed ? 'Expand' : 'Collapse',
-              onclick: toggle,
-              children: [arrowFor()],
-            },
+            button(
+              {
+                class: 'ric-splitter__collapse-btn',
+                'data-ricdom-role': UI_ROLE.splitterToggle,
+                'aria-label': isCollapsed ? 'Expand' : 'Collapse',
+                onclick: toggle,
+              },
+              arrowFor(),
+            ),
           ]
         : [],
-    };
+    );
 
-    const mainPanel = {
-      tag: 'div',
-      class: 'ric-splitter__main',
-      'data-ricdom-role': UI_ROLE.splitterMain,
-      style: { flex: 1, overflow: 'auto', minWidth: 0, minHeight: 0 },
-      children: mainChildren,
-    };
+    const mainPanel = div(
+      {
+        class: 'ric-splitter__main',
+        'data-ricdom-role': UI_ROLE.splitterMain,
+        style: { flex: 1, overflow: 'auto', minWidth: 0, minHeight: 0 },
+      },
+      mainChildren,
+    );
 
     // left/top: サイドパネルが先 (左/上)、right/bottom: メインが先
     const children = isSideBefore ? [sidePanel, divider, mainPanel] : [mainPanel, divider, sidePanel];
 
-    return {
-      tag: 'div',
-      class: `ric-splitter ric-splitter--${isHorizontal ? 'horizontal' : 'vertical'}${isCollapsed ? ' ric-splitter--collapsed' : ''}`,
-      'data-ricdom-role': UI_ROLE.splitter,
-      style: { display: 'flex', flexDirection: isHorizontal ? 'row' : 'column', width: '100%', height: '100%', overflow: 'hidden' },
+    return div(
+      {
+        class: `ric-splitter ric-splitter--${isHorizontal ? 'horizontal' : 'vertical'}${isCollapsed ? ' ric-splitter--collapsed' : ''}`,
+        'data-ricdom-role': UI_ROLE.splitter,
+        style: { display: 'flex', flexDirection: isHorizontal ? 'row' : 'column', width: '100%', height: '100%', overflow: 'hidden' },
+      },
       children,
-    } as unknown as RicNode;
+    );
   }) as SplitterInstance;
 
   inst.attach = guard.attach;

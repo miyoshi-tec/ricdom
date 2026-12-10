@@ -12,20 +12,15 @@
 // rest スプレッド契約 (v1 A15 継承): rest は外側のラッパー <div class="ric-color"> に付く。
 // oninput/value は内部 <input> に掛ける必要があるため rest には入れない (隔離契約)。
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import type { AttrsOf, RicNode } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { div, input, span } from './internal/tags.js';
 
-export interface UiColorProps {
+// 隔離契約 (どの props が内部の input に付くか) はファイル先頭のコメント参照。
+/** 外側の `<div>` の属性とイベント + 次の props (これらと oninput は内部の input に付く) */
+export interface UiColorProps extends AttrsOf<'div'> {
   value?: string;
   disabled?: boolean;
-  class?: ClassValue;
-  // rest スプレッド経由で常に透過されていたが、型に無かった (App-E の指摘、2.0.0-alpha.9)。
-  // 隔離契約はファイル先頭のコメント参照。
-  /** inline style。任意の属性と同じく要素にそのまま渡る (型の補完用に宣言している)。
-   *  外側の .ric-color ラッパーに付く (value/oninput だけが内部の input に付く)。 */
-  style?: StyleValue;
-  oninput?: (ev: Event) => void;
-  [key: string]: unknown;
 }
 
 const isHex6 = (v: string): boolean => /^#[0-9a-fA-F]{6}$/.test(v.trim());
@@ -89,50 +84,38 @@ export const uiColor = ({ value = '#000000', disabled = false, class: extraClass
           oninput(fakeEvent(`rgba(${r},${g},${b},${a})`));
         };
 
-  const pickerNode = {
-    tag: 'input',
+  const pickerNode = input({
     type: 'color',
     class: 'ric-color__picker',
     value: pickerVal,
     ...(disabled ? { disabled: true } : {}),
     ...(onColor ? { oninput: onColor } : {}),
-  } as RicElementNode;
+  });
 
   if (!isRgba) {
-    return {
-      ...rest,
-      tag: 'div',
-      class: mergeClass('ric-color', extraClass),
-      'data-ricdom-role': UI_ROLE.color,
-      children: [pickerNode, { tag: 'span', class: 'ric-color__value', children: [current || '—'] }],
-    } as RicElementNode;
+    return div(
+      { ...rest, class: mergeClass('ric-color', extraClass), 'data-ricdom-role': UI_ROLE.color },
+      pickerNode,
+      span({ class: 'ric-color__value' }, current || '—'),
+    );
   }
 
-  return {
-    ...rest,
-    tag: 'div',
-    class: mergeClass('ric-color ric-color--rgba', extraClass),
-    'data-ricdom-role': UI_ROLE.color,
-    children: [
-      pickerNode,
-      {
-        tag: 'div',
-        class: 'ric-color__alpha-row',
-        children: [
-          {
-            tag: 'input',
-            type: 'range',
-            class: 'ric-color__alpha',
-            min: '0',
-            max: '1',
-            step: '0.01',
-            value: String(alphaVal),
-            ...(disabled ? { disabled: true } : {}),
-            ...(onAlpha ? { oninput: onAlpha } : {}),
-          },
-          { tag: 'span', class: 'ric-color__value', children: [`α${alphaVal.toFixed(2)}`] },
-        ],
-      },
-    ],
-  } as RicElementNode;
+  return div(
+    { ...rest, class: mergeClass('ric-color ric-color--rgba', extraClass), 'data-ricdom-role': UI_ROLE.color },
+    pickerNode,
+    div(
+      { class: 'ric-color__alpha-row' },
+      input({
+        type: 'range',
+        class: 'ric-color__alpha',
+        min: '0',
+        max: '1',
+        step: '0.01',
+        value: String(alphaVal),
+        ...(disabled ? { disabled: true } : {}),
+        ...(onAlpha ? { oninput: onAlpha } : {}),
+      }),
+      span({ class: 'ric-color__value' }, `α${alphaVal.toFixed(2)}`),
+    ),
+  );
 };

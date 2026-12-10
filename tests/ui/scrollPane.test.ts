@@ -27,7 +27,7 @@ describe('createScrollPane: 構造', () => {
   it('div.ric-scroll-pane を overflow-y:auto + data-ricdom-scroll-pane-id で描画する', async () => {
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
-    const handle = createApp('#app', {}, () => (pane ? pane({ children: [{ tag: 'span', children: ['1'] }, { tag: 'span', children: ['2'] }] }) : null));
+    const handle = createApp('#app', {}, () => (pane ? pane({ tag: 'span', children: ['1'] }, { tag: 'span', children: ['2'] }) : null));
     pane = handle.use(createScrollPane());
     await flush();
 

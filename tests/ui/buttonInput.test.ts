@@ -32,52 +32,54 @@ interface TestInputNode {
 
 describe('uiButton', () => {
   it('既定は tag:button, class:ric-button', () => {
-    const node = uiButton({ children: ['OK'] }) as unknown as TestButtonNode;
+    const node = uiButton('OK') as unknown as TestButtonNode;
     expect(node.tag).toBe('button');
     expect(node.class).toBe('ric-button');
     expect(node.children).toEqual(['OK']);
   });
 
   it('variant がクラスに反映される', () => {
-    const node = uiButton({ variant: 'primary', children: ['x'] }) as unknown as TestButtonNode;
+    const node = uiButton({ variant: 'primary' }, 'x') as unknown as TestButtonNode;
     expect(node.class).toBe('ric-button ric-button--primary');
   });
 
   it('disabled: true で disabled 属性が付く', () => {
-    const node = uiButton({ disabled: true, children: ['x'] }) as unknown as TestButtonNode;
+    const node = uiButton({ disabled: true }, 'x') as unknown as TestButtonNode;
     expect(node.disabled).toBe(true);
   });
 
   it('size: 既定 (md) は寸法クラスを付与しない', () => {
-    const node = uiButton({ children: ['x'] }) as unknown as TestButtonNode;
+    const node = uiButton('x') as unknown as TestButtonNode;
     expect(node.class).toBe('ric-button');
   });
 
   // 'link' variant の復活 (App-B からの報告、2.0.0-alpha.8、設計書 §20「v1 で正式 prop
   // だったものは復活が原則」)。他 variant と同じ `.ric-button--${variant}` 命名規則。
   it('variant: "link" がクラスに反映される', () => {
-    const node = uiButton({ variant: 'link', children: ['x'] }) as unknown as TestButtonNode;
+    const node = uiButton({ variant: 'link' }, 'x') as unknown as TestButtonNode;
     expect(node.class).toBe('ric-button ric-button--link');
   });
 
   it('size: sm/lg がクラスに反映される (variant と併用可)', () => {
-    const sm = uiButton({ size: 'sm', children: ['x'] }) as unknown as TestButtonNode;
+    const sm = uiButton({ size: 'sm' }, 'x') as unknown as TestButtonNode;
     expect(sm.class).toBe('ric-button ric-button--sm');
-    const lg = uiButton({ variant: 'primary', size: 'lg', children: ['x'] }) as unknown as TestButtonNode;
+    const lg = uiButton({ variant: 'primary', size: 'lg' }, 'x') as unknown as TestButtonNode;
     expect(lg.class).toBe('ric-button ric-button--primary ric-button--lg');
   });
 
   it('rest スプレッドで onclick/id/data-* 等の任意属性を透過する (基底クラスは保たれる)', () => {
     let clicked = false;
-    const node = uiButton({
-      children: ['x'],
-      onclick: () => {
-        clicked = true;
+    const node = uiButton(
+      {
+        onclick: () => {
+          clicked = true;
+        },
+        id: 'my-btn',
+        'data-testid': 'save',
+        class: 'extra',
       },
-      id: 'my-btn',
-      'data-testid': 'save',
-      class: 'extra',
-    }) as unknown as TestButtonNode;
+      'x',
+    ) as unknown as TestButtonNode;
     expect(node.id).toBe('my-btn');
     expect(node['data-testid']).toBe('save');
     expect(node.class).toBe('ric-button extra'); // rest から class を渡しても基底クラスは失われない
@@ -135,8 +137,8 @@ describe('uiInput', () => {
     expect('maxlength' in node).toBe(false);
   });
 
-  it('型テスト: UiInputProps.maxlength は number 型 (v1→v2 パリティ一括監査 #6)', () => {
-    expectTypeOf<UiInputProps['maxlength']>().toEqualTypeOf<number | undefined>();
+  it('型テスト: UiInputProps.maxlength は number (null は「付けない」) (v1→v2 パリティ一括監査 #6)', () => {
+    expectTypeOf<UiInputProps['maxlength']>().toEqualTypeOf<number | null | undefined>();
     expect(true).toBe(true);
   });
 });

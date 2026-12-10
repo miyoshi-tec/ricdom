@@ -31,24 +31,23 @@
 //
 // 色は currentColor 固定 = CSS の color プロパティでテーマに追従する。
 
-import type { RicElementNode, RicNode, StyleValue } from '../types.js';
-import { UI_ROLE } from './internal/pureHelpers.js';
+import type { AttrsOf, RicNode } from '../types.js';
+import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 // descriptor の型は `ricdom/icons` の `IconDescriptor` を type-only import してそのまま使う
 // (旧 `UiIconDescriptor` は構造的に同一の重複定義だったため一本化、docs/API_AUDIT.ja.md 参照)。
 // ricdom/ui はコアと同様に icons へも実行時依存を持たない — import type なので esbuild の
 // dead-code elimination で完全に消える。
 import type { IconDescriptor } from '../icons/types.js';
+import { path, svg } from './internal/tags.js';
 
 export type { IconDescriptor };
 
-export interface UiIconOptions {
+/** `<svg>` の属性とイベント + 次の props */
+export interface UiIconOptions extends AttrsOf<'svg'> {
   size?: number | string;
   label?: string;
   spin?: boolean;
   strokeWidth?: number | null;
-  class?: string;
-  style?: StyleValue;
-  [key: string]: unknown;
 }
 
 /**
@@ -69,32 +68,28 @@ export const uiIcon = (descriptor: IconDescriptor = {}, opts: UiIconOptions = {}
   const isStroke = sw != null;
 
   const sizeVal = typeof size === 'number' ? `${size}px` : size;
-  const clsStr = ['ric-icon', spin ? 'ric-icon--spin' : '', cls].filter(Boolean).join(' ');
 
-  return {
-    ...rest,
-    tag: 'svg',
-    viewBox: v,
-    fill: isStroke ? 'none' : 'currentColor',
-    ...(isStroke
-      ? {
-          stroke: 'currentColor',
-          'stroke-width': sw,
-          'stroke-linecap': 'round',
-          'stroke-linejoin': 'round',
-        }
-      : {}),
-    class: clsStr,
-    'data-ricdom-role': UI_ROLE.icon,
-    // サイズ・縦整列・flex 潰れ防止を inline style で持たせる。これにより .ric-icon CSS
-    // (ricdom-ui.css) が読み込まれていない環境でも、サイズ/テキスト隣接時のベースライン
-    // 整列/flex 内で潰れない、が効く (v1 踏襲。verticalAlign: -0.125em は標準的な微調整値)。
-    style: { verticalAlign: '-0.125em', flexShrink: 0, ...(optStyle ?? {}), width: sizeVal, height: sizeVal },
-    ...(label != null ? { role: 'img', 'aria-label': label } : { 'aria-hidden': 'true' }),
-    children: paths.map((d) => ({ tag: 'path', d }) as unknown as RicElementNode),
-    // svg の viewBox / stroke-width 等は IDL プロパティではなく素の属性であり、
-    // TagAttrs (IDL プロパティのプリミティブ値から自動導出、src/types.ts) の対象外
-    // (v1 には無かった v2 固有の制約。dialog.ts/popup.ts 等の他 portal 部品も同じ理由で
-    // `as unknown as RicNode` を使っている、v2 の既存パターンを踏襲)。
-  } as unknown as RicElementNode;
+  return svg(
+    {
+      ...rest,
+      viewBox: v,
+      fill: isStroke ? 'none' : 'currentColor',
+      ...(isStroke
+        ? {
+            stroke: 'currentColor',
+            'stroke-width': sw,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+          }
+        : {}),
+      class: mergeClass(spin ? 'ric-icon ric-icon--spin' : 'ric-icon', cls),
+      'data-ricdom-role': UI_ROLE.icon,
+      // サイズ・縦整列・flex 潰れ防止を inline style で持たせる。これにより .ric-icon CSS
+      // (ricdom-ui.css) が読み込まれていない環境でも、サイズ/テキスト隣接時のベースライン
+      // 整列/flex 内で潰れない、が効く (v1 踏襲。verticalAlign: -0.125em は標準的な微調整値)。
+      style: { verticalAlign: '-0.125em', flexShrink: 0, ...(optStyle ?? {}), width: sizeVal, height: sizeVal },
+      ...(label != null ? { role: 'img', 'aria-label': label } : { 'aria-hidden': 'true' }),
+    },
+    paths.map((d) => path({ d })),
+  );
 };

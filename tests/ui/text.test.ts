@@ -14,7 +14,7 @@ interface TestTextNode {
 
 describe('uiText', () => {
   it('既定 (variant: default) は tag:span, class:ric-text', () => {
-    const node = uiText({ children: ['hi'] }) as unknown as TestTextNode;
+    const node = uiText('hi') as unknown as TestTextNode;
     expect(node.tag).toBe('span');
     expect(node.class).toBe('ric-text');
     expect(node['data-ricdom-role']).toBe('text');

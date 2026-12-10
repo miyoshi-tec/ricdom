@@ -13,17 +13,16 @@
 // 配列マージで処理する) も考慮していたが、v2 の style は object 限定 (設計書 §3.1) なので
 // その分岐は不要 — 常に object としてマージできる (v1 からの簡略化)。
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import { component } from '../tags.js';
+import type { AttrsOf, StyleValue } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { div } from './internal/tags.js';
 
-export interface UiGridProps {
+/** `<div>` の属性とイベント + 次の props */
+export interface UiGridProps extends AttrsOf<'div'> {
   columns?: number | string;
   rows?: number | string;
   gap?: number | string;
-  children?: RicNode | RicNode[];
-  style?: StyleValue;
-  class?: ClassValue;
-  [key: string]: unknown;
 }
 
 // 数値 → '1fr 1fr ...' (n 個) に展開する
@@ -36,20 +35,21 @@ const expandTracks = (v: number | string): string => {
 
 /**
  * CSS grid コンテナ。状態を持たない純粋関数。
- *   uiGrid({ columns: 3, gap: 8, children: [...] })
+ *   uiGrid({ columns: 3, gap: 8 }, cards)
  */
-export const uiGrid = ({ columns, rows, gap, children = [], style = {}, class: extraClass, ...rest }: UiGridProps = {}): RicNode => {
+export const uiGrid = /* @__PURE__ */ component<UiGridProps>(({ columns, rows, gap, style = {}, class: extraClass, ...rest }, children) => {
   const finalStyle: StyleValue = { ...style };
   if (columns !== undefined) finalStyle.gridTemplateColumns = expandTracks(columns);
   if (rows !== undefined) finalStyle.gridTemplateRows = expandTracks(rows);
   if (gap !== undefined) finalStyle.gap = typeof gap === 'number' ? `${gap}px` : gap;
 
-  return {
-    ...rest,
-    tag: 'div',
-    class: mergeClass('ric-grid', extraClass),
-    'data-ricdom-role': UI_ROLE.grid,
-    ...(Object.keys(finalStyle).length ? { style: finalStyle } : {}),
+  return div(
+    {
+      ...rest,
+      class: mergeClass('ric-grid', extraClass),
+      'data-ricdom-role': UI_ROLE.grid,
+      ...(Object.keys(finalStyle).length ? { style: finalStyle } : {}),
+    },
     children,
-  } as RicElementNode;
-};
+  );
+});

@@ -8,29 +8,31 @@
 //
 // 使い方:
 //   const tip = app.use(createTooltip());
-//   render 内: tip({ content: 'ヒントテキスト', children: [uiButton({ children: ['?'] })] })
+//   render 内: tip({ content: 'ヒントテキスト' }, uiButton('?'))
 
+import { component } from '../tags.js';
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
 import { UI_ROLE } from './internal/pureHelpers.js';
 import { type Pos, posToStyle } from './internal/popupPosition.js';
+import { div, span } from './internal/tags.js';
 
 export type TooltipDir = 'auto' | 'top' | 'bottom' | 'right' | 'left';
 
+/** 子は、ホバー・フォーカスの対象 */
 export interface TooltipProps {
   content: RicNode;
-  children: RicNode | RicNode[];
   dir?: TooltipDir;
 }
 
 let nextTooltipId = 0;
 
-export type TooltipInstance = Component<TooltipProps>;
+export type TooltipInstance = Component<TooltipProps, RicNode>;
 
 /**
  * hover/focus で表示するツールチップを作る。状態を持つため `app.use(createTooltip())` で登録する。
  *   const tip = app.use(createTooltip());
- *   tip({ content: 'ヒント', children: [uiButton({ children: ['?'] })] })
+ *   tip({ content: 'ヒント' }, uiButton('?'))
  */
 export const createTooltip = (): TooltipInstance => {
   const id = ++nextTooltipId;
@@ -129,42 +131,44 @@ export const createTooltip = (): TooltipInstance => {
     return { children: next, onChild: true };
   };
 
-  const inst = ((props: TooltipProps): RicNode => {
+  const inst = component<TooltipProps>((props, children) => {
     const host = guard.ensure();
     if (!host) return null;
 
     contentLast = props.content;
     const dirOpt = props.dir ?? 'auto';
     dirLast = dirOpt;
-    const described = describe(props.children);
+    const described = describe(children);
 
-    return {
-      tag: 'span',
-      class: 'ric-tooltip',
-      // dropdownTrigger/popupTrigger と同じ理由で追加 (#2 の役割棚卸し、2.0.0-alpha.8):
-      // ホバー/フォーカス対象のトリガーそのものと、portal 側に出る本体 (tooltip role) を
-      // CSS/E2E から別々に掴めるようにする。
-      'data-ricdom-role': UI_ROLE.tooltipTrigger,
-      // document の focusin / focusout が「この tooltip の中か」を判定するためのマーカー
-      'data-ricdom-tooltip-id': marker,
-      ...(described.onChild ? {} : { 'aria-describedby': tooltipId }),
-      onmouseenter: (ev: MouseEvent) => show(ev.currentTarget as Element, dirOpt),
-      onmouseleave: hide,
-      children: described.children,
-    } as unknown as RicNode;
+    return span(
+      {
+        class: 'ric-tooltip',
+        // dropdownTrigger/popupTrigger と同じ理由で追加 (#2 の役割棚卸し、2.0.0-alpha.8):
+        // ホバー/フォーカス対象のトリガーそのものと、portal 側に出る本体 (tooltip role) を
+        // CSS/E2E から別々に掴めるようにする。
+        'data-ricdom-role': UI_ROLE.tooltipTrigger,
+        // document の focusin / focusout が「この tooltip の中か」を判定するためのマーカー
+        'data-ricdom-tooltip-id': marker,
+        ...(described.onChild ? {} : { 'aria-describedby': tooltipId }),
+        onmouseenter: (ev: MouseEvent) => show(ev.currentTarget as Element, dirOpt),
+        onmouseleave: hide,
+      },
+      described.children,
+    );
   }) as TooltipInstance;
 
   inst.renderPortal = (): RicNode => {
     if (!guard.host || !isOpen) return null;
-    return {
-      tag: 'div',
-      class: `ric-tooltip__popup ric-tooltip__popup--${dir}`,
-      id: tooltipId,
-      role: 'tooltip',
-      'data-ricdom-role': UI_ROLE.tooltip,
-      style: posToStyle(pos),
-      children: [typeof contentLast === 'string' ? { tag: 'span', children: [contentLast] } : contentLast],
-    } as unknown as RicNode;
+    return div(
+      {
+        class: `ric-tooltip__popup ric-tooltip__popup--${dir}`,
+        id: tooltipId,
+        role: 'tooltip',
+        'data-ricdom-role': UI_ROLE.tooltip,
+        style: posToStyle(pos),
+      },
+      typeof contentLast === 'string' ? span(contentLast) : contentLast,
+    );
   };
 
   inst.attach = (host): void => {

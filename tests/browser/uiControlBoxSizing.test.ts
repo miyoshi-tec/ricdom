@@ -83,7 +83,7 @@ describe('実ブラウザ: width:100% の部品は border-box で親からはみ
       createApp('#app', {}, () => ({
         tag: 'div',
         children: [
-          uiButton({ children: ['OK'] }),
+          uiButton('OK'),
           // popup の項目は consumer が渡す任意要素 (div のこともある) に class が付く
           { tag: 'div', class: 'ric-popup__item', children: ['item'] },
           { tag: 'button', class: 'ric-accordion__header', children: ['A'] },

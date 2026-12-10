@@ -29,7 +29,7 @@ describe('bindInput', () => {
 
   it('options (placeholder 等) を透過しつつ value/oninput は上書きできない', () => {
     const s = { name: 'x' };
-    const node = bindInput(s, 'name', { placeholder: 'p', value: 'HACK' as never }) as unknown as TestNodeWithInput;
+    const node = bindInput(s, 'name', { placeholder: 'p', value: 'HACK' } as { placeholder: string }) as unknown as TestNodeWithInput;
     expect(node.placeholder).toBe('p');
     expect(node.value).toBe('x'); // options.value を渡しても計算済みの value が勝つ
   });
@@ -73,7 +73,7 @@ describe('bindCheckbox', () => {
 
   it('children (ラベル) を options 経由で渡せる', () => {
     const s = { agree: false };
-    const node = bindCheckbox(s, 'agree', { children: ['同意する'] }) as unknown as { children: unknown[] };
+    const node = bindCheckbox(s, 'agree', '同意する') as unknown as { children: unknown[] };
     expect(node.children.length).toBe(2);
   });
 });

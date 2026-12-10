@@ -20,7 +20,7 @@ interface TestNode {
 
 describe('uiCol', () => {
   it('既定は tag:div, class:ric-col', () => {
-    const node = uiCol({ children: ['a'] }) as unknown as TestNode;
+    const node = uiCol('a') as unknown as TestNode;
     expect(node.tag).toBe('div');
     expect(node.class).toBe('ric-col');
     expect(node['data-ricdom-role']).toBe('col');
@@ -52,7 +52,7 @@ describe('uiCol', () => {
 
 describe('uiRow', () => {
   it('既定は tag:div, class:ric-row', () => {
-    const node = uiRow({ children: ['a'] }) as unknown as TestNode;
+    const node = uiRow('a') as unknown as TestNode;
     expect(node.tag).toBe('div');
     expect(node.class).toBe('ric-row');
     expect(node['data-ricdom-role']).toBe('row');
@@ -79,7 +79,7 @@ describe('uiRow', () => {
 
 describe('uiGrid', () => {
   it('既定は class:ric-grid、columns/rows/gap 未指定なら style は付かない', () => {
-    const node = uiGrid({ children: ['a'] }) as unknown as TestNode;
+    const node = uiGrid('a') as unknown as TestNode;
     expect(node.tag).toBe('div');
     expect(node.class).toBe('ric-grid');
     expect(node['data-ricdom-role']).toBe('grid');
@@ -116,7 +116,7 @@ describe('uiGrid', () => {
 
 describe('uiPanel', () => {
   it('既定は tag:section, class:ric-panel (col)、inert は付かない', () => {
-    const node = uiPanel({ children: ['a'] }) as unknown as TestNode;
+    const node = uiPanel('a') as unknown as TestNode;
     expect(node.tag).toBe('section');
     expect(node.class).toBe('ric-panel');
     expect(node['data-ricdom-role']).toBe('panel');

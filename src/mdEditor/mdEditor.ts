@@ -38,6 +38,7 @@ import { hljsKnows } from '../ui/internal/hljs.js';
 import { UI_ROLE, mergeClass } from '../ui/internal/pureHelpers.js';
 import { uiTextarea, type UiTextareaProps } from '../ui/textarea.js';
 import { tokenizeMarkdown } from './tokenizer.js';
+import { div, pre } from '../ui/internal/tags.js';
 
 export interface MdEditorProps extends UiTextareaProps {
   /** 'none' で装飾なしの素の uiTextarea にフォールバックする (既定 'markdown') */
@@ -334,22 +335,18 @@ export const createMdEditor = (options: CreateMdEditorOptions = {}): MdEditorIns
       onscroll: composedScroll,
     } as UiTextareaProps);
 
-    const mirrorNode: RicElementNode = {
-      tag: 'pre',
-      class: 'ric-md-editor__mirror',
-      'data-ricdom-role': UI_ROLE.mdEditorMirror,
-      'aria-hidden': 'true',
-      island: true,
-    } as RicElementNode;
+    const mirrorNode: RicElementNode = pre({ class: 'ric-md-editor__mirror', 'data-ricdom-role': UI_ROLE.mdEditorMirror, 'aria-hidden': 'true', island: true });
 
-    return {
-      tag: 'div',
-      class: mergeClass('ric-md-editor', wrapperClass),
-      ...(wrapperStyle ? { style: wrapperStyle } : {}),
-      'data-ricdom-role': UI_ROLE.mdEditor,
-      'data-ricdom-md-editor-id': String(id),
-      children: [mirrorNode, textareaNode],
-    } as RicElementNode;
+    return div(
+      {
+        class: mergeClass('ric-md-editor', wrapperClass),
+        ...(wrapperStyle ? { style: wrapperStyle } : {}),
+        'data-ricdom-role': UI_ROLE.mdEditor,
+        'data-ricdom-md-editor-id': String(id),
+      },
+      mirrorNode,
+      textareaNode,
+    );
   }) as MdEditorInstance;
 
   inst.attach = guard.attach;

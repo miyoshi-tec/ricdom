@@ -5,7 +5,7 @@
 // CommonMark 準拠ではなく、実用的なサブセットを対応する。
 //
 // 使い方:
-//   uiMdPre({ children: ['# 見出し\n\nテキスト'] })
+//   uiMdPre('# 見出し\n\nテキスト')
 //
 // 対応構文:
 //   # 〜 ######        見出し (h1〜h6)
@@ -24,7 +24,7 @@
 //   空行               段落区切り
 //
 // Props:
-//   children        Markdown テキスト (複数渡すと連結される)
+//   (子)            Markdown テキスト (複数渡すと改行でつなぐ)
 //   transformText       (str) => (RicNode|string)[] | string   (任意)
 //                       プロセ (通常テキスト) のテキストノードだけに適用され、戻り値
 //                       (RicNode/string の配列、または string 単体) で置換される。
@@ -37,23 +37,19 @@
 //                       カスタムプロトコル解決等)。string 以外を返した場合/例外時は
 //                       console.error を出し、元の src のまま表示する (NOOP フォールバック)。
 
-import type { RicElementNode, RicNode, StyleValue } from '../types.js';
+import { component } from '../tags.js';
+import type { AttrsOf, RicElementNode, RicNode, StyleValue } from '../types.js';
 import { hljsKnows, warnHljsMissing } from './internal/hljs.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { a, blockquote, code as codeTag, div, em, hr, img, li, ol, p, pre, strong, table, tbody, td, th, thead as theadTag, tr, ul } from './internal/tags.js';
 
 export type MdTransformText = (text: string) => (RicNode | string)[] | string;
 export type MdTransformImageSrc = (src: string, alt: string) => string;
 
-export interface UiMdPreProps {
-  children?: string | string[];
+/** 外側の `<div>` の属性とイベント + 次の props。子は Markdown の文字列 (複数なら改行でつなぐ) */
+export interface UiMdPreProps extends AttrsOf<'div'> {
   transformText?: MdTransformText;
   transformImageSrc?: MdTransformImageSrc;
-  class?: import('../types.js').ClassValue;
-  // rest スプレッド経由で常に透過されていたが、型に無かった (App-E の指摘、2.0.0-alpha.9)。
-  /** inline style。任意の属性と同じく要素にそのまま渡る (型の補完用に宣言している)。
-   *  変換結果を包む外側の .ric-md-pre に付く。 */
-  style?: StyleValue;
-  [key: string]: unknown;
 }
 
 // transformText を安全に適用してノード配列へ push する。例外時は console.error + 元テキストのまま。
@@ -119,26 +115,26 @@ const parseInline = (text: string, transformText: MdTransformText | undefined, t
     if (m.index > last) pushProseText(nodes, text.slice(last, m.index), transformText);
     if (m[1] !== undefined) {
       // `code` — インラインコードなので transformText を適用しない
-      nodes.push({ tag: 'code', class: 'ric-md-pre__code', children: [m[1]] } as RicElementNode);
+      nodes.push(codeTag({ class: 'ric-md-pre__code' }, m[1]));
     } else if (m[2] !== undefined) {
       // ![alt](src) — 同じ正規表現の同じ選択肢内なので m[2] が捕まった時点で m[3] も必ず捕まる
       const alt = m[2];
       const src = resolveImageSrc(m[3]!, alt, transformImageSrc);
-      nodes.push({ tag: 'img', class: 'ric-md-pre__img', src, alt } as RicElementNode);
+      nodes.push(img({ class: 'ric-md-pre__img', src, alt }));
     } else if (m[4] !== undefined) {
       // [text](url) — javascript:/data:/vbscript: は href を出力しない (m[4] と同じ選択肢の m[5])
       const href = m[5]!;
       nodes.push(
         isDangerousHref(href)
-          ? ({ tag: 'a', class: 'ric-md-pre__link', children: [m[4]] } as RicElementNode)
-          : ({ tag: 'a', class: 'ric-md-pre__link', href, target: '_blank', rel: 'noopener', children: [m[4]] } as RicElementNode),
+          ? a({ class: 'ric-md-pre__link' }, m[4])
+          : a({ class: 'ric-md-pre__link', href, target: '_blank', rel: 'noopener' }, m[4]),
       );
     } else if (m[6] !== undefined) {
       // **bold** — 中身を再帰パースして斜体等に対応
-      nodes.push({ tag: 'strong', children: parseInline(m[6], transformText, transformImageSrc) } as RicElementNode);
+      nodes.push(strong(parseInline(m[6], transformText, transformImageSrc)));
     } else if (m[7] !== undefined) {
       // *italic*
-      nodes.push({ tag: 'em', children: parseInline(m[7], transformText, transformImageSrc) } as RicElementNode);
+      nodes.push(em(parseInline(m[7], transformText, transformImageSrc)));
     }
     last = m.index + m[0].length;
   }
@@ -151,17 +147,17 @@ const highlightFenceCode = (raw: string, lang: string | null): RicElementNode =>
   if (lang && typeof window !== 'undefined') {
     if (typeof window.hljs === 'undefined') {
       warnHljsMissing();
-      return { tag: 'code', children: [raw] } as RicElementNode;
+      return codeTag(raw);
     }
-    if (!hljsKnows(lang)) return { tag: 'code', children: [raw] } as RicElementNode;
+    if (!hljsKnows(lang)) return codeTag(raw);
     try {
       const result = window.hljs.highlight(raw, { language: lang });
-      return { tag: 'code', class: 'hljs', innerHTML: result.value } as RicElementNode;
+      return codeTag({ class: 'hljs', innerHTML: result.value });
     } catch {
-      return { tag: 'code', children: [raw] } as RicElementNode;
+      return codeTag(raw);
     }
   }
-  return { tag: 'code', children: [raw] } as RicElementNode;
+  return codeTag(raw);
 };
 
 // ── ブロックレベル Markdown → RicNode 配列 ──
@@ -192,7 +188,7 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
       const raw = codeLines.join('\n');
       // 注: フェンスコードブロックの中身には transformText を適用しない (リテラル性を守る)
       const codeNode = highlightFenceCode(raw, lang);
-      blocks.push({ tag: 'pre', class: 'ric-md-pre__fence', children: [codeNode] } as RicElementNode);
+      blocks.push(pre({ class: 'ric-md-pre__fence' }, codeNode));
       continue;
     }
 
@@ -204,7 +200,7 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
 
     // ── 水平線 --- ──
     if (/^-{3,}\s*$/.test(line.trim())) {
-      blocks.push({ tag: 'hr', class: 'ric-md-pre__hr' } as RicElementNode);
+      blocks.push(hr({ class: 'ric-md-pre__hr' }));
       i++;
       continue;
     }
@@ -227,7 +223,7 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
         quoteLines.push(at(i).trimStart().slice(2));
         i++;
       }
-      blocks.push({ tag: 'blockquote', class: 'ric-md-pre__quote', children: parseBlocks(quoteLines.join('\n'), transformText, transformImageSrc) } as RicElementNode);
+      blocks.push(blockquote({ class: 'ric-md-pre__quote' }, parseBlocks(quoteLines.join('\n'), transformText, transformImageSrc)));
       continue;
     }
 
@@ -236,10 +232,10 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
       const items: RicNode[] = [];
       while (i < lines.length && /^\s*[-*]\s+/.test(at(i))) {
         const itemText = at(i).replace(/^\s*[-*]\s+/, '');
-        items.push({ tag: 'li', children: parseInline(itemText, transformText, transformImageSrc) } as RicElementNode);
+        items.push(li(parseInline(itemText, transformText, transformImageSrc)));
         i++;
       }
-      blocks.push({ tag: 'ul', class: 'ric-md-pre__list', children: items } as RicElementNode);
+      blocks.push(ul({ class: 'ric-md-pre__list' }, items));
       continue;
     }
 
@@ -250,10 +246,10 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
       const items: RicNode[] = [];
       while (i < lines.length && /^\s*\d+\.\s+/.test(at(i))) {
         const itemText = at(i).replace(/^\s*\d+\.\s+/, '');
-        items.push({ tag: 'li', children: parseInline(itemText, transformText, transformImageSrc) } as RicElementNode);
+        items.push(li(parseInline(itemText, transformText, transformImageSrc)));
         i++;
       }
-      const olNode = { tag: 'ol', class: 'ric-md-pre__ol', children: items } as RicElementNode & { start?: number };
+      const olNode = ol({ class: 'ric-md-pre__ol' }, items) as RicElementNode & { start?: number };
       if (firstNum !== 1) olNode.start = firstNum;
       blocks.push(olNode);
       continue;
@@ -281,32 +277,27 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
       const alignOf = (ci: number): 'left' | 'center' | 'right' => aligns[ci] ?? 'left';
       const alignStyle = (align: 'left' | 'center' | 'right'): StyleValue | undefined => (align !== 'left' ? { textAlign: align } : undefined);
 
-      const thead = {
-        tag: 'thead',
-        children: [
-          {
-            tag: 'tr',
-            children: headerCells.map((cell, ci) => {
-              const style = alignStyle(alignOf(ci));
-              return { tag: 'th', class: 'ric-md-pre__th', ...(style ? { style } : {}), children: parseInline(cell, transformText, transformImageSrc) } as RicElementNode;
-            }),
-          } as RicElementNode,
-        ],
-      } as RicElementNode;
+      const thead = theadTag(
+        tr(
+          headerCells.map((cell, ci) => {
+            const style = alignStyle(alignOf(ci));
+            return th({ class: 'ric-md-pre__th', ...(style ? { style } : {}) }, parseInline(cell, transformText, transformImageSrc));
+          }),
+        ),
+      );
 
       const bodyRows: RicNode[] = [];
       while (i < lines.length && at(i).trim().startsWith('|')) {
         const cells = splitRow(at(i));
-        bodyRows.push({
-          tag: 'tr',
-          children: cells.map((cell, ci) => {
+        bodyRows.push(tr(
+          cells.map((cell, ci) => {
             const style = alignStyle(alignOf(ci));
-            return { tag: 'td', class: 'ric-md-pre__td', ...(style ? { style } : {}), children: parseInline(cell, transformText, transformImageSrc) } as RicElementNode;
+            return td({ class: 'ric-md-pre__td', ...(style ? { style } : {}) }, parseInline(cell, transformText, transformImageSrc));
           }),
-        } as RicElementNode);
+        ));
         i++;
       }
-      blocks.push({ tag: 'table', class: 'ric-md-pre__table', children: [thead, { tag: 'tbody', children: bodyRows } as RicElementNode] } as RicElementNode);
+      blocks.push(table({ class: 'ric-md-pre__table' }, thead, tbody(bodyRows)));
       continue;
     }
 
@@ -330,14 +321,14 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
       i++;
     }
     if (paraLines.length > 0) {
-      blocks.push({ tag: 'p', class: 'ric-md-pre__p', children: parseInline(paraLines.join('\n'), transformText, transformImageSrc) } as RicElementNode);
+      blocks.push(p({ class: 'ric-md-pre__p' }, parseInline(paraLines.join('\n'), transformText, transformImageSrc)));
       continue;
     }
 
     // ── セーフティネット (無限ループ防止) ──
     // どの分岐でも line を消費できなかった場合は、その 1 行を素の段落として吐き出し、
     // 必ず i++ する。
-    blocks.push({ tag: 'p', class: 'ric-md-pre__p', children: parseInline(line, transformText, transformImageSrc) } as RicElementNode);
+    blocks.push(p({ class: 'ric-md-pre__p' }, parseInline(line, transformText, transformImageSrc)));
     i++;
   }
 
@@ -346,18 +337,11 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
 
 /**
  * 実用的な Markdown サブセットを RicNode 木に変換して表示する。状態を持たない純粋関数。
- *   uiMdPre({ children: ['# 見出し\n\n**本文**'] })
+ *   uiMdPre('# 見出し\n\n**本文**')
  */
-export const uiMdPre = ({ children = [], transformText, transformImageSrc, class: extraClass, ...rest }: UiMdPreProps = {}): RicNode => {
-  const childArray = Array.isArray(children) ? children : [children];
-  const src = childArray.join('\n');
-  const parsedChildren = parseBlocks(src, transformText, transformImageSrc);
-
-  return {
-    ...rest,
-    tag: 'div',
-    class: mergeClass('ric-md-pre', extraClass),
-    'data-ricdom-role': UI_ROLE.mdPre,
-    children: parsedChildren,
-  } as RicElementNode;
-};
+export const uiMdPre = /* @__PURE__ */ component<UiMdPreProps, string>(({ transformText, transformImageSrc, class: extraClass, ...rest }, children) =>
+  div(
+    { ...rest, class: mergeClass('ric-md-pre', extraClass), 'data-ricdom-role': UI_ROLE.mdPre },
+    parseBlocks(children.join('\n'), transformText, transformImageSrc),
+  ),
+);

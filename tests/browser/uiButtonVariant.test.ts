@@ -24,7 +24,7 @@ describe('実ブラウザ: uiButton variant: "link" (v1 からの復活)', () =>
     // 何も操作していないときの見た目を見るので、前のテストが残したポインタを先に退避する
     // (ボタンを描く前に。描いた後だと hover の色が抜ける途中を測ってしまう)
     await parkPointer();
-    createApp(app, {}, () => uiButton({ variant: 'link', children: ['詳細'] }));
+    createApp(app, {}, () => uiButton({ variant: 'link' }, '詳細'));
     await flush();
 
     const link = app.querySelector('.ric-button--link') as HTMLElement;
@@ -52,11 +52,11 @@ describe('実ブラウザ: uiButton variant: "link" (v1 からの復活)', () =>
     createApp(app, {}, () => ({
       tag: 'div',
       children: [
-        uiButton({ id: 'l', variant: 'link', children: ['x'] }),
-        uiButton({ id: 'ls', variant: 'link', size: 'sm', children: ['x'] }),
-        uiButton({ id: 'll', variant: 'link', size: 'lg', children: ['x'] }),
-        uiButton({ id: 'ds', size: 'sm', children: ['x'] }),
-        uiButton({ id: 'dl', size: 'lg', children: ['x'] }),
+        uiButton({ id: 'l', variant: 'link' }, 'x'),
+        uiButton({ id: 'ls', variant: 'link', size: 'sm' }, 'x'),
+        uiButton({ id: 'll', variant: 'link', size: 'lg' }, 'x'),
+        uiButton({ id: 'ds', size: 'sm' }, 'x'),
+        uiButton({ id: 'dl', size: 'lg' }, 'x'),
       ],
     }));
     await flush();
@@ -76,7 +76,7 @@ describe('実ブラウザ: uiButton variant: "link" (v1 からの復活)', () =>
     createApp(app, {}, () => {
       return {
         tag: 'div',
-        children: [uiButton({ children: ['保存'] }), uiButton({ variant: 'link', children: ['詳細'] })],
+        children: [uiButton('保存'), uiButton({ variant: 'link' }, '詳細')],
       };
     });
     await flush();

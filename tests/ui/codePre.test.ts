@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe('uiCodePre', () => {
   it('children のテキストをそのまま <pre><code> に表示する (hljs 未読込)', () => {
-    const node = uiCodePre({ children: ['const x = 1;'] }) as unknown as TestPreNode;
+    const node = uiCodePre('const x = 1;') as unknown as TestPreNode;
     expect(node.tag).toBe('pre');
     expect(node.class).toBe('ric-code-pre');
     expect(node['data-ricdom-role']).toBe('code-pre');
@@ -39,18 +39,18 @@ describe('uiCodePre', () => {
   });
 
   it('obj は children より優先される', () => {
-    const node = uiCodePre({ children: ['ignored'], obj: { x: 1 } }) as unknown as TestPreNode;
+    const node = uiCodePre({ obj: { x: 1 } }, 'ignored') as unknown as TestPreNode;
     expect(node.children[0].children).toEqual([JSON.stringify({ x: 1 }, null, 2)]);
   });
 
   it('maxHeight を指定すると style に maxHeight/overflowY が入る', () => {
-    const node = uiCodePre({ children: ['x'], maxHeight: '200px' }) as unknown as TestPreNode;
+    const node = uiCodePre({ maxHeight: '200px' }, 'x') as unknown as TestPreNode;
     expect(node.style?.maxHeight).toBe('200px');
     expect(node.style?.overflowY).toBe('auto');
   });
 
   it('rest.style と maxHeight ベースの style がマージされる (rest が優先)', () => {
-    const node = uiCodePre({ children: ['x'], maxHeight: '100px', style: { maxHeight: '999px', color: 'red' } }) as unknown as TestPreNode;
+    const node = uiCodePre({ maxHeight: '100px', style: { maxHeight: '999px', color: 'red' } }, 'x') as unknown as TestPreNode;
     expect(node.style?.maxHeight).toBe('999px');
     expect(node.style?.color).toBe('red');
     expect(node.style?.overflowY).toBe('auto');
@@ -61,7 +61,7 @@ describe('uiCodePre', () => {
       highlight: (raw: string, opts: { language: string }) => ({ value: `<span data-lang="${opts.language}">${raw}</span>` }),
       highlightAuto: (raw: string) => ({ value: `<span>${raw}</span>` }),
     };
-    const node = uiCodePre({ children: ['x'], lang: 'javascript' }) as unknown as TestPreNode;
+    const node = uiCodePre({ lang: 'javascript' }, 'x') as unknown as TestPreNode;
     expect(node.children[0].class).toBe('hljs');
     expect(node.children[0].innerHTML).toBe('<span data-lang="javascript">x</span>');
   });
@@ -69,22 +69,22 @@ describe('uiCodePre', () => {
   it("lang: 'auto' は highlightAuto を使う", () => {
     const highlightAuto = vi.fn((raw: string) => ({ value: `<b>${raw}</b>` }));
     (window as unknown as { hljs: unknown }).hljs = { highlight: vi.fn(), highlightAuto };
-    const node = uiCodePre({ children: ['x'] }) as unknown as TestPreNode; // lang 既定 'auto'
+    const node = uiCodePre('x') as unknown as TestPreNode; // lang 既定 'auto'
     expect(highlightAuto).toHaveBeenCalledWith('x');
     expect(node.children[0].innerHTML).toBe('<b>x</b>');
   });
 
   it('hljs 未読込なら console.warn (初回のみ) してプレーン表示のまま', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    uiCodePre({ children: ['x'] });
+    uiCodePre('x');
     expect(warnSpy).toHaveBeenCalledTimes(1);
-    uiCodePre({ children: ['y'] });
+    uiCodePre('y');
     expect(warnSpy).toHaveBeenCalledTimes(1); // 2 回目は warn しない
     warnSpy.mockRestore();
   });
 
   it('rest スプレッドで id/class 等を透過する (class は連結)', () => {
-    const node = uiCodePre({ children: ['x'], id: 'c1', class: 'extra' }) as unknown as TestPreNode;
+    const node = uiCodePre({ id: 'c1', class: 'extra' }, 'x') as unknown as TestPreNode;
     expect(node.id).toBe('c1');
     expect(node.class).toBe('ric-code-pre extra');
   });

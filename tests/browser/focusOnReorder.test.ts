@@ -212,19 +212,17 @@ describe('実ブラウザ: 行の「…」メニューで並びを変える項�
             ],
           })),
         },
-        menu({
-          children: [
-            {
-              tag: 'button',
-              id: 'item-pin',
-              // ピン留め: その行を先頭へ移す
-              onclick: () => {
-                s.rows = [s.row, ...s.rows.filter((r) => r !== s.row)];
-              },
-              children: ['Pin to top'],
+        menu(
+          {
+            tag: 'button',
+            id: 'item-pin',
+            // ピン留め: その行を先頭へ移す
+            onclick: () => {
+              s.rows = [s.row, ...s.rows.filter((r) => r !== s.row)];
             },
-          ],
-        }),
+            children: ['Pin to top'],
+          },
+        ),
       ],
       { setup: (a) => { menu = a.use(createPopup()); } },
     );

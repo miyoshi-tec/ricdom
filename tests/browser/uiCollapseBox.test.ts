@@ -16,7 +16,7 @@ describe('実ブラウザ: createCollapseBox', () => {
     let box: ReturnType<typeof createCollapseBox>;
     let visible = false;
     const handle = createApp('#app', {}, () =>
-      box ? box({ visible, children: [{ tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }] }) : null,
+      box ? box({ visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
     );
     box = handle.use(createCollapseBox({ duration: 50 }));
     await flush();
@@ -38,7 +38,7 @@ describe('実ブラウザ: createCollapseBox', () => {
     let box: ReturnType<typeof createCollapseBox>;
     let visible = true;
     const handle = createApp('#app', {}, () =>
-      box ? box({ visible, children: [{ tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }] }) : null,
+      box ? box({ visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
     );
     box = handle.use(createCollapseBox({ duration: 50 }));
     await flush();
@@ -64,7 +64,7 @@ describe('実ブラウザ: createCollapseBox を中身が空のまま開いて�
     let box: ReturnType<typeof createCollapseBox>;
     const data = { visible: false, rows: [] as string[] };
     const handle = createApp('#app', {}, () =>
-      box ? box({ visible: data.visible, children: data.rows.map((r) => ({ tag: 'p', style: { margin: '0', height: '30px', width: '80px' }, children: [r] })) }) : null,
+      box ? box({ visible: data.visible }, data.rows.map((r) => ({ tag: 'p', style: { margin: '0', height: '30px', width: '80px' }, children: [r] }))) : null,
     );
     box = handle.use(createCollapseBox({ direction, duration: 50 }));
     await flush();
@@ -94,7 +94,7 @@ describe('実ブラウザ: createCollapseBox を中身が空のまま開いて�
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
     const data = { visible: false };
-    const handle = createApp('#app', {}, () => (box ? box({ visible: data.visible, children: [{ tag: 'p', style: { margin: '0', height: '200px' }, children: ['x'] }] }) : null));
+    const handle = createApp('#app', {}, () => (box ? box({ visible: data.visible }, { tag: 'p', style: { margin: '0', height: '200px' }, children: ['x'] }) : null));
     box = handle.use(createCollapseBox({ duration: 300 }));
     await flush();
     data.visible = true;

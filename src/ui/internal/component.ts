@@ -8,6 +8,7 @@
 
 // パッケージ内部では相対パスでコア (`ricdom`) を参照する (self-reference は npm link 等が
 // 無いと解決できないため。公開後の consumer は `import type { Host } from 'ricdom'` を使う)。
+import type { ComponentFn } from '../../tags.js';
 import type { Host, RicNode } from '../../types.js';
 import { warnIfStylesMissing } from '../injectStyles.js';
 import { promotePortalToTopLayer } from './topLayer.js';
@@ -15,9 +16,13 @@ import { promotePortalToTopLayer } from './topLayer.js';
 export type { Host };
 
 // 設計書 A。
-/** `app.use(part)` に渡す部品の呼び出し可能インターフェース。 */
-export interface Component<P> {
-  (props: P): RicNode;
+/**
+ * `app.use(part)` に渡す部品の型。呼び方はタグや状態を持たない部品と同じ `part(props?, ...children)`。
+ * C は受け取る子の型で、省略 (never) なら子を取らない部品。
+ */
+export type Component<P, C = never> = ComponentFn<P, C> & ComponentLifecycle;
+
+export interface ComponentLifecycle {
   /** app.use() が登録時に呼ぶ。host を経由して初めて notify/portal が使えるようになる。 */
   attach(host: Host): void;
   /** app.unmount() 等で登録解除される際に呼ばれる。イベント解除・内部状態のリセットを行う。 */

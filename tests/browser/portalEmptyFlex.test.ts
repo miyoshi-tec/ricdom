@@ -53,7 +53,7 @@ describe('実ブラウザ: 空の portal は flex/grid の gap に数えられ�
   it('dialog を開くと portal の computed display が none でなくなり、閉じて空に戻ると再び none になる', async () => {
     const app = makeFlexGapTarget();
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp(app, {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't', children: ['本文'] }) : null));
+    const handle = createApp(app, {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't' }, '本文') : null));
     dlg = handle.use(createDialog());
     await flush();
 

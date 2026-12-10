@@ -109,7 +109,7 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     // splitter の main の中に生える (見た目の座標としては同じ main 領域内)。
     const unusedTarget = document.createElement('div');
     let dlg: ReturnType<typeof createDialog>;
-    const dialogHandle = createApp(unusedTarget, {}, () => (dlg ? dlg({ title: 't', children: ['本文'] }) : null), { portalTo: portalHost });
+    const dialogHandle = createApp(unusedTarget, {}, () => (dlg ? dlg({ title: 't' }, '本文') : null), { portalTo: portalHost });
     dlg = dialogHandle.use(createDialog());
     await flush();
 
@@ -164,7 +164,7 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
       if (!split || !dlg) return null;
       return split({
         side: [{ tag: 'div', children: ['side'] }],
-        main: [dlg({ triggerChildren: ['開く'], title: 't', children: ['本文'] })],
+        main: [dlg({ triggerChildren: ['開く'], title: 't' }, '本文')],
       });
     });
     split = handle.use(createSplitter({ size: Math.round(window.innerWidth / 2) }));
@@ -231,7 +231,7 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
       if (!split || !menu) return null;
       return split({
         side: [{ tag: 'div', children: ['side'] }],
-        main: [menu({ trigger: ['⋯'], children: [{ tag: 'div', children: ['項目'] }] })],
+        main: [menu({ trigger: ['⋯'] }, { tag: 'div', children: ['項目'] })],
       });
     });
     split = handle.use(createSplitter({ size: Math.round(window.innerWidth / 2) }));

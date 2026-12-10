@@ -3,10 +3,13 @@
 // v1 (ric_ui/layout/ui_row.js) の camelCase 移植。横方向フレックスコンテナ。
 // gap は CSS 変数 (--ric-gap-md) から自動で取得される。色・背景は持たない。
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import { component } from '../tags.js';
+import type { AttrsOf, StyleValue } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { div } from './internal/tags.js';
 
-export interface UiRowProps {
+/** `<div>` の属性とイベント + 次の props */
+export interface UiRowProps extends AttrsOf<'div'> {
   // v1 parity (2.0.0-alpha.2、パイロット第 2 号の報告 — v1 `ui_row({gap})` は正式 prop
   // だったが、v2 は当初 rest スプレッドに紛れて `setAttribute('gap', ...)` になり
   // 黙って効かなくなっていた、25 箇所以上で発生)。省略時の値は既存 CSS の既定値のまま (変更なし)。
@@ -15,24 +18,21 @@ export interface UiRowProps {
    * 省略時はテーマの `--ric-gap-md`。
    */
   gap?: string | number;
-  children?: RicNode | RicNode[];
-  style?: StyleValue;
-  class?: ClassValue;
-  [key: string]: unknown;
 }
 
 /**
  * 横方向フレックスコンテナ。状態を持たない純粋関数。
- *   uiRow({ children: [uiButton({ children: ['OK'] }), uiButton({ children: ['Cancel'] })] })
+ *   uiRow({ gap: 4 }, uiButton('OK'), uiButton('Cancel'))
  */
-export const uiRow = ({ children = [], style, gap, class: extraClass, ...rest }: UiRowProps = {}): RicNode => {
+export const uiRow = /* @__PURE__ */ component<UiRowProps>(({ style, gap, class: extraClass, ...rest }, children) => {
   const finalStyle: StyleValue | undefined = gap !== undefined ? { ...style, gap: typeof gap === 'number' ? `${gap}px` : gap } : style;
-  return {
-    ...rest,
-    tag: 'div',
-    class: mergeClass('ric-row', extraClass),
-    'data-ricdom-role': UI_ROLE.row,
-    ...(finalStyle ? { style: finalStyle } : {}),
+  return div(
+    {
+      ...rest,
+      class: mergeClass('ric-row', extraClass),
+      'data-ricdom-role': UI_ROLE.row,
+      ...(finalStyle ? { style: finalStyle } : {}),
+    },
     children,
-  } as RicElementNode;
-};
+  );
+});

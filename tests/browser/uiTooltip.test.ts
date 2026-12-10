@@ -35,7 +35,7 @@ const mount = async (children: unknown = [{ tag: 'button', id: 'target', childre
   let tip: ReturnType<typeof createTooltip>;
   const handle = createApp('#app', {}, () => ({
     tag: 'div',
-    children: [{ tag: 'button', id: 'before', children: ['before'] }, tip ? tip({ content: '保存します', children: children as never }) : null, { tag: 'button', id: 'after', children: ['after'] }],
+    children: [{ tag: 'button', id: 'before', children: ['before'] }, tip ? tip({ content: '保存します' }, children as never) : null, { tag: 'button', id: 'after', children: ['after'] }],
   }));
   tip = handle.use(createTooltip());
   handle.renderNow();

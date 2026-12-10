@@ -22,16 +22,19 @@
 //   - **経過時間や残り時間を部品の中で数えない**。ricdom には部品単位の再描画が無く、部品が毎秒
 //     再描画を求めてもアプリ全体の描画になる (= アプリが 1 秒ごとに state を更新するのと同じ
 //     負荷で、省けるのはタイマーの数行だけ)。残り時間の見積もり方もアプリごとに違う。
-//     文はアプリが作って `children` に渡す。再検討の条件は設計書 §52。
+//     文はアプリが作って子として渡す。再検討の条件は設計書 §52。
 //   - **% は status の外**。進捗は aria-valuenow で伝わる (読み上げソフトが自分の間隔で読む)。
 //     status の中に % を入れると、進むたびに読み上げが割り込む。
 //
 // rest スプレッド契約: rest と class / style は外側の div.ric-progress に付く。
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import { component } from '../tags.js';
+import type { AttrsOf, RicNode } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { div, span } from './internal/tags.js';
 
-export interface UiProgressProps {
+/** 外側の `<div>` の属性とイベント + 次の props。子は棒の下に出す補足 (経過時間など)。読み上げの対象にしないので、毎秒書き換えてよい */
+export interface UiProgressProps extends AttrsOf<'div'> {
   /** 進み具合 (0〜1)。範囲外は 0〜1 に収める。省略・null・NaN なら「不定」(動く棒) になる。 */
   value?: number | null;
   /** 何をしているかの文。`role="status"` の中に出すので、文が変わると読み上げられる。 */
@@ -40,71 +43,59 @@ export interface UiProgressProps {
   barLabel?: string;
   /** `label` の右に % を出すか (既定 true)。不定のときは出さない。 */
   showPercent?: boolean;
-  /** 棒の下に出す補足 (経過時間など)。読み上げの対象にしないので、毎秒書き換えてよい。 */
-  children?: RicNode | RicNode[];
   /** 棒の下の右に置く操作 (やめるボタンなど)。 */
   action?: RicNode | RicNode[];
-  class?: ClassValue;
-  style?: StyleValue;
-  [key: string]: unknown;
 }
 
 const toArray = (v: RicNode | RicNode[] | undefined): RicNode[] => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
 
 /**
  * 進捗棒。状態を持たない純粋関数。
- *   uiProgress({ value: s.done / s.total, label: '計算しています', action: uiButton({ children: ['やめる'], onclick: cancel }) })
+ *   uiProgress({ value: s.done / s.total, label: '計算しています', action: uiButton({ onclick: cancel }, 'やめる') })
  *   uiProgress({ label: '接続を待っています' })   // value なし = 不定
  */
-export const uiProgress = ({ value, label, barLabel, showPercent = true, children, action, class: extraClass, ...rest }: UiProgressProps = {}): RicNode => {
+export const uiProgress = /* @__PURE__ */ component<UiProgressProps>(({ value, label, barLabel, showPercent = true, action, class: extraClass, ...rest }, children) => {
   const determinate = typeof value === 'number' && Number.isFinite(value);
   const percent = determinate ? Math.round(Math.min(1, Math.max(0, value)) * 100) : null;
   const labelNodes = toArray(label);
-  const detailNodes = toArray(children);
   const actionNodes = toArray(action);
   const name = barLabel ?? (typeof label === 'string' ? label : undefined);
   const hasPercentText = percent !== null && showPercent;
 
   const head =
     labelNodes.length > 0 || hasPercentText
-      ? {
-          tag: 'div',
-          class: 'ric-progress__head',
-          children: [
-            { tag: 'div', class: 'ric-progress__label', role: 'status', children: labelNodes },
-            hasPercentText ? { tag: 'span', class: 'ric-progress__percent', 'aria-hidden': 'true', children: [`${percent}%`] } : null,
-          ],
-        }
+      ? div(
+        { class: 'ric-progress__head' },
+        div({ class: 'ric-progress__label', role: 'status' }, labelNodes),
+        hasPercentText ? span({ class: 'ric-progress__percent', 'aria-hidden': 'true' }, `${percent}%`) : null,
+      )
       : null;
 
-  const track = {
-    tag: 'div',
-    class: `ric-progress__track${percent === null ? ' ric-progress__track--indeterminate' : ''}`,
-    role: 'progressbar',
-    'aria-valuemin': '0',
-    'aria-valuemax': '100',
-    ...(percent !== null ? { 'aria-valuenow': String(percent) } : {}),
-    ...(name !== undefined ? { 'aria-label': name } : {}),
-    children: [{ tag: 'div', class: 'ric-progress__fill', ...(percent !== null ? { style: { width: `${percent}%` } } : {}) }],
-  };
+  const track = div(
+    {
+      class: `ric-progress__track${percent === null ? ' ric-progress__track--indeterminate' : ''}`,
+      role: 'progressbar',
+      'aria-valuemin': '0',
+      'aria-valuemax': '100',
+      ...(percent !== null ? { 'aria-valuenow': String(percent) } : {}),
+      ...(name !== undefined ? { 'aria-label': name } : {}),
+    },
+    div({ class: 'ric-progress__fill', ...(percent !== null ? { style: { width: `${percent}%` } } : {}) }),
+  );
 
   const foot =
-    detailNodes.length > 0 || actionNodes.length > 0
-      ? {
-          tag: 'div',
-          class: 'ric-progress__foot',
-          children: [
-            { tag: 'div', class: 'ric-progress__detail', children: detailNodes },
-            actionNodes.length > 0 ? { tag: 'div', class: 'ric-progress__action', children: actionNodes } : null,
-          ],
-        }
+    children.length > 0 || actionNodes.length > 0
+      ? div(
+        { class: 'ric-progress__foot' },
+        div({ class: 'ric-progress__detail' }, children),
+        actionNodes.length > 0 ? div({ class: 'ric-progress__action' }, actionNodes) : null,
+      )
       : null;
 
-  return {
-    ...rest,
-    tag: 'div',
-    class: mergeClass('ric-progress', extraClass),
-    'data-ricdom-role': UI_ROLE.progress,
-    children: [head, track, foot],
-  } as RicElementNode;
-};
+  return div(
+    { ...rest, class: mergeClass('ric-progress', extraClass), 'data-ricdom-role': UI_ROLE.progress },
+    head,
+    track,
+    foot,
+  );
+});

@@ -166,7 +166,7 @@ describe('実ブラウザ: applyTheme した要素に font-size が塗られる 
   it('直下の uiButton (font-size: 1em) が applyTheme の 14px を継承する', async () => {
     const app = setupApp();
     applyTheme(app, { fontSize: 'md' });
-    createApp(app, {}, () => uiButton({ children: ['保存'] }));
+    createApp(app, {}, () => uiButton('保存'));
     await flush();
 
     const button = app.querySelector('.ric-button') as HTMLElement;

@@ -26,7 +26,7 @@ describe('createCollapseBox: 基本の開閉', () => {
   it('visible:false かつ未マウントなら null (DOM に何も現れない)', async () => {
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ visible: false, children: ['x'] }) : null));
+    const handle = createApp('#app', {}, () => (box ? box({ visible: false }, 'x') : null));
     box = handle.use(createCollapseBox());
     await flush();
     expect(app.querySelector('.ric-collapse-box')).toBeNull();
@@ -35,7 +35,7 @@ describe('createCollapseBox: 基本の開閉', () => {
   it('visible:true で mount し、entering クラス + data-ricdom-visible=true を持つ', async () => {
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ visible: true, children: [{ tag: 'span', children: ['本文'] }] }) : null));
+    const handle = createApp('#app', {}, () => (box ? box({ visible: true }, { tag: 'span', children: ['本文'] }) : null));
     box = handle.use(createCollapseBox());
     await flush();
 
@@ -51,7 +51,7 @@ describe('createCollapseBox: 基本の開閉', () => {
     const app = setupApp();
     let visible = true;
     let box: ReturnType<typeof createCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ visible, children: ['x'] }) : null));
+    const handle = createApp('#app', {}, () => (box ? box({ visible }, 'x') : null));
     box = handle.use(createCollapseBox());
     await flush();
     expect(app.querySelector('.ric-collapse-box')).not.toBeNull();
@@ -73,8 +73,8 @@ describe('createCollapseBox: 複数インスタンス (key)', () => {
     const handle = createApp('#app', {}, () =>
       box
         ? [
-            box({ key: 'a', visible: visible.a, children: ['A'], id: 'box-a' }),
-            box({ key: 'b', visible: visible.b, children: ['B'], id: 'box-b' }),
+            box({ key: 'a', visible: visible.a, id: 'box-a' }, 'A'),
+            box({ key: 'b', visible: visible.b, id: 'box-b' }, 'B'),
           ]
         : null,
     );
@@ -93,7 +93,7 @@ describe('createCollapseBox: idFor', () => {
   it('id 未指定時は key から安定した id を自動生成する', async () => {
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ key: 'row1', visible: true, children: ['x'] }) : null));
+    const handle = createApp('#app', {}, () => (box ? box({ key: 'row1', visible: true }, 'x') : null));
     box = handle.use(createCollapseBox());
     await flush();
 
@@ -105,7 +105,7 @@ describe('createCollapseBox: idFor', () => {
   it('id 指定時はそれを使う (consumer の aria-controls 連携用)', async () => {
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ visible: true, id: 'custom-id', children: ['x'] }) : null));
+    const handle = createApp('#app', {}, () => (box ? box({ visible: true, id: 'custom-id' }, 'x') : null));
     box = handle.use(createCollapseBox());
     await flush();
     expect((app.querySelector('.ric-collapse-box') as HTMLElement).id).toBe('custom-id');
@@ -116,7 +116,7 @@ describe('createCollapseBox: dispose', () => {
   it('unmount で内部状態がクリアされ、再度呼んでも描画されない', async () => {
     const app = setupApp();
     let box: ReturnType<typeof createCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ visible: true, children: ['x'] }) : null));
+    const handle = createApp('#app', {}, () => (box ? box({ visible: true }, 'x') : null));
     box = handle.use(createCollapseBox());
     await flush();
     handle.unmount();

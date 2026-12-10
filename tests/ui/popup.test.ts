@@ -26,7 +26,7 @@ describe('createPopup: トリガーの ARIA 属性', () => {
   it('aria-haspopup="menu" と aria-expanded を持つ', async () => {
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'], children: [] }) : null));
+    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }) : null));
     menu = handle.use(createPopup());
     await flush();
 
@@ -40,13 +40,11 @@ describe('createPopup: トリガーの ARIA 属性', () => {
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
       menu
-        ? menu({
-            trigger: ['⋯'],
-            children: [
-              { tag: 'button', class: 'ric-button', children: ['項目 A'] },
-              { tag: 'button', class: 'ric-button', children: ['項目 B'] },
-            ],
-          })
+        ? menu(
+          { trigger: ['⋯'] },
+          { tag: 'button', class: 'ric-button', children: ['項目 A'] },
+          { tag: 'button', class: 'ric-button', children: ['項目 B'] },
+        )
         : null,
     );
     menu = handle.use(createPopup());
@@ -70,7 +68,7 @@ describe('createPopup: トリガーの ARIA 属性', () => {
   it('menu.close() で閉じる', async () => {
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'], children: [] }) : null));
+    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }) : null));
     menu = handle.use(createPopup());
     await flush();
 
@@ -93,7 +91,7 @@ describe('createPopup: menu 項目の class 正規化 (2.0.0-alpha.2)', () => {
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', class: ['foo', 'bar'], children: ['A'] }] }) : null,
+      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: ['foo', 'bar'], children: ['A'] }) : null,
     );
     menu = handle.use(createPopup());
     await flush();
@@ -111,7 +109,7 @@ describe('createPopup: menu 項目の class 正規化 (2.0.0-alpha.2)', () => {
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', class: { active: true, hidden: false }, children: ['A'] }] }) : null,
+      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: { active: true, hidden: false }, children: ['A'] }) : null,
     );
     menu = handle.use(createPopup());
     await flush();
@@ -130,7 +128,7 @@ describe('createPopup: portal サブパーツの data-ricdom-role (2.0.0-alpha.2
   it('overlay に data-ricdom-role="popup-overlay" が付く', async () => {
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'], children: [] }) : null));
+    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }) : null));
     menu = handle.use(createPopup());
     await flush();
     app.querySelector('button')!.click();
@@ -148,9 +146,8 @@ describe('createPopup: object 形トリガー (2.0.0-alpha.2、v1 parity)', () =
     const handle = createApp('#app', {}, () =>
       menu
         ? menu({
-            trigger: { icon: { tag: 'span', children: ['★'] }, label: '開く', ghost: true, size: 'sm', class: 'my-trigger', style: { color: 'red' } },
-            children: [],
-          })
+          trigger: { icon: { tag: 'span', children: ['★'] }, label: '開く', ghost: true, size: 'sm', class: 'my-trigger', style: { color: 'red' } },
+        })
         : null,
     );
     menu = handle.use(createPopup());
@@ -170,7 +167,7 @@ describe('createPopup: object 形トリガー (2.0.0-alpha.2、v1 parity)', () =
   it('従来の RicNode/RicNode[] 形も引き続き動く (後方互換)', async () => {
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'], children: [] }) : null));
+    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }) : null));
     menu = handle.use(createPopup());
     await flush();
 
@@ -211,7 +208,7 @@ describe('createPopup: trigger 省略 = openAt 専用 (2.0.0-alpha.27)', () => {
     let menu: ReturnType<typeof createPopup>;
     let returned: unknown = 'not-called';
     const handle = createApp('#app', {}, () => {
-      returned = menu ? menu({ children: [{ tag: 'button', children: ['A'] }] }) : null;
+      returned = menu ? menu({ tag: 'button', children: ['A'] }) : null;
       return { tag: 'button', id: 'more', children: ['⋯'] };
     });
     menu = handle.use(createPopup());

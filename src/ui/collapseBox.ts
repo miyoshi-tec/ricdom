@@ -25,15 +25,17 @@
 //
 // 使い方:
 //   const box = app.use(createCollapseBox({ direction: 'v', duration: 200 }));
-//   単独 (key 省略 → 内部的に '_default'): box({ visible: s.expanded, children: [...] })
+//   単独 (key 省略 → 内部的に '_default'): box({ visible: s.expanded }, ...中身)
 //   複数 (sparse animation):
-//     children: sorted.map((f) => animating.has(f.path)
-//       ? box({ key: f.path, visible: animating.get(f.path), children: [row] })
+//     ul(sorted.map((f) => animating.has(f.path)
+//       ? box({ key: f.path, visible: animating.get(f.path) }, row)
 //       : row)
 
+import { component } from '../tags.js';
 import type { RicNode } from '../types.js';
 import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
 import { UI_ROLE } from './internal/pureHelpers.js';
+import { div } from './internal/tags.js';
 
 export type CollapseBoxDirection = 'v' | 'h' | 'both';
 
@@ -47,12 +49,11 @@ export interface CollapseBoxProps {
   /** 複数インスタンス識別用のキー (省略時 '_default') */
   key?: string;
   visible?: boolean;
-  children?: RicNode | RicNode[];
   /** 要素の id を明示指定したいとき (省略時は自動生成、aria-controls 用に安定) */
   id?: string;
 }
 
-export interface CollapseBoxInstance extends Component<CollapseBoxProps> {
+export interface CollapseBoxInstance extends Component<CollapseBoxProps, RicNode> {
   /** 指定 key (省略時 '_default') が entering/closing アニメーション中か */
   isAnimating(key?: string): boolean;
   /** 指定 key (省略時 '_default') が現在描画する要素の id (aria-controls 用) */
@@ -76,7 +77,7 @@ let nextFactoryId = 0;
 /**
  * 開閉をアニメーションするコンテナ primitive を作る (複数 instance は `key` で区別)。
  *   const box = app.use(createCollapseBox({ direction: 'v' }));
- *   box({ visible: s.expanded, children: [...] })
+ *   box({ visible: s.expanded }, ...中身)
  */
 export const createCollapseBox = (options: CreateCollapseBoxOptions = {}): CollapseBoxInstance => {
   const { direction = 'v', duration = 200, easing = 'ease' } = options;
@@ -112,11 +113,11 @@ export const createCollapseBox = (options: CreateCollapseBoxOptions = {}): Colla
     guard.host?.notify();
   };
 
-  const inst = ((props: CollapseBoxProps = {}): RicNode => {
+  const inst = component<CollapseBoxProps>((props, children) => {
     const host = guard.ensure();
     if (!host) return null;
 
-    const { key = '_default', visible = false, children = [], id } = props;
+    const { key = '_default', visible = false, id } = props;
     let st = states.get(key);
 
     // ── 状態遷移 (v1 継承) ──
@@ -212,19 +213,20 @@ export const createCollapseBox = (options: CreateCollapseBoxOptions = {}): Colla
       }
     }
 
-    return {
-      tag: 'div',
-      id: id ?? idFor(key),
-      class: `ric-collapse-box${st.entering ? ' ric-collapse-box--entering' : ''}${st.closing ? ' ric-collapse-box--closing' : ''}`,
-      'data-ricdom-role': UI_ROLE.collapseBox,
-      'data-ricdom-collapse-box-id': attrValue(key),
-      // 論理的な可視性 (v1 v0.3.22〜継承): closing 中は "false"、それ以外 (entering/open) は
-      // "true"。完全に閉じた状態 (= DOM 上に要素が無い) は存在チェック側で判別する。
-      'data-ricdom-visible': st.closing ? 'false' : 'true',
-      style,
-      ontransitionend: onTransitionEnd,
+    return div(
+      {
+        id: id ?? idFor(key),
+        class: `ric-collapse-box${st.entering ? ' ric-collapse-box--entering' : ''}${st.closing ? ' ric-collapse-box--closing' : ''}`,
+        'data-ricdom-role': UI_ROLE.collapseBox,
+        'data-ricdom-collapse-box-id': attrValue(key),
+        // 論理的な可視性 (v1 v0.3.22〜継承): closing 中は "false"、それ以外 (entering/open) は
+        // "true"。完全に閉じた状態 (= DOM 上に要素が無い) は存在チェック側で判別する。
+        'data-ricdom-visible': st.closing ? 'false' : 'true',
+        style,
+        ontransitionend: onTransitionEnd,
+      },
       children,
-    } as unknown as RicNode;
+    );
   }) as CollapseBoxInstance;
 
   inst.attach = guard.attach;

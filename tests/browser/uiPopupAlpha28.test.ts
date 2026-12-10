@@ -45,7 +45,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
   it('1. portal の中の浮遊面 (本体と項目) は -webkit-app-region: no-drag を持つ', async () => {
     themedHost('<div id="app"></div>');
     let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', id: 'item', children: ['A'] }] }) : null));
+    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'button', id: 'item', children: ['A'] }) : null));
     menu = handle.use(createPopup());
     await flush();
     await userEvent.click(document.querySelector('#app button')!);
@@ -64,7 +64,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
       {},
       () => [
         ...Array.from({ length: 20 }, (_, i) => ({ tag: 'div', style: { height: '30px' }, children: [{ tag: 'button', id: `row-${i}`, onclick: (e: MouseEvent) => menu.openAt(e.currentTarget as HTMLElement), children: ['⋯'] }] })),
-        menu({ children: [{ tag: 'button', children: ['Trash'] }] }),
+        menu({ tag: 'button', children: ['Trash'] }),
       ],
       { setup: (a) => { menu = a.use(createPopup()); } },
     );
@@ -84,7 +84,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     themedHost('<div style="height:40px"></div><div id="app"></div><div style="height:3000px"></div>');
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () =>
-      dd ? dd({ label: 'Sort', children: Array.from({ length: 40 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] })) }) : null,
+      dd ? dd({ label: 'Sort' }, Array.from({ length: 40 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] }))) : null,
     );
     dd = handle.use(createDropdown());
     await flush();
@@ -110,7 +110,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     themedHost(`<div style="height:${Math.round(innerHeight / 2) - 20}px"></div><div id="app"></div>`);
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], children: Array.from({ length: 60 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] })) }) : null,
+      menu ? menu({ trigger: ['⋯'] }, Array.from({ length: 60 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] }))) : null,
     );
     menu = handle.use(createPopup());
     await flush();
@@ -123,7 +123,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     themedHost(`<div style="height:${Math.round(innerHeight / 2) + 60}px"></div><div id="app"></div>`);
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], children: Array.from({ length: 60 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] })) }) : null,
+      menu ? menu({ trigger: ['⋯'] }, Array.from({ length: 60 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] }))) : null,
     );
     menu = handle.use(createPopup());
     await flush();
@@ -139,7 +139,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     themedHost(`<div style="height:${Math.round(innerHeight / 2) - 20}px"></div><div id="app"></div>`);
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () =>
-      dd ? dd({ label: '一覧', children: Array.from({ length: 60 }, (_, i) => ({ tag: 'div', children: [`item ${i}`] })) }) : null,
+      dd ? dd({ label: '一覧' }, Array.from({ length: 60 }, (_, i) => ({ tag: 'div', children: [`item ${i}`] }))) : null,
     );
     dd = handle.use(createDropdown());
     await flush();
@@ -153,14 +153,12 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
       menu
-        ? menu({
-            trigger: ['⋯'],
-            children: [
-              { tag: 'button', id: 'first', children: ['Cut'] },
-              { tag: 'div', id: 'sep', role: 'separator', class: 'ric-popup__sep' },
-              { tag: 'button', id: 'second', children: ['Copy'] },
-            ],
-          })
+        ? menu(
+          { trigger: ['⋯'] },
+          { tag: 'button', id: 'first', children: ['Cut'] },
+          { tag: 'div', id: 'sep', role: 'separator', class: 'ric-popup__sep' },
+          { tag: 'button', id: 'second', children: ['Copy'] },
+        )
         : null,
     );
     menu = handle.use(createPopup());
@@ -182,10 +180,12 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
       menu
-        ? menu({
+        ? menu(
+          {
             trigger: { label: ['◐'], ghost: true, title: 'Theme (now: light)', 'aria-label': 'Theme', 'data-test': 'theme', 'aria-haspopup': 'false' } as never,
-            children: [{ tag: 'button', children: ['light'] }],
-          })
+          },
+          { tag: 'button', children: ['light'] },
+        )
         : null,
     );
     menu = handle.use(createPopup());

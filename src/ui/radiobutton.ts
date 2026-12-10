@@ -18,27 +18,22 @@
 //   (同じ name を共有すると、意図せず 1 つのグループとして連動してしまう — ブラウザネイティブの
 //   仕様であり、RicDOM 固有のバグではない)。
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import type { AttrsOf, RicNode } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { div, input, label as labelTag, span } from './internal/tags.js';
 
-export interface UiRadiobuttonOption {
+/** 選択肢の `<label>` の属性とイベント + 次の props */
+export interface UiRadiobuttonOption extends AttrsOf<'label'> {
   value: string;
   label?: RicNode | RicNode[];
-  [key: string]: unknown;
 }
 
-export interface UiRadiobuttonProps {
+/** 外側の `<div>` の属性とイベント + 次の props (これらと onchange は内部の input に付く) */
+export interface UiRadiobuttonProps extends AttrsOf<'div'> {
   name: string;
   value?: string;
   options?: (string | UiRadiobuttonOption)[];
   disabled?: boolean;
-  class?: ClassValue;
-  // rest スプレッド経由で常に透過されていたが、型に無かった (App-E の指摘、2.0.0-alpha.9)。
-  /** inline style。任意の属性と同じく要素にそのまま渡る (型の補完用に宣言している)。
-   *  外側の .ric-radiogroup ラッパーに付く。 */
-  style?: StyleValue;
-  onchange?: (ev: Event) => void;
-  [key: string]: unknown;
 }
 
 // options を { value, label, ...rest } 形式に正規化する
@@ -67,30 +62,22 @@ export const uiRadiobutton = ({ name, value = '', options = [], disabled = false
     const { value: v, label: l, ...optRest } = normalizeOption(opt);
     const strV = String(v);
     const clsBase = disabled ? 'ric-radio ric-radio--disabled' : 'ric-radio';
-    return {
-      ...optRest,
-      tag: 'label',
-      class: mergeClass(clsBase, optRest.class as ClassValue | undefined),
-      children: [
-        {
-          tag: 'input',
-          type: 'radio',
-          name,
-          value: strV,
-          checked: strV === strVal,
-          ...(onchange ? { onchange } : {}),
-          ...(disabled ? { disabled: true } : {}),
-        },
-        { tag: 'span', class: 'ric-radio__label', children: labelChildren(l) },
-      ],
-    } as RicElementNode;
+    return labelTag(
+      { ...optRest, class: mergeClass(clsBase, optRest.class) },
+      input({
+        type: 'radio',
+        name,
+        value: strV,
+        checked: strV === strVal,
+        ...(onchange ? { onchange } : {}),
+        ...(disabled ? { disabled: true } : {}),
+      }),
+      span({ class: 'ric-radio__label' }, labelChildren(l)),
+    );
   });
 
-  return {
-    ...rest,
-    tag: 'div',
-    class: mergeClass('ric-radiogroup', extraClass),
-    'data-ricdom-role': UI_ROLE.radiogroup,
-    children: radioNodes,
-  } as RicElementNode;
+  return div(
+    { ...rest, class: mergeClass('ric-radiogroup', extraClass), 'data-ricdom-role': UI_ROLE.radiogroup },
+    radioNodes,
+  );
 };

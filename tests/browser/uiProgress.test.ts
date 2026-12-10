@@ -100,12 +100,10 @@ describe('実ブラウザ: uiProgress (2.0.0-alpha.33)', () => {
   it('幅の狭い場所でも、見出し・棒・補足・ボタンが枠からはみ出さない', async () => {
     const app = themedApp(180);
     createApp('#app', {}, () =>
-      uiProgress({
-        value: 0.42,
-        label: 'とても長い説明の文がここに入ります',
-        children: ['はじめてから 12 びょう・のこり やく 30 びょう (めやす)'],
-        action: uiButton({ children: ['やめる'] }),
-      }),
+      uiProgress(
+        { value: 0.42, label: 'とても長い説明の文がここに入ります', action: uiButton('やめる') },
+        'はじめてから 12 びょう・のこり やく 30 びょう (めやす)',
+      ),
     );
     await flush();
     const root = app.querySelector('.ric-progress') as HTMLElement;

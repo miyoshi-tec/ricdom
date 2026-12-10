@@ -18,14 +18,12 @@ describe('実ブラウザ: createPopup', () => {
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
       menu
-        ? menu({
-            trigger: ['⋯'],
-            children: [
-              { tag: 'button', class: 'ric-button', children: ['A'] },
-              { tag: 'button', class: 'ric-button', children: ['B'] },
-              { tag: 'button', class: 'ric-button', children: ['C'] },
-            ],
-          })
+        ? menu(
+          { trigger: ['⋯'] },
+          { tag: 'button', class: 'ric-button', children: ['A'] },
+          { tag: 'button', class: 'ric-button', children: ['B'] },
+          { tag: 'button', class: 'ric-button', children: ['C'] },
+        )
         : null,
     );
     menu = handle.use(createPopup());
@@ -57,17 +55,15 @@ describe('実ブラウザ: createPopup', () => {
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
       menu
-        ? menu({
-            trigger: ['⋯'],
-            children: [
-              { tag: 'button', class: 'ric-button', disabled: true, children: ['先頭 (無効)'] },
-              { tag: 'button', class: 'ric-button', children: ['A'] },
-              { tag: 'button', class: 'ric-button', disabled: true, children: ['無効'] },
-              { tag: 'button', class: 'ric-button', 'aria-disabled': 'true', children: ['ソフト無効'] },
-              { tag: 'button', class: 'ric-button', children: ['B'] },
-              { tag: 'button', class: 'ric-button', disabled: true, children: ['末尾 (無効)'] },
-            ],
-          })
+        ? menu(
+          { trigger: ['⋯'] },
+          { tag: 'button', class: 'ric-button', disabled: true, children: ['先頭 (無効)'] },
+          { tag: 'button', class: 'ric-button', children: ['A'] },
+          { tag: 'button', class: 'ric-button', disabled: true, children: ['無効'] },
+          { tag: 'button', class: 'ric-button', 'aria-disabled': 'true', children: ['ソフト無効'] },
+          { tag: 'button', class: 'ric-button', children: ['B'] },
+          { tag: 'button', class: 'ric-button', disabled: true, children: ['末尾 (無効)'] },
+        )
         : null,
     );
     menu = handle.use(createPopup());
@@ -102,14 +98,12 @@ describe('実ブラウザ: createPopup', () => {
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
       menu
-        ? menu({
-            trigger: ['⋯'],
-            children: [
-              { tag: 'button', class: 'ric-button', children: ['A'] },
-              { tag: 'button', class: 'ric-button', children: ['B'] },
-              { tag: 'button', class: 'ric-button', children: ['C'] },
-            ],
-          })
+        ? menu(
+          { trigger: ['⋯'] },
+          { tag: 'button', class: 'ric-button', children: ['A'] },
+          { tag: 'button', class: 'ric-button', children: ['B'] },
+          { tag: 'button', class: 'ric-button', children: ['C'] },
+        )
         : null,
     );
     menu = handle.use(createPopup());
@@ -129,7 +123,7 @@ describe('実ブラウザ: createPopup', () => {
   it('Esc でトリガーへフォーカスが復帰する', async () => {
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', class: 'ric-button', children: ['A'] }] }) : null));
+    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null));
     menu = handle.use(createPopup());
     await flush();
 
@@ -147,14 +141,12 @@ describe('実ブラウザ: createPopup', () => {
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
       menu
-        ? menu({
-            trigger: ['⋯'],
-            children: [
-              { tag: 'button', class: 'ric-button', children: ['項目 A'] },
-              { tag: 'button', class: 'ric-button', children: ['項目 B'] },
-              { tag: 'button', class: 'ric-button', children: ['非常に長いメニュー項目のラベル文字列'] },
-            ],
-          })
+        ? menu(
+          { trigger: ['⋯'] },
+          { tag: 'button', class: 'ric-button', children: ['項目 A'] },
+          { tag: 'button', class: 'ric-button', children: ['項目 B'] },
+          { tag: 'button', class: 'ric-button', children: ['非常に長いメニュー項目のラベル文字列'] },
+        )
         : null,
     );
     menu = handle.use(createPopup());
@@ -190,7 +182,7 @@ describe('実ブラウザ: createPopup', () => {
       // `white-space: nowrap` を持つため、折り返し可能な長文での再現条件 (available
       // width が狭いと折り返されて過小に測られる) が成り立たない。`.ric-popup__item`
       // 自体には white-space 指定が無いので既定 (normal、折り返し可) のまま使える。
-      const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'], children: [{ tag: 'div', children: [LONG_TEXT] }] }) : null));
+      const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'div', children: [LONG_TEXT] }) : null));
       menu = handle.use(createPopup());
       await flush();
       const trigger = app.querySelector('button')!;
@@ -216,7 +208,7 @@ describe('実ブラウザ: createPopup', () => {
       // `white-space: nowrap` を持つため、折り返し可能な長文での再現条件 (available
       // width が狭いと折り返されて過小に測られる) が成り立たない。`.ric-popup__item`
       // 自体には white-space 指定が無いので既定 (normal、折り返し可) のまま使える。
-      const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'], children: [{ tag: 'div', children: [LONG_TEXT] }] }) : null));
+      const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'div', children: [LONG_TEXT] }) : null));
       menu = handle.use(createPopup());
       await flush();
       menu.openAt({ x, y: 50 });
@@ -240,16 +232,14 @@ describe('実ブラウザ: createPopup', () => {
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
       menu
-        ? menu({
-            trigger: ['⋯'],
-            children: [
-              {
-                tag: 'button',
-                class: 'ric-button',
-                children: [{ tag: 'span', id: 'icon-el', style: { display: 'inline-block', width: '20px', height: '20px', background: 'red' } }, { tag: 'span', id: 'text-el', children: ['項目'] }],
-              },
-            ],
-          })
+        ? menu(
+          { trigger: ['⋯'] },
+          {
+            tag: 'button',
+            class: 'ric-button',
+            children: [{ tag: 'span', id: 'icon-el', style: { display: 'inline-block', width: '20px', height: '20px', background: 'red' } }, { tag: 'span', id: 'text-el', children: ['項目'] }],
+          },
+        )
         : null,
     );
     menu = handle.use(createPopup());
@@ -288,7 +278,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', class: 'ric-button', children: ['削除'] }] }) : null,
+      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['削除'] }) : null,
     );
     menu = handle.use(createPopup());
     await flush();
@@ -310,7 +300,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', class: 'ric-button', children: ['A'] }] }) : null,
+      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
     );
     menu = handle.use(createPopup());
     await flush();
@@ -331,7 +321,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', class: 'ric-button', children: ['A'] }] }) : null,
+      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
     );
     menu = handle.use(createPopup());
     await flush();
@@ -352,7 +342,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], closeOnSelect: false, children: [{ tag: 'button', class: 'ric-button', children: ['チェック'] }] }) : null,
+      menu ? menu({ trigger: ['⋯'], closeOnSelect: false }, { tag: 'button', class: 'ric-button', children: ['チェック'] }) : null,
     );
     menu = handle.use(createPopup());
     await flush();
@@ -373,10 +363,10 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     let clicked = false;
     const handle = createApp('#app', {}, () =>
       menu
-        ? menu({
-            trigger: ['⋯'],
-            children: [{ tag: 'button', class: 'ric-button', disabled: true, onclick: () => { clicked = true; }, children: ['無効'] }],
-          })
+        ? menu(
+          { trigger: ['⋯'] },
+          { tag: 'button', class: 'ric-button', disabled: true, onclick: () => { clicked = true; }, children: ['無効'] },
+        )
         : null,
     );
     menu = handle.use(createPopup());
@@ -400,12 +390,10 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     let clicked = false;
     const handle = createApp('#app', {}, () =>
       menu
-        ? menu({
-            trigger: ['⋯'],
-            children: [
-              { tag: 'button', class: 'ric-button', 'aria-disabled': 'true', onclick: () => { clicked = true; }, children: ['ソフト無効'] },
-            ],
-          })
+        ? menu(
+          { trigger: ['⋯'] },
+          { tag: 'button', class: 'ric-button', 'aria-disabled': 'true', onclick: () => { clicked = true; }, children: ['ソフト無効'] },
+        )
         : null,
     );
     menu = handle.use(createPopup());
@@ -432,10 +420,10 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
       menu
-        ? menu({
-            trigger: ['⋯'],
-            children: [{ tag: 'button', class: 'ric-button', onclick: (ev: MouseEvent) => ev.stopPropagation(), children: ['A'] }],
-          })
+        ? menu(
+          { trigger: ['⋯'] },
+          { tag: 'button', class: 'ric-button', onclick: (ev: MouseEvent) => ev.stopPropagation(), children: ['A'] },
+        )
         : null,
     );
     menu = handle.use(createPopup());
@@ -461,7 +449,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     // openAt() で座標指定して開く使い方を模す。
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', class: 'ric-button', children: ['A'] }] }) : null,
+      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
     );
     menu = handle.use(createPopup());
     await flush();
@@ -491,7 +479,7 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', class: 'ric-button', children: ['A'] }] }) : null,
+      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
     );
     menu = handle.use(createPopup());
     await flush();
@@ -520,7 +508,7 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], closeOnSelect: false, children: [{ tag: 'div', style: { padding: '20px' }, children: ['本文'] }] }) : null,
+      menu ? menu({ trigger: ['⋯'], closeOnSelect: false }, { tag: 'div', style: { padding: '20px' }, children: ['本文'] }) : null,
     );
     menu = handle.use(createPopup());
     await flush();
@@ -540,7 +528,7 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', class: 'ric-button', children: ['A'] }] }) : null,
+      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
     );
     menu = handle.use(createPopup());
     await flush();
@@ -564,7 +552,7 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', class: 'ric-button', children: ['A'] }] }) : null,
+      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
     );
     menu = handle.use(createPopup());
     await flush();

@@ -15,6 +15,7 @@
 import type { RicNode } from '../types.js';
 import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
 import { UI_ROLE } from './internal/pureHelpers.js';
+import { button, div, span } from './internal/tags.js';
 
 export type ToastType = 'default' | 'success' | 'error' | 'warning' | 'info';
 
@@ -70,23 +71,20 @@ export const createToast = (): ToastInstance => {
 
   inst.renderPortal = (): RicNode => {
     if (!guard.host || items.length === 0) return null;
-    return {
-      tag: 'div',
-      class: 'ric-toast__container',
-      'data-ricdom-role': UI_ROLE.toast,
-      children: items.map((item) => ({
-        tag: 'div',
-        class: `ric-toast__item${item.entering ? ' ric-toast__item--in' : ''}${item.type !== 'default' ? ` ric-toast__item--${item.type}` : ''}${item.closing ? ' ric-toast__item--out' : ''}`,
-        role: item.type === 'error' ? 'alert' : 'status',
-        'aria-live': item.type === 'error' ? 'assertive' : 'polite',
-        'data-ricdom-role': UI_ROLE.toastItem,
-        onanimationend: item.closing ? () => remove(item.id) : item.entering ? () => { item.entering = false; } : undefined,
-        children: [
-          { tag: 'span', class: 'ric-toast__msg', 'data-ricdom-role': UI_ROLE.toastMsg, children: [item.msg] },
-          { tag: 'button', class: 'ric-toast__close', 'data-ricdom-role': UI_ROLE.toastClose, 'aria-label': 'Close', onclick: () => beginClose(item), children: ['✕'] },
-        ],
-      })),
-    } as unknown as RicNode;
+    return div(
+      { class: 'ric-toast__container', 'data-ricdom-role': UI_ROLE.toast },
+      items.map((item) => div(
+        {
+          class: `ric-toast__item${item.entering ? ' ric-toast__item--in' : ''}${item.type !== 'default' ? ` ric-toast__item--${item.type}` : ''}${item.closing ? ' ric-toast__item--out' : ''}`,
+          role: item.type === 'error' ? 'alert' : 'status',
+          'aria-live': item.type === 'error' ? 'assertive' : 'polite',
+          'data-ricdom-role': UI_ROLE.toastItem,
+          onanimationend: item.closing ? () => remove(item.id) : item.entering ? () => { item.entering = false; } : undefined,
+        },
+        span({ class: 'ric-toast__msg', 'data-ricdom-role': UI_ROLE.toastMsg }, item.msg),
+        button({ class: 'ric-toast__close', 'data-ricdom-role': UI_ROLE.toastClose, 'aria-label': 'Close', onclick: () => beginClose(item) }, '✕'),
+      )),
+    );
   };
 
   inst.attach = guard.attach;

@@ -85,7 +85,7 @@ describe('createDropdown: トリガーの ARIA / モード', () => {
   it('chevron:true (label モード) は開閉で回転クラスが切り替わる svg を持つ', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ label: 'x', chevron: true, children: [] }) : null));
+    const handle = createApp('#app', {}, () => (dd ? dd({ label: 'x', chevron: true }) : null));
     dd = handle.use(createDropdown());
     await flush();
 
@@ -106,7 +106,7 @@ describe('createDropdown: 開閉', () => {
   it('クリックで開き aria-expanded=true、本体が portal に現れる (role は持たない汎用 Popover)', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ label: 'x', children: [{ tag: 'span', children: ['中身'] }] }) : null));
+    const handle = createApp('#app', {}, () => (dd ? dd({ label: 'x' }, { tag: 'span', children: ['中身'] }) : null));
     dd = handle.use(createDropdown());
     await flush();
 
@@ -125,7 +125,7 @@ describe('createDropdown: 開閉', () => {
   it('dd.close() で閉じる', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ label: 'x', children: [] }) : null));
+    const handle = createApp('#app', {}, () => (dd ? dd({ label: 'x' }) : null));
     dd = handle.use(createDropdown());
     await flush();
 
@@ -144,7 +144,7 @@ describe('createDropdown: 開閉', () => {
   it('Esc で閉じる', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ label: 'x', children: [] }) : null));
+    const handle = createApp('#app', {}, () => (dd ? dd({ label: 'x' }) : null));
     dd = handle.use(createDropdown());
     await flush();
 
@@ -164,7 +164,7 @@ describe('createDropdown: 開閉', () => {
   it('overlay に data-ricdom-role="popup-overlay" が付く (createPopup と共有、2.0.0-alpha.2)', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ label: 'x', children: [] }) : null));
+    const handle = createApp('#app', {}, () => (dd ? dd({ label: 'x' }) : null));
     dd = handle.use(createDropdown());
     await flush();
     app.querySelector('button')!.click();
@@ -180,7 +180,7 @@ describe('createDropdown: 排他制御 (host.app 単位、popup 系で共有)', 
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
     let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () => (dd !== undefined && menu !== undefined ? [dd({ label: 'DD', children: [] }), menu({ trigger: ['M'], children: [] })] : null));
+    const handle = createApp('#app', {}, () => (dd !== undefined && menu !== undefined ? [dd({ label: 'DD' }), menu({ trigger: ['M'] })] : null));
     dd = handle.use(createDropdown());
     menu = handle.use(createPopup());
     await flush();
@@ -206,8 +206,8 @@ describe('createDropdown: 排他制御 (host.app 単位、popup 系で共有)', 
     document.body.innerHTML = '<div id="appA"></div><div id="appB"></div>';
     let ddA: ReturnType<typeof createDropdown>;
     let ddB: ReturnType<typeof createDropdown>;
-    const handleA = createApp('#appA', {}, () => (ddA ? ddA({ label: 'A', children: [] }) : null));
-    const handleB = createApp('#appB', {}, () => (ddB ? ddB({ label: 'B', children: [] }) : null));
+    const handleA = createApp('#appA', {}, () => (ddA ? ddA({ label: 'A' }) : null));
+    const handleB = createApp('#appB', {}, () => (ddB ? ddB({ label: 'B' }) : null));
     ddA = handleA.use(createDropdown());
     ddB = handleB.use(createDropdown());
     await flush();

@@ -37,7 +37,7 @@ describe('createDialog: uncontrolled', () => {
   it('trigger ボタンをクリックすると開き、role/aria 属性を持つ dialog が portal に現れる', async () => {
     const app = setupApp();
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 'タイトル', children: ['本文'] }) : null));
+    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 'タイトル' }, '本文') : null));
     dlg = handle.use(createDialog());
     await flush();
 
@@ -133,7 +133,7 @@ describe('createDialog: サブパーツの data-ricdom-role (2.0.0-alpha.2、§1
   it('overlay/header/body/footer/close にそれぞれの role が付く', async () => {
     const app = setupApp();
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't', children: ['本文'], actions: [{ tag: 'button', children: ['OK'] }] }) : null));
+    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't', actions: [{ tag: 'button', children: ['OK'] }] }, '本文') : null));
     dlg = handle.use(createDialog());
     await flush();
     app.querySelector('button')!.click();

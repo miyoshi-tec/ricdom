@@ -48,7 +48,7 @@
 //     title: 'パラメータ',
 //     data: s.params,                       // { size: 10, color: '#ff0000', nested: {...} }
 //     keys: { size: { min: 1, max: 100 }, mode: { type: 'select', options: ['a', 'b'] } },
-//     rows: [uiButton({ children: ['reset'], onclick: () => {...} })],
+//     rows: [uiButton({ onclick: () => {...} }, 'reset')],
 //     width: 240,
 //   })
 
@@ -62,6 +62,7 @@ import { uiCheckbox } from './checkbox.js';
 import { uiSelect, type UiSelectOption } from './select.js';
 import { uiRadiobutton, type UiRadiobuttonOption } from './radiobutton.js';
 import { uiColor } from './color.js';
+import { button, div, fieldset, label as labelTag, legend, pre, span } from './internal/tags.js';
 
 // 開閉インジケータ (chevron-down)。閉=下向き、開=CSS で 180° 回転して上向き
 // (createAccordion.ts と同じ descriptor、v1 継承)。
@@ -232,12 +233,11 @@ const rowHookAttrs = (path: string): Record<string, string> => ({
 });
 
 const buildLabelRow = (labelText: string, control: RicNode, path: string): RicElementNode =>
-  ({
-    tag: 'label',
-    class: 'ric-tweak-row',
-    ...rowHookAttrs(path),
-    children: [{ tag: 'span', class: 'ric-tweak-row__label', children: [labelText] }, control],
-  }) as unknown as RicElementNode;
+  labelTag(
+    { class: 'ric-tweak-row', ...rowHookAttrs(path) },
+    span({ class: 'ric-tweak-row__label' }, labelText),
+    control,
+  );
 
 const buildRow = ({ label, value, set, override, path }: RowArgs): RicNode => {
   const type: TweakInferredType | TweakRowType = override?.type ?? inferTweakType(value);
@@ -247,19 +247,17 @@ const buildRow = ({ label, value, set, override, path }: RowArgs): RicNode => {
   if (type === 'checkbox') {
     // checkbox は uiCheckbox 自体が <label> を内蔵するため、row 側では別途ラベルを出さない
     // (v1 継承。FACT: この行だけ .ric-tweak-row__label span が存在しない)。
-    return {
-      tag: 'div',
-      class: 'ric-tweak-row ric-tweak-row--checkbox',
-      ...rowHookAttrs(path),
-      children: [
-        uiCheckbox({
+    return div(
+      { class: 'ric-tweak-row ric-tweak-row--checkbox', ...rowHookAttrs(path) },
+      uiCheckbox(
+        {
           checked: !!value,
-          children: [label],
           disabled,
           ...(hasSet ? { onchange: (ev: Event) => set!((ev.target as HTMLInputElement).checked) } : {}),
-        }),
-      ],
-    } as RicElementNode;
+        },
+        label,
+      ),
+    );
   }
 
   if (type === 'number') {
@@ -339,31 +337,27 @@ const buildRow = ({ label, value, set, override, path }: RowArgs): RicNode => {
     //   移植): 同一ページに同じ label の radiobutton 行を 2 つ置くと、ブラウザの仕様上
     //   同一 radio グループとして merge される (RicDOM 固有のバグではなく回避不能な
     //   ブラウザ制約。回避したい場合は override.label でラベルを変える)。
-    return {
-      tag: 'fieldset',
-      class: 'ric-tweak-row ric-tweak-row--radiobutton',
-      ...rowHookAttrs(path),
-      children: [
-        { tag: 'legend', class: 'ric-tweak-row__label', children: [label] },
-        uiRadiobutton({
-          name: `ricdom-tweak-radio-${label}`,
-          value: String(value ?? ''),
-          // select と radiobutton で options の label 型 (string|number vs RicNode) が
-          // 異なるため、tweak 側は共通の緩い型 (UiSelectOption) で受けて radiobutton には
-          // ここで橋渡しする (実運用では文字列ラベルの options を渡すのが大半)。
-          options: (override?.options ?? []) as unknown as UiRadiobuttonOption[],
-          disabled,
-          ...(hasSet
-            ? {
-                onchange: (ev: Event) => {
-                  const v = (ev.target as HTMLInputElement).value;
-                  set!(v === 'true' ? true : v === 'false' ? false : v);
-                },
-              }
-            : {}),
-        }),
-      ],
-    } as unknown as RicElementNode;
+    return fieldset(
+      { class: 'ric-tweak-row ric-tweak-row--radiobutton', ...rowHookAttrs(path) },
+      legend({ class: 'ric-tweak-row__label' }, label),
+      uiRadiobutton({
+        name: `ricdom-tweak-radio-${label}`,
+        value: String(value ?? ''),
+        // select と radiobutton で options の label 型 (string|number vs RicNode) が
+        // 異なるため、tweak 側は共通の緩い型 (UiSelectOption) で受けて radiobutton には
+        // ここで橋渡しする (実運用では文字列ラベルの options を渡すのが大半)。
+        options: (override?.options ?? []) as unknown as UiRadiobuttonOption[],
+        disabled,
+        ...(hasSet
+          ? {
+              onchange: (ev: Event) => {
+                const v = (ev.target as HTMLInputElement).value;
+                set!(v === 'true' ? true : v === 'false' ? false : v);
+              },
+            }
+          : {}),
+      }),
+    );
   }
 
   if (type === 'color') {
@@ -401,15 +395,11 @@ const buildRow = ({ label, value, set, override, path }: RowArgs): RicNode => {
   } catch {
     display = String(value);
   }
-  return {
-    tag: 'div',
-    class: 'ric-tweak-row',
-    ...rowHookAttrs(path),
-    children: [
-      { tag: 'span', class: 'ric-tweak-row__label', children: [label] },
-      { tag: 'pre', class: 'ric-tweak-row__json', children: [display] },
-    ],
-  } as RicElementNode;
+  return div(
+    { class: 'ric-tweak-row', ...rowHookAttrs(path) },
+    span({ class: 'ric-tweak-row__label' }, label),
+    pre({ class: 'ric-tweak-row__json' }, display),
+  );
 };
 
 // ─────────────────────────────────────────────────────────────
@@ -442,15 +432,15 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
   // folder 本体の子行 + この folder 専用の Tier3 rows (末尾追記、パイロット移行の報告 #1)。
   const childRows = [...buildRows(obj, override?.keys ?? {}, path, ctx), ...(override?.rows ?? [])];
 
-  return {
-    tag: 'div',
-    class: 'ric-tweak-folder',
-    'data-ricdom-role': UI_ROLE.tweakFolder,
-    // leaf 行と同じ安定フック (dot 連結のキー鎖。alpha.23 で folder にも付与)。
-    'data-ricdom-tweak-key': path,
-    children: [
+  return div(
+    {
+      class: 'ric-tweak-folder',
+      'data-ricdom-role': UI_ROLE.tweakFolder,
+      // leaf 行と同じ安定フック (dot 連結のキー鎖。alpha.23 で folder にも付与)。
+      'data-ricdom-tweak-key': path,
+    },
+    button(
       {
-        tag: 'button',
         type: 'button',
         class: `ric-tweak-folder__header${isOpen ? ' ric-tweak-folder__header--open' : ''}`,
         'data-ricdom-role': UI_ROLE.tweakFolderHeader,
@@ -468,17 +458,16 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
           ctx.openMap[path] = !isOpen;
           ctx.notify();
         },
-        children: [
-          { tag: 'span', class: 'ric-tweak-folder__label', children: [label] },
-          // 閉じている間だけ出す要約 (装飾的な重複情報なので aria-hidden)。
-          ...(showSummary
-            ? [{ tag: 'span', class: 'ric-tweak-folder__summary', 'data-ricdom-role': UI_ROLE.tweakFolderSummary, 'aria-hidden': 'true', children: [summary] } as unknown as RicElementNode]
-            : []),
-          uiIcon(CHEVRON_DOWN, { size: '1em', class: 'ric-tweak-folder__arrow' }),
-        ],
       },
+      span({ class: 'ric-tweak-folder__label' }, label),
+      // 閉じている間だけ出す要約 (装飾的な重複情報なので aria-hidden)。
+      ...(showSummary
+        ? [span({ class: 'ric-tweak-folder__summary', 'data-ricdom-role': UI_ROLE.tweakFolderSummary, 'aria-hidden': 'true' }, summary)]
+        : []),
+      uiIcon(CHEVRON_DOWN, { size: '1em', class: 'ric-tweak-folder__arrow' }),
+    ),
+    div(
       {
-        tag: 'div',
         class: `ric-tweak-folder__body${isOpen ? ' ric-tweak-folder__body--open' : ''}`,
         'data-ricdom-role': UI_ROLE.tweakFolderBody,
         id: bodyId,
@@ -492,10 +481,10 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
         // ので、アニメーションは従来どおり動く。role="region" 自体は維持される。中の要素は高さ 0 の
         // レイアウトボックスを持ち続けるが、inert なので操作できない。
         inert: !isOpen,
-        children: [{ tag: 'div', class: 'ric-tweak-folder__body-inner', children: childRows }],
       },
-    ],
-  } as unknown as RicElementNode;
+      div({ class: 'ric-tweak-folder__body-inner' }, childRows),
+    ),
+  );
 };
 
 // get/set 行 (data に無い計算値、パイロット移行の報告 #1) は consumer 提供のコールバックを
@@ -612,21 +601,20 @@ export const createTweakPanel = (): TweakPanelInstance => {
       ...(style ?? {}),
     };
 
-    return {
-      tag: 'div',
-      class: mergeClass('ric-tweak', extraClass),
-      'data-ricdom-role': UI_ROLE.tweakPanel,
-      // range のドラッグ中にネイティブ DnD が始まるのを抑止 (v1 継承)
-      ondragstart: (ev: DragEvent) => {
-        ev.preventDefault();
+    return div(
+      {
+        class: mergeClass('ric-tweak', extraClass),
+        'data-ricdom-role': UI_ROLE.tweakPanel,
+        // range のドラッグ中にネイティブ DnD が始まるのを抑止 (v1 継承)
+        ondragstart: (ev: DragEvent) => {
+          ev.preventDefault();
+        },
+        ...(Object.keys(mergedStyle).length ? { style: mergedStyle } : {}),
       },
-      ...(Object.keys(mergedStyle).length ? { style: mergedStyle } : {}),
-      children: [
-        ...(title != null ? [{ tag: 'div', class: 'ric-tweak__title', 'data-ricdom-role': UI_ROLE.tweakTitle, children: [title] } as RicElementNode] : []),
-        ...autoRows,
-        ...rows,
-      ],
-    } as unknown as RicElementNode;
+      ...(title != null ? [div({ class: 'ric-tweak__title', 'data-ricdom-role': UI_ROLE.tweakTitle }, title)] : []),
+      ...autoRows,
+      ...rows,
+    );
   }) as TweakPanelInstance;
 
   inst.attach = guard.attach;

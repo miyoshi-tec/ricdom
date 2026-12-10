@@ -12,7 +12,7 @@ interface RicdomGlobal {
   createApp: (target: string | Element, state: object, render: (s: never) => unknown) => Record<string, unknown>;
 }
 interface RicdomUiGlobal {
-  createDialog: () => (props: unknown) => unknown;
+  createDialog: () => (props: unknown, ...children: unknown[]) => unknown;
   createToast: () => ((props?: unknown) => unknown) & { show: (msg: string, opts?: unknown) => void };
   applyTheme: (el: Element, opts: unknown) => void;
   injectStyles: (doc?: Document) => void;
@@ -52,9 +52,9 @@ describe('実ブラウザ smoke: ricdom + ricdom/ui の IIFE 2 本 + CSS <link>'
     expect(typeof ricdomUI!.createDialog).toBe('function');
 
     document.body.innerHTML = '<div id="app"></div>';
-    let dlg: (props: unknown) => unknown;
-    const app = ricdom!.createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 'smoke', children: ['本文'] }) : null)) as Record<string, unknown> & {
-      use: (part: unknown) => (props: unknown) => unknown;
+    let dlg: (props: unknown, ...children: unknown[]) => unknown;
+    const app = ricdom!.createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 'smoke' }, '本文') : null)) as Record<string, unknown> & {
+      use: (part: unknown) => (props: unknown, ...children: unknown[]) => unknown;
     };
     dlg = app.use(ricdomUI!.createDialog());
     await flush(100);

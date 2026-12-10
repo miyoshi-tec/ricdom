@@ -17,6 +17,7 @@
 // name 衝突の既知制約は uiRadiobutton 側の JSDoc に記載済み。
 
 import type { RicNode } from '../types.js';
+import { component } from '../tags.js';
 import { uiCheckbox, type UiCheckboxProps } from './checkbox.js';
 import { uiColor, type UiColorProps } from './color.js';
 import { uiInput, type UiInputProps } from './input.js';
@@ -67,20 +68,21 @@ export const bindTextarea = <S extends object, K extends KeyOfType<S, string>>(
     oninput: (ev: Event) => setKey(s, key, (ev.target as HTMLTextAreaElement).value as S[K]),
   });
 
+type BindCheckboxOptions = Omit<UiCheckboxProps, 'checked' | 'onchange'>;
+
 /**
  * uiCheckbox を state と双方向バインドする。
- *   bindCheckbox(s, 'agree', { children: ['利用規約に同意する'] })
+ *   bindCheckbox(s, 'agree', '利用規約に同意する')
+ *   bindCheckbox(s, 'agree', { class: 'x' }, '利用規約に同意する')
  */
-export const bindCheckbox = <S extends object, K extends KeyOfType<S, boolean>>(
-  s: S,
-  key: K,
-  options: Omit<UiCheckboxProps, 'checked' | 'onchange'> = {},
-): RicNode =>
-  uiCheckbox({
-    ...options,
-    checked: !!s[key],
-    onchange: (ev: Event) => setKey(s, key, (ev.target as HTMLInputElement).checked as S[K]),
-  });
+export const bindCheckbox = (<S extends object, K extends KeyOfType<S, boolean>>(s: S, key: K, ...args: RicNode[]): RicNode =>
+  component<BindCheckboxOptions>((options, children) =>
+    uiCheckbox({ ...options, checked: !!s[key], onchange: (ev: Event) => setKey(s, key, (ev.target as HTMLInputElement).checked as S[K]) }, children),
+  )(...args)) as {
+  // s と key の後ろは uiCheckbox と同じ (props?, ...children)
+  <S extends object, K extends KeyOfType<S, boolean>>(s: S, key: K, ...children: RicNode[]): RicNode;
+  <S extends object, K extends KeyOfType<S, boolean>>(s: S, key: K, options: BindCheckboxOptions, ...children: RicNode[]): RicNode;
+};
 
 /**
  * uiSelect を state と双方向バインドする。

@@ -21,17 +21,19 @@
 //     表現できるため、canon 1 つの方針を維持する。
 //
 // 3 つの使い方 (v1 継承):
-//   (1) uncontrolled + 自動トリガー: dlg({ triggerChildren: ['開く'], title, children, actions })
+//   (1) uncontrolled + 自動トリガー: dlg({ triggerChildren: ['開く'], title, actions }, 本文)
 //       → 戻り値は trigger ボタンの RicNode。
-//   (2) uncontrolled + 自前トリガー: dlg({ title, children }) (triggerChildren 省略) → 戻り値は null。
+//   (2) uncontrolled + 自前トリガー: dlg({ title }, 本文) (triggerChildren 省略) → 戻り値は null。
 //       dlg.open() / dlg.close() / dlg.isOpen() で外部制御する。
-//   (3) controlled: dlg({ open: s.show, onClose: (reason) => { s.show = false; }, title, children })
+//   (3) controlled: dlg({ open: s.show, onClose: (reason) => { s.show = false; }, title }, 本文)
 //       → 戻り値は null。triggerChildren と併用禁止 (console.error)。
 
+import { component } from '../tags.js';
 import type { RicNode } from '../types.js';
 import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
 import type { UiButtonVariant } from './button.js';
 import { UI_ROLE } from './internal/pureHelpers.js';
+import { button, div, span } from './internal/tags.js';
 
 export type DialogCloseReason = 'overlay' | 'close-button' | 'escape' | 'api';
 
@@ -44,7 +46,6 @@ export interface DialogProps {
    *  triggerChildren を渡さない場合は無視される。 */
   triggerVariant?: UiButtonVariant;
   title?: string;
-  children?: RicNode | RicNode[];
   /** フッターに並べるボタン等 */
   actions?: RicNode[];
   /** controlled mode の開閉状態。指定すると controlled になる。 */
@@ -74,7 +75,7 @@ export interface DialogOpenOptions {
   returnFocus?: false | Element;
 }
 
-export interface DialogInstance extends Component<DialogProps> {
+export interface DialogInstance extends Component<DialogProps, RicNode> {
   /** 外部から開く (uncontrolled のみ。controlled では no-op) */
   open(opts?: DialogOpenOptions): void;
   /** 外部から閉じる (両モード対応。未 open での呼出は no-op)。既定 reason は 'api'。 */
@@ -127,7 +128,7 @@ const resolveRestoreFocus = (explicit?: false | Element): HTMLElement | null => 
 /**
  * モーダルダイアログを作る。状態を持つため `app.use(createDialog())` で登録する。
  *   const dlg = app.use(createDialog());
- *   dlg({ triggerChildren: ['Open'], title: 'Confirm', children: ['Really?'] })
+ *   dlg({ triggerChildren: ['Open'], title: 'Confirm' }, 'Really?')
  */
 export const createDialog = (): DialogInstance => {
   const id = ++nextDialogId;
@@ -288,11 +289,11 @@ export const createDialog = (): DialogInstance => {
     }
   };
 
-  const inst = ((props: DialogProps = {}): RicNode => {
+  const inst = component<DialogProps>((props, children) => {
     const host = guard.ensure();
     if (!host) return null;
 
-    const { triggerChildren, triggerVariant = 'primary', title = '', children = [], actions = [], open, onClose, width, returnFocus } = props;
+    const { triggerChildren, triggerVariant = 'primary', title = '', actions = [], open, onClose, width, returnFocus } = props;
 
     const controlled = open !== undefined;
     if (controlled && 'triggerChildren' in props) {
@@ -334,28 +335,29 @@ export const createDialog = (): DialogInstance => {
     return null;
   }) as DialogInstance;
 
-  const buildTrigger = (triggerChildren: RicNode | RicNode[], triggerVariant: UiButtonVariant): RicNode => ({
-    tag: 'button',
-    // v1 `create_ui_dialog.js` の trigger_variant 継承 (v1→v2 パリティ一括監査 #4)。
-    // uiButton と同じ命名規則 (`ric-button--${variant}`) にそのまま乗る。
-    class: triggerVariant !== 'default' ? `ric-button ric-button--${triggerVariant}` : 'ric-button',
-    // uiButton を経由しない直書きの button (見た目だけ ric-button を借りている) だったため
-    // 他の全 uiButton と違い role が付いていなかった (#2 の役割棚卸しで発見、2.0.0-alpha.8)。
-    'data-ricdom-role': UI_ROLE.button,
-    onclick: () => {
-      if (isOpenInternal) {
-        beginClose();
-        return;
-      }
-      restoreFocusEl = (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null) ?? null;
-      isClosing = false;
-      isOpenInternal = true;
-      setInert(true);
-      scheduleInitialFocus();
-      guard.host?.notify();
+  const buildTrigger = (triggerChildren: RicNode | RicNode[], triggerVariant: UiButtonVariant): RicNode => button(
+    {
+      // v1 `create_ui_dialog.js` の trigger_variant 継承 (v1→v2 パリティ一括監査 #4)。
+      // uiButton と同じ命名規則 (`ric-button--${variant}`) にそのまま乗る。
+      class: triggerVariant !== 'default' ? `ric-button ric-button--${triggerVariant}` : 'ric-button',
+      // uiButton を経由しない直書きの button (見た目だけ ric-button を借りている) だったため
+      // 他の全 uiButton と違い role が付いていなかった (#2 の役割棚卸しで発見、2.0.0-alpha.8)。
+      'data-ricdom-role': UI_ROLE.button,
+      onclick: () => {
+        if (isOpenInternal) {
+          beginClose();
+          return;
+        }
+        restoreFocusEl = (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null) ?? null;
+        isClosing = false;
+        isOpenInternal = true;
+        setInert(true);
+        scheduleInitialFocus();
+        guard.host?.notify();
+      },
     },
-    children: triggerChildren,
-  });
+    triggerChildren,
+  );
 
   inst.renderPortal = (): RicNode => {
     if (!guard.host) return null;
@@ -363,42 +365,36 @@ export const createDialog = (): DialogInstance => {
     if (!shouldShow) return null;
 
     return [
-      {
-        tag: 'div',
+      div({
         class: `ric-dialog__overlay${isClosing ? ' ric-dialog__overlay--out' : ''}`,
         'data-ricdom-role': UI_ROLE.dialogOverlay,
         onclick: () => requestClose('overlay'),
-      },
-      {
-        tag: 'div',
-        class: `ric-dialog${isClosing ? ' ric-dialog--out' : ''}`,
-        role: 'dialog',
-        'aria-modal': 'true',
-        'aria-labelledby': titleId,
-        'aria-describedby': bodyId,
-        tabIndex: -1,
-        'data-ricdom-role': UI_ROLE.dialog,
-        'data-ricdom-dialog-id': dialogRoleAttr,
-        style: widthLast != null ? { width: `min(${typeof widthLast === 'number' ? `${widthLast}px` : widthLast}, 90vw)` } : {},
-        onanimationend: (ev: AnimationEvent) => {
-          if (isClosing) handleExitAnimationEnd();
-          else handleEntranceAnimationEnd(ev);
-        },
-        children: [
-          {
-            tag: 'div',
-            class: 'ric-dialog__header',
-            'data-ricdom-role': UI_ROLE.dialogHeader,
-            children: [
-              { tag: 'span', class: 'ric-dialog__title', id: titleId, 'data-ricdom-role': UI_ROLE.dialogTitle, children: [titleLast] },
-              { tag: 'button', class: 'ric-dialog__close', 'data-ricdom-role': UI_ROLE.dialogClose, 'aria-label': 'Close', onclick: () => requestClose('close-button'), children: ['✕'] },
-            ],
+      }),
+      div(
+        {
+          class: `ric-dialog${isClosing ? ' ric-dialog--out' : ''}`,
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-labelledby': titleId,
+          'aria-describedby': bodyId,
+          tabIndex: -1,
+          'data-ricdom-role': UI_ROLE.dialog,
+          'data-ricdom-dialog-id': dialogRoleAttr,
+          style: widthLast != null ? { width: `min(${typeof widthLast === 'number' ? `${widthLast}px` : widthLast}, 90vw)` } : {},
+          onanimationend: (ev: AnimationEvent) => {
+            if (isClosing) handleExitAnimationEnd();
+            else handleEntranceAnimationEnd(ev);
           },
-          { tag: 'div', class: 'ric-dialog__body', id: bodyId, 'data-ricdom-role': UI_ROLE.dialogBody, children: bodyChildrenLast },
-          actionsLast.length ? { tag: 'div', class: 'ric-dialog__footer', 'data-ricdom-role': UI_ROLE.dialogFooter, children: actionsLast } : null,
-        ],
-      },
-    ] as unknown as RicNode;
+        },
+        div(
+          { class: 'ric-dialog__header', 'data-ricdom-role': UI_ROLE.dialogHeader },
+          span({ class: 'ric-dialog__title', id: titleId, 'data-ricdom-role': UI_ROLE.dialogTitle }, titleLast),
+          button({ class: 'ric-dialog__close', 'data-ricdom-role': UI_ROLE.dialogClose, 'aria-label': 'Close', onclick: () => requestClose('close-button') }, '✕'),
+        ),
+        div({ class: 'ric-dialog__body', id: bodyId, 'data-ricdom-role': UI_ROLE.dialogBody }, bodyChildrenLast),
+        actionsLast.length ? div({ class: 'ric-dialog__footer', 'data-ricdom-role': UI_ROLE.dialogFooter }, actionsLast) : null,
+      ),
+    ];
   };
 
   inst.attach = guard.attach;

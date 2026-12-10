@@ -13,45 +13,28 @@
 // `checked` を DOM_PROPERTY_KEYS に含み、常にプロパティ代入 (`el.checked = val`) を行うため
 // (src/dom.ts)、boolean をそのまま渡せば型で吸収される (設計書 §3.4 / B15 の解消)。
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import { component } from '../tags.js';
+import type { AttrsOf } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { input, label, span } from './internal/tags.js';
 
-export interface UiCheckboxProps {
-  children?: RicNode | RicNode[];
+// 隔離契約 (どの props が内部の input に付くか) はファイル先頭のコメント参照。
+/** 外側の `<label>` の属性とイベント + 次の props (checked / disabled / onchange は内部の input に付く) */
+export interface UiCheckboxProps extends AttrsOf<'label'> {
   checked?: boolean;
   disabled?: boolean;
-  class?: ClassValue;
-  // rest スプレッド経由で常に透過されていたが、型に無かった (App-E の指摘、2.0.0-alpha.9)。
-  // 隔離契約はファイル先頭のコメント参照。
-  /** inline style。任意の属性と同じく要素にそのまま渡る (型の補完用に宣言している)。
-   *  外側の <label> ラッパーに付く (checked/onchange だけが内部の input に付く)。 */
-  style?: StyleValue;
-  onchange?: (ev: Event) => void;
-  [key: string]: unknown;
 }
 
 /**
  * チェックボックス + ラベル。状態を持たない純粋関数 (双方向バインドは `bindCheckbox` 参照)。
- *   uiCheckbox({ checked: s.agree, children: ['同意する'], onchange: (ev) => { s.agree = ev.target.checked; } })
+ *   uiCheckbox({ checked: s.agree, onchange: (ev) => { s.agree = ev.target.checked; } }, '同意する')
  */
-export const uiCheckbox = ({ children = [], checked = false, disabled = false, class: extraClass, onchange, ...rest }: UiCheckboxProps = {}): RicNode => {
-  const childArray = Array.isArray(children) ? children : [children];
+export const uiCheckbox = /* @__PURE__ */ component<UiCheckboxProps>(({ checked = false, disabled = false, class: extraClass, onchange, ...rest }, children) => {
   const baseClass = disabled ? 'ric-checkbox ric-checkbox--disabled' : 'ric-checkbox';
-  return {
-    ...rest,
-    tag: 'label',
-    class: mergeClass(baseClass, extraClass),
-    'data-ricdom-role': UI_ROLE.checkbox,
-    children: [
-      {
-        tag: 'input',
-        type: 'checkbox',
-        checked,
-        ...(onchange ? { onchange } : {}),
-        ...(disabled ? { disabled: true } : {}),
-      },
-      // ラベルテキストがある場合は span で包む
-      ...(childArray.length ? [{ tag: 'span', children: childArray }] : []),
-    ],
-  } as RicElementNode;
-};
+  return label(
+    { ...rest, class: mergeClass(baseClass, extraClass), 'data-ricdom-role': UI_ROLE.checkbox },
+    input({ type: 'checkbox', checked, ...(onchange ? { onchange } : {}), ...(disabled ? { disabled: true } : {}) }),
+    // ラベルテキストがある場合は span で包む
+    ...(children.length ? [span(children)] : []),
+  );
+});

@@ -42,14 +42,14 @@ describe('実ブラウザ: フォームコントロールはページの書体�
     createApp('#app', {}, () => ({
       tag: 'div',
       children: [
-        uiButton({ children: ['保存する Save'] }),
+        uiButton('保存する Save'),
         uiInput({ value: '入力 Input' }),
         uiTextarea({ value: 'メモ Textarea' }),
         uiSelect({ value: 'a', options: ['a', 'b'] }),
         // range / checkbox の <input> 自体は字形を描かない (値表示やラベルは span/label 側) ので
         // 対象外。ラベル側が親の書体を継承していることだけ見る
         uiRange({ value: 40 }),
-        uiCheckbox({ checked: true, children: ['同意 Agree'] }),
+        uiCheckbox({ checked: true }, '同意 Agree'),
       ],
     }));
     await flush();
@@ -76,7 +76,7 @@ describe('実ブラウザ: フォームコントロールはページの書体�
     app.style.fontSize = '19px'; // UA 既定 (13.33px) とも density 既定とも一致しない値
     createApp('#app', {}, () => ({
       tag: 'div',
-      children: [uiButton({ children: ['OK'] }), uiInput({ value: 'x' }), uiTextarea({ value: 'y' }), uiSelect({ value: 'a', options: ['a'] })],
+      children: [uiButton('OK'), uiInput({ value: 'x' }), uiTextarea({ value: 'y' }), uiSelect({ value: 'a', options: ['a'] })],
     }));
     await flush();
 
@@ -113,12 +113,12 @@ describe('実ブラウザ: フォームコントロールはページの書体�
           children: [
             acc({ items: [{ id: 'a', title: '見出し Header', children: ['a'] }] }),
             tabs({ items: [{ key: 'a', label: 'タブ Tab', children: ['a'] }] }),
-            ddLabel({ label: '選択 Choose', children: [{ tag: 'div', children: ['x'] }] }),
-            ddIcon({ children: [{ tag: 'div', children: ['x'] }] }),
+            ddLabel({ label: '選択 Choose' }, { tag: 'div', children: ['x'] }),
+            ddIcon({ tag: 'div', children: ['x'] }),
             split({ side: [{ tag: 'div', children: ['side'] }], main: [{ tag: 'div', children: ['main'] }] }),
-            dlg({ triggerChildren: ['開く Open'], title: 't', children: ['本文 Body'] }),
+            dlg({ triggerChildren: ['開く Open'], title: 't' }, '本文 Body'),
             tweak({ data: { gear: { teeth: 20 } }, keys: { gear: { summary: '要約 Summary' } } }),
-            pop({ trigger: { children: ['メニュー Menu'] }, children: [uiButton({ children: ['項目 Item'] })] }),
+            pop({ trigger: { children: ['メニュー Menu'] } }, uiButton('項目 Item')),
           ],
         };
       });
@@ -187,16 +187,16 @@ describe('実ブラウザ: フォームコントロールはページの書体�
         return {
           tag: 'div',
           children: [
-            uiButton({ children: ['Button'] }),
+            uiButton('Button'),
             uiInput({ value: 'Input' }),
             uiTextarea({ value: 'Textarea' }),
             uiSelect({ value: 'a', options: ['a', 'b'] }),
             acc({ items: [{ id: 'a', title: 'Header', children: ['a'] }] }),
             tabs({ items: [{ key: 'a', label: 'Tab A', children: ['a'] }, { key: 'b', label: 'Tab B', children: ['b'] }] }),
-            ddLabel({ label: 'Choose', children: [{ tag: 'div', children: ['x'] }] }),
-            ddIcon({ children: [{ tag: 'div', children: ['x'] }] }),
+            ddLabel({ label: 'Choose' }, { tag: 'div', children: ['x'] }),
+            ddIcon({ tag: 'div', children: ['x'] }),
             split({ side: [{ tag: 'div', children: ['side'] }], main: [{ tag: 'div', children: ['main'] }] }),
-            dlg({ title: 't', children: ['Body'] }),
+            dlg({ title: 't' }, 'Body'),
             tweak({ data: { gear: { teeth: 20 } } }),
           ],
         };
@@ -246,7 +246,7 @@ describe('実ブラウザ: フォームコントロールはページの書体�
     override.textContent = '.ric-button { font-family: Georgia; }';
     document.head.appendChild(override);
     try {
-      createApp('#app', {}, () => uiButton({ children: ['OK'] }));
+      createApp('#app', {}, () => uiButton('OK'));
       await flush();
       expect(getComputedStyle(app.querySelector('button')!).fontFamily).toBe('Georgia');
     } finally {

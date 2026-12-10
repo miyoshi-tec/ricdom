@@ -40,7 +40,7 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
   it('コード表示の中の <code> は、外側の <pre> に指定したフォントで描かれ、アプリの上書きも届く', async () => {
     const app = themedApp();
     const FENCE = ['```js', 'const a = 1;', '```'].join('\n');
-    createApp('#app', {}, () => ({ tag: 'div', children: [uiCodePre({ obj: { a: 1 } }), uiMdPre({ children: [FENCE] })] }));
+    createApp('#app', {}, () => ({ tag: 'div', children: [uiCodePre({ obj: { a: 1 } }), uiMdPre(FENCE)] }));
     await flush();
 
     // UA は <code> に font-family: monospace を当てる。部品が何もしないと、<pre> に書いた
@@ -82,7 +82,7 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
     const handle = createApp('#app', {}, () => {
       if (!dlg) return null;
       toast();
-      return { tag: 'div', children: [dlg({ title: 'T', children: ['body'] }), dd({ children: [{ tag: 'div', children: ['x'] }] })] };
+      return { tag: 'div', children: [dlg({ title: 'T' }, 'body'), dd({ tag: 'div', children: ['x'] })] };
     });
     dlg = handle.use(createDialog());
     toast = handle.use(createToast());
@@ -111,8 +111,8 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
             tag: 'div',
             style: { padding: '120px 260px' },
             children: [
-              tipLong({ content: 'とても長いツールチップの説明文です。200px を超える長さがあります。', children: [uiButton({ id: 'long', children: ['long'] })] }),
-              tipShort({ content: '短い説明', children: [uiButton({ id: 'short', children: ['short'] })] }),
+              tipLong({ content: 'とても長いツールチップの説明文です。200px を超える長さがあります。' }, uiButton({ id: 'long' }, 'long')),
+              tipShort({ content: '短い説明' }, uiButton({ id: 'short' }, 'short')),
             ],
           }
         : null,
@@ -153,9 +153,9 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
       return {
         tag: 'div',
         children: [
-          uiCodePre({ children: [Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n')], lang: 'text', maxHeight: '100px' }),
-          tip({ content: LONG, children: [uiButton({ id: 'tip-target', children: ['hover'] })] }),
-          dlg({ title: 'T', width: 300, children: ['body'] }),
+          uiCodePre({ lang: 'text', maxHeight: '100px' }, Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n')),
+          tip({ content: LONG }, uiButton({ id: 'tip-target' }, 'hover')),
+          dlg({ title: 'T', width: 300 }, 'body'),
         ],
       };
     });

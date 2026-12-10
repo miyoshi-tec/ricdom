@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { _resetHljsWarningForTest } from '../../src/ui/internal/hljs.js';
-import { uiMdPre } from '../../src/ui/mdPre.js';
+import { uiMdPre, type UiMdPreProps } from '../../src/ui/mdPre.js';
 
 interface Node {
   tag: string;
@@ -15,8 +15,8 @@ interface Node {
   [key: string]: unknown;
 }
 
-const render = (md: string, extra: Record<string, unknown> = {}): Node =>
-  uiMdPre({ children: [md], ...extra }) as unknown as Node;
+const render = (md: string, extra: UiMdPreProps = {}): Node =>
+  uiMdPre(extra, md) as unknown as Node;
 
 afterEach(() => {
   _resetHljsWarningForTest();
@@ -32,7 +32,7 @@ describe('uiMdPre: 基本構造', () => {
   });
 
   it('children (複数文字列) は改行で連結してからパースされる', () => {
-    const custom = uiMdPre({ children: ['# a', 'b'] }) as unknown as Node;
+    const custom = uiMdPre('# a', 'b') as unknown as Node;
     expect(custom.children.length).toBe(2); // 見出し行 + 段落行 (改行で連結された結果)
     expect((custom.children[0] as Node).tag).toBe('h1');
     expect((custom.children[1] as Node).tag).toBe('p');
@@ -148,7 +148,7 @@ describe('uiMdPre: 画像', () => {
 describe('uiMdPre: transformText', () => {
   it('プロセ (通常テキスト) に適用され、戻り値の配列で置換される', () => {
     const node = render('see ast_123 now', {
-      transformText: (str: string) => str.split(/(ast_[a-z0-9]+)/).map((part) => (part.startsWith('ast_') ? ({ tag: 'a', href: `/x/${part}`, children: [part] } as Node) : part)),
+      transformText: (str: string) => str.split(/(ast_[a-z0-9]+)/).map((part) => (part.startsWith('ast_') ? { tag: 'a', href: `/x/${part}`, children: [part] } : part)),
     });
     const p = node.children[0] as Node;
     expect(p.children.some((c) => typeof c === 'object' && (c as Node).tag === 'a')).toBe(true);
@@ -188,7 +188,7 @@ describe('uiMdPre: transformText', () => {
     const node = render('X', {
       transformText: (str: string) => {
         calls++;
-        return [{ tag: 'span', children: [str] } as Node];
+        return [{ tag: 'span', children: [str] }];
       },
     });
     void node;

@@ -16,34 +16,34 @@
 //     (設計書 §4) と揃えるため、CSS 側の `.ric-panel[inert]` セレクタで表現する
 //     (JS 側は inert 属性を付けるだけ)。
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import { component } from '../tags.js';
+import type { AttrsOf } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { section } from './internal/tags.js';
 
 export type UiPanelLayout = 'col' | 'row';
 
-export interface UiPanelProps {
-  children?: RicNode | RicNode[];
+/** `<section>` の属性とイベント + 次の props */
+export interface UiPanelProps extends AttrsOf<'section'> {
   layout?: UiPanelLayout;
+  /** 中身をまとめて操作できなくする (inert) */
   disabled?: boolean;
-  style?: StyleValue;
-  class?: ClassValue;
-  [key: string]: unknown;
 }
 
 /**
  * 面・背景・枠を担当するコンテナ。状態を持たない純粋関数。
- *   uiPanel({ children: [...], layout: 'row' })
+ *   uiPanel({ layout: 'row' }, uiText('a'), uiText('b'))
  */
-export const uiPanel = ({ children = [], layout = 'col', disabled = false, style, class: extraClass, ...rest }: UiPanelProps = {}): RicNode => {
+export const uiPanel = /* @__PURE__ */ component<UiPanelProps>(({ layout = 'col', disabled = false, class: extraClass, ...rest }, children) => {
   const baseClass = layout === 'row' ? 'ric-panel ric-panel--row' : 'ric-panel';
-  return {
-    ...rest,
-    tag: 'section',
-    class: mergeClass(baseClass, extraClass),
-    'data-ricdom-role': UI_ROLE.panel,
-    ...(style ? { style } : {}),
-    // inert: クリック・Tab フォーカス・テキスト選択を子孫すべてで無効化 (v1 踏襲)
-    ...(disabled ? { inert: true } : {}),
+  return section(
+    {
+      ...rest,
+      class: mergeClass(baseClass, extraClass),
+      'data-ricdom-role': UI_ROLE.panel,
+      // inert: クリック・Tab フォーカス・テキスト選択を子孫すべてで無効化 (v1 踏襲)
+      ...(disabled ? { inert: true } : {}),
+    },
     children,
-  } as RicElementNode;
-};
+  );
+});

@@ -20,11 +20,12 @@ describe('実ブラウザ: createDialog の focus trap 可視要素フィルタ'
     let dlg: ReturnType<typeof createDialog>;
     const handle = createApp('#app', {}, () =>
       dlg
-        ? dlg({
-            triggerChildren: ['開く'],
-            title: 't',
-            children: [uiButton({ children: ['A'] }), uiButton({ children: ['隠れB'], style: { display: 'none' } }), uiButton({ children: ['C'] })],
-          })
+        ? dlg(
+          { triggerChildren: ['開く'], title: 't' },
+          uiButton('A'),
+          uiButton({ style: { display: 'none' } }, '隠れB'),
+          uiButton('C'),
+        )
         : null,
     );
     dlg = handle.use(createDialog());
@@ -50,7 +51,7 @@ describe('実ブラウザ: createDialog の focus trap 可視要素フィルタ'
   it('disabled / tabindex="-1" だけでなく非表示要素も getFocusables から除外されるので、全 focusable が非表示なら root 自身にフォーカスが留まる', async () => {
     const app = setupApp();
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't', children: [uiButton({ children: ['隠れ'], style: { display: 'none' } })] }) : null));
+    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't' }, uiButton({ style: { display: 'none' } }, '隠れ')) : null));
     dlg = handle.use(createDialog());
     await flush();
 

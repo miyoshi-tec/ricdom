@@ -40,7 +40,7 @@
 //   render 内で毎回呼ぶ:
 //   acc({
 //     items: [
-//       { id: 'a', title: 'タイトル', children: [uiText({ children: ['本文'] })] },
+//       { id: 'a', title: 'タイトル', children: uiText('本文') },
 //       { id: 'b', title: [uiIcon(ICON), ' write_file'], children: [...] },
 //     ],
 //     multi: true, // true (既定) = 複数パネル同時展開可 / false = 常に 1 パネルのみ (排他)
@@ -53,6 +53,7 @@ import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
 import { UI_ROLE } from './internal/pureHelpers.js';
 import { uiIcon } from './icon.js';
+import { button, div, span } from './internal/tags.js';
 
 // 開閉インジケータ (chevron-down)。閉=下向き、開=CSS で 180° 回転して上向き (v1 継承)。
 const CHEVRON_DOWN = { p: 'm6 9 6 6 6-6' };
@@ -118,19 +119,14 @@ export const createAccordion = (options: CreateAccordionOptions = {}): Accordion
     const controlled = open !== undefined;
     lastControlledOpen = controlled ? open : null;
 
-    return {
-      tag: 'div',
-      class: 'ric-accordion',
-      'data-ricdom-role': UI_ROLE.accordion,
-      children: items.map(({ id, title, children: itemChildren }) => {
+    return div(
+      { class: 'ric-accordion', 'data-ricdom-role': UI_ROLE.accordion },
+      items.map(({ id, title, children: itemChildren }) => {
         const isItemOpen = controlled ? !!open[id] : !!openMap[id];
-        return {
-          tag: 'div',
-          class: 'ric-accordion__item',
-          'data-ricdom-role': UI_ROLE.accordionItem,
-          children: [
+        return div(
+          { class: 'ric-accordion__item', 'data-ricdom-role': UI_ROLE.accordionItem },
+          button(
             {
-              tag: 'button',
               class: `ric-accordion__header${isItemOpen ? ' ric-accordion__header--open' : ''}`,
               'data-ricdom-role': UI_ROLE.accordionHeader,
               id: headerId(id),
@@ -154,16 +150,15 @@ export const createAccordion = (options: CreateAccordionOptions = {}): Accordion
                 openMap[id] = !isItemOpen;
                 guard.host?.notify();
               },
-              children: [
-                { tag: 'span', class: 'ric-accordion__title', 'data-ricdom-role': UI_ROLE.accordionTitle, children: [title] },
-                // 開閉インジケータ: uiIcon の chevron。header--open のとき CSS で 180° 回転。
-                // uiIcon は data-ricdom-role を常に 'icon' で確定させる (icon.ts 参照) ため、
-                // ここに 'data-ricdom-role' を渡しても反映されない — 渡さない (dead prop を作らない)。
-                uiIcon(CHEVRON_DOWN, { size: '1em', class: 'ric-accordion__arrow' }),
-              ],
             },
+            span({ class: 'ric-accordion__title', 'data-ricdom-role': UI_ROLE.accordionTitle }, title),
+            // 開閉インジケータ: uiIcon の chevron。header--open のとき CSS で 180° 回転。
+            // uiIcon は data-ricdom-role を常に 'icon' で確定させる (icon.ts 参照) ため、
+            // ここに 'data-ricdom-role' を渡しても反映されない — 渡さない (dead prop を作らない)。
+            uiIcon(CHEVRON_DOWN, { size: '1em', class: 'ric-accordion__arrow' }),
+          ),
+          div(
             {
-              tag: 'div',
               class: `ric-accordion__body${isItemOpen ? ' ric-accordion__body--open' : ''}`,
               'data-ricdom-role': UI_ROLE.accordionBody,
               id: panelId(id),
@@ -179,12 +174,12 @@ export const createAccordion = (options: CreateAccordionOptions = {}): Accordion
               // 影響せず、フォーカスと AX だけを除外する。role="region" 自体は維持される。
               // 中の要素は高さ 0 のレイアウトボックスを持ち続けるが、inert なので操作できない。
               inert: !isItemOpen,
-              children: [{ tag: 'div', class: 'ric-accordion__body-inner', children: Array.isArray(itemChildren) ? itemChildren : [itemChildren ?? null] }],
             },
-          ],
-        };
+            div({ class: 'ric-accordion__body-inner' }, Array.isArray(itemChildren) ? itemChildren : [itemChildren ?? null]),
+          ),
+        );
       }),
-    } as unknown as RicNode;
+    );
   }) as AccordionInstance;
 
   inst.attach = guard.attach;

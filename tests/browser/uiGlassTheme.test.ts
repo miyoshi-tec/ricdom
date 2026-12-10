@@ -46,7 +46,7 @@ const dialogBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { theme });
   let dlg: ReturnType<typeof createDialog>;
-  const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't', children: ['本文'] }) : null));
+  const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't' }, '本文') : null));
   dlg = handle.use(createDialog());
   await flush();
   await userEvent.click(app.querySelector('button')!);
@@ -58,7 +58,7 @@ const popupBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { theme });
   let menu: ReturnType<typeof createPopup>;
-  const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['メニュー'], children: [{ tag: 'button', children: ['項目'] }] }) : null));
+  const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['メニュー'] }, { tag: 'button', children: ['項目'] }) : null));
   menu = handle.use(createPopup());
   await flush();
   await userEvent.click(app.querySelector('button')!);
@@ -85,7 +85,7 @@ const tooltipBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { theme });
   let tip: ReturnType<typeof createTooltip>;
-  const handle = createApp('#app', {}, () => (tip ? tip({ content: 'ヒント', children: [{ tag: 'button', children: ['?'] }] }) : null));
+  const handle = createApp('#app', {}, () => (tip ? tip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }) : null));
   tip = handle.use(createTooltip());
   await flush();
   app.querySelector('.ric-tooltip')!.dispatchEvent(new Event('mouseenter'));
@@ -97,7 +97,7 @@ const dropdownBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { theme });
   let dd: ReturnType<typeof createDropdown>;
-  const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢', children: [{ tag: 'div', children: ['項目'] }] }) : null));
+  const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢' }, { tag: 'div', children: ['項目'] }) : null));
   dd = handle.use(createDropdown());
   await flush();
   await userEvent.click(app.querySelector('button')!);
@@ -108,7 +108,7 @@ const dropdownBackdropFilter = async (theme: ThemeName): Promise<string> => {
 const panelBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { theme });
-  createApp('#app', {}, () => uiPanel({ children: ['本文'] }));
+  createApp('#app', {}, () => uiPanel('本文'));
   await flush();
   return getComputedStyle(app.querySelector('.ric-panel')!).backdropFilter;
 };
@@ -162,7 +162,7 @@ describe('実ブラウザ: 透明ウィンドウ対応 (createTheme override、2
     expect(app.getAttribute('data-ricdom-theme')).toBe('glass');
 
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't', children: ['本文'] }) : null));
+    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't' }, '本文') : null));
     dlg = handle.use(createDialog());
     await flush();
     await userEvent.click(app.querySelector('button')!);
@@ -187,7 +187,7 @@ describe('実ブラウザ: .ric-panel の表面は透明ウィンドウ recipe �
   it('glass-dark + --ric-color-bg: transparent でも panel の computed background-color は不透明 (alpha > 0)、ページ自身は透明のまま', async () => {
     const app = setupApp();
     applyTheme(app, { theme: createTheme('glass-dark', { '--ric-color-bg': 'transparent' }) });
-    createApp('#app', {}, () => uiPanel({ children: ['本文'] }));
+    createApp('#app', {}, () => uiPanel('本文'));
     await flush();
 
     // ページ (theme 適用先の要素自身) の背景は recipe どおり透明。
@@ -203,13 +203,13 @@ describe('実ブラウザ: .ric-panel の表面は透明ウィンドウ recipe �
   it('light/dark テーマでは panel の computed background-color がテーマの色そのまま (見た目不変の回帰ガード)', async () => {
     const light = setupApp();
     applyTheme(light, { theme: 'light' });
-    createApp('#app', {}, () => uiPanel({ children: ['本文'] }));
+    createApp('#app', {}, () => uiPanel('本文'));
     await flush();
     expect(getComputedStyle(light.querySelector('.ric-panel')!).backgroundColor).toBe('rgb(249, 250, 251)'); // #f9fafb
 
     const dark = setupApp();
     applyTheme(dark, { theme: 'dark' });
-    createApp('#app', {}, () => uiPanel({ children: ['本文'] }));
+    createApp('#app', {}, () => uiPanel('本文'));
     await flush();
     expect(getComputedStyle(dark.querySelector('.ric-panel')!).backgroundColor).toBe('rgb(17, 19, 24)'); // #111318
   });

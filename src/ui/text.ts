@@ -9,35 +9,28 @@
 //   'title'   → 見出し (太字、tag は h2)
 //   'label'   → ラベル (セミボールド、fg-muted 色、tag は label)
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import { component } from '../tags.js';
+import type { AttrsOf } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { h2, label, span } from './internal/tags.js';
 
 export type UiTextVariant = 'default' | 'muted' | 'title' | 'label';
 
-const TAG_MAP: Partial<Record<UiTextVariant, string>> = { title: 'h2', label: 'label' };
+const TAG_OF = { default: span, muted: span, title: h2, label };
 
-export interface UiTextProps {
-  children?: RicNode | RicNode[];
+// 土台のタグは variant で変わる。`for` を使うのは label だけで、ほかは共通の属性なので label の型で受ける。
+/** `<label>` の属性とイベント + 次の props (`for` は variant: 'label' のときだけ意味を持つ) */
+export interface UiTextProps extends AttrsOf<'label'> {
   variant?: UiTextVariant;
-  style?: StyleValue;
-  class?: ClassValue;
-  [key: string]: unknown;
 }
 
 /**
  * variant で見た目を切り替えるテキスト表示部品。状態を持たない純粋関数。
- *   uiText({ children: ['見出し'], variant: 'title' })
+ *   uiText({ variant: 'title' }, '見出し')
  */
-export const uiText = ({ children = [], variant = 'default', style, class: extraClass, ...rest }: UiTextProps = {}): RicNode => {
-  const tag = TAG_MAP[variant] ?? 'span';
+export const uiText = /* @__PURE__ */ component<UiTextProps>(({ variant = 'default', class: extraClass, ...rest }, children) => {
+  const tag = (TAG_OF[variant] ?? span) as typeof label;
   const baseClass = variant !== 'default' ? `ric-text ric-text--${variant}` : 'ric-text';
 
-  return {
-    ...rest,
-    tag,
-    class: mergeClass(baseClass, extraClass),
-    'data-ricdom-role': UI_ROLE.text,
-    ...(style ? { style } : {}),
-    children,
-  } as RicElementNode;
-};
+  return tag({ ...rest, class: mergeClass(baseClass, extraClass), 'data-ricdom-role': UI_ROLE.text }, children);
+});

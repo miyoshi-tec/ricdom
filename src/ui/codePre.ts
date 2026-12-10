@@ -6,26 +6,25 @@
 // 適用する。
 //
 // 使い方:
-//   uiCodePre({ children: ['const x = 1;'] })
-//   uiCodePre({ children: [code], lang: 'javascript' })
+//   uiCodePre('const x = 1;')
+//   uiCodePre({ lang: 'javascript' }, code)
 //   uiCodePre({ obj: { count: s.count, name: s.name } })       // JSON.stringify → json ハイライト
 //   uiCodePre({ obj: s, maxHeight: '200px' })                  // 高さ制限 (超えるとスクロール)
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import { component } from '../tags.js';
+import type { AttrsOf, StyleValue } from '../types.js';
 import { hljsKnows, warnHljsMissing } from './internal/hljs.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { code, pre } from './internal/tags.js';
 
-export interface UiCodePreProps {
-  children?: string | string[];
-  /** JSON.stringify して表示するオブジェクト (渡すと children より優先される) */
+/** `<pre>` の属性とイベント + 次の props。子は文字列 */
+export interface UiCodePreProps extends AttrsOf<'pre'> {
+  /** JSON.stringify して表示するオブジェクト (渡すと子より優先される) */
   obj?: unknown;
   /** hljs 言語ヒント ('auto' | 'javascript' | 'json' | ...)。obj を渡した場合は自動で 'json' */
   lang?: string;
   /** 最大高さ ('200px' 等)。省略で制限なし */
   maxHeight?: string;
-  style?: StyleValue;
-  class?: ClassValue;
-  [key: string]: unknown;
 }
 
 // window.hljs でシンタックスハイライトを試みる。成功時は hljs が生成した HTML 文字列、失敗時は null。
@@ -48,23 +47,23 @@ const tryHighlight = (raw: string, lang: string): string | null => {
  * コード・JSON をダークテーマの `<pre>` で表示する (`window.hljs` があれば自動ハイライト)。
  *   uiCodePre({ obj: s.params, maxHeight: '200px' })
  */
-export const uiCodePre = ({ children = [], obj, lang = 'auto', maxHeight, style, class: extraClass, ...rest }: UiCodePreProps = {}): RicNode => {
-  const childArray = Array.isArray(children) ? children : [children];
-  const raw = obj !== undefined ? JSON.stringify(obj, null, 2) : childArray.join('');
+export const uiCodePre = /* @__PURE__ */ component<UiCodePreProps, string>(({ obj, lang = 'auto', maxHeight, style, class: extraClass, ...rest }, children) => {
+  const raw = obj !== undefined ? JSON.stringify(obj, null, 2) : children.join('');
   const effectiveLang = obj !== undefined ? 'json' : lang;
 
   const highlighted = tryHighlight(raw, effectiveLang);
-  const codeNode = highlighted !== null ? ({ tag: 'code', class: 'hljs', innerHTML: highlighted } as RicElementNode) : ({ tag: 'code', children: [raw] } as RicElementNode);
+  const codeNode = highlighted !== null ? code({ class: 'hljs', innerHTML: highlighted }) : code(raw);
 
   const baseStyle: StyleValue = maxHeight ? { maxHeight, overflowY: 'auto' } : {};
   const mergedStyle: StyleValue = { ...baseStyle, ...(style ?? {}) };
 
-  return {
-    ...rest,
-    tag: 'pre',
-    class: mergeClass('ric-code-pre', extraClass),
-    'data-ricdom-role': UI_ROLE.codePre,
-    ...(Object.keys(mergedStyle).length ? { style: mergedStyle } : {}),
-    children: [codeNode],
-  } as RicElementNode;
-};
+  return pre(
+    {
+      ...rest,
+      class: mergeClass('ric-code-pre', extraClass),
+      'data-ricdom-role': UI_ROLE.codePre,
+      ...(Object.keys(mergedStyle).length ? { style: mergedStyle } : {}),
+    },
+    codeNode,
+  );
+});

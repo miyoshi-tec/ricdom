@@ -15,7 +15,7 @@ describe('createApp: setup オプション', () => {
   it('setup 内で use() した部品 (ricdom/ui の Component) が初回 render から使える (プレースホルダ不要)', () => {
     const app = setupApp();
     let dlg: ReturnType<typeof createDialog>;
-    createApp('#app', {}, () => dlg!({ triggerChildren: ['開く'], title: 't', children: ['本文'] }), {
+    createApp('#app', {}, () => dlg!({ triggerChildren: ['開く'], title: 't' }, '本文'), {
       setup: (a) => {
         dlg = a.use(createDialog());
       },
@@ -32,7 +32,7 @@ describe('createApp: setup オプション', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const app = setupApp();
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't', children: ['本文'] }) : null));
+    const handle = createApp('#app', {}, () => (dlg ? dlg({ triggerChildren: ['開く'], title: 't' }, '本文') : null));
     // ここではまだ use() していない (setup 相当の登録を意図的に遅らせる)。
     dlg = handle.use(createDialog());
     // 初回 render は既に終わっているため、use() 直後の内容を反映するには次の描画を待つ。

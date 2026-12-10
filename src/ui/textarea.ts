@@ -12,8 +12,9 @@
 //   (コア側の編集中ガード (設計書 §3.2) は focus 中の value FORCE_REAPPLY を止めるが、
 //   IME 変換中に oninput 経由で state → value を書き戻す setState 自体は防げない)。
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import type { AttrsOf, RicNode, StyleValue } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { textarea } from './internal/tags.js';
 
 export interface UiTextareaAutoResize {
   /** 最小行数 (既定 1) */
@@ -22,21 +23,10 @@ export interface UiTextareaAutoResize {
   maxRows?: number;
 }
 
-export interface UiTextareaProps {
-  value?: string;
-  placeholder?: string;
-  rows?: number;
-  maxlength?: number;
-  disabled?: boolean;
+/** `<textarea>` の属性とイベント + 次の props */
+export interface UiTextareaProps extends AttrsOf<'textarea'> {
   /** 内容量に応じて高さを自動調整する (v1 の `auto_resize` に当たる) */
   autoResize?: UiTextareaAutoResize;
-  class?: ClassValue;
-  // rest スプレッド経由で常に透過されていたが、型に無かった (App-E の指摘、2.0.0-alpha.9)。
-  /** inline style。任意の属性と同じく要素にそのまま渡る (型の補完用に宣言している)。 */
-  style?: StyleValue;
-  oninput?: (ev: Event) => void;
-  onkeydown?: (ev: KeyboardEvent) => void;
-  [key: string]: unknown;
 }
 
 // CSS の `field-sizing: content` に対応しているか (Chromium 123 以降)。対応していれば、高さは
@@ -88,12 +78,10 @@ export const uiTextarea = ({
   value = '',
   placeholder,
   rows = 1,
-  maxlength,
   disabled = false,
   autoResize,
   class: extraClass,
   oninput,
-  onkeydown,
   ...rest
 }: UiTextareaProps = {}): RicNode => {
   // autoResize 指定時は oninput で高さを再計算してから本来のハンドラを呼ぶ。
@@ -109,22 +97,19 @@ export const uiTextarea = ({
     ? {
         '--ric-textarea-min-rows': autoResize.minRows ?? 1,
         ...(autoResize.maxRows != null ? { '--ric-textarea-max-rows': autoResize.maxRows } : {}),
-        ...((rest.style as StyleValue | undefined) ?? {}),
+        ...(rest.style ?? {}),
       }
     : undefined;
 
-  return {
+  return textarea({
     ...rest,
     ...(autoStyle ? { style: autoStyle } : {}),
-    tag: 'textarea',
     class: mergeClass(autoResize ? 'ric-textarea ric-textarea--auto' : 'ric-textarea', extraClass),
     'data-ricdom-role': UI_ROLE.textarea,
     rows: autoResize ? (autoResize.minRows ?? 1) : rows,
     value, // 常に含める (FORCE_REAPPLY 対象キーとして反映されるよう)
     ...(placeholder ? { placeholder } : {}),
     ...(handleInput ? { oninput: handleInput } : {}),
-    ...(onkeydown ? { onkeydown } : {}),
     ...(disabled ? { disabled: true } : {}),
-    ...(maxlength != null ? { maxlength } : {}),
-  } as RicElementNode;
+  });
 };

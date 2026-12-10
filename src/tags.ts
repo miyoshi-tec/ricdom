@@ -32,6 +32,9 @@ const isProps = (v: unknown): v is Record<string, unknown> =>
  *   const card = component<{ title: string }>(({ title }, children) => section({ class: 'card' }, h2(title), ...children));
  *   card({ title: 'Settings' }, p('…'))
  */
+// ricdom/ui では、呼び出しの前に /* @__PURE__ */ (呼んでも副作用が無い、の印) を付ける。部品はファイルを読んだ
+// 時点で component() を呼んで作るので、印が無いと、一部の部品だけを import したアプリに全部の部品が入る
+// (uiButton だけの利用で gzip 約 3.4KB)。付け忘れは tests/ui/treeShaking.test.ts が見つける。
 export const component = <P extends object = {}, C = RicNode, R = RicNode>(render: (props: P, children: C[]) => R): ComponentFn<P, C, R> =>
   ((...args: unknown[]): R => {
     const { children = [], ...props } = isProps(args[0]) ? (args.shift() as Record<string, unknown>) : {};
@@ -56,6 +59,6 @@ const made: Record<PropertyKey, unknown> = { then: undefined, toJSON: undefined 
  *   const { div, button } = tags;
  *   div({ class: 'panel' }, button({ onclick: save }, 'OK'))
  */
-export const tags = new Proxy(made, {
+export const tags = /* @__PURE__ */ new Proxy(made, {
   get: (o, name) => (typeof name === 'symbol' || name in o ? o[name] : (o[name] = createTag(name as KnownTag))),
 }) as unknown as Tags;

@@ -42,7 +42,7 @@ describe('uiCheckbox', () => {
   });
 
   it('children (ラベルテキスト) があると span で包まれる', () => {
-    const node = uiCheckbox({ children: ['同意する'] }) as unknown as TestLabelNode;
+    const node = uiCheckbox('同意する') as unknown as TestLabelNode;
     expect(node.children.length).toBe(2);
     expect((node.children[1] as unknown as { tag: string; children: unknown[] }).tag).toBe('span');
   });

@@ -21,21 +21,24 @@
 //
 // 使い方:
 //   const dd = app.use(createDropdown());
-//   render 内: dd({ label: '選択肢', chevron: true, children: [...] })  // ラベルモード
-//              dd({ icon: uiIcon(ICON), ghost: true, children: [...] }) // アイコンモード
+//   render 内: dd({ label: '選択肢', chevron: true }, ...中身)  // ラベルモード
+//              dd({ icon: uiIcon(ICON), ghost: true }, ...中身) // アイコンモード
 //   → 戻り値はトリガーボタンの RicNode。
 
+import { component } from '../tags.js';
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, createAttachGuard, type Host } from './internal/component.js';
 import { UI_ROLE } from './internal/pureHelpers.js';
 import { registerExclusive, unregisterExclusive } from './internal/exclusiveRegistry.js';
 import { createFloatingMenu } from './internal/floatingMenu.js';
 import { uiIcon } from './icon.js';
+import { button, div, span } from './internal/tags.js';
 
 // 開閉インジケータ (chevron-down)。閉=下向き、開=CSS で 180° 回転して上向き
 // (accordion.ts と同じ descriptor、v1 継承)。
 const CHEVRON_DOWN = { p: 'm6 9 6 6 6-6' };
 
+/** 子はポップオーバー本体の中身 (意味論は consumer に委ねる、汎用 Popover) */
 export interface DropdownProps {
   // v1 の旧 dropdown に当たるモード。型は 2.0.0-alpha.12 で string 限定から広げ、
   // `PopupTriggerObject.label` と揃えた (App-F からの報告。旧 string 限定だと `uiIcon(...)` を
@@ -53,11 +56,9 @@ export interface DropdownProps {
   chevron?: boolean;
   /** ホバーまで枠を隠す */
   ghost?: boolean;
-  /** ポップオーバー本体の中身 (意味論は consumer に委ねる、汎用 Popover) */
-  children?: RicNode | RicNode[];
 }
 
-export interface DropdownInstance extends Component<DropdownProps> {
+export interface DropdownInstance extends Component<DropdownProps, RicNode> {
   close(): void;
   isOpen(): boolean;
 }
@@ -67,7 +68,7 @@ let nextDropdownId = 0;
 /**
  * 汎用ポップオーバー (`aria-haspopup="dialog"`) を作る。状態を持つため `app.use()` で登録する。
  *   const dd = app.use(createDropdown());
- *   dd({ label: '選択肢', chevron: true, children: [...] })
+ *   dd({ label: '選択肢', chevron: true }, uiCheckbox('a'), uiCheckbox('b'))
  */
 export const createDropdown = (): DropdownInstance => {
   const id = ++nextDropdownId;
@@ -83,47 +84,43 @@ export const createDropdown = (): DropdownInstance => {
   // (internal/floatingMenu.ts)。スクロールで閉じる判定の基準は、常に今のトリガー要素にする。
   const menu = createFloatingMenu({ host: () => guard.host, bodyEl: getBodyEl, triggerEl: getTriggerEl, scrollAnchor: getTriggerEl });
 
-  const inst = ((props: DropdownProps): RicNode => {
+  const inst = component<DropdownProps>((props, children) => {
     const host = guard.ensure();
     if (!host) return null;
 
     const isOpen = menu.isOpen();
     const isLabel = !!props.label && !props.icon;
-    // label は RicNode | RicNode[] (2.0.0-alpha.12、PopupTriggerObject.label と型を揃えた —
-    // App-F からの報告。旧 string 限定では uiIcon() 等を混ぜたラベルが組めなかった)。
-    // 配列ならそのまま展開、単体ならこれまでどおり 1 要素の配列に包む。
-    const triggerContent: RicNode | RicNode[] = isLabel ? [{ tag: 'span', children: Array.isArray(props.label) ? props.label : [props.label as RicNode] }] : (props.icon ?? '≡');
-    bodyChildrenLast = props.children ?? [];
+    bodyChildrenLast = children;
     menu.syncListeners();
 
+    // label は RicNode | RicNode[] (2.0.0-alpha.12、PopupTriggerObject.label と型を揃えた —
+    // App-F からの報告。旧 string 限定では uiIcon() 等を混ぜたラベルが組めなかった)。
     const triggerChildren: RicNode[] = isLabel
-      ? [
-          ...(Array.isArray(triggerContent) ? triggerContent : [triggerContent]),
-          ...(props.chevron ? [uiIcon(CHEVRON_DOWN, { size: '1em', class: `ric-dropdown__chevron${isOpen ? ' ric-dropdown__chevron--open' : ''}` })] : []),
-        ]
-      : [triggerContent as RicNode];
+      ? [span(props.label), props.chevron && uiIcon(CHEVRON_DOWN, { size: '1em', class: `ric-dropdown__chevron${isOpen ? ' ric-dropdown__chevron--open' : ''}` })]
+      : [props.icon ?? '≡'];
 
-    return {
-      tag: 'button',
-      class: ['ric-dropdown__trigger', isLabel ? 'ric-dropdown__trigger--label' : '', props.ghost ? 'ric-dropdown__trigger--ghost' : '', isOpen ? 'ric-dropdown__trigger--open' : '']
-        .filter(Boolean)
-        .join(' '),
-      'data-ricdom-role': UI_ROLE.dropdownTrigger,
-      // getTriggerEl が問い合わせる安定セレクタ (popup.ts と対称)。
-      'data-ricdom-dropdown-trigger-id': bodyMarker,
-      'aria-haspopup': 'dialog',
-      'aria-expanded': isOpen ? 'true' : 'false',
-      onclick: (ev: MouseEvent) => {
-        if (menu.isClosing()) return;
-        if (menu.isOpen()) {
-          menu.closeAndRestoreFocus();
-          return;
-        }
-        // ラベル形は、本体の最小幅をトリガーの幅にする
-        menu.openFromElement(ev.currentTarget as HTMLElement, { minWidthFromElement: isLabel });
+    return button(
+      {
+        class: ['ric-dropdown__trigger', isLabel ? 'ric-dropdown__trigger--label' : '', props.ghost ? 'ric-dropdown__trigger--ghost' : '', isOpen ? 'ric-dropdown__trigger--open' : '']
+          .filter(Boolean)
+          .join(' '),
+        'data-ricdom-role': UI_ROLE.dropdownTrigger,
+        // getTriggerEl が問い合わせる安定セレクタ (popup.ts と対称)。
+        'data-ricdom-dropdown-trigger-id': bodyMarker,
+        'aria-haspopup': 'dialog',
+        'aria-expanded': isOpen ? 'true' : 'false',
+        onclick: (ev: MouseEvent) => {
+          if (menu.isClosing()) return;
+          if (menu.isOpen()) {
+            menu.closeAndRestoreFocus();
+            return;
+          }
+          // ラベル形は、本体の最小幅をトリガーの幅にする
+          menu.openFromElement(ev.currentTarget as HTMLElement, { minWidthFromElement: isLabel });
+        },
       },
-      children: triggerChildren,
-    } as unknown as RicNode;
+      triggerChildren,
+    );
   }) as DropdownInstance;
 
   inst.renderPortal = (): RicNode => {
@@ -131,17 +128,18 @@ export const createDropdown = (): DropdownInstance => {
     return [
       // overlay は視覚・role 用に残すが pointer-events: none (cssTemplates.ts) で onclick は持たない。
       // 外側クリックで閉じる処理は floatingMenu.ts が document で受ける (2.0.0-alpha.12)。
-      { tag: 'div', class: 'ric-popup__overlay', 'data-ricdom-role': UI_ROLE.popupOverlay },
-      {
-        tag: 'div',
-        class: `ric-dropdown__body ric-popup__body--${menu.dir()}${menu.isClosing() ? ' ric-popup__body--out' : ''}`,
-        'data-ricdom-role': UI_ROLE.dropdown,
-        'data-ricdom-dropdown-id': bodyMarker,
-        style: menu.bodyStyle(),
-        onanimationend: menu.handleAnimEnd,
-        children: bodyChildrenLast,
-      },
-    ] as unknown as RicNode;
+      div({ class: 'ric-popup__overlay', 'data-ricdom-role': UI_ROLE.popupOverlay }),
+      div(
+        {
+          class: `ric-dropdown__body ric-popup__body--${menu.dir()}${menu.isClosing() ? ' ric-popup__body--out' : ''}`,
+          'data-ricdom-role': UI_ROLE.dropdown,
+          'data-ricdom-dropdown-id': bodyMarker,
+          style: menu.bodyStyle(),
+          onanimationend: menu.handleAnimEnd,
+        },
+        bodyChildrenLast,
+      ),
+    ];
   };
 
   inst.attach = (host: Host) => {

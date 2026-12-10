@@ -49,17 +49,19 @@ describe('実ブラウザ: createFocusWhen', () => {
     const handle = createApp('#app', state, (s) => {
       fw?.('ta', s.open);
       return dlg
-        ? dlg({
+        ? dlg(
+          {
             open: s.open,
             onClose: () => {
               state.open = false;
             },
             title: 't',
-            // DOM 順ではヘッダーの ✕ (close) ボタンが textarea より先に来る — dialog の
-            // 既定の初期フォーカスならそちらへ移るはずだが、fw で textarea へ focus 済みなら
-            // それを尊重して欲しい、という #12 の再現条件そのもの。
-            children: [{ tag: 'textarea', ref: 'ta' }],
-          })
+          },
+          // DOM 順ではヘッダーの ✕ (close) ボタンが textarea より先に来る — dialog の
+          // 既定の初期フォーカスならそちらへ移るはずだが、fw で textarea へ focus 済みなら
+          // それを尊重して欲しい、という #12 の再現条件そのもの。
+          { tag: 'textarea', ref: 'ta' },
+        )
         : null;
     });
     dlg = handle.use(createDialog());

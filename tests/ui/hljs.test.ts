@@ -77,7 +77,7 @@ describe('highlight.js が知らない言語名では highlight() を呼ばな�
     return highlight;
   };
   type N = { children: N[]; class?: string; innerHTML?: string };
-  const fenceCode = (md: string): N => ((uiMdPre({ children: [md] }) as unknown as N).children[0] as N).children[0] as N;
+  const fenceCode = (md: string): N => ((uiMdPre(md) as unknown as N).children[0] as N).children[0] as N;
 
   afterEach(() => {
     delete (window as unknown as { hljs?: unknown }).hljs;
@@ -107,11 +107,11 @@ describe('highlight.js が知らない言語名では highlight() を呼ばな�
   it('uiCodePre: 知らない言語を lang に渡しても highlight() を呼ばない / auto は従来どおり', () => {
     const highlight = fakeHljs(['js'], true);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const pre = uiCodePre({ lang: 'foo', children: ['x'] }) as unknown as N;
+    const pre = uiCodePre({ lang: 'foo' }, 'x') as unknown as N;
     expect(highlight).not.toHaveBeenCalled();
     expect(errorSpy).not.toHaveBeenCalled();
     expect((pre.children[0] as N).children).toEqual(['x']);
-    const auto = uiCodePre({ children: ['y'] }) as unknown as N;
+    const auto = uiCodePre('y') as unknown as N;
     expect((auto.children[0] as N).innerHTML).toBe('<i>y</i>');
     errorSpy.mockRestore();
   });

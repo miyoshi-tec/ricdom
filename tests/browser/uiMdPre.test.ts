@@ -13,7 +13,7 @@ injectStyles(document);
 describe('実ブラウザ: uiMdPre の危険スキームリンク', () => {
   it('javascript: リンクは実 DOM 上で href 属性を持たない', async () => {
     const app = setupApp();
-    createApp('#app', {}, () => uiMdPre({ children: ['[click me](javascript:alert(1))'] }));
+    createApp('#app', {}, () => uiMdPre('[click me](javascript:alert(1))'));
     await flush();
 
     const a = app.querySelector('a')!;
@@ -24,7 +24,7 @@ describe('実ブラウザ: uiMdPre の危険スキームリンク', () => {
 
   it('通常の https: リンクは href 属性を持つ (対照確認)', async () => {
     const app = setupApp();
-    createApp('#app', {}, () => uiMdPre({ children: ['[go](https://example.com)'] }));
+    createApp('#app', {}, () => uiMdPre('[go](https://example.com)'));
     await flush();
 
     const a = app.querySelector('a')!;

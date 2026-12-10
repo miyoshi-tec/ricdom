@@ -52,13 +52,11 @@ const mountRenameRow = () => {
           { tag: 'button', id: 'more', key: 'more', onclick: (e: MouseEvent) => menu.openAt(e.currentTarget as HTMLElement), children: ['⋯'] },
         ],
       },
-      menu({
-        children: [
-          { tag: 'button', id: 'item-rename', onclick: () => { s.editing = true; }, children: ['Rename'] },
-          { tag: 'button', id: 'item-copy', children: ['Copy'] },
-          { tag: 'button', id: 'item-delete', children: ['Delete'] },
-        ],
-      }),
+      menu(
+        { tag: 'button', id: 'item-rename', onclick: () => { s.editing = true; }, children: ['Rename'] },
+        { tag: 'button', id: 'item-copy', children: ['Copy'] },
+        { tag: 'button', id: 'item-delete', children: ['Delete'] },
+      ),
     ],
     { setup: (a) => { menu = a.use(createPopup()); } },
   );
@@ -141,7 +139,7 @@ describe('実ブラウザ: 閉じている途中の dropdown は Escape でフ�
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () => ({
       tag: 'div',
-      children: [dd ? dd({ label: '並び順', children: [{ tag: 'div', children: ['項目'] }] }) : null, { tag: 'input', id: 'elsewhere' }],
+      children: [dd ? dd({ label: '並び順' }, { tag: 'div', children: ['項目'] }) : null, { tag: 'input', id: 'elsewhere' }],
     }));
     dd = handle.use(createDropdown());
     await flush();

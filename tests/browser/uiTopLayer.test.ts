@@ -49,7 +49,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
     it(`${name} を持つバーの中のアプリから開いたダイアログが画面中央に出て、幕が画面全体を覆う`, async () => {
       mountInBar(css);
       let dlg: ReturnType<typeof createDialog>;
-      const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 'T', children: ['body'] }) : null));
+      const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 'T' }, 'body') : null));
       dlg = handle.use(createDialog());
       await flush();
       dlg.open();
@@ -74,7 +74,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
     document.body.innerHTML = '<div style="height:300px"></div><div id="box" style="transform:translateZ(0);padding:8px"><div id="app"></div></div>';
     applyTheme(document.getElementById('box')!, { theme: 'light' });
     let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', class: 'ric-button', children: ['A'] }] }) : null));
+    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null));
     menu = handle.use(createPopup());
     await flush();
 

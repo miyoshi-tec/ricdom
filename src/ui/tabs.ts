@@ -27,6 +27,7 @@
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
 import { UI_ROLE } from './internal/pureHelpers.js';
+import { button, div } from './internal/tags.js';
 
 export interface TabItem {
   key: string;
@@ -143,52 +144,54 @@ export const createTabs = (): TabsInstance => {
       }
     };
 
-    const tabBar = {
-      tag: 'div',
-      class: 'ric-tabs__bar',
-      'data-ricdom-role': UI_ROLE.tabsBar,
-      'data-ricdom-tabs-id': tablistMarker,
-      role: 'tablist',
-      children: items.map((item) => {
+    const tabBar = div(
+      {
+        class: 'ric-tabs__bar',
+        'data-ricdom-role': UI_ROLE.tabsBar,
+        'data-ricdom-tabs-id': tablistMarker,
+        role: 'tablist',
+      },
+      items.map((item) => {
         const isActive = item.key === activeKey;
-        return {
-          tag: 'button',
-          class: `ric-tabs__tab${isActive ? ' ric-tabs__tab--active' : ''}`,
-          'data-ricdom-role': UI_ROLE.tabsTab,
-          id: tabId(item.key),
-          role: 'tab',
-          'aria-selected': isActive ? 'true' : 'false',
-          'aria-controls': hasAnyPanel ? panelId : undefined,
-          tabIndex: isActive ? 0 : -1,
-          onclick: () => {
-            if (item.key !== activeKey) select(item.key);
+        return button(
+          {
+            class: `ric-tabs__tab${isActive ? ' ric-tabs__tab--active' : ''}`,
+            'data-ricdom-role': UI_ROLE.tabsTab,
+            id: tabId(item.key),
+            role: 'tab',
+            'aria-selected': isActive ? 'true' : 'false',
+            'aria-controls': hasAnyPanel ? panelId : undefined,
+            tabIndex: isActive ? 0 : -1,
+            onclick: () => {
+              if (item.key !== activeKey) select(item.key);
+            },
+            onkeydown: (ev: KeyboardEvent) => handleKeydown(ev, item.key),
           },
-          onkeydown: (ev: KeyboardEvent) => handleKeydown(ev, item.key),
-          children: [item.label],
-        };
+          item.label,
+        );
       }),
-    };
+    );
 
     const activeItem = items.find((it) => it.key === activeKey);
     const panel = hasAnyPanel
-      ? {
-          tag: 'div',
+      ? div(
+        {
           class: 'ric-tabs__panel',
           'data-ricdom-role': UI_ROLE.tabsPanel,
           id: panelId,
           role: 'tabpanel',
           'aria-labelledby': activeKey ? tabId(activeKey) : undefined,
           tabIndex: 0,
-          children: activeItem ? (activeItem.children ?? []) : [],
-        }
+        },
+        activeItem ? (activeItem.children ?? []) : [],
+      )
       : null;
 
-    return {
-      tag: 'div',
-      class: `ric-tabs${variant !== 'line' ? ` ric-tabs--${variant}` : ''}`,
-      'data-ricdom-role': UI_ROLE.tabs,
-      children: [tabBar, panel],
-    } as unknown as RicNode;
+    return div(
+      { class: `ric-tabs${variant !== 'line' ? ` ric-tabs--${variant}` : ''}`, 'data-ricdom-role': UI_ROLE.tabs },
+      tabBar,
+      panel,
+    );
   }) as TabsInstance;
 
   inst.attach = guard.attach;

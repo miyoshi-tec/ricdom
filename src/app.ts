@@ -65,7 +65,7 @@ const resolveTargetElement = (target: string | Element): Element | null => {
 
 /**
  * RicDOM アプリを作成し、target 要素へ同期的に初回描画する。
- *   createApp('#app', { count: 0 }, (s) => ({ tag: 'div', children: [String(s.count)] }))
+ *   createApp('#app', { count: 0 }, (s) => div(s.count))
  */
 export const createApp = <S extends object>(
   target: string | Element,

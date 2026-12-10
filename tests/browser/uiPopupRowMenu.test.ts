@@ -51,7 +51,7 @@ const mountRows = () => {
         ],
       })),
       // trigger を渡さない = openAt 専用。戻り値は null (何も描かない)
-      menu({ children: [{ tag: 'button', id: 'item-rename', onclick: () => picked.push(`rename:${s.row}`), children: ['Rename'] }] }),
+      menu({ tag: 'button', id: 'item-rename', onclick: () => picked.push(`rename:${s.row}`), children: ['Rename'] }),
     ],
     { setup: (a) => { menu = a.use(createPopup()); } },
   );

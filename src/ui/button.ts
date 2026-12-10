@@ -8,8 +8,10 @@
 // rest から tag や class を渡しても基底クラスは保たれる
 // (rest を最後に置くと class: 'ric-button foo' が rest.class='foo' で上書きされてしまう)。
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import { component } from '../tags.js';
+import type { AttrsOf } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { button } from './internal/tags.js';
 
 // 'link' は v1 (ric_ui/control/ui_button.js) の正式 variant の復活 (App-B からの報告、
 // 2.0.0-alpha.8)。背景・枠・高さ制限を全部外したテキスト風ボタン (breadcrumb / inline
@@ -21,37 +23,31 @@ export type UiButtonVariant = 'default' | 'primary' | 'ghost' | 'link';
 /** ボタンの寸法 (既定は 'md')。 */
 export type UiButtonSize = 'sm' | 'md' | 'lg';
 
-export interface UiButtonProps {
-  children?: RicNode | RicNode[];
+/** `<button>` の属性とイベント + 次の props */
+export interface UiButtonProps extends AttrsOf<'button'> {
   variant?: UiButtonVariant;
   // v1 は .ric-button--md を明示定義していたが、値がコアの既定と同じため
   // v2 では冗長なクラスを増やさない。
   /** 既定 'md' — コア (.ric-button) の高さ/フォントサイズをそのまま使うので 'md' 用の
    *  修飾クラスは付与しない。 */
   size?: UiButtonSize;
-  disabled?: boolean;
-  class?: ClassValue;
-  // rest スプレッド経由で常に透過されていたが、型に無かった (App-E の指摘、2.0.0-alpha.9)。
-  /** inline style。任意の属性と同じく要素にそのまま渡る (型の補完用に宣言している)。 */
-  style?: StyleValue;
-  onclick?: (ev: MouseEvent) => void;
-  [key: string]: unknown;
 }
 
 /**
  * ボタン。状態を持たない純粋関数。
- *   uiButton({ children: ['保存'], variant: 'primary', size: 'sm', onclick: () => save() })
+ *   uiButton({ variant: 'primary', size: 'sm', onclick: () => save() }, '保存')
  */
-export const uiButton = ({ children = [], variant = 'default', size = 'md', disabled = false, class: extraClass, ...rest }: UiButtonProps = {}): RicNode => {
+export const uiButton = /* @__PURE__ */ component<UiButtonProps>(({ variant = 'default', size = 'md', disabled = false, class: extraClass, ...rest }, children) => {
   const baseClass = [variant === 'default' ? 'ric-button' : `ric-button ric-button--${variant}`, size !== 'md' ? `ric-button--${size}` : null]
     .filter(Boolean)
     .join(' ');
-  return {
-    ...rest,
-    tag: 'button',
-    class: mergeClass(baseClass, extraClass),
-    'data-ricdom-role': UI_ROLE.button,
-    ...(disabled ? { disabled: true } : {}),
+  return button(
+    {
+      ...rest,
+      class: mergeClass(baseClass, extraClass),
+      'data-ricdom-role': UI_ROLE.button,
+      ...(disabled ? { disabled: true } : {}),
+    },
     children,
-  } as RicElementNode;
-};
+  );
+});

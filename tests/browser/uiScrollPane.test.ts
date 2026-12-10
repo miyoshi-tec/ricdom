@@ -17,7 +17,7 @@ describe('実ブラウザ: createScrollPane', () => {
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     let messages = Array.from({ length: 20 }, (_, i) => `msg ${i}`);
-    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' }, children: renderMessages(messages) }) : null));
+    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' } }, renderMessages(messages)) : null));
     pane = handle.use(createScrollPane({ follow: 'bottom' }));
     await flush();
     await flush(50);
@@ -41,7 +41,7 @@ describe('実ブラウザ: createScrollPane', () => {
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     let messages = Array.from({ length: 20 }, (_, i) => `msg ${i}`);
-    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' }, children: renderMessages(messages) }) : null));
+    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' } }, renderMessages(messages)) : null));
     pane = handle.use(createScrollPane({ follow: 'bottom', threshold: 20 }));
     await flush();
     await flush(50);
@@ -76,7 +76,7 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     const data = { messages: Array.from({ length: 30 }, (_, i) => `msg ${i}`) };
-    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' }, ...extra, children: renderMessages(data.messages) }) : null));
+    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' }, ...extra }, renderMessages(data.messages)) : null));
     pane = handle.use(createScrollPane(options));
     await flush(50);
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
@@ -140,7 +140,7 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     const data = { messages: Array.from({ length: 30 }, (_, i) => `msg ${i}`) };
-    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' }, children: renderMessages(data.messages) }) : null));
+    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' } }, renderMessages(data.messages)) : null));
     pane = handle.use(createScrollPane({ follow: 'bottom' }));
     await flush(50);
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
@@ -163,7 +163,7 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     const data = { messages: Array.from({ length: 30 }, (_, i) => `msg ${i}`) };
-    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' }, children: renderMessages(data.messages) }) : null));
+    const handle = createApp('#app', {}, () => (pane ? pane({ style: { height: '200px' } }, renderMessages(data.messages)) : null));
     pane = handle.use(createScrollPane({ follow: 'top', threshold: 50 }));
     await flush(50);
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;

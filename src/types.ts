@@ -108,8 +108,10 @@ type SvgAttrs<T> = {
 
 // on* イベントハンドラ。HTMLElementEventMap の全イベント種に対して型付きハンドラを導出する。
 // (要素種別ごとの厳密なイベント発火可否までは区別しない = 実用上十分な粒度)
-type EventProps<E extends Element> = {
-  [K in keyof HTMLElementEventMap as `on${K}`]?: ((this: E, ev: HTMLElementEventMap[K]) => void) | null;
+// ハンドラの `this` は型に入れない: 入れると、部品が受け取ったハンドラをそのまま呼べない (2.0.0-alpha.42)。
+// 要素は ev.currentTarget で取る。
+type EventProps = {
+  [K in keyof HTMLElementEventMap as `on${K}`]?: ((ev: HTMLElementEventMap[K]) => void) | null;
 };
 
 interface BaseNodeProps {
@@ -140,7 +142,7 @@ type TagElementMap = Omit<SVGElementTagNameMap, keyof HTMLElementTagNameMap> & H
 export type KnownTag = keyof TagElementMap;
 
 /** 要素 E に書ける属性とイベント (tag と children を除く) */
-type ElementAttrs<E extends Element> = BaseNodeProps & (E extends SVGElement ? SvgAttrs<E> : TagAttrs<E>) & EventProps<E>;
+type ElementAttrs<E extends Element> = BaseNodeProps & (E extends SVGElement ? SvgAttrs<E> : TagAttrs<E>) & EventProps;
 
 /**
  * タグ K に書ける属性とイベント (子は含まない)。自分の部品の props を「土台のタグの属性 + 自分の props」に

@@ -16,12 +16,14 @@
 //
 // 使い方:
 //   const pane = app.use(createScrollPane({ follow: 'bottom', threshold: 50 }));
-//   render 内で毎回呼ぶ: pane({ children: [...messages] })
+//   render 内で毎回呼ぶ: pane(messages)
 //   強制的に端まで (例: ユーザー送信時): pane.scrollToBottom() / pane.scrollToTop()
 
-import type { ClassValue, RicNode, StyleValue } from '../types.js';
+import { component } from '../tags.js';
+import type { AttrsOf, RicNode } from '../types.js';
 import { type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { div } from './internal/tags.js';
 
 export type ScrollPaneFollow = 'bottom' | 'top' | 'none';
 
@@ -32,14 +34,10 @@ export interface CreateScrollPaneOptions {
   threshold?: number;
 }
 
-export interface ScrollPaneProps {
-  children?: RicNode | RicNode[];
-  class?: ClassValue;
-  style?: StyleValue;
-  [key: string]: unknown;
-}
+/** `<div>` の属性とイベント */
+export type ScrollPaneProps = AttrsOf<'div'>;
 
-export interface ScrollPaneInstance extends Component<ScrollPaneProps> {
+export interface ScrollPaneInstance extends Component<ScrollPaneProps, RicNode> {
   scrollToBottom(): void;
   scrollToTop(): void;
 }
@@ -49,7 +47,7 @@ let nextScrollPaneId = 0;
 /**
  * 端まで自動追従するスクロール領域を作る (チャット UI 等)。状態を持つため `app.use()` で登録する。
  *   const pane = app.use(createScrollPane({ follow: 'bottom' }));
- *   pane({ children: [...messages] })
+ *   pane(messages)
  */
 export const createScrollPane = (options: CreateScrollPaneOptions = {}): ScrollPaneInstance => {
   const { follow = 'bottom', threshold = 50 } = options;
@@ -142,11 +140,11 @@ export const createScrollPane = (options: CreateScrollPaneOptions = {}): ScrollP
     if (typeof setTimeout !== 'undefined') applyBackstopId = setTimeout(run, 200);
   };
 
-  const inst = ((props: ScrollPaneProps = {}): RicNode => {
+  const inst = component<ScrollPaneProps>((props, children) => {
     const host = guard.ensure();
     if (!host) return null;
 
-    const { children = [], class: extraClass, style, onscroll, ...rest } = props;
+    const { class: extraClass, style, onscroll, ...rest } = props;
 
     // render 前に「追従中か」を計測。DOM がまだ無い場合 (初回) は false。
     const el = findEl();
@@ -158,20 +156,21 @@ export const createScrollPane = (options: CreateScrollPaneOptions = {}): ScrollP
     // 描画後にスクロール位置を適用する (rAF + 200ms バックストップの二重化、App-E #5)
     scheduleApplyScroll();
 
-    return {
-      ...rest,
-      tag: 'div',
-      class: mergeClass('ric-scroll-pane', extraClass),
-      'data-ricdom-role': UI_ROLE.scrollPane,
-      'data-ricdom-scroll-pane-id': String(id),
-      style: { ...(style ?? {}), overflowY: 'auto' },
-      // 端から離れたかを見る (上のコメント)。利用者が渡した onscroll も呼ぶ。
-      onscroll: (ev: Event) => {
-        noteScroll(ev.currentTarget as HTMLElement);
-        if (typeof onscroll === 'function') (onscroll as (ev: Event) => void)(ev);
+    return div(
+      {
+        ...rest,
+        class: mergeClass('ric-scroll-pane', extraClass),
+        'data-ricdom-role': UI_ROLE.scrollPane,
+        'data-ricdom-scroll-pane-id': String(id),
+        style: { ...(style ?? {}), overflowY: 'auto' },
+        // 端から離れたかを見る (上のコメント)。利用者が渡した onscroll も呼ぶ。
+        onscroll: (ev: Event) => {
+          noteScroll(ev.currentTarget as HTMLElement);
+          onscroll?.(ev);
+        },
       },
       children,
-    } as unknown as RicNode;
+    );
   }) as ScrollPaneInstance;
 
   inst.attach = guard.attach;

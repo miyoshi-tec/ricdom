@@ -16,7 +16,7 @@ describe('実ブラウザ: createDropdown', () => {
   it('viewport 上部のトリガーは below 方向に開く (通常ケース)', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢', children: [{ tag: 'div', children: ['項目'] }] }) : null));
+    const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢' }, { tag: 'div', children: ['項目'] }) : null));
     dd = handle.use(createDropdown());
     await flush();
 
@@ -32,7 +32,7 @@ describe('実ブラウザ: createDropdown', () => {
       dd
         ? [
             { tag: 'div', style: { height: '92vh' } }, // トリガーを画面下端付近まで押し下げる
-            dd({ label: '選択肢', children: Array.from({ length: 12 }, (_, i) => ({ tag: 'div', children: [`項目 ${i}`] })) }),
+            dd({ label: '選択肢' }, Array.from({ length: 12 }, (_, i) => ({ tag: 'div', children: [`項目 ${i}`] }))),
           ]
         : null,
     );
@@ -53,7 +53,7 @@ describe('実ブラウザ: createDropdown', () => {
   it('label モードでは本体の minWidth がトリガー幅に合わせて実測される', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ label: '幅の広いラベルです', children: [{ tag: 'div', children: ['項目'] }] }) : null));
+    const handle = createApp('#app', {}, () => (dd ? dd({ label: '幅の広いラベルです' }, { tag: 'div', children: ['項目'] }) : null));
     dd = handle.use(createDropdown());
     await flush();
 
@@ -82,7 +82,7 @@ describe('実ブラウザ: createDropdown', () => {
     const buildAndMeasure = async (triggerStyle: { left?: string; right?: string }): Promise<{ width: number; right: number }> => {
       const app = setupApp();
       let dd: ReturnType<typeof createDropdown>;
-      const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢', children: [{ tag: 'div', children: [LONG_TEXT] }] }) : null));
+      const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢' }, { tag: 'div', children: [LONG_TEXT] }) : null));
       dd = handle.use(createDropdown());
       await flush();
       const trigger = app.querySelector('button')!;
@@ -114,7 +114,7 @@ describe('実ブラウザ: createDropdown の light dismiss (2.0.0-alpha.12)', (
   it('外側のボタンをクリックすると閉じ、かつそのクリックがボタンの onclick まで届く (修正前は閉じるだけでボタンは呼ばれなかった)', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢', children: [{ tag: 'div', children: ['項目'] }] }) : null));
+    const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢' }, { tag: 'div', children: ['項目'] }) : null));
     dd = handle.use(createDropdown());
     await flush();
 
@@ -141,7 +141,7 @@ describe('実ブラウザ: createDropdown の light dismiss (2.0.0-alpha.12)', (
   it('本体内のチェックボックスを切り替えても閉じない (外側判定に巻き込まれない)', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢', children: [{ tag: 'input', type: 'checkbox', id: 'chk' }] }) : null));
+    const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢' }, { tag: 'input', type: 'checkbox', id: 'chk' }) : null));
     dd = handle.use(createDropdown());
     await flush();
 
@@ -160,7 +160,7 @@ describe('実ブラウザ: createDropdown の light dismiss (2.0.0-alpha.12)', (
   it('トリガーを再クリックすると閉じてフォーカスが復帰する (outside pointerdown 判定はトリガー上のクリックを除外するため、二重に close が走らない)', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢', children: [{ tag: 'div', children: ['項目'] }] }) : null));
+    const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢' }, { tag: 'div', children: ['項目'] }) : null));
     dd = handle.use(createDropdown());
     await flush();
 
@@ -191,7 +191,7 @@ describe('実ブラウザ: createDropdown の close() とフォーカス / chevr
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () =>
-      dd ? dd({ label: '並び順', children: [{ tag: 'button', id: 'pick', onclick: () => dd.close(), children: ['名前順'] }] }) : null,
+      dd ? dd({ label: '並び順' }, { tag: 'button', id: 'pick', onclick: () => dd.close(), children: ['名前順'] }) : null,
     );
     dd = handle.use(createDropdown());
     await flush();
@@ -210,7 +210,7 @@ describe('実ブラウザ: createDropdown の close() とフォーカス / chevr
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () => ({
       tag: 'div',
-      children: [dd ? dd({ label: '並び順', children: [{ tag: 'div', children: ['項目'] }] }) : null, { tag: 'input', id: 'elsewhere' }],
+      children: [dd ? dd({ label: '並び順' }, { tag: 'div', children: ['項目'] }) : null, { tag: 'input', id: 'elsewhere' }],
     }));
     dd = handle.use(createDropdown());
     await flush();
@@ -232,7 +232,7 @@ describe('実ブラウザ: createDropdown の close() とフォーカス / chevr
     const app = setupApp();
     applyTheme(app, { theme: 'light' }); // すき間は --ric-gap なので、テーマが無いと 0 になる
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? { tag: 'div', style: { display: 'flex' }, children: [dd({ label: '並び順: name', chevron: true, children: [{ tag: 'div', children: ['項目'] }] })] } : null));
+    const handle = createApp('#app', {}, () => (dd ? { tag: 'div', style: { display: 'flex' }, children: [dd({ label: '並び順: name', chevron: true }, { tag: 'div', children: ['項目'] })] } : null));
     dd = handle.use(createDropdown());
     await flush();
 

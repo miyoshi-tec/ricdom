@@ -76,7 +76,7 @@ const CASES: PortalCase[] = [
       let menu: ReturnType<typeof createPopup>;
       const handle = createApp('#app', {}, () => [
         { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
-        menu ? menu({ trigger: ['⋯'], children: [{ tag: 'button', class: 'ric-button', children: ['A'] }] }) : null,
+        menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
       ]);
       menu = handle.use(createPopup());
       await flush();
@@ -100,7 +100,7 @@ const CASES: PortalCase[] = [
       let dd: ReturnType<typeof createDropdown>;
       const handle = createApp('#app', {}, () => [
         { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
-        dd ? dd({ label: '選択肢', children: [{ tag: 'div', children: ['項目'] }] }) : null,
+        dd ? dd({ label: '選択肢' }, { tag: 'div', children: ['項目'] }) : null,
       ]);
       dd = handle.use(createDropdown());
       await flush();
@@ -124,7 +124,7 @@ const CASES: PortalCase[] = [
       let tip: ReturnType<typeof createTooltip>;
       const handle = createApp('#app', {}, () => [
         { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
-        tip ? tip({ content: 'ヒント', children: [{ tag: 'button', children: ['?'] }] }) : null,
+        tip ? tip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }) : null,
       ]);
       tip = handle.use(createTooltip());
       await flush();
@@ -179,7 +179,7 @@ const CASES: PortalCase[] = [
       let dlg: ReturnType<typeof createDialog>;
       const handle = createApp('#app', {}, () => [
         { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
-        dlg ? dlg({ triggerChildren: ['開く'], title: 't', children: ['本文'] }) : null,
+        dlg ? dlg({ triggerChildren: ['開く'], title: 't' }, '本文') : null,
       ]);
       dlg = handle.use(createDialog());
       await flush();
@@ -228,7 +228,7 @@ const WIDTH_CASES: WidthCase[] = [
       const app = setupApp();
       let menu: ReturnType<typeof createPopup>;
       // `.ric-button` は white-space:nowrap を持つため使わない (uiPopup.test.ts と同じ理由)。
-      const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'], children: [{ tag: 'div', children: [LONG_TEXT] }] }) : null));
+      const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'div', children: [LONG_TEXT] }) : null));
       menu = handle.use(createPopup());
       await flush();
       const trigger = app.querySelector('button')!;
@@ -244,7 +244,7 @@ const WIDTH_CASES: WidthCase[] = [
     build: async (triggerStyle) => {
       const app = setupApp();
       let dd: ReturnType<typeof createDropdown>;
-      const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢', children: [{ tag: 'div', children: [LONG_TEXT] }] }) : null));
+      const handle = createApp('#app', {}, () => (dd ? dd({ label: '選択肢' }, { tag: 'div', children: [LONG_TEXT] }) : null));
       dd = handle.use(createDropdown());
       await flush();
       const trigger = app.querySelector('button')!;

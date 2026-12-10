@@ -85,7 +85,7 @@ describe('uiProgress', () => {
 
   it('children (補足の文) と action (やめるボタンなど) は棒の下の行に出す。どちらも無ければ行ごと出さない', () => {
     const cancel = { tag: 'button', children: ['やめる'] };
-    const node = uiProgress({ value: 0.5, children: ['はじめてから 12 びょう'], action: cancel }) as unknown as TestNode;
+    const node = uiProgress({ value: 0.5, action: cancel }, 'はじめてから 12 びょう') as unknown as TestNode;
     expect(find(node, 'ric-progress__detail')!.children).toEqual(['はじめてから 12 びょう']);
     expect(find(node, 'ric-progress__action')!.children).toEqual([cancel]);
     // 補足の文は毎秒変わりうるので status にしない (読み上げさせない)

@@ -13,25 +13,19 @@
 // (src/dom.ts、`tag === 'select' && 'value' in attrs` の特別扱い) ため、部品側は素直に
 // value を渡すだけでよい (設計書「options、value/option 構築順はコアが解決済み」)。
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import type { AttrsOf, RicElementNode, RicNode } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { button, option, select } from './internal/tags.js';
 
 export interface UiSelectOption {
   value: string;
   label?: string | number;
 }
 
-export interface UiSelectProps {
-  value?: string;
+/** `<select>` の属性とイベント + 次の props */
+export interface UiSelectProps extends AttrsOf<'select'> {
   options?: (string | UiSelectOption)[];
   placeholder?: string;
-  disabled?: boolean;
-  class?: ClassValue;
-  // rest スプレッド経由で常に透過されていたが、型に無かった (App-E の指摘、2.0.0-alpha.9)。
-  /** inline style。任意の属性と同じく要素にそのまま渡る (型の補完用に宣言している)。 */
-  style?: StyleValue;
-  onchange?: (ev: Event) => void;
-  [key: string]: unknown;
 }
 
 // label を省略した { value } は value を表示する (HTML の <option value="x"> と同じ。
@@ -44,10 +38,10 @@ const normalizeOption = (opt: string | UiSelectOption): UiSelectOption => (typeo
  */
 export const uiSelect = ({ value = '', options = [], placeholder, disabled = false, class: extraClass, onchange, ...rest }: UiSelectProps = {}): RicNode => {
   const optionNodes: RicNode[] = [
-    ...(placeholder ? [{ tag: 'option', value: '', disabled: true, children: [placeholder] } as RicElementNode] : []),
+    ...(placeholder ? [option({ value: '', disabled: true }, placeholder)] : []),
     ...options.map((opt) => {
       const { value: v, label: l } = normalizeOption(opt);
-      return { tag: 'option', value: String(v), children: [String(l)] } as RicElementNode;
+      return option({ value: String(v) }, String(l));
     }),
   ];
 
@@ -68,16 +62,18 @@ export const uiSelect = ({ value = '', options = [], placeholder, disabled = fal
   //     CSS 側で固定している (cssTemplates.ts の SELECT_CSS 直前のコメント、2.0.0-alpha.35)。
   //   - base-select に対応していないブラウザでは、<select> は option 以外の子を描かないので
   //     従来どおりの見た目になる。
-  const selectedContent = { tag: 'button', children: [{ tag: 'selectedcontent', island: true }] } as RicElementNode;
+  const selectedContent = button({ tag: 'selectedcontent', island: true });
 
-  return {
-    ...rest,
-    tag: 'select',
-    class: mergeClass('ric-select', extraClass),
-    'data-ricdom-role': UI_ROLE.select,
-    value,
-    ...(onchange ? { onchange } : {}),
-    ...(disabled ? { disabled: true } : {}),
-    children: [selectedContent, ...optionNodes],
-  } as RicElementNode;
+  return select(
+    {
+      ...rest,
+      class: mergeClass('ric-select', extraClass),
+      'data-ricdom-role': UI_ROLE.select,
+      value,
+      ...(onchange ? { onchange } : {}),
+      ...(disabled ? { disabled: true } : {}),
+    },
+    selectedContent,
+    ...optionNodes,
+  );
 };
