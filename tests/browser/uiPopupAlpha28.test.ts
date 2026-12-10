@@ -17,7 +17,7 @@ import { createPopup } from '../../src/ui/popup.js';
 import { createDropdown } from '../../src/ui/dropdown.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
-import { flush, settled } from '../_helpers/dom.js';
+import { flush, place, settled } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -47,7 +47,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     themedHost('<div id="app"></div>');
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'button', id: 'item', children: ['A'] }) : null));
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
     await userEvent.click(document.querySelector('#app button')!);
     await settle();
@@ -59,15 +59,14 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
 
   it('2a. openAt(要素) で開いたあと、その要素を含むスクロール領域をスクロールすると閉じる', async () => {
     themedHost('<div id="scroller" style="height:120px;overflow:auto"><div id="app"></div></div>');
-    let menu: ReturnType<typeof createPopup>;
+    const menu = createPopup(); // state に置くと、最初の描画の前に登録される
     const handle = createApp(
       '#app',
-      {},
+      { menu },
       () => [
         ...Array.from({ length: 20 }, (_, i) => ({ tag: 'div', style: { height: '30px' }, children: [{ tag: 'button', id: `row-${i}`, onclick: (e: MouseEvent) => menu.openAt(e.currentTarget as HTMLElement), children: ['⋯'] }] })),
         menu({ tag: 'button', children: ['Trash'] }),
       ],
-      { setup: (a) => { menu = a.use(createPopup()); } },
     );
     await flush();
     await userEvent.click(document.getElementById('row-1')!);
@@ -85,9 +84,9 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     themedHost('<div style="height:40px"></div><div id="app"></div><div style="height:3000px"></div>');
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () =>
-      dd ? dd({ trigger: 'Sort' }, Array.from({ length: 40 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] }))) : null,
+      dd ? dd() : null,
     );
-    dd = handle.use(createDropdown());
+    dd = place(handle, createDropdown({ trigger: 'Sort' }, Array.from({ length: 40 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] }))));
     await flush();
     await userEvent.click(document.querySelector('#app button')!);
     await settle();
@@ -113,7 +112,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     const handle = createApp('#app', {}, () =>
       menu ? menu({ trigger: ['⋯'] }, Array.from({ length: 60 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] }))) : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
     await userEvent.click(document.querySelector('#app button')!);
     expectFitsViewport(await settled(body));
@@ -126,7 +125,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     const handle = createApp('#app', {}, () =>
       menu ? menu({ trigger: ['⋯'] }, Array.from({ length: 60 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] }))) : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
     const trigger = document.querySelector('#app button')!;
     await userEvent.click(trigger);
@@ -140,9 +139,9 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
     themedHost(`<div style="height:${Math.round(innerHeight / 2) - 20}px"></div><div id="app"></div>`);
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () =>
-      dd ? dd({ trigger: '一覧' }, Array.from({ length: 60 }, (_, i) => ({ tag: 'div', children: [`item ${i}`] }))) : null,
+      dd ? dd() : null,
     );
-    dd = handle.use(createDropdown());
+    dd = place(handle, createDropdown({ trigger: '一覧' }, Array.from({ length: 60 }, (_, i) => ({ tag: 'div', children: [`item ${i}`] }))));
     await flush();
     await userEvent.click(document.querySelector('#app button')!);
     expectFitsViewport(await settled(body));
@@ -162,7 +161,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
         )
         : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
     await userEvent.click(document.querySelector('#app button')!);
     await settle();
@@ -189,7 +188,7 @@ describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B �
         )
         : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
     const btn = document.querySelector('#app button')!;
     expect(btn.getAttribute('title')).toBe('Theme (now: light)');

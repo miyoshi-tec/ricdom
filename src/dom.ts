@@ -234,10 +234,10 @@ const applyAttributesToElement = (el: HTMLElement | SVGElement, normalized: Norm
     if (isEventHandlerKey(key)) {
       if (typeof val === 'function') (el as unknown as Record<string, unknown>)[key] = val;
       else if (val === null) (el as unknown as Record<string, unknown>)[key] = null;
-    } else if (DOM_PROPERTY_KEYS.has(key)) {
+    } else if (typeof val !== 'function' && DOM_PROPERTY_KEYS.has(key)) {
       (el as unknown as Record<string, unknown>)[key] = val;
     } else {
-      applyPlainAttr(el, key, val);
+      applyPlainAttr(el, key, val); // 関数はここで知らせて、何も設定しない (プロパティに入れると true として働く)
     }
   }
 };
@@ -354,6 +354,8 @@ const patchAttributes = (prevNormalized: NormalizedElement, nextNormalized: Norm
       // (render 関数の中で毎回新しいクロージャを作るのが普通の使い方なので、
       // 参照は毎回新しい。同一参照でも最新クロージャに差し替わることを保証する)
       (el as unknown as Record<string, unknown>)[key] = typeof val === 'function' ? val : null;
+    } else if (typeof val === 'function') {
+      applyPlainAttr(el, key, val); // 関数は知らせるだけ (最初の描画と同じ)
     } else if (FORCE_REAPPLY_DOM_KEYS.has(key)) {
       if (key === 'value' && shouldSkipValueReapply(el)) continue; // 編集中ガード (設計書 §3.2)
       (el as unknown as Record<string, unknown>)[key] = val;

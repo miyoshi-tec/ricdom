@@ -209,7 +209,7 @@ export type RicNode = string | number | null | false | undefined | RicElementNod
 
 // 設計書 §3.4 (portal は §3.5)。
 /**
- * `app.use(part)` が part に渡すホストコンテキスト。
+ * アプリが、state の 1 段目に置かれた部品に渡すホストコンテキスト。
  * `{ notify(): void; portal: Element; app: App }` 相当。
  * portal は「この app に 1 つ」の portal 要素 (`createApp` の第 4 引数
  * `portalTo` を指定しなければ自動生成される)。
@@ -217,30 +217,34 @@ export type RicNode = string | number | null | false | undefined | RicElementNod
 export interface Host {
   /** 再描画を要求する (state への代入と同じスケジューラを共有する) */
   notify(): void;
-  /** この app の portal 要素。`use()` された部品はここへ描画する。 */
+  /** この app の portal 要素。登録された部品はここへ描画する。 */
   portal: Element;
   // state を props 経由で明示的に渡す設計は v1 踏襲。
   /**
    * この part を登録した app インスタンス。
-   * `App<S>` の `S` は part 側からは未知なので `App<any>` で受ける (`UsePart`/`Component<P>`
+   * `App<S>` の `S` は part 側からは未知なので `App<any>` で受ける (`Part`/`Component<P>`
    * は特定の state 型に依存しない汎用部品契約であるため。state を読みたい場合は
    * render 側で `dlg(props)` の props 経由で明示的に渡す)。
    */
   app: App<any>;
+  /** render 関数を呼んでいる間だけ true。部品は、これで「描く」と「変える」を見分ける */
+  readonly rendering: boolean;
 }
 
 // 設計書 §3.4 / B1 の解消: v1 の `__notify` 暗黙注入と違い、置き場所を間違えようがない構造。
 /**
- * `app.use(part)` に渡す部品の契約。
+ * 部品の契約。attach を持つ関数を state の 1 段目に置くと、アプリが登録する (設計書 §70)。
  * 状態を持つ部品 (dialog/popup/toast/tooltip 等、`ricdom/ui` の `Component<P>` はこれを実装する)
- * はこのインターフェースを実装し、`app.use()` を経由して初めて `notify`/`portal` を受け取る。
- * **`use()` を経由しない呼び出しは host が無いため、部品側が「初回だけ console.error して
- * 何も描画しない」ことで検知する**。
+ * はこのインターフェースを実装し、登録されて初めて `notify`/`portal` を受け取る。
+ * **登録されていない部品は host が無いため、部品側が「初回だけ console.error して
+ * 何も描画しない」ことで知らせる**。
  */
-export interface UsePart {
-  /** app.use() に登録された瞬間に呼ばれる。host (notify/portal/app) を受け取る。 */
-  attach?: (host: Host) => void;
-  /** app.unmount() 等で登録解除される際に呼ばれる。以後 attach 済みでも再度呼ばれない。 */
+export interface Part {
+  /** 部品は関数 (描くとき・変えるときに呼ぶ)。関数でないものは、state に置いても登録されない */
+  (...args: any[]): unknown;
+  /** 登録された瞬間に呼ばれる。host (notify/portal/app) を受け取る。 */
+  attach: (host: Host) => void;
+  /** キーが消えた・入れ替わった・アプリが外れたときに呼ばれる。 */
   dispose?: () => void;
   // v1 の `_page_portal_queue` (push/drain のグローバルバッファ) の後継 — page への
   // 依存を排除し、「自分の app の portal」に描画先が閉じる (設計書 §3.5 / B2 の解消)。
@@ -276,9 +280,6 @@ export type App<S extends object> = S & {
   // v1 の next_render 契約継承、設計書 §3.3。
   /** 次に完了する render を待つ Promise。render 予約が無ければ resolve しない。 */
   nextRender(): Promise<void>;
-  // 設計書 §3.4。
-  /** 部品を登録し、host (notify/portal/app) を渡す。戻り値は渡した part 自身。 */
-  use<T extends UsePart>(part: T): T;
   /** インスタンスを破棄し、以降の再描画・タイマーを止める */
   unmount(): void;
   /** ref 名 → DOM 要素。render 後に再収集される */
@@ -286,23 +287,11 @@ export type App<S extends object> = S & {
 };
 
 // `portalTo`: 設計書 §3.5、v1 の `portal_to` 要望を吸収。
-// `setup`: パイロット移行 (App-K) の報告 #5 対応 (設計書に言及なし、
-// 実装からのフィードバックで追加)。`setup` が無かった間は、初回だけ「プレースホルダを返し、
-// use() 後に renderNow()」の 2 段構えが必要になっていた。
 /**
  * `createApp` の第 4 引数 (省略可)。
  * `portalTo`: portal の描画先を任意の要素に差し替える。
  * 省略時は `createApp` が target 直下に `<div data-ricdom-role="portal">` を自動生成する。
- * `setup`: 初回 render の直前 (app と portal が用意された後) に 1 回だけ呼ばれる。
- * ここで `app.use()` した部品は初回 render から使える — `setup` を使わない場合、
- * `app.use()` は初回 render の*後*にしか実行できない (`createApp` は生成時に同期初回描画する)。
  */
-export interface CreateAppOptions<S extends object = any> {
+export interface CreateAppOptions {
   portalTo?: Element;
-  /**
-   * 初回 render の直前に 1 回だけ呼ばれるセットアップ関数。例外は `console.error` に
-   * 変換され、初回 render はそのまま続行される (throw しない方針の継承)。
-   * 無効な `target`/`state`/`render` で NOOP App が返る場合は呼ばれない。
-   */
-  setup?: (app: App<S>) => void;
 }

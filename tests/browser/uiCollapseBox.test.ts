@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createCollapseBox } from '../../src/ui/collapseBox.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp, until } from '../_helpers/dom.js';
+import { flush, place, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -18,7 +18,7 @@ describe('実ブラウザ: createCollapseBox', () => {
     const handle = createApp('#app', {}, () =>
       box ? box({ duration: 50, open: visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
     );
-    box = handle.use(createCollapseBox());
+    box = place(handle, createCollapseBox());
     await flush();
     expect(app.querySelector('.ric-collapse-box')).toBeNull();
 
@@ -40,7 +40,7 @@ describe('実ブラウザ: createCollapseBox', () => {
     const handle = createApp('#app', {}, () =>
       box ? box({ duration: 50, open: visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
     );
-    box = handle.use(createCollapseBox());
+    box = place(handle, createCollapseBox());
     await flush();
     await flush(300); // open 完了まで待つ
     expect(app.querySelector('.ric-collapse-box')).not.toBeNull();
@@ -66,7 +66,7 @@ describe('実ブラウザ: createCollapseBox を中身が空のまま開いて�
     const handle = createApp('#app', {}, () =>
       box ? box({ direction, duration: 50, open: data.visible }, data.rows.map((r) => ({ tag: 'p', style: { margin: '0', height: '30px', width: '80px' }, children: [r] }))) : null,
     );
-    box = handle.use(createCollapseBox());
+    box = place(handle, createCollapseBox());
     await flush();
     return { app, handle, data };
   };
@@ -95,7 +95,7 @@ describe('実ブラウザ: createCollapseBox を中身が空のまま開いて�
     let box: ReturnType<typeof createCollapseBox>;
     const data = { visible: false };
     const handle = createApp('#app', {}, () => (box ? box({ duration: 300, open: data.visible }, { tag: 'p', style: { margin: '0', height: '200px' }, children: ['x'] }) : null));
-    box = handle.use(createCollapseBox());
+    box = place(handle, createCollapseBox());
     await flush();
     data.visible = true;
     handle.renderNow();

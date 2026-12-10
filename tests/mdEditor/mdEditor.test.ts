@@ -1,6 +1,6 @@
 // createMdEditor (src/mdEditor/mdEditor.ts、設計書 §3.4 部品契約)
 //
-// jsdom (レイアウト無し) での確認範囲: use() 忘れ検知、DOM 構造/role、highlight:'none' の
+// jsdom (レイアウト無し) での確認範囲: 登録忘れの検知、DOM 構造/role、highlight:'none' の
 // identity フォールバック、ref/rest スプレッドの透過、input イベントでミラーが同期的に
 // (await 無しで) 更新されること、閾値超えフォールバック、dispose() が例外を投げないこと。
 // 実レイアウト (折返し幅が textarea と一致すること等) は tests/browser/uiMdEditor.test.ts
@@ -10,16 +10,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createMdEditor } from '../../src/mdEditor/mdEditor.js';
 import { uiTextarea } from '../../src/ui/textarea.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
-describe('createMdEditor: use() 忘れ検知 (設計書 A)', () => {
+describe('createMdEditor: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => errorSpy.mockRestore());
 
-  it('use() されていないインスタンスを直接呼ぶと console.error を出し null を返す', () => {
+  it('state に置いていない部品を直接呼ぶと console.error を出し null を返す', () => {
     const md = createMdEditor();
     expect(md({})).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
@@ -31,19 +31,20 @@ describe('createMdEditor: highlight:"none" は uiTextarea と見分けが付か�
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const props = { value: 'hello', placeholder: 'memo', class: 'extra', highlight: 'none' as const };
-    const handle = createApp('#app', {}, () => (md ? md(props) : null));
-    md = handle.use(createMdEditor());
+    let node: unknown; // 部品がノードを返すのは render の中だけ (外で呼ぶと、変えるだけで null)
+    const handle = createApp('#app', {}, () => (md ? (node = md(props)) : null));
+    md = place(handle, createMdEditor());
     await flush();
 
     const { highlight: _highlight, ...rest } = props;
-    expect(md({ ...props })).toEqual(uiTextarea(rest));
+    expect(node).toEqual(uiTextarea(rest));
   });
 
   it('.ric-md-editor ラッパーが描画されない', async () => {
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: 'x', highlight: 'none' }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
 
     expect(app.querySelector('.ric-md-editor')).toBeNull();
@@ -56,7 +57,7 @@ describe('createMdEditor: DOM 構造・role', () => {
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '# hi' }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
 
     const wrapper = app.querySelector('.ric-md-editor') as HTMLElement;
@@ -83,8 +84,8 @@ describe('createMdEditor: DOM 構造・role', () => {
     const handle = createApp('#app', {}, () =>
       mdA !== undefined && mdB !== undefined ? [{ tag: 'div', id: 'a', children: [mdA({})] }, { tag: 'div', id: 'b', children: [mdB({})] }] : null,
     );
-    mdA = handle.use(createMdEditor());
-    mdB = handle.use(createMdEditor());
+    mdA = place(handle, createMdEditor());
+    mdB = place(handle, createMdEditor());
     await flush();
 
     const idA = app.querySelector('#a .ric-md-editor')!.getAttribute('data-ricdom-md-editor-id');
@@ -98,7 +99,7 @@ describe('createMdEditor: ref / rest スプレッド', () => {
     setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '', ref: 'body' }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
 
     const el = handle.refs.get('body');
@@ -110,7 +111,7 @@ describe('createMdEditor: ref / rest スプレッド', () => {
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '', placeholder: 'write here', 'data-testid': 'body-editor' }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
 
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
@@ -120,15 +121,20 @@ describe('createMdEditor: ref / rest スプレッド', () => {
 });
 
 describe('createMdEditor: consumer ハンドラが呼ばれる', () => {
-  it('oninput/onkeydown/onpaste が呼ばれる', async () => {
+  it('oninput/onkeydown/onpaste は、描いただけでは呼ばれず、イベントが来たときにそのイベントで呼ばれる', async () => {
     const app = setupApp();
     const oninput = vi.fn();
     const onkeydown = vi.fn();
     const onpaste = vi.fn();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '', oninput, onkeydown, onpaste }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
+
+    // on… は関数そのものが値。描くときに呼ばれる値 (関数で渡した指定) としては扱わない
+    expect(oninput).not.toHaveBeenCalled();
+    expect(onkeydown).not.toHaveBeenCalled();
+    expect(onpaste).not.toHaveBeenCalled();
 
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
     textarea.value = 'typed';
@@ -139,13 +145,15 @@ describe('createMdEditor: consumer ハンドラが呼ばれる', () => {
     expect(oninput).toHaveBeenCalledTimes(1);
     expect(onkeydown).toHaveBeenCalledTimes(1);
     expect(onpaste).toHaveBeenCalledTimes(1);
+    expect(oninput.mock.calls[0]![0]).toBeInstanceOf(Event);
+    expect((onkeydown.mock.calls[0]![0] as KeyboardEvent).key).toBe('a');
   });
 
   it('input イベント後、await 無しで同期的にミラーの textContent が value と一致する (末尾ゼロ幅を除く)', async () => {
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '' }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
 
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
@@ -195,7 +203,7 @@ describe('createMdEditor: highlight.js が知らない言語名では highlight(
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     handle.renderNow();
     await flush();
     return { app, textarea: app.querySelector('textarea') as HTMLTextAreaElement, mirror: app.querySelector('pre.ric-md-editor__mirror') as HTMLElement };
@@ -238,7 +246,7 @@ describe('createMdEditor: maxHighlightLength 超えのフォールバック', ()
     let md: ReturnType<typeof createMdEditor>;
     const longValue = 'x'.repeat(50);
     const handle = createApp('#app', {}, () => (md ? md({ value: longValue, maxHighlightLength: 10 }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
 
     expect(app.querySelector('.ric-md-editor')).toBeNull();
@@ -252,7 +260,7 @@ describe('createMdEditor: wrapperClass / wrapperStyle (alpha.17、App-C 追報 4
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: 'x', wrapperClass: 'my-wrapper', class: 'my-textarea' }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
 
     const wrapper = app.querySelector('.ric-md-editor') as HTMLElement;
@@ -266,7 +274,7 @@ describe('createMdEditor: wrapperClass / wrapperStyle (alpha.17、App-C 追報 4
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: 'x', wrapperStyle: { height: '240px' } }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
 
     const wrapper = app.querySelector('.ric-md-editor') as HTMLElement;
@@ -283,12 +291,12 @@ describe('createMdEditor: wrapperClass / wrapperStyle (alpha.17、App-C 追報 4
       wrapperStyle: { height: '240px' },
       highlight: 'none' as const,
     };
-    const handle = createApp('#app', {}, () => (md ? md(props) : null));
-    md = handle.use(createMdEditor());
+    let node: unknown;
+    const handle = createApp('#app', {}, () => (md ? (node = md(props)) : null));
+    md = place(handle, createMdEditor());
     await flush();
 
     const { highlight: _highlight, wrapperClass: _wrapperClass, wrapperStyle: _wrapperStyle, ...rest } = props;
-    const node = md({ ...props });
     expect(node).toEqual(uiTextarea(rest));
     // deep check: wrapperClass/wrapperStyle の痕跡がノードのどこにも無いことも直接確認する
     expect(JSON.stringify(node)).not.toContain('my-wrapper');
@@ -306,7 +314,7 @@ describe('createMdEditor: dispose', () => {
     setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: 'x' }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
 
     expect(() => handle.unmount()).not.toThrow();

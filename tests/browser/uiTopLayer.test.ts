@@ -23,7 +23,7 @@ import { createPopup } from '../../src/ui/popup.js';
 import { createToast } from '../../src/ui/toast.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
-import { flush } from '../_helpers/dom.js';
+import { flush, place } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -50,9 +50,9 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
       mountInBar(css);
       let dlg: ReturnType<typeof createDialog>;
       const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 'T' }, 'body') : null));
-      dlg = handle.use(createDialog());
+      dlg = place(handle, createDialog());
       await flush();
-      dlg.open();
+      (dlg({ open: true }));
       await flush();
       await waitAnim();
 
@@ -75,7 +75,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
     applyTheme(document.getElementById('box')!, { theme: 'light' });
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null));
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     const trigger = document.querySelector('#app button') as HTMLElement;
@@ -97,7 +97,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
       toast?.();
       return { tag: 'span', children: ['x'] };
     });
-    toast = handle.use(createToast());
+    toast = place(handle, createToast());
     await flush();
     toast!.show('保存しました');
     await flush();
@@ -119,7 +119,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
       toast?.();
       return { tag: 'button', id: 'btn', style: { margin: '200px' }, onclick: () => { clicks++; }, children: ['press'] };
     });
-    toast = handle.use(createToast());
+    toast = place(handle, createToast());
     await flush();
     toast!.show('表示中');
     await flush();
@@ -145,7 +145,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
       toast?.();
       return null;
     });
-    toast = handle.use(createToast());
+    toast = place(handle, createToast());
     await flush();
     toast!.show('x');
     await flush();
@@ -168,7 +168,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
       },
       { portalTo: mine },
     );
-    toast = handle.use(createToast());
+    toast = place(handle, createToast());
     await flush();
     toast!.show('x');
     await flush();

@@ -18,6 +18,7 @@
 //   - document へのリスナーの付け外し (開いている間だけ付ける) と dispose
 
 import { ANIMATION_FALLBACK_MS, type Host } from './component.js';
+import { bakedDevMode, isDevMode } from './pureHelpers.js';
 import { closeOthers, type Exclusive } from './exclusiveRegistry.js';
 import { clampLeft, computeAnchoredLeft, computeFlipDir, computeFlipDirAt, fitHeight, measuringLeft, type Pos, posToStyle, shouldCloseOnScroll } from './popupPosition.js';
 
@@ -37,6 +38,10 @@ export interface FloatingMenuOptions {
   scrollAnchor?: () => HTMLElement | null;
   /** Escape 以外のキー (popup の矢印・Home・End)。開いている間だけ呼ばれる。 */
   onKey?: (ev: KeyboardEvent) => void;
+  /** トリガーから開くときの指定 (dropdown の幅など)。 */
+  fromTrigger?: OpenFromElementOptions;
+  /** 開いた・閉じ始めたときに呼ばれる (部品の onOpenChange へ)。props.open への代入で変えたときは呼ばない。 */
+  onChange?: (open: boolean) => void;
 }
 
 export interface OpenFromElementOptions {
@@ -82,6 +87,8 @@ export interface FloatingMenu {
   openAtPoint(x: number, y: number, restoreFocusTo: HTMLElement | null): void;
   /** リスナーを外す (部品の dispose から)。 */
   dispose(): void;
+  /** props.open を、メニューの開閉そのものにする: 読むと今の状態、渡すと開く・閉じる。 */
+  bindOpen(props: Record<string, unknown>): void;
 }
 
 // 実測前に向きを仮決めするときの、本体の高さの見込み (px)
@@ -104,6 +111,9 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   let placedFrom: HTMLElement | null = null;
 
   const notify = (): void => options.host()?.notify();
+  const shown = (): boolean => isOpen && !isClosing;
+  let wantOpen = false;
+  let viaProps = false;
 
   // 冪等 (isClosing を見る): 実際の animationend と ANIMATION_FALLBACK_MS のタイマーの両方から呼べる。
   // ricdom-ui.css を読み込み忘れている等でアニメーションが走らないと animationend は来ないので、
@@ -119,6 +129,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   const close = (): void => {
     if (isClosing || !isOpen) return;
     isClosing = true;
+    if (!viaProps) options.onChange?.(false);
     notify();
     if (typeof setTimeout !== 'undefined') setTimeout(handleAnimEnd, ANIMATION_FALLBACK_MS);
   };
@@ -128,7 +139,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     if (restoreFocusEl && typeof restoreFocusEl.focus === 'function') restoreFocusEl.focus();
   };
 
-  // 公開メソッドの close() (2.0.0-alpha.36): 本体の中のボタンが `dd.close()` を呼ぶ使い方では、
+  // アプリから閉じるとき (`s.dd({ open: false })`): 本体の中のボタンから閉じる使い方では、
   // そのボタンが本体ごと DOM から消えるので、フォーカスを戻さないと <body> に落ちる。
   // フォーカスが本体の外にあるとき (タイマーや外のボタンから閉じた) は、利用者がいま居る場所から
   // フォーカスを奪わないよう、何もしない。
@@ -181,6 +192,14 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
 
   const syncListeners = (): void => {
     if (typeof document === 'undefined') return;
+    // 作るときに open: true を渡された分。トリガーが描かれたあと (この描画の直後) に開く
+    if (wantOpen) {
+      wantOpen = false;
+      queueMicrotask(() => {
+        const el = options.triggerEl();
+        if (el && !shown()) openFromElement(el, options.fromTrigger);
+      });
+    }
     if (isOpen && !keydownBound) {
       document.addEventListener('keydown', handleKeydown);
       keydownBound = true;
@@ -243,6 +262,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     pos = posFor(dir);
     const canMeasure = typeof requestAnimationFrame !== 'undefined' && typeof document !== 'undefined';
     isMeasuring = canMeasure;
+    if (!shown() && !viaProps) options.onChange?.(true);
     isClosing = false;
     isOpen = true;
     notify();
@@ -300,6 +320,21 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   return {
     isOpen: () => isOpen,
     isClosing: () => isClosing,
+    bindOpen: (props) => {
+      Object.defineProperty(props, 'open', {
+        enumerable: true,
+        get: shown,
+        set: (next: unknown) => {
+          if ((bakedDevMode ?? isDevMode()) && typeof next === 'function') console.warn('ricdom: メニュー (createPopup / createDropdown) の open には、true か false を渡してください。関数は渡せません。');
+          const el = options.triggerEl();
+          viaProps = true; // 変えた側 (部品の共通の仕組み) が onOpenChange(next, 'api') を呼ぶ
+          if (next !== true) closeFromApi();
+          else if (el && !shown()) openFromElement(el, options.fromTrigger);
+          viaProps = false;
+          wantOpen = next === true && !el; // まだ描かれていない: 最初に描いたあとで開く
+        },
+      });
+    },
     dir: () => dir,
     bodyStyle: () => ({ ...posToStyle(pos), ...(isMeasuring ? { visibility: 'hidden' } : {}) }),
     anchorEl: () => anchorEl,

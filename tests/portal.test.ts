@@ -7,8 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { flush, setupApp } from './_helpers/dom.js';
-import type { UsePart } from '../src/types.js';
+import { fakePart, flush, place, setupApp } from './_helpers/dom.js';
 
 describe('portal: 既定 (自動生成)', () => {
   it('target 直下の末尾に data-ricdom-role="portal" が 1 つだけ生成される', async () => {
@@ -59,8 +58,7 @@ describe('portal: 既定 (自動生成)', () => {
     // portal パッチが画面に繋がっていないノードに対して行われる)。
     const app = setupApp();
     const handle = createApp('#app', { show: false }, (s) => (s.show ? { tag: 'div', id: 'x' } : null));
-    const part: UsePart = { renderPortal: () => ({ tag: 'span', id: 'out', children: ['portal-content'] }) };
-    handle.use(part);
+    place(handle, fakePart({ renderPortal: () => ({ tag: 'span', id: 'out', children: ['portal-content'] }) }));
     await flush();
 
     const portalBefore = app.querySelector('[data-ricdom-role="portal"]');
@@ -79,8 +77,7 @@ describe('portal: 既定 (自動生成)', () => {
   it('renderPortal() の戻り値が render サイクルごとに portal へ差分反映される', async () => {
     const app = setupApp();
     const handle = createApp('#app', { label: 'a' }, (s) => ({ tag: 'div', children: [s.label] }));
-    const part: UsePart = { renderPortal: () => ({ tag: 'span', id: 'out', children: [(handle as unknown as { label: string }).label] }) };
-    handle.use(part);
+    place(handle, fakePart({ renderPortal: () => ({ tag: 'span', id: 'out', children: [(handle as unknown as { label: string }).label] }) }));
     await flush();
     expect(app.querySelector('#out')!.textContent).toBe('a');
 
@@ -97,7 +94,7 @@ describe('portal: portalTo オプション (設計書 §3.5、v1 の portal_to �
     const external = document.getElementById('external-portal')!;
 
     const handle = createApp('#app', {}, () => ({ tag: 'div', id: 'main' }), { portalTo: external });
-    handle.use({ renderPortal: () => ({ tag: 'span', id: 'out', children: ['x'] }) });
+    place(handle, fakePart({ renderPortal: () => ({ tag: 'span', id: 'out', children: ['x'] }) }));
     await flush();
 
     expect(app.querySelector('[data-ricdom-role="portal"]')).toBeNull();
@@ -111,8 +108,8 @@ describe('portal: 複数 app = 複数 portal (独立)', () => {
     document.body.innerHTML = '<div id="app1"></div><div id="app2"></div>';
     const handle1 = createApp('#app1', {}, () => ({ tag: 'div' }));
     const handle2 = createApp('#app2', {}, () => ({ tag: 'div' }));
-    handle1.use({ renderPortal: () => ({ tag: 'span', id: 'p1', children: ['one'] }) });
-    handle2.use({ renderPortal: () => ({ tag: 'span', id: 'p2', children: ['two'] }) });
+    place(handle1, fakePart({ renderPortal: () => ({ tag: 'span', id: 'p1', children: ['one'] }) }));
+    place(handle2, fakePart({ renderPortal: () => ({ tag: 'span', id: 'p2', children: ['two'] }) }));
     await flush();
 
     const app1 = document.getElementById('app1')!;
@@ -124,16 +121,21 @@ describe('portal: 複数 app = 複数 portal (独立)', () => {
   });
 });
 
-describe('use() 忘れ検知は part の責務 (host が無いことを part 自身が検知する、設計書 §3.4)', () => {
-  it('use() されなかった part の renderPortal は app から一切呼ばれない', async () => {
+describe('portal に描くのは、state の 1 段目に置いた部品だけ', () => {
+  it('2 段目より深くに置いた部品と、state から消した部品の renderPortal は呼ばれない', async () => {
     const app = setupApp();
-    createApp('#app', {}, () => ({ tag: 'div' }));
-    let called = false;
-    // eslint 的には未使用だが「use() していないので当然呼ばれない」ことを確認する目的
-    const part: UsePart = { renderPortal: () => { called = true; return null; } };
-    void part;
+    const calls: string[] = [];
+    const part = (name: string) => fakePart({ renderPortal: () => { calls.push(name); return null; } });
+    const handle = createApp('#app', { top: part('top'), deep: { inner: part('deep') } } as Record<string, unknown>, () => ({ tag: 'div' }));
     await flush();
-    expect(called).toBe(false);
+    expect(calls).toContain('top');
+    expect(calls).not.toContain('deep');
+
+    delete handle.top;
+    await flush();
+    calls.length = 0;
+    handle.renderNow();
+    expect(calls).toEqual([]);
     expect(app.querySelector('[data-ricdom-role="portal"]')).not.toBeNull();
   });
 });

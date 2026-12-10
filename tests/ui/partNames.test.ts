@@ -1,6 +1,12 @@
 // @vitest-environment node
-// 状態を持つ部品の名前の規則 (2.0.0-alpha.43、設計書 §68)。公開している型そのものを読んで確かめるので、
+// 状態を持つ部品の名前の規則。公開している型そのものを読んで確かめるので、
 // 部品や props を足したときに規則から外れていれば、ここで落ちる。
+//   - 作る・変える・描くが同じ形: createX(props?, ...children) は引数を取り、部品は props を持つ
+//     (createToast と createFocusWhen だけは、指定を持たないので引数を取らない)
+//   - 部品が持つ値 x の通知は onXChange(next, …)。x があれば onXChange もある (逆も)。
+//     defaultX は無い (最初の値は createX に x で渡す)
+//   - 値の名前は open (boolean) / value / size / openFolders だけ
+//   - 値を読む・変えるメソッド (isOpen / open / close / getValue / getSize / toggle) は無い
 import { resolve } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -27,8 +33,14 @@ for (const file of entries) {
     parts.push({ name, params: signature.parameters.length, props: members(`${base}Props`), methods: members(`${base}Instance`) });
   }
 }
-const cap = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 const typeText = (p: ts.Symbol): string => (p.declarations![0] as ts.PropertySignature).type!.getText().replace(/\s+/g, ' ');
+
+const NO_ARGS = ['createFocusWhen', 'createToast']; // 指定を持たない部品
+const STATES = ['open', 'value', 'size', 'openFolders'];
+// 値はあるが、通知が無いもの。
+//   collapseBox の open: 利用者の操作では変わらない (アプリが渡すだけ)
+//   mdEditor の value: <textarea> の value そのもの。入力は、textarea と同じ oninput で受ける
+const NO_NOTICE = ['createCollapseBox.open', 'createMdEditor.value'];
 
 describe('状態を持つ部品の名前の規則', () => {
   it('前提: 全部の部品を読めている', () => {
@@ -37,22 +49,35 @@ describe('状態を持つ部品の名前の規則', () => {
       'createScrollPane', 'createSplitter', 'createTabs', 'createToast', 'createTooltip', 'createTweakPanel',
     ]);
     expect([...parts.find((p) => p.name === 'createSplitter')!.props.keys()]).toContain('onSizeChange');
+    expect([...parts.find((p) => p.name === 'createPopup')!.methods.keys()]).toContain('openAt');
   });
 
-  it.each(parts.map((p) => [p.name, p] as const))('%s', (_name, { params, props, methods }) => {
-    expect(params, 'create…() は引数を取らない').toBe(0);
-    for (const [name, symbol] of props) {
-      if (/^on[A-Z]/.test(name)) {
-        expect(name, '通知は on○○Change').toMatch(/^on[A-Z]\w*Change$/);
-        const state = name[2]!.toLowerCase() + name.slice(3, -'Change'.length);
-        expect([...props.keys()], `${name} には ${state} と default${cap(state)} がある`).toEqual(expect.arrayContaining([state, `default${cap(state)}`]));
-        expect(typeText(props.get(`default${cap(state)}`)!), `${state} と default${cap(state)} は同じ形`).toBe(typeText(props.get(state)!));
-        expect(typeText(symbol), `${name} の最初の引数は次の値`).toContain(`(next: ${typeText(props.get(state)!)}`);
-        expect(methods.has(`is${cap(state)}`) || methods.has(`get${cap(state)}`), `${state} を読むメソッドがある`).toBe(true);
-      }
-      if (/^default[A-Z]/.test(name)) expect(props.has(`on${name.slice('default'.length)}Change`), `${name} には通知がある`).toBe(true);
+  it.each(parts.map((p) => [p.name, p] as const))('%s', (name, { params, props, methods }) => {
+    if (NO_ARGS.includes(name)) {
+      expect(params, 'create…() は引数を取らない').toBe(0);
+      expect(methods.has('props'), '指定を持たない部品に props は無い').toBe(false);
+    } else {
+      expect(params, 'create…(props?, ...children) は引数を取る').toBeGreaterThan(0);
+      expect(methods.has('props'), '部品は props を持つ').toBe(true);
     }
+    for (const [prop, symbol] of props) {
+      if (/^on[A-Z]/.test(prop)) {
+        expect(prop, '通知は on○○Change').toMatch(/^on[A-Z]\w*Change$/);
+        const state = prop[2]!.toLowerCase() + prop.slice(3, -'Change'.length);
+        expect(STATES, `${state} は値の名前`).toContain(state);
+        expect(props.has(state), `${prop} には ${state} がある`).toBe(true);
+        expect(typeText(symbol), `${prop} の最初の引数は次の値`).toContain(`(next: ${typeText(props.get(state)!)}`);
+      }
+      expect(prop, 'defaultX は無い').not.toMatch(/^default[A-Z]/);
+    }
+    for (const state of STATES) {
+      if (!props.has(state)) continue;
+      const notice = `on${state[0]!.toUpperCase()}${state.slice(1)}Change`;
+      expect(props.has(notice), `${state} には ${notice} がある`).toBe(!NO_NOTICE.includes(`${name}.${state}`));
+    }
+    if (props.has('open')) expect(typeText(props.get('open')!), 'open は boolean').toBe('boolean');
     // 以前の言い方が戻ってこないように
     for (const old of ['visible', 'collapsed', 'active', 'dir', 'onToggle', 'onClose', 'onChange']) expect(props.has(old), old).toBe(false);
+    for (const old of ['open', 'close', 'isOpen', 'getValue', 'getSize', 'toggle']) expect(methods.has(old), `${old}() は無い`).toBe(false);
   });
 });

@@ -3,25 +3,24 @@
 // v1 (ric_ui/composite/create_ui_accordion.js) の移植。開閉パネルリスト、内部状態付き。
 //
 // v1 との相違点:
-//   - 状態を持つので `app.use(createAccordion())` で明示登録する (設計書 §3.4)。
+//   - 状態を持つので、state の 1 段目に置く (設計書 §70)。
 //   - a11y を新規実装 (v1 未対応): ヘッダは `<button aria-expanded aria-controls>`、
 //     パネルは `role="region"` + `aria-labelledby`。Enter/Space は `<button>` タグの
 //     ネイティブ挙動でそのまま満たされる (v1 も元々 `<button>` を使っていたため無料)。
 //   - `label` に文字列だけでなくノード (アイコン混在等) を渡せる契約は v1 から継承。
-//   - 開閉はアプリが持つ (`open`) ことも、部品が持つ (`defaultOpen`) こともできる。どちらでも
-//     `onOpenChange(next, key)` に「次の状態の全体」を渡すので、`s.sections = next` と書けば済む。
-//   - `setOpen()` のような命令的なメソッドは持たない: 外から変える方法は `open` の 1 つにする。
+//   - 開いている項目は `value` (key の配列、tabs の `value` と同じ名前)。`onValueChange(next, key)` に
+//     「次の状態の全体」を渡す。外から変えるときは、部品を呼ぶ: `s.acc({ value: [...] })` (設計書 §70)。
 //
 // アニメーション: `grid-template-rows: 0fr → 1fr` のトリックで auto 高さに対して
 // アニメーションする (scrollHeight 計測不要、v1 継承)。
 //
 // 使い方:
-//   const acc = app.use(createAccordion());
-//   部品が状態を持つ:   acc({ defaultOpen: { a: true }, items: [{ key: 'a', label: 'A', children: … }] })
-//   アプリが状態を持つ: acc({ items, open: s.acc, onOpenChange: (next) => { s.acc = next; } })
+//   置く: createApp('#app', { acc: createAccordion({ value: ['a'], items: [{ key: 'a', label: 'A', children: … }] }) }, …)
+//   描く: s.acc()   変える: s.acc({ value: ['a', 'b'] })   読む: s.acc.props.value
+//   アプリが値を持つ: createAccordion({ items, value: (s) => s.sections, onValueChange: (next) => { app.sections = next; } })
 
 import type { RicNode } from '../types.js';
-import { type AttachGuard, type Component, createAttachGuard, createPartValue } from './internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { uiIcon } from './icon.js';
 import { button, div, span } from './internal/tags.js';
@@ -34,49 +33,47 @@ export interface AccordionItem {
   // v1 継承の契約。
   /** VDOM ノード可 (アイコン混在等) */
   label: RicNode | RicNode[];
-  children?: RicNode | RicNode[];
+  /** 中身。関数で渡すと、描くときに呼ばれる */
+  children?: Lazy<RicNode | RicNode[]>;
 }
 
 export interface AccordionProps {
   items: AccordionItem[];
   /** true (既定) = 複数パネル同時展開可 / false = 常に 1 パネルのみ展開 (排他) */
   multi?: boolean;
-  /** 開いているパネル (`{ [key]: true }`)。アプリが状態を持つときに渡す */
-  open?: Record<string, boolean>;
-  /** 最初に開いておくパネル (`{ [key]: true }`)。開閉は部品が持つ */
-  defaultOpen?: Record<string, boolean>;
-  /** 利用者がパネルを開閉したときに呼ばれる。next は全パネルの次の状態、key は押されたパネル */
-  onOpenChange?: (next: Record<string, boolean>, key: string) => void;
+  /** 開いているパネルの key の配列 */
+  value?: string[];
+  /** パネルの開閉が変わったときに呼ばれる。next は開いているパネルの全体、key は押されたパネル */
+  onValueChange?: (next: string[], key: string) => void;
 }
 
 export interface AccordionInstance extends Component<AccordionProps> {
   /** 指定した key のパネルが開いているか */
-  isOpen(key: string): boolean;
 }
 
 let nextAccordionId = 0;
 
 /**
- * 開閉パネルリストを作る。状態を持つため `app.use(createAccordion())` で登録する。
- *   const acc = app.use(createAccordion());
- *   acc({ items: [{ key: 'a', label: 'A', children: [...] }] })
+ * 開閉パネルリストを作る。状態を持つため、state の 1 段目に置く。
+ *   createApp('#app', { acc: createAccordion({ items: [{ key: 'a', label: 'A', children: [...] }] }) }, (s) => s.acc())
  */
-export const createAccordion: () => AccordionInstance = (...args: unknown[]) => {
+export const createAccordion: (...args: CreateArgs<AccordionProps>) => AccordionInstance = (...args: unknown[]) => {
   const fid = ++nextAccordionId;
   const guard: AttachGuard = createAttachGuard('createAccordion', { args });
-  const openValue = createPartValue<Record<string, boolean>>(guard, {});
+  const openValue = createPartValue<string[]>(guard, 'value', []);
 
   const headerId = (id: string): string => `ricdom-accordion-${fid}-${encodeURIComponent(id)}-header`;
   const panelId = (id: string): string => `ricdom-accordion-${fid}-${encodeURIComponent(id)}-panel`;
 
-  const inst = guard.part<AccordionInstance, AccordionProps>((bakedDevMode ?? isDevMode()) && { items: 'items', multi: 'boolean', open: 'map', defaultOpen: 'map', onOpenChange: 'function' }, (props) => {
+  const inst = guard.part<AccordionInstance, AccordionProps>((bakedDevMode ?? isDevMode()) && { items: 'items', multi: 'boolean', value: 'array', onValueChange: 'function' }, (props, _children, host) => {
     const { items = [], multi = true } = props;
-    const open = openValue.read(props.open, props.defaultOpen, props.onOpenChange);
+    const open = openValue.read(); // 開いている項目の key の配列 (tabs と同じ value)
 
     return div(
       { class: 'ric-accordion', 'data-ricdom-role': UI_ROLE.accordion },
-      items.map(({ key, label, children: itemChildren }) => {
-        const isItemOpen = !!open[key];
+      items.map(({ key, label, children: given }) => {
+        const itemChildren = now(given, host);
+        const isItemOpen = open.includes(key);
         return div(
           { class: 'ric-accordion__item', 'data-ricdom-role': UI_ROLE.accordionItem },
           button(
@@ -89,7 +86,7 @@ export const createAccordion: () => AccordionInstance = (...args: unknown[]) => 
               // multi: false は、押したパネル以外をすべて閉じる
               onclick: () => {
                 const now = openValue.get();
-                openValue.change(multi ? { ...now, [key]: !now[key] } : Object.fromEntries(items.map((it) => [it.key, it.key === key && !now[key]])), key);
+                openValue.change(now.includes(key) ? now.filter((k) => k !== key) : multi ? [...now, key] : [key], key);
               },
             },
             span({ class: 'ric-accordion__title', 'data-ricdom-role': UI_ROLE.accordionTitle }, label),
@@ -123,7 +120,6 @@ export const createAccordion: () => AccordionInstance = (...args: unknown[]) => 
     );
   });
 
-  inst.isOpen = (key: string): boolean => !!openValue.get()[key];
 
   return inst;
 };

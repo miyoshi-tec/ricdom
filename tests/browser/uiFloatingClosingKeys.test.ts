@@ -19,7 +19,7 @@ import { createDropdown } from '../../src/ui/dropdown.js';
 import { createPopup } from '../../src/ui/popup.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
-import { flush, settled, setupApp, until } from '../_helpers/dom.js';
+import { flush, place, settled, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -39,8 +39,8 @@ const isClosingNow = (el: HTMLElement | null): boolean => !!el && el.classList.c
 const mountRenameRow = () => {
   const app = setupApp();
   applyTheme(app, { theme: 'light' });
-  let menu: ReturnType<typeof createPopup>;
-  const state = { editing: false };
+  const menu = createPopup(); // state に置くと、最初の描画の前に登録される
+  const state = { editing: false, menu };
   const handle = createApp(
     '#app',
     state,
@@ -58,7 +58,6 @@ const mountRenameRow = () => {
         { tag: 'button', id: 'item-delete', children: ['Delete'] },
       ),
     ],
-    { setup: (a) => { menu = a.use(createPopup()); } },
   );
   return { handle };
 };
@@ -139,9 +138,9 @@ describe('実ブラウザ: 閉じている途中の dropdown は Escape でフ�
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () => ({
       tag: 'div',
-      children: [dd ? dd({ trigger: '並び順' }, { tag: 'div', children: ['項目'] }) : null, { tag: 'input', id: 'elsewhere' }],
+      children: [dd ? dd() : null, { tag: 'input', id: 'elsewhere' }],
     }));
-    dd = handle.use(createDropdown());
+    dd = place(handle, createDropdown({ trigger: '並び順' }, { tag: 'div', children: ['項目'] }));
     await flush();
 
     // 開くアニメーションの終了イベントが届き終わってから閉じる。本体は「閉じている途中に届いた
@@ -162,7 +161,7 @@ describe('実ブラウザ: 閉じている途中の dropdown は Escape でフ�
     await flush(); // イベントを配り終えるのを待つ
     const elsewhere = document.getElementById('elsewhere') as HTMLInputElement;
     elsewhere.focus();
-    dd.close();
+    (dd({ open: false }));
     await until(() => isClosingNow(dropdownBody()), '閉じ始める');
 
     await userEvent.keyboard('{Escape}');

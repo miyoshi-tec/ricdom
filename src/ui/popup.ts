@@ -16,13 +16,12 @@
 //     createDropdown / createTooltip と共有する (重複を作らない)。
 //
 // 使い方:
-//   const menu = app.use(createPopup());
-//   render 内: menu({ trigger: uiButton({ variant: 'ghost', 'aria-label': '操作' }, '⋯') }, uiButton({ onclick: … }, '削除'))
-//   → 戻り値は、開く働きを足したボタン。
-//   任意の座標に開く: menu.openAt(event) / menu.openAt({ x, y })
+//   置く: createApp('#app', { menu: createPopup({ trigger: uiButton({ variant: 'ghost', 'aria-label': '操作' }, '⋯') }, uiButton({ onclick: … }, '削除')) }, …)
+//   描く: s.menu()  → 開く働きを足したボタン。   閉じる: s.menu({ open: false })
+//   任意の座標に開く: s.menu.openAt(event) / s.menu.openAt({ x, y })
 
 import type { ClassValue, RicNode } from '../types.js';
-import { type AttachGuard, type Component, createAttachGuard, type Host } from './internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, type Host } from './internal/component.js';
 import { bakedDevMode, isDevMode, mergeClass, UI_ROLE } from './internal/pureHelpers.js';
 import { registerExclusive, unregisterExclusive } from './internal/exclusiveRegistry.js';
 import { createFloatingMenu } from './internal/floatingMenu.js';
@@ -31,6 +30,10 @@ import { asTrigger } from './internal/trigger.js';
 
 /** 子はメニュー項目 (各要素に role="menuitem" が自動付与される) */
 export interface PopupProps {
+  /** 開いているか。true でトリガーの位置に開き、false で閉じる。値だけ (関数では渡せない: 開閉は部品が持つ) */
+  open?: boolean;
+  /** 開いた・閉じたときに呼ばれる */
+  onOpenChange?: (next: boolean) => void;
   // trigger の省略 (openAt 専用のメニュー) は 2.0.0-alpha.27 で追加。
   /** 開くボタン。`uiButton(…)` をそのまま渡す。ボタンを含まないもの (文字・アイコン) は、ふつうの
    *  uiButton の中身になる。省略すると何も描かず、`openAt()` 専用のメニューになる — 行ごとの「…」
@@ -57,8 +60,6 @@ export interface PopupPoint {
 }
 
 export interface PopupInstance extends Component<PopupProps, RicNode> {
-  close(): void;
-  isOpen(): boolean;
   // 点に開く形は v1 v0.4.3 継承。要素を渡す形は 2.0.0-alpha.27 で追加。
   /**
    * trigger ボタンを使わずに開く。
@@ -128,11 +129,10 @@ const wrapMenuItem = (node: RicNode, opts: WrapMenuItemOptions): RicNode => {
 };
 
 /**
- * `role="menu"` のドロップダウンメニューを作る。状態を持つため `app.use(createPopup())` で登録する。
- *   const menu = app.use(createPopup());
- *   menu({ trigger: uiButton('⋯') }, uiButton({ onclick: … }, '削除'))
+ * `role="menu"` のドロップダウンメニューを作る。状態を持つため、state の 1 段目に置く。
+ *   createApp('#app', { menu: createPopup({ trigger: uiButton('⋯') }, uiButton({ onclick: … }, '削除')) }, (s) => s.menu())
  */
-export const createPopup: () => PopupInstance = (...args: unknown[]) => {
+export const createPopup: (...args: CreateArgs<PopupProps, RicNode>) => PopupInstance = (...args: unknown[]) => {
   const id = ++nextPopupId;
   const bodyMarker = `ricdom-popup-${id}`;
   const guard: AttachGuard = createAttachGuard('createPopup', { topLayer: true, args });
@@ -179,10 +179,12 @@ export const createPopup: () => PopupInstance = (...args: unknown[]) => {
   // (internal/floatingMenu.ts)。同じ排他の登録簿も共有し、「popup 系」全体で 1 つ開いたら他を閉じる。
   // スクロールで閉じる判定の基準は既定のまま (本体を置く基準にした要素 = トリガーか openAt の要素。
   // 点で開いたときは基準なし = ページのスクロールでだけ閉じる)。
-  const menu = createFloatingMenu({ host: () => guard.host, bodyEl: getBodyEl, triggerEl: getTriggerEl, onKey: handleMenuKey });
+  const menu = createFloatingMenu({ host: () => guard.host, bodyEl: getBodyEl, triggerEl: getTriggerEl, onKey: handleMenuKey, onChange: (next) => guard.props.onOpenChange?.(next) });
+
+  menu.bindOpen(guard.props);
 
   const inst = guard.part<PopupInstance, PopupProps>(
-    (bakedDevMode ?? isDevMode()) && { trigger: 'node', closeOnSelect: 'boolean', children: 'any' },
+    (bakedDevMode ?? isDevMode()) && { trigger: 'node', closeOnSelect: 'boolean', open: 'boolean', onOpenChange: 'function', children: 'any' },
     (props, children) => {
       menuChildrenLast = children;
       closeOnSelectLast = props.closeOnSelect ?? true;
@@ -235,8 +237,6 @@ export const createPopup: () => PopupInstance = (...args: unknown[]) => {
     guard.dispose();
   };
 
-  inst.close = (): void => menu.closeFromApi();
-  inst.isOpen = (): boolean => menu.isOpen() && !menu.isClosing();
 
   inst.openAt = (point: PopupPoint | Element): void => {
     // 要素の形 (2.0.0-alpha.27): 行ごとの「…」ボタン等を基準に、トリガーと同じ規則で開く。

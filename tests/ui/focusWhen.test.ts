@@ -1,21 +1,21 @@
 // createFocusWhen (v1 focus_when の後継、2.0.0-alpha.2、設計書 §3.4 部品契約)
 // 立ち上がりエッジでの focus 移動・true 継続時の再 focus 抑止・ref 不在時の警告・
-// use() 忘れ検知を確認する。portal 内 ref との組み合わせ (#2 との連携) は
+// 登録忘れの検知を確認する。portal 内 ref との組み合わせ (#2 との連携) は
 // tests/browser/uiFocusWhen.test.ts (実ブラウザ、実 focus 移動) で検証する。
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createFocusWhen, type FocusWhenInstance } from '../../src/ui/focusWhen.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
-describe('createFocusWhen: use() 忘れ検知 (設計書 A)', () => {
+describe('createFocusWhen: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => errorSpy.mockRestore());
 
-  it('use() されていない fw を直接呼ぶと console.error を出し null を返す', () => {
+  it('state に置いていない fw を直接呼ぶと console.error を出し null を返す', () => {
     const fw = createFocusWhen();
     expect(fw('x', true)).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
@@ -31,7 +31,7 @@ describe('createFocusWhen: 立ち上がりエッジでの focus', () => {
       fw?.('theInput', s.open);
       return { tag: 'div', children: [{ tag: 'input', ref: 'theInput' }] };
     });
-    fw = handle.use(createFocusWhen());
+    fw = place(handle, createFocusWhen());
     await flush();
     expect(document.activeElement).not.toBe(app.querySelector('input'));
 
@@ -48,7 +48,7 @@ describe('createFocusWhen: 立ち上がりエッジでの focus', () => {
       fw?.('theInput', s.open);
       return { tag: 'div', children: [{ tag: 'input', ref: 'theInput' }, { tag: 'button', id: 'elsewhere', children: [String(s.other)] }] };
     });
-    fw = handle.use(createFocusWhen());
+    fw = place(handle, createFocusWhen());
     await flush();
 
     handle.open = true;
@@ -72,7 +72,7 @@ describe('createFocusWhen: 立ち上がりエッジでの focus', () => {
       fw?.('theInput', s.open);
       return { tag: 'div', children: [{ tag: 'input', ref: 'theInput' }] };
     });
-    fw = handle.use(createFocusWhen());
+    fw = place(handle, createFocusWhen());
     await flush();
 
     handle.other = 1; // open は false のまま
@@ -99,7 +99,7 @@ describe('createFocusWhen: 立ち上がりエッジでの focus', () => {
       fw?.('inputB', s.b);
       return { tag: 'div', children: [{ tag: 'input', ref: 'inputA', id: 'a' }, { tag: 'input', ref: 'inputB', id: 'b' }] };
     });
-    fw = handle.use(createFocusWhen());
+    fw = place(handle, createFocusWhen());
     await flush();
 
     handle.b = true;
@@ -123,7 +123,7 @@ describe('createFocusWhen: disabled ガード', () => {
       fw?.('theInput', s.open);
       return { tag: 'div', children: [{ tag: 'input', ref: 'theInput', disabled: true }] };
     });
-    fw = handle.use(createFocusWhen());
+    fw = place(handle, createFocusWhen());
     await flush();
 
     handle.open = true;
@@ -144,7 +144,7 @@ describe('createFocusWhen: ref が見つからない場合', () => {
       fw?.('nonexistent', s.open);
       return { tag: 'div' };
     });
-    fw = handle.use(createFocusWhen());
+    fw = place(handle, createFocusWhen());
     await flush();
 
     expect(() => {

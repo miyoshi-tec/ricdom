@@ -18,7 +18,7 @@ import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { uiButton } from '../../src/ui/button.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { dialogOpened, flush, pastDialogBackstop, setupApp } from '../_helpers/dom.js';
+import { dialogOpened, flush, pastDialogBackstop, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -28,10 +28,10 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
     let dlg: ReturnType<typeof createDialog>;
     const handle = createApp('#app', {}, () =>
       dlg
-        ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't', actions: [uiButton('OK')] }, { tag: 'input', id: 'name' })]
+        ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't', actions: [uiButton('OK')] }, { tag: 'input', id: 'name' })]
         : null,
     );
-    dlg = handle.use(createDialog());
+    dlg = place(handle, createDialog());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -47,13 +47,13 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
     let dlg: ReturnType<typeof createDialog>;
     const handle = createApp('#app', {}, () =>
       dlg
-        ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg(
+        ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg(
           { title: 't', actions: [uiButton('キャンセル'), uiButton('OK')] },
           'ただのテキスト (focusable 無し)',
         )]
         : null,
     );
-    dlg = handle.use(createDialog());
+    dlg = place(handle, createDialog());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -68,8 +68,8 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
   it('本文にもフッターにも focusable が無ければ、ヘッダの ✕ へフォーカスする (最終フォールバック)', async () => {
     const app = setupApp();
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't' }, 'ただのテキスト')] : null));
-    dlg = handle.use(createDialog());
+    const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, 'ただのテキスト')] : null));
+    dlg = place(handle, createDialog());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -85,7 +85,7 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
     let dlg: ReturnType<typeof createDialog>;
     const handle = createApp('#app', {}, () =>
       dlg
-        ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg(
+        ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg(
           { title: 't', actions: [uiButton('OK')] },
           // 本文の最初の focusable は「先頭」ボタンだが、autofocus 付きの textarea が
           // 別にあるので、新順序 (本文優先) より autofocus がさらに優先されるはず。
@@ -94,7 +94,7 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
         )]
         : null,
     );
-    dlg = handle.use(createDialog());
+    dlg = place(handle, createDialog());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);

@@ -10,7 +10,7 @@ import { createApp } from '../../src/app.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { createMdEditor } from '../../src/mdEditor/mdEditor.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -61,7 +61,7 @@ describe('実ブラウザ: createMdEditor', () => {
     const handle = createApp('#app', {}, () =>
       md ? md({ value: MIXED_DOC, rows: 3, style: { boxSizing } }) : null,
     );
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
     await flush(250); // rAF + 200ms バックストップの同期を待つ
 
@@ -113,7 +113,7 @@ describe('実ブラウザ: createMdEditor', () => {
           })
         : null,
     );
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
     await flush(250);
 
@@ -144,7 +144,7 @@ describe('実ブラウザ: createMdEditor', () => {
       const editor = md({ value: body });
       return s.mode === 'split' ? { tag: 'section', key: 'split', children: [editor] } : { tag: 'article', key: 'edit', children: [editor] };
     });
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
     await flush(250);
     expect(mirrorText()).toBe(body);
@@ -171,7 +171,7 @@ describe('実ブラウザ: createMdEditor', () => {
     app.style.width = '320px';
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: MIXED_DOC }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
     await flush(250);
 
@@ -191,7 +191,7 @@ describe('実ブラウザ: createMdEditor', () => {
     let md: ReturnType<typeof createMdEditor>;
     const bigValue = Array.from({ length: 60 }, (_, i) => `line ${i}`).join('\n');
     const handle = createApp('#app', {}, () => (md ? md({ value: bigValue, rows: 4 }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
     await flush(250);
 
@@ -208,7 +208,7 @@ describe('実ブラウザ: createMdEditor', () => {
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '# heading' }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
     await flush(250);
 
@@ -234,7 +234,7 @@ describe('実ブラウザ: createMdEditor', () => {
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: 'plain text', highlight: 'none' }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
 
     expect(app.querySelector('.ric-md-editor')).toBeNull();
@@ -248,7 +248,7 @@ describe('実ブラウザ: createMdEditor', () => {
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '' }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
     await flush(100);
 
@@ -278,7 +278,7 @@ describe('実ブラウザ: createMdEditor', () => {
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '' }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
     await flush(250); // addEventListener が張られる (初回 sync) のを待つ
 
@@ -306,7 +306,7 @@ describe('実ブラウザ: createMdEditor', () => {
     const handle = createApp('#app', {}, () =>
       md ? md({ value: MIXED_DOC, wrapperStyle: { height: '240px' }, style: { height: '100%' } }) : null,
     );
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
     await flush(250); // rAF + 200ms バックストップの同期を待つ
 
@@ -338,7 +338,7 @@ describe('実ブラウザ: createMdEditor', () => {
     const app = setupApp();
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: 'x', style: { fontFamily: 'monospace' } }) : null));
-    md = handle.use(createMdEditor());
+    md = place(handle, createMdEditor());
     await flush();
     await flush(250);
 

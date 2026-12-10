@@ -2,7 +2,7 @@
 //
 // v1 (ric_ui/popup/create_ui_dialog.js) の移植+ a11y の新規実装。v1 との相違点:
 //   - `s.dlg = create_ui_dialog()` (state トップレベル配置で暗黙注入) ではなく
-//     `const dlg = app.use(createDialog())` で明示登録する (設計書 §3.4)。
+//     部品を state の 1 段目に置いて登録する (設計書 §70)。
 //   - portal は v1 の `_page_portal_queue` (page が drain) ではなく、host.portal
 //     (この app 専用の portal 要素) に `renderPortal()` で描画する (設計書 §3.5)。
 //   - a11y を新規実装: role="dialog" + aria-modal + aria-labelledby/describedby、
@@ -21,26 +21,28 @@
 //     表現できるため、canon 1 つの方針を維持する。
 //
 // 開くのは利用者のボタンから (2.0.0-alpha.43、設計書 §68。以前は部品が開くボタンも描けた):
-//   部品が状態を持つ:   dlg({ title }, 本文) と dlg.open() / dlg.close()
-//   アプリが状態を持つ: dlg({ title, open: s.show, onOpenChange: (next) => { s.show = next; } }, 本文)
-//   どちらも戻り値は null (本体は portal に描く)。
+//   置く: createApp('#app', { dlg: createDialog({ trigger: '開く', title }, 本文) }, …)   描く: s.dlg()
+//   開く・閉じる: s.dlg({ open: true }) / s.dlg({ open: false })   読む: s.dlg.props.open
+//   アプリが値を持つ: createDialog({ title, open: (s) => s.show, onOpenChange: (next) => { app.show = next; } }, 本文)
+//   trigger を渡さなければ、その場には何も描かない (本体は portal に描く)。
 
 import type { RicNode } from '../types.js';
-import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, createAttachGuard, createPartValue } from './internal/component.js';
+import { asTrigger } from './internal/trigger.js';
+import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
 export type DialogCloseReason = 'overlay' | 'close-button' | 'escape' | 'api';
 
 export interface DialogProps {
+  /** 開くボタン。popup・dropdown と同じ。省略すると何も描かない (open で開く) */
+  trigger?: RicNode;
   title?: string;
   /** フッターに並べるボタン等 */
   actions?: RicNode[];
-  /** 開いているか。アプリが状態を持つときに渡す */
+  /** 開いているか */
   open?: boolean;
-  /** 最初に開いておくか。開閉は部品が持つ */
-  defaultOpen?: boolean;
-  /** 開閉が変わるとき (アプリが状態を持つときは、変えてほしいとき) に呼ばれる。reason は何で変わるか */
+  /** 開閉が変わったときに呼ばれる。reason は何で変わったか (アプリが変えたときは 'api') */
   onOpenChange?: (next: boolean, reason: DialogCloseReason) => void;
   /** ダイアログ幅 (px 数値 or 任意の CSS 長さ文字列)。省略時は CSS 既定 (min(360px,90vw))。 */
   width?: number | string;
@@ -49,23 +51,13 @@ export interface DialogProps {
    * 閉じたときにフォーカスを戻す先。省略すると、開く直前にフォーカスのあった要素へ戻す。
    * フォーカスを受けない要素 (span など) から開くと、開く直前にたまたま触っていた無関係な要素へ
    * 戻ってしまう。`false` なら戻さない。`Element` なら、その要素へ戻す。
-   * `dlg.open({ returnFocus })` でも渡せる (そちらが優先)。
+   * 要素は、その時だけのもの: 次に閉じるときに 1 回使って忘れる (開くときに一緒に渡す)。`false` は残る。
+   * 渡した要素が文書から外れていたら、省略したときと同じ。
    */
   returnFocus?: false | Element;
 }
 
-/** `dlg.open(opts)` に渡せるオプション。意味は `DialogProps.returnFocus` と同じ。 */
-export interface DialogOpenOptions {
-  returnFocus?: false | Element;
-}
-
 export interface DialogInstance extends Component<DialogProps, RicNode> {
-  /** 開く。アプリが状態を持つときは onOpenChange(true, 'api') を呼ぶ */
-  open(opts?: DialogOpenOptions): void;
-  /** 閉じる。開いていなければ何もしない。既定の reason は 'api' */
-  close(reason?: DialogCloseReason): void;
-  /** 開いているか (閉じ始めたら false) */
-  isOpen(): boolean;
 }
 
 let nextDialogId = 0;
@@ -95,42 +87,33 @@ const getFocusables = (root: Element): HTMLElement[] => {
   return hasLayoutEngine(root.ownerDocument) ? all.filter(isVisible) : all;
 };
 
-// フォーカス復帰先の決定 (パイロット移行の報告 #4)。`explicit` が:
-//   - `false`      … 復帰しない (null を返す。呼び出し側は既存の「restoreFocusEl が
-//                     null なら .focus() を呼ばない」分岐にそのまま乗るので、実装は
-//                     ここだけで完結する — dialog が閉じて DOM から外れれば
-//                     activeElement は自然に document.body になる)
-//   - `Element`    … その要素へ明示的に復帰する
-//   - 未指定        … 既定 (APG どおり) の「開く直前の document.activeElement」
-const resolveRestoreFocus = (explicit?: false | Element): HTMLElement | null => {
-  if (explicit === false) return null;
-  if (explicit !== undefined) return explicit as HTMLElement;
-  return (typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null) ?? null;
-};
+// フォーカスの戻り先 (パイロット移行の報告 #4、設計書 §70.3)。`returnFocus` が:
+//   - `false`   … 戻さない (設定なので、閉じたあとも残る)
+//   - `Element` … その要素へ戻す。次に閉じるときに 1 回使って忘れる。文書から外れていたら使わない
+//   - 未指定     … 開く直前にフォーカスのあった要素へ戻す (APG どおり)
+// 決めるのは閉じるとき (handleExitAnimationEnd)。
 
 /**
- * モーダルダイアログを作る。状態を持つため `app.use(createDialog())` で登録する。
- *   const dlg = app.use(createDialog());
- *   uiButton({ onclick: () => dlg.open() }, 'Delete'), dlg({ title: 'Confirm' }, 'Really?')
+ * モーダルダイアログを作る。状態を持つため、state の 1 段目に置く。
+ *   createApp('#app', { dlg: createDialog({ trigger: 'Delete', title: 'Confirm' }, 'Really?') }, (s) => s.dlg())
+ *   開く・閉じる: s.dlg({ open: true }) / s.dlg({ open: false })
  */
-export const createDialog: () => DialogInstance = (...args: unknown[]) => {
+export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => DialogInstance = (...args: unknown[]) => {
   const id = ++nextDialogId;
   const dialogRoleAttr = `ricdom-dialog-${id}`;
   const titleId = `ricdom-dialog-title-${id}`;
   const bodyId = `ricdom-dialog-body-${id}`;
   const guard: AttachGuard = createAttachGuard('createDialog', { topLayer: true, args });
-  const openValue = createPartValue(guard, false);
+  const openValue = createPartValue(guard, 'open', false);
 
   // entered: 開く処理 (背景の inert・初期フォーカス) を済ませたか。openValue との差を render で見て、
   // 開く・閉じるの処理を始める。状態を部品が持つときも、アプリが持つときも、同じ 1 本の経路を通る。
   let entered = false;
   let isClosing = false;
   let returnFocusLast: false | Element | undefined;
-  // open() を呼んだ時点の戻り先 (次の render までにフォーカスが動いても変わらないように、先に決める)
-  let restoreFocusNext: HTMLElement | null | undefined;
   let escBound = false;
   let inertedSiblings: Element[] = [];
-  let restoreFocusEl: HTMLElement | null = null;
+  let openerEl: HTMLElement | null = null; // 開く直前にフォーカスのあった要素
   let widthLast: number | string | undefined;
   let titleLast = '';
   let bodyChildrenLast: RicNode | RicNode[] = [];
@@ -227,16 +210,20 @@ export const createDialog: () => DialogInstance = (...args: unknown[]) => {
     if (!isClosing) return;
     isClosing = false;
     setInert(false);
-    if (restoreFocusEl && typeof restoreFocusEl.focus === 'function') restoreFocusEl.focus();
-    restoreFocusEl = null;
+    // 戻り先は、閉じるときに決める: 渡された要素が文書にあればそこ、無ければ開く直前にフォーカスのあった要素。
+    // (渡された要素が、開いている間に消えることがある。開いたあとで渡されることもある)
+    const given = returnFocusLast;
+    const target = given === false ? null : given?.isConnected ? (given as HTMLElement) : openerEl?.isConnected ? openerEl : null;
+    if (typeof target?.focus === 'function') target.focus();
+    openerEl = null;
+    // 戻り先に渡された要素は、この 1 回で使い切る (次に開くときまで残さない)。false と関数は残る
+    if (typeof guard.props.returnFocus === 'object') delete guard.props.returnFocus;
     guard.host?.notify();
   };
 
   const enter = (): void => {
     // 閉じている途中で開き直したときは、フォーカスがまだ dialog の中にある。最初の戻り先を使い続ける
-    if (restoreFocusNext !== undefined) restoreFocusEl = restoreFocusNext;
-    else if (!isClosing) restoreFocusEl = resolveRestoreFocus(returnFocusLast);
-    restoreFocusNext = undefined;
+    if (!isClosing) openerEl = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
     entered = true;
     isClosing = false;
     // 描き終わってから: 最初の描画から開いているときは、この時点では背景の要素がまだ無い
@@ -284,7 +271,7 @@ export const createDialog: () => DialogInstance = (...args: unknown[]) => {
   };
 
   const inst = guard.part<DialogInstance, DialogProps>(
-    (bakedDevMode ?? isDevMode()) && { title: 'any', actions: 'array', open: 'boolean', defaultOpen: 'boolean', onOpenChange: 'function', width: 'any', returnFocus: 'any', children: 'any' },
+    (bakedDevMode ?? isDevMode()) && { trigger: 'node', title: 'any', actions: 'array', open: 'boolean', onOpenChange: 'function', width: 'any', returnFocus: 'any', children: 'any' },
     (props, children) => {
       titleLast = props.title ?? '';
       bodyChildrenLast = children;
@@ -292,7 +279,7 @@ export const createDialog: () => DialogInstance = (...args: unknown[]) => {
       widthLast = props.width;
       returnFocusLast = props.returnFocus;
 
-      const open = openValue.read(props.open, props.defaultOpen, props.onOpenChange);
+      const open = openValue.read();
       if (open && !entered) enter();
       if (!open && entered) leave();
 
@@ -302,7 +289,16 @@ export const createDialog: () => DialogInstance = (...args: unknown[]) => {
         else document.removeEventListener('keydown', handleKeydown);
         escBound = shown;
       }
-      return null;
+      // popup・dropdown と同じ trigger。渡されたボタンをその場に描き、押すと開く
+      if (props.trigger === undefined) return null;
+      return asTrigger(props.trigger, {
+        'data-ricdom-role': 'dialog-trigger',
+        'aria-haspopup': 'dialog',
+        'aria-expanded': open ? 'true' : 'false',
+        onclick: () => {
+          if (!openValue.get()) openValue.change(true, 'api');
+        },
+      });
     },
   );
 
@@ -351,13 +347,6 @@ export const createDialog: () => DialogInstance = (...args: unknown[]) => {
     guard.dispose();
   };
 
-  inst.open = (opts?: DialogOpenOptions): void => {
-    if (openValue.get()) return;
-    if (!isClosing || opts?.returnFocus !== undefined) restoreFocusNext = resolveRestoreFocus(opts?.returnFocus ?? returnFocusLast);
-    openValue.change(true, 'api');
-  };
-  inst.close = (reason: DialogCloseReason = 'api'): void => requestClose(reason);
-  inst.isOpen = openValue.get;
 
   return inst;
 };

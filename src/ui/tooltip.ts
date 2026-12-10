@@ -7,11 +7,12 @@
 // createDropdown と共有する (4 方向判定そのものは tooltip 固有なので移植しない)。
 //
 // 使い方:
-//   const tip = app.use(createTooltip());
-//   render 内: tip({ content: 'ヒントテキスト' }, uiButton('?'))
+//   置く: createApp('#app', { tip: createTooltip() }, …)
+//   render 内: s.tip({ content: 'ヒントテキスト' }, uiButton('?'))
+//   1 つの部品を何か所にも描ける。場所ごとに、そこで渡した content と placement が使われる。
 
 import type { RicNode } from '../types.js';
-import { type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { type Pos, posToStyle } from './internal/popupPosition.js';
 import { div, span } from './internal/tags.js';
@@ -26,15 +27,17 @@ export interface TooltipProps {
 }
 
 let nextTooltipId = 0;
+// 何番目に描いた場所か (1 つの部品を何か所にも描くときの見分け)
+const SITE_ATTR = 'data-ricdom-tooltip-site';
 
 export type TooltipInstance = Component<TooltipProps, RicNode>;
 
 /**
- * hover/focus で表示するツールチップを作る。状態を持つため `app.use(createTooltip())` で登録する。
- *   const tip = app.use(createTooltip());
- *   tip({ content: 'ヒント' }, uiButton('?'))
+ * hover/focus で表示するツールチップを作る。状態を持つため、state の 1 段目に置く。
+ *   createApp('#app', { tip: createTooltip() }, (s) => s.tip({ content: 'ヒント' }, uiButton('?')))
  */
-export const createTooltip: () => TooltipInstance = (...args: unknown[]) => {
+// 1 つの部品を何か所にも使うので、作るときは何も渡さなくてよい (content は使う場所で渡す)
+export const createTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNode>) => TooltipInstance = (...args: unknown[]) => {
   const id = ++nextTooltipId;
   const tooltipId = `ricdom-tooltip-${id}`;
   const guard: AttachGuard = createAttachGuard('createTooltip', { topLayer: true, args });
@@ -42,9 +45,15 @@ export const createTooltip: () => TooltipInstance = (...args: unknown[]) => {
   let isOpen = false;
   let pos: Pos = {};
   let dir: 'top' | 'bottom' | 'right' | 'left' = 'top';
-  let contentLast: RicNode = null;
+  // 1 つの部品を何か所にも描ける: 場所ごとの content と placement を、描いた順の番号で覚える (設計書 §70.4)。
+  // 番号は、描画の回ごとに 0 から振り直す (renderPortal が呼ばれたら、その回は終わり)。
+  let sites: { content: RicNode; placement: TooltipPlacement }[] = [];
+  let passDone = true;
+  let shownSite = 0;
 
-  const show = (triggerEl: Element, preferredDir: TooltipPlacement): void => {
+  const show = (triggerEl: Element): void => {
+    shownSite = Number(triggerEl.getAttribute(SITE_ATTR));
+    const preferredDir = sites[shownSite]?.placement ?? 'auto';
     const rect = triggerEl.getBoundingClientRect();
     const POP_H = 34;
     const POP_W = 120;
@@ -93,12 +102,11 @@ export const createTooltip: () => TooltipInstance = (...args: unknown[]) => {
   // そこで document の focusin / focusout を登録中ずっと聞き、「この tooltip の span の中か」を
   // マーカー属性で判定する。keydown は出ている間だけ聞く。
   const marker = String(id);
-  let placementLast: TooltipPlacement = 'auto';
   const triggerOf = (target: EventTarget | null): Element | null =>
     target instanceof Element ? target.closest(`[data-ricdom-tooltip-id="${marker}"]`) : null;
   const handleFocusIn = (ev: FocusEvent): void => {
     const el = triggerOf(ev.target);
-    if (el) show(el, placementLast);
+    if (el) show(el);
   };
   const handleFocusOut = (ev: FocusEvent): void => {
     const el = triggerOf(ev.target);
@@ -132,9 +140,11 @@ export const createTooltip: () => TooltipInstance = (...args: unknown[]) => {
   };
 
   const inst = guard.part<TooltipInstance, TooltipProps>((bakedDevMode ?? isDevMode()) && { content: 'any', placement: 'string', children: 'any' }, (props, children) => {
-    contentLast = props.content;
-    const placement = props.placement ?? 'auto';
-    placementLast = placement;
+    if (passDone) {
+      sites = [];
+      passDone = false;
+    }
+    const site = sites.push({ content: props.content, placement: props.placement ?? 'auto' }) - 1;
     const described = describe(children);
 
     return span(
@@ -146,8 +156,9 @@ export const createTooltip: () => TooltipInstance = (...args: unknown[]) => {
         'data-ricdom-role': UI_ROLE.tooltipTrigger,
         // document の focusin / focusout が「この tooltip の中か」を判定するためのマーカー
         'data-ricdom-tooltip-id': marker,
+        [SITE_ATTR]: site,
         ...(described.onChild ? {} : { 'aria-describedby': tooltipId }),
-        onmouseenter: (ev: MouseEvent) => show(ev.currentTarget as Element, placement),
+        onmouseenter: (ev: MouseEvent) => show(ev.currentTarget as Element),
         onmouseleave: hide,
       },
       described.children,
@@ -155,7 +166,9 @@ export const createTooltip: () => TooltipInstance = (...args: unknown[]) => {
   });
 
   inst.renderPortal = (): RicNode => {
+    passDone = true;
     if (!guard.host || !isOpen) return null;
+    const content = sites[shownSite]?.content;
     return div(
       {
         class: `ric-tooltip__popup ric-tooltip__popup--${dir}`,
@@ -164,7 +177,7 @@ export const createTooltip: () => TooltipInstance = (...args: unknown[]) => {
         'data-ricdom-role': UI_ROLE.tooltip,
         style: posToStyle(pos),
       },
-      typeof contentLast === 'string' ? span(contentLast) : contentLast,
+      typeof content === 'string' ? span(content) : content,
     );
   };
 

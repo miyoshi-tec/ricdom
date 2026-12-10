@@ -10,7 +10,7 @@
 // `aria-hidden="true"` + `island: true` で ricdom の diff から完全に外れる、この部品自身が
 // DOM を直接書き換えて管理する)。
 //
-// `app.use(createMdEditor())` で登録する状態を持つ部品 (createScrollPane と同じ形、
+// state の 1 段目に置いて登録する、状態を持つ部品 (createScrollPane と同じ形、
 // src/ui/scrollPane.ts のヘッダコメント参照)。ただし portal は使わない (scrollPane 同様、
 // render が返すツリーの中に直接混ざる)。
 //
@@ -29,7 +29,7 @@
 // (splitter ドラッグ・`resize:vertical` ハンドル) も追う。
 
 import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
-import { type AttachGuard, type Component, createAttachGuard } from '../ui/internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from '../ui/internal/component.js';
 // `HljsLike`/`declare global { interface Window { hljs?: HljsLike } }` は uiMdPre/uiCodePre と
 // 共有する定義 (src/ui/internal/hljs.ts)。ここでは warnHljsMissing は使わない (hljs が無い
 // 場合にプレーン色になるのが既定の想定挙動であり、md-editor では警告を出さない設計指示)。
@@ -119,11 +119,10 @@ let nextMdEditorId = 0;
 
 /**
  * uiTextarea と同じ props/DOM 挙動を保ったまま、Markdown ソースを VS Code 風に色分け表示する
- * textarea を作る。状態を持つため `app.use()` で登録する。
- *   const md = app.use(createMdEditor());
- *   md({ value: s.body, oninput: (ev) => { s.body = ev.target.value; } })
+ * textarea を作る。状態を持つため、state の 1 段目に置く。
+ *   createApp('#app', { md: createMdEditor({ value: (s) => s.body, oninput: (ev) => { app.body = ev.target.value; } }) }, (s) => s.md())
  */
-export const createMdEditor: () => MdEditorInstance = (...args: unknown[]) => {
+export const createMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorInstance = (...args: unknown[]) => {
   const id = ++nextMdEditorId;
   const guard: AttachGuard = createAttachGuard('createMdEditor', { args });
 

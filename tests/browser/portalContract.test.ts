@@ -27,7 +27,7 @@ import { createTooltip } from '../../src/ui/tooltip.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { dialogOpened, flush, setupApp, until } from '../_helpers/dom.js';
+import { dialogOpened, flush, place, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -78,7 +78,7 @@ const CASES: PortalCase[] = [
         { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
         menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
       ]);
-      menu = handle.use(createPopup());
+      menu = place(handle, createPopup());
       await flush();
       const triggerEl = app.querySelector('button') as HTMLElement;
       return {
@@ -100,9 +100,9 @@ const CASES: PortalCase[] = [
       let dd: ReturnType<typeof createDropdown>;
       const handle = createApp('#app', {}, () => [
         { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
-        dd ? dd({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }) : null,
+        dd ? dd() : null,
       ]);
-      dd = handle.use(createDropdown());
+      dd = place(handle, createDropdown({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }));
       await flush();
       const triggerEl = app.querySelector('button') as HTMLElement;
       return {
@@ -124,9 +124,9 @@ const CASES: PortalCase[] = [
       let tip: ReturnType<typeof createTooltip>;
       const handle = createApp('#app', {}, () => [
         { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
-        tip ? tip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }) : null,
+        tip ? tip() : null,
       ]);
-      tip = handle.use(createTooltip());
+      tip = place(handle, createTooltip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }));
       await flush();
       // aria-describedby を持つ <span class="ric-tooltip"> が onmouseenter を持つ実要素
       // (中の <button> ではない、tooltip.ts の ev.currentTarget 参照)。
@@ -155,7 +155,7 @@ const CASES: PortalCase[] = [
         toast?.();
         return [{ tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] }];
       });
-      toast = handle.use(createToast());
+      toast = place(handle, createToast());
       await flush();
       return {
         app,
@@ -179,9 +179,9 @@ const CASES: PortalCase[] = [
       let dlg: ReturnType<typeof createDialog>;
       const handle = createApp('#app', {}, () => [
         { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
-        dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null,
+        dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null,
       ]);
-      dlg = handle.use(createDialog());
+      dlg = place(handle, createDialog());
       await flush();
       const triggerEl = app.querySelector('button') as HTMLElement;
       return {
@@ -229,7 +229,7 @@ const WIDTH_CASES: WidthCase[] = [
       let menu: ReturnType<typeof createPopup>;
       // `.ric-button` は white-space:nowrap を持つため使わない (uiPopup.test.ts と同じ理由)。
       const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'div', children: [LONG_TEXT] }) : null));
-      menu = handle.use(createPopup());
+      menu = place(handle, createPopup());
       await flush();
       const trigger = app.querySelector('button')!;
       Object.assign(trigger.style, { position: 'fixed', top: '50px' }, triggerStyle);
@@ -244,8 +244,8 @@ const WIDTH_CASES: WidthCase[] = [
     build: async (triggerStyle) => {
       const app = setupApp();
       let dd: ReturnType<typeof createDropdown>;
-      const handle = createApp('#app', {}, () => (dd ? dd({ trigger: '選択肢' }, { tag: 'div', children: [LONG_TEXT] }) : null));
-      dd = handle.use(createDropdown());
+      const handle = createApp('#app', {}, () => (dd ? dd() : null));
+      dd = place(handle, createDropdown({ trigger: '選択肢' }, { tag: 'div', children: [LONG_TEXT] }));
       await flush();
       const trigger = app.querySelector('button')!;
       Object.assign(trigger.style, { position: 'fixed', top: '50px' }, triggerStyle);

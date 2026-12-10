@@ -78,13 +78,13 @@ export { uiCodePre } from './codePre.js';
 export type { UiCodePreProps } from './codePre.js';
 
 export { createDialog } from './dialog.js';
-export type { DialogProps, DialogInstance, DialogCloseReason, DialogOpenOptions } from './dialog.js';
+export type { DialogProps, DialogInstance, DialogCloseReason } from './dialog.js';
 
 export { createPopup } from './popup.js';
 export type { PopupProps, PopupInstance, PopupPoint } from './popup.js';
 
 export { createToast } from './toast.js';
-export type { ToastInstance, ToastShowOptions, ToastType } from './toast.js';
+export type { ToastInstance, ToastShowOptions, ToastVariant } from './toast.js';
 
 export { createTooltip } from './tooltip.js';
 export type { TooltipProps, TooltipInstance, TooltipPlacement } from './tooltip.js';

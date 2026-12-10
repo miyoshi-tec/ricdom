@@ -20,12 +20,11 @@
 //   横 clamp で解消する」考え方に統一。最終報告に記載)。
 //
 // 使い方:
-//   const dd = app.use(createDropdown());
-//   render 内: dd({ trigger: uiButton('選択肢') }, ...中身)
-//   → 戻り値は、開く働きを足したボタン。
+//   置く: createApp('#app', { dd: createDropdown({ trigger: uiButton('選択肢') }, ...中身) }, …)
+//   描く: s.dd()  → 開く働きを足したボタン。   閉じる: s.dd({ open: false })
 
 import type { RicNode } from '../types.js';
-import { type AttachGuard, type Component, createAttachGuard, type Host } from './internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, type Host } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { registerExclusive, unregisterExclusive } from './internal/exclusiveRegistry.js';
 import { createFloatingMenu } from './internal/floatingMenu.js';
@@ -34,24 +33,25 @@ import { asTrigger } from './internal/trigger.js';
 
 /** 子はポップオーバー本体の中身 (意味論は consumer に委ねる、汎用 Popover) */
 export interface DropdownProps {
+  /** 開いているか。true でトリガーの位置に開き、false で閉じる。値だけ (関数では渡せない: 開閉は部品が持つ) */
+  open?: boolean;
+  /** 開いた・閉じたときに呼ばれる */
+  onOpenChange?: (next: boolean) => void;
   /** 開くボタン。`uiButton(…)` をそのまま渡す。ボタンを含まないもの (文字・アイコン) は、ふつうの
    *  uiButton の中身になる。本体の幅は、このボタンの幅より狭くならない。 */
   trigger: RicNode | RicNode[];
 }
 
 export interface DropdownInstance extends Component<DropdownProps, RicNode> {
-  close(): void;
-  isOpen(): boolean;
 }
 
 let nextDropdownId = 0;
 
 /**
- * 汎用ポップオーバー (`aria-haspopup="dialog"`) を作る。状態を持つため `app.use()` で登録する。
- *   const dd = app.use(createDropdown());
- *   dd({ trigger: uiButton('選択肢') }, uiCheckbox('a'), uiCheckbox('b'))
+ * 汎用ポップオーバー (`aria-haspopup="dialog"`) を作る。状態を持つため、state の 1 段目に置く。
+ *   createApp('#app', { dd: createDropdown({ trigger: uiButton('選択肢') }, uiCheckbox('a'), uiCheckbox('b')) }, (s) => s.dd())
  */
-export const createDropdown: () => DropdownInstance = (...args: unknown[]) => {
+export const createDropdown: (...args: CreateArgs<DropdownProps, RicNode>) => DropdownInstance = (...args: unknown[]) => {
   const id = ++nextDropdownId;
   const bodyMarker = `ricdom-dropdown-${id}`;
   const guard: AttachGuard = createAttachGuard('createDropdown', { topLayer: true, args });
@@ -63,9 +63,11 @@ export const createDropdown: () => DropdownInstance = (...args: unknown[]) => {
 
   // 開閉の状態・外側の操作で閉じる処理・実測して置く処理は createPopup と共有する
   // (internal/floatingMenu.ts)。スクロールで閉じる判定の基準は、常に今のトリガー要素にする。
-  const menu = createFloatingMenu({ host: () => guard.host, bodyEl: getBodyEl, triggerEl: getTriggerEl, scrollAnchor: getTriggerEl });
+  const menu = createFloatingMenu({ host: () => guard.host, bodyEl: getBodyEl, triggerEl: getTriggerEl, scrollAnchor: getTriggerEl, fromTrigger: { minWidthFromElement: true }, onChange: (next) => guard.props.onOpenChange?.(next) });
 
-  const inst = guard.part<DropdownInstance, DropdownProps>((bakedDevMode ?? isDevMode()) && { trigger: 'node', children: 'any' }, (props, children) => {
+  menu.bindOpen(guard.props);
+
+  const inst = guard.part<DropdownInstance, DropdownProps>((bakedDevMode ?? isDevMode()) && { trigger: 'node', open: 'boolean', onOpenChange: 'function', children: 'any' }, (props, children) => {
     bodyChildrenLast = children;
     menu.syncListeners();
     return asTrigger(props.trigger, {
@@ -107,8 +109,6 @@ export const createDropdown: () => DropdownInstance = (...args: unknown[]) => {
     guard.dispose();
   };
 
-  inst.close = (): void => menu.closeFromApi();
-  inst.isOpen = (): boolean => menu.isOpen() && !menu.isClosing();
 
   return inst;
 };

@@ -1,5 +1,5 @@
-// 指定の検査 (2.0.0-alpha.43、設計書 §68): JavaScript から使うと型検査が無いので、知らない名前・違う形の値・
-// create…() への引数を、開発用のビルドで知らせる。以前はどれも何も言わずに無視されていた。
+// 指定の検査 (設計書 §68): JavaScript から使うと型検査が無いので、知らない名前・違う形の値を、
+// 開発用のビルドで知らせる。作るとき・render の外で変えるとき・描くときの、どこで渡しても同じ。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createMdEditor } from '../../src/mdEditor/index.js';
@@ -12,15 +12,19 @@ beforeEach(() => { warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 afterEach(() => vi.restoreAllMocks());
 
 const messages = (): string[] => warn.mock.calls.map((c: unknown[]) => String(c[0])).filter((m: string) => m.startsWith('ricdom: '));
-/** 部品を 1 つ描いて、出た警告を返す */
-const draw = (create: unknown, ...args: unknown[]): string[] => {
+/** 部品を 1 つ描いて、出た警告を返す。指定は、渡す場面 (when) で渡す */
+type When = '作るとき' | '変えるとき' | '描くとき';
+const use = (when: When, create: unknown, ...args: unknown[]): string[] => {
   setupApp();
-  let part!: Loose;
-  const app = createApp('#app', {}, () => part(...args), { setup: (a) => { part = a.use((create as Loose)()) as Loose; } });
-  app.renderNow(); // 2 回描いても、同じことは 1 回しか言わない
+  const part = (create as Loose)(...(when === '作るとき' ? args : [])) as Loose;
+  const app = createApp('#app', { part }, (s) => (when === '描くとき' ? s.part(...args) : s.part()));
+  if (when === '変えるとき') for (let i = 0; i < 2; i++) app.part(...args);
+  app.renderNow(); // 2 回描いても (2 回変えても)、同じことは 1 回しか言わない
   app.unmount();
   return messages();
 };
+const draw = (create: unknown, ...args: unknown[]): string[] => use('描くとき', create, ...args);
+const WHEN: When[] = ['作るとき', '変えるとき', '描くとき'];
 
 describe('知らない名前', () => {
   const cases: [string, unknown, object][] = [
@@ -34,15 +38,32 @@ describe('知らない名前', () => {
     ['createSplitter', ui.createSplitter, { collapsed: true }],
     ['createTweakPanel', ui.createTweakPanel, { data: {}, onToggle: () => {} }],
   ];
-  it.each(cases)('%s: 名前と、使える名前の一覧を 1 回だけ出す', (name, create, props) => {
+  it.each(cases.flatMap(([name, create, props]) => WHEN.map((when) => [name, when, create, props] as const)))('%s (%s): 名前と、使える名前の一覧を 1 回だけ出す', (name, when, create, props) => {
     const key = Object.keys(props).pop()!;
-    const got = draw(create, props);
+    const got = use(when, create, props);
     expect(got.length).toBe(1);
     expect(got[0]).toContain(`${name} に "${key}" という指定はありません。使えるのは: `);
   });
 
-  it('子を取らない部品に子を渡したときも知らせる', () => {
-    expect(draw(ui.createTabs, { items: [] }, 'x')).toEqual([expect.stringContaining('"children" という指定はありません')]);
+  it('使える名前の一覧は、その部品の指定の名前', () => {
+    const got = draw(ui.createTabs, { items: [], active: 'a' });
+    expect(got).toEqual(['ricdom: createTabs に "active" という指定はありません。使えるのは: items, value, onValueChange, variant']);
+  });
+
+  it.each([
+    ['createDialog', ui.createDialog, { defaultOpen: true }],
+    ['createTabs', ui.createTabs, { items: [], defaultValue: 'a' }],
+    ['createSplitter', ui.createSplitter, { defaultSize: 240 }],
+    ['createAccordion', ui.createAccordion, { items: [], open: { a: true } }],
+    ['createAccordion', ui.createAccordion, { items: [], onOpenChange: () => {} }],
+    ['createTweakPanel', ui.createTweakPanel, { data: {}, defaultOpen: { a: true } }],
+  ] as [string, unknown, object][])('%s: 無くなった名前 %o も、知らない名前として知らせる', (name, create, props) => {
+    const key = Object.keys(props).pop()!;
+    expect(draw(create, props)).toEqual([expect.stringContaining(`${name} に "${key}" という指定はありません`)]);
+  });
+
+  it.each(WHEN)('子を取らない部品に子を渡したときも知らせる (%s)', (when) => {
+    expect(use(when, ui.createTabs, { items: [] }, 'x')).toEqual([expect.stringContaining('"children" という指定はありません')]);
   });
 
   it('値が undefined なら言わない (条件で外した指定)', () => {
@@ -61,25 +82,47 @@ describe('知らない名前', () => {
 
 describe('値の形', () => {
   it.each([
-    ['open に key だけ', ui.createAccordion, { items: [], open: 'a' }, '"open" には、{ キー: true } の形のオブジェクトを渡してください'],
-    ['open に配列', ui.createAccordion, { items: [], defaultOpen: ['a'] }, '"defaultOpen" には、{ キー: true } の形のオブジェクトを渡してください'],
+    ['value に key だけ', ui.createAccordion, { items: [], value: 'a' }, '"value" には、配列を渡してください'],
+    ['openFolders に { path: true }', ui.createTweakPanel, { data: {}, openFolders: { a: true } }, '"openFolders" には、配列を渡してください'],
     ['open に文字列', ui.createDialog, { open: 'yes' }, '"open" には、true か false を渡してください'],
     ['items の古いキー', ui.createAccordion, { items: [{ id: 'a', title: 'A' }] }, '"items" には、[{ key, label, children }] の形の配列を渡してください'],
     ['trigger に設定のオブジェクト', ui.createPopup, { trigger: { label: 'x' } }, '"trigger" には、文字列か uiButton(…) などのノードを渡してください'],
-    ['大きさに文字列', ui.createSplitter, { defaultSize: '240px' }, '"defaultSize" には、数値を渡してください'],
+    ['大きさに文字列', ui.createSplitter, { size: '240px' }, '"size" には、数値を渡してください'],
   ] as [string, unknown, object, string][])('%s', (_name, create, props, expected) => {
     expect(draw(create, props).join('\n')).toContain(expected);
+    expect(use('作るとき', create, props).join('\n')).toContain(expected);
+  });
+
+  it('関数で渡した値は、形を見ない (描くときに呼ばれる値)', () => {
+    expect(use('作るとき', ui.createDialog, { title: () => 't', open: () => true, actions: () => [] })).toEqual([]);
+    expect(use('作るとき', ui.createTabs, { items: () => [{ key: 'a', label: 'A' }], value: () => 'a' })).toEqual([]);
   });
 });
 
 describe('create…() への引数', () => {
-  it('描くときに渡すように知らせる', () => {
-    (ui.createSplitter as Loose)({ side: 'left', size: 200 });
-    expect(messages()).toEqual(['ricdom: createSplitter() は引数を取りません。指定は、描くときに渡してください: part({ side, size })']);
+  it.each([
+    ['createDialog', ui.createDialog, [{ title: 't', open: true }, '本文']],
+    ['createPopup', ui.createPopup, [{ trigger: 'x' }, '項目']],
+    ['createDropdown', ui.createDropdown, [{ trigger: 'x' }, '中身']],
+    ['createTabs', ui.createTabs, [{ items: [], value: 'a' }]],
+    ['createAccordion', ui.createAccordion, [{ items: [], value: ['a'] }]],
+    ['createSplitter', ui.createSplitter, [{ side: 'left', size: 200 }, '本文']],
+    ['createTweakPanel', ui.createTweakPanel, [{ data: {}, openFolders: ['a'] }]],
+    ['createScrollPane', ui.createScrollPane, [{ class: 'x' }, '中身']],
+    ['createMdEditor', createMdEditor, [{ value: '' }]],
+    ['createTooltip', ui.createTooltip, [{ content: 'c' }, 'x']],
+    ['createCollapseBox', ui.createCollapseBox, [{ open: true }, 'x']],
+  ] as [string, unknown, unknown[]][])('%s: 最初の指定と子になる。何も知らせない', (_name, create, args) => {
+    const part = (create as Loose)(...args);
+    expect(messages()).toEqual([]);
+    expect(part.props).toMatchObject(args[0] as object);
   });
-  it.each(Object.entries({ ...ui, createMdEditor }).filter(([n]) => /^create[A-Z]/.test(n) && !/^create(Theme|Density|FontSize)$/.test(n)))('%s も', (_name, create) => {
+
+  // createToast と createFocusWhen は指定を持たない。渡した引数は使われないので、知らせる (2.0.0-alpha.43 から)
+  it.each([['createToast', ui.createToast], ['createFocusWhen', ui.createFocusWhen]] as [string, unknown][])('%s は引数を取らない: 渡したら知らせる', (name, create) => {
     (create as Loose)({ x: 1 });
     expect(messages().length).toBe(1);
+    expect(messages()[0]).toContain(`${name}() は引数を取りません`);
   });
 });
 

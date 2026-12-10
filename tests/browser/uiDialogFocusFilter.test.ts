@@ -10,7 +10,7 @@ import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { uiButton } from '../../src/ui/button.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { dialogOpened, flush, setupApp } from '../_helpers/dom.js';
+import { dialogOpened, flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -20,7 +20,7 @@ describe('実ブラウザ: createDialog の focus trap 可視要素フィルタ'
     let dlg: ReturnType<typeof createDialog>;
     const handle = createApp('#app', {}, () =>
       dlg
-        ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg(
+        ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg(
           { title: 't' },
           uiButton('A'),
           uiButton({ style: { display: 'none' } }, '隠れB'),
@@ -28,7 +28,7 @@ describe('実ブラウザ: createDialog の focus trap 可視要素フィルタ'
         )]
         : null,
     );
-    dlg = handle.use(createDialog());
+    dlg = place(handle, createDialog());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -51,8 +51,8 @@ describe('実ブラウザ: createDialog の focus trap 可視要素フィルタ'
   it('disabled / tabindex="-1" だけでなく非表示要素も getFocusables から除外されるので、全 focusable が非表示なら root 自身にフォーカスが留まる', async () => {
     const app = setupApp();
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't' }, uiButton({ style: { display: 'none' } }, '隠れ'))] : null));
-    dlg = handle.use(createDialog());
+    const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, uiButton({ style: { display: 'none' } }, '隠れ'))] : null));
+    dlg = place(handle, createDialog());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);

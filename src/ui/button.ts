@@ -1,6 +1,6 @@
 // ricdom/ui — uiButton (設計書 E: 検証用の純粋関数部品)
 //
-// v1 (ric_ui/control/ui_button.js) の camelCase 移植。状態を持たないので `app.use()` は
+// v1 (ric_ui/control/ui_button.js) の camelCase 移植。状態を持たないので、登録は
 // 不要 — props → RicNode の純粋関数 (設計書 §3.4)。
 //
 // rest スプレッド契約 (v1 A15 継承): onClick / id / data-* / aria-* / style 等の任意属性を
@@ -46,7 +46,7 @@ export const uiButton = /* @__PURE__ */ component<UiButtonProps>(({ variant = 'd
       ...rest,
       class: mergeClass(baseClass, extraClass),
       'data-ricdom-role': UI_ROLE.button,
-      ...(disabled ? { disabled: true } : {}),
+      ...(disabled ? { disabled } : {}), // 値をそのまま渡す (関数など、true でない値はコアが知らせる)
     },
     children,
   );

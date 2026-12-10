@@ -21,7 +21,7 @@ import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { uiSelect } from '../../src/ui/select.js';
 import { createTweakPanel } from '../../src/ui/tweakPanel.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -91,7 +91,7 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { material: LONG };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { material: { type: 'select', options: OPTIONS } } }) : null));
-    tweak = handle.use(createTweakPanel());
+    tweak = place(handle, createTweakPanel());
     await flush();
     const sel = selectOf(app);
     expect(sel.getBoundingClientRect().width).toBeLessThan(140); // 前提: 長い選択肢が入らない幅

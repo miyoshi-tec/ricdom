@@ -12,7 +12,7 @@ interface RicdomGlobal {
   createApp: (target: string | Element, state: object, render: (s: never) => unknown) => Record<string, unknown>;
 }
 interface RicdomUiGlobal {
-  createDialog: () => (props: unknown, ...children: unknown[]) => unknown;
+  createDialog: (props?: unknown, ...children: unknown[]) => (props?: unknown, ...children: unknown[]) => unknown;
   createToast: () => ((props?: unknown) => unknown) & { show: (msg: string, opts?: unknown) => void };
   applyTheme: (el: Element, opts: unknown) => void;
   injectStyles: (doc?: Document) => void;
@@ -52,20 +52,23 @@ describe('実ブラウザ smoke: ricdom + ricdom/ui の IIFE 2 本 + CSS <link>'
     expect(typeof ricdomUI!.createDialog).toBe('function');
 
     document.body.innerHTML = '<div id="app"></div>';
-    let dlg: ((props: unknown, ...children: unknown[]) => unknown) & { open(): void };
-    const app = ricdom!.createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 'smoke' }, '本文')] : null)) as Record<string, unknown> & {
-      use: (part: unknown) => typeof dlg;
-    };
-    dlg = app.use(ricdomUI!.createDialog());
-    await flush(100);
+    // 部品は state に置く (最初の描画の前に登録される)。作る・変える・描くは同じ形で呼ぶ
+    type Dlg = ReturnType<RicdomUiGlobal['createDialog']>;
+    ricdom!.createApp('#app', { dlg: ricdomUI!.createDialog({ title: 'smoke' }, '本文') }, (s: { dlg: Dlg }) => [
+      { tag: 'button', onclick: () => { s.dlg({ open: true }); }, children: ['開く'] },
+      s.dlg(),
+    ]);
 
     const trigger = document.querySelector('#app button') as HTMLElement;
-    expect(trigger).not.toBeNull();
+    expect(trigger).not.toBeNull(); // 最初の描画 (createApp の中) で、もう出ている
+    await flush(100);
     await userEvent.click(trigger);
     await flush(300);
 
     const dialogEl = document.querySelector('[role="dialog"]');
     expect(dialogEl).not.toBeNull();
+    expect(dialogEl!.textContent).toContain('smoke');
+    expect(dialogEl!.textContent).toContain('本文');
     // CSS が読み込まれているので実際にレイアウトされたサイズを持つ (無装飾ではない)
     expect((dialogEl as HTMLElement).getBoundingClientRect().width).toBeGreaterThan(0);
   });
@@ -80,15 +83,15 @@ describe('実ブラウザ smoke: ricdom + ricdom/ui の IIFE 2 本 + CSS <link>'
     ricdomUI!.applyTheme(document.getElementById('app2')!, { theme: 'dark' });
     expect(getComputedStyle(document.getElementById('app2')!).colorScheme).toBe('dark');
 
-    let toast: (ReturnType<RicdomUiGlobal['createToast']>) | undefined;
-    const app = ricdom!.createApp('#app2', {}, () => {
-      toast?.();
+    // 部品は state の 1 段目に置く
+    const toast = ricdomUI!.createToast();
+    ricdom!.createApp('#app2', { toast }, () => {
+      toast();
       return { tag: 'div' };
-    }) as Record<string, unknown> & { use: (part: unknown) => ReturnType<RicdomUiGlobal['createToast']> };
-    toast = app.use(ricdomUI!.createToast());
+    });
     await flush(100);
 
-    toast.show('ok', { type: 'success' });
+    toast.show('ok', { variant: 'success' });
     await flush(100);
     expect(document.querySelector('[role="status"]')).not.toBeNull();
   });

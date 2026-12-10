@@ -19,7 +19,7 @@ import { createApp } from '../../src/app.js';
 import { createTooltip } from '../../src/ui/tooltip.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
-import { settled, setupApp, until } from '../_helpers/dom.js';
+import { place, settled, setupApp, until } from '../_helpers/dom.js';
 import { parkPointer } from '../_helpers/pointer.js';
 
 injectStyles(document);
@@ -37,7 +37,7 @@ const mount = async (children: unknown = [{ tag: 'button', id: 'target', childre
     tag: 'div',
     children: [{ tag: 'button', id: 'before', children: ['before'] }, tip ? tip({ content: '保存します' }, children as never) : null, { tag: 'button', id: 'after', children: ['after'] }],
   }));
-  tip = handle.use(createTooltip());
+  tip = place(handle, createTooltip({ content: '保存します' }));
   handle.renderNow();
   return { app, handle };
 };

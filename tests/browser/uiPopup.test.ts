@@ -5,7 +5,7 @@ import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { createPopup } from '../../src/ui/popup.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
 // CSS を読み込んでおく (`.ric-popup__body { position: fixed }` が無いと、
 // 位置計算で入れる top/left の inline style が効かない — position:static のままだと
@@ -26,7 +26,7 @@ describe('実ブラウザ: createPopup', () => {
         )
         : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -66,7 +66,7 @@ describe('実ブラウザ: createPopup', () => {
         )
         : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -106,7 +106,7 @@ describe('実ブラウザ: createPopup', () => {
         )
         : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -124,7 +124,7 @@ describe('実ブラウザ: createPopup', () => {
     const app = setupApp();
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null));
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     const trigger = app.querySelector('button')!;
@@ -149,7 +149,7 @@ describe('実ブラウザ: createPopup', () => {
         )
         : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     // トリガーを viewport 右端 40px の位置に固定 (report の再現条件)。
@@ -183,7 +183,7 @@ describe('実ブラウザ: createPopup', () => {
       // width が狭いと折り返されて過小に測られる) が成り立たない。`.ric-popup__item`
       // 自体には white-space 指定が無いので既定 (normal、折り返し可) のまま使える。
       const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'div', children: [LONG_TEXT] }) : null));
-      menu = handle.use(createPopup());
+      menu = place(handle, createPopup());
       await flush();
       const trigger = app.querySelector('button')!;
       Object.assign(trigger.style, { position: 'fixed', top: '50px' }, triggerStyle);
@@ -209,7 +209,7 @@ describe('実ブラウザ: createPopup', () => {
       // width が狭いと折り返されて過小に測られる) が成り立たない。`.ric-popup__item`
       // 自体には white-space 指定が無いので既定 (normal、折り返し可) のまま使える。
       const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'div', children: [LONG_TEXT] }) : null));
-      menu = handle.use(createPopup());
+      menu = place(handle, createPopup());
       await flush();
       menu.openAt({ x, y: 50 });
       await flush(100); // rAF 実測フェーズ + 再描画を待つ
@@ -242,7 +242,7 @@ describe('実ブラウザ: createPopup', () => {
         )
         : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -258,7 +258,7 @@ describe('実ブラウザ: createPopup', () => {
   it('openAt({x,y}) で座標付近に開く', async () => {
     const app = setupApp();
     const handle = createApp('#app', {}, () => ({ tag: 'div' }));
-    const menu = handle.use(createPopup());
+    const menu = place(handle, createPopup());
     menu.openAt({ x: 100, y: 100 });
     await flush();
     await flush(100); // rAF 実測フェーズ
@@ -280,7 +280,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     const handle = createApp('#app', {}, () =>
       menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['削除'] }) : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     const trigger = app.querySelector('button')!;
@@ -302,7 +302,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     const handle = createApp('#app', {}, () =>
       menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     const trigger = app.querySelector('button')!;
@@ -323,7 +323,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     const handle = createApp('#app', {}, () =>
       menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     const trigger = app.querySelector('button')!;
@@ -344,7 +344,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     const handle = createApp('#app', {}, () =>
       menu ? menu({ trigger: ['⋯'], closeOnSelect: false }, { tag: 'button', class: 'ric-button', children: ['チェック'] }) : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -369,7 +369,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
         )
         : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -396,7 +396,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
         )
         : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -426,7 +426,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
         )
         : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -451,7 +451,7 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     const handle = createApp('#app', {}, () =>
       menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     menu.openAt({ x: 100, y: 100 });
@@ -481,7 +481,7 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
     const handle = createApp('#app', {}, () =>
       menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     const outsideBtn = document.createElement('button');
@@ -495,12 +495,12 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
 
     await userEvent.click(app.querySelector('button')!);
     await flush(100);
-    expect(menu!.isOpen()).toBe(true);
+    expect(menu!.props.open).toBe(true);
 
     await userEvent.click(outsideBtn);
     await flush(350); // exit アニメーション終了を待つ
 
-    expect(menu!.isOpen()).toBe(false);
+    expect(menu!.props.open).toBe(false);
     expect(clicked).toBe(1); // 修正前: 0 (overlay がクリックを吸っていた)
   });
 
@@ -510,18 +510,18 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
     const handle = createApp('#app', {}, () =>
       menu ? menu({ trigger: ['⋯'], closeOnSelect: false }, { tag: 'div', style: { padding: '20px' }, children: ['本文'] }) : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
     await flush(100);
-    expect(menu!.isOpen()).toBe(true);
+    expect(menu!.props.open).toBe(true);
 
     const body = app.querySelector('[role="menu"]') as HTMLElement;
     await userEvent.click(body);
     await flush(100);
 
-    expect(menu!.isOpen()).toBe(true); // 閉じていない
+    expect(menu!.props.open).toBe(true); // 閉じていない
   });
 
   it('トリガーを再クリックすると閉じてフォーカスが復帰する (outside pointerdown 判定はトリガー上のクリックを除外するため、二重に close が走らない)', async () => {
@@ -530,18 +530,18 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
     const handle = createApp('#app', {}, () =>
       menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     const trigger = app.querySelector('button')!;
     await userEvent.click(trigger);
     await flush(100);
-    expect(menu!.isOpen()).toBe(true);
+    expect(menu!.props.open).toBe(true);
 
     await userEvent.click(trigger); // 再クリック (トグルで close)
     await flush(350); // exit アニメーション終了を待つ
 
-    expect(menu!.isOpen()).toBe(false);
+    expect(menu!.props.open).toBe(false);
     // outside-pointerdown 経路 (doClose のみ、フォーカス復帰なし) がトリガークリックにも
     // 反応してしまっていると、toggle 側の closeAndRestoreFocus() が isClosing ガードで
     // 早期 return し、フォーカスが復帰しなくなる — この assert がその回帰を検知する。
@@ -554,13 +554,13 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
     const handle = createApp('#app', {}, () =>
       menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
     );
-    menu = handle.use(createPopup());
+    menu = place(handle, createPopup());
     await flush();
 
     menu.openAt({ x: 100, y: 100 });
     await flush();
     await flush(100); // rAF 実測フェーズ
-    expect(menu!.isOpen()).toBe(true);
+    expect(menu!.props.open).toBe(true);
 
     const outsideBtn = document.createElement('button');
     Object.assign(outsideBtn.style, { position: 'fixed', top: '450px', left: '10px' });
@@ -573,7 +573,7 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
     await userEvent.click(outsideBtn);
     await flush(350);
 
-    expect(menu!.isOpen()).toBe(false);
+    expect(menu!.props.open).toBe(false);
     expect(clicked).toBe(1);
   });
 });

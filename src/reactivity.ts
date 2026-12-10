@@ -188,8 +188,9 @@ const rawByProxy = new WeakMap<object, object>();
 
 // value が既知の Proxy (wrapDeepWarn/wrapChild が過去に作ったもの) なら raw に正規化する。
 // 未知の値 (初めて見る生オブジェクト・他ライブラリの Proxy 等) はそのまま返す。
+// 関数も見る: state の 1 段目に置いた部品 (関数) は、読むと Proxy で返る。
 const toRaw = <T>(value: T): T => {
-  if (value === null || typeof value !== 'object') return value;
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return value;
   return (rawByProxy.get(value as object) as T | undefined) ?? value;
 };
 
@@ -211,7 +212,7 @@ const isPlainRecursable = (v: object): boolean => {
  * 含んでいた枝だけが浅くコピーし直される)。
  */
 const unwrapDeep = (value: unknown, seen: WeakSet<object>): unknown => {
-  if (value === null || typeof value !== 'object') return value;
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return value;
   const raw = toRaw(value as object);
   if (!isPlainRecursable(raw)) return raw; // Date/Map/DOM ノード等はここで打ち切り、中身には踏み込まない
   if (seen.has(raw)) return raw; // 循環参照: これ以上辿らず正規化済みの raw を返す
@@ -388,6 +389,12 @@ export const createReactiveState = <S extends object>(rawState: S, scheduleRende
         set(target, prop, value) {
           // 代入値も unwrapDeep で raw に正規化してから格納する (wrapDeepWarn 定義直前の
           // コメント参照)。
+          // 部品 (attach を持つ関数) に、無い名前で代入したら知らせる (`s.dlg.open = true` など)。黙って受けると、
+          // 画面は変わらないのに、読み返した値だけが変わる (推測の試験で実際に起きた)。変えるときは部品を呼ぶ。
+          if (typeof target === 'function' && 'attach' in target && !(prop in target)) {
+            console.error(`ricdom: ${key}.${String(prop)} という名前はありません。使えるのは: ${Object.keys(target).filter((k) => !/^(attach|dispose|renderPortal)$/.test(k)).join(', ')}`);
+            return true;
+          }
           target[prop] = unwrapDeep(value, new WeakSet());
           if (prop !== 'ignore') notify();
           return true;
@@ -422,6 +429,7 @@ export const createReactiveState = <S extends object>(rawState: S, scheduleRende
       },
     });
     childProxies.set(val, proxy);
+    rawByProxy.set(proxy, val); // 1 段目への代入で raw に戻すため (下の set)
     return proxy;
   };
 
@@ -460,7 +468,9 @@ export const createReactiveState = <S extends object>(rawState: S, scheduleRende
       if (bakedDevMode ?? isDevMode()) {
         target[prop] = unwrapDeep(value, new WeakSet());
       } else {
-        target[prop] = value;
+        // 1 段目から読んだ値 (Proxy) を別のキーへ入れても、生 state には raw を入れる。
+        // 部品を別のキーへ移す (`app.b = app.a`) とき、同じ部品だと分かるようにするため。
+        target[prop] = toRaw(value);
       }
       if (prop !== 'ignore') notify();
       return true;

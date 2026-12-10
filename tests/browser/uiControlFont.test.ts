@@ -28,7 +28,7 @@ import { createSplitter } from '../../src/ui/splitter.js';
 import { createTabs } from '../../src/ui/tabs.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createTweakPanel } from '../../src/ui/tweakPanel.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -110,9 +110,9 @@ describe('実ブラウザ: フォームコントロールはページの書体�
         return {
           tag: 'div',
           children: [
-            acc({ items: [{ key: 'a', label: '見出し Header', children: ['a'] }] }),
-            tabs({ items: [{ key: 'a', label: 'タブ Tab', children: ['a'] }] }),
-            ddLabel({ trigger: '選択 Choose' }, { tag: 'div', children: ['x'] }),
+            acc(),
+            tabs(),
+            ddLabel(),
             split({ side: 'side' }, 'main'),
             dlg({ title: 't' }, '本文 Body'),
             tweak({ data: { gear: { teeth: 20 } }, keys: { gear: { summary: '要約 Summary' } } }),
@@ -120,16 +120,16 @@ describe('実ブラウザ: フォームコントロールはページの書体�
           ],
         };
       });
-      acc = handle.use(createAccordion());
-      tabs = handle.use(createTabs());
-      ddLabel = handle.use(createDropdown());
-      split = handle.use(createSplitter());
-      dlg = handle.use(createDialog());
-      toast = handle.use(createToast());
-      tweak = handle.use(createTweakPanel());
-      pop = handle.use(createPopup());
+      acc = place(handle, createAccordion({ items: [{ key: 'a', label: '見出し Header', children: ['a'] }] }));
+      tabs = place(handle, createTabs({ items: [{ key: 'a', label: 'タブ Tab', children: ['a'] }] }));
+      ddLabel = place(handle, createDropdown({ trigger: '選択 Choose' }, { tag: 'div', children: ['x'] }));
+      split = place(handle, createSplitter());
+      dlg = place(handle, createDialog());
+      toast = place(handle, createToast());
+      tweak = place(handle, createTweakPanel());
+      pop = place(handle, createPopup());
       handle.renderNow();
-      dlg.open();
+      (dlg({ open: true }));
       toast.show('保存しました Saved');
       await flush();
 
@@ -187,24 +187,24 @@ describe('実ブラウザ: フォームコントロールはページの書体�
             uiInput({ value: 'Input' }),
             uiTextarea({ value: 'Textarea' }),
             uiSelect({ value: 'a', options: ['a', 'b'] }),
-            acc({ items: [{ key: 'a', label: 'Header', children: ['a'] }] }),
-            tabs({ items: [{ key: 'a', label: 'Tab A', children: ['a'] }, { key: 'b', label: 'Tab B', children: ['b'] }] }),
-            ddLabel({ trigger: 'Choose' }, { tag: 'div', children: ['x'] }),
+            acc(),
+            tabs(),
+            ddLabel(),
             split({ side: 'side' }, 'main'),
             dlg({ title: 't' }, 'Body'),
             tweak({ data: { gear: { teeth: 20 } } }),
           ],
         };
       });
-      acc = handle.use(createAccordion());
-      tabs = handle.use(createTabs());
-      ddLabel = handle.use(createDropdown());
-      split = handle.use(createSplitter());
-      dlg = handle.use(createDialog());
-      toast = handle.use(createToast());
-      tweak = handle.use(createTweakPanel());
+      acc = place(handle, createAccordion({ items: [{ key: 'a', label: 'Header', children: ['a'] }] }));
+      tabs = place(handle, createTabs({ items: [{ key: 'a', label: 'Tab A', children: ['a'] }, { key: 'b', label: 'Tab B', children: ['b'] }] }));
+      ddLabel = place(handle, createDropdown({ trigger: 'Choose' }, { tag: 'div', children: ['x'] }));
+      split = place(handle, createSplitter());
+      dlg = place(handle, createDialog());
+      toast = place(handle, createToast());
+      tweak = place(handle, createTweakPanel());
       handle.renderNow();
-      dlg.open();
+      (dlg({ open: true }));
       toast.show('Saved');
       await flush();
 

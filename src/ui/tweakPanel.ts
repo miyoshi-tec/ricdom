@@ -4,7 +4,7 @@
 // ui_tweak_folder) の移植。dat.GUI / Tweakpane ライクなパラメータ調整パネル。
 //
 // v1 との相違点:
-//   - 状態を持つので `app.use(createTweakPanel())` で明示登録する (設計書 §3.4)。v1 は
+//   - 状態を持つので、state の 1 段目に置く (設計書 §70)。v1 は
 //     `create_ui_tweak_panel` (自動生成、tier1/2) と `ui_tweak_panel` (stateless、tier3) の
 //     2 factory に分かれていたが、v2 は 1 部品の props (`data`+`keys` / `rows` / `title` /
 //     `width`) に統合した — 呼び出し側が毎 render 呼ぶ契約は同じなので tier3 の
@@ -16,8 +16,7 @@
 //     閉じたパネルは createAccordion と同じく `inert` 属性でフォーカスと a11y ツリーから
 //     除外する (role="region" は維持。2.0.0-alpha.23 で `hidden` から変更 — CSS の
 //     `display: grid` が UA の `[hidden]` に勝つため hidden は無効だった)。
-//   - 開閉はアプリが持つ (`open`) ことも、部品が持つ (`defaultOpen`) こともできる。形は
-//     createAccordion と同じ `{ [path]: true }` で、`onOpenChange(next, path)` に次の状態の全体を渡す。
+//   - 開いている folder は `openFolders` (path の配列)。`onOpenFoldersChange(next, path)` に次の状態の全体を渡す。
 //   - number 行の「編集中ガード」: v1 は `onfocus` でマーカーを付け、render 時に
 //     `document.activeElement` と突き合わせて vdom から `value` キーを落としていた
 //     (ローカルな局所対応)。v2 はコアの編集中ガード (`src/dom.ts` の
@@ -40,18 +39,18 @@
 //   ③ rows に自由 RicNode … 自前で組んだ行 (uiInput 等) をそのまま末尾に追加
 //
 // 使い方:
-//   const tweak = app.use(createTweakPanel());
-//   render 内で毎回呼ぶ:
-//   tweak({
+//   置く: createApp('#app', { tweak: createTweakPanel({ … 下の指定 … }) }, …)   描く: s.tweak()
+//   指定:
+//   ({
 //     title: 'パラメータ',
-//     data: s.params,                       // { size: 10, color: '#ff0000', nested: {...} }
+//     data: (s) => s.params,                // { size: 10, color: '#ff0000', nested: {...} }
 //     keys: { size: { min: 1, max: 100 }, mode: { type: 'select', options: ['a', 'b'] } },
 //     rows: [uiButton({ onclick: () => {...} }, 'reset')],
 //     width: 240,
 //   })
 
 import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
-import { type AttachGuard, type Component, checkProps, createAttachGuard, createPartValue, type PartValue, type PropShapes } from './internal/component.js';
+import { type AttachGuard, type Component, checkProps, type CreateArgs, createAttachGuard, createPartValue, type PartValue, type PropShapes } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 import { uiIcon } from './icon.js';
 import { uiInput } from './input.js';
@@ -170,17 +169,13 @@ export interface TweakPanelProps {
   width?: number | string;
   style?: StyleValue;
   class?: ClassValue;
-  /** 開いている folder (`{ 'outer.inner': true }`、path はキーを `.` でつないだもの)。アプリが状態を持つときに渡す */
-  open?: Record<string, boolean>;
-  /** 最初に開いておく folder (`{ shadow: true }`)。開閉は部品が持つ */
-  defaultOpen?: Record<string, boolean>;
-  /** 利用者が folder を開閉したときに呼ばれる。next は全 folder の次の状態、path は押された folder */
-  onOpenChange?: (next: Record<string, boolean>, path: string) => void;
+  /** 開いている folder の path の配列 (`['shadow', 'outer.inner']`、path はキーを `.` でつないだもの) */
+  openFolders?: string[];
+  /** folder の開閉が変わったときに呼ばれる。next は開いている folder の全体、path は押された folder */
+  onOpenFoldersChange?: (next: string[], path: string) => void;
 }
 
 export interface TweakPanelInstance extends Component<TweakPanelProps> {
-  /** 指定 path ('a.b' のようなキー鎖) の folder が現在展開中か */
-  isOpen(path: string): boolean;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -391,14 +386,14 @@ const encodePathSegment = (s: string): string => encodeURIComponent(s);
 
 interface FolderCtx {
   fid: number;
-  open: PartValue<Record<string, boolean>>;
+  open: PartValue<string[]>;
   notify: () => void;
   /** 検査で知らせ済みの名前 (path ごと) */
   told: Map<string, Set<string>>;
 }
 
 const buildFolder = (path: string, label: string, obj: Record<string, unknown>, override: TweakKeyOverride | undefined, ctx: FolderCtx): RicNode => {
-  const isOpen = !!ctx.open.get()[path];
+  const isOpen = ctx.open.get().includes(path);
   const summary = override?.summary;
   // 要約は「閉じている間だけ」「中身がある場合だけ」出す。
   const showSummary = !isOpen && summary != null && summary !== '';
@@ -426,7 +421,7 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
         'aria-controls': bodyId,
         onclick: () => {
           const now = ctx.open.get();
-          ctx.open.change({ ...now, [path]: !now[path] }, path);
+          ctx.open.change(now.includes(path) ? now.filter((p) => p !== path) : [...now, path], path);
         },
       },
       span({ class: 'ric-tweak-folder__label' }, label),
@@ -548,22 +543,21 @@ const buildRows = (data: Record<string, unknown>, keys: TweakKeys, pathPrefix: s
 let nextFactoryId = 0;
 
 /**
- * dat.GUI 風のパラメータ調整パネルを作る。状態を持つため `app.use(createTweakPanel())` で登録する。
- *   const tweak = app.use(createTweakPanel());
- *   tweak({ title: 'パラメータ', data: s.params })
+ * dat.GUI 風のパラメータ調整パネルを作る。状態を持つため、state の 1 段目に置く。
+ *   createApp('#app', { tweak: createTweakPanel({ title: 'パラメータ', data: (s) => s.params }) }, (s) => s.tweak())
  */
-export const createTweakPanel: () => TweakPanelInstance = (...args: unknown[]) => {
+export const createTweakPanel: (...args: CreateArgs<TweakPanelProps>) => TweakPanelInstance = (...args: unknown[]) => {
   const fid = ++nextFactoryId;
   const guard: AttachGuard = createAttachGuard('createTweakPanel', { args });
-  const openValue = createPartValue<Record<string, boolean>>(guard, {});
+  const openValue = createPartValue<string[]>(guard, 'openFolders', []);
   const told = new Map<string, Set<string>>();
 
   const known: PropShapes<TweakPanelProps> | false = (bakedDevMode ?? isDevMode()) && {
-    title: 'any', data: 'any', keys: 'any', rows: 'array', width: 'any', style: 'any', class: 'any', open: 'map', defaultOpen: 'map', onOpenChange: 'function',
+    title: 'any', data: 'any', keys: 'any', rows: 'array', width: 'any', style: 'any', class: 'any', openFolders: 'array', onOpenFoldersChange: 'function',
   };
   const inst = guard.part<TweakPanelInstance, TweakPanelProps>(known, (props) => {
     const { title, data, keys = {}, rows = [], width, style, class: extraClass } = props;
-    openValue.read(props.open, props.defaultOpen, props.onOpenChange);
+    openValue.read();
     const ctx: FolderCtx = { fid, open: openValue, notify: () => guard.host?.notify(), told };
 
     // data 省略でも keys だけで get 行を宣言できる (パイロット移行の報告 #1)。
@@ -590,7 +584,6 @@ export const createTweakPanel: () => TweakPanelInstance = (...args: unknown[]) =
     );
   });
 
-  inst.isOpen = (path: string): boolean => !!openValue.get()[path];
 
   return inst;
 };

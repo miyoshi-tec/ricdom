@@ -23,7 +23,7 @@ import { createDialog } from '../../src/ui/dialog.js';
 import { createDropdown } from '../../src/ui/dropdown.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createTooltip } from '../../src/ui/tooltip.js';
-import { dialogOpened, flush, settled, setupApp, until } from '../_helpers/dom.js';
+import { dialogOpened, flush, place, settled, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -83,10 +83,10 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
       toast();
       return { tag: 'div', children: [dlg({ title: 'T' }, 'body')] };
     });
-    dlg = handle.use(createDialog());
-    toast = handle.use(createToast());
+    dlg = place(handle, createDialog());
+    toast = place(handle, createToast());
     handle.renderNow();
-    dlg.open();
+    (dlg({ open: true }));
     toast.show('toast');
     await dialogOpened();
 
@@ -109,14 +109,14 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
             tag: 'div',
             style: { padding: '120px 260px' },
             children: [
-              tipLong({ content: 'とても長いツールチップの説明文です。200px を超える長さがあります。' }, uiButton({ id: 'long' }, 'long')),
-              tipShort({ content: '短い説明' }, uiButton({ id: 'short' }, 'short')),
+              tipLong(),
+              tipShort(),
             ],
           }
         : null,
     );
-    tipLong = handle.use(createTooltip());
-    tipShort = handle.use(createTooltip());
+    tipLong = place(handle, createTooltip({ content: 'とても長いツールチップの説明文です。200px を超える長さがあります。' }, uiButton({ id: 'long' }, 'long')));
+    tipShort = place(handle, createTooltip({ content: '短い説明' }, uiButton({ id: 'short' }, 'short')));
     handle.renderNow();
 
     await userEvent.hover(app.querySelector('#short')!);
@@ -152,14 +152,14 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
         tag: 'div',
         children: [
           uiCodePre({ lang: 'text', maxHeight: '100px' }, Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n')),
-          tip({ content: LONG }, uiButton({ id: 'tip-target' }, 'hover')),
+          tip(),
           dlg({ title: 'T', width: 300 }, 'body'),
         ],
       };
     });
-    dlg = handle.use(createDialog());
-    toast = handle.use(createToast());
-    tip = handle.use(createTooltip());
+    dlg = place(handle, createDialog());
+    toast = place(handle, createToast());
+    tip = place(handle, createTooltip({ content: LONG }, uiButton({ id: 'tip-target' }, 'hover')));
     handle.renderNow();
 
     // uiCodePre: maxHeight は padding と枠線を含む外形の高さ
@@ -183,7 +183,7 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
     expect(item.getBoundingClientRect().width).toBeLessThanOrEqual(360.5);
 
     // dialog: width: 300 は枠線を含む外形の幅
-    dlg.open();
+    (dlg({ open: true }));
     const card = await dialogOpened();
     expect(px(card, 'border-left-width'), '前提: 枠線がある').toBeGreaterThan(0);
     expect(card.getBoundingClientRect().width).toBeCloseTo(300, 0);

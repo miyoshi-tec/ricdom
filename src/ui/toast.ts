@@ -1,26 +1,26 @@
 // ricdom/ui — createToast (設計書 §3.4 部品契約 + §5/付録 E a11y)
 //
 // v1 (ric_ui/popup/create_ui_toast.js) の移植。v1 との相違点は portal の描画先が
-// host.portal になったこと (§3.5)、app.use() 経由でしか動かないこと (§3.4) に加えて、
+// host.portal になったこと (§3.5)、state の 1 段目に置いて登録すること (§70) に加えて、
 // a11y (role="status"/"alert" + aria-live) — v1 には無く、v2 で新設した
 // (v1_parity_audit #8。v1 は data-ric-role のみで aria 属性を持たず、スクリーンリーダーは
 // トースト表示に気づけなかった)。
 //
 // 使い方:
-//   const toast = app.use(createToast());
-//   render 内で毎回呼ぶ (登録のみ、戻り値は null): toast();
-//   どこからでも: toast.show('保存しました', { type: 'success', duration: 3000 });
-//                 toast.show('エラー', { type: 'error', duration: 0 }); // 0 = 自動消去なし
+//   置く: createApp('#app', { toast: createToast() }, …)   (描かなくてよい)
+//   どこからでも: s.toast.show('保存しました', { variant: 'success', duration: 3000 });
+//                 s.toast.show('エラー', { variant: 'error', duration: 0 }); // 0 = 自動消去なし
 
 import type { RicNode } from '../types.js';
-import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
-import { UI_ROLE } from './internal/pureHelpers.js';
+import { ANIMATION_FALLBACK_MS, type AttachGuard, type ComponentLifecycle, createAttachGuard } from './internal/component.js';
+import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
-export type ToastType = 'default' | 'success' | 'error' | 'warning' | 'info';
+// 見た目の種類。'error' は、読み上げの役割も alert になる (ほかは status)
+export type ToastVariant = 'default' | 'success' | 'error' | 'warning' | 'info';
 
 export interface ToastShowOptions {
-  type?: ToastType;
+  variant?: ToastVariant;
   /** ミリ秒。0 で自動消去なし (Esc/✕ での手動クローズのみ)。既定 3000。 */
   duration?: number;
 }
@@ -28,22 +28,23 @@ export interface ToastShowOptions {
 interface ToastItem {
   id: number;
   msg: string;
-  type: ToastType;
+  variant: ToastVariant;
   closing: boolean;
   entering: boolean;
 }
 
-export interface ToastInstance extends Component<void> {
+export interface ToastInstance extends ComponentLifecycle {
+  /** 描かなくてよい (呼んでも何も描かない)。指定は持たない */
+  (): RicNode;
   show: (msg: string, options?: ToastShowOptions) => void;
 }
 
 /**
- * トースト通知キューを作る。状態を持つため `app.use(createToast())` で登録する。
- *   const toast = app.use(createToast());
- *   toast.show('保存しました', { type: 'success' });
+ * トースト通知キューを作る。状態を持つため、state の 1 段目に置く。
+ *   createApp('#app', { toast: createToast() }, …);  app.toast.show('保存しました', { variant: 'success' });
  */
 export const createToast: () => ToastInstance = (...args: unknown[]) => {
-  const guard: AttachGuard = createAttachGuard('createToast', { topLayer: true, args });
+  const guard: AttachGuard = createAttachGuard('createToast', { topLayer: true, noArgs: args });
   const items: ToastItem[] = [];
   let nextId = 0;
 
@@ -75,9 +76,9 @@ export const createToast: () => ToastInstance = (...args: unknown[]) => {
       { class: 'ric-toast__container', 'data-ricdom-role': UI_ROLE.toast },
       items.map((item) => div(
         {
-          class: `ric-toast__item${item.entering ? ' ric-toast__item--in' : ''}${item.type !== 'default' ? ` ric-toast__item--${item.type}` : ''}${item.closing ? ' ric-toast__item--out' : ''}`,
-          role: item.type === 'error' ? 'alert' : 'status',
-          'aria-live': item.type === 'error' ? 'assertive' : 'polite',
+          class: `ric-toast__item${item.entering ? ' ric-toast__item--in' : ''}${item.variant !== 'default' ? ` ric-toast__item--${item.variant}` : ''}${item.closing ? ' ric-toast__item--out' : ''}`,
+          role: item.variant === 'error' ? 'alert' : 'status',
+          'aria-live': item.variant === 'error' ? 'assertive' : 'polite',
           'data-ricdom-role': UI_ROLE.toastItem,
           onanimationend: item.closing ? () => remove(item.id) : item.entering ? () => { item.entering = false; } : undefined,
         },
@@ -94,10 +95,16 @@ export const createToast: () => ToastInstance = (...args: unknown[]) => {
   };
 
   inst.show = (msg: string, options: ToastShowOptions = {}): void => {
-    const { type = 'default', duration = 3000 } = options;
-    const item: ToastItem = { id: nextId++, msg, type, closing: false, entering: true };
+    // 登録していなければ、ここでエラーを出して何もしない (描かなくてよい部品なので、ここが唯一の入口)
+    const host = guard.ensure();
+    if (!host) return;
+    if (bakedDevMode ?? isDevMode()) {
+      for (const key in options) if (key !== 'variant' && key !== 'duration') console.warn(`ricdom: createToast の show に "${key}" という指定はありません。使えるのは: variant, duration`);
+    }
+    const { variant = 'default', duration = 3000 } = options;
+    const item: ToastItem = { id: nextId++, msg, variant, closing: false, entering: true };
     items.push(item);
-    guard.host?.notify();
+    host.notify();
     if (duration > 0) setTimeout(() => beginClose(item), duration);
   };
 

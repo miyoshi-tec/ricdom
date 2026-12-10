@@ -6,7 +6,7 @@
 // ケース — 「dialog 内の *特定の* 要素へ」「dialog 以外のタイミングでも」フォーカスしたい
 // 場合向け。パイロット第 2 号 (App-D) の報告を受けて移植する。
 //
-// 状態 (「前回の condition」) を持つため `app.use(createFocusWhen())` で登録する
+// 状態 (「前回の condition」) を持つため、state の 1 段目に置く
 // (設計書 §3.4)。他の状態を持つ部品 (dialog/popup/toast/tooltip) と違い portal も
 // props オブジェクトも持たない — `fw(refName, condition)` という 2 引数の関数呼び出しが
 // 契約そのものなので、`Component<P>` (`(props: P) => RicNode`) は流用せず専用の
@@ -14,8 +14,8 @@
 // render tree には何も残さない)。
 //
 // 使い方:
-//   const fw = app.use(createFocusWhen());
-//   render 内: fw('emailInput', s.dialogJustOpened)
+//   置く: createApp('#app', { fw: createFocusWhen() }, …)
+//   render 内: s.fw('emailInput', s.dialogJustOpened)
 //
 // 「render 完了後にフォーカスする」の実装: `host.app.nextRender()` は「呼ばれた時点で
 // 保留中の render が無ければ、次に完了する render を待つ」契約 (SPEC §5)。render 関数の
@@ -42,12 +42,11 @@ export interface FocusWhenInstance {
 
 /**
  * 条件の立ち上がりエッジで ref 先の要素に focus するヘルパーを作る。
- * 状態 (ref ごとの直近の condition) を持つため `app.use(createFocusWhen())` で登録する。
- *   const fw = app.use(createFocusWhen());
- *   fw('emailInput', s.dialogJustOpened);
+ * 状態 (ref ごとの直近の condition) を持つため、state の 1 段目に置く。
+ *   createApp('#app', { fw: createFocusWhen() }, (s) => { s.fw('emailInput', s.dialogJustOpened); … })
  */
 export const createFocusWhen: () => FocusWhenInstance = (...args: unknown[]) => {
-  const guard: AttachGuard = createAttachGuard('createFocusWhen', { args });
+  const guard: AttachGuard = createAttachGuard('createFocusWhen', { noArgs: args });
   // ref 名ごとに前回の condition を持つ (1 インスタンスで複数 ref を扱えるように、
   // ヘッダコメント参照)。
   const lastByRef = new Map<string, boolean>();

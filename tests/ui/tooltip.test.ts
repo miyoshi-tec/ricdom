@@ -3,18 +3,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createTooltip } from '../../src/ui/tooltip.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
-describe('createTooltip: use() 忘れ検知 (設計書 A)', () => {
+describe('createTooltip: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => errorSpy.mockRestore());
 
-  it('use() されていない tooltip を直接呼ぶと console.error を出し null を返す', () => {
-    const tip = createTooltip();
-    expect(tip({ content: 'x' }, 'y')).toBeNull();
+  it('state に置いていない tooltip を直接呼ぶと console.error を出し null を返す', () => {
+    const tip = createTooltip({ content: 'x' }, 'y');
+    expect(tip()).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
   });
 });
@@ -24,8 +24,8 @@ describe('createTooltip: aria-describedby / 表示', () => {
   it('子の要素に aria-describedby が付き、対応する id を持つ tooltip 要素が hover で現れる', async () => {
     const app = setupApp();
     let tip: ReturnType<typeof createTooltip>;
-    const handle = createApp('#app', {}, () => (tip ? tip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }) : null));
-    tip = handle.use(createTooltip());
+    const handle = createApp('#app', {}, () => (tip ? tip() : null));
+    tip = place(handle, createTooltip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }));
     await flush();
 
     const trigger = app.querySelector('.ric-tooltip')!;
@@ -46,8 +46,8 @@ describe('createTooltip: aria-describedby / 表示', () => {
   it('mouseleave で消える', async () => {
     const app = setupApp();
     let tip: ReturnType<typeof createTooltip>;
-    const handle = createApp('#app', {}, () => (tip ? tip({ content: 'ヒント' }, 'x') : null));
-    tip = handle.use(createTooltip());
+    const handle = createApp('#app', {}, () => (tip ? tip('x') : null));
+    tip = place(handle, createTooltip({ content: 'ヒント' }));
     await flush();
 
     const trigger = app.querySelector('.ric-tooltip')!;
@@ -69,8 +69,8 @@ describe('createTooltip: aria-describedby / 表示', () => {
   it('中の要素の focusin で表示し、Esc で消える。focusout でも消える', async () => {
     const app = setupApp();
     let tip: ReturnType<typeof createTooltip>;
-    const handle = createApp('#app', {}, () => (tip ? tip({ content: 'ヒント' }, { tag: 'button', children: ['x'] }) : null));
-    tip = handle.use(createTooltip());
+    const handle = createApp('#app', {}, () => (tip ? tip() : null));
+    tip = place(handle, createTooltip({ content: 'ヒント' }, { tag: 'button', children: ['x'] }));
     await flush();
 
     const button = app.querySelector('.ric-tooltip button')!;

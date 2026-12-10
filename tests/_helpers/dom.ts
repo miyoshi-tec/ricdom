@@ -1,4 +1,6 @@
 // テスト共通ヘルパー。vitest の jsdom 環境 (vitest.config.ts) 上で動く前提。
+import type { Host, RicNode } from '../../src/types.js';
+
 export const setupApp = (): HTMLDivElement => {
   document.body.innerHTML = '<div id="app"></div>';
   return document.getElementById('app') as HTMLDivElement;
@@ -120,3 +122,17 @@ export const settled = async (get: () => HTMLElement | null, timeout = 3000): Pr
     await new Promise((r) => setTimeout(r, 16));
   }
 };
+
+// 部品を登録する方法は 1 つ: アプリの state の 1 段目に置く (createApp に渡す state に書くか、あとから代入する)。
+// place は「アプリを作ったあとで部品を置く」テスト用の近道で、まだ使っていない名前に代入して、その部品を返す。
+// 代入は描き直しを頼むので、部品が画面に出るのは次の描画から。
+let placed = 0;
+export const place = <T>(app: object, part: T): T => {
+  placed += 1;
+  (app as Record<string, unknown>)[`part${placed}`] = part;
+  return part;
+};
+
+// 何も描かない部品 (部品 = attach を持つ関数)。登録・portal・破棄の動きだけを見るテスト用。
+export const fakePart = (hooks: { attach?: (host: Host) => void; dispose?: () => void; renderPortal?: () => RicNode } = {}) =>
+  Object.assign((): RicNode => null, { attach: (_host: Host): void => {}, ...hooks });

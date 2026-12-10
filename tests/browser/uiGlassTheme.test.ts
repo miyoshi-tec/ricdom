@@ -38,7 +38,7 @@ import { createDropdown } from '../../src/ui/dropdown.js';
 import { uiPanel } from '../../src/ui/panel.js';
 import { uiInput } from '../../src/ui/input.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -46,8 +46,8 @@ const dialogBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { theme });
   let dlg: ReturnType<typeof createDialog>;
-  const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null));
-  dlg = handle.use(createDialog());
+  const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null));
+  dlg = place(handle, createDialog());
   await flush();
   await userEvent.click(app.querySelector('button')!);
   await flush(300); // entrance アニメーション終了待ち
@@ -59,7 +59,7 @@ const popupBackdropFilter = async (theme: ThemeName): Promise<string> => {
   applyTheme(app, { theme });
   let menu: ReturnType<typeof createPopup>;
   const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['メニュー'] }, { tag: 'button', children: ['項目'] }) : null));
-  menu = handle.use(createPopup());
+  menu = place(handle, createPopup());
   await flush();
   await userEvent.click(app.querySelector('button')!);
   await flush(150);
@@ -74,7 +74,7 @@ const toastBackdropFilter = async (theme: ThemeName): Promise<string> => {
     toast?.();
     return { tag: 'div' };
   });
-  toast = handle.use(createToast());
+  toast = place(handle, createToast());
   await flush();
   toast!.show('保存しました');
   await flush();
@@ -85,8 +85,8 @@ const tooltipBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { theme });
   let tip: ReturnType<typeof createTooltip>;
-  const handle = createApp('#app', {}, () => (tip ? tip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }) : null));
-  tip = handle.use(createTooltip());
+  const handle = createApp('#app', {}, () => (tip ? tip() : null));
+  tip = place(handle, createTooltip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }));
   await flush();
   app.querySelector('.ric-tooltip')!.dispatchEvent(new Event('mouseenter'));
   await flush();
@@ -97,8 +97,8 @@ const dropdownBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { theme });
   let dd: ReturnType<typeof createDropdown>;
-  const handle = createApp('#app', {}, () => (dd ? dd({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }) : null));
-  dd = handle.use(createDropdown());
+  const handle = createApp('#app', {}, () => (dd ? dd() : null));
+  dd = place(handle, createDropdown({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }));
   await flush();
   await userEvent.click(app.querySelector('button')!);
   await flush(100);
@@ -162,8 +162,8 @@ describe('実ブラウザ: 透明ウィンドウ対応 (createTheme override、2
     expect(app.getAttribute('data-ricdom-theme')).toBe('glass');
 
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null));
-    dlg = handle.use(createDialog());
+    const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null));
+    dlg = place(handle, createDialog());
     await flush();
     await userEvent.click(app.querySelector('button')!);
     await flush(300); // entrance アニメーション終了待ち

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createSplitter } from '../../src/ui/splitter.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -17,8 +17,8 @@ describe('実ブラウザ: createSplitter', () => {
     app.style.height = '400px';
     let split: ReturnType<typeof createSplitter>;
     const sizes: number[] = [];
-    const handle = createApp('#app', {}, () => (split ? split({ defaultSize: 200, minSize: 60, maxSize: 400, onSizeChange: (s) => sizes.push(s), side: 'side' }, 'main') : null));
-    split = handle.use(createSplitter());
+    const handle = createApp('#app', {}, () => (split ? split() : null));
+    split = place(handle, createSplitter({ size: 200, minSize: 60, maxSize: 400, onSizeChange: (s) => sizes.push(s), side: 'side' }, 'main'));
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -39,15 +39,15 @@ describe('実ブラウザ: createSplitter', () => {
     await flush();
 
     expect(sizes).toEqual([280]);
-    expect(split!.getSize()).toBe(280);
+    expect(split!.props.size).toBe(280);
   });
 
   it('min/max を超えるドラッグは clamp される', async () => {
     const app = setupApp();
     app.style.height = '400px';
     let split: ReturnType<typeof createSplitter>;
-    const handle = createApp('#app', {}, () => (split ? split({ defaultSize: 200, minSize: 60, maxSize: 400 }) : null));
-    split = handle.use(createSplitter());
+    const handle = createApp('#app', {}, () => (split ? split() : null));
+    split = place(handle, createSplitter({ size: 200, minSize: 60, maxSize: 400 }));
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -59,7 +59,7 @@ describe('実ブラウザ: createSplitter', () => {
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     await flush();
 
-    expect(split!.getSize()).toBe(400); // max clamp
+    expect(split!.props.size).toBe(400); // max clamp
   });
 
   it('divider にフォーカスして矢印キーを押すと実際にサイズが変わる', async () => {
@@ -67,8 +67,8 @@ describe('実ブラウザ: createSplitter', () => {
     app.style.height = '400px';
     let split: ReturnType<typeof createSplitter>;
     const sizes: number[] = [];
-    const handle = createApp('#app', {}, () => (split ? split({ defaultSize: 200, minSize: 60, maxSize: 400, onSizeChange: (s) => sizes.push(s) }) : null));
-    split = handle.use(createSplitter());
+    const handle = createApp('#app', {}, () => (split ? split() : null));
+    split = place(handle, createSplitter({ size: 200, minSize: 60, maxSize: 400, onSizeChange: (s) => sizes.push(s) }));
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -78,12 +78,12 @@ describe('実ブラウザ: createSplitter', () => {
     // side='left' は ArrowRight で拡大 (マウスドラッグの正方向と揃える)
     divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
     await flush();
-    expect(split!.getSize()).toBe(210); // KEY_STEP=10px
+    expect(split!.props.size).toBe(210); // KEY_STEP=10px
     expect(sizes).toEqual([210]);
 
     divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
     await flush();
-    expect(split!.getSize()).toBe(200);
+    expect(split!.props.size).toBe(200);
     expect(sizes).toEqual([210, 200]);
   });
 });

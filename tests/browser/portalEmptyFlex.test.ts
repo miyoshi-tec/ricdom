@@ -23,7 +23,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -53,8 +53,8 @@ describe('実ブラウザ: 空の portal は flex/grid の gap に数えられ�
   it('dialog を開くと portal の computed display が none でなくなり、閉じて空に戻ると再び none になる', async () => {
     const app = makeFlexGapTarget();
     let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp(app, {}, () => (dlg ? [{ tag: 'button', onclick: () => dlg!.open(), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null));
-    dlg = handle.use(createDialog());
+    const handle = createApp(app, {}, () => (dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null));
+    dlg = place(handle, createDialog());
     await flush();
 
     const portal = app.querySelector(PORTAL_SELECTOR) as HTMLElement;
@@ -67,7 +67,7 @@ describe('実ブラウザ: 空の portal は flex/grid の gap に数えられ�
     expect(portal.childElementCount).toBeGreaterThan(0);
     expect(getComputedStyle(portal).display).not.toBe('none');
 
-    dlg.close();
+    (dlg({ open: false }));
     await flush(300); // exit animationend を待つ
 
     expect(portal.childElementCount).toBe(0);

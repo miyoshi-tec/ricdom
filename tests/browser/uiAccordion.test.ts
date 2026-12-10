@@ -7,7 +7,7 @@ import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { createAccordion } from '../../src/ui/accordion.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -16,23 +16,18 @@ const ITEMS = [
   { key: 'b', label: 'B', children: ['content-b'] },
 ];
 
-describe('実ブラウザ: createAccordion (controlled)', () => {
-  it('外部ボタンで open props を更新すると aria-expanded と inert に反映される', async () => {
+describe('実ブラウザ: createAccordion (アプリが value を持つ)', () => {
+  it('アプリの state の value を書き換えると aria-expanded と inert に反映される', async () => {
     const app = setupApp();
-    let acc: ReturnType<typeof createAccordion>;
-    const state = { acc: { a: false, b: false } as Record<string, boolean> };
-    const handle = createApp('#app', state, (s) =>
-      acc
-        ? acc({
-            items: ITEMS,
-            open: s.acc,
-            onOpenChange: (map) => {
-              handle.acc = map;
-            },
-          })
-        : null,
-    );
-    acc = handle.use(createAccordion());
+    // value を関数で渡す: 描くたびにアプリの state から読まれる。利用者の操作は onValueChange に届くだけ
+    const acc = createAccordion({
+      items: ITEMS,
+      value: (s: { open: string[] }) => s.open,
+      onValueChange: (next) => {
+        handle.open = next;
+      },
+    });
+    const handle = createApp('#app', { open: [] as string[], acc }, (s) => s.acc());
     await flush();
 
     const header = () => app.querySelectorAll('.ric-accordion__header')[0] as HTMLElement;
@@ -41,7 +36,7 @@ describe('実ブラウザ: createAccordion (controlled)', () => {
     expect(header().getAttribute('aria-expanded')).toBe('false');
     expect(panel().inert).toBe(true);
 
-    // ヘッダクリック (実ブラウザの click イベント) → onOpenChange 経由で親 state を更新。
+    // ヘッダクリック (実ブラウザの click イベント) → onValueChange 経由でアプリの state を更新。
     // 再描画は rAF (止まっていれば 200ms のバックストップ) で走るので、固定時間ではなく
     // nextRender() で「その描画が終わった」ことを待つ (alpha.31: flush(30) は遅い CI で
     // 描画より先に assert して落ちた)。
@@ -51,8 +46,10 @@ describe('実ブラウザ: createAccordion (controlled)', () => {
     expect(header().getAttribute('aria-expanded')).toBe('true');
     expect(panel().inert).toBe(false);
 
-    // 外部 (アプリ側) からも open を直接書き換えて閉じられる (これが controlled の要件)
-    handle.acc = { a: false, b: false };
+    expect(handle.open).toEqual(['a']);
+
+    // アプリ側からも value を直接書き換えて閉じられる
+    handle.open = [];
     await handle.nextRender();
 
     expect(header().getAttribute('aria-expanded')).toBe('false');
@@ -78,8 +75,8 @@ describe('実ブラウザ: createAccordion の閉じたパネルは inert (フ�
         ],
       },
     ];
-    const handle = createApp('#app', {}, () => (acc ? [acc({ items }), { tag: 'button', id: 'after', children: ['after'] }] : null));
-    acc = handle.use(createAccordion());
+    const handle = createApp('#app', {}, () => (acc ? [acc(), { tag: 'button', id: 'after', children: ['after'] }] : null));
+    acc = place(handle, createAccordion({ items }));
     await flush();
     return { app };
   };

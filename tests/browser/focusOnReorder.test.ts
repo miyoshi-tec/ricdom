@@ -187,10 +187,10 @@ describe('実ブラウザ: 行の「…」メニューで並びを変える項�
   it('「先頭へ」を選ぶと、メニューが閉じ、行が先頭へ移り、フォーカスはその行の「…」にある', async () => {
     document.body.innerHTML = '<div id="host"><div id="app"></div></div>';
     applyTheme(document.getElementById('host')!, { theme: 'light' });
-    let menu: ReturnType<typeof createPopup>;
+    const menu = createPopup(); // state に置くと、最初の描画の前に登録される
     const handle = createApp(
       '#app',
-      { rows: ['a', 'b', 'c', 'd'], row: '' },
+      { rows: ['a', 'b', 'c', 'd'], row: '', menu },
       (s) => [
         {
           tag: 'ul',
@@ -224,7 +224,6 @@ describe('実ブラウザ: 行の「…」メニューで並びを変える項�
           },
         ),
       ],
-      { setup: (a) => { menu = a.use(createPopup()); } },
     );
     await flush();
     const more = document.getElementById('more-c')!;

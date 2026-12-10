@@ -2,10 +2,10 @@
 //
 // v1 の `_popup_registry` (popup/_popup_utils.js) はモジュールレベルの配列で、
 // `create_ui_popup()` を呼ぶたびに無条件で push されるだけで削除 API が無かった
-// (設計書 B13、`use()` の dispose で解消する負債の 1 つ)。
+// (設計書 B13、部品の dispose で解消する負債の 1 つ)。
 //
 // v2 は「1 つ開いたら同じ app 内の他を閉じる」という排他の意味自体は引き継ぎつつ、
-// 対象を `host.app` 単位に絞る (設計書の指示: 「host.app 単位、use() 登録時に app の
+// 対象を `host.app` 単位に絞る (設計書の指示: 「host.app 単位、登録時に app の
 // レジストリへ、dispose で解除」)。`host.app` は `App<any>` の Proxy インスタンスで
 // createApp() ごとに一意なので、これを WeakMap のキーにする — app が GC されれば
 // レジストリごと回収される (v1 の無制限成長問題が構造的に起きない)。
@@ -20,7 +20,7 @@ export interface Exclusive {
 
 const registries = new WeakMap<object, Set<Exclusive>>();
 
-/** use() 登録時に呼ぶ。app のレジストリに self を追加する。 */
+/** 部品の登録時に呼ぶ。app のレジストリに self を追加する。 */
 export const registerExclusive = (app: object, self: Exclusive): void => {
   let set = registries.get(app);
   if (!set) {

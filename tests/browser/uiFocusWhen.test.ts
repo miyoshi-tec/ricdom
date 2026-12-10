@@ -8,8 +8,7 @@ import { createApp } from '../../src/app.js';
 import { createFocusWhen } from '../../src/ui/focusWhen.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { dialogOpened, flush, pastDialogBackstop, setupApp } from '../_helpers/dom.js';
-import type { UsePart } from '../../src/types.js';
+import { fakePart, dialogOpened, flush, pastDialogBackstop, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -22,10 +21,9 @@ describe('実ブラウザ: createFocusWhen', () => {
       fw?.('portalInput', s.open);
       return { tag: 'div' };
     });
-    fw = handle.use(createFocusWhen());
-    // dialog 等を経由せず、生の UsePart で「portal 内に ref 付き要素が現れる」最小構成を再現する。
-    const part: UsePart = { renderPortal: () => (state.open ? { tag: 'input', ref: 'portalInput' } : null) };
-    handle.use(part);
+    fw = place(handle, createFocusWhen());
+    // dialog 等を経由せず、何も描かない部品で「portal 内に ref 付き要素が現れる」最小構成を再現する。
+    place(handle, fakePart({ renderPortal: () => (state.open ? { tag: 'input', ref: 'portalInput' } : null) }));
     await flush();
     expect(document.activeElement?.tagName).not.toBe('INPUT');
 
@@ -64,8 +62,8 @@ describe('実ブラウザ: createFocusWhen', () => {
         )
         : null;
     });
-    dlg = handle.use(createDialog());
-    fw = handle.use(createFocusWhen());
+    dlg = place(handle, createDialog());
+    fw = place(handle, createFocusWhen());
     await flush();
 
     handle.open = true;

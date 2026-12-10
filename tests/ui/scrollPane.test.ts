@@ -1,22 +1,22 @@
 // createScrollPane (設計書 §3.4 部品契約)
 // follow:'bottom' で実際に scrollTop が末尾になることの確認は jsdom がレイアウトを
 // 持たない (scrollHeight/clientHeight が常に 0) ため tests/browser/uiScrollPane.test.ts
-// (実ブラウザ) で検証する。ここでは DOM 構造・rest スプレッド・use() 忘れ検知・
+// (実ブラウザ) で検証する。ここでは DOM 構造・rest スプレッド・登録忘れの検知・
 // scrollToBottom/scrollToTop が例外なく動くことを確認する。
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createScrollPane } from '../../src/ui/scrollPane.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
-describe('createScrollPane: use() 忘れ検知 (設計書 A)', () => {
+describe('createScrollPane: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => errorSpy.mockRestore());
 
-  it('use() されていない pane を直接呼ぶと console.error を出し null を返す', () => {
+  it('state に置いていない pane を直接呼ぶと console.error を出し null を返す', () => {
     const pane = createScrollPane();
     expect(pane({})).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
@@ -28,7 +28,7 @@ describe('createScrollPane: 構造', () => {
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     const handle = createApp('#app', {}, () => (pane ? pane({ tag: 'span', children: ['1'] }, { tag: 'span', children: ['2'] }) : null));
-    pane = handle.use(createScrollPane());
+    pane = place(handle, createScrollPane());
     await flush();
 
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
@@ -43,7 +43,7 @@ describe('createScrollPane: 構造', () => {
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     const handle = createApp('#app', {}, () => (pane ? pane({ id: 'p1', class: 'extra', style: { maxHeight: '200px' } }) : null));
-    pane = handle.use(createScrollPane());
+    pane = place(handle, createScrollPane());
     await flush();
 
     const el = app.querySelector('#p1') as HTMLElement;
@@ -57,8 +57,8 @@ describe('createScrollPane: 構造', () => {
     let paneA: ReturnType<typeof createScrollPane>;
     let paneB: ReturnType<typeof createScrollPane>;
     const handle = createApp('#app', {}, () => (paneA !== undefined && paneB !== undefined ? [paneA({ id: 'a' }), paneB({ id: 'b' })] : null));
-    paneA = handle.use(createScrollPane());
-    paneB = handle.use(createScrollPane());
+    paneA = place(handle, createScrollPane());
+    paneB = place(handle, createScrollPane());
     await flush();
 
     const idA = app.querySelector('#a')!.getAttribute('data-ricdom-scroll-pane-id');
@@ -76,7 +76,7 @@ describe('createScrollPane: scrollToBottom/scrollToTop', () => {
       renderCount++;
       return pane ? pane({}) : null;
     });
-    pane = handle.use(createScrollPane());
+    pane = place(handle, createScrollPane());
     await flush();
     const before = renderCount;
 
@@ -107,8 +107,8 @@ describe('createScrollPane: rAF + 200ms バックストップの二重化 (App-E
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom' }) : null));
-    pane = handle.use(createScrollPane());
-    // .use() 自体もコアのスケジューラ (scheduleRender) 経由で再描画を予約するだけなので、
+    pane = place(handle, createScrollPane());
+    // state への代入 (place) 自体もコアのスケジューラ (scheduleRender) 経由で再描画を予約するだけなので、
     // rAF を止めている今回はそれも 200ms バックストップ待ちになってしまう —
     // renderNow() で同期的に初回マウントを終わらせる (この rAF スタブは
     // createScrollPane 側の 200ms バックストップだけを計測したいためのもの)。
@@ -141,7 +141,7 @@ describe('createScrollPane: rAF + 200ms バックストップの二重化 (App-E
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom' }) : null));
-    pane = handle.use(createScrollPane());
+    pane = place(handle, createScrollPane());
     handle.renderNow(); // 初回マウントを同期的に終わらせる (上のテストと同じ理由)
 
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
@@ -171,7 +171,7 @@ describe('createScrollPane: dispose', () => {
     const app = setupApp();
     let pane: ReturnType<typeof createScrollPane>;
     const handle = createApp('#app', {}, () => (pane ? pane({}) : null));
-    pane = handle.use(createScrollPane());
+    pane = place(handle, createScrollPane());
     await flush();
     handle.unmount();
 

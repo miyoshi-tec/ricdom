@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createScrollPane, type ScrollPaneFollow } from '../../src/ui/scrollPane.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -18,7 +18,7 @@ describe('実ブラウザ: createScrollPane', () => {
     let pane: ReturnType<typeof createScrollPane>;
     let messages = Array.from({ length: 20 }, (_, i) => `msg ${i}`);
     const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom', style: { height: '200px' } }, renderMessages(messages)) : null));
-    pane = handle.use(createScrollPane());
+    pane = place(handle, createScrollPane());
     await flush();
     await flush(50);
 
@@ -42,7 +42,7 @@ describe('実ブラウザ: createScrollPane', () => {
     let pane: ReturnType<typeof createScrollPane>;
     let messages = Array.from({ length: 20 }, (_, i) => `msg ${i}`);
     const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom', threshold: 20, style: { height: '200px' } }, renderMessages(messages)) : null));
-    pane = handle.use(createScrollPane());
+    pane = place(handle, createScrollPane());
     await flush();
     await flush(50);
 
@@ -77,7 +77,7 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
     let pane: ReturnType<typeof createScrollPane>;
     const data = { messages: Array.from({ length: 30 }, (_, i) => `msg ${i}`) };
     const handle = createApp('#app', {}, () => (pane ? pane({ ...options, style: { height: '200px' }, ...extra }, renderMessages(data.messages)) : null));
-    pane = handle.use(createScrollPane());
+    pane = place(handle, createScrollPane());
     await flush(50);
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
     pane!.scrollToBottom();
@@ -141,7 +141,7 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
     let pane: ReturnType<typeof createScrollPane>;
     const data = { messages: Array.from({ length: 30 }, (_, i) => `msg ${i}`) };
     const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom', style: { height: '200px' } }, renderMessages(data.messages)) : null));
-    pane = handle.use(createScrollPane());
+    pane = place(handle, createScrollPane());
     await flush(50);
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
     pane!.scrollToBottom();
@@ -164,7 +164,7 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
     let pane: ReturnType<typeof createScrollPane>;
     const data = { messages: Array.from({ length: 30 }, (_, i) => `msg ${i}`) };
     const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'top', threshold: 50, style: { height: '200px' } }, renderMessages(data.messages)) : null));
-    pane = handle.use(createScrollPane());
+    pane = place(handle, createScrollPane());
     await flush(50);
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
     const prepend = (): void => {
@@ -189,12 +189,17 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
     handle.unmount();
   });
 
-  it('利用者が渡した onscroll も呼ばれる', async () => {
-    let calls = 0;
-    const { el, handle } = await mount({ follow: 'bottom' }, { onscroll: () => { calls += 1; } });
+  it('利用者が渡した onscroll も、スクロールのイベントで呼ばれる (描いただけでは呼ばれない)', async () => {
+    const calls: unknown[] = [];
+    const { el, handle } = await mount({ follow: 'none' }, { onscroll: (ev: unknown) => { calls.push(ev); } });
+    await frames(3);
+    calls.length = 0; // mount の中の scrollToBottom() で起きたスクロールの分
+    handle.renderNow(); // on… は関数そのものが値。描くときに呼ばれる値 (関数で渡した指定) としては扱わない
+    expect(calls).toEqual([]);
     el.scrollTop = el.scrollTop - 100;
     await frames(3);
-    expect(calls).toBeGreaterThan(0);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[0]).toBeInstanceOf(Event);
     handle.unmount();
   });
 });

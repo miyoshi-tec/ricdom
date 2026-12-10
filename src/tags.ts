@@ -17,7 +17,7 @@ import { styleToObject } from './normalize.js';
 import { bakedDevMode, isDevMode } from './reactivity.js';
 import type { AttrsOf, KnownTag, RicElementNode, RicNode } from './types.js';
 
-type Arg<C> = C | C[] | null | undefined | false;
+export type Arg<C> = C | C[] | null | undefined | false;
 
 /**
  * `f(props?, ...children)` の形で呼べる関数の型。必須の props があるときは props を省略できない。

@@ -5,7 +5,7 @@
 // 1 factory を `key` で区別される多数の独立アニメーションに使える (sparse list animation 用途)。
 //
 // v1 との相違点:
-//   - 状態を持つので `app.use(createCollapseBox())` で明示登録する (設計書 §3.4)。
+//   - 状態を持つので、state の 1 段目に置く (設計書 §70)。
 //   - **完了検知は `transitionend` + 700ms setTimeout backstop** (§13 で確立した
 //     animationend+backstop の考え方を transitionend に適用したもの)。v1 も元々
 //     `ontransitionend` を使っていた (height/width は個体ごとに実測値が異なる動的な
@@ -24,15 +24,15 @@
 //     (createAccordion のように専用の trigger を持つ部品とはここが異なる、最終報告に記載)。
 //
 // 使い方:
-//   const box = app.use(createCollapseBox());
-//   単独 (key 省略 → 内部的に '_default'): box({ open: s.expanded }, ...中身)
-//   複数 (sparse animation):
+//   置く: createApp('#app', { box: createCollapseBox({ open: false }, ...中身) }, …)
+//   描く: s.box()   変える: s.box({ open: true })
+//   複数 (1 つの部品を行ごとに使う、sparse animation): 描くときに key と open と中身を毎回渡す
 //     ul(sorted.map((f) => animating.has(f.path)
-//       ? box({ key: f.path, open: animating.get(f.path) }, row)
+//       ? s.box({ key: f.path, open: animating.get(f.path) }, row)
 //       : row)
 
 import type { RicNode } from '../types.js';
-import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
+import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { div } from './internal/tags.js';
 
@@ -41,7 +41,7 @@ export type CollapseBoxDirection = 'vertical' | 'horizontal' | 'both';
 export interface CollapseBoxProps {
   /** 複数インスタンス識別用のキー (省略時 '_default') */
   key?: string;
-  /** 中身を見せるか (既定 false)。開閉は必ずアプリが持つ (この部品は開くボタンを描かない) */
+  /** 中身を見せるか (既定 false)。この部品は開くボタンを描かないので、アプリが変える: `s.box({ open: true })` */
   open?: boolean;
   /** 伸び縮みする向き (既定 'vertical') */
   direction?: CollapseBoxDirection;
@@ -53,12 +53,12 @@ export interface CollapseBoxProps {
   id?: string;
 }
 
-export interface CollapseBoxInstance extends Component<CollapseBoxProps, RicNode> {
+export type CollapseBoxInstance = Component<CollapseBoxProps, RicNode> & {
   /** 指定 key (省略時 '_default') が entering/closing アニメーション中か */
   isAnimating(key?: string): boolean;
   /** 指定 key (省略時 '_default') が現在描画する要素の id (aria-controls 用) */
   idFor(key?: string): string;
-}
+};
 
 interface BoxState {
   open: boolean;
@@ -79,10 +79,9 @@ let nextFactoryId = 0;
 
 /**
  * 開閉をアニメーションするコンテナ primitive を作る (複数 instance は `key` で区別)。
- *   const box = app.use(createCollapseBox());
- *   box({ open: s.expanded }, ...中身)
+ *   createApp('#app', { box: createCollapseBox({ open: false }, ...中身) }, (s) => s.box())
  */
-export const createCollapseBox: () => CollapseBoxInstance = (...args: unknown[]) => {
+export const createCollapseBox: (...args: CreateArgs<CollapseBoxProps, RicNode>) => CollapseBoxInstance = (...args: unknown[]) => {
   const fid = ++nextFactoryId;
 
   const guard: AttachGuard = createAttachGuard('createCollapseBox', { args });

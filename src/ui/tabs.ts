@@ -4,8 +4,8 @@
 //
 // v1 との相違点:
 //   - v1 の ui_tabs は状態を持たない純粋関数 (`bind_tabs` はその双方向バインド糖衣) だった。
-//     v2 は、選ばれているタブをアプリが持つ (`value`) ことも、部品が持つこともできる。
-//     状態を持ちうるため `app.use(createTabs())` で明示登録する (設計書 §3.4)。
+//     v2 は、選ばれているタブ (`value`) を部品が持つ。
+//     状態を持つため、state の 1 段目に置く (設計書 §70)。
 //   - a11y を新規実装 (v1 未対応): `role="tablist"/"tab"/"tabpanel"`、`aria-selected`、
 //     **roving tabindex** (アクティブなタブだけ `tabindex=0`、他は `-1`) +
 //     矢印キー/Home/End でのタブ移動 (付録 E、automatic activation — フォーカス移動が
@@ -13,29 +13,28 @@
 //     最終報告に記載)。
 //
 // 使い方:
-//   const tabs = app.use(createTabs());
-//   部品が状態を持つ:   tabs({ items: [{ key:'a', label:'A', children:[...] }, ...] })
-//   アプリが状態を持つ: tabs({ items, value: s.tab, onValueChange: (next) => { s.tab = next; } })
+//   置く: createApp('#app', { tabs: createTabs({ items: [{ key:'a', label:'A', children:[...] }, ...] }) }, …)
+//   描く: s.tabs()   変える: s.tabs({ value: 'b' })   読む: s.tabs.props.value
+//   アプリが値を持つ: createTabs({ items, value: (s) => s.tab, onValueChange: (next) => { app.tab = next; } })
 
 import type { RicNode } from '../types.js';
-import { type AttachGuard, type Component, createAttachGuard, createPartValue } from './internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div } from './internal/tags.js';
 
 export interface TabItem {
   key: string;
   label: RicNode | RicNode[];
-  children?: RicNode | RicNode[];
+  /** 中身。関数で渡すと、描くときに呼ばれる */
+  children?: Lazy<RicNode | RicNode[]>;
 }
 
 export type TabsVariant = 'line' | 'pill';
 
 export interface TabsProps {
   items: TabItem[];
-  /** 選ばれているタブの key。アプリが状態を持つときに渡す */
+  /** 選ばれているタブの key (既定は先頭) */
   value?: string;
-  /** 最初に選んでおくタブの key (省略時は先頭)。選択は部品が持つ */
-  defaultValue?: string;
   /** 利用者がタブを選んだときに呼ばれる */
   onValueChange?: (next: string) => void;
   variant?: TabsVariant;
@@ -43,22 +42,19 @@ export interface TabsProps {
 
 export interface TabsInstance extends Component<TabsProps> {
   /** 表示しているタブの key */
-  getValue(): string | null;
 }
 
 let nextTabsId = 0;
 
 /**
- * タブ切り替えを作る。状態を持つため `app.use()` で登録する。
- *   const tabs = app.use(createTabs());
- *   tabs({ items: [{ key: 'a', label: 'A', children: [...] }] })
+ * タブ切り替えを作る。状態を持つため、state の 1 段目に置く。
+ *   createApp('#app', { tabs: createTabs({ items: [{ key: 'a', label: 'A', children: [...] }] }) }, (s) => s.tabs())
  */
-export const createTabs: () => TabsInstance = (...args: unknown[]) => {
+export const createTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (...args: unknown[]) => {
   const id = ++nextTabsId;
   const guard: AttachGuard = createAttachGuard('createTabs', { args });
-  const value = createPartValue<string>(guard, '');
+  const value = createPartValue<string>(guard, 'value', '');
 
-  let shownKey: string | null = null; // 直近に表示したタブ (getValue 用)
   const tablistMarker = `ricdom-tabs-${id}`;
   const tabId = (key: string): string => `ricdom-tabs-${id}-${encodeURIComponent(key)}-tab`;
   const panelId = `ricdom-tabs-${id}-panel`;
@@ -69,7 +65,7 @@ export const createTabs: () => TabsInstance = (...args: unknown[]) => {
     return bar ? Array.from(bar.querySelectorAll<HTMLElement>(`[data-ricdom-role="${UI_ROLE.tabsTab}"]`)) : [];
   };
 
-  const inst = guard.part<TabsInstance, TabsProps>((bakedDevMode ?? isDevMode()) && { items: 'items', value: 'string', defaultValue: 'string', onValueChange: 'function', variant: 'string' }, (props) => {
+  const inst = guard.part<TabsInstance, TabsProps>((bakedDevMode ?? isDevMode()) && { items: 'items', value: 'string', onValueChange: 'function', variant: 'string' }, (props, _children, host) => {
     const { items = [], variant = 'line' } = props;
     // パネル無しモード (2.0.0-alpha.2、v1 parity — セグメントコントロール用途)。
     // 全 item に children が無ければ tabpanel 自体を描かず、aria-controls も省略する。
@@ -79,9 +75,8 @@ export const createTabs: () => TabsInstance = (...args: unknown[]) => {
     const select = (key: string): void => value.change(key);
 
     // 値が無い・items に無いときは先頭を出す (state が空でも壊れないため、v1 継承)
-    const wanted = value.read(props.value, props.defaultValue ?? items[0]?.key, props.onValueChange);
+    const wanted = value.read(items[0]?.key);
     const activeKey = items.some((it) => it.key === wanted) ? wanted : (items[0]?.key ?? null);
-    shownKey = activeKey;
 
     const moveFocus = (fromKey: string, delta: number): void => {
       const idx = items.findIndex((it) => it.key === fromKey);
@@ -161,7 +156,7 @@ export const createTabs: () => TabsInstance = (...args: unknown[]) => {
           'aria-labelledby': activeKey ? tabId(activeKey) : undefined,
           tabIndex: 0,
         },
-        activeItem ? (activeItem.children ?? []) : [],
+        activeItem ? (now(activeItem.children, host) ?? []) : [],
       )
       : null;
 
@@ -172,7 +167,6 @@ export const createTabs: () => TabsInstance = (...args: unknown[]) => {
     );
   });
 
-  inst.getValue = (): string | null => shownKey;
 
   return inst;
 };

@@ -6,7 +6,7 @@ import { createApp } from '../../src/app.js';
 import { createTabs } from '../../src/ui/tabs.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -20,8 +20,8 @@ describe('実ブラウザ: createTabs', () => {
   it('ArrowRight/ArrowLeft で実フォーカスが隣のタブへ移動する (ループする)', async () => {
     const app = setupApp();
     let tabs: ReturnType<typeof createTabs>;
-    const handle = createApp('#app', {}, () => (tabs ? tabs({ items: ITEMS }) : null));
-    tabs = handle.use(createTabs());
+    const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
+    tabs = place(handle, createTabs({ items: ITEMS }));
     await flush();
 
     const tabEls = () => Array.from(app.querySelectorAll('[role="tab"]')) as HTMLElement[];
@@ -48,8 +48,8 @@ describe('実ブラウザ: createTabs', () => {
   it('Home/End で実フォーカスが先頭/末尾のタブへ移動する', async () => {
     const app = setupApp();
     let tabs: ReturnType<typeof createTabs>;
-    const handle = createApp('#app', {}, () => (tabs ? tabs({ items: ITEMS }) : null));
-    tabs = handle.use(createTabs());
+    const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
+    tabs = place(handle, createTabs({ items: ITEMS }));
     await flush();
 
     const tabEls = () => Array.from(app.querySelectorAll('[role="tab"]')) as HTMLElement[];
@@ -83,8 +83,8 @@ describe('実ブラウザ: createTabs の帯の中のタブを中央に寄せる
       const app = setupApp();
       app.style.width = '600px';
       let tabs: ReturnType<typeof createTabs>;
-      const handle = createApp('#app', {}, () => (tabs ? tabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], variant }) : null));
-      tabs = handle.use(createTabs());
+      const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
+      tabs = place(handle, createTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], variant }));
       await flush();
 
       const before = gaps(app);
@@ -121,8 +121,8 @@ describe('実ブラウザ: createTabs のタブは、入りきらないとき折
       document.body.innerHTML = '<div id="box" style="width:300px;overflow:hidden"><div id="app"></div></div>';
       applyTheme(document.getElementById('box')!, { theme: 'light' });
       let tabs: ReturnType<typeof createTabs>;
-      const handle = createApp('#app', {}, () => (tabs ? tabs({ items: ITEMS, ...(variant === 'pill' ? { variant: 'pill' as const } : {}) }) : null));
-      tabs = handle.use(createTabs());
+      const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
+      tabs = place(handle, createTabs({ items: ITEMS, ...(variant === 'pill' ? { variant: 'pill' as const } : {}) }));
       handle.renderNow();
       const box = document.getElementById('box')!.getBoundingClientRect();
       const list = Array.from(document.querySelectorAll('[role="tab"]')) as HTMLElement[];
@@ -142,8 +142,8 @@ describe('実ブラウザ: createTabs のタブは、入りきらないとき折
     document.body.innerHTML = '<div id="box" style="width:900px"><div id="app"></div></div>';
     applyTheme(document.getElementById('box')!, { theme: 'light' });
     let tabs: ReturnType<typeof createTabs>;
-    const handle = createApp('#app', {}, () => (tabs ? tabs({ items: ITEMS, variant: 'pill' }) : null));
-    tabs = handle.use(createTabs());
+    const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
+    tabs = place(handle, createTabs({ items: ITEMS, variant: 'pill' }));
     handle.renderNow();
     const list = Array.from(document.querySelectorAll('[role="tab"]')) as HTMLElement[];
     expect(new Set(list.map((tab) => Math.round(tab.getBoundingClientRect().top))).size).toBe(1);

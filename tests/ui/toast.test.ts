@@ -3,16 +3,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createToast } from '../../src/ui/toast.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
-describe('createToast: use() 忘れ検知 (設計書 A)', () => {
+describe('createToast: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => errorSpy.mockRestore());
 
-  it('use() されていない toast を直接呼ぶと console.error を出す', () => {
+  it('state に置いていない toast を直接呼ぶと console.error を出す', () => {
     const toast = createToast();
     toast();
     expect(errorSpy).toHaveBeenCalled();
@@ -27,7 +27,7 @@ describe('createToast: role/aria-live', () => {
       toast?.();
       return { tag: 'div' };
     });
-    toast = handle.use(createToast());
+    toast = place(handle, createToast());
     await flush();
 
     toast!.show('保存しました');
@@ -40,17 +40,17 @@ describe('createToast: role/aria-live', () => {
     expect(app.querySelector('.ric-toast__container')!.getAttribute('data-ricdom-role')).toBe('toast'); // portal ルートの安定セレクタ
   });
 
-  it('type: error の toast は role="alert" + aria-live="assertive"', async () => {
+  it('variant: error の toast は role="alert" + aria-live="assertive"', async () => {
     const app = setupApp();
     let toast: ReturnType<typeof createToast>;
     const handle = createApp('#app', {}, () => {
       toast?.();
       return { tag: 'div' };
     });
-    toast = handle.use(createToast());
+    toast = place(handle, createToast());
     await flush();
 
-    toast!.show('エラーです', { type: 'error' });
+    toast!.show('エラーです', { variant: 'error' });
     await flush();
 
     const item = app.querySelector('.ric-toast__item')!;
@@ -66,7 +66,7 @@ describe('createToast: role/aria-live', () => {
       toast?.();
       return { tag: 'button', id: 'btn', children: ['x'] };
     });
-    toast = handle.use(createToast());
+    toast = place(handle, createToast());
     await flush();
     const btn = app.querySelector('#btn') as HTMLElement;
     btn.focus();
@@ -84,7 +84,7 @@ describe('createToast: role/aria-live', () => {
       toast?.();
       return { tag: 'div' };
     });
-    toast = handle.use(createToast());
+    toast = place(handle, createToast());
     await flush();
 
     toast!.show('残り続ける', { duration: 0 });
@@ -101,7 +101,7 @@ describe('createToast: role/aria-live', () => {
       toast?.();
       return { tag: 'div' };
     });
-    toast = handle.use(createToast());
+    toast = place(handle, createToast());
     await flush();
 
     toast!.show('x', { duration: 0 });
@@ -124,7 +124,7 @@ describe('createToast: role/aria-live', () => {
       toast?.();
       return { tag: 'div' };
     });
-    toast = handle.use(createToast());
+    toast = place(handle, createToast());
     await flush();
 
     toast!.show('通知');
@@ -132,5 +132,39 @@ describe('createToast: role/aria-live', () => {
 
     expect(app.querySelector('.ric-toast__item')!.getAttribute('data-ricdom-role')).toBe('toast-item');
     expect(app.querySelector('.ric-toast__close')!.getAttribute('data-ricdom-role')).toBe('toast-close');
+  });
+});
+
+// 名前の規則 (設計書 §70.2): 見た目の種類は、どの部品でも variant。
+// 推測の試験 (未使用の課題) で、10 体が 10 体とも `variant` と書いた。以前の名前は `type`
+describe('createToast: show の指定', () => {
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+  let errorSpy: ReturnType<typeof vi.spyOn>;
+  const env = process.env.NODE_ENV;
+  beforeEach(() => {
+    process.env.NODE_ENV = 'development';
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    process.env.NODE_ENV = env;
+    warnSpy.mockRestore();
+    errorSpy.mockRestore();
+  });
+
+  it('知らない指定は、開発時に警告する (黙って捨てない)', async () => {
+    setupApp();
+    const handle = createApp('#app', { toast: createToast() }, () => ({ tag: 'div' }));
+    handle.toast.show('x', { kind: 'error' } as never);
+    expect(warnSpy.mock.calls.flat().join(' ')).toMatch(/"kind".*variant, duration/);
+    warnSpy.mockClear();
+    handle.toast.show('y', { variant: 'error', duration: 0 });
+    expect(warnSpy).not.toHaveBeenCalled();
+    handle.unmount();
+  });
+
+  it('登録していない toast の show は、エラーを出す (黙って何も出ない、にはならない)', () => {
+    createToast().show('x');
+    expect(errorSpy).toHaveBeenCalled();
   });
 });

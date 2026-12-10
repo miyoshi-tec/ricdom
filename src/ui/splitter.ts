@@ -1,7 +1,7 @@
 // ricdom/ui — createSplitter (設計書 §3.4 部品契約 + 付録 E a11y)
 //
 // v1 (ric_ui/composite/create_ui_splitter.js) の移植。v1 との相違点:
-//   - 状態を持つので `app.use(createSplitter())` で明示登録する (設計書 §3.4)。
+//   - 状態を持つので、state の 1 段目に置く (設計書 §70)。
 //     `host.notify()` で再描画を要求する (v1 の `safe_notify` 相当)。
 //   - サイドパネル/仕切り線の DOM 参照は v1 の `data-ric-role` + `querySelector` ではなく、
 //     コアの `ref` / `app.refs` をそのまま使う (v2 に既にある機構を再実装しない)。
@@ -12,12 +12,12 @@
 //     2.0.0-alpha.43 で、置く側は `placement`、中身は `side`、メインの中身は子にした (設計書 §68)。
 //
 // 使い方:
-//   const split = app.use(createSplitter());
-//   部品が状態を持つ:   split({ side: nav, defaultSize: 240, onSizeChange: (px) => save(px) }, 本文)
-//   アプリが状態を持つ: split({ side: nav, open: s.nav, onOpenChange: (next) => { s.nav = next; } }, 本文)
+//   置く: createApp('#app', { split: createSplitter({ side: nav, size: 240, onSizeChange: (px) => save(px) }, 本文) }, …)
+//   描く: s.split()   変える: s.split({ open: false })   読む: s.split.props.size
+//   アプリが値を持つ: createSplitter({ side: nav, open: (s) => s.nav, onOpenChange: (next) => { app.nav = next; } }, 本文)
 
 import type { RicNode } from '../types.js';
-import { type AttachGuard, type Component, createAttachGuard, createPartValue, type PropShapes } from './internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type PropShapes } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div } from './internal/tags.js';
 
@@ -29,10 +29,8 @@ export interface SplitterProps {
   side?: RicNode | RicNode[];
   /** サイドパネルをどちら側に置くか (既定 'left') */
   placement?: SplitterPlacement;
-  /** サイドパネルの大きさ (px)。アプリが状態を持つときに渡す */
+  /** サイドパネルの大きさ (px、既定 240) */
   size?: number;
-  /** 最初の大きさ (px、既定 240)。大きさは部品が持つ */
-  defaultSize?: number;
   /** ドラッグを終えたとき (矢印キーでは押すたび) に、決まった大きさで呼ばれる。ドラッグの途中では呼ばれない */
   onSizeChange?: (next: number) => void;
   /** 最小の大きさ (px、既定 60) */
@@ -41,21 +39,13 @@ export interface SplitterProps {
   maxSize?: number;
   /** 折り畳むボタンを出すか (既定 true) */
   collapsible?: boolean;
-  /** サイドパネルが見えているか。アプリが状態を持つときに渡す */
+  /** サイドパネルが見えているか (既定 true) */
   open?: boolean;
-  /** 最初に見せておくか (既定 true)。開閉は部品が持つ */
-  defaultOpen?: boolean;
   /** 利用者がサイドパネルを折り畳んだ・戻したときに呼ばれる */
   onOpenChange?: (next: boolean) => void;
 }
 
 export interface SplitterInstance extends Component<SplitterProps, RicNode> {
-  /** サイドパネルの開閉を切り替える。アプリが状態を持つときは onOpenChange を呼ぶ */
-  toggle(): void;
-  /** サイドパネルが見えているか */
-  isOpen(): boolean;
-  /** サイドパネルの大きさ (px) */
-  getSize(): number;
 }
 
 let nextSplitterId = 0;
@@ -65,18 +55,17 @@ let nextSplitterId = 0;
 const KEY_STEP = 10;
 
 /**
- * ドラッグ/矢印キーでリサイズできる 2 分割パネルを作る。状態を持つため `app.use()` で登録する。
- *   const split = app.use(createSplitter());
- *   split({ side: nav, defaultSize: 240 }, 本文)
+ * ドラッグ/矢印キーでリサイズできる 2 分割パネルを作る。状態を持つため、state の 1 段目に置く。
+ *   createApp('#app', { split: createSplitter({ side: nav, size: 240 }, 本文) }, (s) => s.split())
  */
-export const createSplitter: () => SplitterInstance = (...args: unknown[]) => {
+export const createSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => SplitterInstance = (...args: unknown[]) => {
   const id = ++nextSplitterId;
   const sideRefName = `ricdom-splitter-${id}-side`;
   const dividerRefName = `ricdom-splitter-${id}-divider`;
 
   const guard: AttachGuard = createAttachGuard('createSplitter', { args });
-  const openValue = createPartValue(guard, true);
-  const sizeValue = createPartValue(guard, 240);
+  const openValue = createPartValue(guard, 'open', true);
+  const sizeValue = createPartValue(guard, 'size', 240);
 
   let placement: SplitterPlacement = 'left';
   let min = 60;
@@ -154,14 +143,14 @@ export const createSplitter: () => SplitterInstance = (...args: unknown[]) => {
   };
 
   const known: PropShapes<SplitterProps> | false = (bakedDevMode ?? isDevMode()) && {
-    side: 'any', placement: 'string', size: 'number', defaultSize: 'number', onSizeChange: 'function', minSize: 'number', maxSize: 'number',
-    collapsible: 'boolean', open: 'boolean', defaultOpen: 'boolean', onOpenChange: 'function', children: 'any',
+    side: 'any', placement: 'string', size: 'number', onSizeChange: 'function', minSize: 'number', maxSize: 'number',
+    collapsible: 'boolean', open: 'boolean', onOpenChange: 'function', children: 'any',
   };
   const inst = guard.part<SplitterInstance, SplitterProps>(known, (props, mainChildren) => {
     ({ placement = 'left', minSize: min = 60, maxSize: max } = props);
     const { side: sideChildren = [], collapsible = true } = props;
-    sizeValue.read(props.size, props.defaultSize, props.onSizeChange);
-    const isCollapsed = !openValue.read(props.open, props.defaultOpen, props.onOpenChange);
+    sizeValue.read();
+    const isCollapsed = !openValue.read();
     const currentSize = getSize();
 
     // 開閉が変わった描画から、幅のアニメーションを有効にする (最初の描画では動かさない)
@@ -249,9 +238,6 @@ export const createSplitter: () => SplitterInstance = (...args: unknown[]) => {
     );
   });
 
-  inst.toggle = toggle;
-  inst.isOpen = openValue.get;
-  inst.getSize = getSize;
 
   return inst;
 };

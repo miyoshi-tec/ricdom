@@ -11,7 +11,7 @@ import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { createTweakPanel } from '../../src/ui/tweakPanel.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -22,7 +22,7 @@ describe('実ブラウザ: createTweakPanel の number 行', () => {
     const data = { size: 1 };
     let other = 0;
     const handle = createApp('#app', {}, () => (tweak ? [tweak({ data }), String(other)] : null));
-    tweak = handle.use(createTweakPanel());
+    tweak = place(handle, createTweakPanel());
     await flush();
 
     const input = app.querySelector('input[type="number"]') as HTMLInputElement;
@@ -51,7 +51,7 @@ describe('実ブラウザ: createTweakPanel の number 行', () => {
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { size: 1 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { size: { min: 0, max: 10 } } }) : null));
-    tweak = handle.use(createTweakPanel());
+    tweak = place(handle, createTweakPanel());
     await flush();
 
     const input = app.querySelector('input[type="number"]') as HTMLInputElement;
@@ -72,7 +72,7 @@ describe('実ブラウザ: createTweakPanel の folder 開閉', () => {
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = handle.use(createTweakPanel());
+    tweak = place(handle, createTweakPanel());
     await flush();
 
     const header = app.querySelector('.ric-tweak-folder__header') as HTMLButtonElement;
@@ -107,7 +107,7 @@ describe('実ブラウザ: createTweakPanel の閉じた folder は inert (フ�
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { nested: { a: 1, b: 2 } };
     const handle = createApp('#app', {}, () => (tweak ? [tweak({ data }), { tag: 'button', id: 'after', children: ['after'] }] : null));
-    tweak = handle.use(createTweakPanel());
+    tweak = place(handle, createTweakPanel());
     await flush();
     return { app, handle };
   };
@@ -167,7 +167,7 @@ describe('実ブラウザ: createTweakPanel folder の summary レイアウト (
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, width: 240, keys: { nested: { ...(label ? { label } : {}), summary } } }) : null));
-    tweak = handle.use(createTweakPanel());
+    tweak = place(handle, createTweakPanel());
     await flush();
     return { app, handle };
   };
@@ -214,7 +214,7 @@ describe('実ブラウザ: createTweakPanel folder の summary レイアウト (
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, width: 240 }) : null));
-    tweak = handle.use(createTweakPanel());
+    tweak = place(handle, createTweakPanel());
     await flush();
     const header = app.querySelector('.ric-tweak-folder__header') as HTMLElement;
     const arrow = app.querySelector('.ric-tweak-folder__arrow') as Element;
@@ -244,25 +244,25 @@ describe('実ブラウザ: createTweakPanel folder の summary レイアウト (
   });
 });
 
-// ── controlled open / onOpenChange (alpha.23、名前は alpha.43): consumer が state の open を書き換えると folder が開く。
-describe('実ブラウザ: createTweakPanel folder の controlled open', () => {
-  it('open を state で書き換えると folder が開閉し、ヘッダクリックは onOpenChange 経由で state を更新する', async () => {
+// ── openFolders / onOpenFoldersChange: アプリが state の openFolders を書き換えると folder が開く。
+describe('実ブラウザ: createTweakPanel folder の openFolders (アプリが持つ)', () => {
+  it('openFolders を state で書き換えると folder が開閉し、ヘッダクリックは onOpenFoldersChange 経由で state を更新する', async () => {
     const app = setupApp();
     let tweak: ReturnType<typeof createTweakPanel>;
     const data = { nested: { inner: 1 } };
-    const state = { open: {} as Record<string, boolean> };
+    const state = { open: [] as string[] };
     const handle = createApp('#app', state, (s) =>
       tweak
         ? tweak({
             data,
-            open: s.open,
-            onOpenChange: (map) => {
-              handle.open = map;
+            openFolders: s.open,
+            onOpenFoldersChange: (next) => {
+              handle.open = next;
             },
           })
         : null,
     );
-    tweak = handle.use(createTweakPanel());
+    tweak = place(handle, createTweakPanel());
     await flush();
 
     const header = () => app.querySelector('[data-ricdom-tweak-key="nested"] > .ric-tweak-folder__header') as HTMLButtonElement;
@@ -271,17 +271,17 @@ describe('実ブラウザ: createTweakPanel folder の controlled open', () => {
     expect(body().inert).toBe(true);
 
     // consumer 側 (外部) から開く
-    handle.open = { nested: true };
+    handle.open = ['nested'];
     await flush();
     expect(header().getAttribute('aria-expanded')).toBe('true');
     expect(body().inert).toBe(false);
     await flush(400);
     expect(body().getBoundingClientRect().height).toBeGreaterThan(0);
 
-    // ヘッダクリック → onOpenChange → state 更新 → 閉じる
+    // ヘッダクリック → onOpenFoldersChange → state 更新 → 閉じる
     await userEvent.click(header());
     await flush();
-    expect(handle.open).toEqual({ nested: false });
+    expect(handle.open).toEqual([]);
     expect(header().getAttribute('aria-expanded')).toBe('false');
     expect(body().inert).toBe(true);
   });

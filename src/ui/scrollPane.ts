@@ -6,7 +6,7 @@
 // 高評価だった機能)。
 //
 // v1 との相違点:
-//   - 状態を持つので `app.use(createScrollPane())` で明示登録する (設計書 §3.4)。
+//   - 状態を持つので、state の 1 段目に置く (設計書 §70)。
 //     `scrollToBottom()`/`scrollToTop()` は host.notify() 経由で強制スクロールを予約する
 //     (v1 の safe_notify 相当)。
 //   - DOM 要素の特定は v1 の `data-ric-sp` + querySelector と同じ考え方だが、
@@ -15,12 +15,12 @@
 //     同じ二層構成) を持たせる。
 //
 // 使い方:
-//   const pane = app.use(createScrollPane());
-//   render 内で毎回呼ぶ: pane(messages)  (追従の向きを変えるなら pane({ follow: 'top' }, messages))
-//   強制的に端まで (例: ユーザー送信時): pane.scrollToBottom() / pane.scrollToTop()
+//   置く: createApp('#app', { pane: createScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…)) }, …)
+//   描く: s.pane()
+//   強制的に端まで (例: ユーザー送信時): s.pane.scrollToBottom() / s.pane.scrollToTop()
 
 import type { AttrsOf, RicNode } from '../types.js';
-import { type AttachGuard, type Component, createAttachGuard } from './internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 import { div } from './internal/tags.js';
 
@@ -42,11 +42,10 @@ export interface ScrollPaneInstance extends Component<ScrollPaneProps, RicNode> 
 let nextScrollPaneId = 0;
 
 /**
- * 端まで自動追従するスクロール領域を作る (チャット UI 等)。状態を持つため `app.use()` で登録する。
- *   const pane = app.use(createScrollPane());
- *   pane(messages)
+ * 端まで自動追従するスクロール領域を作る (チャット UI 等)。状態を持つため、state の 1 段目に置く。
+ *   createApp('#app', { pane: createScrollPane({}, (s) => s.messages.map(…)) }, (s) => s.pane())
  */
-export const createScrollPane: () => ScrollPaneInstance = (...args: unknown[]) => {
+export const createScrollPane: (...args: CreateArgs<ScrollPaneProps, RicNode>) => ScrollPaneInstance = (...args: unknown[]) => {
   const id = ++nextScrollPaneId;
   const guard: AttachGuard = createAttachGuard('createScrollPane', { args });
 

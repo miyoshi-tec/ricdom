@@ -8,7 +8,7 @@ import { createApp } from '../../src/app.js';
 import { createDropdown } from '../../src/ui/dropdown.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
-import { flush, settled, setupApp, until } from '../_helpers/dom.js';
+import { flush, place, settled, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -16,8 +16,8 @@ describe('実ブラウザ: createDropdown', () => {
   it('viewport 上部のトリガーは below 方向に開く (通常ケース)', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }) : null));
-    dd = handle.use(createDropdown());
+    const handle = createApp('#app', {}, () => (dd ? dd() : null));
+    dd = place(handle, createDropdown({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }));
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -32,11 +32,11 @@ describe('実ブラウザ: createDropdown', () => {
       dd
         ? [
             { tag: 'div', style: { height: '92vh' } }, // トリガーを画面下端付近まで押し下げる
-            dd({ trigger: '選択肢' }, Array.from({ length: 12 }, (_, i) => ({ tag: 'div', children: [`項目 ${i}`] }))),
+            dd(),
           ]
         : null,
     );
-    dd = handle.use(createDropdown());
+    dd = place(handle, createDropdown({ trigger: '選択肢' }, Array.from({ length: 12 }, (_, i) => ({ tag: 'div', children: [`項目 ${i}`] }))));
     await flush();
 
     const trigger = app.querySelector('button')!;
@@ -54,8 +54,8 @@ describe('実ブラウザ: createDropdown', () => {
   for (const label of ['⚙', '本体の最小幅よりも幅の広い、長いラベルのボタンです']) it(`本体はトリガーより狭くならず、160px より狭くもならない (${label})`, async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ trigger: label }, { tag: 'div', children: ['項目'] }) : null));
-    dd = handle.use(createDropdown());
+    const handle = createApp('#app', {}, () => (dd ? dd() : null));
+    dd = place(handle, createDropdown({ trigger: label }, { tag: 'div', children: ['項目'] }));
     await flush();
 
     const trigger = app.querySelector('button')!;
@@ -84,8 +84,8 @@ describe('実ブラウザ: createDropdown', () => {
     const buildAndMeasure = async (triggerStyle: { left?: string; right?: string }): Promise<{ width: number; right: number }> => {
       const app = setupApp();
       let dd: ReturnType<typeof createDropdown>;
-      const handle = createApp('#app', {}, () => (dd ? dd({ trigger: '選択肢' }, { tag: 'div', children: [LONG_TEXT] }) : null));
-      dd = handle.use(createDropdown());
+      const handle = createApp('#app', {}, () => (dd ? dd() : null));
+      dd = place(handle, createDropdown({ trigger: '選択肢' }, { tag: 'div', children: [LONG_TEXT] }));
       await flush();
       const trigger = app.querySelector('button')!;
       Object.assign(trigger.style, { position: 'fixed', top: '50px' }, triggerStyle);
@@ -116,8 +116,8 @@ describe('実ブラウザ: createDropdown の light dismiss (2.0.0-alpha.12)', (
   it('外側のボタンをクリックすると閉じ、かつそのクリックがボタンの onclick まで届く (修正前は閉じるだけでボタンは呼ばれなかった)', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }) : null));
-    dd = handle.use(createDropdown());
+    const handle = createApp('#app', {}, () => (dd ? dd() : null));
+    dd = place(handle, createDropdown({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }));
     await flush();
 
     const outsideBtn = document.createElement('button');
@@ -131,50 +131,50 @@ describe('実ブラウザ: createDropdown の light dismiss (2.0.0-alpha.12)', (
 
     await userEvent.click(app.querySelector('button')!);
     await flush(100);
-    expect(dd!.isOpen()).toBe(true);
+    expect(dd!.props.open).toBe(true);
 
     await userEvent.click(outsideBtn);
     await flush(350); // exit アニメーション終了を待つ
 
-    expect(dd!.isOpen()).toBe(false);
+    expect(dd!.props.open).toBe(false);
     expect(clicked).toBe(1); // 修正前: 0 (overlay がクリックを吸っていた)
   });
 
   it('本体内のチェックボックスを切り替えても閉じない (外側判定に巻き込まれない)', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ trigger: '選択肢' }, { tag: 'input', type: 'checkbox', id: 'chk' }) : null));
-    dd = handle.use(createDropdown());
+    const handle = createApp('#app', {}, () => (dd ? dd() : null));
+    dd = place(handle, createDropdown({ trigger: '選択肢' }, { tag: 'input', type: 'checkbox', id: 'chk' }));
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
     await flush(100);
-    expect(dd!.isOpen()).toBe(true);
+    expect(dd!.props.open).toBe(true);
 
     const checkbox = app.querySelector('#chk') as HTMLInputElement;
     await userEvent.click(checkbox);
     await flush(100);
 
     expect(checkbox.checked).toBe(true);
-    expect(dd!.isOpen()).toBe(true); // 閉じていない (開いたまま)
+    expect(dd!.props.open).toBe(true); // 閉じていない (開いたまま)
   });
 
   it('トリガーを再クリックすると閉じてフォーカスが復帰する (outside pointerdown 判定はトリガー上のクリックを除外するため、二重に close が走らない)', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => (dd ? dd({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }) : null));
-    dd = handle.use(createDropdown());
+    const handle = createApp('#app', {}, () => (dd ? dd() : null));
+    dd = place(handle, createDropdown({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }));
     await flush();
 
     const trigger = app.querySelector('button')!;
     await userEvent.click(trigger);
     await flush(100);
-    expect(dd!.isOpen()).toBe(true);
+    expect(dd!.props.open).toBe(true);
 
     await userEvent.click(trigger); // 再クリック (トグルで close)
     await flush(350); // exit アニメーション終了を待つ
 
-    expect(dd!.isOpen()).toBe(false);
+    expect(dd!.props.open).toBe(false);
     // outside-pointerdown 経路 (doClose のみ、フォーカス復帰なし) がトリガークリックにも
     // 反応してしまっていると、toggle 側の closeAndRestoreFocus() が isClosing ガードで
     // 早期 return し、フォーカスが復帰しなくなる — この assert がその回帰を検知する。
@@ -186,16 +186,16 @@ describe('実ブラウザ: createDropdown の light dismiss (2.0.0-alpha.12)', (
 describe('実ブラウザ: createDropdown の close() とフォーカス (2.0.0-alpha.36)', () => {
   const body = (): HTMLElement | null => document.querySelector('[data-ricdom-role="dropdown"]');
 
-  // 本体の中のボタンから dd.close() を呼ぶと、そのボタンは本体ごと DOM から消える。フォーカスを
+  // 本体の中のボタンから (dd({ open: false })) を呼ぶと、そのボタンは本体ごと DOM から消える。フォーカスを
   // 戻さないと <body> に落ち、キーボードの利用者は位置を見失う (以前は Escape とトリガーの
   // toggle だけがフォーカスを戻していた)。
   it('本体の中から close() を呼ぶと、フォーカスがトリガーへ戻る', async () => {
     const app = setupApp();
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () =>
-      dd ? dd({ trigger: '並び順' }, { tag: 'button', id: 'pick', onclick: () => dd.close(), children: ['名前順'] }) : null,
+      dd ? dd() : null,
     );
-    dd = handle.use(createDropdown());
+    dd = place(handle, createDropdown({ trigger: '並び順' }, { tag: 'button', id: 'pick', onclick: () => (dd({ open: false })), children: ['名前順'] }));
     await flush();
     const trigger = app.querySelector('button') as HTMLElement;
 
@@ -212,9 +212,9 @@ describe('実ブラウザ: createDropdown の close() とフォーカス (2.0.0-
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () => ({
       tag: 'div',
-      children: [dd ? dd({ trigger: '並び順' }, { tag: 'div', children: ['項目'] }) : null, { tag: 'input', id: 'elsewhere' }],
+      children: [dd ? dd() : null, { tag: 'input', id: 'elsewhere' }],
     }));
-    dd = handle.use(createDropdown());
+    dd = place(handle, createDropdown({ trigger: '並び順' }, { tag: 'div', children: ['項目'] }));
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -222,7 +222,7 @@ describe('実ブラウザ: createDropdown の close() とフォーカス (2.0.0-
     const elsewhere = document.getElementById('elsewhere') as HTMLInputElement;
     elsewhere.focus(); // プログラムからのフォーカス移動 (pointerdown を伴わないので、外側クリック扱いにはならない)
     expect(body(), '前提: まだ開いている').not.toBeNull();
-    dd.close();
+    (dd({ open: false }));
     await until(() => body() === null, '本体が消える');
     expect(document.activeElement, 'フォーカスは奪わない').toBe(elsewhere);
     handle.unmount();

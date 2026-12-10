@@ -25,7 +25,7 @@
 // 「portal の兄弟要素」だけなので、この構成では main 内の他の子 (今回は無し) だけが
 // 対象になり、main の外側にある divider は一切 inert 化されない — hit-test が
 // 素通りしない、CSS の見た目どおりの検証になる。ダイアログは uncontrolled の
-// `dlg.open()` で開く (トリガー要素を経由しないので、上記の入れ子構成と両立する)。
+// `(dlg({ open: true }))` で開く (トリガー要素を経由しないので、上記の入れ子構成と両立する)。
 //
 // ⚠️ 追記 (App-E alpha.9 追検証、指摘 A): 上記の portalTo 回避は「splitter が portal の
 // 兄弟にならない」構成に作り替えることで inert の巻き添えを避けているが、App-E の実構造は
@@ -60,7 +60,7 @@ import { createDialog } from '../../src/ui/dialog.js';
 import { createPopup } from '../../src/ui/popup.js';
 import { createSplitter } from '../../src/ui/splitter.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -88,29 +88,29 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     let split: ReturnType<typeof createSplitter>;
     const splitterHandle = createApp('#app', {}, () =>
       split
-        ? split({ defaultSize: Math.round(window.innerWidth / 2), side: 'side' }, { tag: 'div', id: 'portal-host' })
+        ? split()
         : null,
     );
     // side 幅を viewport 幅の半分にする → divider は viewport 水平中央のすぐ近くに来る。
     // divider は .ric-splitter__main と同じ高さ (100%) を占めるため、垂直方向は
     // viewport 全域をカバーする (計算不要)。
-    split = splitterHandle.use(createSplitter());
+    split = place(splitterHandle, createSplitter({ size: Math.round(window.innerWidth / 2), side: 'side' }, { tag: 'div', id: 'portal-host' }));
     await flush();
 
     const portalHost = document.getElementById('portal-host')!;
     expect(portalHost).not.toBeNull();
 
     // dialog は別の createApp インスタンスとして portalTo: portalHost で登録する
-    // (target 自体は使わない使い捨て要素 — トリガーを経由せず dlg.open() で開くため
+    // (target 自体は使わない使い捨て要素 — トリガーを経由せず (dlg({ open: true })) で開くため
     // 通常描画は不要)。これで dialog の portal は splitter の外の何かではなく
     // splitter の main の中に生える (見た目の座標としては同じ main 領域内)。
     const unusedTarget = document.createElement('div');
     let dlg: ReturnType<typeof createDialog>;
     const dialogHandle = createApp(unusedTarget, {}, () => (dlg ? dlg({ title: 't' }, '本文') : null), { portalTo: portalHost });
-    dlg = dialogHandle.use(createDialog());
+    dlg = place(dialogHandle, createDialog());
     await flush();
 
-    dlg!.open();
+    (dlg!({ open: true }));
     await flush(300); // entrance animationend を待つ (他 dialog テストと同じ待ち方)
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -160,13 +160,13 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     const handle = createApp('#app', {}, () => {
       if (!split || !dlg) return null;
       return split(
-        { defaultSize: Math.round(window.innerWidth / 2), side: 'side' },
-        { tag: 'button', onclick: () => dlg!.open(), children: ['開く'] },
+        { side: 'side' },
+        { tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] },
         dlg({ title: 't' }, '本文'),
       );
     });
-    split = handle.use(createSplitter());
-    dlg = handle.use(createDialog());
+    split = place(handle, createSplitter({ size: Math.round(window.innerWidth / 2) }));
+    dlg = place(handle, createDialog());
     await flush();
 
     const trigger = app.querySelector('.ric-splitter__main button') as HTMLButtonElement;
@@ -227,10 +227,10 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () => {
       if (!split || !menu) return null;
-      return split({ defaultSize: Math.round(window.innerWidth / 2), side: 'side' }, menu({ trigger: '⋯' }, { tag: 'div', children: ['項目'] }));
+      return split({ side: 'side' }, menu({ trigger: '⋯' }, { tag: 'div', children: ['項目'] }));
     });
-    split = handle.use(createSplitter());
-    menu = handle.use(createPopup());
+    split = place(handle, createSplitter({ size: Math.round(window.innerWidth / 2) }));
+    menu = place(handle, createPopup());
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;

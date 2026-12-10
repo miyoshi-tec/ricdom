@@ -27,8 +27,8 @@ const mountRows = () => {
   document.body.innerHTML = '<div id="host" style="height:100vh;display:flex;flex-direction:column;justify-content:space-between"><div id="app" style="display:contents"></div></div>';
   applyTheme(document.getElementById('host')!, { theme: 'light' });
   const picked: string[] = [];
-  let menu: ReturnType<typeof createPopup>;
-  const state = { row: '' };
+  const menu = createPopup(); // state に置くと、最初の描画の前に登録される
+  const state = { row: '', menu };
   const handle = createApp(
     '#app',
     state,
@@ -53,7 +53,6 @@ const mountRows = () => {
       // trigger を渡さない = openAt 専用。戻り値は null (何も描かない)
       menu({ tag: 'button', id: 'item-rename', onclick: () => picked.push(`rename:${s.row}`), children: ['Rename'] }),
     ],
-    { setup: (a) => { menu = a.use(createPopup()); } },
   );
   return { handle, picked, menu: () => menu };
 };

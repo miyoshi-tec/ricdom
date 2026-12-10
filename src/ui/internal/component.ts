@@ -1,14 +1,13 @@
 // ricdom/ui — Component<P> 契約の内部ヘルパー (設計書 §3.4/A)
 //
-// 状態を持つ部品 (dialog/popup/toast/tooltip) は `app.use(createXxx())` で登録して
-// 初めて host ({ notify, portal, app }) を受け取る。use() を経由せず render 内で
-// 直接呼ばれた場合は「初回だけ console.error し、何も描画しない (NOOP)」ことで
-// 検知する — v1 の __notify 暗黙注入と違い、置き場所を間違えようがない構造にする
-// (設計書 A)。4 部品共通のこの挙動を 1 箇所にまとめる。
+// 状態を持つ部品は、アプリの state の 1 段目に置かれて初めて host ({ notify, portal, app }) を
+// 受け取る。置かれていない部品を描くと「初回だけ console.error し、何も描画しない」。
+// 作る・変える・描くを同じ `f(props?, ...children)` で受ける仕組み (guard.part) も、ここの 1 か所。
+// 設計書 §70。
 
 // パッケージ内部では相対パスでコア (`ricdom`) を参照する (self-reference は npm link 等が
 // 無いと解決できないため。公開後の consumer は `import type { Host } from 'ricdom'` を使う)。
-import { component, type ComponentFn } from '../../tags.js';
+import { type Arg, component } from '../../tags.js';
 import type { Host, RicNode } from '../../types.js';
 import { warnIfStylesMissing } from '../injectStyles.js';
 import { bakedDevMode, isDevMode } from './pureHelpers.js';
@@ -16,20 +15,37 @@ import { promotePortalToTopLayer } from './topLayer.js';
 
 export type { Host };
 
-// 設計書 A。
+/** 値の代わりに関数を渡すと、描くときに呼ばれる (引数はアプリの state)。値を渡すと、渡した時点の内容のまま */
+export type Lazy<T> = T | ((s: any) => T);
+/** 部品に渡す指定。`on…` 以外は、関数でも渡せる */
+export type Given<P> = { [K in keyof P]: K extends `on${string}` ? P[K] : Lazy<P[K]> };
+/** 部品に渡す子。関数は描くときに呼ばれる */
+export type Kid<C> = Arg<C> | ((s: any) => Arg<C>);
+
 /**
- * `app.use(part)` に渡す部品の型。呼び方はタグや状態を持たない部品と同じ `part(props?, ...children)`。
+ * 状態を持つ部品の型。作る・変える・描くを、同じ `f(props?, ...children)` で書く。
+ *   作る: createX(props, ...children)   必須の指定は、ここで渡す
+ *   変える: part(props, ...children)     render の外で呼ぶ。渡した指定だけが変わり、子は渡したときだけ入れ替わる
+ *   描く: part()                         render の中で呼ぶ (指定を渡すと、変えてから描く)
  * C は受け取る子の型で、省略 (never) なら子を取らない部品。
  */
-export type Component<P, C = never> = ComponentFn<P, C> & ComponentLifecycle;
+export type Component<P, C = never> = {
+  (...children: Kid<C>[]): RicNode;
+  (props: Partial<Given<P>> | undefined, ...children: Kid<C>[]): RicNode;
+} & ComponentLifecycle & {
+    /** 部品が今持っている指定。変えるときは部品を呼ぶ: part({ open: true }) */
+    readonly props: Readonly<Given<P>>;
+  };
+/** `createX(...)` の引数。必須の指定があるときは、props を省略できない */
+export type CreateArgs<P, C = never> = {} extends P ? [props?: Given<P>, ...children: Kid<C>[]] | Kid<C>[] : [props: Given<P>, ...children: Kid<C>[]];
 
 export interface ComponentLifecycle {
-  /** app.use() が登録時に呼ぶ。host を経由して初めて notify/portal が使えるようになる。 */
+  /** state の 1 段目に置かれたときに、アプリが呼ぶ。host を受け取って初めて notify/portal が使える。 */
   attach(host: Host): void;
-  /** app.unmount() 等で登録解除される際に呼ばれる。イベント解除・内部状態のリセットを行う。 */
+  /** キーが消えた・入れ替わった・アプリが外れたときに呼ばれる。イベント解除・内部状態のリセットを行う。 */
   dispose(): void;
   /**
-   * app の render サイクルごとに portal へ描画すべき内容を返す (コアの `UsePart.renderPortal`
+   * app の render サイクルごとに portal へ描画すべき内容を返す (コアの `Part.renderPortal`
    * に当たる)。dialog/popup/toast/tooltip はこれを実装する。状態を持たず
    * portal も使わない部品 (uiButton 等) には無い。
    */
@@ -54,15 +70,17 @@ export const ANIMATION_FALLBACK_MS = 700;
 
 export interface AttachGuard {
   readonly host: Host | null;
+  /** 部品が持っている指定。作るとき・変えるとき・描くときに渡したものを、ここに重ねていく */
+  readonly props: Record<string, any>;
   attach: (host: Host) => void;
   dispose: () => void;
-  /** host が無ければ (= use() されていなければ) 初回だけ console.error して null を返す */
+  /** host が無ければ (= 登録されていなければ) 初回だけ console.error して null を返す */
   ensure: () => Host | null;
   /**
-   * 描く関数を、部品の本体にする。登録の確認・props と子の分け方・指定の検査をここでまとめて行い、
-   * attach / dispose の既定も付ける。検査の表 (known) は開発用のビルドでだけ渡す (呼び出し側の DEV && {...})。
+   * 描く関数を、部品の本体にする。登録の確認・props と子の分け方・指定の検査・指定を持つことを
+   * ここでまとめて行い、attach / dispose の既定も付ける。検査の表 (known) は開発用のビルドでだけ渡す。
    */
-  part: <I extends Component<any, any>, P extends object>(known: PropShapes<P> | false, render: (props: P, children: RicNode[], host: Host) => RicNode) => I;
+  part: <I extends ComponentLifecycle, P extends object>(known: PropShapes<P> | false, render: (props: P, children: RicNode[], host: Host) => RicNode) => I;
 }
 
 // ── 指定の検査 (2.0.0-alpha.43、設計書 §68) ──
@@ -70,7 +88,7 @@ export interface AttachGuard {
 // 表は `PropShapes<P>` で型と突き合わせるので、props を足して表に書き忘れると型エラーになる。
 
 /** 値の形。'any' は形を見ない */
-export type PropShape = 'any' | 'boolean' | 'string' | 'number' | 'function' | 'array' | 'map' | 'node' | 'items';
+export type PropShape = 'any' | 'boolean' | 'string' | 'number' | 'function' | 'array' | 'node' | 'items';
 /** 子を受け取る部品は children も書く */
 export type PropShapes<P> = { [K in keyof Required<P>]: PropShape } & { children?: 'any' };
 
@@ -84,12 +102,11 @@ export const checkProps: (name: string, props: object, known: Record<string, Pro
   return (name, props, known, told) => {
     const hints: Record<PropShape, string> = {
       any: '', boolean: 'true か false ', string: '文字列', number: '数値', function: '関数', array: '配列',
-      map: '{ キー: true } の形のオブジェクト', node: '文字列か uiButton(…) などのノード', items: '[{ key, label, children }] の形の配列',
+      node: '文字列か uiButton(…) などのノード', items: '[{ key, label, children }] の形の配列',
     };
     const fits = (v: unknown, shape: PropShape): boolean => {
-      if (shape === 'any' || v === null) return true;
+      if (shape === 'any' || v === null || typeof v === 'function') return true; // 関数は、描くときに呼ばれる値
       if (shape === 'array') return Array.isArray(v);
-      if (shape === 'map') return isObject(v);
       if (shape === 'node') return !isObject(v) || typeof v.tag === 'string';
       if (shape === 'items') return Array.isArray(v) && v.every((it) => isObject(it) && 'key' in it && Object.keys(it).every((k) => ['key', 'label', 'children'].includes(k)));
       return typeof v === shape;
@@ -114,8 +131,10 @@ export interface AttachGuardOptions {
    * (internal/topLayer.ts、2.0.0-alpha.26)。
    */
   topLayer?: boolean;
-  /** `create…()` に渡された引数。どの部品も引数を取らないので、渡されていたら開発用のビルドで知らせる */
+  /** `createX(...)` に渡された引数。最初の指定と子になる */
   args?: unknown[];
+  /** 指定を持たない部品 (toast / focusWhen) に渡された引数。あれば知らせる */
+  noArgs?: unknown[];
 }
 
 /**
@@ -125,18 +144,19 @@ export interface AttachGuardOptions {
 export const createAttachGuard = (componentName: string, options: AttachGuardOptions = {}): AttachGuard => {
   let host: Host | null = null;
   let warned = false;
-  const { topLayer = false, args } = options;
-  if ((bakedDevMode ?? isDevMode()) && isObject(args?.[0])) {
-    console.warn(`ricdom: ${componentName}() は引数を取りません。指定は、描くときに渡してください: part({ ${Object.keys(args![0] as object).join(', ')} })`);
-  }
-
+  const { topLayer = false, args, noArgs } = options;
+  if ((bakedDevMode ?? isDevMode()) && noArgs?.length) console.warn(`ricdom: ${componentName}() は引数を取りません。`);
+  const stored: Record<string, any> = {};
+  let kids: unknown[] = [];
   const guard: AttachGuard = {
     get host() {
       return host;
     },
+    props: stored,
     attach: (h: Host) => {
+      if (host && host.app !== h.app) console.error(`RicDOM UI: ${componentName}() の 1 つの部品を、2 つのアプリに置いています。アプリごとに作ってください。`);
       host = h;
-      warned = false; // 再 attach (再 use()) されたら警告状態もリセットする
+      warned = false; // 登録し直されたら警告状態もリセットする
       if (typeof document !== 'undefined') warnIfStylesMissing(document);
       if (topLayer) promotePortalToTopLayer(h.portal);
     },
@@ -153,64 +173,83 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
       if (!warned) {
         warned = true;
         console.error(
-          `RicDOM UI: ${componentName}() は app.use() で登録されていません。\n` +
-            `✅ 例: const part = app.use(${componentName}()); render 内で part({ ... }) を呼んでください。\n` +
-            '   (use() を経由しない呼び出しは host が無いため、何も描画されません)',
+          `RicDOM UI: ${componentName}() の部品が、アプリに登録されていません。何も描画されません。\n` +
+            `✅ state の 1 段目に置いてください: createApp('#app', { part: ${componentName}() }, (s) => s.part({ ... }))\n` +
+            '   (render の中で作った部品、state の 2 段目より深くに置いた部品は登録されません)',
         );
       }
       return null;
     },
-    part: <I extends Component<any, any>, P extends object>(known: PropShapes<P> | false, render: (props: P, children: RicNode[], host: Host) => RicNode): I => {
+    part: <I extends ComponentLifecycle, P extends object>(known: PropShapes<P> | false, render: (props: P, children: RicNode[], host: Host) => RicNode): I => {
       const told = new Set<string>();
-      const inst = component<any>((props, children) => {
+      const check = (props: Record<string, unknown>, children: unknown[]): void => {
+        if ((bakedDevMode ?? isDevMode()) && known) checkProps(componentName, children.length && !known.children ? { ...props, children } : props, known as Record<string, PropShape>, told);
+      };
+      const set = (inst: I): I => {
+        inst.attach = guard.attach;
+        inst.dispose = guard.dispose;
+        return inst;
+      };
+      // 作るとき・変えるとき・描くときで、同じ受け取り方をする: 渡された指定を重ね、子は渡されたときだけ入れ替える
+      const take = (props: Record<string, unknown>, children: unknown[]): null => {
+        check(props, children);
+        Object.assign(stored, props);
+        if (children.length) kids = children;
+        return null;
+      };
+      const inst = component<any, unknown>((props, children) => {
+        const before = { ...stored };
+        take(props, children);
         const h = guard.ensure();
         if (!h) return null;
-        if ((bakedDevMode ?? isDevMode()) && known) checkProps(componentName, children.length && !known.children ? { ...props, children } : props, known as Record<string, PropShape>, told);
-        return render(props as P, children, h);
+        if (h.rendering) {
+          // 関数で渡された指定と子は、ここで呼ぶ (on… は呼ばない)
+          const now = (v: unknown): unknown => (typeof v === 'function' ? v(h.app) : v);
+          const view: Record<string, unknown> = {};
+          for (const k in stored) view[k] = k.startsWith('on') ? stored[k] : now(stored[k]);
+          return render(view as P, kids.map(now).flat(Infinity as 1).filter((c) => c != null && c !== false) as RicNode[], h);
+        }
+        // render の外で呼ばれた = 変えるだけ。次の描画で反映する。
+        // 値が変わったら onXChange にも知らせる (利用者の操作で変わったときと同じ。理由は 'api')。
+        for (const k in props) if (before[k] !== stored[k] && typeof stored[k] !== 'function') stored[`on${k[0]!.toUpperCase()}${k.slice(1)}Change`]?.(stored[k], 'api');
+        h.notify();
+        return null;
       }) as unknown as I;
-      inst.attach = guard.attach;
-      inst.dispose = guard.dispose;
-      return inst;
+      if (args?.length) (component<any, unknown>(take) as (...a: unknown[]) => unknown)(...args); // createX(props, ...children)
+      (inst as unknown as { props: object }).props = stored;
+      return set(inst);
     },
   };
   return guard;
 };
 
-// ── 状態の持ち方 (2.0.0-alpha.43、設計書 §68) ──
-// 状態 x を持つ部品は、どれも x (アプリが持つ値) / defaultX (最初の値だけ渡し、部品が持つ) /
-// onXChange(next, …) (変わる、または変えたい) の 3 つで受ける。以前は部品ごとに書いていて、
-// 通知がアプリ持ちのときだけ来る部品と、いつも来る部品があった。
+/** 関数で渡された中身を、今の内容にする (items の children など、部品の中で読むもの用) */
+export const now = <T>(v: Lazy<T>, host: Host): T => (typeof v === 'function' ? (v as (s: unknown) => T)(host.app) : v);
 
+// ── 部品の値 (open / value / size) ──
+// 値は、部品が持っている指定 (guard.props) の中にある。利用者の操作で変わったら書き換えて描き直し、
+// onXChange(next, …) で知らせる。指定が関数のとき (アプリの state から決まる値) は書き換えず、知らせるだけ。
 export interface PartValue<T> {
-  /** 毎 render 呼ぶ。今の値を返す */
-  read(value: T | undefined, first: T | undefined, onChange: ((next: T, ...info: any[]) => void) | undefined): T;
+  /** 毎 render 呼ぶ。今の値を返す。まだ値が無ければ fallback (無ければ部品の既定) に決める */
+  read(fallback?: T): T;
   get(): T;
-  /** 利用者の操作か、ハンドルのメソッドによる変更。アプリが値を持つときは知らせるだけ */
+  /** 利用者の操作による変更 */
   change(next: T, ...info: unknown[]): void;
 }
 
-export const createPartValue = <T>(guard: AttachGuard, initial: T): PartValue<T> => {
-  let current = initial;
-  let controlled = false;
-  let settled = false; // defaultX は最初の 1 回だけ効く
-  let onChange: ((next: T, ...info: any[]) => void) | undefined;
+export const createPartValue = <T>(guard: AttachGuard, name: string, initial: T): PartValue<T> => {
+  const p = guard.props;
+  const get = (): T => (typeof p[name] === 'function' ? p[name](guard.host?.app) : p[name]) ?? initial;
   return {
-    read: (value, first, handler) => {
-      controlled = value !== undefined;
-      if (value !== undefined) current = value;
-      else if (!settled && first !== undefined) current = first;
-      if (controlled || first !== undefined) settled = true;
-      onChange = handler;
-      return current;
+    read: (fallback) => {
+      p[name] ??= fallback ?? initial;
+      return get();
     },
-    get: () => current,
+    get,
     change: (next, ...info) => {
-      settled = true;
-      if (!controlled) {
-        current = next;
-        guard.host?.notify();
-      }
-      onChange?.(next, ...info);
+      if (typeof p[name] !== 'function') p[name] = next;
+      guard.host?.notify();
+      p[`on${name[0]!.toUpperCase()}${name.slice(1)}Change`]?.(next, ...info);
     },
   };
 };

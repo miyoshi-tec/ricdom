@@ -11,7 +11,7 @@
 //   - `render` は state の他プロパティとは別枠で管理する (v1 踏襲: 代入は同期描画、
 //     Proxy の 1 段目/2 段目追跡ルールの対象外)。
 
-import type { App, CreateAppOptions, Host, RenderFn, RicElementNode, RicNode, UsePart } from './types.js';
+import type { App, CreateAppOptions, Host, RenderFn, RicElementNode, RicNode, Part } from './types.js';
 import { buildDomNode, holdFocus, patchChildren } from './dom.js';
 import { createRenderScheduler } from './scheduler.js';
 import { clearPendingDeepWarnings, createReactiveState } from './reactivity.js';
@@ -71,14 +71,14 @@ export const createApp = <S extends object>(
   target: string | Element,
   state: S,
   render: RenderFn<S>,
-  options?: CreateAppOptions<S>,
+  options?: CreateAppOptions,
 ): App<S> => createAppImpl(target, state, render, options);
 
 const createAppImpl = <S extends object>(
   target: string | Element,
   state: S,
   render: RenderFn<S>,
-  options: CreateAppOptions<S> | undefined,
+  options: CreateAppOptions | undefined,
 ): App<S> => {
   // ── 引数バリデーション (throw しない: console.error + NOOP App、設計書 §3.6) ──
   if (typeof target !== 'string' && !isDomElement(target)) {
@@ -129,7 +129,7 @@ const createDeferredApp = <S extends object>(
   target: string | Element,
   bufferState: S,
   render: RenderFn<S>,
-  options: CreateAppOptions<S> | undefined,
+  options: CreateAppOptions | undefined,
 ): App<S> => {
   let inner: App<S> | null = null;
 
@@ -152,10 +152,6 @@ const createDeferredApp = <S extends object>(
       if (prop === 'render') return render;
       if (prop === 'renderNow' || prop === 'unmount') return () => {}; // まだ描画対象が無い
       if (prop === 'nextRender') return () => new Promise<void>(() => {}); // 解決するまで resolve しない
-      // target 未解決の間は portal が存在しないため attach() を呼べない。
-      // part はそのまま返す (NOOP 流儀) — 解決後に呼び直してもらう必要がある
-      // (DOMContentLoaded 待ちのごく短い窓のみの制約、設計書に言及なし・既知の穴)。
-      if (prop === 'use') return (part: UsePart) => part;
       if (prop === 'refs') return new Map<string, Element>();
       return Reflect.get(target_, prop, receiver);
     },
@@ -203,12 +199,12 @@ const createResolvedApp = <S extends object>(
   targetEl: Element,
   state: S,
   initialRender: RenderFn<S>,
-  options: CreateAppOptions<S> | undefined,
+  options: CreateAppOptions | undefined,
 ): App<S> => {
   let isDestroyed = false;
   let currentRenderFn: RenderFn<S> = initialRender;
   const refsMap = new Map<string, Element>();
-  const registeredParts = new Set<UsePart>();
+  const registeredParts = new Set<Part>();
 
   // portal の描画先 (設計書 §3.5)。`portalTo` 指定時はそれを直接使う (target の子として
   // 管理しない = target 側の children 配列には登場しない)。省略時は target 直下の末尾に
@@ -257,10 +253,13 @@ const createResolvedApp = <S extends object>(
     return out;
   };
 
+  let isRendering = false; // render 関数を呼んでいる間だけ true (部品が「描く」と「変える」を見分ける)
   const doRender = (): void => {
     if (isDestroyed) return;
 
-    const nextTree = currentRenderFn(appHandle);
+    isRendering = true;
+    let nextTree: RicNode;
+    try { nextTree = currentRenderFn(appHandle); } finally { isRendering = false; }
     const nextTargetChildren: RicNode[] = ownPortal ? [nextTree, PORTAL_SENTINEL] : [nextTree];
 
     if (isFirstRender) {
@@ -286,7 +285,7 @@ const createResolvedApp = <S extends object>(
           break;
         }
       }
-      flushPendingAttach(); // portal 確定前に use() された part があれば、ここで初めて attach する
+      flushPendingAttach(); // portal 確定前に置かれた部品があれば、ここで初めて attach する
     }
 
     if (portalEl) {
@@ -325,7 +324,7 @@ const createResolvedApp = <S extends object>(
   });
 
   // state 本体は浅い Proxy でラップする (設計書 §3.3)。render はここには含まれない
-  // (render/renderNow/nextRender/use/unmount/refs は下の予約キー経由で appHandle が扱う)。
+  // (render/renderNow/nextRender/unmount/refs は下の予約キー経由で appHandle が扱う)。
   const reactiveState = createReactiveState(state as unknown as Record<string, unknown>, scheduleRender);
 
   // ── API 実装 ──────────────────────────────────────────────
@@ -355,21 +354,20 @@ const createResolvedApp = <S extends object>(
     return pendingPromise;
   };
 
-  // 正式な部品契約 (設計書 §3.4)。host ({ notify, portal, app }) を渡すのはここだけ —
-  // render 内で `use()` を経由せず直接呼ばれた part は host を受け取れないため、
-  // 部品側 (ricdom/ui の Component<P>) が「初回だけ console.error して何も描画しない」
-  // ことで検知できる (v1 の __notify 暗黙注入と違い、置き場所を間違えようがない)。
-  const apiUse = <T extends UsePart>(part: T): T => {
+  // 部品の登録 (設計書 §70)。state の 1 段目に置かれた部品に、host ({ notify, portal, app }) を渡す。
+  // 公開の口は無い: 登録の方法は「state の 1 段目に置く」の 1 つだけ。置かれていない部品は host を
+  // 受け取れないので、部品側が「初回だけ console.error して何も描画しない」ことで知らせる。
+  const register = <T extends Part>(part: T): T => {
     if (isDestroyed) return part;
     if (registeredParts.has(part)) return part; // 二重登録は no-op (べき等)
     registeredParts.add(part);
     if (portalEl) {
       // portalTo 指定時は最初から確定しているのでここに来る。自前 portal の場合も
       // 初回 render 後 (通常は createApp() の戻り値を受け取った時点で既に完了している) なら。
-      const host: Host = { notify: scheduleRender, portal: portalEl, app: appHandle };
+      const host: Host = { notify: scheduleRender, portal: portalEl, app: appHandle, get rendering() { return isRendering; } };
       part.attach?.(host);
       // 登録直後に renderPortal() の内容を portal へ反映する (part が自分から
-      // host.notify() を呼ばなくても、use() した時点の内容は次の描画で拾われる)。
+      // host.notify() を呼ばなくても、置いた時点の内容は次の描画で拾われる)。
       scheduleRender();
     } else {
       // 自前 portal がまだ実 DOM に解決していない (初回 render 前) 場合のみここに来る。
@@ -379,13 +377,24 @@ const createResolvedApp = <S extends object>(
     return part;
   };
 
-  // portal 要素の解決前 (初回 render 前) に use() された part を保留し、初回 render 後に
+  // portal 要素の解決前 (初回 render 前) に置かれた部品を保留し、初回 render 後に
   // まとめて attach する (createApp は生成時に同期初回描画するため、この配列は基本的に
-  // 「render 関数の外、createApp 呼び出し直後に use() された」ごく短い間しか使われない)。
-  const pendingAttachParts = new Set<UsePart>();
+  // 「createApp 呼び出し直後に state に置かれた」ごく短い間しか使われない)。
+  // state の 1 段目に置いた部品は、置いた時点で登録する。
+  // 部品 = attach を持つ関数。キーへの代入で入れ替え、キーの削除で外す。
+  // 破棄は、その部品を持つ最後のキーが無くなったときだけ (別のキーへ移しただけでは破棄しない)。
+  const isPart = (v: unknown): v is Part => typeof v === 'function' && 'attach' in v;
+  const dropPart = (part: unknown): void => {
+    if (isPart(part) && !Object.values(state).includes(part) && registeredParts.delete(part)) {
+      pendingAttachParts.delete(part);
+      part.dispose?.();
+    }
+  };
+
+  const pendingAttachParts = new Set<Part>();
   const flushPendingAttach = (): void => {
     if (pendingAttachParts.size === 0 || !portalEl) return;
-    const host: Host = { notify: scheduleRender, portal: portalEl, app: appHandle };
+    const host: Host = { notify: scheduleRender, portal: portalEl, app: appHandle, get rendering() { return isRendering; } };
     for (const part of pendingAttachParts) part.attach?.(host);
     pendingAttachParts.clear();
   };
@@ -398,19 +407,22 @@ const createResolvedApp = <S extends object>(
     registeredParts.clear();
     pendingAttachParts.clear();
     refsMap.clear();
+    // 描いたものを画面から消す。残すと、開いていた dialog の幕がページを覆ったまま、閉じる手段も無くなる
+    // (部品は、もう Escape もクリックも聞いていない)。portalTo の要素は、中身だけ消して要素は残す。
+    if (portalEl && !ownPortal) patchChildren(prevPortalChildren, [], portalEl);
+    patchChildren(prevTargetChildren, [], targetEl);
   };
 
   // ── インスタンスハンドル ────────────────────────────────────
-  // state へのアクセスは reactiveState に委譲しつつ、render/renderNow/nextRender/use/
+  // state へのアクセスは reactiveState に委譲しつつ、render/renderNow/nextRender/
   // unmount/refs は per-instance の予約キーとして割り込む (v1 の instance_handle 継承)。
-  const RESERVED_KEYS = new Set(['render', 'renderNow', 'nextRender', 'use', 'unmount', 'refs']);
+  const RESERVED_KEYS = new Set(['render', 'renderNow', 'nextRender', 'unmount', 'refs']);
 
   const appHandle = new Proxy(reactiveState, {
     get(target, prop, receiver) {
       if (prop === 'render') return currentRenderFn;
       if (prop === 'renderNow') return apiRenderNow;
       if (prop === 'nextRender') return apiNextRender;
-      if (prop === 'use') return apiUse;
       if (prop === 'unmount') return apiUnmount;
       if (prop === 'refs') return refsMap;
       return Reflect.get(target, prop, receiver);
@@ -430,20 +442,30 @@ const createResolvedApp = <S extends object>(
         console.error(`RicDOM: "${String(prop)}" は予約済みのプロパティ名です (上書きできません)。`);
         return true;
       }
-      return Reflect.set(target, prop, value);
+      const before = (state as Record<PropertyKey, unknown>)[prop];
+      const done = Reflect.set(target, prop, value);
+      const after = (state as Record<PropertyKey, unknown>)[prop];
+      if (before !== after) {
+        dropPart(before);
+        if (isPart(after)) register(after);
+      }
+      return done;
     },
     deleteProperty(target, prop) {
       if (RESERVED_KEYS.has(prop as string)) return true; // 予約キーの削除は無視する
-      return Reflect.deleteProperty(target, prop);
+      const before = (state as Record<PropertyKey, unknown>)[prop];
+      const done = Reflect.deleteProperty(target, prop);
+      dropPart(before);
+      return done;
     },
   }) as App<S>;
 
-  // setup オプション (パイロット移行の報告 #5): 初回 render の直前に 1 回だけ呼ぶ。
-  // ownPortal は通常 PORTAL_SENTINEL 経由で初回 doRender() の中で初めて portalEl が
-  // 確定する (attach() もそれ以降) が、setup 内の use() を初回 render から効かせるには
-  // その前に portal を確定させる必要があるため、ここで前倒しして 1 回だけ構築する
-  // (setup 省略時はこの分岐に入らず、既存の遅延生成のまま)。
-  if (options?.setup) {
+  // state の 1 段目に置かれた部品を、初回 render の前に登録する。
+  // ownPortal は通常 PORTAL_SENTINEL 経由で初回 doRender() の中で初めて portalEl が確定する
+  // (attach() もそれ以降) が、初回 render から部品を描くには、その前に portal が要る。
+  // 部品があるときだけ、ここで前倒しして 1 回だけ作る (無ければ、今までどおり初回 render で作る)。
+  const initialParts = Object.values(state).filter(isPart);
+  if (initialParts.length) {
     if (ownPortal && portalEl === null) {
       targetEl.innerHTML = ''; // 初回 doRender() 側の「初回だけクリア」を前倒しする
       isFirstRender = false;
@@ -455,11 +477,7 @@ const createResolvedApp = <S extends object>(
       // 同一ノードとして再利用する)。
       prevTargetChildren = [PORTAL_SENTINEL];
     }
-    try {
-      options.setup(appHandle);
-    } catch (err) {
-      console.error('RicDOM: setup 失敗', err);
-    }
+    initialParts.forEach(register);
   }
 
   // 生成時に同期初回描画する (v1 踏襲)
