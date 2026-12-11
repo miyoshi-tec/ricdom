@@ -22,8 +22,8 @@ window.RICDOM_SAMPLES = [
     file: '02-button-text-icon.html',
     title: { en: 'Buttons, text, icons and themes', ja: 'ボタン・テキスト・アイコン・テーマ' },
     blurb: {
-      en: 'The first UI components: uiButton, uiText, uiIcon, and applyTheme to give one box its own theme, density and font size.',
-      ja: '最初の UI 部品: uiButton・uiText・uiIcon と、箱 1 つに別のテーマ・密度・文字サイズを当てる applyTheme。',
+      en: 'The first UI components: uiButton, uiText, uiIcon, and createTheme to give one box its own theme, density and font size.',
+      ja: '最初の UI 部品: uiButton・uiText・uiIcon と、箱 1 つに別のテーマ・密度・文字サイズを当てる createTheme。',
     },
   },
   {

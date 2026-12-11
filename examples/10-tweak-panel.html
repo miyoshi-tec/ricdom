@@ -100,9 +100,9 @@
       data: (s) => s.params,
       // The folders that are open, as an array of paths: 'border' here; a folder inside it would be
       // 'border.inner'. This is the list the panel starts with. From then on the panel keeps it up
-      // to date itself, and s.tweak.props.openFolders is the current list.
+      // to date itself, and s.tweak.openFolders is the current list.
       // 開いているフォルダを、path の配列で渡します。ここでは 'border' です (その中のフォルダなら 'border.inner')。
-      // これは最初の状態です。その後の開閉はパネルが自分で書き換え、今の一覧は s.tweak.props.openFolders で読めます。
+      // これは最初の状態です。その後の開閉はパネルが自分で書き換え、今の一覧は s.tweak.openFolders で読めます。
       openFolders: ['border'],
       // Called when the user opens or closes a folder: `next` is the new list, `detail.path` the folder
       // that was pressed. A handler is not given the state, so it writes through `app`, which
@@ -188,7 +188,7 @@
         ),
         // What the panel knows about its folders, read from the part and from onOpenFoldersChange.
         // パネルが持っているフォルダの状態です。部品から読んだ一覧と、onOpenFoldersChange で受け取った path を表示します。
-        U.uiText({ variant: 'muted' }, t('Open folders: ', { ja: '開いているフォルダ: ' }) + (s.tweak.props.openFolders.join(', ') || t('none', { ja: 'なし' }))),
+        U.uiText({ variant: 'muted' }, t('Open folders: ', { ja: '開いているフォルダ: ' }) + (s.tweak.openFolders.join(', ') || t('none', { ja: 'なし' }))),
         U.uiText({ variant: 'muted' }, t('Last folder pressed: ', { ja: '最後に押したフォルダ: ' }) + s.lastFolder),
       ),
   );

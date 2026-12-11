@@ -115,8 +115,8 @@
     // Demo 1. `side` is the content of the side panel, the children are the main panel. The splitter has
     // two values of its own, and this demo shows the two ways to give one.
     // `open` (is the side panel shown) is given as a value, so the splitter holds it: the small button on
-    // the divider changes it, your code changes it with s.split({ open: false }) and reads it from
-    // s.split.props.open.
+    // the divider changes it, your code changes it with s.split.open = false and reads it from
+    // s.split.open.
     // `size` (px) is given as a function, so the app's state decides: the splitter shows s.sideSize. When the
     // user resizes, the splitter calls onSizeChange(next) with the final size, once when a drag ends and once
     // per arrow key press, and the size changes because the handler writes the state. That handler is also
@@ -125,7 +125,7 @@
     // 実演 1。`side` がサイドパネルの中身、子がメインパネルの中身です。スプリッターには自分の値が 2 つあり、
     // この実演では、値の渡し方 2 通りを 1 つずつ使っています。
     // `open` (サイドパネルを見せているか) は値で渡しているので、スプリッターが持ちます。仕切り線の上の小さなボタンで変わり、
-    // コードからは s.split({ open: false }) で変え、s.split.props.open で読みます。
+    // コードからは s.split.open = false で変え、s.split.open で読みます。
     // `size` (大きさ、px) は関数で渡しているので、アプリの state が決めます。スプリッターは s.sideSize の大きさで描かれます。
     // 利用者が大きさを変えると、スプリッターは決まった大きさで onSizeChange(next) を呼びます。ドラッグが終わったときに 1 回、
     // 矢印キーでは押すたびに 1 回です。大きさが変わるのは、その中で state に書き込むからです。大きさを保存するのも、ここです。
@@ -223,8 +223,8 @@
   );
 
   // Demo 1. The splitter fills its parent, so give the parent a height. The first button changes the
-  // splitter itself: s.split({ open: ... }). The second one writes the state that `size` reads.
-  // 実演 1。スプリッターは親要素いっぱいに広がるので、親に高さを指定します。1 つ目のボタンは、s.split({ open: … }) で
+  // splitter itself: s.split.open = .... The second one writes the state that `size` reads.
+  // 実演 1。スプリッターは親要素いっぱいに広がるので、親に高さを指定します。1 つ目のボタンは、s.split.open = … で
   // スプリッターそのものを変えます。2 つ目のボタンは、`size` が読んでいる state に書き込みます。
   const splitterDemo = (s) =>
     demo(
@@ -237,8 +237,8 @@
       U.uiRow(
         { class: 'wrap' },
         U.uiButton(
-          { onclick: () => { s.split({ open: !s.split.props.open }); } },
-          s.split.props.open ? t('Hide the side panel', { ja: 'サイドパネルを隠す' }) : t('Show the side panel', { ja: 'サイドパネルを表示' }),
+          { onclick: () => { s.split.open = !s.split.open; } },
+          s.split.open ? t('Hide the side panel', { ja: 'サイドパネルを隠す' }) : t('Show the side panel', { ja: 'サイドパネルを表示' }),
         ),
         U.uiButton({ onclick: () => { s.sideSize = 180; } }, t('Back to 180px', { ja: '180px に戻す' })),
         U.uiText({ variant: 'muted' }, t`Side panel: ${s.sideSize}px (min 100, max 320)`),

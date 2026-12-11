@@ -2,7 +2,8 @@
 //
 // Load order on a page:  ricdom.iife.min.js, ricdom-ui.iife.min.js, _i18n.js, _samples.js, _nav.js
 // It creates <div id="ricdom-nav"> at the top of <body>, renders it with ricdom itself
-// (dogfooding), and themes the WHOLE page by calling applyTheme(document.body, ...).
+// (dogfooding), and themes the WHOLE page by calling applyTheme(document.body, ...). <body> belongs
+// to no app, so applyTheme is used here; an app's own theme is createTheme in its state.
 //
 // Persistence: localStorage['ricdom-site.theme'] here, localStorage['ricdom-site.lang'] in
 // _i18n.js. Pages that have their own theme switcher (08-themes) use window.ricdomNav so both
@@ -90,7 +91,7 @@
     if (THEMES.indexOf(next) < 0) return;
     theme = next;
     try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* ignore */ }
-    U.applyTheme(document.body, { theme: next });
+    U.applyTheme(document.body, { palette: next });
     document.documentElement.style.colorScheme = FOUC[next].scheme;
     setHljsTheme(next);
     if (app) app.theme = next; // keeps the nav's <select> in sync when a page switches the theme
@@ -108,7 +109,7 @@
   };
 
   // Theme the whole page, then drop the FOUC colour so body's own background reaches the canvas.
-  U.applyTheme(document.body, { theme: theme });
+  U.applyTheme(document.body, { palette: theme });
   document.documentElement.style.background = '';
 
   var style = document.createElement('style');

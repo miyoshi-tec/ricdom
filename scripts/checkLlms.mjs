@@ -133,15 +133,23 @@ const SCENARIOS = {
     expect((await page.getByRole('dialog').count()) === 0 && (await page.locator('#name').inputValue()) === '', '送った後に元へ戻らない');
   },
   'Themes and a responsive layout': async (page) => {
-    for (const theme of ['dark', 'glass', 'brand', 'light']) {
-      await page.locator('#theme').selectOption(theme);
+    // テーマは state の部品で、アプリのマウント先 (#app) に当たる。body には触らない
+    const accent = () => page.evaluate(() => document.getElementById('app').style.getPropertyValue('--ric-color-accent'));
+    for (const palette of ['dark', 'glass', 'light']) {
+      await page.locator('#palette').selectOption(palette);
       await settle(page);
-      expect((await page.locator('body').getAttribute('data-ricdom-theme')) === (theme === 'brand' ? 'light' : theme), `テーマ ${theme} にならない`);
-      if (theme === 'brand') expect((await page.evaluate(() => document.body.style.getPropertyValue('--ric-color-accent'))) === '#be185d', '自作のテーマの色にならない');
+      expect((await page.locator('#app').getAttribute('data-ricdom-theme')) === palette, `テーマ ${palette} にならない`);
     }
+    expect((await page.locator('body').getAttribute('data-ricdom-theme')) === null, 'body にテーマが当たった');
+    await page.getByLabel('Our accent color').check();
+    await settle(page);
+    expect((await accent()) === '#be185d', '自分のアクセント色にならない');
+    await page.getByLabel('Our accent color').uncheck();
+    await settle(page);
+    expect((await accent()) !== '#be185d', '自分のアクセント色が外れない');
     await page.locator('#fontSize').selectOption('lg');
     await settle(page);
-    expect((await page.evaluate(() => getComputedStyle(document.body).fontSize)) === '16px', '文字の大きさが変わらない');
+    expect((await page.evaluate(() => getComputedStyle(document.getElementById('app')).fontSize)) === '16px', '文字の大きさが変わらない');
     const columns = () => page.evaluate(() => getComputedStyle(document.querySelector('.ric-grid')).gridTemplateColumns.split(' ').length);
     expect((await columns()) > 1, '広い画面で 1 列');
     await page.setViewportSize({ width: 360, height: 700 });

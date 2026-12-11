@@ -6,8 +6,9 @@
 <title>SVG editor</title>
 <link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
 <style>
-  body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
-  #app { max-width: 60rem; margin: 0 auto; padding: 16px; }
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  /* The theme paints #app, so #app fills the page; the padding centers the content. */
+  #app { min-height: 100vh; box-sizing: border-box; padding: 16px max(16px, (100% - 60rem) / 2); }
   .page { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
   @media (max-width: 720px) { .page { grid-template-columns: minmax(0, 1fr); } }
   .canvas { display: block; width: 100%; background: #fff; border: 1px solid var(--ric-color-border); touch-action: none; }
@@ -21,9 +22,8 @@
 <script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
-  const { applyTheme, createTweakPanel, uiButton, uiCol, uiRow, uiText } = ricdomUI;
+  const { createTheme, createTweakPanel, uiButton, uiCol, uiRow, uiText } = ricdomUI;
   const { circle, div, rect, svg } = tags;
-  applyTheme(document.body, { theme: 'light' });
 
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
   // A shape in the state is the very object that ricdom draws. `key` keeps its element.
@@ -35,6 +35,7 @@
   const first = circle({ key: 'first', cx: 80, cy: 100, r: 40, fill: '#3b82f6' });
   const selectedOf = (s) => s.shapes.find((sh) => sh.key === s.selected);
   const state = {
+    theme: createTheme({ palette: 'light' }),
     shapes: [first],
     selected: 'first',
     undo: [],

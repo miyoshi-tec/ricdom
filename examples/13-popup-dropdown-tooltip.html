@@ -112,8 +112,8 @@
     // closeOnSelect: false keeps a menu open after a choice.
     // A menu opens from its button and closes by itself: on a press outside, a scroll, Escape, a choice,
     // or when another menu opens. Your code is told through onOpenChange(next), and reads
-    // s.menu.props.open to see whether the menu is open now. To open or close it from code, call
-    // s.menu({ open: true }) or s.menu({ open: false }). Because the menu decides this itself, `open`
+    // s.menu.open to see whether the menu is open now. To open or close it from code, assign
+    // s.menu.open = true or s.menu.open = false. Because the menu decides this itself, `open`
     // takes true or false only, not a function. onOpenChange is not given the state, so it writes
     // through `app`, which createApp returns further down.
     // 実演 1。createPopup はメニューボタンです。`trigger` がボタン、子がメニューの項目です。
@@ -123,8 +123,8 @@
     // ボタンを含まないものは、ふつうの uiButton の中身になります。
     // closeOnSelect: false にすると、項目を選んでもメニューは開いたままになります。
     // メニューはボタンから開き、自分で閉じます: 外側を押したとき、スクロールしたとき、Escape、項目を選んだとき、ほかのメニューが開いたときです。
-    // 開閉したことは onOpenChange(next) で知らされ、いま開いているかは s.menu.props.open で読めます。
-    // コードから開閉するときは s.menu({ open: true }) / s.menu({ open: false }) と書きます。
+    // 開閉したことは onOpenChange(next) で知らされ、いま開いているかは s.menu.open で読めます。
+    // コードから開閉するときは s.menu.open = true / s.menu.open = false と書きます。
     // 開閉はメニュー自身が決めるので、`open` に渡せるのは true か false だけで、関数は渡せません。
     // onOpenChange には state が渡されないので、下のほうで createApp が返す `app` を通して書き込みます。
     lastAction: '-',
@@ -204,12 +204,12 @@
 
     // Demo 4. createDropdown is a button that opens a panel. Unlike a popup it is not a menu: the
     // panel holds whatever you put in it, and a click inside does not close it. Escape, a click
-    // outside, or your code does: s.sortDD({ open: false }). Calling a part outside render changes the
-    // props you give and leaves the others as they are. `trigger` is the button, as for createPopup.
+    // outside, or your code does: s.sortDD.open = false. Assigning one prop of a part outside render
+    // changes that prop and leaves the others as they are. `trigger` is the button, as for createPopup.
     // An icon-only button needs a name for screen readers: `aria-label` gives it one.
     // 実演 4。createDropdown は、パネルを開くボタンです。ポップアップと違ってメニューではありません。
     // パネルには好きな内容を入れられ、中をクリックしても閉じません。閉じるのは、Escape、外側のクリック、
-    // そしてコードからの s.sortDD({ open: false }) です。render の外で部品を呼ぶと、渡した指定だけが変わり、ほかはそのまま残ります。
+    // そしてコードからの s.sortDD.open = false です。render の外で部品の指定を 1 つ代入すると、その指定だけが変わり、ほかはそのまま残ります。
     // `trigger` は、createPopup と同じくボタンです。アイコンだけのボタンには読み上げ用の名前が必要なので、`aria-label` で付けています。
     sort: 'name',
     showSize: true,
@@ -219,7 +219,7 @@
       (s) => U.uiCol(
         { gap: 4 },
         ['name', 'date', 'size'].map((v) =>
-          U.uiButton({ variant: v === s.sort ? 'primary' : 'ghost', onclick: () => { s.sort = v; s.sortDD({ open: false }); } }, v),
+          U.uiButton({ variant: v === s.sort ? 'primary' : 'ghost', onclick: () => { s.sort = v; s.sortDD.open = false; } }, v),
         ),
       ),
     ),
@@ -248,10 +248,10 @@
     tip: U.createTooltip(),
 
     // Demo 6. createCollapseBox animates showing and hiding its content. It has no button of its own:
-    // your button changes `open` with s.box({ open: ... }) and reads it from s.box.props.open.
+    // your button changes `open` with s.box.open = ... and reads it from s.box.open.
     // s.box.idFor() gives the id to put in aria-controls on that button.
     // 実演 6。createCollapseBox は中身の表示・非表示をアニメーションで切り替えます。自分のボタンは持ちません。
-    // 自分で作ったボタンから s.box({ open: … }) で `open` を変え、今の値は s.box.props.open で読みます。
+    // 自分で作ったボタンから s.box.open = … で `open` を変え、今の値は s.box.open で読みます。
     // s.box.idFor() は、そのボタンの aria-controls に入れる id を返します。
     box: U.createCollapseBox(
       { open: false },
@@ -269,10 +269,10 @@
   );
 
   // Demo 1 on the page. s.menu() and s.viewMenu() draw the two buttons; the menus themselves appear
-  // in the top layer when they open. The first line of text is drawn from s.menu.props.open and from
+  // in the top layer when they open. The first line of text is drawn from s.menu.open and from
   // the count that onOpenChange keeps.
   // 実演 1 の表示です。s.menu() と s.viewMenu() は 2 つのボタンを描きます。メニューの本体は、開いたときに最前面の層に出ます。
-  // 下の文字の 1 行目は、s.menu.props.open と、onOpenChange が数えている回数から描いています。
+  // 下の文字の 1 行目は、s.menu.open と、onOpenChange が数えている回数から描いています。
   const menuDemo = (s) =>
     demo(
       t('createPopup: a menu button', { ja: 'createPopup: メニューボタン' }),
@@ -281,7 +281,7 @@
         { ja: 'メニューを開き、↓ ↑ で項目を移動して、Enter で選んでください。Escape で閉じると、フォーカスがボタンに戻ります。メニューの外をクリックしても閉じます。同時に開くメニューは 1 つだけです。「表示」メニューは、項目をクリックしても開いたままです。ボタンの下の 1 行目は「操作」メニューに合わせて変わります: いま開いているかと、これまでに開いた回数です。' },
       ),
       U.uiRow({ class: 'wrap' }, s.menu(), s.viewMenu()),
-      U.uiText({ variant: 'muted' }, t`Actions menu: ${s.menu.props.open ? t('open', { ja: '開いています' }) : t('closed', { ja: '閉じています' })}, opened ${s.menuOpened} times`),
+      U.uiText({ variant: 'muted' }, t`Actions menu: ${s.menu.open ? t('open', { ja: '開いています' }) : t('closed', { ja: '閉じています' })}, opened ${s.menuOpened} times`),
       U.uiText({ variant: 'muted' }, t`Last action: ${s.lastAction}`),
       U.uiText({ variant: 'muted' }, t`Grid: ${s.showGrid ? t('on', { ja: 'オン' }) : t('off', { ja: 'オフ' })}, zoom: ${s.zoom}%`),
     );
@@ -327,11 +327,11 @@
               variant: 'ghost',
               size: 'sm',
               // The row buttons are your own elements, so give them the menu-button attributes yourself.
-              // aria-expanded says whether this row's menu is open; s.rowMenu.props.open knows.
+              // aria-expanded says whether this row's menu is open; s.rowMenu.open knows.
               // 行のボタンは自分の要素なので、メニューボタンであることを示す属性は自分で付けます。
-              // aria-expanded は、この行のメニューが開いているかを伝えます。開いているかは s.rowMenu.props.open でわかります。
+              // aria-expanded は、この行のメニューが開いているかを伝えます。開いているかは s.rowMenu.open でわかります。
               'aria-haspopup': 'menu',
-              'aria-expanded': String(s.rowMenu.props.open && s.menuRow === file),
+              'aria-expanded': String(s.rowMenu.open && s.menuRow === file),
               'aria-label': t`Actions for ${file}`,
               onclick: (e) => {
                 s.menuRow = file;
@@ -351,8 +351,8 @@
     demo(
       'createDropdown',
       t(
-        'The first dropdown closes when you pick a sort order, because its buttons call s.sortDD({ open: false }). The second one holds checkboxes and stays open while you tick them.',
-        { ja: '1 つ目のドロップダウンは、並び順を選ぶと閉じます。中のボタンが s.sortDD({ open: false }) を呼んでいるからです。2 つ目はチェックボックスを入れてあり、チェックを付け外ししている間は開いたままです。' },
+        'The first dropdown closes when you pick a sort order, because its buttons set s.sortDD.open = false. The second one holds checkboxes and stays open while you tick them.',
+        { ja: '1 つ目のドロップダウンは、並び順を選ぶと閉じます。中のボタンが s.sortDD.open = false と代入しているからです。2 つ目はチェックボックスを入れてあり、チェックを付け外ししている間は開いたままです。' },
       ),
       U.uiRow({ class: 'wrap' }, s.sortDD(), s.columnsDD()),
     );
@@ -393,11 +393,11 @@
       t('The button is an ordinary button: it reads whether the box is open and tells it to open or close.', { ja: 'ボタンは普通のボタンです。箱が開いているかを読み、開く・閉じるを箱に伝えます。' }),
       U.uiButton(
         {
-          'aria-expanded': String(s.box.props.open),
+          'aria-expanded': String(s.box.open),
           'aria-controls': s.box.idFor(),
-          onclick: () => { s.box({ open: !s.box.props.open }); },
+          onclick: () => { s.box.open = !s.box.open; },
         },
-        s.box.props.open ? t('Hide details', { ja: '詳細を隠す' }) : t('Show details', { ja: '詳細を表示' }),
+        s.box.open ? t('Hide details', { ja: '詳細を隠す' }) : t('Show details', { ja: '詳細を表示' }),
       ),
       s.box(),
     );

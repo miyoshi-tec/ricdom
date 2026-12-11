@@ -49,9 +49,9 @@
 | 状態を持たない部品 | `ui_button(...)` 等 | `uiButton(...)` 等 (純粋関数、`use()` 不要) |
 | portal (popup/dialog/toast/tooltip) | `create_ui_page` の render が drain (**page 必須**、css_for 島では不可) | **app 単位の portal ホスト** (page 部品なし)、`portalTo` で任意要素 |
 | CSS 配布 | per-instance で使用クラスを収集注入 (通らない mount は**無装飾**)、`css_for` 3 点セット | **1 枚の `ricdom-ui.css`** (`<link>` or `injectStyles()`)、無装飾 silent failure は構造的に消滅。**LZ 自己展開ツールなど「関数スコープの中で eval する」ローダとの組み合わせ**は IIFE の footer による明示 global 代入で対応 (alpha.10〜、下記「移行の落とし穴」節)。**生 CSS を `<style>` に直接埋め込む単一ファイル配布**は、CSS 読込検知 (`warnIfStylesMissing`) を `document.styleSheets` 走査方式にしたことで false positive の warn が出なくなった (alpha.10〜、App-A = パイロット第 9 号からの報告) |
-| テーマ | `create_ui_page({theme})` / `make_css_vars` / `create_theme` / `export_theme` | **`applyTheme(el, {theme, density, fontSize})`** (`data-ricdom-theme` 付与 + `color-scheme`) / `createTheme` / `exportTheme` / **`createDensity`** / **`createFontSize`** (density/fontSize 版の `createTheme`、alpha.10 で復活)。変数名 `--ric-*` は継続。**density の有効値は v1/v2 とも `comfortable` / `compact` / `tight`** の 3 つのみ (`spacious` 等は v1 でも無効で黙って既定値にフォールバックしていた — v2 の `applyTheme` invalid-name warn (alpha.7〜) がこれを初めて可視化する)。**`glass`/`glass-dark` (フロストガラス、alpha.18) は v2 のみの新設テーマ** — v1 に対応物なし。新設トークン `--ric-surface-blur` も同様に v2 のみ |
-| page 部品 | `create_ui_page` (テーマ + CSS 注入 + portal drain の要 + `.ric-page` への bg/fg/font-size 塗り + `padding: var(--ric-gap-md)` / `overflow: hidden` / `box-sizing: border-box`) | **廃止** (役割は `applyTheme` / CSS 1 枚 / portal ホストに分解)。`create_ui_page` が塗っていた **bg/fg/font-size のみ** `applyTheme` した要素自身に塗られる形でパリティ確保 (bg/fg は alpha.3〜、font-size は alpha.6〜)。**`padding`/`overflow`/`box-sizing` はパリティ対象外** — `applyTheme` を当てた要素がページ全体とは限らないため (詳細・補償 CSS は下記「移行の落とし穴」節) |
-| panel (状態を持つ) | `create_ui_panel` (state を持つ panel ファクトリ、`app.use()` 相当の暗黙注入で theme/density/fontSize を自身に適用) | **廃止** (v1→v2 パリティ一括監査 #11)。状態を持たない **`uiPanel`** (レイアウトのみ) + 要素への **`applyTheme`**(テーマの島) の組み合わせで同じ結果を表現する。`create_ui_panel` が内部で持っていた「自分の theme/density/fontSize を自分に適用する」処理を、`uiPanel` が返す要素の ref に対して呼び出し側が `applyTheme(el, {...})` するだけで再現できるため、専用ファクトリを維持する理由が無かった |
+| テーマ | `create_ui_page({theme})` / `make_css_vars` / `create_theme` / `export_theme` | **state に置く部品 `createTheme({ palette, density, fontSize, vars })`** (アプリのマウント先とダイアログ等に当たる、alpha.46〜) / アプリの外の要素には **`applyTheme(el, { palette, density, fontSize, vars })`** (`data-ricdom-theme` 付与 + `color-scheme`)。`export_theme` に当たる物は無い (選択は state にあり、`{ ...s.theme }` で取れる)。変数名 `--ric-*` は継続。**density の有効値は v1/v2 とも `comfortable` / `compact` / `tight`** の 3 つのみ (`spacious` 等は v1 でも無効で黙って既定値にフォールバックしていた — v2 の `applyTheme` invalid-name warn (alpha.7〜) がこれを初めて可視化する)。**`glass`/`glass-dark` (フロストガラス、alpha.18) は v2 のみの新設テーマ** — v1 に対応物なし。新設トークン `--ric-surface-blur` も同様に v2 のみ |
+| page 部品 | `create_ui_page` (テーマ + CSS 注入 + portal drain の要 + `.ric-page` への bg/fg/font-size 塗り + `padding: var(--ric-gap-md)` / `overflow: hidden` / `box-sizing: border-box`) | **廃止** (役割は `createTheme` / CSS 1 枚 / portal ホストに分解)。`create_ui_page` が塗っていた **bg/fg/font-size のみ** テーマを当てた要素自身に塗られる形でパリティ確保 (bg/fg は alpha.3〜、font-size は alpha.6〜)。**`padding`/`overflow`/`box-sizing` はパリティ対象外** — テーマを当てた要素がページ全体とは限らないため (詳細・補償 CSS は下記「移行の落とし穴」節) |
+| panel (状態を持つ) | `create_ui_panel` (state を持つ panel ファクトリ、`app.use()` 相当の暗黙注入で theme/density/fontSize を自身に適用) | **廃止** (v1→v2 パリティ一括監査 #11)。状態を持たない **`uiPanel`** (レイアウトのみ) + テーマの島の組み合わせで同じ結果を表現する。島は、別のアプリとしてマウントして、その state に `createTheme` を置く (要素に一度だけ当てるなら `applyTheme(el, {...})`)。専用ファクトリを維持する理由が無かった |
 | a11y | 意図的に最小 (inline_menu に ARIA なし、dialog に focus trap なし) | **APG 準拠を初期設計に**: dialog = focus trap + `inert` + Esc 復帰、menu = 矢印キー、tabs = roving tabindex、splitter = 矢印キーリサイズ、toast = `aria-live` |
 | popup | `create_ui_popup` (label / icon / menu モード混在、`open_at` v0.4.3) | **`createPopup` = menu 専用** (`openAt` 継承) + **`createDropdown`** (Popover、新設)。開くボタンは、どちらも `trigger` に **`uiButton(…)` をそのまま渡す** (文字だけなら `trigger: 'ファイル'`、alpha.43)。alpha.42 までの object 形 `{ icon, label, ghost, size }` と、`createDropdown` の `label`/`icon`/`chevron`/`ghost` は廃止。ボタンの幅は内容の幅 (v1 は親の幅いっぱい)。広げたいときは `uiButton` に `style: { width: '100%' }` を渡す |
 | 外側クリック検知 | `watch_outside_click(el, handler)` (公開ヘルパー、`ric_ui/dom_helpers.js`) | **廃止** (v1→v2 パリティ一括監査 #10)。中身は `document.addEventListener('pointerdown', handler)` 1 行相当 (v1 実装も 5 行程度) だったため、専用ヘルパーを持たず consumer が直接書く方針にした。代替:<br>`document.addEventListener('pointerdown', (ev) => { if (!el.contains(ev.target as Node)) handler(ev); });`<br>（`createPopup`/`createDropdown` 自身の light-dismiss は内部で同種のロジックを持っており、この項は「自作コンポーネントで同じことをしたい」consumer 向け）。再検討条件: 2 consumer 以上から専用ヘルパーの要望があった場合 |
@@ -70,7 +70,7 @@
 |---|---|
 | 純粋ノード (`ctx`→`children`、snake→camel、style を object に) | **機械変換可能 (ただし取りこぼす 2 形がある。下記「機械変換の節」参照)** |
 | `s.x = create_ui_x()` → `app.use(createX())` | 手動 (最大の変更点)。**`createApp` は同期初回描画のため `setup` オプション内で行う** (下記「`setup` オプション」節) |
-| `create_ui_page` の除去 → `applyTheme(el)` + CSS `<link>` | 手動 (単純)。ただし bg/fg/font-size 以外の旧 `.ric-page` の効果 (padding/overflow/box-sizing) は補償 CSS が要る (下記) |
+| `create_ui_page` の除去 → state に `createTheme(…)` + CSS `<link>` | 手動 (単純)。ただし bg/fg/font-size 以外の旧 `.ric-page` の効果 (padding/overflow/box-sizing) は補償 CSS が要る (下記) |
 | portal 系 (popup/dialog/toast/tooltip) の props | 手動 (API 変更) |
 | アイコン descriptor | そのまま |
 
@@ -192,11 +192,11 @@ alpha.9 で dialog の既定初期フォーカスが「本文 → フッター �
 修正対象ではない。対処は `btn.focus()` してから `btn.click()` する (実際のクリックに
 近い状態にしてから撃つ)。
 
-### page 行の補足: `applyTheme` が塗るのは bg/fg/font-size のみ
+### page 行の補足: テーマが塗るのは bg/fg/font-size のみ
 
-`applyTheme` した要素に塗られるのは `background` / `color` / `font-size` の 3 つだけ。v1 の
+テーマを当てた要素 (`createTheme` ならアプリのマウント先) に塗られるのは `background` / `color` / `font-size` の 3 つだけ。v1 の
 `.ric-page` が同時に持っていた `padding: var(--ric-gap-md)` / `overflow: hidden` /
-`box-sizing: border-box` は**塗らない** — `applyTheme` を呼ぶ要素は v2 では必ずしも「ページ全体」
+`box-sizing: border-box` は**塗らない** — テーマを当てる要素は v2 では必ずしも「ページ全体」
 とは限らない (テーマ付き island を任意の要素に当てられる設計、§4) ため、page 特有だったレイアウト
 プロパティまでは引き継いでいない。旧 `.ric-page` と同じ見た目が必要なら、自分の CSS で補う:
 
@@ -211,7 +211,7 @@ alpha.9 で dialog の既定初期フォーカスが「本文 → フッター �
 }
 ```
 
-(`#root .page` はセレクタ例。`applyTheme(el)` を呼んだ要素自身に相当するセレクタに置き換える。)
+(`#root .page` はセレクタ例。テーマを当てた要素自身に相当するセレクタに置き換える。)
 
 ### LZ 自己展開ツールなど「関数スコープで eval する」ローダとの組み合わせ (第 9 号・App-A、alpha.10 で解決)
 

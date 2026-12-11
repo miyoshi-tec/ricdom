@@ -66,10 +66,10 @@ English version: [README.md](README.md)
 <script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom.iife.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom-ui.iife.min.js"></script>
 <script>
-  const { applyTheme, bindInput, createDialog, uiButton, uiRow } = ricdomUI;
-  applyTheme(document.body, { theme: 'light' }); // ほかに dark, teal, cyber, aqua, glass, glass-dark
+  const { bindInput, createDialog, createTheme, uiButton, uiRow } = ricdomUI;
 
   ricdom.createApp('#app', {
+    theme: createTheme({ palette: 'light' }), // ほかに dark, teal, cyber, aqua, glass, glass-dark
     name: '',
     dialog: createDialog(
       { title: 'こんにちは', trigger: uiButton({ variant: 'primary' }, 'あいさつ') },
@@ -228,8 +228,9 @@ ricdom.createApp(
 ```
 
 こういう部品は、作る・変える・描くを、同じ `f(props?, ...children)` の形で書きます。`createDialog({ title: 'Hello' }, 'Hi')` で作り、
-`render` の中の `s.dialog()` で描き、イベントの関数の中の `s.dialog({ open: true })` で変えます。いま持っている指定は
-`s.dialog.props` で読めます。値で渡したものは渡したときのまま、関数 `(s) => …` で渡したものは描くたびに呼ばれるので、
+`render` の中の `s.dialog()` で描き、イベントの関数の中の `s.dialog.open = true` (または `s.dialog({ open: true })`) で変えます。
+いま持っている指定は `s.dialog.open` で読めます。指定はふつうのオブジェクトと同じように読み書きできるので、
+`bindSelect(s.theme, 'palette', …)` のように `bind…` も部品に使えます。値で渡したものは渡したときのまま、関数 `(s) => …` で渡したものは描くたびに呼ばれるので、
 state を読む中身は関数で渡します。
 
 ## 詳しく知る

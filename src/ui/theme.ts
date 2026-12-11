@@ -36,7 +36,7 @@ export type FontSizeName = 'sm' | 'md' | 'lg';
 export type ThemeVars = Record<string, string>;
 
 /** テーマの指定。createTheme の props と applyTheme の 2 番目の引数で同じ */
-export interface ApplyThemeOptions {
+export interface ThemeProps {
   /** 色と形 (既定 'light') */
   palette?: ThemeName;
   /** コントロールの高さと余白 (既定 'comfortable') */
@@ -442,14 +442,12 @@ const resolveFontVars = (fontSize: FontSizeName | undefined): ThemeVars => {
 /**
  * theme/density/fontSize から実際に適用する CSS 変数一式 (object) を計算する。
  */
-const computeThemeVars = ({ palette, density, fontSize, vars: own }: ApplyThemeOptions): ThemeVars => {
+const computeThemeVars = ({ palette, density, fontSize, vars: own }: ThemeProps): ThemeVars => {
   const color = resolveColorVars(palette);
   const size = resolveSizeVars(density);
   const font = resolveFontVars(fontSize);
   const vars: ThemeVars = { ...size, ...font, ...color, ...own };
 
-  if (!vars['--ric-color-fg-muted']) vars['--ric-color-fg-muted'] = 'color-mix(in srgb, var(--ric-color-fg) 50%, transparent)';
-  if (!vars['--ric-color-border']) vars['--ric-color-border'] = 'color-mix(in srgb, var(--ric-color-fg) 15%, transparent)';
   if (!vars['--ric-scrollbar-thumb']) vars['--ric-scrollbar-thumb'] = 'color-mix(in srgb, var(--ric-color-fg) 30%, transparent)';
   if (!vars['--ric-scrollbar-thumb-hover']) vars['--ric-scrollbar-thumb-hover'] = 'color-mix(in srgb, var(--ric-color-fg) 50%, transparent)';
   if (!vars['--ric-gap-md']) vars['--ric-gap-md'] = 'calc(var(--ric-gap) * 2)';
@@ -487,7 +485,7 @@ const computeThemeVars = ({ palette, density, fontSize, vars: own }: ApplyThemeO
  * 変わらない — consumer は `[data-ricdom-theme="dark"]` のように値でも分岐できる
  * (SPEC §8 参照)。
  */
-export const applyTheme = (el: Element, opts: ApplyThemeOptions = {}): void => {
+export const applyTheme = (el: Element, opts: ThemeProps = {}): void => {
   if (!el || typeof (el as HTMLElement).style === 'undefined') {
     console.error('ricdom: the first argument of applyTheme must be a DOM element.');
     return;
@@ -548,8 +546,6 @@ export const applyTheme = (el: Element, opts: ApplyThemeOptions = {}): void => {
 // 描かなくても効く (createToast と同じ)。指定の変化は、部品を呼んでも代入しても同じ入口を通って描き直しになり、
 // 描くたびに当て直す (関数で渡した指定が state に従うため。同じ指定なら applyTheme は要素に何も書かない)。
 
-/** createTheme の指定。applyTheme の 2 番目の引数と同じ */
-export type ThemeProps = ApplyThemeOptions;
 export interface ThemeInstance extends Component<ThemeProps> {}
 
 // 要素にテーマを当てている部品。同じアプリに 2 つ置くと、同じ要素を取り合うので知らせる
@@ -589,7 +585,7 @@ export const createTheme: (...args: CreateArgs<ThemeProps>) => ThemeInstance = (
     if (!h) return;
     const p = guard.props;
     const now = (v: unknown): any => (typeof v === 'function' ? v(h.app) : v);
-    const opts: ApplyThemeOptions = { palette: now(p.palette), density: now(p.density), fontSize: now(p.fontSize), vars: now(p.vars) };
+    const opts: ThemeProps = { palette: now(p.palette), density: now(p.density), fontSize: now(p.fontSize), vars: now(p.vars) };
     for (const el of h.roots) {
       const owner = themeOwners.get(el);
       if (owner && owner !== guard) {

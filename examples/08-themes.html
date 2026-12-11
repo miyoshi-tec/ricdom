@@ -46,13 +46,15 @@
   08 Themes and frosted glass: the seven built-in themes, including the translucent glass and glass-dark.
   Floating surfaces (dialog, popup, dropdown, toast, tooltip, panel, tweak panel) blur what is behind
   them with backdrop-filter; controls (input, checkbox, range) deliberately do not (Spec, section 8).
-  In your own app, applyTheme(element, { theme }) themes an element and everything inside it.
+  In your own app, put createTheme({ palette }) in the state: it themes the app's element and everything inside it,
+  dialogs and menus included. On this page, the site's nav bar themes the whole page instead.
   No build step: two scripts (ricdom, then ricdom/ui) and one stylesheet.
 
   08 テーマとフロストガラス: 組み込みの 7 テーマです。半透明の glass と glass-dark も含みます。
   浮かぶ面 (ダイアログ・ポップアップ・ドロップダウン・トースト・ツールチップ・パネル・tweak パネル) は
   backdrop-filter で背後をぼかし、コントロール (入力欄・チェックボックス・スライダー) にはあえて掛けません (仕様 8 章)。
-  自分のアプリでは、applyTheme(要素, { theme }) でその要素と中身全体にテーマを当てます。
+  自分のアプリでは、state に createTheme({ palette }) を置きます。アプリの要素と中身全体 (ダイアログやメニューも) にテーマが当たります。
+  このページでは、代わりにサイトのナビバーがページ全体にテーマを当てています。
   ビルド不要: <script> 2 本 (ricdom → ricdom/ui) と CSS 1 本で動きます。
 -->
 <div class="wallpaper">
@@ -114,14 +116,14 @@
     params: { size: 100, color: '#4f8ef7', rounded: 16 },
 
     // `trigger` is the button that opens the dialog: s.dlg() draws it, and the dialog itself appears
-    // above the page. The OK button closes it with s.dlg({ open: false }).
+    // above the page. The OK button closes it with s.dlg.open = false.
     // `trigger` はダイアログを開くボタンです。s.dlg() はこのボタンを描き、ダイアログの本体はページの手前に出ます。
-    // OK ボタンは s.dlg({ open: false }) で閉じます。
+    // OK ボタンは s.dlg.open = false で閉じます。
     dlg: U.createDialog(
       {
         trigger: () => U.uiButton({ variant: 'primary' }, t('Open dialog', { ja: 'ダイアログを開く' })),
         title: () => t('Confirm', { ja: '確認' }),
-        actions: (s) => [U.uiButton({ variant: 'primary', onclick: () => { s.dlg({ open: false }); } }, 'OK')],
+        actions: (s) => [U.uiButton({ variant: 'primary', onclick: () => { s.dlg.open = false; } }, 'OK')],
       },
       () => t('The body of this dialog is frosted glass too.', { ja: 'このダイアログの本文の背景もフロストガラスです。' }),
     ),
@@ -134,7 +136,7 @@
     ),
     dd: U.createDropdown(
       { trigger: (s) => t('Dropdown: ', { ja: 'ドロップダウン: ' }) + s.name + ' ▾' },
-      (s) => ['name', 'date', 'size'].map((v) => U.uiButton({ onclick: () => { s.dd({ open: false }); } }, v)),
+      (s) => ['name', 'date', 'size'].map((v) => U.uiButton({ onclick: () => { s.dd.open = false; } }, v)),
     ),
     // The toast is not drawn anywhere: s.toast.show(message) is all there is to it. The tooltip gets
     // its hint and its target where it is drawn.

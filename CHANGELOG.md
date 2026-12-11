@@ -5,12 +5,67 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.0.0-alpha.46] — messages in English, a theme that follows the state, a board game
+## [2.0.0-alpha.46] — props read and written like an object's, the theme as a component, messages in English, a board game
 
 From the reports of three AIs that each wrote a reversi game with `2.0.0-alpha.45` and only
 `llms-full.txt`. None of them wrote a wrong API name; the changes below are what they found hard.
+Two of the three said that the theme is the one thing that does not follow the state. The answer
+is not a rule for themes: the theme became a component, and the props of every component became
+ordinary properties, so the theme is changed like everything else.
 
-### Changed
+### Changed (breaking)
+
+- **The props of a component are read and written like the properties of an object.**
+  `s.dlg.open = true` opens a dialog, `s.dlg.open` reads it, `s.tabs.value = 'b'` switches tabs.
+  An assignment is the same as calling the component with that prop outside `render`
+  (`s.dlg({ open: true })` still works): the component asks for a new draw, and `onOpenChange`
+  gets `{ reason: 'api' }`. `s.dlg.children = […]` replaces the content, `delete s.dlg.returnFocus`
+  removes a prop.
+  - **`.props` is gone.** Write `s.dlg.open` for `s.dlg.props.open`, and `{ ...s.dlg }` for a copy
+    of all of them.
+  - **The `bind…` helpers work on components**: `bindSelect(s.tabs, 'value', { options })`.
+  - **A prop given as a function reads as its value**: with `value: (s) => s.page`, `s.tabs.value`
+    is the page, not the function. `on…` handlers read as functions.
+  - **Wrong names are reported**: in the development build, a name the component does not have
+    (`s.dlg.opne = true`) logs a warning with the names it has, and assigning to a method
+    (`s.toast.show = …`) logs an error. Before, `s.dlg.open = true` only told you that it did
+    nothing.
+  - **A copy, `{ ...s.dlg }`**: the props you gave and the component's own values, which are there
+    from creation (`open` of dialog, popup, dropdown, splitter and collapse box; `size` of splitter;
+    `value` of tabs and accordion; `openFolders` of the tweak panel; `palette`, `density` and
+    `fontSize` of the theme). Functions are evaluated, `on…` stay functions; no children, no
+    methods; a shallow copy, fixed at the time it is taken.
+  - **Components stay out of `JSON.stringify(app)`**, as before: loading saved data with
+    `Object.assign(app, saved)` would otherwise replace them. To save what a component holds, save
+    `{ ...app.theme }` and load it with `Object.assign(app.theme, saved)`.
+
+- **The theme is a component: `createTheme({ palette, density, fontSize, vars })` in the state.**
+  It themes the app: the element it is mounted on, and its dialogs, menus, toasts and tooltips
+  (the auto portal, and the app's container inside `portalTo`). It does not touch `document.body`,
+  so two apps on one page keep their own themes. `s.theme.palette = 'dark'` and
+  `bindSelect(s.theme, 'palette', …)` change it. It is not drawn. Its defaults are `'light'`,
+  `'comfortable'` and `'md'`. Removing it (`app.unmount()`, `delete app.theme`, assigning another
+  theme) puts back the inline `--ric-*` / `color-scheme` properties and the `data-ricdom-theme`
+  attribute that the element had before. A second `createTheme` in the same app logs an error.
+  The page around the app's element is not painted: give the element the size of the page, or call
+  `applyTheme(document.body, …)` for a page shell.
+
+- **`applyTheme(el, { palette, density, fontSize, vars })`**, for an element no app owns, takes the
+  same props as `createTheme`. `theme` is now `palette`, and a variable object goes in `vars`
+  (`applyTheme(el, { theme: createTheme('light', overrides) })` →
+  `applyTheme(el, { palette: 'light', vars: overrides })`). An option it does not have, such as
+  `theme`, is reported in the development build. Its warning for a wrong name starts with
+  `ricdom: theme:`. A call with the same options writes nothing: `data-ricdom-theme` was rewritten
+  at every call, which a `MutationObserver` saw.
+
+- **`Host.roots`**, for your own components: the elements the app draws into (its target, and its
+  container inside `portalTo`). With `portalTo`, `app.refs` collects only the refs in the app's own
+  container, not those that other apps draw into the same element.
+
+- **The development build no longer wraps a function found in the state.** Assigning to a property
+  of a function (`s.cfg.validate.extra = 1`) is not followed by a draw, in either build; only the
+  development build used to say so, and only at the second level. A function read from the state
+  is now the same function in both builds.
 
 - **Every message is in English and starts with `ricdom: `.** Most errors and warnings were in
   Japanese, while the documents are in English, and three prefixes were in use (`RicDOM:`,
@@ -18,13 +73,12 @@ From the reports of three AIs that each wrote a reversi game with `2.0.0-alpha.4
   `svgToDescriptor` were rewritten. A test or a log filter that looked for the old text or for
   `RicDOM UI:` has to be changed; pick the messages by the prefix `ricdom: `.
 
-- **A theme that follows the state is written in `render`.** Two of the three reports said that the
-  theme is the one thing that does not follow the state: after `s.theme = …` you also had to call
-  `applyTheme`, so `bindSelect(s, 'theme')` could not be used. Nothing new was needed for this:
-  `applyTheme(document.body, { theme: s.theme })` at the top of `render` already worked. It is now
-  the documented way (SPEC §8, guide, `llms-full.txt` and its themes example), and a call with the
-  same options now writes nothing at all: `data-ricdom-theme` was rewritten at every call, which a
-  `MutationObserver` saw. Calling `applyTheme` from a handler still works.
+### Removed
+
+- `createTheme(base, overrides)` that returned variables (the name is now the component),
+  `createDensity`, `createFontSize`, `exportTheme`, `exportSettings` and the types
+  `ApplyThemeOptions` and `ExportedSettings`. Use `vars` to change variables, and the state
+  (`{ ...s.theme }`) to save the user's choice. SPEC §8 has a table from the old forms to the new.
 
 ### Added
 
@@ -36,6 +90,11 @@ From the reports of three AIs that each wrote a reversi game with `2.0.0-alpha.4
 
 ### Docs
 
+- SPEC §6 (reading, writing and copying the props of a component), §7 (`portalTo` and the theme),
+  §8 (the theme component), the guide, the tutorials, the READMEs, `llms.txt`, `llms-full.txt` and
+  its examples, and every sample use `s.x.open = …` and `createTheme` in the state. Sample 02's box
+  with its own theme is a second app; sample 11 shows that a dialog drawn into `portalTo` keeps its
+  app's theme.
 - `llms-full.txt`: the table "Messages and causes" quotes the English messages.
 - `llms-full.txt` §4 still said `app` in `setup` (removed in `2.0.0-alpha.45`). It now says which one to use: functions that run during a draw use their `s`, because the first draw happens inside `createApp`, before `app` exists; functions that run later may use either. The file says where
   its own fixed copy is (`https://cdn.jsdelivr.net/npm/ricdom@<version>/llms-full.txt`) and not to
@@ -48,7 +107,8 @@ From the reports of three AIs that each wrote a reversi game with `2.0.0-alpha.4
 ### Size (gzip, min)
 
 The English text is shorter than the escaped Japanese: core 5,585 → 5,350 bytes, `ricdom/ui`
-27,002 → 26,592, `ricdom/md-editor` 5,665 → 5,480.
+27,002 → 26,592, `ricdom/md-editor` 5,665 → 5,480. Then the props as properties and the theme
+component: core 5,350 → 5,357, `ricdom/ui` 26,592 → 27,350, `ricdom/md-editor` 5,480 → 5,806.
 
 ## [2.0.0-alpha.45] — one notation for the components that keep state
 

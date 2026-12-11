@@ -146,7 +146,7 @@ describe('間違いを知らせる', () => {
 });
 
 // スナップショットの規則は、どの部品でも同じ (設計書 §72.4)
-describe('スナップショット: { ...part }・Object.keys・JSON.stringify(part)', () => {
+describe('スナップショット: { ...part }・Object.keys', () => {
   // 部品の値 (渡さなくても既定の値で入っている)。ほかの指定は、渡したものだけ並ぶ
   const PARTS: [string, () => object, Record<string, unknown>][] = [
     ['createAccordion', () => createAccordion({ items: [{ key: 'a', label: 'A', children: 'x' }] }), { value: [] }],
@@ -173,9 +173,11 @@ describe('スナップショット: { ...part }・Object.keys・JSON.stringify(p
   it.each(PARTS)('%s: 部品の値は、渡さなくても既定の値で並ぶ', (_name, make, values) => {
     const part = make() as Record<string, unknown>;
     for (const [k, v] of Object.entries(values)) expect(part[k], k).toEqual(v);
-    // 並ぶのは指定だけ (children とメソッドは並ばない)。JSON にしても同じ
+    // 並ぶのは指定だけ (children とメソッドは並ばない)
     expect(Object.keys(part)).not.toContain('children');
-    expect(JSON.parse(JSON.stringify(part))).toEqual(JSON.parse(JSON.stringify({ ...part })));
+    expect(Object.keys(part)).not.toContain('attach');
+    // 部品は関数なので JSON にはならない (JSON.stringify(app) から抜ける)。JSON は { ...part } から作る
+    expect(JSON.stringify(part)).toBeUndefined();
   });
 
   it('並ぶのは、渡した指定と部品の値。値は読んだときと同じ (関数は state で呼んだ値、on… は関数のまま)。浅いコピー', () => {
@@ -187,7 +189,8 @@ describe('スナップショット: { ...part }・Object.keys・JSON.stringify(p
     expect(Object.keys(snap).sort()).toEqual(['items', 'onValueChange', 'value']);
     expect(snap.value).toBe('b');
     expect(snap.onValueChange).toBe(onValueChange);
-    expect(JSON.parse(JSON.stringify(app.tabs))).toEqual({ items, value: 'b' }); // on… は JSON に入らない (ふつうのオブジェクトと同じ)
+    expect(JSON.parse(JSON.stringify({ ...app.tabs }))).toEqual({ items, value: 'b' }); // on… は JSON に入らない (ふつうのオブジェクトと同じ)
+    expect(JSON.parse(JSON.stringify(app))).toEqual({ pick: 'b' }); // 部品は JSON.stringify(app) から抜ける (§70.6)
     // 浅いコピー: 配列は部品が持っているものそのもの (製品用のビルドで確かめる値。開発用は 2 段目の配列を警告用に包む)
     expect(createTabs({ items }).items).toBe(items);
     app.pick = 'a';

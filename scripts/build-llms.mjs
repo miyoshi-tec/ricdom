@@ -47,14 +47,21 @@ const declaredText = (symbol) => symbol.declarations[0].type.getText().replace(/
 const isUnionAlias = (symbol) => symbol && ts.isTypeAliasDeclaration(symbol.declarations[0]) && /^(\| )?'/.test(declaredText(symbol));
 const expand = (text) => text.replace(/\b[A-Z]\w+\b/g, (name) => (isUnionAlias(types.get(name)) ? declaredText(types.get(name)) : name));
 
-// アプリが呼ぶ物 (attach / dispose / renderPortal) と、どの部品にもある props (本文の §6 で 1 回だけ説明する) は、一覧に入れない
-const LIFECYCLE = new Set(['attach', 'dispose', 'renderPortal', 'props']);
+// アプリが呼ぶ物 (attach / dispose / renderPortal) は、一覧に入れない
+const LIFECYCLE = new Set(['attach', 'dispose', 'renderPortal']);
+
+// 部品の型 (…Instance) は props をプロパティとしても持つ (読み書きできる、§6)。props は …Props の一覧で
+// 説明するので、…Instance の一覧には、部品が自分で持つメソッドなどだけを入れる。children も §6 で 1 回だけ説明する
+const declaredIn = (p) => p.declarations[0].parent?.name?.text ?? '';
+const fromProps = (symbol, p) =>
+  /Instance$/.test(symbol.name) && (/Props$/.test(declaredIn(p)) || p.declarations[0].getSourceFile().fileName.endsWith('/src/ui/internal/component.ts'));
 
 const ownMembers = (symbol) =>
   checker
     .getDeclaredTypeOfSymbol(symbol)
     .getProperties()
     .filter((p) => !LIFECYCLE.has(p.name) && p.declarations?.[0].getSourceFile().fileName.startsWith(srcRoot))
+    .filter((p) => !fromProps(symbol, p))
     // 土台のタグの属性 (class・style など) は一覧に入れない。部品が自分で宣言し直した物は入れる
     .filter((p) => !p.declarations[0].getSourceFile().fileName.endsWith('/src/types.ts') || symbol.declarations[0].getSourceFile().fileName.endsWith('/src/types.ts'))
     .map((p) => {

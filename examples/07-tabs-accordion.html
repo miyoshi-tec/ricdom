@@ -98,10 +98,10 @@
 
     // Demo 1. Tabs that remember: `items` (key, label, children) is all they need. The component holds the
     // selected tab in `value`. The first tab is selected at the start unless you give `value` here.
-    // Your code can read it from s.plainTabs.props.value and change it with s.plainTabs({ value: 'billing' }).
+    // Your code can read it from s.plainTabs.value and change it with s.plainTabs.value = 'billing'.
     // 実演 1。部品に任せる書き方のタブです。必要なのは `items` (key・label・children) だけです。
     // 選択中のタブは、部品が `value` として持ちます。ここで `value` を渡さなければ、最初は先頭のタブが選ばれます。
-    // コードからは、s.plainTabs.props.value で読み、s.plainTabs({ value: 'billing' }) で変えられます。
+    // コードからは、s.plainTabs.value で読み、s.plainTabs.value = 'billing' で変えられます。
     plainTabs: U.createTabs({
       value: 'notifications',
       items: () => [

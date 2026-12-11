@@ -6,8 +6,9 @@
 <title>Animation</title>
 <link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
 <style>
-  body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
-  main { max-width: 40rem; margin: 0 auto; padding: 16px; }
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  /* The theme paints #app, so #app fills the page; the padding centers the content. */
+  #app { min-height: 100vh; box-sizing: border-box; padding: 16px max(16px, (100% - 40rem) / 2); }
   svg { display: block; width: 100%; height: auto; }
   .bar { fill: var(--ric-color-accent); transform-box: fill-box; transform-origin: bottom; transition: transform 500ms ease; }
   .hand { stroke: var(--ric-color-fg); stroke-width: 2; stroke-linecap: round; }
@@ -20,13 +21,12 @@
 <script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
-  const { applyTheme, uiButton, uiCol, uiRow, uiText } = ricdomUI;
+  const { createTheme, uiButton, uiCol, uiRow, uiText } = ricdomUI;
   const { circle, line, rect, svg } = tags;
-  applyTheme(document.body, { theme: 'light' });
 
   const random = () => Array.from({ length: 8 }, () => 0.1 + Math.random() * 0.9);
 
-  const app = createApp('#app', { bars: random(), angle: 0, running: false }, (s) => uiCol(
+  const app = createApp('#app', { bars: random(), angle: 0, running: false, theme: createTheme({ palette: 'light' }) }, (s) => uiCol(
     // 1. CSS does the animation. The elements stay the same, only `transform` changes, so a click
     //    in the middle of a transition turns it towards the new value without a jump.
     uiText({ variant: 'title' }, 'CSS transition'),

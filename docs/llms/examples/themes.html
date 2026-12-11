@@ -6,7 +6,9 @@
 <title>Themes and a responsive layout</title>
 <link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
 <style>
-  body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  /* The theme paints #app, so #app fills the page. */
+  #app { min-height: 100vh; }
   .page { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; padding: 16px; }
   @media (max-width: 640px) { .page { grid-template-columns: minmax(0, 1fr); } }
 </style>
@@ -17,48 +19,55 @@
 <script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
-  const { applyTheme, createTheme, uiButton, uiCol, uiGrid, uiPanel, uiSelect, uiText } = ricdomUI;
+  const { bindCheckbox, bindSelect, createTheme, uiButton, uiCol, uiGrid, uiPanel, uiText } = ricdomUI;
   const { aside, div, main } = tags;
 
   const KEY = 'look';
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })();
-  const state = { look: { theme: dark ? 'dark' : 'light', density: 'comfortable', fontSize: 'md', ...saved } };
+  // Our own accent: two variables changed, over whatever palette is chosen.
+  const BRAND = { '--ric-color-accent': '#be185d', '--ric-radius': '2px' };
 
-  // 'brand' is our own theme: the light one with two variables changed.
-  const brand = createTheme('light', { '--ric-color-accent': '#be185d', '--ric-radius': '2px' });
-
-  const choose = (s, name, value) => {
-    s.look = { ...s.look, [name]: value };
-    localStorage.setItem(KEY, JSON.stringify(s.look));
-  };
-  const picker = (s, name, options) => uiCol(
+  // The props of a component are read and written like an object's, so bindSelect works on s.theme.
+  const picker = (s, label, key, options) => uiCol(
     { gap: 4 },
-    uiText({ variant: 'label', for: name }, name),
-    uiSelect({ id: name, value: s.look[name], options, onchange: (ev) => choose(s, name, ev.target.value) }),
+    uiText({ variant: 'label', for: key }, label),
+    bindSelect(s.theme, key, { id: key, options }),
   );
 
-  createApp('#app', state, (s) => {
-    // The look is in the state, so it is applied here, like everything else that follows the state.
-    // createApp draws once right away, so nothing flashes.
-    applyTheme(document.body, { ...s.look, theme: s.look.theme === 'brand' ? brand : s.look.theme });
-    return div(
-      { class: 'page' },
-      aside(uiPanel(
-        picker(s, 'theme', ['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark', 'brand']),
-        picker(s, 'density', ['comfortable', 'compact', 'tight']),
-        picker(s, 'fontSize', ['sm', 'md', 'lg']),
+  const app = createApp('#app', {
+    brand: saved.brand ?? false,
+    // The theme is a component in the state. It themes this app: #app, and its dialogs and menus.
+    // A prop given as a function follows the state: vars changes when s.brand changes.
+    theme: createTheme({
+      palette: saved.palette ?? (dark ? 'dark' : 'light'),
+      density: saved.density ?? 'comfortable',
+      fontSize: saved.fontSize ?? 'md',
+      vars: (s) => (s.brand ? BRAND : {}),
+    }),
+  }, (s) => div(
+    { class: 'page' },
+    aside(uiPanel(
+      picker(s, 'Palette', 'palette', ['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark']),
+      picker(s, 'Density', 'density', ['comfortable', 'compact', 'tight']),
+      picker(s, 'Font size', 'fontSize', ['sm', 'md', 'lg']),
+      bindCheckbox(s, 'brand', 'Our accent color'),
+    )),
+    main(uiGrid(
+      { columns: 'auto-fit 180px' }, // as many columns as fit; one column on a phone
+      ['Orders', 'Customers', 'Stock', 'Reports'].map((name) => uiPanel(
+        { key: name },
+        uiText({ variant: 'title' }, name),
+        uiText({ variant: 'muted' }, 'Colors, spacing and sizes come from the theme.'),
+        uiButton({ variant: 'primary' }, 'Open'),
       )),
-      main(uiGrid(
-        { columns: 'auto-fit 180px' }, // as many columns as fit; one column on a phone
-        ['Orders', 'Customers', 'Stock', 'Reports'].map((name) => uiPanel(
-          { key: name },
-          uiText({ variant: 'title' }, name),
-          uiText({ variant: 'muted' }, 'Colors, spacing and sizes come from the theme.'),
-          uiButton({ variant: 'primary' }, 'Open'),
-        )),
-      )),
-    );
+    )),
+  ));
+
+  // Save the choice when the page is left. The theme's props are read like an object's.
+  addEventListener('pagehide', () => {
+    const { palette, density, fontSize } = app.theme;
+    localStorage.setItem(KEY, JSON.stringify({ palette, density, fontSize, brand: app.brand }));
   });
 </script>
 </body>

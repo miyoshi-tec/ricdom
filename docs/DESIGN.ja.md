@@ -226,15 +226,17 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 
 ### 72.4 スナップショットの規則 (オーナーの確認依頼 3、2026-12-11)
 
-`{ ...s.part }`・`Object.keys(s.part)`・`for…in`・`JSON.stringify(s.part)` は、どの部品でも次の規則。
+`{ ...s.part }`・`Object.keys(s.part)`・`for…in` は、どの部品でも次の規則。
 
 - **並ぶもの**: 部品が持っている指定 = 渡した指定 (作るとき・呼んだとき・代入したとき・指定を渡して描いたとき) と、**部品の値**。部品の値は、渡さなくても既定の値で入っている: `open` (dialog・popup・dropdown・splitter・collapseBox)、`size` (splitter)、`value` (tabs・accordion)、`openFolders` (tweakPanel)、`palette`・`density`・`fontSize` (theme)。ほかの指定 (`width` など) は、渡したものだけ並ぶ。`children` とメソッドは並ばない (`s.dlg.children` で読む)。
 - **値**: 読んだときと同じ。関数で渡した指定は、アプリの state で呼んだ値 (アプリに置く前は関数のまま)。`on…` は関数のまま (JSON には入らない。ふつうのオブジェクトと同じ)。
 - **浅いコピー**: 配列やオブジェクトは、部品が持っているものそのもの。複製しない。スナップショットは取った時点の値で、あとで部品が変わっても変わらない。
-- **JSON.stringify(s.part)**: 部品は関数なので、そのままでは `undefined` になる (黙って消える)。`toJSON` を持たせて、`{ ...s.part }` と同じものを書き出す。
+- **JSON**: 部品は関数なので、`JSON.stringify(s.part)` は `undefined`、`JSON.stringify(app)` からは抜ける (JavaScript の関数と同じ)。JSON は `JSON.stringify({ ...s.theme })` で作る。
+    - `toJSON` を持たせる案は試して、やめた。持たせると `JSON.stringify(app)` に部品が入り、読み込みで `Object.assign(app, saved)` やキーごとの代入をすると、部品がただのオブジェクトに置き換わって外れる。§70.6 で決めた「state を丸ごと保存しても、部品が黙って抜けるので困らない」が崩れる。`toJSON(key)` の `key` で「直接のときだけ書き出す」こともできるが、`JSON.stringify(s.theme)` と `JSON.stringify({ theme: s.theme })` で結果が変わる例外になる。
+    - 再検討の条件: `JSON.stringify(s.part)` が `undefined` で困ったという報告が来たとき。
 - **試作から直したこと**: 部品の値が既定で入っていたのは、利用者の操作で変わる値 (onXChange で知らせる値) だけで、`createCollapseBox` の `open` と `createTheme` の 3 つは渡したときだけだった。`createTheme()` で作ると `s.theme.palette` が `undefined` になり、`s.theme.palette === 'light' ? 'dark' : 'light'` の切り替えが 1 回目に効かない。既定の値を入れた。
 - **値を持たない部品**: `createMdEditor` と `createScrollPane` は、textarea・div の属性をそのまま受ける部品 (今までどおり)。`createMdEditor` の `value` は textarea の属性で、部品の値ではない。既定の `''` を入れると、`value` を渡さずに使う形 (textarea が値を持つ) で、描くたびに入力が消える。`createToast`・`createFocusWhen` は指定を持たない。`createTooltip` は描くときに指定を渡す部品で、渡したものが並ぶ。
-- テスト: 全部の部品 (14) について、部品の値が既定で並ぶこと、`children` が並ばないこと、`JSON.stringify(part)` が `{ ...part }` と同じこと。並ぶ名前・評価した値・`on…`・浅いコピー・取った時点の値。
+- テスト: 全部の部品 (14) について、部品の値が既定で並ぶこと、`children` とメソッドが並ばないこと、`JSON.stringify(part)` が `undefined` で `JSON.stringify(app)` から部品が抜けること。並ぶ名前・評価した値・`on…`・浅いコピー・取った時点の値。
 
 ### 72.5 テーマを外すと、マウント先を当てる前の状態に戻す (オーナーの確認依頼 2)
 
@@ -251,13 +253,23 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 
 ### 72.7 大きさ (gzip、min)
 
-コア 5,351 → 5,357 (+6、`host.roots`)、ui 26,592 → 27,422 (+830)、md-editor 5,480 → 5,854 (+374、`expose` を含むため)。ui は、値を返す関数と読む関数を消した分を、`expose` と部品の `createTheme` が上回った。
+コア 5,350 → 5,357 (+7、`host.roots`)、ui 26,592 → 27,350 (+758)、md-editor 5,480 → 5,806 (+326、`expose` を含むため)。ui は、値を返す関数と読む関数を消した分を、`expose` と部品の `createTheme` が上回った。`toJSON` をやめた分 (72.4) と、どのパレットにもある `--ric-color-fg-muted` / `--ric-color-border` を補う処理 (パレットが必ず決まるので通らない) を消した分で、試作より 72 バイト小さい。
 
 ### 72.8 テスト
 
-- 新しく: `tests/ui/partAssign.test.ts` (読む・変える・消す・bind・書き間違い・メソッドへの代入、13 件)、`tests/ui/themePart.test.ts` (マウント先・body に触らない・代入・bind・関数・vars・portal・portalTo・外す・入れ替え・2 つのアプリ・2 つの theme・書き間違い、12 件)、`tests/browser/themePart.test.ts` (top layer の dialog の色・2 つのアプリ・portalTo、3 件)。古いソースでは 21 件が落ち、新しいソースで全部通る。
+- 新しく: `tests/ui/partAssign.test.ts` (読む・変える・消す・bind・書き間違い・メソッドへの代入・写し、部品ごとに回す物を含めて 29 件)、`tests/ui/themePart.test.ts` (マウント先・body に触らない・代入・bind・関数・vars・portal・portalTo・外す・入れ替え・2 つのアプリ・2 つの theme・書き間違い・元に戻す、14 件)、`tests/browser/themePart.test.ts` (top layer の dialog の色・2 つのアプリ・`!important` を元に戻す・portalTo、4 件)。試作の前のソースでは 21 件、試作 (`a59c32d`) のソースでは確認 3 点の 17 件が落ち、新しいソースで全部通る。
 - 書き換え: `.props.x` → `.x` (テスト 38 ファイル)、`applyTheme(el, { theme })` → `{ palette }`、`createTheme('glass', { … })` → `{ palette: 'glass', vars: { … } }`。値を返す関数と読む関数のテストは削除。
 - 名前の規則のテスト: 「部品は `props` を持つ」を「指定は部品のプロパティとして読める」「メソッドと指定は同じ名前にしない」に替え、`createTheme` も部品として対象に入れた。
+
+### 72.9 資料とサンプル (オーナー承認「問題がなければ、資料・サンプル・AI向け文書・CHANGELOGを更新し…developに取り込んでください」)
+
+- 型の名前は `ThemeProps` 1 つにした。試作では `applyTheme` の引数を `ApplyThemeOptions`、部品の props をその別名 `ThemeProps` にしていたが、中身が同じ 2 つの名前は覚える物を増やすだけ (原則 1)。
+- `llms-full.txt` を作る `scripts/build-llms.mjs`: `…Instance` の型は props をプロパティとしても持つようになったので、その一覧から props と `children` を外す (props は `…Props` の一覧で説明する)。`props` を一覧から外す特例は、`props` が無くなったので消した。
+- サンプル 02: 自分のテーマを持つ箱は、2 つ目のアプリにした (`#box` にマウントし、state に `createTheme`)。テーマの選択は `s.theme.palette = …` の代入。
+- サンプル 11 の portalTo の節は、意味が変わった。以前は「`portalTo` の先のダイアログはページのテーマになる」を見せていたが、アプリのテーマは `portalTo` の中の入れ物にも当たるので、どちらのダイアログもアプリのテーマになる。本文をそのように書き換えた。
+- AI 向けの完全な例 (`docs/llms/examples/`): 中身を中央に寄せる `main { max-width; margin: 0 auto }` は、テーマが `#app` だけを塗るので、まわりが塗られなくなる。`#app { min-height: 100vh; padding: 16px max(16px, (100% - 幅) / 2) }` にして、`#app` がページを覆ったまま中央に寄せる。
+- サイトのナビバー (`examples/_nav.js`) は、どのアプリのものでもない `<body>` にテーマを当てるので `applyTheme(document.body, { palette })` のまま (書き方だけ変えた)。
+- 監査の記録 (`docs/API_AUDIT.ja.md`、`docs/V1_PARITY_AUDIT.ja.md`) は、その時点の記録なので書き換えない。
 
 ## 71. AI にリバーシを書かせた評価 (3 件) への対応 (2026-12-11、オーナー決定「おすすめの順で進めてください」)
 
