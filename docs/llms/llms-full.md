@@ -1029,6 +1029,21 @@ ricdom has no animation API. Choose one way:
 3. **A `requestAnimationFrame` loop** that assigns to the state, for simulations and games. Add the elapsed time instead of counting frames, so that pausing and slow frames do no harm. Keep the frame id outside the state and cancel it when you stop. For hundreds of moving things use a `canvas` island.
 
 - An element that is removed from the tree disappears at once, without an exit animation. Keep it and animate with `createCollapseBox`, or keep it with a "leaving" class and remove it in `ontransitionend`.
+- To go on after the transitions have ended (the next turn of a board game, the computer's move), do not repeat the CSS durations in a timer. Draw, then wait for the animations that the browser is running:
+
+```js
+const settled = (element) => {
+  app.renderNow(); // the new classes are in the page now, so the transitions have started
+  return Promise.allSettled(element.getAnimations({ subtree: true }).map((a) => a.finished));
+};
+const play = async (board) => {
+  app.board = board; // the squares stay; only their classes change
+  app.busy = true; // ignore input meanwhile
+  await settled(app.refs.get('board'));
+  app.busy = false;
+};
+```
+
 - When a keyed list changes its order, the elements that are moved in the DOM restart their CSS `@keyframes`. Place moving things with `transform` instead of changing their order.
 - Respect `@media (prefers-reduced-motion: reduce)` in your CSS. The components already do.
 
@@ -1125,7 +1140,7 @@ Each one is a whole file. Save it as `.html` and open it.
 {{include examples/svg-editor.html}}
 ```
 
-Larger samples of this version, with comments: [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/14-json-editor.html), [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/15-ai-chat.html), [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/16-svg-editor.html).
+Larger samples of this version, with comments: [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/14-json-editor.html), [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/15-ai-chat.html), [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/16-svg-editor.html), [board game](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/17-board-game.html).
 
 ## 13. Common mistakes, and checking the result
 

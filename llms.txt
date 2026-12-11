@@ -1,6 +1,6 @@
 # ricdom
 
-> ricdom is a small JavaScript UI library for web pages and Electron apps. You build the UI with plain functions, `f(props?, ...children)`, and change it by assigning to state. No build step: one HTML file with two `<script>` tags is a complete app. `ricdom/ui` adds accessible components and themes. MIT license, no dependencies, TypeScript types included. Current version: 2.0.0-alpha.45 (alpha).
+> ricdom is a small JavaScript UI library for web pages and Electron apps. You build the UI with plain functions, `f(props?, ...children)`, and change it by assigning to state. No build step: one HTML file with two `<script>` tags is a complete app. `ricdom/ui` adds accessible components and themes. MIT license, no dependencies, TypeScript types included. Current version: 2.0.0-alpha.46 (alpha).
 
 **To write an app, read [llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-full.txt).** That one file has every function, every component with its props, complete examples, common mistakes and how to test. Nothing else is needed. What follows is only the shortest summary.
 
@@ -8,11 +8,11 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom-ui.css">
 <style>body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; }</style>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { applyTheme, bindInput, createToast, uiButton, uiPanel, uiRow } = ricdomUI;
@@ -43,18 +43,19 @@
 ## Documentation
 
 - [llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-full.txt): everything needed to write an app with the latest version, in one file
-- [llms-full.txt of exactly this version](https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/llms-full.txt): the same text, fixed to 2.0.0-alpha.45. It is also in the npm package
-- [Guide](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.45/docs/GUIDE.md): longer explanations by task, Electron, moving from RicDOM v1
-- [Specification](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.45/docs/SPEC.md): exact behavior of the core and of every component. Long; search it for one name
-- [Tutorial](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.45/docs/TUTORIAL.md): an introduction for people
+- [llms-full.txt of exactly this version](https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/llms-full.txt): the same text, fixed to 2.0.0-alpha.46. It is also in the npm package
+- [Guide](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.46/docs/GUIDE.md): longer explanations by task, Electron, moving from RicDOM v1
+- [Specification](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.46/docs/SPEC.md): exact behavior of the core and of every component. Long; search it for one name
+- [Tutorial](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.46/docs/TUTORIAL.md): an introduction for people
 - [Changelog](https://miyoshi-tec.github.io/ricdom/CHANGELOG.md): what changed in each version
 
 ## Examples
 
-- [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.45/examples/14-json-editor.html): tree and text views of the same data
-- [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.45/examples/15-ai-chat.html): streamed answers, Markdown, a pane that follows
-- [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.45/examples/16-svg-editor.html): drawing, dragging, resizing, undo
-- [All samples](https://miyoshi-tec.github.io/ricdom/examples/index.html): 16 pages that run in the browser, always with the latest version
+- [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.46/examples/14-json-editor.html): tree and text views of the same data
+- [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.46/examples/15-ai-chat.html): streamed answers, Markdown, a pane that follows
+- [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.46/examples/16-svg-editor.html): drawing, dragging, resizing, undo
+- [Board game](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.46/examples/17-board-game.html): CSS transitions, and waiting until they have ended
+- [All samples](https://miyoshi-tec.github.io/ricdom/examples/index.html): 17 pages that run in the browser, always with the latest version
 
 ## Project
 

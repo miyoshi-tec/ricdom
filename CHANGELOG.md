@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.0.0-alpha.46] — messages in English, a theme that follows the state, a board game
 
 From the reports of three AIs that each wrote a reversi game with `2.0.0-alpha.45` and only
 `llms-full.txt`. None of them wrote a wrong API name; the changes below are what they found hard.
@@ -25,6 +25,14 @@ From the reports of three AIs that each wrote a reversi game with `2.0.0-alpha.4
   the documented way (SPEC §8, guide, `llms-full.txt` and its themes example), and a call with the
   same options now writes nothing at all: `data-ricdom-theme` was rewritten at every call, which a
   `MutationObserver` saw. Calling `applyTheme` from a handler still works.
+
+### Added
+
+- **Sample 17, a board game** (`examples/17-board-game.html`): reversi with stones that turn over. The
+  64 squares stay in the page and only their classes change, so CSS transitions do the animation; the
+  next move waits for `getAnimations()` of the board instead of a timer that repeats the CSS durations.
+  `llms-full.txt` has the same recipe in §10 (Animation). Two of the three reports had worked around
+  this with `setTimeout`.
 
 ### Docs
 

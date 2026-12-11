@@ -58,7 +58,8 @@ llms.txt の原稿。書き出すのは scripts/build-llms.mjs (npm run build:ll
 - [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/14-json-editor.html): tree and text views of the same data
 - [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/15-ai-chat.html): streamed answers, Markdown, a pane that follows
 - [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/16-svg-editor.html): drawing, dragging, resizing, undo
-- [All samples](https://miyoshi-tec.github.io/ricdom/examples/index.html): 16 pages that run in the browser, always with the latest version
+- [Board game](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/17-board-game.html): CSS transitions, and waiting until they have ended
+- [All samples](https://miyoshi-tec.github.io/ricdom/examples/index.html): 17 pages that run in the browser, always with the latest version
 
 ## Project
 

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ricdom — 17 Board game (no build step)</title>
+<!-- ricdom-ui.css styles ricdom's UI components (load it before your own CSS). _fonts.css only sets this site's fonts.
+     ricdom-ui.css は ricdom の UI 部品の見た目です (自分の CSS より先に読み込みます)。_fonts.css はこのサイトのフォント設定だけです。 -->
+<link rel="stylesheet" href="../dist/ricdom-ui.css">
+<link rel="stylesheet" href="_fonts.css">
+<style>
+  /* The page's own layout. None of these rules is needed by ricdom.
+     このページ自身のレイアウトです。ricdom に必要な規則はありません。 */
+  main { max-width: 520px; margin: 0 auto; padding: 1.5rem; }
+  main h1 { font-size: 1.2rem; }
+  .wrap { flex-wrap: wrap; align-items: center; }
+
+  /* The board: 8 x 8 squares. The colours come from the theme's variables, so the board follows the theme.
+     盤面: 8 x 8 のマスです。色はテーマの変数から取るので、盤面はテーマに従います。 */
+  .board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 2px; aspect-ratio: 1; background: var(--ric-color-border); border-radius: var(--ric-radius); }
+  .square { display: grid; place-items: center; padding: 0; border: 0; background: var(--ric-color-control); cursor: default; }
+  .square.legal { cursor: pointer; }
+  .square:focus-visible { outline: 2px solid var(--ric-color-accent); outline-offset: -2px; }
+
+  /* A stone. Every square always holds one stone element; an empty square only shows it at size 0.
+     `scale` animates when a stone is placed. `rotate` does not animate here: a new stone just appears with its colour.
+     石です。どのマスにも、石の要素が常に 1 つあります。空のマスでは、大きさ 0 で見えないだけです。
+     石を置いたときは `scale` が動きます。`rotate` はここでは動かしません。新しい石は、その色のまま現れます。 */
+  .stone { width: 76%; aspect-ratio: 1; border-radius: 50%; scale: 0; transition: scale 0.25s ease; }
+  .stone.dark, .stone.light { scale: 1; box-shadow: 0 1px 3px rgb(0 0 0 / 0.45), 0 0 0 1px var(--ric-color-fg-muted); }
+  .stone.dark { rotate: y 0deg; background-color: #22262b; }
+  .stone.light { rotate: y 180deg; background-color: #f4f5f7; }
+
+  /* A stone that was turned over by the last move. It rotates, and the colour changes at the halfway point,
+     when the stone is seen from its edge. `--wait` is set per stone from the script: stones farther from the new
+     stone start later.
+     直前の手で裏返った石です。回転し、半分まで回った所 (石が真横を向いた所) で色が変わります。
+     `--wait` は、スクリプトが石ごとに入れます。置いた石から遠い石ほど、遅れて回り始めます。 */
+  .stone.turning { transition: rotate 0.4s ease var(--wait), background-color 0s calc(var(--wait) + 0.2s); }
+
+  /* What the move under the pointer would do: a dot on the square, a ring on every stone it would turn over.
+     ポインタの下の手で何が起きるか: そのマスに点、裏返る石に輪を出します。 */
+  .stone.preview { scale: 0.3; background-color: var(--ric-color-accent); }
+  .stone.would-turn { outline: 3px solid var(--ric-color-accent); outline-offset: -3px; }
+
+  /* People who ask for less motion get no animation. The script needs no change for this: it waits for
+     the animations that exist, and then there are none.
+     動きを減らす設定の人には、アニメーションを出しません。スクリプトは変えなくて済みます。
+     スクリプトは「いま動いているアニメーション」を待つので、このときは待つものが無いだけです。 */
+  @media (prefers-reduced-motion: reduce) { .stone, .stone.turning { transition: none; } }
+</style>
+</head>
+<body>
+<!--
+  17 Board game: reversi, with stones that turn over.
+  1. The board is one array of 64 numbers in the state. A move assigns a new array.
+  2. ricdom keeps the 64 squares in the page and only changes their classes, so plain CSS transitions
+     animate the stones. No animation code is needed.
+  3. The next move has to wait until the stones have stopped. The script asks the browser which
+     animations are running and waits for them, instead of repeating the CSS durations in a timer.
+
+  17 ボードゲーム: 石が裏返るリバーシです。
+  1. 盤面は、state にある 64 個の数の配列 1 つです。手を打つと、新しい配列を代入します。
+  2. ricdom は 64 個のマスをページに残したまま、class だけを変えます。そのため、ふつうの CSS の
+     transition だけで石が動きます。アニメーションのためのコードは要りません。
+  3. 次の手は、石が止まるまで待つ必要があります。スクリプトは、CSS の時間をタイマーに書き写すのではなく、
+     「いま動いているアニメーション」をブラウザに聞いて、それを待ちます。
+-->
+<main>
+  <div id="app"></div>
+</main>
+
+<!-- Optional: highlight.js colours the code in this site's Source view. ricdom does not need it.
+     任意: highlight.js はこのサイトの「ソース」表示を色分けします。ricdom 自体には不要です。 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+<!-- ricdom itself: the core and the UI components.
+     ricdom 本体です: コアと UI 部品。 -->
+<script src="../dist/ricdom.iife.min.js"></script>
+<script src="../dist/ricdom-ui.iife.min.js"></script>
+<!-- Docs-site helpers, not part of ricdom: the nav bar (theme, language, previous / next page) and t() for translations.
+     このサイト専用の補助で、ricdom の一部ではありません: ナビバー (テーマ・言語・前後のページ) と翻訳用の t() です。 -->
+<script src="_i18n.js"></script><script src="_samples.js"></script><script src="_nav.js"></script>
+<script>
+  // A short name for the UI components.
+  // UI 部品を短い名前で呼べるようにします。
+  const U = ricdomUI;
+
+  // ricdom.tags has one function per HTML / SVG tag: div({ class: 'x' }, child, child). The attributes may be left out.
+  // ricdom.tags には HTML / SVG のタグの関数が入っています: div({ class: 'x' }, 子, 子)。属性は省略できます。
+  const { button, div, h1 } = ricdom.tags;
+
+  // Site helper: t(text, { ja: '...' }) returns the text in the chosen language.
+  // サイトの補助: t(文字列, { ja: '…' }) は選択中の言語の文字列を返します。
+  const { t, onLangChange } = ricdomI18n;
+
+  // ── The rules of the game ─────────────────────────────────────────────────────────────
+  // Plain functions on plain arrays. Nothing here knows about ricdom.
+  // ただの配列を扱う、ただの関数です。ここには ricdom に関係するものはありません。
+  const SIZE = 8;
+  const EMPTY = 0;
+  const DARK = 1;
+  const LIGHT = 2;
+  const DIRECTIONS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+  const onBoard = (row, col) => row >= 0 && row < SIZE && col >= 0 && col < SIZE;
+
+  // The stones that `player` turns over by playing on square `at`. An empty list means: not a legal move.
+  // `player` がマス `at` に打つと裏返る石の一覧です。空なら、そこには打てません。
+  const flipsFor = (board, at, player) => {
+    if (board[at] !== EMPTY) return [];
+    const flips = [];
+    for (const [dRow, dCol] of DIRECTIONS) {
+      const line = [];
+      let row = Math.floor(at / SIZE) + dRow;
+      let col = (at % SIZE) + dCol;
+      while (onBoard(row, col) && board[row * SIZE + col] === 3 - player) {
+        line.push(row * SIZE + col);
+        row += dRow;
+        col += dCol;
+      }
+      if (line.length > 0 && onBoard(row, col) && board[row * SIZE + col] === player) flips.push(...line);
+    }
+    return flips;
+  };
+  const movesFor = (board, player) => board.map((_, at) => at).filter((at) => flipsFor(board, at, player).length > 0);
+  const count = (board, player) => board.filter((stone) => stone === player).length;
+  const startBoard = () => {
+    const board = Array(SIZE * SIZE).fill(EMPTY);
+    board[27] = LIGHT;
+    board[28] = DARK;
+    board[35] = DARK;
+    board[36] = LIGHT;
+    return board;
+  };
+  // The computer's choice: the move that turns over the most stones.
+  // コンピュータの選び方: いちばん多く裏返せる手です。
+  const bestMove = (board, player) =>
+    movesFor(board, player).reduce((best, at) => (flipsFor(board, at, player).length > flipsFor(board, best, player).length ? at : best));
+
+  // ── The state ────────────────────────────────────────────────────────────────────────
+  // board: 64 numbers (EMPTY, DARK or LIGHT).   turn: whose move it is; 0 when the game is over.
+  // passed: the player who had no move and was skipped.   last: the last move, { at, flips }.
+  // hover: the square under the pointer.   busy: true while stones are turning.
+  // auto: the computer plays light.
+  // board: 64 個の数 (EMPTY・DARK・LIGHT)。  turn: 手番。終局なら 0。
+  // passed: 打てる所が無くて飛ばされた側。  last: 直前の手 { at, flips }。
+  // hover: ポインタの下のマス。  busy: 石が回っている間は true。
+  // auto: コンピュータが白を持つ。
+  const state = {
+    board: startBoard(),
+    turn: DARK,
+    passed: 0,
+    last: null,
+    hover: -1,
+    busy: false,
+    auto: true,
+  };
+
+  // ── A move ───────────────────────────────────────────────────────────────────────────
+  // This function is outside `render`, so it uses `app`: the same state that `render` receives as `s`.
+  // この関数は `render` の外にあるので、`app` を使います。`render` が `s` として受け取るのと同じ state です。
+  const play = async (at) => {
+    const player = app.turn;
+    const flips = flipsFor(app.board, at, player);
+    if (app.busy || flips.length === 0) return;
+
+    // A new array, not `app.board[at] = player`: ricdom notices an assignment to `app.board`,
+    // not a change inside the array. All these assignments together cause one redraw.
+    // `app.board[at] = player` ではなく、新しい配列を代入します。ricdom が気づくのは `app.board` への
+    // 代入で、配列の中の書き換えではありません。ここの代入は、まとめて 1 回の描き直しになります。
+    const board = [...app.board];
+    for (const i of [at, ...flips]) board[i] = player;
+    app.board = board;
+    app.last = { at, flips };
+    app.hover = -1;
+    app.busy = true;
+
+    await stonesHaveStopped();
+
+    // The other player moves next. If they have no move, the same player moves again.
+    // If neither has a move, the game is over.
+    // 次は相手の番です。相手に打てる所が無ければ、同じ側がもう一度打ちます。
+    // どちらにも無ければ、終局です。
+    const other = 3 - player;
+    const next = [other, player].find((p) => movesFor(board, p).length > 0) ?? 0;
+    app.passed = next === player ? other : 0;
+    app.turn = next;
+    app.busy = false;
+    computerMoves();
+  };
+
+  // Waits until the stones have finished turning.
+  // `app.renderNow()` draws now, so the new classes are in the page and the transitions have started.
+  // `getAnimations()` then lists every running CSS transition below the board, and each has a
+  // `finished` promise. The durations are written in one place only: the CSS.
+  // (`allSettled`, because a transition that is cut short rejects its promise.)
+  // 石が回り終わるまで待ちます。
+  // `app.renderNow()` は、その場で描きます。これで新しい class がページに入り、transition が始まります。
+  // `getAnimations()` は、盤面の中で動いている CSS の transition を全部返し、それぞれが `finished` という
+  // Promise を持っています。時間を書く場所は、CSS の 1 か所だけです。
+  // (`allSettled` を使うのは、途中で打ち切られた transition の Promise が失敗になるためです。)
+  const stonesHaveStopped = () => {
+    app.renderNow();
+    const running = app.refs.get('board').getAnimations({ subtree: true });
+    return Promise.allSettled(running.map((animation) => animation.finished));
+  };
+
+  const computerMoves = () => {
+    if (app.auto && app.turn === LIGHT && !app.busy) play(bestMove(app.board, LIGHT));
+  };
+
+  const newGame = () => {
+    app.board = startBoard();
+    app.turn = DARK;
+    app.passed = 0;
+    app.last = null;
+    app.hover = -1;
+  };
+
+  // ── The screen ───────────────────────────────────────────────────────────────────────
+  // The class names of the two colours, and their names in the chosen language.
+  // 2 つの色の class の名前と、選択中の言語での呼び名です。
+  const NAME = ['', 'dark', 'light'];
+  const playerName = (player) => (player === DARK ? t('Dark', { ja: '黒' }) : t('Light', { ja: '白' }));
+
+  // One square. It is a <button>, so it works with the keyboard too. A square where no move is
+  // possible keeps its place in the page: it is only marked with aria-disabled and left out of the
+  // Tab order. (The `disabled` attribute would take the focus away from the square just played.)
+  // マス 1 つです。<button> なので、キーボードでも打てます。打てないマスも、ページの中の位置は
+  // そのままです。aria-disabled の印を付けて、Tab の順から外すだけです。(`disabled` 属性を使うと、
+  // 打った直後のマスからフォーカスが外れてしまいます。)
+  const square = (s, at, legal, preview) => {
+    const stone = s.board[at];
+    const turned = s.last ? s.last.flips.includes(at) : false;
+    // How far this stone is from the stone just placed: the farther, the later it starts to turn.
+    // 置いた石からの距離です。遠い石ほど、遅れて回り始めます。
+    const distance = turned ? Math.max(Math.abs(Math.floor(at / SIZE) - Math.floor(s.last.at / SIZE)), Math.abs((at % SIZE) - (s.last.at % SIZE))) : 0;
+    return button(
+      {
+        class: { square: true, legal },
+        'aria-disabled': String(!legal),
+        'aria-label': `${'abcdefgh'[at % SIZE]}${Math.floor(at / SIZE) + 1}: ${stone === EMPTY ? t('empty', { ja: '空き' }) : playerName(stone)}`,
+        tabindex: legal ? 0 : -1,
+        onclick: () => play(at),
+        // The pointer (or the focus) on a square is state like any other: assigning it redraws,
+        // and the classes below follow.
+        // ポインタ (またはフォーカス) がどのマスにあるかも、ほかと同じ state です。代入すると
+        // 描き直され、下の class がそれに従います。
+        onpointerenter: () => { s.hover = at; },
+        onpointerleave: () => { s.hover = -1; },
+        onfocus: () => { s.hover = at; },
+        onblur: () => { s.hover = -1; },
+      },
+      div({
+        class: {
+          stone: true,
+          [NAME[stone]]: stone !== EMPTY,
+          turning: turned,
+          preview: stone === EMPTY && at === s.hover && legal,
+          'would-turn': preview.includes(at),
+        },
+        style: { '--wait': `${Math.max(0, distance - 1) * 70}ms` },
+      }),
+    );
+  };
+
+  const app = ricdom.createApp('#app', state, (s) => {
+    // Everything that can be worked out from the state is worked out here, at every draw.
+    // state から決まるものは、描くたびに、ここで求めます。
+    const moves = s.busy || s.turn === 0 ? [] : movesFor(s.board, s.turn);
+    const preview = moves.includes(s.hover) ? flipsFor(s.board, s.hover, s.turn) : [];
+    const dark = count(s.board, DARK);
+    const light = count(s.board, LIGHT);
+    const winner = dark === light ? t('A draw.', { ja: '引き分けです。' }) : t(`${dark > light ? 'Dark' : 'Light'} wins.`, { ja: `${dark > light ? '黒' : '白'}の勝ちです。` });
+
+    return U.uiCol(
+      h1(t('Board game: stones that turn over', { ja: 'ボードゲーム: 裏返る石' })),
+      U.uiText(
+        t('Reversi. Put a stone where it closes in a line of the other colour; that line turns over. Point at a square to see what the move would do.', { ja: 'リバーシです。相手の色の列をはさめる所に石を置くと、その列が裏返ります。マスにポインタを置くと、その手で何が起きるかが分かります。' }),
+      ),
+      U.uiRow(
+        { class: 'wrap' },
+        U.uiText({ variant: 'title' }, `${playerName(DARK)} ${dark} : ${light} ${playerName(LIGHT)}`),
+        // aria-live: a screen reader reads this line when it changes.
+        // aria-live: この行が変わると、スクリーンリーダーが読み上げます。
+        U.uiText(
+          { 'aria-live': 'polite' },
+          s.turn === 0
+            ? winner
+            : [
+                s.passed ? t(`${playerName(s.passed)} has no move. `, { ja: `${playerName(s.passed)}は打てる所がありません。` }) : '',
+                t(`${playerName(s.turn)} to move.`, { ja: `${playerName(s.turn)}の番です。` }),
+              ],
+        ),
+      ),
+      // The 64 squares are always the same 64 elements, in the same order, so they need no `key`.
+      // Because the elements stay, a change of class is a change the browser can animate.
+      // 64 個のマスは、いつも同じ順の同じ 64 個の要素なので、`key` は要りません。
+      // 要素が残るので、class の変化は、ブラウザがアニメーションにできる変化になります。
+      div(
+        { class: 'board', ref: 'board', role: 'group', 'aria-label': t('Board', { ja: '盤面' }) },
+        s.board.map((_, at) => square(s, at, moves.includes(at), preview)),
+      ),
+      U.uiRow(
+        { class: 'wrap' },
+        U.uiButton({ disabled: s.busy, onclick: newGame }, t('New game', { ja: '最初から' })),
+        // Not bindCheckbox: besides storing the value, this change may let the computer move at once.
+        // A bind… function only stores the value; for anything more, use the ui… function with a handler.
+        // bindCheckbox ではありません。値を入れるだけでなく、すぐにコンピュータが打つことがあるためです。
+        // bind… の関数は値を入れるだけです。それ以上のことをするときは、ui… の関数に処理を渡します。
+        U.uiCheckbox(
+          {
+            checked: s.auto,
+            onchange: (ev) => {
+              s.auto = ev.target.checked;
+              computerMoves();
+            },
+          },
+          t('The computer plays light', { ja: 'コンピュータが白を持つ' }),
+        ),
+      ),
+    );
+  });
+
+  // Site helper: t() returns a plain string, so draw again once when the language changes.
+  // サイトの補助: t() の戻り値はただの文字列なので、言語が変わったら 1 回描き直します。
+  onLangChange(() => app.renderNow());
+</script>
+</body>
+</html>

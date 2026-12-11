@@ -7,8 +7,8 @@
 //
 // The order is "most used first, then by difficulty": the basics (01-04), components that keep
 // state (05-07), themes and the larger components (08-10), then how ricdom fits into a page and
-// how lists are reconciled (11-12), the less common floating components (13), and three small but
-// complete tools built from all of the above (14-16).
+// how lists are reconciled (11-12), the less common floating components (13), three small but
+// complete tools built from all of the above (14-16), and a board game animated with CSS (17).
 window.RICDOM_SAMPLES = [
   {
     file: '01-hello.html',
@@ -136,6 +136,14 @@ window.RICDOM_SAMPLES = [
     blurb: {
       en: 'The objects in the state are the SVG: drag and resize shapes, edit their attributes, undo and redo.',
       ja: '状態のオブジェクトがそのまま SVG になる: 図形を動かして変形し、属性を編集し、元に戻す・やり直す。',
+    },
+  },
+  {
+    file: '17-board-game.html',
+    title: { en: 'Board game', ja: 'ボードゲーム' },
+    blurb: {
+      en: 'Reversi with stones that turn over: CSS transitions on elements that stay, and a next move that waits until the animations have ended.',
+      ja: '石が裏返るリバーシ: ページに残る要素に CSS の transition を掛け、アニメーションが終わるのを待ってから次の手に進む。',
     },
   },
 ];

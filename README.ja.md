@@ -15,7 +15,7 @@
 - **あなたのアプリにビルドは不要。** `<script>` 1 本、または `import` 1 本で動きます。ricdom 自身は
   TypeScript で書いていますが、使う側は JavaScript のままで構いません。
 
-**[動いているところを見る](https://miyoshi-tec.github.io/ricdom/?lang=ja)**: [部品ごとのサンプル 16 本](https://miyoshi-tec.github.io/ricdom/examples/index.html?lang=ja) と
+**[動いているところを見る](https://miyoshi-tec.github.io/ricdom/?lang=ja)**: [部品ごとのサンプル 17 本](https://miyoshi-tec.github.io/ricdom/examples/index.html?lang=ja) と
 [テーマ 7 種](https://miyoshi-tec.github.io/ricdom/examples/08-themes.html?lang=ja)。
 
 English version: [README.md](README.md)
@@ -27,7 +27,7 @@ English version: [README.md](README.md)
   そのあとで [最初に知っておく 2 つの規則](#最初に知っておく-2-つの規則)。
 - **AI にアプリを作らせる** → <https://miyoshi-tec.github.io/ricdom/llms-full.txt> と、作りたいアプリの説明を渡してください。
   全部の関数と部品、完成したサンプルが、この 1 ファイルに入っています (英語)。この URL はいつも最新の版です。
-  版を固定した文書は <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/llms-full.txt> にあります。
+  版を固定した文書は <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/llms-full.txt> にあります。
 - **RicDOM v1 のアプリを移行する** → v2 は v1 とソース互換ではありません。v1 と違う点は
   [ガイド](docs/GUIDE.md) (英語) の該当する章に書いてあり、変更の全部は [CHANGELOG.md](CHANGELOG.md) にあります。
 
@@ -42,7 +42,7 @@ English version: [README.md](README.md)
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Counter</title>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom.iife.min.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -61,10 +61,10 @@ English version: [README.md](README.md)
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hello</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom-ui.css">
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { applyTheme, bindInput, createDialog, uiButton, uiRow } = ricdomUI;
   applyTheme(document.body, { theme: 'light' }); // ほかに dark, teal, cyber, aqua, glass, glass-dark
@@ -100,7 +100,7 @@ const { button, div, output } = tags;
 bundler なしで、ブラウザの ES モジュールとして読み込むこともできます。
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.45';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.46';
 ```
 
 **ricdom は alpha 版です。CDN の URL には、上のように版を全部書いてください。** `ricdom@2` のような
@@ -238,7 +238,7 @@ state を読む中身は関数で渡します。
 - [docs/GUIDE.md](docs/GUIDE.md) — 実践ガイド: 部品・テーマと CSS・Electron・v1 からの移行 (英語)
 - [docs/SPEC.md](docs/SPEC.md) — 契約全体: 差分パッチの規則・リアクティビティ・各部品の
   props と ARIA 契約 (英語)
-- [examples/](examples/) — 番号つきのサンプル 16 本。ricdom を 1 回ビルドすれば ([ソースから](#ソースから))、各サンプルは
+- [examples/](examples/) — 番号つきのサンプル 17 本。ricdom を 1 回ビルドすれば ([ソースから](#ソースから))、各サンプルは
   追加のビルドなしで、取得したフォルダからそのまま開けます。GitHub 上のリンクで見えるのはページの
   ソースで、動く画面ではありません。取得したフォルダの `examples/index.html` を開いてください。
 - [llms-full.txt](llms-full.txt) — AI がアプリを書くのに必要なことを 1 つにまとめた文書 (英語)。[llms.txt](llms.txt) はその短い入口
