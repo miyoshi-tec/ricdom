@@ -522,7 +522,10 @@ export const applyTheme = (el: Element, opts: ApplyThemeOptions = {}): void => {
   // ループで el.style に書かれる (CSS からは参照されないデータマーカーなので実害は無い)。
   for (const [key, val] of Object.entries(vars)) style.setProperty(key, val);
   for (const key of staleKeys) style.removeProperty(key);
-  el.setAttribute('data-ricdom-theme', resolvedThemeName);
+  // 属性は、変わったときだけ書く。setAttribute は同じ値でも「書いた」ことになる (MutationObserver に届く)。
+  // テーマが state にあるときは render の中で毎回呼ぶので (設計書 §71.3)、同じ指定なら要素に何も書かない
+  // ようにしておく (style.setProperty は、値が同じならブラウザが何もしない。Chromium で実測)。
+  if (el.getAttribute('data-ricdom-theme') !== resolvedThemeName) el.setAttribute('data-ricdom-theme', resolvedThemeName);
 };
 
 // v1 の create_theme 継承。

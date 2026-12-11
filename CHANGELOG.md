@@ -18,6 +18,14 @@ From the reports of three AIs that each wrote a reversi game with `2.0.0-alpha.4
   `svgToDescriptor` were rewritten. A test or a log filter that looked for the old text or for
   `RicDOM UI:` has to be changed; pick the messages by the prefix `ricdom: `.
 
+- **A theme that follows the state is written in `render`.** Two of the three reports said that the
+  theme is the one thing that does not follow the state: after `s.theme = …` you also had to call
+  `applyTheme`, so `bindSelect(s, 'theme')` could not be used. Nothing new was needed for this:
+  `applyTheme(document.body, { theme: s.theme })` at the top of `render` already worked. It is now
+  the documented way (SPEC §8, guide, `llms-full.txt` and its themes example), and a call with the
+  same options now writes nothing at all: `data-ricdom-theme` was rewritten at every call, which a
+  `MutationObserver` saw. Calling `applyTheme` from a handler still works.
+
 ### Docs
 
 - `llms-full.txt`: the table "Messages and causes" quotes the English messages. The file says where
@@ -31,7 +39,7 @@ From the reports of three AIs that each wrote a reversi game with `2.0.0-alpha.4
 ### Size (gzip, min)
 
 The English text is shorter than the escaped Japanese: core 5,585 → 5,350 bytes, `ricdom/ui`
-27,002 → 26,581, `ricdom/md-editor` 5,665 → 5,480.
+27,002 → 26,592, `ricdom/md-editor` 5,665 → 5,480.
 
 ## [2.0.0-alpha.45] — one notation for the components that keep state
 

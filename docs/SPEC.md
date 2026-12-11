@@ -1631,7 +1631,30 @@ styling of those controls.
   want to save/restore a user's density and font-size choice. The result round-trips
   directly into `applyTheme(el2, exportSettings(el1))`.
 
-### FACT: no built-in mechanism keeps multiple `applyTheme`d roots in sync (v1→v2 parity audit #12)
+### FACT: with the same options `applyTheme` writes nothing, so it can be called in `render` (`2.0.0-alpha.46`)
+
+`applyTheme` is not tied to an app, and nothing calls it for you. To make the theme follow the
+state, call it at the top of `render` with values read from the state:
+
+```js
+createApp('#app', { theme: 'light' }, (s) => {
+  applyTheme(document.body, { theme: s.theme });
+  return uiPanel(bindSelect(s, 'theme', { options: ['light', 'dark'] }));
+});
+```
+
+- `createApp` draws once before it returns, so the first theme is applied before the page is shown.
+- A call with the same options as the last one changes nothing on the element: the inline
+  `--ric-*` properties keep their values, and `data-ricdom-theme` is written only when the name
+  changes (up to `2.0.0-alpha.45` the attribute was written at every call, which a
+  `MutationObserver` on the element saw). Measured in Chromium, such a call takes about 0.03 ms
+  and the browser does not recalculate styles.
+- The auto portal is a child of the app's target element, so dialogs, menus, toasts and tooltips
+  get the variables from `document.body`, or from any ancestor of the target that was themed.
+  A theme applied to an element that `render` draws **inside** the app does not reach them.
+- Calling `applyTheme` once before `createApp`, and again from a handler when the choice changes,
+  works as before.
+
 
 `applyTheme` only ever touches the one element it's called on — there is no event (no
 `ric-theme-change` or equivalent) fired when a theme is applied, and no registry of

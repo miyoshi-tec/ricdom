@@ -66,6 +66,9 @@ for (const lang of ['js', 'ts']) {
       // JavaScript の例は、JavaScript として正しければよい: DOM の要素の絞り込みと、後から足すキーは見ない
       if (!strict && /on type '(EventTarget|Element|HTMLElement|Node|\{\}|unknown|\{ [^']*\})( & [^']*)?'/.test(message) && /^Property/.test(message)) continue;
       if (!strict && message.startsWith("Argument of type 'any[]'")) continue; // 分割代入の引数から作られる組の型
+      // state に書いた名前 ({ theme: 'light' }) は、型の指定が無いと string に広がる。JavaScript では正しい
+      // (名前の打ち間違いは、別の文 Type '"…"' is not assignable になるので、ここでは隠れない)
+      if (!strict && message.startsWith("Type 'string' is not assignable to type")) continue;
       errors.push(`型: 原稿 ${line} 行目の断片: ${message.split('\n').slice(0, 3).join(' / ').slice(0, 400)}`);
     }
   }

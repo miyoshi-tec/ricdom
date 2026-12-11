@@ -532,9 +532,9 @@ To do something more on a change, and for anything else (an item of an array, ch
 
 ```js
 uiSelect({
-  value: s.theme,
-  options: ['light', 'dark'],
-  onchange: (ev) => { s.theme = ev.target.value; applyTheme(document.body, { theme: s.theme }); },
+  value: s.lang,
+  options: ['en', 'ja'],
+  onchange: (ev) => { s.lang = ev.target.value; localStorage.setItem('lang', s.lang); },
 });
 uiInput({
   type: 'number',
@@ -934,7 +934,19 @@ const app = createApp('#app', {
 
 ### Themes
 
-`applyTheme(element, options?)` sets colors, spacing and font size for an element and everything in it. Call it on `document.body` once before `createApp`, and again whenever the choice changes. It is not reactive. With `ricdom-ui.css` the element also gets the theme's background, text color and font size, so `body` needs no rules for these.
+`applyTheme(element, options?)` sets colors, spacing and font size for an element and everything in it, dialogs and menus included.
+
+- A fixed theme: call it on `document.body` once, before `createApp`.
+- A theme that the user chooses: keep the choice in the state and call `applyTheme` at the top of `render`. It then follows the state like everything else, from wherever the state is changed:
+
+```js
+createApp('#app', { theme: 'light' }, (s) => {
+  applyTheme(document.body, { theme: s.theme });
+  return uiPanel(bindSelect(s, 'theme', { options: ['light', 'dark'], 'aria-label': 'Theme' }));
+});
+```
+
+Called again with the same options, `applyTheme` writes nothing, so calling it at every draw costs nothing. With `ricdom-ui.css` the element also gets the theme's background, text color and font size, so `body` needs no rules for these.
 
 :::type ApplyThemeOptions
 theme [='light']: or variables from `createTheme`
@@ -952,7 +964,7 @@ applyTheme(document.body, { theme: brand, density: 'compact', fontSize: createFo
 ```
 
 - `createDensity(base, overrides)` does the same for spacing. `exportTheme(element)` and `exportSettings(element)` read the current variables (`ThemeVars`, `ExportedSettings`), for saving; they can be passed to `applyTheme` again.
-- Follow the system: `applyTheme(document.body, { theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' })`.
+- Follow the system: start the state with `theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'`.
 
 Use the variables in your own CSS, so that it follows the theme:
 
@@ -1058,7 +1070,7 @@ const app: App<State> = createApp('#app', state, (s) => card(
 app.items = [{ id: '1', title: 'First' }];
 ```
 
-- `s` gets its type from the state. Declare the state type if it starts with `null` or empty arrays, as above.
+- `s` gets its type from the state. Declare the state type if it starts with `null` or empty arrays, as above, or if a value is one of a fixed set of names: `{ theme: 'light' }` alone is a `string`, which `applyTheme` does not take; write `interface State { theme: ThemeName }`.
 - A handler (`on…`) inside the state may use `app`. A function prop or child reads the state from its argument (`value: (s) => s.tab`), not from `app`: with `value: () => app.tab` TypeScript cannot infer the type of `app` (TS7022). The same holds for `render`: use its `s`.
 - A function given to a component as a prop or child gets `s` as `any`. Write `(s: State) => …` to have it checked.
 - Types of the core: `RicNode` (anything that can be drawn), `RicElementNode` (one element object), `App`, `RenderFn`, `CreateAppOptions`, `AttrsOf<'tag'>`, `KnownTag`, `ClassValue`, `StyleValue`, `ComponentFn<P, C, R>`, `TagFn`, `Tags`, `Part`, `Host`. Each component exports its props: `UiButtonProps`, `DialogProps`, `DialogInstance`, …
@@ -1138,7 +1150,7 @@ label({ htmlFor: 'a' }, 'A')                         label({ for: 'a' }, 'A')
 const [n, setN] = useState(0)                        createApp('#app', { n: 0 }, render)
 uiInput({ value: s.name })                           bindInput(s, 'name')               // a value needs a handler
 bindInput(s.items[0], 'title')                       uiInput({ value, oninput })        // too deep to be tracked
-bindSelect(s, 'theme', { onchange: f })              uiSelect({ value: s.theme, onchange: f })   // bind ignores your onchange
+bindSelect(s, 'lang', { onchange: f })               uiSelect({ value: s.lang, onchange: f })    // bind ignores your onchange
 uiProgress({ value: 40 })                            uiProgress({ value: 0.4 })
 document.querySelector('#n').textContent = s.n       output(s.n)                        // let render do it
 el.innerHTML = '<b>' + name + '</b>'                 strong(name)

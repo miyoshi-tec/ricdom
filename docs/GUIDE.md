@@ -564,6 +564,19 @@ import { applyTheme } from 'ricdom/ui';
 applyTheme(document.getElementById('app'), { theme: 'dark', density: 'compact' });
 ```
 
+When the user can choose the theme, keep the choice in the state and call `applyTheme` at the top
+of `render`. The theme then follows the state like the rest of the screen, from wherever the state
+is changed, and a `bindSelect(s, 'theme', …)` is all the control needs:
+
+```js
+createApp('#app', { theme: 'light' }, (s) => {
+  applyTheme(document.body, { theme: s.theme });
+  return uiPanel(bindSelect(s, 'theme', { options: ['light', 'dark'], 'aria-label': 'Theme' }));
+});
+```
+
+Called again with the same options, `applyTheme` writes nothing, so it costs nothing at every draw.
+
 Built-in themes: `light`, `dark`, `teal`, `cyber`, `aqua`, `glass`, `glass-dark`. Densities:
 `comfortable` (default), `compact`, `tight`. You can also pass your own
 `{ '--ric-color-accent': '#e91e8c', ... }` object as `theme` for a fully custom palette, or

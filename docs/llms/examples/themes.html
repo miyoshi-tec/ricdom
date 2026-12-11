@@ -27,12 +27,9 @@
 
   // 'brand' is our own theme: the light one with two variables changed.
   const brand = createTheme('light', { '--ric-color-accent': '#be185d', '--ric-radius': '2px' });
-  const paint = (look) => applyTheme(document.body, { ...look, theme: look.theme === 'brand' ? brand : look.theme });
-  paint(state.look); // before the first render, so nothing flashes
 
   const choose = (s, name, value) => {
     s.look = { ...s.look, [name]: value };
-    paint(s.look);
     localStorage.setItem(KEY, JSON.stringify(s.look));
   };
   const picker = (s, name, options) => uiCol(
@@ -41,23 +38,28 @@
     uiSelect({ id: name, value: s.look[name], options, onchange: (ev) => choose(s, name, ev.target.value) }),
   );
 
-  createApp('#app', state, (s) => div(
-    { class: 'page' },
-    aside(uiPanel(
-      picker(s, 'theme', ['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark', 'brand']),
-      picker(s, 'density', ['comfortable', 'compact', 'tight']),
-      picker(s, 'fontSize', ['sm', 'md', 'lg']),
-    )),
-    main(uiGrid(
-      { columns: 'auto-fit 180px' }, // as many columns as fit; one column on a phone
-      ['Orders', 'Customers', 'Stock', 'Reports'].map((name) => uiPanel(
-        { key: name },
-        uiText({ variant: 'title' }, name),
-        uiText({ variant: 'muted' }, 'Colors, spacing and sizes come from the theme.'),
-        uiButton({ variant: 'primary' }, 'Open'),
+  createApp('#app', state, (s) => {
+    // The look is in the state, so it is applied here, like everything else that follows the state.
+    // createApp draws once right away, so nothing flashes.
+    applyTheme(document.body, { ...s.look, theme: s.look.theme === 'brand' ? brand : s.look.theme });
+    return div(
+      { class: 'page' },
+      aside(uiPanel(
+        picker(s, 'theme', ['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark', 'brand']),
+        picker(s, 'density', ['comfortable', 'compact', 'tight']),
+        picker(s, 'fontSize', ['sm', 'md', 'lg']),
       )),
-    )),
-  ));
+      main(uiGrid(
+        { columns: 'auto-fit 180px' }, // as many columns as fit; one column on a phone
+        ['Orders', 'Customers', 'Stock', 'Reports'].map((name) => uiPanel(
+          { key: name },
+          uiText({ variant: 'title' }, name),
+          uiText({ variant: 'muted' }, 'Colors, spacing and sizes come from the theme.'),
+          uiButton({ variant: 'primary' }, 'Open'),
+        )),
+      )),
+    );
+  });
 </script>
 </body>
 </html>
