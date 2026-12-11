@@ -95,18 +95,18 @@ describe('createAccordion: 開閉 (multi:true 既定)', () => {
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
     acc = place(handle, createAccordion({ items: ITEMS }));
     await flush();
-    expect(acc!.props.value).toEqual([]); // 最初の描画で、何も開いていない状態に決まる
+    expect(acc!.value).toEqual([]); // 最初の描画で、何も開いていない状態に決まる
 
     const headers = () => Array.from(app.querySelectorAll('.ric-accordion__header')) as HTMLElement[];
     headers()[0]!.click();
     await flush();
-    expect(acc!.props.value).toEqual(['a']);
+    expect(acc!.value).toEqual(['a']);
     expect(headers()[0]!.getAttribute('aria-expanded')).toBe('true');
     expect(headers()[0]!.className).toContain('ric-accordion__header--open');
 
     headers()[1]!.click();
     await flush();
-    expect(acc!.props.value).toEqual(['a', 'b']); // multi:true なので a は開いたまま
+    expect(acc!.value).toEqual(['a', 'b']); // multi:true なので a は開いたまま
     expect(headers()[1]!.getAttribute('aria-expanded')).toBe('true');
   });
 
@@ -120,10 +120,10 @@ describe('createAccordion: 開閉 (multi:true 既定)', () => {
     const header = () => app.querySelector('.ric-accordion__header') as HTMLElement;
     header().click();
     await flush();
-    expect(acc!.props.value).toEqual(['a']);
+    expect(acc!.value).toEqual(['a']);
     header().click();
     await flush();
-    expect(acc!.props.value).toEqual([]);
+    expect(acc!.value).toEqual([]);
     expect(header().getAttribute('aria-expanded')).toBe('false');
   });
 });
@@ -139,11 +139,11 @@ describe('createAccordion: 排他モード (multi:false)', () => {
     const headers = () => Array.from(app.querySelectorAll('.ric-accordion__header')) as HTMLElement[];
     headers()[0]!.click();
     await flush();
-    expect(acc!.props.value).toEqual(['a']);
+    expect(acc!.value).toEqual(['a']);
 
     headers()[1]!.click();
     await flush();
-    expect(acc!.props.value).toEqual(['b']);
+    expect(acc!.value).toEqual(['b']);
     expect(headers()[0]!.getAttribute('aria-expanded')).toBe('false');
     expect(headers()[1]!.getAttribute('aria-expanded')).toBe('true');
   });
@@ -156,7 +156,7 @@ describe('createAccordion: 最初の value', () => {
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
     acc = place(handle, createAccordion({ items: ITEMS, value: ['b'] }));
     await flush();
-    expect(acc!.props.value).toEqual(['b']);
+    expect(acc!.value).toEqual(['b']);
     expect(app.querySelectorAll('.ric-accordion__header')[0]!.getAttribute('aria-expanded')).toBe('false');
     expect(app.querySelectorAll('.ric-accordion__header')[1]!.getAttribute('aria-expanded')).toBe('true');
   });
@@ -188,7 +188,7 @@ describe('createAccordion: 描くたびに value を渡す (アプリが状態�
     const headers = () => Array.from(app.querySelectorAll('.ric-accordion__header')) as HTMLElement[];
     expect(headers()[0]!.getAttribute('aria-expanded')).toBe('true');
     expect(headers()[1]!.getAttribute('aria-expanded')).toBe('false');
-    expect(acc!.props.value).toEqual(['a']);
+    expect(acc!.value).toEqual(['a']);
 
     headers()[1]!.click();
     await flush();

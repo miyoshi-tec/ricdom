@@ -241,5 +241,5 @@ export const createCollapseBox: (...args: CreateArgs<CollapseBoxProps, RicNode>)
   };
   inst.idFor = idFor;
 
-  return inst;
+  return guard.expose(inst);
 };

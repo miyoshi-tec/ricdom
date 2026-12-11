@@ -1,8 +1,9 @@
 // @vitest-environment node
 // 状態を持つ部品の名前の規則。公開している型そのものを読んで確かめるので、
 // 部品や props を足したときに規則から外れていれば、ここで落ちる。
-//   - 作る・変える・描くが同じ形: createX(props?, ...children) は引数を取り、部品は props を持つ
+//   - 作る・変える・描くが同じ形: createX(props?, ...children) は引数を取る
 //     (createToast と createFocusWhen だけは、指定を持たないので引数を取らない)
+//   - 指定は、部品のプロパティとして読み書きできる (part.open = true)。だから、メソッドと指定は同じ名前にしない (§72)
 //   - 部品が持つ値 x の通知は onXChange(next, …)。x があれば onXChange もある (逆も)。
 //     defaultX は無い (最初の値は createX に x で渡す)
 //   - 値の名前は open (boolean) / value / size / openFolders だけ
@@ -17,7 +18,8 @@ const program = ts.createProgram([...entries, resolve('src/env.d.ts')], config.o
 const checker = program.getTypeChecker();
 const own = (p: ts.Symbol): boolean => /\/src\/(ui|mdEditor)\//.test(p.declarations?.[0]?.getSourceFile().fileName ?? '');
 
-interface Part { name: string; params: number; props: Map<string, ts.Symbol>; methods: Map<string, ts.Symbol> }
+// props: XProps の指定。members: XInstance の公開の名前 (指定とメソッド)。methods: XInstance に書いたメソッド
+interface Part { name: string; params: number; props: Map<string, ts.Symbol>; members: Map<string, ts.Symbol>; methods: Map<string, ts.Symbol> }
 const parts: Part[] = [];
 for (const file of entries) {
   const source = program.getSourceFile(file)!;
@@ -27,10 +29,13 @@ for (const file of entries) {
     return new Map(symbol ? checker.getDeclaredTypeOfSymbol(symbol).getProperties().filter(own).map((p) => [p.name, p]) : []);
   };
   for (const [name, symbol] of exported) {
-    if (!/^create[A-Z]/.test(name) || /^create(Theme|Density|FontSize)$/.test(name)) continue;
+    if (!/^create[A-Z]/.test(name)) continue;
     const signature = checker.getTypeOfSymbolAtLocation(symbol, source).getCallSignatures()[0]!;
     const base = name.slice('create'.length);
-    parts.push({ name, params: signature.parameters.length, props: members(`${base}Props`), methods: members(`${base}Instance`) });
+    const all = members(`${base}Instance`);
+    // XInstance の interface の中に書いた名前 (= メソッド)。指定の型から来た名前は含まない
+    const written = new Map([...all].filter(([, p]) => (p.declarations ?? []).some((d) => ts.isInterfaceDeclaration(d.parent) && d.parent.name.text === `${base}Instance`)));
+    parts.push({ name, params: signature.parameters.length, props: members(`${base}Props`), members: all, methods: written });
   }
 }
 const typeText = (p: ts.Symbol): string => (p.declarations![0] as ts.PropertySignature).type!.getText().replace(/\s+/g, ' ');
@@ -46,19 +51,19 @@ describe('状態を持つ部品の名前の規則', () => {
   it('前提: 全部の部品を読めている', () => {
     expect(parts.map((p) => p.name).sort()).toEqual([
       'createAccordion', 'createCollapseBox', 'createDialog', 'createDropdown', 'createFocusWhen', 'createMdEditor', 'createPopup',
-      'createScrollPane', 'createSplitter', 'createTabs', 'createToast', 'createTooltip', 'createTweakPanel',
+      'createScrollPane', 'createSplitter', 'createTabs', 'createTheme', 'createToast', 'createTooltip', 'createTweakPanel',
     ]);
     expect([...parts.find((p) => p.name === 'createSplitter')!.props.keys()]).toContain('onSizeChange');
     expect([...parts.find((p) => p.name === 'createPopup')!.methods.keys()]).toContain('openAt');
   });
 
-  it.each(parts.map((p) => [p.name, p] as const))('%s', (name, { params, props, methods }) => {
-    if (NO_ARGS.includes(name)) {
-      expect(params, 'create…() は引数を取らない').toBe(0);
-      expect(methods.has('props'), '指定を持たない部品に props は無い').toBe(false);
-    } else {
-      expect(params, 'create…(props?, ...children) は引数を取る').toBeGreaterThan(0);
-      expect(methods.has('props'), '部品は props を持つ').toBe(true);
+  it.each(parts.map((p) => [p.name, p] as const))('%s', (name, { params, props, members, methods }) => {
+    if (NO_ARGS.includes(name)) expect(params, 'create…() は引数を取らない').toBe(0);
+    else expect(params, 'create…(props?, ...children) は引数を取る').toBeGreaterThan(0);
+    expect(members.has('props'), 'props の入れ物は無い (指定は部品のプロパティ)').toBe(false);
+    for (const prop of props.keys()) {
+      expect(members.has(prop), `${prop} を部品のプロパティとして読める`).toBe(true);
+      expect(methods.has(prop), `${prop} はメソッドと同じ名前ではない`).toBe(false);
     }
     for (const [prop, symbol] of props) {
       if (/^on[A-Z]/.test(prop)) {

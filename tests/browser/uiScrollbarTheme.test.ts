@@ -23,7 +23,7 @@ injectStyles(document);
 describe('実ブラウザ: [data-ricdom-theme] 配下のスクロールバー規則 (2.0.0-alpha.21、標準プロパティのみ)', () => {
   it('applyTheme した要素自身に scrollbar-width: thin と scrollbar-color の computed 値が入る', () => {
     const app = setupApp();
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
 
     const style = getComputedStyle(app);
     expect(style.scrollbarWidth).toBe('thin');
@@ -42,7 +42,7 @@ describe('実ブラウザ: [data-ricdom-theme] 配下のスクロールバー規
   it('子孫要素にも scrollbar-width/scrollbar-color が継承経由ではなく規則自体で適用される ([data-ricdom-theme] *)', () => {
     const app = setupApp();
     app.innerHTML = '<div id="child" style="overflow:auto; height:10px;"></div>';
-    applyTheme(app, { theme: 'dark' });
+    applyTheme(app, { palette: 'dark' });
 
     const child = document.getElementById('child')!;
     const style = getComputedStyle(child);

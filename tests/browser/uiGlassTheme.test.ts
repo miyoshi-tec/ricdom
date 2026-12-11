@@ -28,7 +28,7 @@
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
-import { applyTheme, createTheme } from '../../src/ui/theme.js';
+import { applyTheme } from '../../src/ui/theme.js';
 import type { ThemeName } from '../../src/ui/theme.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { createPopup } from '../../src/ui/popup.js';
@@ -44,7 +44,7 @@ injectStyles(document);
 
 const dialogBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
-  applyTheme(app, { theme });
+  applyTheme(app, { palette: theme });
   let dlg: ReturnType<typeof createDialog>;
   const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null));
   dlg = place(handle, createDialog());
@@ -56,7 +56,7 @@ const dialogBackdropFilter = async (theme: ThemeName): Promise<string> => {
 
 const popupBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
-  applyTheme(app, { theme });
+  applyTheme(app, { palette: theme });
   let menu: ReturnType<typeof createPopup>;
   const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['メニュー'] }, { tag: 'button', children: ['項目'] }) : null));
   menu = place(handle, createPopup());
@@ -68,7 +68,7 @@ const popupBackdropFilter = async (theme: ThemeName): Promise<string> => {
 
 const toastBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
-  applyTheme(app, { theme });
+  applyTheme(app, { palette: theme });
   let toast: ReturnType<typeof createToast>;
   const handle = createApp('#app', {}, () => {
     toast?.();
@@ -83,7 +83,7 @@ const toastBackdropFilter = async (theme: ThemeName): Promise<string> => {
 
 const tooltipBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
-  applyTheme(app, { theme });
+  applyTheme(app, { palette: theme });
   let tip: ReturnType<typeof createTooltip>;
   const handle = createApp('#app', {}, () => (tip ? tip() : null));
   tip = place(handle, createTooltip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }));
@@ -95,7 +95,7 @@ const tooltipBackdropFilter = async (theme: ThemeName): Promise<string> => {
 
 const dropdownBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
-  applyTheme(app, { theme });
+  applyTheme(app, { palette: theme });
   let dd: ReturnType<typeof createDropdown>;
   const handle = createApp('#app', {}, () => (dd ? dd() : null));
   dd = place(handle, createDropdown({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }));
@@ -107,7 +107,7 @@ const dropdownBackdropFilter = async (theme: ThemeName): Promise<string> => {
 
 const panelBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
-  applyTheme(app, { theme });
+  applyTheme(app, { palette: theme });
   createApp('#app', {}, () => uiPanel('本文'));
   await flush();
   return getComputedStyle(app.querySelector('.ric-panel')!).backdropFilter;
@@ -134,7 +134,7 @@ describe('実ブラウザ: glass テーマの backdrop-filter (フローティ�
 
   it('コントロール (uiInput) には glass でも backdrop-filter を掛けない (コスト方針、SPEC §8) が、背景は半透明になる', async () => {
     const app = setupApp();
-    applyTheme(app, { theme: 'glass' });
+    applyTheme(app, { palette: 'glass' });
     createApp('#app', {}, () => uiInput({ placeholder: 'x' }));
     await flush();
 
@@ -147,7 +147,7 @@ describe('実ブラウザ: glass テーマの backdrop-filter (フローティ�
 describe('実ブラウザ: 透明ウィンドウ対応 (createTheme override、2.0.0-alpha.18)', () => {
   it('createTheme("glass", { "--ric-color-bg": "transparent" }) を適用すると要素の computed background-color が透明になる', () => {
     const app = setupApp();
-    applyTheme(app, { theme: createTheme('glass', { '--ric-color-bg': 'transparent' }) });
+    applyTheme(app, { palette: 'glass', vars: { '--ric-color-bg': 'transparent' } });
     expect(getComputedStyle(app).backgroundColor).toBe('rgba(0, 0, 0, 0)');
   });
 
@@ -157,8 +157,7 @@ describe('実ブラウザ: 透明ウィンドウ対応 (createTheme override、2
   // 修正前は data-ricdom-theme が常に空文字になっていた (theme.ts 参照)。
   it('createTheme("glass", { "--ric-color-bg": "transparent" }) でも data-ricdom-theme="glass" になり、dialog に backdrop-filter の blur がかかる', async () => {
     const app = setupApp();
-    const glassTransparent = createTheme('glass', { '--ric-color-bg': 'transparent' });
-    applyTheme(app, { theme: glassTransparent });
+    applyTheme(app, { palette: 'glass', vars: { '--ric-color-bg': 'transparent' } });
     expect(app.getAttribute('data-ricdom-theme')).toBe('glass');
 
     let dlg: ReturnType<typeof createDialog>;
@@ -186,7 +185,7 @@ const parseAlpha = (rgba: string): number => {
 describe('実ブラウザ: .ric-panel の表面は透明ウィンドウ recipe の影響を受けない (App-D #16、2.0.0-alpha.20)', () => {
   it('glass-dark + --ric-color-bg: transparent でも panel の computed background-color は不透明 (alpha > 0)、ページ自身は透明のまま', async () => {
     const app = setupApp();
-    applyTheme(app, { theme: createTheme('glass-dark', { '--ric-color-bg': 'transparent' }) });
+    applyTheme(app, { palette: 'glass-dark', vars: { '--ric-color-bg': 'transparent' } });
     createApp('#app', {}, () => uiPanel('本文'));
     await flush();
 
@@ -202,13 +201,13 @@ describe('実ブラウザ: .ric-panel の表面は透明ウィンドウ recipe �
 
   it('light/dark テーマでは panel の computed background-color がテーマの色そのまま (見た目不変の回帰ガード)', async () => {
     const light = setupApp();
-    applyTheme(light, { theme: 'light' });
+    applyTheme(light, { palette: 'light' });
     createApp('#app', {}, () => uiPanel('本文'));
     await flush();
     expect(getComputedStyle(light.querySelector('.ric-panel')!).backgroundColor).toBe('rgb(249, 250, 251)'); // #f9fafb
 
     const dark = setupApp();
-    applyTheme(dark, { theme: 'dark' });
+    applyTheme(dark, { palette: 'dark' });
     createApp('#app', {}, () => uiPanel('本文'));
     await flush();
     expect(getComputedStyle(dark.querySelector('.ric-panel')!).backgroundColor).toBe('rgb(17, 19, 24)'); // #111318

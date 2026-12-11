@@ -39,7 +39,7 @@ describe('実ブラウザ: createSplitter', () => {
     await flush();
 
     expect(sizes).toEqual([280]);
-    expect(split!.props.size).toBe(280);
+    expect(split!.size).toBe(280);
   });
 
   it('min/max を超えるドラッグは clamp される', async () => {
@@ -59,7 +59,7 @@ describe('実ブラウザ: createSplitter', () => {
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     await flush();
 
-    expect(split!.props.size).toBe(400); // max clamp
+    expect(split!.size).toBe(400); // max clamp
   });
 
   it('divider にフォーカスして矢印キーを押すと実際にサイズが変わる', async () => {
@@ -78,12 +78,12 @@ describe('実ブラウザ: createSplitter', () => {
     // side='left' は ArrowRight で拡大 (マウスドラッグの正方向と揃える)
     divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
     await flush();
-    expect(split!.props.size).toBe(210); // KEY_STEP=10px
+    expect(split!.size).toBe(210); // KEY_STEP=10px
     expect(sizes).toEqual([210]);
 
     divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
     await flush();
-    expect(split!.props.size).toBe(200);
+    expect(split!.size).toBe(200);
     expect(sizes).toEqual([210, 200]);
   });
 });

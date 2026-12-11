@@ -51,24 +51,24 @@ describe('部品が深い場所に書いて描き直しを頼んだとき、発�
 
 describe('部品が決める既定値は、作った時から props にある', () => {
   it('dialog の open、accordion の value、splitter の open と size、tweakPanel の openFolders', () => {
-    expect(createDialog().props.open).toBe(false);
-    expect(createAccordion({ items: [] }).props.value).toEqual([]);
-    expect(createSplitter().props.open).toBe(true);
-    expect(createSplitter().props.size).toBe(240);
-    expect(createTweakPanel({ data: {} }).props.openFolders).toEqual([]);
+    expect(createDialog().open).toBe(false);
+    expect(createAccordion({ items: [] }).value).toEqual([]);
+    expect(createSplitter().open).toBe(true);
+    expect(createSplitter().size).toBe(240);
+    expect(createTweakPanel({ data: {} }).openFolders).toEqual([]);
   });
 
   it('渡した値は、既定で上書きされない', () => {
-    expect(createDialog({ open: true }).props.open).toBe(true);
-    expect(createSplitter({ open: false, size: 300 }).props).toMatchObject({ open: false, size: 300 });
-    expect(createAccordion({ items: [], value: ['a'] }).props.value).toEqual(['a']);
+    expect(createDialog({ open: true }).open).toBe(true);
+    expect({ ...createSplitter({ open: false, size: 300 }) }).toMatchObject({ open: false, size: 300 });
+    expect(createAccordion({ items: [], value: ['a'] }).value).toEqual(['a']);
   });
 
   it('最初の描画より前に読んでも、既定値が読める (render の中で、描く前に読む形)', () => {
     setupApp();
     const seen: unknown[] = [];
     createApp('#app', { split: createSplitter({ side: 'side' }, 'main') }, (s) => {
-      seen.push(s.split.props.open, s.split.props.size);
+      seen.push(s.split.open, s.split.size);
       return s.split();
     });
     expect(seen.slice(0, 2)).toEqual([true, 240]);
@@ -77,9 +77,9 @@ describe('部品が決める既定値は、作った時から props にある', 
   it('tabs の value は先頭の項目。項目が配列なら、作った時から読める (関数のときは changeDetail.test.ts)', () => {
     setupApp();
     const tabs = createTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }] });
-    expect(tabs.props.value).toBe('a');
+    expect(tabs.value).toBe('a');
     createApp('#app', { tabs }, (s) => s.tabs());
-    expect(tabs.props.value).toBe('a');
+    expect(tabs.value).toBe('a');
   });
 
   it('既定と同じ値を render の外で渡しても、変わっていないので onXChange は呼ばれない', () => {

@@ -73,7 +73,7 @@ describe('実ブラウザ: uiTextarea の autoResize は、状態から値が変
 
   const mount = (initial: string, autoResize: { minRows?: number; maxRows?: number }) => {
     const app = setupApp();
-    applyTheme(app, { theme: 'light' }); // 余白は --ric-pad-y なので、テーマが無いと 0 になる
+    applyTheme(app, { palette: 'light' }); // 余白は --ric-pad-y なので、テーマが無いと 0 になる
     app.style.width = '320px';
     const handle = createApp('#app', { text: initial }, (st) =>
       uiTextarea({

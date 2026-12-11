@@ -502,12 +502,12 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
 
     await userEvent.click(app.querySelector('button')!);
     await flush(100);
-    expect(menu!.props.open).toBe(true);
+    expect(menu!.open).toBe(true);
 
     await userEvent.click(outsideBtn);
     await flush(350); // exit アニメーション終了を待つ
 
-    expect(menu!.props.open).toBe(false);
+    expect(menu!.open).toBe(false);
     expect(clicked).toBe(1); // 修正前: 0 (overlay がクリックを吸っていた)
   });
 
@@ -522,13 +522,13 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
 
     await userEvent.click(app.querySelector('button')!);
     await flush(100);
-    expect(menu!.props.open).toBe(true);
+    expect(menu!.open).toBe(true);
 
     const body = app.querySelector('[role="menu"]') as HTMLElement;
     await userEvent.click(body);
     await flush(100);
 
-    expect(menu!.props.open).toBe(true); // 閉じていない
+    expect(menu!.open).toBe(true); // 閉じていない
   });
 
   it('トリガーを再クリックすると閉じてフォーカスが復帰する (outside pointerdown 判定はトリガー上のクリックを除外するため、二重に close が走らない)', async () => {
@@ -543,12 +543,12 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
     const trigger = app.querySelector('button')!;
     await userEvent.click(trigger);
     await flush(100);
-    expect(menu!.props.open).toBe(true);
+    expect(menu!.open).toBe(true);
 
     await userEvent.click(trigger); // 再クリック (トグルで close)
     await flush(350); // exit アニメーション終了を待つ
 
-    expect(menu!.props.open).toBe(false);
+    expect(menu!.open).toBe(false);
     // outside-pointerdown 経路 (doClose のみ、フォーカス復帰なし) がトリガークリックにも
     // 反応してしまっていると、toggle 側の closeAndRestoreFocus() が isClosing ガードで
     // 早期 return し、フォーカスが復帰しなくなる — この assert がその回帰を検知する。
@@ -567,7 +567,7 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
     menu.openAt({ x: 100, y: 100 });
     await flush();
     await flush(100); // rAF 実測フェーズ
-    expect(menu!.props.open).toBe(true);
+    expect(menu!.open).toBe(true);
 
     const outsideBtn = document.createElement('button');
     Object.assign(outsideBtn.style, { position: 'fixed', top: '450px', left: '10px' });
@@ -580,7 +580,7 @@ describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () =
     await userEvent.click(outsideBtn);
     await flush(350);
 
-    expect(menu!.props.open).toBe(false);
+    expect(menu!.open).toBe(false);
     expect(clicked).toBe(1);
   });
 });

@@ -119,7 +119,7 @@ describe('実ブラウザ: createTabs のタブは、入りきらないとき折
   for (const variant of ['pill', 'default'] as const) {
     it(`variant: '${variant}' — 幅 300px の箱の中で、どのタブも箱からはみ出さない`, async () => {
       document.body.innerHTML = '<div id="box" style="width:300px;overflow:hidden"><div id="app"></div></div>';
-      applyTheme(document.getElementById('box')!, { theme: 'light' });
+      applyTheme(document.getElementById('box')!, { palette: 'light' });
       let tabs: ReturnType<typeof createTabs>;
       const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
       tabs = place(handle, createTabs({ items: ITEMS, ...(variant === 'pill' ? { variant: 'pill' as const } : {}) }));
@@ -140,7 +140,7 @@ describe('実ブラウザ: createTabs のタブは、入りきらないとき折
 
   it('入りきるときは 1 行のまま (見た目は変わらない)', async () => {
     document.body.innerHTML = '<div id="box" style="width:900px"><div id="app"></div></div>';
-    applyTheme(document.getElementById('box')!, { theme: 'light' });
+    applyTheme(document.getElementById('box')!, { palette: 'light' });
     let tabs: ReturnType<typeof createTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
     tabs = place(handle, createTabs({ items: ITEMS, variant: 'pill' }));

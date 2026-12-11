@@ -31,7 +31,7 @@ const OPTIONS = [LONG, 'POM（樹脂・ポリアセタール）', 'S45C（炭素
 // 寸法は --ric-* 変数で書かれているので、テーマを当てないと 0 になり検証にならない
 const themedApp = (width: number): HTMLDivElement => {
   const app = setupApp();
-  applyTheme(app, { theme: 'light', density: 'compact' });
+  applyTheme(app, { palette: 'light', density: 'compact' });
   app.style.width = `${width}px`;
   app.style.fontSize = '13px';
   return app;

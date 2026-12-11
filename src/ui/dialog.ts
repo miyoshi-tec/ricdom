@@ -357,5 +357,5 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
   };
 
 
-  return inst;
+  return guard.expose(inst);
 };

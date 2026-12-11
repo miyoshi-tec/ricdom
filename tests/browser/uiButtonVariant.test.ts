@@ -20,7 +20,7 @@ describe('実ブラウザ: uiButton variant: "link" (v1 からの復活)', () =>
     // BUTTON_CSS の default variant は `--ric-color-control` 等の --ric-* 変数を参照する
     // (cssTemplates.ts の `ct`/`bd` トークン) ため、applyTheme していないと変数が未定義で
     // 対照実験側 (default ボタン) の背景も透明になってしまう — 2 件目のテストで実際に踏んだ。
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
     // 何も操作していないときの見た目を見るので、前のテストが残したポインタを先に退避する
     // (ボタンを描く前に。描いた後だと hover の色が抜ける途中を測ってしまう)
     await parkPointer();
@@ -47,7 +47,7 @@ describe('実ブラウザ: uiButton variant: "link" (v1 からの復活)', () =>
   // その動きをここで固定する: link が無視するのは「密度による高さ」で、明示した size は効く。
   it('variant: "link" に size を付けると、その大きさになる (size なしの link は高さを持たない)', async () => {
     const app = setupApp();
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
     await parkPointer();
     createApp(app, {}, () => ({
       tag: 'div',
@@ -72,7 +72,7 @@ describe('実ブラウザ: uiButton variant: "link" (v1 からの復活)', () =>
 
   it('通常の (default) ボタンは背景色を持ち、高さも link より大きい (対照実験)', async () => {
     const app = setupApp();
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
     createApp(app, {}, () => {
       return {
         tag: 'div',

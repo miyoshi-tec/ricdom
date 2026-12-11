@@ -197,5 +197,5 @@ export const createTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNode>
     guard.dispose();
   };
 
-  return inst;
+  return guard.expose(inst);
 };

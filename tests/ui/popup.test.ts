@@ -78,13 +78,13 @@ describe('createPopup: トリガーの ARIA 属性', () => {
     await flush();
     await flush();
     expect(app.querySelector('[role="menu"]')).not.toBeNull();
-    expect(menu!.props.open).toBe(true);
+    expect(menu!.open).toBe(true);
 
     (menu!({ open: false }));
     (app.querySelector('.ric-popup__body') as unknown as { onanimationend: () => void }).onanimationend();
     await flush();
     expect(app.querySelector('[role="menu"]')).toBeNull();
-    expect(menu!.props.open).toBe(false);
+    expect(menu!.open).toBe(false);
   });
 });
 
@@ -153,7 +153,7 @@ describe('createPopup: trigger (2.0.0-alpha.43)', () => {
 
   it('uiButton をそのまま渡せる。見た目と利用者の onclick は残り、開く働きが足される', async () => {
     const order: string[] = [];
-    const { app, menu, button } = await mount(uiButton({ variant: 'ghost', size: 'sm', class: 'my-trigger', style: { color: 'red' }, onclick: () => order.push(`onclick:${menu.props.open}`) }, '★', '開く'));
+    const { app, menu, button } = await mount(uiButton({ variant: 'ghost', size: 'sm', class: 'my-trigger', style: { color: 'red' }, onclick: () => order.push(`onclick:${menu.open}`) }, '★', '開く'));
     expect(app.querySelectorAll('button').length).toBe(1); // ボタンの中にボタンを作らない
     expect(button.className).toBe('ric-button ric-button--ghost ric-button--sm my-trigger');
     expect(button.style.color).toBe('red');
@@ -161,7 +161,7 @@ describe('createPopup: trigger (2.0.0-alpha.43)', () => {
     expect(button.getAttribute('aria-haspopup')).toBe('menu');
     button.click();
     expect(order).toEqual(['onclick:false']);
-    expect(menu.props.open).toBe(true);
+    expect(menu.open).toBe(true);
   });
 
   it('ボタンを含まないもの (文字・配列) は、ふつうの uiButton の中身になる', async () => {
@@ -177,20 +177,20 @@ describe('createPopup: trigger (2.0.0-alpha.43)', () => {
     const { app, menu, button } = await mount({ tag: 'span', class: 'wrap', children: [uiButton('⋯')] });
     expect(app.querySelector('.wrap > button')).toBe(button);
     button.click();
-    expect(menu.props.open).toBe(true);
+    expect(menu.open).toBe(true);
   });
 
   it('無効なボタンは押しても開かない', async () => {
     const { menu, button } = await mount(uiButton({ disabled: true }, '⋯'));
     button.click();
-    expect(menu.props.open).toBe(false);
+    expect(menu.open).toBe(false);
   });
 
   it('onclick が関数でなくても (条件 && 関数 の false) 開く', async () => {
     const { app, menu, button } = await mount(uiButton({ onclick: false as never }, '⋯'));
     button.click();
     await flush();
-    expect(menu.props.open).toBe(true);
+    expect(menu.open).toBe(true);
     expect(app.querySelector('[role="menu"]')).not.toBeNull();
   });
 
@@ -211,7 +211,7 @@ describe('createPopup: openAt の入力検証', () => {
     menu.openAt(null as unknown as { x: number; y: number });
     menu.openAt({ x: Number.NaN, y: 1 });
     expect(errorSpy).toHaveBeenCalledTimes(2);
-    expect(menu.props.open).toBe(false);
+    expect(menu.open).toBe(false);
     errorSpy.mockRestore();
   });
 
@@ -222,7 +222,7 @@ describe('createPopup: openAt の入力検証', () => {
     menu.openAt({ x: 10, y: 20 });
     await flush();
     await flush();
-    expect(menu.props.open).toBe(true);
+    expect(menu.open).toBe(true);
     expect(app.querySelector('[role="menu"]')).not.toBeNull();
   });
 });
@@ -244,6 +244,6 @@ describe('createPopup: trigger 省略 = openAt 専用 (2.0.0-alpha.27)', () => {
     menu!.openAt(app.querySelector('#more')!);
     await flush(50);
     expect(app.querySelector('[role="menu"]')).not.toBeNull();
-    expect(menu!.props.open).toBe(true);
+    expect(menu!.open).toBe(true);
   });
 });

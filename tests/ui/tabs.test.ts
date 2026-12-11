@@ -78,7 +78,7 @@ describe('createTabs: 部品が選択を持つ', () => {
     expect(tabEls[1]!.getAttribute('tabindex')).toBe('0');
     expect(tabEls[0]!.getAttribute('tabindex')).toBe('-1');
     expect(app.querySelector('[role="tabpanel"]')!.textContent).toBe('content-b');
-    expect(tabs!.props.value).toBe('b');
+    expect(tabs!.value).toBe('b');
   });
 
   it('作るときに value を渡すと、そのタブが最初から選ばれている', async () => {
@@ -88,7 +88,7 @@ describe('createTabs: 部品が選択を持つ', () => {
     tabs = place(handle, createTabs({ items: ITEMS, value: 'c' }));
     await flush();
     expect(app.querySelector('[role="tabpanel"]')!.textContent).toBe('content-c');
-    expect(tabs.props.value).toBe('c');
+    expect(tabs.value).toBe('c');
   });
 
   it('矢印キー (ArrowRight/Home/End) でアクティブが切り替わる (フォーカス移動自体は実ブラウザで検証)', async () => {
@@ -101,16 +101,16 @@ describe('createTabs: 部品が選択を持つ', () => {
     const firstTab = () => app.querySelectorAll('[role="tab"]')[0] as HTMLElement;
     firstTab().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await flush();
-    expect(tabs!.props.value).toBe('b');
+    expect(tabs!.value).toBe('b');
 
     const activeTab = () => app.querySelector('[aria-selected="true"]') as HTMLElement;
     activeTab().dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     await flush();
-    expect(tabs!.props.value).toBe('c');
+    expect(tabs!.value).toBe('c');
 
     activeTab().dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     await flush();
-    expect(tabs!.props.value).toBe('a');
+    expect(tabs!.value).toBe('a');
   });
 });
 

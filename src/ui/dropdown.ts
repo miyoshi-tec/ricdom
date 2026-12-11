@@ -115,5 +115,5 @@ export const createDropdown: (...args: CreateArgs<DropdownProps, RicNode, 'open'
   };
 
 
-  return inst;
+  return guard.expose(inst);
 };

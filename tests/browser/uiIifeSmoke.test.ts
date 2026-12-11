@@ -80,7 +80,7 @@ describe('実ブラウザ smoke: ricdom + ricdom/ui の IIFE 2 本 + CSS <link>'
     expect(ricdomUI).toBeTruthy();
 
     document.body.innerHTML = '<div id="app2"></div>';
-    ricdomUI!.applyTheme(document.getElementById('app2')!, { theme: 'dark' });
+    ricdomUI!.applyTheme(document.getElementById('app2')!, { palette: 'dark' });
     expect(getComputedStyle(document.getElementById('app2')!).colorScheme).toBe('dark');
 
     // 部品は state の 1 段目に置く

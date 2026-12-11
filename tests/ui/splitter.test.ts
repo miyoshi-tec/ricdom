@@ -87,10 +87,10 @@ describe('createSplitter: 部品が開閉を持つ', () => {
     split = place(handle, createSplitter());
     await flush();
 
-    expect(split!.props.open).toBe(true);
+    expect(split!.open).toBe(true);
     (app.querySelector('.ric-splitter__collapse-btn') as HTMLElement).click();
     await flush();
-    expect(split!.props.open).toBe(false);
+    expect(split!.open).toBe(false);
     expect(app.querySelector('.ric-splitter')!.className).toContain('ric-splitter--collapsed');
     expect(app.querySelector('.ric-splitter__side')!.className).toContain('ric-splitter__side--collapsed');
   });
@@ -103,7 +103,7 @@ describe('createSplitter: 部品が開閉を持つ', () => {
     await flush();
     split!({ open: false });
     await flush();
-    expect(split!.props.open).toBe(false);
+    expect(split!.open).toBe(false);
     expect(app.querySelector('.ric-splitter')!.className).toContain('ric-splitter--collapsed');
   });
 });
@@ -130,12 +130,12 @@ describe('createSplitter: 描くたびに open を渡す (アプリが状態を�
     (app.querySelector('.ric-splitter__collapse-btn') as HTMLElement).click();
     await flush();
     expect(calls).toEqual([false]);
-    expect(split!.props.open).toBe(true);
+    expect(split!.open).toBe(true);
     split!({ open: false }); // render の外からの変更も onOpenChange に届く
     expect(calls).toEqual([false, false]);
     await flush();
     // アプリが open を変えない限り見た目は変わらない (次の描画で、渡した値に戻る)
-    expect(split!.props.open).toBe(true);
+    expect(split!.open).toBe(true);
     expect(app.querySelector('.ric-splitter')!.className).not.toContain('ric-splitter--collapsed');
 
     handle.nav = false;
@@ -157,7 +157,7 @@ describe('createSplitter: 大きさ', () => {
     const divider = () => app.querySelector('.ric-splitter__divider')!;
     expect(side().style.flexBasis).toBe('200px');
     expect(divider().getAttribute('aria-valuenow')).toBe('200');
-    expect(split!.props.size).toBe(500);
+    expect(split!.size).toBe(500);
     handle.size = 10;
     await flush();
     expect(side().style.flexBasis).toBe('50px');
@@ -165,7 +165,7 @@ describe('createSplitter: 大きさ', () => {
     handle.size = 120;
     await flush();
     expect(side().style.flexBasis).toBe('120px');
-    expect(split!.props.size).toBe(120);
+    expect(split!.size).toBe(120);
   });
 
   it('矢印キー: 部品が大きさを持てば変わり、描くたびに size を渡していれば onSizeChange だけが呼ばれる', async () => {
@@ -182,8 +182,8 @@ describe('createSplitter: 大きさ', () => {
     for (const divider of app.querySelectorAll('.ric-splitter__divider')) divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await flush();
     expect(calls).toEqual([110, 110]);
-    expect(own!.props.size).toBe(110);
-    expect(held!.props.size).toBe(100);
+    expect(own!.size).toBe(110);
+    expect(held!.size).toBe(100);
     const dividers = app.querySelectorAll('.ric-splitter__divider');
     expect(dividers[0]!.getAttribute('aria-valuenow')).toBe('110');
     expect(dividers[1]!.getAttribute('aria-valuenow')).toBe('100');
@@ -200,7 +200,7 @@ describe('createSplitter: 大きさ', () => {
     divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     expect(sizes).toEqual([210, 220]);
-    expect(handle.split.props.size).toBe(220);
+    expect(handle.split.size).toBe(220);
   });
 
   it('矢印キーを続けて押すと、描画を待たずに、押した回数だけ進む (アプリが持つ形: size を関数で渡す)', async () => {
@@ -242,7 +242,7 @@ describe('createSplitter: 大きさ', () => {
     const handle = createApp('#app', {}, () => (split ? split() : null));
     split = place(handle, createSplitter({ open: false }));
     await flush();
-    expect(split!.props.open).toBe(false);
+    expect(split!.open).toBe(false);
     expect(app.querySelector('.ric-splitter__side')!.className).toContain('ric-splitter__side--collapsed');
     expect(app.querySelector('.ric-splitter')!.className).not.toContain('toggling');
   });

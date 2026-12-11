@@ -183,28 +183,28 @@ describe('dialog: reason は、使ったものの名前', () => {
 
 describe('tabs の value は、項目が配列なら、作った時から先頭の項目', () => {
   it('value を渡さなければ、props.value は先頭の項目の key', () => {
-    expect(createTabs({ items: ITEMS }).props.value).toBe('a');
+    expect(createTabs({ items: ITEMS }).value).toBe('a');
   });
 
   it('value を渡せば、それが残る', () => {
-    expect(createTabs({ items: ITEMS, value: 'api' }).props.value).toBe('api');
+    expect(createTabs({ items: ITEMS, value: 'api' }).value).toBe('api');
   });
 
   it('項目が関数のときは、state が無いと決められない。最初の描画で決まる', () => {
     setupApp();
     const tabs = createTabs({ items: () => ITEMS });
-    expect(tabs.props.value).toBeUndefined();
+    expect(tabs.value).toBeUndefined();
     mount('#app', { tabs }, (s) => s.tabs());
-    expect(tabs.props.value).toBe('a');
+    expect(tabs.value).toBe('a');
   });
 
   it('項目が空のときは undefined のまま。あとで項目を渡すと、描いたときに決まる', () => {
     setupApp();
     const tabs = createTabs({ items: [] });
-    expect(tabs.props.value).toBeUndefined();
+    expect(tabs.value).toBeUndefined();
     const app = mount('#app', { tabs }, (s) => s.tabs());
     app.tabs({ items: ITEMS });
     app.renderNow();
-    expect(tabs.props.value).toBe('a');
+    expect(tabs.value).toBe('a');
   });
 });

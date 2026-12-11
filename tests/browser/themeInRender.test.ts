@@ -30,7 +30,7 @@ describe('テーマを state から決める: render の中で applyTheme を呼
     const warn = vi.spyOn(console, 'warn');
     const error = vi.spyOn(console, 'error');
     const app = createApp('#app', { theme: 'light' as ThemeName, dlg: createDialog({ title: '題' }, '本文') }, (s) => {
-      applyTheme(document.body, { theme: s.theme });
+      applyTheme(document.body, { palette: s.theme });
       return [bindSelect(s, 'theme', { options: ['light', 'dark'], 'aria-label': 'theme' }), s.dlg()];
     });
 
@@ -58,16 +58,16 @@ describe('テーマを state から決める: render の中で applyTheme を呼
 
   it('同じ指定で呼び直しても、要素には何も書かれない。指定が変われば書かれる', async () => {
     const el = document.body;
-    applyTheme(el, { theme: 'dark', density: 'compact' });
+    applyTheme(el, { palette: 'dark', density: 'compact' });
     const records: MutationRecord[] = [];
     const observer = new MutationObserver((list) => records.push(...list));
     observer.observe(el, { attributes: true });
 
-    applyTheme(el, { theme: 'dark', density: 'compact' });
+    applyTheme(el, { palette: 'dark', density: 'compact' });
     await flush();
     expect(records.map((r) => r.attributeName)).toEqual([]);
 
-    applyTheme(el, { theme: 'light', density: 'compact' });
+    applyTheme(el, { palette: 'light', density: 'compact' });
     await flush();
     expect(records.length).toBeGreaterThan(0);
     observer.disconnect();

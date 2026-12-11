@@ -53,7 +53,7 @@ describe('createDialog: 部品が開閉を持つ', () => {
     expect(document.getElementById(labelledBy)!.textContent).toBe('タイトル');
     const describedBy = dialogEl.getAttribute('aria-describedby')!;
     expect(document.getElementById(describedBy)!.textContent).toBe('本文');
-    expect(dlg!.props.open).toBe(true);
+    expect(dlg!.open).toBe(true);
     expect(dialogEl.getAttribute('data-ricdom-role')).toBe('dialog'); // portal ルートの安定セレクタ
   });
 
@@ -77,7 +77,7 @@ describe('createDialog: 部品が開閉を持つ', () => {
     (app.querySelector('.ric-dialog') as unknown as { onanimationend: (ev: Partial<AnimationEvent>) => void }).onanimationend({ animationName: 'ric-dlg-out' });
     await flush();
     expect(app.querySelector('[role="dialog"]')).toBeNull();
-    expect(dlg!.props.open).toBe(false);
+    expect(dlg!.open).toBe(false);
   });
 
   it('作るときに渡した title と子が、そのまま描かれる', async () => {
@@ -86,7 +86,7 @@ describe('createDialog: 部品が開閉を持つ', () => {
     await flush();
     expect(app.querySelector('.ric-dialog__header')!.textContent).toContain('作るときの題');
     expect(app.querySelector('.ric-dialog__body')!.textContent).toBe('作るときの本文');
-    expect(handle.dlg.props.title).toBe('作るときの題');
+    expect(handle.dlg.title).toBe('作るときの題');
   });
 });
 
@@ -117,7 +117,7 @@ describe('createDialog: trigger', () => {
     await flush();
     expect(clicked).toHaveBeenCalledTimes(1); // 利用者の onclick も呼ばれる
     expect(app.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(handle.dlg.props.open).toBe(true);
+    expect(handle.dlg.open).toBe(true);
     expect(calls).toEqual([[true, { reason: 'trigger' }]]);
     expect((app.querySelector('#opener') as HTMLElement).getAttribute('aria-expanded')).toBe('true');
   });
@@ -194,7 +194,7 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
     dlg!({ open: true });
     await flush();
     expect(calls).toEqual([[true, 'api']]);
-    expect(dlg!.props.open).toBe(false); // アプリが変えなければ開かない
+    expect(dlg!.open).toBe(false); // アプリが変えなければ開かない
     expect(app.querySelector('[role="dialog"]')).toBeNull();
     handle.show = true;
     await flush();
@@ -202,7 +202,7 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
     dlg!({ open: false });
     expect(calls[1]).toEqual([false, 'api']);
     await flush();
-    expect(dlg!.props.open).toBe(true); // アプリが変えなければ閉じない
+    expect(dlg!.open).toBe(true); // アプリが変えなければ閉じない
     expect(app.querySelector('[role="dialog"]')).not.toBeNull();
     expect(app.querySelector('.ric-dialog--out')).toBeNull(); // 閉じ始めてもいない
   });
@@ -219,7 +219,7 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await flush();
     expect(calls).toEqual([[true, 'api'], [false, 'escape']]);
-    expect(dlg!.props.open).toBe(false); // 閉じ始めたら false
+    expect(dlg!.open).toBe(false); // 閉じ始めたら false
   });
 });
 
@@ -255,7 +255,7 @@ describe('createDialog: 背景の inert (2.0.0-alpha.43)', () => {
     await flush();
     (dlg({ open: true })); // アニメーションの途中
     await flush(50);
-    expect(dlg.props.open).toBe(true);
+    expect(dlg.open).toBe(true);
     expect(inert()).toBe(true);
     (dlg({ open: false }));
     await flush();

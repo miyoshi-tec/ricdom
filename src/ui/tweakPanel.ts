@@ -589,5 +589,5 @@ export const createTweakPanel: (...args: CreateArgs<TweakPanelProps>) => TweakPa
   });
 
 
-  return inst;
+  return guard.expose(inst);
 };

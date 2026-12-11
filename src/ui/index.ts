@@ -12,8 +12,8 @@
 // 単独で使えることを保証する)。
 export const version: string = typeof __RICDOM_VERSION__ === 'string' ? __RICDOM_VERSION__ : '0.0.0-dev';
 
-export { applyTheme, createTheme, createDensity, createFontSize, exportTheme, exportSettings } from './theme.js';
-export type { ThemeName, DensityName, FontSizeName, ThemeVars, ApplyThemeOptions, ExportedSettings } from './theme.js';
+export { applyTheme, createTheme } from './theme.js';
+export type { ThemeName, DensityName, FontSizeName, ThemeVars, ApplyThemeOptions, ThemeProps, ThemeInstance } from './theme.js';
 
 export { buildStylesheet } from './cssTemplates.js';
 export { injectStyles } from './injectStyles.js';

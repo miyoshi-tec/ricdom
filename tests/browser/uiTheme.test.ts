@@ -18,10 +18,10 @@ injectStyles(document);
 describe('実ブラウザ: applyTheme の color-scheme が computed style に反映される', () => {
   it('light → dark のテーマ切替で computed color-scheme が変わる', () => {
     const app = setupApp();
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
     expect(getComputedStyle(app).colorScheme).toBe('light');
 
-    applyTheme(app, { theme: 'dark' });
+    applyTheme(app, { palette: 'dark' });
     expect(getComputedStyle(app).colorScheme).toBe('dark');
   });
 
@@ -29,8 +29,8 @@ describe('実ブラウザ: applyTheme の color-scheme が computed style に反
     document.body.innerHTML = '<div id="a"></div><div id="b"></div>';
     const elA = document.getElementById('a')!;
     const elB = document.getElementById('b')!;
-    applyTheme(elA, { theme: 'light' });
-    applyTheme(elB, { theme: 'dark' });
+    applyTheme(elA, { palette: 'light' });
+    applyTheme(elB, { palette: 'dark' });
 
     expect(getComputedStyle(elA).colorScheme).toBe('light');
     expect(getComputedStyle(elB).colorScheme).toBe('dark');
@@ -38,10 +38,10 @@ describe('実ブラウザ: applyTheme の color-scheme が computed style に反
 
   it('CSS 変数の computed 値もテーマ切替に追従する', () => {
     const app = setupApp();
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
     expect(getComputedStyle(app).getPropertyValue('--ric-color-fg').trim()).toBe('#111827');
 
-    applyTheme(app, { theme: 'dark' });
+    applyTheme(app, { palette: 'dark' });
     expect(getComputedStyle(app).getPropertyValue('--ric-color-fg').trim()).toBe('#e5e7eb');
   });
 });
@@ -59,25 +59,21 @@ const hexToRgb = (hex: string): string => {
 describe('実ブラウザ: applyTheme した要素に background/color が塗られる (#11)', () => {
   it('theme: "light"/"dark" (テーマ名指定) で computed background-color/color がテーマの bg/fg と一致する', () => {
     const app = setupApp();
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
     const light = getComputedStyle(app);
     expect(light.backgroundColor).toBe(hexToRgb('#f9fafb')); // COLOR_VARS_LIGHT の --ric-color-bg
     expect(light.color).toBe(hexToRgb('#111827')); // COLOR_VARS_LIGHT の --ric-color-fg
 
-    applyTheme(app, { theme: 'dark' });
+    applyTheme(app, { palette: 'dark' });
     const dark = getComputedStyle(app);
     expect(dark.backgroundColor).toBe(hexToRgb('#111318')); // COLOR_VARS_DARK の --ric-color-bg
     expect(dark.color).toBe(hexToRgb('#e5e7eb')); // COLOR_VARS_DARK の --ric-color-fg
   });
 
-  it('theme: ThemeVars (自前テーマオブジェクト) でも background/color が塗られる — 属性値は空文字だが [data-ricdom-theme] は空値にもマッチする', () => {
+  it('vars で上書きした色で background/color が塗られる (palette を省くと light の上に重ねる、§72)', () => {
     const app = setupApp();
-    applyTheme(app, { theme: { '--ric-color-bg': '#ff0000', '--ric-color-fg': '#00ff00' } });
-
-    // ThemeVars 指定でも data-ricdom-theme の属性値自体は applyTheme が常に '' を書く仕様
-    // (theme.ts)。属性セレクタ `[data-ricdom-theme]` は「属性の有無」で一致するので、
-    // 値が空文字でも規則が適用されることを確認する。
-    expect(app.getAttribute('data-ricdom-theme')).toBe('');
+    applyTheme(app, { vars: { '--ric-color-bg': '#ff0000', '--ric-color-fg': '#00ff00' } });
+    expect(app.getAttribute('data-ricdom-theme')).toBe('light');
 
     const computed = getComputedStyle(app);
     expect(computed.backgroundColor).toBe(hexToRgb('#ff0000'));
@@ -86,7 +82,7 @@ describe('実ブラウザ: applyTheme した要素に background/color が塗ら
 
   it('自分の CSS で上書きできる (クラスセレクタ + !important、詳細度に関わらず勝てる)', () => {
     const app = setupApp();
-    applyTheme(app, { theme: 'dark' });
+    applyTheme(app, { palette: 'dark' });
 
     const override = document.createElement('style');
     override.textContent = '.no-paint { background-color: red !important; }';
@@ -106,7 +102,7 @@ describe('実ブラウザ: applyTheme した要素に background/color が塗ら
   // 要素セレクタ 1 つだけで確実に上書きできることを実測する。
   it('consumer の要素セレクタ (詳細度 (0,0,1)) だけで既定塗りに勝てる (#1、修正前は負けていた)', () => {
     document.body.innerHTML = '';
-    applyTheme(document.body, { theme: 'dark' });
+    applyTheme(document.body, { palette: 'dark' });
 
     const override = document.createElement('style');
     // !important を使わない、ごく普通の要素セレクタ。
@@ -121,10 +117,10 @@ describe('実ブラウザ: applyTheme した要素に background/color が塗ら
 
   it('ネストした島 (子孫で再度 applyTheme された要素) は自分の bg を塗る (v1 と同じ意図どおりの挙動)', () => {
     const app = setupApp();
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
     app.innerHTML = '<div id="nested"></div>';
     const nested = document.getElementById('nested')!;
-    applyTheme(nested, { theme: 'dark' });
+    applyTheme(nested, { palette: 'dark' });
 
     expect(getComputedStyle(app).backgroundColor).toBe(hexToRgb('#f9fafb'));
     expect(getComputedStyle(nested).backgroundColor).toBe(hexToRgb('#111318'));
@@ -153,13 +149,13 @@ describe('実ブラウザ: applyTheme した要素に font-size が塗られる 
 
   it('fontSize 省略時は既定の md (14px) になる', () => {
     const app = setupApp();
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
     expect(getComputedStyle(app).fontSize).toBe('14px');
   });
 
   it('fontSize: ThemeVars (自前 --ric-font-size 直指定) でもその値が塗られる', () => {
     const app = setupApp();
-    applyTheme(app, { fontSize: { '--ric-font-size': '20px' } });
+    applyTheme(app, { vars: { '--ric-font-size': '20px' } });
     expect(getComputedStyle(app).fontSize).toBe('20px');
   });
 

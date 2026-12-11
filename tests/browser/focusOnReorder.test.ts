@@ -186,7 +186,7 @@ describe('実ブラウザ: 行の「…」メニューで並びを変える項�
 
   it('「先頭へ」を選ぶと、メニューが閉じ、行が先頭へ移り、フォーカスはその行の「…」にある', async () => {
     document.body.innerHTML = '<div id="host"><div id="app"></div></div>';
-    applyTheme(document.getElementById('host')!, { theme: 'light' });
+    applyTheme(document.getElementById('host')!, { palette: 'light' });
     const menu = createPopup(); // state に置くと、最初の描画の前に登録される
     const handle = createApp(
       '#app',

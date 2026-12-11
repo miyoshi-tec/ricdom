@@ -171,12 +171,12 @@ describe('実ブラウザ: createDialog の focus trap', () => {
 
     dlg({ open: true, returnFocus: target });
     await dialogOpened();
-    expect(dlg.props.returnFocus).toBe(target); // 開いている間は持っている
+    expect(dlg.returnFocus).toBe(target); // 開いている間は持っている
     dlg({ open: false });
     await dialogClosed();
     expect(document.activeElement).toBe(target);
-    expect(dlg.props.returnFocus).toBeUndefined(); // 使ったら忘れる
-    expect('returnFocus' in dlg.props).toBe(false);
+    expect(dlg.returnFocus).toBeUndefined(); // 使ったら忘れる
+    expect('returnFocus' in dlg).toBe(false);
 
     // 次は returnFocus を渡さずに開く: 前の要素ではなく、開く直前にフォーカスのあった要素へ戻る
     unrelated.focus();
@@ -204,7 +204,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
       await dialogOpened();
       dlg({ open: false });
       await dialogClosed();
-      expect(dlg.props.returnFocus).toBe(false);
+      expect(dlg.returnFocus).toBe(false);
       expect(document.activeElement).toBe(document.body);
     }
   });
@@ -232,7 +232,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     dlg({ open: false });
     await dialogClosed();
     expect(document.activeElement).toBe(unrelated);
-    expect(dlg.props.returnFocus).toBeUndefined(); // 無視した要素も、閉じたら忘れる
+    expect(dlg.returnFocus).toBeUndefined(); // 無視した要素も、閉じたら忘れる
   });
 
   it('returnFocus に渡した要素が、開いている間に文書から外れたら、開く直前にフォーカスのあった要素へ戻る', async () => {
@@ -257,7 +257,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     dlg({ open: false });
     await dialogClosed();
     expect(document.activeElement).toBe(unrelated);
-    expect(dlg.props.returnFocus).toBeUndefined();
+    expect(dlg.returnFocus).toBeUndefined();
   });
 
   it('開いたあとで渡した returnFocus も、閉じるときに使う', async () => {
@@ -287,12 +287,12 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     await userEvent.click(opener);
     const dialogEl = await dialogOpened();
     expect(dialogEl.textContent).toContain('中のボタン');
-    expect(handle.dlg.props.open).toBe(true);
+    expect(handle.dlg.open).toBe(true);
     expect(opener.getAttribute('aria-expanded')).toBe('true');
 
     await userEvent.keyboard('{Escape}');
     await dialogClosed();
-    expect(handle.dlg.props.open).toBe(false);
+    expect(handle.dlg.open).toBe(false);
     expect(document.activeElement).toBe(opener);
     expect(opener.getAttribute('aria-expanded')).toBe('false');
   });

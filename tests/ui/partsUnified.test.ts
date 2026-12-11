@@ -28,7 +28,7 @@ describe('作る: createX(props?, ...children)', () => {
   it('渡した指定と子が、最初の指定と子になる', () => {
     setupApp();
     const dlg = createDialog({ title: '題', open: true }, '本文', { tag: 'b', children: ['太字'] });
-    expect(dlg.props).toMatchObject({ title: '題', open: true }); // 描く前から読める
+    expect({ ...dlg }).toMatchObject({ title: '題', open: true }); // 描く前から読める
     createApp('#app', { dlg }, (s) => s.dlg());
     expect(title()).toBe('題');
     expect(body()).toBe('本文太字');
@@ -47,14 +47,14 @@ describe('作る: createX(props?, ...children)', () => {
     const tabs = createTabs({ items: TABS });
     const acc = createAccordion({ items: TABS });
     const split = createSplitter();
-    expect(dlg.props.open).toBe(false); // 作った時から読める (partsNoSilence.test.ts)
-    expect(tabs.props.value).toBe('a'); // 項目が配列なら、作った時から先頭の項目 (changeDetail.test.ts)
+    expect(dlg.open).toBe(false); // 作った時から読める (partsNoSilence.test.ts)
+    expect(tabs.value).toBe('a'); // 項目が配列なら、作った時から先頭の項目 (changeDetail.test.ts)
     createApp('#app', { dlg, tabs, acc, split }, (s) => [s.dlg(), s.tabs(), s.acc(), s.split()]);
-    expect(dlg.props.open).toBe(false);
-    expect(tabs.props.value).toBe('a'); // 先頭の項目
-    expect(acc.props.value).toEqual([]);
-    expect(split.props.open).toBe(true);
-    expect(split.props.size).toBe(240);
+    expect(dlg.open).toBe(false);
+    expect(tabs.value).toBe('a'); // 先頭の項目
+    expect(acc.value).toEqual([]);
+    expect(split.open).toBe(true);
+    expect(split.size).toBe(240);
   });
 });
 
@@ -66,7 +66,7 @@ describe('変える: render の外で part(props?, ...children)', () => {
     app.renderNow();
     expect(title()).toBe('新しい題');
     expect(body()).toBe('本文'); // 子を渡していないので、前の子のまま
-    expect(app.dlg.props).toMatchObject({ title: '新しい題', open: true, width: 300 });
+    expect({ ...app.dlg }).toMatchObject({ title: '新しい題', open: true, width: 300 });
   });
 
   it('子を渡すと、前の子と入れ替わる (足されない)', () => {
@@ -142,19 +142,19 @@ describe('変える: render の外で part(props?, ...children)', () => {
     const app = setupApp();
     const onOpenChange = vi.fn();
     const handle = createApp('#app', { menu: createPopup({ trigger: 'メニュー', onOpenChange }, { tag: 'button', children: ['項目'] }) }, (s) => s.menu());
-    expect(handle.menu.props.open).toBe(false);
+    expect(handle.menu.open).toBe(false);
 
     handle.menu({ open: true });
     expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'api' }]]);
     await flush();
     await flush();
-    expect(handle.menu.props.open).toBe(true);
+    expect(handle.menu.open).toBe(true);
     expect(app.querySelector('[role="menu"]')!.textContent).toBe('項目');
     expect(app.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
 
     handle.menu({ open: false });
     expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'api' }], [false, { reason: 'api' }]]);
-    expect(handle.menu.props.open).toBe(false); // 閉じ始めたら false
+    expect(handle.menu.open).toBe(false); // 閉じ始めたら false
     // jsdom ではアニメーションが走らないので、終わりの合図を直接呼ぶ (popup.test.ts と同じ)
     (app.querySelector('.ric-popup__body') as unknown as { onanimationend: () => void }).onanimationend();
     await flush();
@@ -189,7 +189,7 @@ describe('popup と dropdown の open (開閉は部品が持つ)', () => {
     const handle = createApp('#app', { menu: create({ trigger: 'メニュー', open: true }, { tag: 'button', children: ['項目'] }) }, (s) => s.menu());
     await flush();
     await flush();
-    expect(handle.menu.props.open).toBe(true);
+    expect(handle.menu.open).toBe(true);
     expect(app.querySelector(bodySelector)!.textContent).toBe('項目');
     expect(app.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
   });
@@ -201,7 +201,7 @@ describe('popup と dropdown の open (開閉は部品が持つ)', () => {
     await flush();
     await flush();
     expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('must be true or false, not a function')).length).toBeGreaterThan(0);
-    expect(handle.menu.props.open).toBe(false);
+    expect(handle.menu.open).toBe(false);
     expect(app.querySelector(bodySelector)).toBeNull();
   });
 });
@@ -232,7 +232,7 @@ describe('描く: render の中で part(props?, ...children)', () => {
     app.tab = 'b';
     await flush(300);
     expect(panel()).toBe('body b');
-    expect(app.tabs.props.value).toBe('b'); // 描くときに渡した指定も、部品が持つ
+    expect(app.tabs.value).toBe('b'); // 描くときに渡した指定も、部品が持つ
     expect(onValueChange).not.toHaveBeenCalled();
     expect(draws).toBe(before + 1);
   });
@@ -262,7 +262,10 @@ describe('関数で渡した指定と子は、描くときにアプリの state 
     await flush(300);
     expect(title()).toBe('題: B');
     expect(body()).toBe('数: 2');
-    expect(typeof dlg.props.title).toBe('function'); // 持っているのは関数のまま
+    // 持っているのは関数のまま。読むと、いまの state で呼んだ値になる
+    expect(dlg.title).toBe('題: B');
+    app.name = 'C';
+    expect(dlg.title).toBe('題: C');
   });
 
   it('値で渡した子は、渡した時点の内容のまま', async () => {
@@ -294,7 +297,7 @@ describe('関数で渡した指定と子は、描くときにアプリの state 
     const app = createApp('#app', { dlg: createDialog({ title: '題', onOpenChange }, '本文') }, (s) => s.dlg());
     app.renderNow();
     expect(onOpenChange).not.toHaveBeenCalled();
-    expect(app.dlg.props.onOpenChange).toBe(onOpenChange);
+    expect(app.dlg.onOpenChange).toBe(onOpenChange);
   });
 
   it('tabs と accordion の items の children も、関数で渡せる', async () => {
@@ -321,7 +324,7 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await flush(300);
     expect(calls).toEqual([[false, { reason: 'escape' }]]);
-    expect(typeof dlg.props.open).toBe('function'); // 関数のまま
+    expect(dlg.open).toBe(true); // 関数のまま (読むと state の値)
     expect(document.querySelector('.ric-dialog')!.className).not.toContain('ric-dialog--out'); // アプリが変えるまで、開いたまま
 
     app.shown = false; // アプリが state を変えると閉じ始める
@@ -338,7 +341,7 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
     (root.querySelectorAll('[role="tab"]')[1] as HTMLElement).click();
     await flush(300);
     expect(onValueChange.mock.calls).toEqual([['b', { reason: 'user' }]]);
-    expect(typeof tabs.props.value).toBe('function');
+    expect(tabs.value).toBe('a'); // 関数のまま (読むと state の値)
     expect(panel()).toBe('body a');
 
     app.tab = 'b';
@@ -356,7 +359,7 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
     divider().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await flush(300);
     expect(onSizeChange.mock.calls).toEqual([[210, { reason: 'user' }]]);
-    expect(typeof split.props.size).toBe('function');
+    expect(split.size).toBe(200); // 関数のまま (読むと state の値)
     expect(divider().getAttribute('aria-valuenow')).toBe('200');
 
     app.w = 210;
@@ -370,7 +373,7 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
     const tabs = createTabs({ items: TABS, value: (s: { tab: string }) => s.tab, onValueChange });
     const app = createApp('#app', { tab: 'a', tabs }, (s) => s.tabs());
     tabs({ value: 'b' });
-    expect(tabs.props.value).toBe('b');
+    expect(tabs.value).toBe('b');
     expect(onValueChange.mock.calls).toEqual([['b', { reason: 'api' }]]);
     app.renderNow();
     expect(panel()).toBe('body b');
@@ -416,7 +419,7 @@ describe('1 つの部品を 1 回の描画で 2 か所に描く', () => {
     await flush();
     // jsdom では 'auto' なら下に出る。左に出たのは、前の場所の placement: 'left' が残っているから
     expect(root.querySelector('[role="tooltip"]')!.className).toContain('ric-tooltip__popup--left');
-    expect(app.tip.props.placement).toBe('left');
+    expect(app.tip.placement).toBe('left');
   });
 
   it('tooltip: 場所ごとに全部渡せば、それぞれの子と placement で描かれる', async () => {

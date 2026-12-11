@@ -58,7 +58,7 @@ describe('createDropdown: 開閉', () => {
     expect(body).not.toBeNull();
     expect(body!.textContent).toBe('中身');
     expect(body!.getAttribute('data-ricdom-role')).toBe('dropdown'); // portal ルートの安定セレクタ
-    expect(dd!.props.open).toBe(true);
+    expect(dd!.open).toBe(true);
   });
 
   it('render の外で dd({ open: true }) と呼ぶと、trigger の位置に開く', async () => {
@@ -67,12 +67,12 @@ describe('createDropdown: 開閉', () => {
     const handle = createApp('#app', {}, () => (dd ? dd() : null));
     dd = place(handle, createDropdown({ trigger: 'x' }, '中身'));
     await flush();
-    expect(dd!.props.open).toBe(false);
+    expect(dd!.open).toBe(false);
 
     dd!({ open: true });
     await flush();
     await flush();
-    expect(dd!.props.open).toBe(true);
+    expect(dd!.open).toBe(true);
     expect(app.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
     expect(app.querySelector('.ric-dropdown__body')!.textContent).toBe('中身');
   });
@@ -87,12 +87,12 @@ describe('createDropdown: 開閉', () => {
     app.querySelector('button')!.click();
     await flush();
     await flush();
-    expect(dd!.props.open).toBe(true);
+    expect(dd!.open).toBe(true);
 
     (dd!({ open: false }));
     (app.querySelector('.ric-dropdown__body') as unknown as { onanimationend: () => void }).onanimationend();
     await flush();
-    expect(dd!.props.open).toBe(false);
+    expect(dd!.open).toBe(false);
     expect(app.querySelector('.ric-dropdown__body')).toBeNull();
   });
 
@@ -107,11 +107,11 @@ describe('createDropdown: 開閉', () => {
     await flush();
     await flush();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(dd!.props.open).toBe(false); // 閉じ始めたら false (2.0.0-alpha.43)。本体はアニメーションの間だけ残る
+    expect(dd!.open).toBe(false); // 閉じ始めたら false (2.0.0-alpha.43)。本体はアニメーションの間だけ残る
     expect(app.querySelector('.ric-dropdown__body')).not.toBeNull();
     (app.querySelector('.ric-dropdown__body') as unknown as { onanimationend: () => void }).onanimationend();
     await flush();
-    expect(dd!.props.open).toBe(false);
+    expect(dd!.open).toBe(false);
     expect(app.querySelector('.ric-dropdown__body')).toBeNull();
   });
 
@@ -143,13 +143,13 @@ describe('createDropdown: 排他制御 (host.app 単位、popup 系で共有)', 
     buttons()[1]!.click(); // popup を開く
     await flush();
     await flush();
-    expect(menu!.props.open).toBe(true);
+    expect(menu!.open).toBe(true);
 
     buttons()[0]!.click(); // dropdown を開く → popup の close (closing 開始) がトリガーされる
     await flush();
     await flush();
-    expect(dd!.props.open).toBe(true);
-    expect(menu!.props.open).toBe(false);
+    expect(dd!.open).toBe(true);
+    expect(menu!.open).toBe(false);
     await new Promise((r) => setTimeout(r, 750)); // アニメーションが無くても、時間で片付く
     expect(app.querySelector('.ric-popup__body')).toBeNull();
   });
@@ -171,8 +171,8 @@ describe('createDropdown: 排他制御 (host.app 単位、popup 系で共有)', 
     await flush();
     await flush();
 
-    expect(ddA!.props.open).toBe(true);
-    expect(ddB!.props.open).toBe(true); // 別 app なので閉じない
+    expect(ddA!.open).toBe(true);
+    expect(ddB!.open).toBe(true); // 別 app なので閉じない
   });
 });
 
