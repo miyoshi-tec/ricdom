@@ -180,7 +180,7 @@ const app = createApp('#app', { count: 0 }, (s) => div(s.count));
 app.count += 1; // draws again
 ```
 
-`createApp` draws once, synchronously, before it returns. After that, an assignment to the state schedules one draw of the whole app in the next frame; several assignments in a row make one draw. `s` in `render`, `app` in `setup` and the returned `app` are the same state.
+`createApp` draws once, synchronously, before it returns. After that, an assignment to the state schedules one draw of the whole app in the next frame; several assignments in a row make one draw. `s` in `render` and the returned `app` are the same state. Functions that run during a draw (`render`, and a `(s) => …` given to a component) use their `s`: the first draw happens inside `createApp`, before `app` exists. Functions that run later (events, timers, after `await`) may use either.
 
 ### What causes a new draw
 

@@ -36,7 +36,8 @@ From the reports of three AIs that each wrote a reversi game with `2.0.0-alpha.4
 
 ### Docs
 
-- `llms-full.txt`: the table "Messages and causes" quotes the English messages. The file says where
+- `llms-full.txt`: the table "Messages and causes" quotes the English messages.
+- `llms-full.txt` §4 still said `app` in `setup` (removed in `2.0.0-alpha.45`). It now says which one to use: functions that run during a draw use their `s`, because the first draw happens inside `createApp`, before `app` exists; functions that run later may use either. The file says where
   its own fixed copy is (`https://cdn.jsdelivr.net/npm/ricdom@<version>/llms-full.txt`) and not to
   combine it with material for another version. Test with the files without `.min` until the
   console shows no `ricdom:` message, then switch to `.min`. Where the CDN cannot be reached, take
