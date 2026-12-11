@@ -6,14 +6,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { bindSelect } from '../../src/ui/bind.js';
-import { createDialog } from '../../src/ui/dialog.js';
+import { createDialog, type DialogInstance } from '../../src/ui/dialog.js';
 import { createPopup } from '../../src/ui/popup.js';
 import { createTabs } from '../../src/ui/tabs.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createMdEditor } from '../../src/mdEditor/mdEditor.js';
 import * as ui from '../../src/ui/index.js';
 const { createAccordion, createCollapseBox, createDropdown, createFocusWhen, createScrollPane, createSplitter, createTheme, createTooltip, createTweakPanel } = ui;
-import { setupApp } from '../_helpers/dom.js';
+import { flush, setupApp } from '../_helpers/dom.js';
 
 const dialogEl = (): Element | null => document.querySelector('[role="dialog"]');
 
@@ -147,37 +147,51 @@ describe('間違いを知らせる', () => {
 
 // スナップショットの規則は、どの部品でも同じ (設計書 §72.4)
 describe('スナップショット: { ...part }・Object.keys', () => {
-  // 部品の値 (渡さなくても既定の値で入っている)。ほかの指定は、渡したものだけ並ぶ
-  const PARTS: [string, () => object, Record<string, unknown>][] = [
-    ['createAccordion', () => createAccordion({ items: [{ key: 'a', label: 'A', children: 'x' }] }), { value: [] }],
-    ['createCollapseBox', () => createCollapseBox(), { open: false }],
-    ['createDialog', () => createDialog(), { open: false }],
-    ['createDropdown', () => createDropdown({ trigger: 't' }), { open: false }],
-    ['createPopup', () => createPopup(), { open: false }],
-    ['createSplitter', () => createSplitter(), { open: true }],
-    ['createTabs', () => createTabs({ items: [{ key: 'a', label: 'A' }] }), { value: 'a' }],
-    ['createTheme', () => createTheme(), { palette: 'light', density: 'comfortable', fontSize: 'md' }],
-    ['createTweakPanel', () => createTweakPanel({ data: {} }), { openFolders: [] }],
-    // 値を持たない部品 (createMdEditor と createScrollPane は、textarea と div の属性を受ける部品。value は textarea の属性)
-    ['createFocusWhen', () => createFocusWhen(), {}],
-    ['createMdEditor', () => createMdEditor(), {}],
-    ['createScrollPane', () => createScrollPane(), {}],
-    ['createToast', () => createToast(), {}],
-    ['createTooltip', () => createTooltip(), {}],
+  // 規則は 1 つ: 部品が自分で変えて onXChange で知らせる値 (X) だけが、渡さなくても既定の値で入っている。
+  // ほかの指定は、既定の値があっても、渡したものだけが並ぶ (渡していない = 並ばない、'' を渡した = '' で並ぶ)
+  // [名前, 作る関数, 渡した指定, 部品が自分で変える値 (既定の値)]
+  const items = [{ key: 'a', label: 'A', children: 'x' }];
+  const PARTS: [string, (p: any) => object, Record<string, unknown>, Record<string, unknown>][] = [
+    ['createAccordion', createAccordion, { items }, { value: [] }],
+    // 開閉のボタンを持たず、アプリが変える (onOpenChange が無い)。open は渡したときだけ並ぶ
+    ['createCollapseBox', createCollapseBox, {}, {}],
+    ['createDialog', createDialog, {}, { open: false }],
+    ['createDropdown', createDropdown, { trigger: 't' }, { open: false }],
+    ['createPopup', createPopup, {}, { open: false }],
+    ['createSplitter', createSplitter, {}, { open: true, size: 240 }],
+    ['createTabs', createTabs, { items }, { value: 'a' }],
+    // 利用者の操作では変わらない (onXChange が無い)。palette などは渡したときだけ並ぶ (描くときの既定は light など)
+    ['createTheme', createTheme, {}, {}],
+    ['createTweakPanel', createTweakPanel, { data: {} }, { openFolders: [] }],
+    // 自分で変える値を持たない部品。createMdEditor の value は textarea の属性で、文字を変えるのは利用者とアプリ (oninput)
+    ['createFocusWhen', () => createFocusWhen(), {}, {}],
+    ['createMdEditor', createMdEditor, {}, {}],
+    ['createScrollPane', createScrollPane, {}, {}],
+    ['createToast', () => createToast(), {}, {}],
+    ['createTooltip', createTooltip, {}, {}],
   ];
 
   it('前提: 全部の部品を並べている', () => {
     expect(PARTS.map(([n]) => n).sort()).toEqual(Object.keys({ ...ui, createMdEditor }).filter((n) => /^create[A-Z]/.test(n)).sort());
   });
 
-  it.each(PARTS)('%s: 部品の値は、渡さなくても既定の値で並ぶ', (_name, make, values) => {
-    const part = make() as Record<string, unknown>;
-    for (const [k, v] of Object.entries(values)) expect(part[k], k).toEqual(v);
+  it.each(PARTS)('%s: 並ぶのは、渡した指定と、自分で変える値 (既定の値で) だけ', (_name, make, given, values) => {
+    const part = (Object.keys(given).length ? make(given) : make(undefined)) as Record<string, unknown>;
+    expect({ ...part }).toEqual({ ...given, ...values });
     // 並ぶのは指定だけ (children とメソッドは並ばない)
     expect(Object.keys(part)).not.toContain('children');
     expect(Object.keys(part)).not.toContain('attach');
     // 部品は関数なので JSON にはならない (JSON.stringify(app) から抜ける)。JSON は { ...part } から作る
     expect(JSON.stringify(part)).toBeUndefined();
+  });
+
+  it("渡していない指定は並ばず、'' を渡せば '' で並ぶ。delete で渡していない状態に戻る", () => {
+    const md = createMdEditor();
+    expect('value' in md).toBe(false);
+    md.value = '';
+    expect({ ...md }).toEqual({ value: '' });
+    delete (md as { value?: string }).value;
+    expect({ ...md }).toEqual({});
   });
 
   it('並ぶのは、渡した指定と部品の値。値は読んだときと同じ (関数は state で呼んだ値、on… は関数のまま)。浅いコピー', () => {
@@ -196,5 +210,92 @@ describe('スナップショット: { ...part }・Object.keys', () => {
     app.pick = 'a';
     expect(snap.value).toBe('b'); // スナップショットは、取った時点の値
     expect({ ...app.tabs }.value).toBe('a');
+  });
+});
+
+// 写しは浅いコピー (設計書 §72.4): 写しのオブジェクト自体は新しいが、中の配列・オブジェクトは部品が持っているものそのもの
+describe('写しは浅いコピー', () => {
+  it('写しの中の配列は、部品の値と同じもの。その場で変えると部品の値も変わるが、描き直しも onValueChange も起きない', async () => {
+    setupApp();
+    const onValueChange = vi.fn();
+    let draws = 0;
+    const app = createApp('#app', { acc: createAccordion({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], value: ['a'], onValueChange }) }, (s) => {
+      draws++;
+      return s.acc();
+    });
+    await flush();
+    const snap = { ...app.acc };
+    expect(snap).not.toBe(app.acc);
+    expect(snap.value).toBe(app.acc.value); // 同じ配列
+    const before = draws;
+    snap.value!.push('b'); // その場で変える (state の配列と同じく、してはいけない書き方)
+    await flush();
+    expect(app.acc.value).toEqual(['a', 'b']); // 部品の値も変わった
+    expect(draws).toBe(before); // 描き直されない
+    expect(onValueChange).not.toHaveBeenCalled();
+    app.acc.value = [...app.acc.value!]; // 新しい配列を代入すれば、描き直しが起きる
+    await flush();
+    expect(draws).toBe(before + 1);
+    app.unmount();
+  });
+
+  it('写しを代入し直すと、関数で渡した指定は、写した時点の値に置き換わる', () => {
+    setupApp();
+    const app = createApp('#app', { dark: false, theme: createTheme({ palette: (s: { dark: boolean }) => (s.dark ? 'dark' : 'light') }) }, () => null);
+    const saved = { ...app.theme };
+    expect(saved).toEqual({ palette: 'light' });
+    Object.assign(app.theme, saved);
+    app.dark = true;
+    expect(app.theme.palette).toBe('light'); // もう state に付いていかない
+    app.unmount();
+  });
+});
+
+// Object.assign(part, { a, b }) と part({ a, b }) (render の外) の違い
+describe('Object.assign と、部品を呼ぶ一括の変更', () => {
+  const make = () => {
+    setupApp();
+    const seen: string[] = [];
+    let draws = 0;
+    const app = createApp('#app', {
+      dlg: createDialog({
+        title: 'old',
+        // 知らせの中で、ほかの指定がもう変わっているかを見る
+        onOpenChange: (next: boolean) => { seen.push(`${next}:${app.dlg.title}`); },
+      }),
+    }, (s) => {
+      draws++;
+      return s.dlg();
+    });
+    return { app, seen, draws: () => draws };
+  };
+
+  it('どちらも、描き直しは次の描画の 1 回にまとまり、onOpenChange は 1 回', async () => {
+    for (const change of [
+      (d: DialogInstance) => d({ open: true, title: 'new' }),
+      (d: DialogInstance) => Object.assign(d, { open: true, title: 'new' }),
+    ]) {
+      const { app, seen, draws } = make();
+      await flush();
+      const before = draws();
+      change(app.dlg);
+      expect(draws()).toBe(before); // その場では描かない
+      await flush();
+      expect(draws()).toBe(before + 1);
+      expect(seen).toHaveLength(1);
+      expect({ ...app.dlg }).toMatchObject({ open: true, title: 'new' });
+      app.unmount();
+    }
+  });
+
+  it('違いは知らせの時点: 呼ぶと全部を入れてから知らせ、Object.assign は 1 つ入れるごとに知らせる', async () => {
+    const a = make();
+    a.app.dlg({ open: true, title: 'new' });
+    expect(a.seen).toEqual(['true:new']); // title も入ったあと
+    a.app.unmount();
+    const b = make();
+    Object.assign(b.app.dlg, { open: true, title: 'new' });
+    expect(b.seen).toEqual(['true:old']); // open の知らせの時点では、title はまだ前のまま
+    b.app.unmount();
   });
 });

@@ -975,12 +975,25 @@ of failing silently.
   A part is a function, but its own `name` and `length` are hidden: `s.ed.name` is the `name` prop
   of an md editor, and `undefined` when there is none. No method has the name of a prop; a test
   keeps it so.
-- **A part's values are there from the moment the part is made**: after `createDialog()`, `open` is
-  `false`; after `createSplitter()`, `size` is `240`; after `createTabs({ items })`, `value` is the
-  key of the first item; after `createTheme()`, `palette` is `'light'`. A value given to
-  `create…()` is there from the start. Tabs whose `items` is a function need the state to know the
-  first item, so their `value` is `undefined` until the first draw (the same when `items` is
-  empty).
+- **A prop is there only when given — except the values the part changes by itself.** Those are
+  the props with an `onXChange` (rule 4): `open` of dialog, popup, dropdown and splitter, `size` of
+  splitter, `value` of tabs and accordion, `openFolders` of the tweak panel. They are there from the
+  moment the part is made, with their default: after `createDialog()`, `open` is `false`; after
+  `createSplitter()`, `size` is `240`; after `createTabs({ items })`, `value` is the key of the first
+  item. Every other prop is `undefined` until given, even when the part has a default for it: after
+  `createTheme()`, `palette` is `undefined` and the theme draws with `'light'`; after
+  `createCollapseBox()`, `open` is `undefined` and the box is closed. Not given and `''` are
+  different: `''` is a value that was given. Tabs whose `items` is a function need the state to
+  know the first item, so their `value` is `undefined` until the first draw (the same when `items`
+  is empty).
+- **Several props at once: a call, or `Object.assign`.** Outside `render`,
+  `s.dlg({ open: true, title: 'Saved' })` and `Object.assign(s.dlg, { open: true, title: 'Saved' })`
+  give the same result: one draw at the next frame (requests for a draw are merged, §4), and one
+  `onXChange` for each value that changed. The difference is when `onXChange` is called: the call
+  stores every prop first, then calls them; `Object.assign` assigns one prop after the other, so an
+  `onOpenChange` called for `open` still sees the old `title`. Inside `render` they differ
+  completely: the call draws the part, an assignment is a change that requests another draw — like
+  an assignment to the state in `render`, do not write it there.
 - **A value given at every draw is applied at every draw.** `s.tabs({ value: s.tab })` in `render`
   puts `s.tab` back on each render, so a click on another tab shows nothing unless
   `onValueChange` writes `s.tab`. Give `value: (s) => s.tab` (rule 3) when making the part
@@ -999,20 +1012,31 @@ of failing silently.
 `{ ...s.dlg }`, `Object.keys(s.dlg)` and `for…in` follow one rule for every part:
 
 - **What is listed**: the props the part holds — those given (when made, called, assigned, or
-  given at a draw) and the part's values, which are there even when not given (`open`, `size`,
-  `value`, `openFolders`, and `palette` / `density` / `fontSize` of a theme). Other props (`width`,
-  `placement`, …) are listed only when given. `children` and methods are not listed
-  (`s.dlg.children` reads the children).
+  given at a draw), and the values the part changes by itself (`open`, `size`, `value`,
+  `openFolders`; rule 2), which are there even when not given. Nothing else: a prop that was not
+  given is not listed, even when the part has a default for it (`createTheme()` lists nothing). A
+  prop given as `''` is listed as `''`; `delete s.dlg.width` takes it out again. `children` and
+  methods are not listed (`s.dlg.children` reads the children).
 - **The values are what reading gives** (rule 3): a prop given as a function is listed as the
   value it returns for the app's state now; `on…` handlers are listed as the functions.
-- **It is a shallow copy.** Arrays and objects are the ones the part holds, not copies, and the
-  snapshot keeps the values of the moment it was taken.
+- **It is a shallow copy.** The snapshot is a new object, and assigning its properties changes
+  nothing in the part. The values in it are not copied: an array or an object in the snapshot is
+  the one the part holds (`{ ...s.acc }.value === s.acc.value`). Changing it in place
+  (`snapshot.value.push('b')`) changes the part's value without a draw and without `onValueChange`,
+  as for an array in the state (§3): give a new one (`s.acc.value = [...s.acc.value, 'b']`). A
+  value that a function returned is the object the function returned. The snapshot keeps the values
+  of the moment it was taken.
+- **Assigning a snapshot back** (`Object.assign(s.theme, saved)`) assigns each prop in it: a prop
+  that was given as a function is replaced by the value it had when the snapshot was taken, and
+  stops following the state. Assign back only the props you want to restore
+  (`Object.assign(s.theme, { palette: saved.palette })`).
 - **A part is a function, so it is not JSON**: `JSON.stringify(s.theme)` is `undefined`, and
   `JSON.stringify(app)` leaves the parts out ("Saving the state" below). Make the JSON of a part
   from its snapshot: `JSON.stringify({ ...s.theme })`.
 - `createMdEditor` and `createScrollPane` take the attributes of a `<textarea>` and a `<div>`
-  (§13, §10.3): they list what was given. `value` of an md editor is the attribute of its
-  `<textarea>`, not a value the part holds.
+  (§13, §10.3): they list what was given. `value` of an md editor is the value of its
+  `<textarea>`, which the user and the app change (`oninput`), not the part: it is listed only
+  when given. As in `uiTextarea`, a `value` that is not given is drawn as `''`.
 
 ### Rule 3: a value stays as given; a function follows the app's state
 
@@ -1399,8 +1423,9 @@ down to descendants normally.
   the first paint, since `createApp` draws before it returns), and every render applies it again,
   so a prop given as a function (`palette: (s) => s.dark ? 'dark' : 'light'`) follows the state.
   An unchanged theme writes nothing (FACT below).
-- **Its values are always there** (§6): after `createTheme()`, `s.theme.palette` is `'light'`,
-  `density` is `'comfortable'` and `fontSize` is `'md'`.
+- **A prop that is not given is not there** (§6, like any setting): after `createTheme()`,
+  `s.theme.palette` is `undefined` and the theme draws with `'light'`, `'comfortable'` and `'md'`.
+  Give the props you want to read or bind (`createTheme({ palette: 'light' })`).
 - **One theme per app.** A second `createTheme` in the same app logs `console.error` once and
   does not apply. To change the theme, change its props.
 - **Removing it restores the target.** On `app.unmount()`, `delete app.theme` and when another

@@ -1,313 +1,188 @@
-# RicDOM v1 と ricdom v2 の違い (2026-09-02 時点)
+# RicDOM v1 と ricdom v2 の違い (2.0.0-alpha.46 時点)
 
-> **過去の記録です。** 書いた時点の判断と調査を残したもので、その後の変更は反映していないことがあります。現在の使い方は [README](../README.ja.md) と [SPEC.md](SPEC.md) を参照してください。
-> とくに、`2.0.0-alpha.42` から子は `children` ではなく引数で渡します (`uiButton({ variant: 'primary' }, '保存')`、SPEC.md §6)。この文書のコードは、その前の書き方です。
-> `2.0.0-alpha.45` から、状態を持つ部品は `app.use()` と `setup` ではなく、state の 1 段目に置いて登録します (`createApp('#app', { dlg: createDialog({ title: '設定' }, '本文') }, (s) => s.dlg())`、SPEC.md の部品の節)。`app.use()` と `setup` は無くなりました。この文書の「`setup` オプション」の節と、`app.use()`・`open()`・`defaultOpen` を使うコードは、その前の書き方です。置き場所は v1 の `s.x = create_ui_x()` と同じ state の 1 段目ですが、置き忘れと置き間違いは、黙って動かないのではなく、エラーで知らせます。
+> v1 = [miyoshi-tec/RicDOM-v1](https://github.com/miyoshi-tec/RicDOM-v1) (v0.4.6、保守モード)、v2 = このリポジトリ (2.0.0-alpha)。v1 から移る人のための移行ガイドです。v2 の詳しい仕様は [SPEC.md](SPEC.md) (英語) にあります。
 
-> v1 = [miyoshi-tec/RicDOM-v1](https://github.com/miyoshi-tec/RicDOM-v1) (v0.4.4、保守モード)、v2 = このリポジトリ (2.0.0-alpha)。移行ガイドの土台。
+## いちばん大きな違い: 覚える規則が少ない
+
+v2 は、書き方を少ない規則にそろえてきました。2.0.0-alpha.46 の時点で、人も AI も、覚える規則は次の 4 つです。
+
+1. **呼び方は 1 つ。** HTML のタグ、`ricdom/ui` の部品、自分で作った部品、状態を持つ部品は、どれも `f(props?, ...children)` と呼びます。props は省略できます。中身は引数で渡します。
+2. **state に代入すると、描き直す。** `s.count += 1`、`s.user = { ...s.user, name: 'x' }`。2 段目より深い所と配列の中は、新しい配列やオブジェクトを代入します。
+3. **状態を持つ部品 (`create…`) は、state の 1 段目に置く。** 描くのは `render` の中の `s.dlg()` です。指定は、ふつうのオブジェクトのプロパティと同じように読み書きします (`s.dlg.open = true` で開き、`s.dlg.open` で読む)。部品が自分で変える値 (`open`・`value`・`size`・`openFolders`) は、変わると `onXChange(next, detail)` で知らせます。
+4. **テーマも、状態を持つ部品。** state に `createTheme({ palette: 'light' })` を置き、`s.theme.palette = 'dark'` で変えます。そのアプリのマウント先と、ダイアログやメニューに当たります。
+
+```js
+const { createApp } = ricdom;
+const { bindSelect, createDialog, createTheme, uiButton, uiRow } = ricdomUI;
+
+createApp('#app', {
+  theme: createTheme({ palette: 'light' }),
+  dlg: createDialog({ title: '設定' }, '本文'),
+}, (s) => uiRow(
+  bindSelect(s.theme, 'palette', { options: ['light', 'dark'] }), // bind… は部品の指定にも使える
+  uiButton({ onclick: () => { s.dlg.open = true; } }, '開く'),
+  s.dlg(),
+));
+```
+
+v1 で覚える必要があったことと、v2 でそれに当たるもの:
+
+| v1 で覚えていたこと | v2 |
+|---|---|
+| 部品ごとに違う操作 (`open()`・`close()`・`is_open()`、`default_open`、`bind_tabs` など) | 指定の読み書きだけ。`bind…` も部品の指定にそのまま使える |
+| state に置くと `__notify` が暗黙に注入される。置く場所を間違えると黙って動かない | 置く場所は同じ (state の 1 段目)。置き忘れ・置き間違い・指定の名前の書き間違いは、エラーや警告で知らせる |
+| テーマは `create_ui_page` の役目。page を通らない場所 (`css_for` の島) では portal 系が使えない | テーマも部品。page 部品は無く、portal はアプリごとにある |
+| テーマの変数を作る・書き出す関数 (`create_theme`・`export_theme` など) | 選んだテーマは state にある。保存するなら `{ ...s.theme }` を書き出す |
+| 使う部品の CSS を選んで入れる (`css_for`) | CSS は 1 枚 (`ricdom-ui.css`) |
+| `ctx`・`render` を state に書く・snake_case など、v1 独自の書き方 | 普通の関数呼び出しと camelCase。TypeScript の型が付く |
+
+v2 の途中の版で一度増えて、また減ったものもあります (alpha.44 以前を使っていた人向け)。`app.use()` と `setup` (alpha.45 で削除。state の 1 段目に置く)、`s.x.props` (alpha.46 で削除。`s.x.open` のように読む)、`render` の中で `applyTheme` を呼ぶ書き方 (alpha.46。state に `createTheme` を置く) です。
+
+AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-full.txt)) も、この規則で書いています。
 
 ## 基盤・配布
 
 | 観点 | v1 | v2 |
 |---|---|---|
 | 実装言語 | JavaScript (CommonJS) | **TypeScript** (利用者はビルド不要のまま) |
-| 型定義 | なし | **同梱** (`tag` から属性型を導出、render 内の `s` も型付き) |
-| 命名 | snake_case、`create_RicDOM`、子要素は `ctx` | **camelCase**、`createApp`、子要素は **`children`** |
+| 型定義 | なし | **同梱** (タグから属性の型を導出、render 内の `s` も型付き) |
+| 命名 | snake_case、`create_RicDOM`、子要素は `ctx` | **camelCase**、`createApp`、子要素は**引数** (`uiButton({ variant: 'primary' }, '保存')`)。素のオブジェクトで書くノードでは `children` |
 | モジュール形式 | CommonJS + グローバル min.js | **ESM / CJS / IIFE** (`exports` マップ) |
-| 配布 | docs/ の min.js を手でコピー、npm 未公開 | **npm + jsDelivr** (`<script>` 1 行 / `import` 1 行)、サブパス `ricdom` / `ricdom/ui` / `ricdom/ui.css` / `ricdom/icons` |
-| LZ 自己展開版 | あり (CSP で unsafe-eval 必要) | 本体には含めない (v1 の独立ツールとして継続) |
+| 配布 | docs/ の min.js を手でコピー、npm 未公開 | **npm + jsDelivr** (`<script>` 1 行 / `import` 1 行)、サブパス `ricdom` / `ricdom/ui` / `ricdom/ui.css` / `ricdom/icons` / `ricdom/md-editor` |
+| LZ 自己展開版 | あり (CSP で unsafe-eval 必要) | 本体には含めない (独立したツール `ricdom-lz` として継続) |
 | ライセンス | PolyForm Noncommercial + Internal Use (v0.4.0〜) | **MIT** |
-| コアサイズ | 10.5KB min | 11.5KB min / **5.0KB gzip** (天井 5KiB、以後コアに機能を足さない) |
-| docs | 日本語のみ (約 3,900 行) | **英語が正** (README EN/JA、SPEC、TUTORIAL) + CONTRIBUTING / CoC / SECURITY / CHANGELOG |
-| テスト | node:test + jsdom (1,023 件) | **Vitest unit 467 + Playwright 実ブラウザ 50**、GitHub Actions CI |
+| コアの大きさ | 10.5KB min | 13.2KB min / **5.4KB gzip** |
+| docs | 日本語のみ | **英語が正** (README は英・日、SPEC、GUIDE、TUTORIAL は英・日) + AI 向けの `llms.txt` / `llms-full.txt` (型から生成) |
+| テスト | node:test + jsdom (1,023 件) | **Vitest 約 1,160 件 + Playwright の実ブラウザ約 290 件**、GitHub Actions CI |
 
 ## コア API
 
 | 観点 | v1 | v2 |
 |---|---|---|
-| 生成 | `create_RicDOM(target, { …state, render })` | **`createApp(target, state, render, { portalTo? })`** (render を分離することで `S` が state から推論される) |
-| target 未解決時 | 20 秒ポーリング | **`DOMContentLoaded` を 1 回待つ**、それでも無ければ console.error + NOOP |
+| 生成 | `create_RicDOM(target, { …state, render })` | **`createApp(target, state, render, { portalTo? })`** (render を分けたので、`s` の型が state から決まる) |
+| target が見つからないとき | 20 秒ポーリング | **`DOMContentLoaded` を 1 回待つ**。それでも無ければ console.error と NOOP |
 | 複数インスタンスの state 共有 | あり (同じ state を渡すと共有) | **なし** (共有したければ同じオブジェクトを明示的に渡す) |
-| リアクティビティ | 浅い Proxy (トップ + 1 段)、深い代入は無警告 | 浅い Proxy (同じ) + **dev ビルドで深い代入を console.warn** |
-| 元 state の直接変更 | 反応しない | 反応しない (**FACT として docs に明記**) |
-| diff 対象外の島 | `ctx` を省略した要素 | **`island: true`** の明示フラグ (`children` 省略は空要素) |
-| `{}` ノード | 不可視 | **`tag` は型上必須** (実行時欠落は console.error + 不可視) |
-| `style` | string / object / array | **object** (string も受け付けて object に直す。dev ビルドは object を勧める知らせを 1 回出す、alpha.43)。array は無い |
-| `class` | string / array | **string / array / `Record<string, boolean>`** (上位互換の追加。v1 の 2 形はそのまま動き、真偽値マップ `{ active: true, disabled: false }` も新たに受け付ける — v1→v2 パリティ一括監査 #13) |
-| 編集中ガード | ui_tweak の number 行だけ部品側で実装 | **コアの規則**: フォーカス中の input/textarea/select に `value` を再適用しない |
-| select の value/option 順 | v0.3.38 でコア修正 | 同じ (継承) |
+| リアクティビティ | 浅い Proxy (トップ + 1 段)、深い代入は無警告 | 浅い Proxy (同じ) + **開発用のビルドで深い代入を console.warn** |
+| 元の state の直接変更 | 反応しない | 反応しない (SPEC に FACT として明記) |
+| diff 対象外の島 | `ctx` を省略した要素 | **`island: true`** の明示フラグ (子の省略は空要素) |
+| `{}` ノード | 不可視 | **`tag` は型の上で必須** (実行時に無ければ console.error + 不可視) |
+| `style` | string / object / array | **object** (string も受け付けて object に直す。開発用のビルドは object を勧める知らせを 1 回出す)。array は無い |
+| `class` | string / array | **string / array / `Record<string, boolean>`** (v1 の 2 形はそのまま動く) |
+| 編集中ガード | ui_tweak の number 行だけ部品側で実装 | **コアの規則**: フォーカス中の input/textarea/select に `value` を入れ直さない |
+| select の value と option の順 | v0.3.38 でコア修正 | 同じ (継承) |
 | スケジューラ | rAF + 200ms バックストップ (v0.3.36〜) | 同じ (継承) |
-| `render_now` / `next_render` | あり | **`renderNow()` / `nextRender()`** (契約同じ) |
-| エラー時 | `NOOP_PROXY` (型は `any` 相当) | **型付き NOOP App** (インターフェースを満たす no-op) |
+| `render_now` / `next_render` | あり | **`renderNow()` / `nextRender()`** (契約は同じ) |
+| エラー時 | `NOOP_PROXY` (型は `any` 相当) | **型付きの NOOP App** |
 | 安定セレクタ | `data-ric-role` | **`data-ricdom-role`** (全部品 + portal ルート、`UI_ROLE` 列挙) |
+| 実行時の文 | 日本語 | **英語**、先頭は `ricdom: ` (alpha.46) |
 
 ## 部品・スタイル
 
 | 観点 | v1 | v2 |
 |---|---|---|
-| 状態を持つ部品の契約 | `s.x = create_ui_x()` で `__notify` を**暗黙注入** (state トップレベル必須、誤ると silent failure) | **`const x = app.use(createX())`** で明示登録。未登録で呼ぶと console.error + NOOP、`dispose()` あり。**注意: `createApp` は同期で初回描画するため、`use()` は `render` 関数の外で行う** — canon は 2 通り: `setup` オプション (下記「`setup` オプション」節)、または `() => null` で作ってから `app.render` を後付けする (下記「二段階配線のもう 1 つの解」節、v1 の handle→配線→render 後付けの順序をそのまま再現したい場合向け) |
-| 状態を持たない部品 | `ui_button(...)` 等 | `uiButton(...)` 等 (純粋関数、`use()` 不要) |
-| portal (popup/dialog/toast/tooltip) | `create_ui_page` の render が drain (**page 必須**、css_for 島では不可) | **app 単位の portal ホスト** (page 部品なし)、`portalTo` で任意要素 |
-| CSS 配布 | per-instance で使用クラスを収集注入 (通らない mount は**無装飾**)、`css_for` 3 点セット | **1 枚の `ricdom-ui.css`** (`<link>` or `injectStyles()`)、無装飾 silent failure は構造的に消滅。**LZ 自己展開ツールなど「関数スコープの中で eval する」ローダとの組み合わせ**は IIFE の footer による明示 global 代入で対応 (alpha.10〜、下記「移行の落とし穴」節)。**生 CSS を `<style>` に直接埋め込む単一ファイル配布**は、CSS 読込検知 (`warnIfStylesMissing`) を `document.styleSheets` 走査方式にしたことで false positive の warn が出なくなった (alpha.10〜、App-A = パイロット第 9 号からの報告) |
-| テーマ | `create_ui_page({theme})` / `make_css_vars` / `create_theme` / `export_theme` | **state に置く部品 `createTheme({ palette, density, fontSize, vars })`** (アプリのマウント先とダイアログ等に当たる、alpha.46〜) / アプリの外の要素には **`applyTheme(el, { palette, density, fontSize, vars })`** (`data-ricdom-theme` 付与 + `color-scheme`)。`export_theme` に当たる物は無い (選択は state にあり、`{ ...s.theme }` で取れる)。変数名 `--ric-*` は継続。**density の有効値は v1/v2 とも `comfortable` / `compact` / `tight`** の 3 つのみ (`spacious` 等は v1 でも無効で黙って既定値にフォールバックしていた — v2 の `applyTheme` invalid-name warn (alpha.7〜) がこれを初めて可視化する)。**`glass`/`glass-dark` (フロストガラス、alpha.18) は v2 のみの新設テーマ** — v1 に対応物なし。新設トークン `--ric-surface-blur` も同様に v2 のみ |
-| page 部品 | `create_ui_page` (テーマ + CSS 注入 + portal drain の要 + `.ric-page` への bg/fg/font-size 塗り + `padding: var(--ric-gap-md)` / `overflow: hidden` / `box-sizing: border-box`) | **廃止** (役割は `createTheme` / CSS 1 枚 / portal ホストに分解)。`create_ui_page` が塗っていた **bg/fg/font-size のみ** テーマを当てた要素自身に塗られる形でパリティ確保 (bg/fg は alpha.3〜、font-size は alpha.6〜)。**`padding`/`overflow`/`box-sizing` はパリティ対象外** — テーマを当てた要素がページ全体とは限らないため (詳細・補償 CSS は下記「移行の落とし穴」節) |
-| panel (状態を持つ) | `create_ui_panel` (state を持つ panel ファクトリ、`app.use()` 相当の暗黙注入で theme/density/fontSize を自身に適用) | **廃止** (v1→v2 パリティ一括監査 #11)。状態を持たない **`uiPanel`** (レイアウトのみ) + テーマの島の組み合わせで同じ結果を表現する。島は、別のアプリとしてマウントして、その state に `createTheme` を置く (要素に一度だけ当てるなら `applyTheme(el, {...})`)。専用ファクトリを維持する理由が無かった |
-| a11y | 意図的に最小 (inline_menu に ARIA なし、dialog に focus trap なし) | **APG 準拠を初期設計に**: dialog = focus trap + `inert` + Esc 復帰、menu = 矢印キー、tabs = roving tabindex、splitter = 矢印キーリサイズ、toast = `aria-live` |
-| popup | `create_ui_popup` (label / icon / menu モード混在、`open_at` v0.4.3) | **`createPopup` = menu 専用** (`openAt` 継承) + **`createDropdown`** (Popover、新設)。開くボタンは、どちらも `trigger` に **`uiButton(…)` をそのまま渡す** (文字だけなら `trigger: 'ファイル'`、alpha.43)。alpha.42 までの object 形 `{ icon, label, ghost, size }` と、`createDropdown` の `label`/`icon`/`chevron`/`ghost` は廃止。ボタンの幅は内容の幅 (v1 は親の幅いっぱい)。広げたいときは `uiButton` に `style: { width: '100%' }` を渡す |
-| 外側クリック検知 | `watch_outside_click(el, handler)` (公開ヘルパー、`ric_ui/dom_helpers.js`) | **廃止** (v1→v2 パリティ一括監査 #10)。中身は `document.addEventListener('pointerdown', handler)` 1 行相当 (v1 実装も 5 行程度) だったため、専用ヘルパーを持たず consumer が直接書く方針にした。代替:<br>`document.addEventListener('pointerdown', (ev) => { if (!el.contains(ev.target as Node)) handler(ev); });`<br>（`createPopup`/`createDropdown` 自身の light-dismiss は内部で同種のロジックを持っており、この項は「自作コンポーネントで同じことをしたい」consumer 向け）。再検討条件: 2 consumer 以上から専用ヘルパーの要望があった場合 |
-| tabs | `ui_tabs` は**純関数** (`bind_tabs` で外側から controlled 制御、部品自体は状態を持たない) | **`createTabs` は状態を持つ部品** (`app.use(createTabs())` が必須、v1 の `ui_tabs` をそのまま呼ぶだけのコードは動かない)。controlled / **uncontrolled**。全 item に `children` が無ければ tabpanel を描かない**パネル無しモード** (alpha.2、セグメントコントロール用途)。**`bind_tabs` に対応する v2 専用ヘルパーは無い** (v1→v2 パリティ一括監査 #17) — `createTabs` 自体が controlled/uncontrolled の両方を内包する設計になったため、外付けの bind ヘルパーで controlled 化する必要がそもそも無くなった |
-| layout の `gap` | `ui_row({gap})` は正式 prop | **`uiRow`/`uiCol` の `gap` prop は復活** (alpha.2 — v2 は当初 rest 経由の属性化で黙って崩れていた、25 箇所以上で報告)。`uiGrid` の `gap` は元から存在 |
-| `focus_when` | 条件の立ち上がりで ref 先へ focus (4 箇所で使用) | **`createFocusWhen`** (`ricdom/ui`、alpha.2)。`app.use()` 登録 + `fw(refName, condition)`。dialog の既定初期フォーカスでは代替できない「特定要素へ」「dialog 以外のタイミングでも」のケース向け |
-| tweak パネル | `create_ui_tweak_panel` + `ui_tweak_row` + folder | **`createTweakPanel` 1 部品** (Tier1 `data` / Tier2 `keys` / Tier3 `rows`) |
-| 排他制御 | モジュール level の registry (削除なし) | **app 単位** + `dispose` で解除 |
-| アニメ完了待ち | `animationend` のみ | `animationend` / `transitionend` + **700ms バックストップ** (CSS 未ロードでも固まらない) |
-| アイコン | docs/icons/icons.json + ピッカー + `ricdom-icon` CLI | **`ricdom/icons`** の named export (tree-shakable) + `svgToDescriptor` + CLI (パリティ)。descriptor 形式 `{ v?, s?, p }` は同じ |
-| スクロールバー既定 | `.ric-page`/`.ric-page *` 配下 (v0.4.2〜、`scrollbar-color: var(--ric-scrollbar-thumb) transparent` 常時 + hover で濃く) | `[data-ricdom-theme]`/`[data-ricdom-theme] *` 配下、**既定値そのものは v0.4.2 以降の v1 と同一** (`scrollbar-color: var(--ric-scrollbar-thumb) transparent` 常時 + hover で濃く)。変わったのは**スコープのみ** (`.ric-page` → `[data-ricdom-theme]`)。ただし **v0.4.1 以前の v1 から移るアプリは既定値も変わって見える** (v0.3.x〜v0.4.1 は常時 transparent、hover のみアクセント色。v0.4.2 で現行の既定値に置き換わった)。内側にスクロール領域を持つアプリは、移行元の版を確認すること |
+| 状態を持つ部品 | `s.x = create_ui_x()` で `__notify` を**暗黙注入** (置く場所を誤ると黙って動かない) | **state の 1 段目に置く** (`{ dlg: createDialog({ title: '設定' }, '本文') }`)。置き場所は v1 と同じ。置いていない部品、2 段目より深い部品、render の中で作った部品は console.error で知らせ、何も描かない。キーに別の値を代入する・`delete`・`app.unmount()` で片付く |
+| 部品の操作 | 部品ごとのメソッドと props (`open()`・`close()`・`default_open` など) | **指定の読み書き**: `s.dlg.open = true`、`s.tabs.value = 'b'`、`s.dlg.open` で読む。部品を呼んで渡す (`s.dlg({ open: true })`) のも同じ。1 回きりの操作だけがメソッド (`s.toast.show(…)`・`s.menu.openAt(…)`)。指定の名前の書き間違いは開発用のビルドで警告 |
+| 部品の今の値 | 部品ごとに違う | 部品が自分で変える値 (`open`・`value`・`size`・`openFolders`) は作った時から既定の値で入っていて、変わると `onXChange(next, { reason })` で知らせる。`value: (s) => s.tab` と関数で渡すと、アプリの state が決める |
+| 状態を持たない部品 | `ui_button(...)` など | `uiButton(...)` など (純粋関数) |
+| portal (popup/dialog/toast/tooltip) | `create_ui_page` の render が出す (**page 必須**、`css_for` の島では不可) | **アプリごとの portal** (page 部品なし)。`portalTo` で好きな要素へ |
+| CSS 配布 | 使うクラスだけを集めて入れる (通らないマウントは**無装飾**)、`css_for` の 3 点セット | **1 枚の `ricdom-ui.css`** (`<link>` か `injectStyles()`)。無装飾になる場所が無い |
+| テーマ | `create_ui_page({theme})` / `make_css_vars` / `create_theme` / `export_theme` | **state に置く部品 `createTheme({ palette, density, fontSize, vars })`** (alpha.46)。アプリのマウント先と、そのダイアログ・メニュー・トースト・ツールチップに当たる (`portalTo` の中も)。`document.body` には触らないので、1 ページに別のテーマのアプリが並べられる。外すと、マウント先は当てる前の状態に戻る。アプリの外の要素には `applyTheme(el, { palette, … })`。`export_theme` に当たる物は無い (選択は state にあり、`{ ...s.theme }` で取れる)。変数名 `--ric-*` は継続。**density の有効値は v1/v2 とも `comfortable` / `compact` / `tight`** の 3 つだけ (`spacious` などは v1 でも黙って既定値になっていた。v2 は警告する)。`glass` / `glass-dark` (フロストガラス) は v2 だけ |
+| page 部品 | `create_ui_page` (テーマ + CSS 注入 + portal の要 + `.ric-page` への bg/fg/font-size の塗り + `padding` / `overflow: hidden` / `box-sizing: border-box`) | **廃止** (役目は `createTheme` / CSS 1 枚 / アプリごとの portal に分けた)。テーマを当てた要素に **bg/fg/font-size だけ**を塗る。`padding` / `overflow` / `box-sizing` は塗らない (下記「page の補足」) |
+| panel (状態を持つ) | `create_ui_panel` (自分に theme/density/fontSize を当てる) | **廃止**。状態を持たない **`uiPanel`** (レイアウトだけ)。別のテーマの島がほしいときは、別のアプリとしてマウントし、その state に `createTheme` を置く |
+| a11y | 意図的に最小 (inline_menu に ARIA なし、dialog に focus trap なし) | **APG 準拠**: dialog = focus trap + `inert` + Esc で戻る、menu = 矢印キー、tabs = roving tabindex、splitter = 矢印キーで大きさを変える、toast = `aria-live` |
+| popup | `create_ui_popup` (label / icon / menu の形が混在、`open_at`) | **`createPopup` = メニュー専用** (`openAt` を継承) + **`createDropdown`** (中身を自由に入れるパネル)。開くボタンは、どちらも `trigger` に `uiButton(…)` をそのまま渡す (文字だけなら `trigger: 'ファイル'`)。ボタンの幅は内容の幅 (v1 は親の幅いっぱい)。広げたいときは `uiButton` に `style: { width: '100%' }` |
+| 外側クリック検知 | `watch_outside_click(el, handler)` | **廃止**。`document.addEventListener('pointerdown', (ev) => { if (!el.contains(ev.target)) handler(ev); })` と直接書く (`createPopup` / `createDropdown` は自分で閉じる)。再検討の条件: 2 つ以上のアプリから専用の関数の要望があったとき |
+| tabs | `ui_tabs` は**純関数** (`bind_tabs` で外から制御) | **`createTabs` は状態を持つ部品** (state の 1 段目に置く。v1 の `ui_tabs` をそのまま呼ぶコードは動かない)。`value` を渡さなければ部品が持つ。アプリの state に合わせるなら `value: (s) => s.tab` と `onValueChange`。全部の item に `children` が無ければパネルを描かない (セグメントコントロールとして使える)。`bind_tabs` に当たる物は要らない |
+| layout の `gap` | `ui_row({gap})` | `uiRow` / `uiCol` / `uiGrid` の `gap` (数値は px) |
+| `focus_when` | 条件が立ち上がったら ref 先へフォーカス | **`createFocusWhen`**。state の 1 段目に置き、render の中で `s.fw(refName, condition)` |
+| tweak パネル | `create_ui_tweak_panel` + `ui_tweak_row` + folder | **`createTweakPanel` 1 つ** (`data` / `keys` / `rows` の 3 段)。開いているフォルダは `openFolders` |
+| 排他制御 | モジュール単位の登録 (削除なし) | **アプリ単位**、片付けると解除 |
+| アニメの終わり待ち | `animationend` のみ | `animationend` / `transitionend` + **700ms のバックストップ** (CSS が無くても固まらない) |
+| アイコン | docs/icons/icons.json + ピッカー + `ricdom-icon` CLI | **`ricdom/icons`** の named export (使う物だけが入る) + `svgToDescriptor` + CLI。descriptor の形 `{ v?, s?, p }` は同じ |
+| スクロールバーの既定 | `.ric-page` / `.ric-page *` の中 (v0.4.2〜) | `[data-ricdom-theme]` / `[data-ricdom-theme] *` の中。**既定の値は v0.4.2 以降の v1 と同じ**で、変わったのは範囲だけ。v0.4.1 以前の v1 から移るアプリは、既定の値も変わって見える (v0.4.1 までは常に透明で、hover だけアクセント色) |
 
-## 移行の目安 (Phase 5 で検証)
+## 移行の目安
 
 | 領域 | 作業 |
 |---|---|
-| 純粋ノード (`ctx`→`children`、snake→camel、style を object に) | **機械変換可能 (ただし取りこぼす 2 形がある。下記「機械変換の節」参照)** |
-| `s.x = create_ui_x()` → `app.use(createX())` | 手動 (最大の変更点)。**`createApp` は同期初回描画のため `setup` オプション内で行う** (下記「`setup` オプション」節) |
-| `create_ui_page` の除去 → state に `createTheme(…)` + CSS `<link>` | 手動 (単純)。ただし bg/fg/font-size 以外の旧 `.ric-page` の効果 (padding/overflow/box-sizing) は補償 CSS が要る (下記) |
-| portal 系 (popup/dialog/toast/tooltip) の props | 手動 (API 変更) |
-| アイコン descriptor | そのまま |
+| 素のノード (`ctx` → `children`、snake_case → camelCase、style を object に) | **機械変換できる** (ただし取りこぼす形がある。下記「機械変換」) |
+| `ui_xxx(...)` の呼び出し | `uiXxx(props, ...children)` に。中身は引数で渡す |
+| `s.x = create_ui_x()` → `s.x = createX(props, ...children)` | 置き場所は同じ。部品のメソッド (`open()` など) は、指定の代入 (`s.x.open = true`) に書き換える (手作業) |
+| `create_ui_page` の除去 → state に `createTheme(…)` + CSS `<link>` | 手作業 (単純)。`.ric-page` の padding / overflow / box-sizing は自分の CSS で補う (下記) |
+| portal 系 (popup/dialog/toast/tooltip) の props | 手作業 (API が変わった) |
+| アイコンの descriptor | そのまま |
 
-## 移行の落とし穴 (第 3〜8 号のフィードバックより — 表のとおりに書くと必ず 1 回踏む)
+## 移行の落とし穴 (パイロット移行のフィードバックより)
 
-移行ガイドの対応表は「何が変わったか」を短く伝えるものだが、実際に手を動かすと表の 1 行だけでは
-気づけない具体的な落とし穴がある。ここでは実際のパイロット移行 (第 3〜4 号、Electron 3 アプリ
-同時移行だった第 5〜7 号 = App-C/App-B/App-I、および第 8 号 = App-E) が踏んだものを、
-再現手順ごと記録する。
+対応表は「何が変わったか」を短く伝えるものですが、手を動かすと表の 1 行では気づけない落とし穴があります。パイロット移行 (Electron 3 アプリの同時移行を含む) で実際に踏んだものを、再現の手順ごと残します。
 
-### `setup` オプション: `app.use()` を呼ぶタイミング
+### `createApp` を呼ぶ位置: render が参照する `const` より後に書くと TDZ で落ちる
 
-`createApp(target, state, render, options?)` は**生成時に同期で初回描画する** (`target` が即時
-解決する場合、[SPEC.md §5](SPEC.md) FACT)。つまり `render` 関数は `createApp` が返るより前に
-少なくとも 1 回実行される。ここで罠になるのが、v1 スタイルの「まず `createApp` を呼び、戻り値を
-受けてから部品を `use()` する」書き方:
-
-```js
-// ❌ これは動かない — 初回 render (createApp 呼び出し中に同期実行) の時点で
-//    まだ acc/dlg が use() されていないため、render 内の acc(...)/dlg(...) が
-//    host 未接続の console.error + NOOP になる。
-const app = createApp('#app', {}, (s) => [acc({ ... }), dlg({ ... })]);
-const acc = app.use(createAccordion());
-const dlg = app.use(createDialog());
-```
-
-正しくは、`use()` を **`setup` オプション**の中で行う。`setup(app)` は `render` の初回実行より
-前に呼ばれるため、この時点で `use()` した変数は初回 render から使える:
-
-```js
-// ✅ setup 内で use() し、外側の let 変数で受ける (render のクロージャから触れるように)。
-//    setup は最初の render より前に走るため、acc/dlg は初回 render の時点で既に use()
-//    済み — v1 の「まだ未設定かもしれないので毎回ガードする」ような分岐は要らない
-//    (SPEC.md §5 `options.setup` FACT)。
-let acc, dlg;
-const app = createApp(
-  '#app',
-  {},
-  (s) => [acc({ ... }), dlg({ ... })],
-  { setup: (a) => { acc = a.use(createAccordion()); dlg = a.use(createDialog()); } },
-);
-```
-
-v1 では `s.acc = create_ui_accordion()` のように **state のどのキーに部品を置くか**を意識するだけ
-で済んでいたが (`__notify` が暗黙注入される)、v2 では**「setup 内で `use()` してどの変数で受けるか」**
-を意識する必要がある。1 対 1 で並べると:
-
-| v1 | v2 |
-|---|---|
-| `s.acc = create_ui_accordion({ default_open: { a: true } })` | `setup: (a) => { acc = a.use(createAccordion()); }`。`defaultOpen: { a: true }` は描くときに渡す |
-| `s.dlg = create_ui_dialog()` | `setup: (a) => { dlg = a.use(createDialog()); }` |
-
-（render 内で使う呼び出し自体は `s.acc({ items })` → `acc({ items })` のような
-ノード変換のみで、部品オブジェクトそのものの呼び出し方は変わらない。)
-
-### 二段階配線のもう 1 つの解: `app.render` の後付け (第 5〜7 号・App-C/App-B 同型の報告より)
-
-上の「`setup` オプション」節は「`use()` を先に済ませる」解だが、v1 の「まず handle を作り、
-panel を配線してから render を後付けする」という順序そのものを再現したいケースもある
-(例: panel オブジェクトの構築自体が複雑で、render 関数の外に出しておきたい)。v2 では
-これも canon の書き方として許可されている ([SPEC.md §5](SPEC.md) の `App<S>.render` FACT
-に一言だけ書かれている契約): **`createApp` の第 3 引数に `() => null` (何も描画しない
-render) を渡してインスタンスを作ってから、`app.render` に本物の render 関数を代入する**。
-代入は同期的にすぐ再描画をトリガーする — 「初回描画をスキップする」ような lenient モードは
-存在しない (`() => null` も「今はまだ何も描画しない、ただの render 関数」として扱われる)。
-
-```js
-// v1: handle 生成 → panel 配線 → render 後付け
-// const app = create_RicDOM('#app', { params: {...} });
-// const panel = create_ui_tweak_panel();
-// app.render = (s) => panel({ title: '設定', data: s.params });
-
-// v2: 同じ順序をそのまま再現できる (setup オプションを使わない代替パターン)
-const app = createApp('#app', { params: { size: 10 } }, () => null); // 初回は空描画
-const panel = app.use(createTweakPanel()); // handle が要る組み立てをここで行う
-app.render = (s) => panel({ title: '設定', data: s.params }); // 循環参照をここでほどく
-```
-
-`use()` を先に済ませられる (循環参照が生じない) なら「`setup` オプション」節のパターンの方が
-コード量が少ないので、そちらを既定に推奨する。この節のパターンは「v1 の順序をそのまま踏襲
-したい」「render の組み立てが `createApp` 呼び出し時点でまだ用意できない」ような場合の
-代替として使う (canon はこの 2 つのみ)。
-
-### `createApp` を呼ぶ位置: render が参照する `const` より後に書くと TDZ で落ちる (第 8 号・App-E)
-
-`createApp` は**呼び出しそのものの最中に**同期で初回 render を実行する (上の 2 節で繰り返し
-出てきた FACT)。ここまでは「`use()` した部品を render が参照できるタイミング」の話だったが、
-同じ FACT がもう 1 つ別の踏み方をする: render 関数が閉じ込めている**普通の `const`** が、
-`createApp(...)` の呼び出し行より**後ろ**で宣言されていると、初回 render の同期実行時点では
-まだその `const` の初期化が (JS の実行順として) 済んでいない — TDZ (temporal dead zone) の
-`ReferenceError` になる。`console.error` + NOOP で済む `use()` 忘れ (このページの最初の節) と
-違い、こちらは例外で即死する:
+`createApp` は**呼び出しの最中に**、同期で最初の描画をします ([SPEC.md §5](SPEC.md))。render 関数が参照する普通の `const` が、`createApp(...)` の行より**後ろ**で宣言されていると、最初の描画の時点ではまだ初期化されていません。TDZ (temporal dead zone) の `ReferenceError` で止まります。
 
 ```js
 // ❌ ReferenceError: Cannot access 'CONFIG' before initialization.
-// createApp の同期初回 render が render 関数を即座に呼ぶが、その時点で
-// まだ CONFIG の const 宣言 (次の行) は実行されていない。
-const app = createApp('#app', {}, () => uiText({ children: [CONFIG.title] }));
+const app = createApp('#app', {}, () => uiText(CONFIG.title));
 const CONFIG = { title: '設定' };
 ```
 
-対応は簡単で、`CONFIG` の宣言を `createApp(...)` より前に移すか、上の「`app.render` の後付け」
-節と同じパターン (`() => null` で作ってから本物の render を後付け) を使う — 後付けされた
-render 関数は代入されるまで一度も呼ばれないので、それまでに `CONFIG` が用意されていれば
-TDZ を踏まない。v1 で `handle.render = render` を「依存物を全部揃えてから最後に」代入する
-書き方をしていたコードがこの罠を踏まなかったのも、同じ理由 (本物の render 関数は
-代入されるまで呼ばれない) による。
+`CONFIG` の宣言を `createApp(...)` より前に移します。v1 で `handle.render = render` を「依存物を全部そろえてから最後に」代入していたコードがこの罠を踏まなかったのは、render が代入されるまで呼ばれなかったからです。同じ理由で、部品の `on…Change` のように**あとで**呼ばれる関数は `createApp` が返した `app` を使えますが、描画の最中に呼ばれる関数 (関数で渡した指定や中身、`render`) は、引数の `s` を使います。
 
-### E2E テストの落とし穴: dialog の既定初期フォーカス + 編集中ガード (第 8 号・App-E)
+### E2E テストの落とし穴: dialog の最初のフォーカス + 編集中ガード
 
-alpha.9 で dialog の既定初期フォーカスが「本文 → フッター → ✕ → root」に変わった結果
-(SPEC.md §10.3.1c)、本文の先頭が `textarea`/`input`/`select` の dialog は、開いた直後から
-その要素にフォーカスが乗り、コアの編集中ガード (§2.4、SPEC.md の同 FACT) が即座に効く状態
-になる。ここで「本文を state から書き戻すボタン」を E2E で検証しようとすると、JS の
-`el.click()` は (実際のマウス操作と違い) フォーカスを移動させないため、本文の要素は
-クリック後もフォーカスされたままになり、ガードが素通りしてボタンの書き戻しが無反映に
-見える — 実際のマウス操作 (mousedown) ならボタンへフォーカスが移って本文側のガードが
-外れるので、この問題は起きない。テストが実操作と食い違うのが原因なので、部品側やコアの
-修正対象ではない。対処は `btn.focus()` してから `btn.click()` する (実際のクリックに
-近い状態にしてから撃つ)。
+dialog は開くと、本文の最初の操作できる要素にフォーカスを移します (SPEC.md §10.3.1c)。本文の先頭が `textarea` / `input` / `select` の dialog では、開いた直後からその要素にフォーカスがあり、コアの編集中ガードが効いています。ここで「本文を state から書き戻すボタン」を E2E で確かめようとすると、JS の `el.click()` は (実際のマウス操作と違って) フォーカスを動かさないので、本文の要素はフォーカスされたままで、書き戻しが反映されないように見えます。実際のマウス操作ならボタンにフォーカスが移るので、この問題は起きません。テストを `btn.focus()` してから `btn.click()` に直します。
 
-### page 行の補足: テーマが塗るのは bg/fg/font-size のみ
+### page の補足: テーマが塗るのは bg/fg/font-size だけ
 
-テーマを当てた要素 (`createTheme` ならアプリのマウント先) に塗られるのは `background` / `color` / `font-size` の 3 つだけ。v1 の
-`.ric-page` が同時に持っていた `padding: var(--ric-gap-md)` / `overflow: hidden` /
-`box-sizing: border-box` は**塗らない** — テーマを当てる要素は v2 では必ずしも「ページ全体」
-とは限らない (テーマ付き island を任意の要素に当てられる設計、§4) ため、page 特有だったレイアウト
-プロパティまでは引き継いでいない。旧 `.ric-page` と同じ見た目が必要なら、自分の CSS で補う:
+テーマを当てた要素 (`createTheme` ならアプリのマウント先) に塗られるのは `background` / `color` / `font-size` の 3 つだけです。v1 の `.ric-page` が持っていた `padding: var(--ric-gap-md)` / `overflow: hidden` / `box-sizing: border-box` は塗りません。マウント先は、ページ全体とは限らないからです。マウント先の外 (body の余白など) も塗りません。ページ全体を塗りたいときは、マウント先を画面いっぱいにします。旧 `.ric-page` と同じ見た目が必要なら、自分の CSS で補います。
 
 ```css
-#root .page {
-  min-height: 100%;
+#app {
+  min-height: 100vh;
   box-sizing: border-box;
   padding: var(--ric-gap-md);
-  font-size: var(--ric-font-size);
-  color: var(--ric-color-fg);
   overflow: hidden;
 }
 ```
 
-(`#root .page` はセレクタ例。テーマを当てた要素自身に相当するセレクタに置き換える。)
+### LZ 自己展開ツールなど「関数スコープで eval する」ローダとの組み合わせ (alpha.10 で解決)
 
-### LZ 自己展開ツールなど「関数スコープで eval する」ローダとの組み合わせ (第 9 号・App-A、alpha.10 で解決)
+自己展開ツールは、復元したコードを `(()=>{ eval(s) })()` のように**関数スコープの中で eval する**ことが多いです。esbuild が出す IIFE のトップレベルは `var ricdom=(()=>{...})();` という `var` で、関数スコープの中で eval すると `window.ricdom` になりません。alpha.10 から、`dist/ricdom.iife.min.js` / `dist/ricdom-ui.iife.min.js` の末尾で `globalThis.ricdom=ricdom;` / `globalThis.ricdomUI=ricdomUI;` と明示的に代入しているので、eval のされ方に関わらずグローバルに出ます。
 
-App-A (RicUI デザイナ) は v1 の LZ 自己展開ツール (`scripts/lz.js`) を流用し、`ricdom`/
-`ricdom/ui` の IIFE を圧縮したうえで自己完結 HTML バンドルに埋め込んでいた。この手のツールは
-復元コードを `(()=>{ eval(s) })()` という**関数スコープの中で eval する**形をとることが多い。
-esbuild が出す IIFE のトップレベルは `var ricdom=(()=>{...})();` という bare `var` で、通常の
-`<script>` 実行 (グローバルスコープでの評価) では問題なく `window.ricdom` になるが、関数スコープの
-中で eval すると `var` はその関数のローカル変数になるだけで `window`/`globalThis` には現れない。
-v1 の LZ 自己展開版 (`RicDOM.lz.min.js` 等) は元からこの対策 (明示的な global 代入) を持っていた
-ため、この非対称に誰も気づいていなかった。**alpha.10 で解決**: `dist/ricdom.iife.min.js` /
-`dist/ricdom-ui.iife.min.js` の末尾に `globalThis.ricdom=ricdom;` / `globalThis.ricdomUI=ricdomUI;`
-を明示的に追加した (tsup の `footer` オプション)。同じ関数スコープ内であれば `var` のローカル
-変数を参照できるため、eval のされ方に関わらず必ず `globalThis` に張られる。
+### 単一ファイル配布 (CSS をインラインで埋め込む) の CSS 読み込み検知 (alpha.10 で解決)
 
-### 単一ファイル配布 (CSS インライン埋め込み) の CSS 読込検知 (第 9 号・App-A、alpha.10 で解決)
+`ricdomUI` は CSS が読み込まれていないと `console.warn` で知らせます。alpha.9 までは `<link href="...ricdom-ui.css">` と `injectStyles()` しか見ていなかったので、CSS を `<style>` に直接埋め込む単一ファイル配布で、誤って警告していました。alpha.10 から `document.styleSheets` に `.ric-button` の規則があるかを見るので、この形でも警告は出ません。
 
-`ricdomUI` の CSS 読込検知 (`warnIfStylesMissing`、未読み込みなら `console.warn` する仕組み) は
-alpha.9 まで `injectStyles()` 自身のマーカーと `<link href="...ricdom-ui.css">` の 2 経路しか
-見ておらず、`ricdom-ui.css` の生 CSS を `<style>` に直接埋め込む単一ファイル配布 (App-A の
-自己完結 HTML バンドル) ではどちらにも一致しないため誤って「未読み込み」と警告していた
-(false positive)。alpha.10 で `document.styleSheets` を走査し `.ric-button` セレクタを持つ
-規則が実在するかを見る方式に変更、この構成でも警告が出なくなった。
+### 機械変換: `s/\bctx:/children:/` が取りこぼす形
 
-### 機械変換の節: `s/\bctx:/children:/` が取りこぼす 2 形
+素のオブジェクトで書いたノードの `ctx` → `children` の一括置換は、素朴な正規表現 `s/\bctx:/children:/` だと次の 2 形を取りこぼします。**壊れ方が静か**です: 例外は出ず、その節の子要素が黙って消えます。
 
-`ctx` → `children` の一括置換は、素朴な正規表現 `s/\bctx:/children:/` だとオブジェクトリテラルの
-`ctx: [...]` は捕まえるが、次の 2 形を取りこぼす。**壊れ方が静かなのが厄介**: 例外は出ず、その節
-の子要素が黙って消える (VDOM 上は `children` が無いノードとして通り、レンダリング結果は空になる)。
+1. **短縮記法**: `{ style, ctx }` は `{ style: style, ctx: ctx }` の意味で、`ctx:` という文字列が無い。
+2. **後からの代入**: `node.ctx = [...]`。
 
-1. **ES2015 短縮記法**: `uiCol({ style, ctx })` — これは `{ style: style, ctx: ctx }` の意味であり、
-   `ctx:` という文字列自体が存在しないため正規表現に引っかからない。
-2. **後付け代入**: `node.ctx = [...]` — オブジェクトリテラル外での代入のため、同上。
+`ui_xxx({ ctx: [...] })` のように部品に `ctx` で中身を渡していた所は、`children` ではなく**引数**に書き換えます (`uiCol({ gap: 8 }, a, b)`)。v2 の部品は、中身を `children` という指定では受けません。
 
-また、変換をかける前に**「`ctx` というキーを使うが ricdom の木ではない vnode 層」が同じアプリ内に
-併存していないか**を確認する。canvas 描画やゲームループ用の独自 vnode/シーングラフが、たまたま
-`ctx` という名前のプロパティ (例: canvas 2D の `CanvasRenderingContext2D` を指す変数名としての
-`ctx`) を持つケースがあり得る。この場合、**リポジトリ全体に変換をかけてはいけない** — 変換対象の
-ファイルを (v1 の `ricdom` API を呼んでいるファイルだけに) 明示的に列挙してから機械変換をかける。
+変換をかける前に、`ctx` というキーを使うが ricdom の木ではない層 (canvas の `CanvasRenderingContext2D` を `ctx` と呼ぶ描画コードなど) が同じアプリに無いかを確かめます。あれば、**リポジトリ全体に変換をかけず**、v1 の API を呼んでいるファイルだけを列挙して変換します。別のプロジェクトから取り込んだ (vendoring した) v1 形のノード生成器も対象外にし、その出力が自分の木に入る境界 1 か所 (アダプタ) で `ctx` → `children` を変換します。取り込み元が v2 に移ったら、その変換は外します。
 
-上の「`ctx` を使うが ricdom ではない vnode 層」とは別に、もう 1 種類「機械変換をかけてはいけない
-`ctx`」がある — **upstream から vendoring した vdom 生成器**である (App-F が同期している App-B の
-dxf-to-svg のように、別プロジェクトが v1 形 `{ tag, ctx }` を返す関数を書き出し、それをそのまま
-取り込んで使っているケース)。こちらは「無関係な vnode 層」ではなく「本物の v1 ricdom ツリーを
-生成するコードだが、自分のリポジトリの外 (upstream) が管理している」という点が違う — 機械変換を
-かけて `children` に書き換えても、次に upstream から同期し直した瞬間にまた `ctx` へ巻き戻る
-(変換が定着せず、同期のたびに再発する)。対応は「リポジトリ全体変換の対象外にし、vendoring した
-ファイルは v1 形 (`ctx`) のまま残す」+「その出力が自分の木に入る境界 1 箇所 (アダプタ) だけで
-`ctx` → `children` を再帰変換する」。upstream 自体が v2 に移行した時点で、この境界変換は不要に
-なるので外す。
+置換スクリプトは「何件置換したか」を必ず出力して確かめます。heredoc 経由で渡した正規表現から `\b` のエスケープが剥がれ、置換が 0 件のまま素通りした実例があります。
 
-なお置換スクリプトは「何件置換したか」を必ず出力して確認する — heredoc 経由でシェルに渡した
-正規表現から `\b` (単語境界) のエスケープが剥がれ、置換が無音で 0 件のまま素通りしていた実例が
-ある (件数を出力していれば「0 件」でその場で気づけた)。
+### `tag` 必須
 
-### `tag` 必須化 (App-C からの報告)
+v1 は `tag` を省略すると `div` として扱っていましたが、v2 では **`tag` が型の上で必須**です (実行時に無ければ `console.error` + 不可視)。TypeScript なら型エラーで気づけますが、JS のまま移行している場合は実行時まで気づけません。変換したファイルで `tag` を持たないオブジェクトリテラルを別に探し、`tag: 'div'` を補います。タグの関数 (`tags.div(...)`) で書けば、この問題は起きません。
 
-もう 1 つ機械変換で見落としやすいのが `tag` の省略。v1 は `tag` を省略すると暗黙に `div` として
-扱っていたが、v2 では **`tag` が型上必須** (実行時に欠落していれば `console.error` + 不可視) なので、
-`{ children: [...] }` だけの (＝ `tag` を書いていない) 要素は v2 では動かない。`ctx`→`children` の
-機械変換だけをかけて「`tag` が無いオブジェクトが残っていないか」を見ないまま済ませると、
-TypeScript を使っていれば型エラーで気づけるが、JS のまま (`allowJs`) 移行している場合は
-実行時まで気づけない。変換対象ファイルに対して `tag` を持たないオブジェクトリテラルを別途 grep
-し、`tag: 'div'` を補う一括変換をもう 1 パス走らせておく。
+### 部品に渡す props の名前も snake_case → camelCase
 
-### 部品に渡す props 名も snake_case → camelCase の対象 (App-C からの報告、alpha.15)
+識別子 (`ui_md_pre` → `uiMdPre`) を変換しても、**部品に渡す props の名前**が snake_case のまま残りやすいです: `transform_text` / `transform_image_src` (`uiMdPre`)、`default_open`、`stroke_width` (`uiIcon`) など。
 
-識別子 (`ui_md_pre` → `uiMdPre` 等) の変換リストに載っていても、**その部品に渡す props 名**が
-snake_case のまま残りやすい: `transform_text` / `transform_image_src` (`uiMdPre`)、
-`on_resize_end` / `on_collapse_change` (`createSplitter`)、`default_open` (`createAccordion`)、
-`stroke_width` (`uiIcon`) 等。部品は未知の prop を rest スプレッドで要素にそのまま透過する契約
-(SPEC §10.5) なので、綴りが違っても `console.error` も型エラー (JS のまま移行している場合) も出ず、
-**フックが黙って無効になる** (App-C では画像相対リンクの解決 e2e が 1 本落ちて発覚)。
-唯一の実行時シグナルは alpha.15〜の dev ビルドの警告 `attribute "transform_image_src" received a
-function` (関数値が属性に落ちたときだけ。`default_open: true` のような真偽値・数値は検知できない)。
-変換スクリプトの識別子リストに、各部品の props 名 (`docs/API_AUDIT.ja.md` の一覧、または
-`dist/ui.d.ts` の `*Props` インターフェース) を含めること。
+- `create…` の部品は、開発用のビルドで、知らない名前を正しい名前の一覧付きで警告します (alpha.43〜)。
+- `ui…` の部品は、知らない props を要素の属性としてそのまま渡します。綴りが違っても型エラー (JS のまま移行した場合) も警告も出ず、**機能が黙って効かなくなります**。開発用のビルドが出すのは、関数の値が属性になったときの警告だけです。
 
-### CSS 1 枚はアプリ CSS より前に読む (App-C からの報告、alpha.15)
+変換スクリプトの識別子の一覧に、各部品の props の名前 (`dist/ui.d.ts` の `*Props`) を含めます。
 
-v1 の `css_for('ric-splitter', 'ric-md-pre', …)` は注入する部品系統を選べたので、input / textarea /
-button / select の部品 CSS を要求していないアプリではアプリ CSS と衝突する相手がそもそも無かった。
-v2 の `ricdom-ui.css` 1 枚は**常に**それらの基底 (`.ric-textarea { font-family: inherit }`、
-`.ric-select { width: 100% }`、各コントロールの `font-size` / 色) を含み、詳細度はクラス 1 つ
-(0,1,0) で `@layer` も無い。`<link>` をアプリ CSS の**後**に置くと、同じ詳細度のアプリ規則
-(`.editor-body-textarea { font-family: monospace }` 等) が後勝ちで潰される (App-C では
-等幅フォント・削除ボタンの赤・小ボタンの font-size など 15 箇所が v1 と違う見た目になっていた。
-スクリーンショット比較で発覚)。**`ricdom-ui.css` の `<link>` は `styles.css` より前** (基底 → アプリ
-上書き) に。`injectStyles()` は呼んだ時点で `<head>` 末尾に `<style>` を足すので、こちらを使う
-場合はアプリ CSS の読み込みより前に呼ぶ。v1 側で衝突していなかった基底 (`.ric-select` の
-`width: 100%` 等) はアプリ側で明示的に上書きする。
+### CSS 1 枚は、アプリの CSS より前に読む
 
-### 進め方の推奨: まず v1 依存を 1 ファイル (アダプタ) に寄せる
+v1 の `css_for(...)` は入れる部品の系統を選べたので、input / textarea / button / select の CSS を要求していないアプリでは、アプリの CSS と衝突する相手がありませんでした。v2 の `ricdom-ui.css` は**いつも**それらの基底 (`.ric-textarea { font-family: inherit }`、`.ric-select { width: 100% }`、各コントロールの `font-size` と色) を含み、詳細度はクラス 1 つで `@layer` もありません。`<link>` をアプリの CSS の**後**に置くと、同じ詳細度のアプリの規則が後勝ちで潰されます (あるパイロットでは 15 か所の見た目が v1 と違っていました)。**`ricdom-ui.css` の `<link>` はアプリの CSS より前に**置きます。`injectStyles()` は呼んだ時点で `<head>` の末尾に `<style>` を足すので、アプリの CSS より前に呼びます。
 
-第 3 号・第 4 号の移行はいずれも、最初にアプリ全体を書き換えるのではなく、**v1 の API 呼び出しを
-1 つのアダプタファイルに集約してから**移行作業に入った。アプリ本体は「アダプタが export する
-薄い関数」だけを呼ぶ形にしておき、機械変換 (`ctx`→`children` 等) をアダプタ 1 ファイルだけに絞る
-ことで、上記の「`ctx` だが ricdom ではない vnode 層」のような誤爆を防げる。両パイロットとも、この
-手順でアダプタ外への機械変換の適用をゼロに抑えられた実績がある。
+### 進め方: まず v1 への依存を 1 ファイル (アダプタ) に寄せる
+
+パイロット移行はどれも、最初にアプリ全体を書き換えず、**v1 の API 呼び出しを 1 つのアダプタのファイルに集めてから**移行に入りました。アプリ本体はアダプタが export する薄い関数だけを呼ぶ形にしておき、機械変換をアダプタ 1 ファイルに絞ることで、上の「`ctx` だが ricdom ではない層」のような誤爆を防げます。

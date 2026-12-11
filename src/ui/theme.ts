@@ -601,11 +601,8 @@ export const createTheme: (...args: CreateArgs<ThemeProps>) => ThemeInstance = (
     }
   };
   const inst = guard.part<ThemeInstance, ThemeProps>((bakedDevMode ?? isDevMode()) && { palette: 'string', density: 'string', fontSize: 'string', vars: 'any' }, () => null);
-  // 部品が持つ値は、渡さなくても既定の値で入っている (ほかの部品の open・value と同じ。s.theme.palette がいつも読める)
-  const p = guard.props;
-  p.palette ??= 'light';
-  p.density ??= 'comfortable';
-  p.fontSize ??= 'md';
+  // 渡していない指定は持たない (描くときの既定は light・comfortable・md)。既定の値で最初から入っているのは、
+  // 部品が自分で変えて onXChange で知らせる値だけ (dialog の open など、設計書 §72.4)。テーマは自分では変わらない
   inst.attach = (host) => {
     guard.attach(host);
     paint();

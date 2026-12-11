@@ -387,7 +387,10 @@ The props of a component are read and written like the properties of any object.
 helpers work on a component too: `bindSelect(s.tabs, 'value', { options: ['a', 'b'] })` shows and
 changes the selected tab. A name the component does not have (`s.dlg.opne = true`) is reported in
 the development build, with the names it has. `{ ...s.dlg }` is a copy of what it holds: the props
-you gave and its own values (`open`, `value`, `size`, …), which are there from the start.
+you gave, and the values it changes by itself (those with an `onXChange`: `open`, `value`, `size`,
+`openFolders`), which are there from the start. A prop you did not give is not there, even if the
+component has a default for it: give the props you want to read. The copy is shallow: an array in
+it is the component's own array, so do not change it in place.
 
 Props given to the drawing call (`s.dlg({ … })` inside `render`) are merged first and then it
 draws. That is for a component drawn at several places (see "One component at several places"

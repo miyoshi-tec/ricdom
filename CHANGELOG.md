@@ -30,11 +30,17 @@ ordinary properties, so the theme is changed like everything else.
     (`s.dlg.opne = true`) logs a warning with the names it has, and assigning to a method
     (`s.toast.show = …`) logs an error. Before, `s.dlg.open = true` only told you that it did
     nothing.
-  - **A copy, `{ ...s.dlg }`**: the props you gave and the component's own values, which are there
-    from creation (`open` of dialog, popup, dropdown, splitter and collapse box; `size` of splitter;
-    `value` of tabs and accordion; `openFolders` of the tweak panel; `palette`, `density` and
-    `fontSize` of the theme). Functions are evaluated, `on…` stay functions; no children, no
-    methods; a shallow copy, fixed at the time it is taken.
+  - **A copy, `{ ...s.dlg }`**: the props you gave, and the values the component changes by
+    itself — those with an `onXChange` (`open` of dialog, popup, dropdown and splitter; `size` of
+    splitter; `value` of tabs and accordion; `openFolders` of the tweak panel) — which are there
+    from creation. A prop that was not given is not there, even when the component has a default
+    for it (`createTheme()` lists nothing and draws `light`); `''` is a value that was given.
+    Functions are evaluated, `on…` stay functions; no children, no methods. A shallow copy, fixed
+    at the time it is taken: an array in it is the component's own, so changing it in place
+    changes the component without a draw.
+  - **Several props at once**: `s.dlg({ open: true, title })` and
+    `Object.assign(s.dlg, { open: true, title })` both draw once and call `onOpenChange` once; the
+    call stores every prop before `onOpenChange`, `Object.assign` assigns them one by one.
   - **Components stay out of `JSON.stringify(app)`**, as before: loading saved data with
     `Object.assign(app, saved)` would otherwise replace them. To save what a component holds, save
     `{ ...app.theme }` and load it with `Object.assign(app.theme, saved)`.
@@ -43,8 +49,8 @@ ordinary properties, so the theme is changed like everything else.
   It themes the app: the element it is mounted on, and its dialogs, menus, toasts and tooltips
   (the auto portal, and the app's container inside `portalTo`). It does not touch `document.body`,
   so two apps on one page keep their own themes. `s.theme.palette = 'dark'` and
-  `bindSelect(s.theme, 'palette', …)` change it. It is not drawn. Its defaults are `'light'`,
-  `'comfortable'` and `'md'`. Removing it (`app.unmount()`, `delete app.theme`, assigning another
+  `bindSelect(s.theme, 'palette', …)` change it. It is not drawn. Not given, `palette`, `density`
+  and `fontSize` are drawn as `'light'`, `'comfortable'` and `'md'`. Removing it (`app.unmount()`, `delete app.theme`, assigning another
   theme) puts back the inline `--ric-*` / `color-scheme` properties and the `data-ricdom-theme`
   attribute that the element had before. A second `createTheme` in the same app logs an error.
   The page around the app's element is not painted: give the element the size of the page, or call
@@ -108,7 +114,7 @@ ordinary properties, so the theme is changed like everything else.
 
 The English text is shorter than the escaped Japanese: core 5,585 → 5,350 bytes, `ricdom/ui`
 27,002 → 26,592, `ricdom/md-editor` 5,665 → 5,480. Then the props as properties and the theme
-component: core 5,350 → 5,357, `ricdom/ui` 26,592 → 27,350, `ricdom/md-editor` 5,480 → 5,806.
+component: core 5,350 → 5,357, `ricdom/ui` 26,592 → 27,296, `ricdom/md-editor` 5,480 → 5,806.
 
 ## [2.0.0-alpha.45] — one notation for the components that keep state
 

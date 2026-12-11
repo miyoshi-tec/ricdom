@@ -336,7 +336,8 @@ createApp('#app', {
 
 - `bind…` helpers work on components: `bindSelect(s.tabs, 'value', { options: ['list', 'chart'] })`.
 - A wrong prop name (`s.rename.opne = true`) is reported in the development build. Methods (`s.toast.show`) cannot be assigned.
-- `{ ...s.rename }` is a copy of the props: the ones you gave and the component's own values (`open`, `value`, `size`, …), which are there from the start. Not the children, not the methods. A copy: changing it does not change the component.
+- `{ ...s.rename }` is a copy of the props: the ones you gave, and the values the component changes by itself (those with an `onXChange`: `open`, `value`, `size`, `openFolders`), which are there from the start. A prop you did not give is `undefined`, even if the component has a default: give the props you read (`createTheme({ palette: 'light' })`). Not the children, not the methods. A shallow copy: assigning to it changes nothing, but an array in it is the component's own array; do not change it in place (`push`), assign a new one.
+- Several props at once: `s.rename({ open: true, title: 'x' })` and `Object.assign(s.rename, { open: true, title: 'x' })` both draw once and call `onOpenChange` once. The call stores all props before `onOpenChange`; `Object.assign` assigns one after the other.
 
 **3. A value stays as it was when you gave it. A function is called at every draw.** Every prop except the `on…` handlers, and every child, can be a function `(s) => …`; it gets the app's state. Content that shows state must be a function. In the example above, `bindInput(s, 'name')` without `(s) =>` would not even have an `s`; and `title: 'Rename ' + state.name` would keep the first name forever, while `title: (s) => 'Rename ' + s.name` follows it.
 
@@ -764,7 +765,7 @@ With a bundler, `import { plus } from 'ricdom/icons'`. It exports: `arrowDown`, 
 
 `TabsProps`:
 - `items: TabItem[]` — `TabItem` = `{ key, label, children? }`; `children` can be a function `(s) => …`
-- `value?: string` — the key of the current tab. Default: the first item (in `props.value` from the start, like every default; when `items` is a function, after the first draw)
+- `value?: string` — the key of the current tab. Default: the first item (readable as `s.tabs.value` from the start; when `items` is a function, after the first draw)
 - `onValueChange?: (next: string, detail: { reason: 'user' | 'api' }) => void`
 - `variant?: 'line' | 'pill'` (default `'line'`)
 

@@ -324,3 +324,36 @@ describe('createMdEditor: dispose', () => {
     errorSpy.mockRestore();
   });
 });
+
+// value は uiTextarea と同じ「制御された欄」: 描くたびに value を書く。渡さなければ '' を書く
+// (uiInput・uiTextarea・uiSelect と同じ既定)。打った文字を残すには、oninput で state に入れて value で渡す。
+// 部品の写し ({ ...md }) には、渡したときだけ並ぶ (部品が自分で変える値ではないので、既定の値は入らない)
+describe('createMdEditor: value は uiTextarea と同じ (渡さなければ "")', () => {
+  for (const highlight of ['markdown', 'none'] as const) {
+    it(`highlight: '${highlight}': value を渡さなければ、描き直しで '' になる。写しには並ばない`, async () => {
+      setupApp();
+      const app = createApp('#app', { n: 0, md: createMdEditor({ highlight }) }, (s) => [String(s.n), s.md()]);
+      await flush();
+      const ta = document.querySelector('#app textarea') as HTMLTextAreaElement;
+      ta.value = 'typed';
+      app.n += 1;
+      await flush();
+      expect(ta.value).toBe('');
+      expect({ ...app.md }).toEqual({ highlight });
+      app.unmount();
+    });
+  }
+
+  it('oninput で state に入れて value で渡すと、打った文字が残る', async () => {
+    setupApp();
+    const app = createApp('#app', { n: 0, body: '', md: createMdEditor({ value: (s: { body: string }) => s.body, oninput: (ev: Event) => { app.body = (ev.target as HTMLTextAreaElement).value; } }) }, (s) => [String(s.n), s.md()]);
+    await flush();
+    const ta = document.querySelector('#app textarea') as HTMLTextAreaElement;
+    ta.value = 'typed';
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    app.n += 1;
+    await flush();
+    expect(ta.value).toBe('typed');
+    app.unmount();
+  });
+});

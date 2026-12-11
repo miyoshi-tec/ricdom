@@ -241,6 +241,5 @@ export const createCollapseBox: (...args: CreateArgs<CollapseBoxProps, RicNode>)
   };
   inst.idFor = idFor;
 
-  guard.props.open ??= false; // 部品が持つ値は、渡さなくても既定の値で入っている (§72)
   return guard.expose(inst);
 };

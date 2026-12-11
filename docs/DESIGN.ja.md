@@ -228,15 +228,15 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 
 `{ ...s.part }`・`Object.keys(s.part)`・`for…in` は、どの部品でも次の規則。
 
-- **並ぶもの**: 部品が持っている指定 = 渡した指定 (作るとき・呼んだとき・代入したとき・指定を渡して描いたとき) と、**部品の値**。部品の値は、渡さなくても既定の値で入っている: `open` (dialog・popup・dropdown・splitter・collapseBox)、`size` (splitter)、`value` (tabs・accordion)、`openFolders` (tweakPanel)、`palette`・`density`・`fontSize` (theme)。ほかの指定 (`width` など) は、渡したものだけ並ぶ。`children` とメソッドは並ばない (`s.dlg.children` で読む)。
+- **並ぶもの**: 部品が持っている指定 = 渡した指定 (作るとき・呼んだとき・代入したとき・指定を渡して描いたとき) と、**部品が自分で変える値** (onXChange で知らせる値: `open` (dialog・popup・dropdown・splitter)、`size` (splitter)、`value` (tabs・accordion)、`openFolders` (tweakPanel))。自分で変える値だけは、渡さなくても既定の値で入っている。ほかの指定は、既定の値があっても、渡したものだけ並ぶ (未指定は並ばない、`''` を渡せば `''` で並ぶ、`delete` で未指定に戻る)。`children` とメソッドは並ばない (`s.dlg.children` で読む)。(72.10 で、試作の例外 2 つを消してこの形にした)
 - **値**: 読んだときと同じ。関数で渡した指定は、アプリの state で呼んだ値 (アプリに置く前は関数のまま)。`on…` は関数のまま (JSON には入らない。ふつうのオブジェクトと同じ)。
-- **浅いコピー**: 配列やオブジェクトは、部品が持っているものそのもの。複製しない。スナップショットは取った時点の値で、あとで部品が変わっても変わらない。
+- **浅いコピー**: 写しのオブジェクトは新しく、そのプロパティに代入しても部品は変わらない。中の配列やオブジェクトは、部品が持っているものそのもの (`{ ...s.acc }.value === s.acc.value`)。その場で変えると (`push`)、部品の値も変わるが、描き直しも onXChange も起きない (state の配列と同じ。新しい配列を代入する)。関数で渡した指定は、関数が返したものそのもの。写しは取った時点の値で、あとで部品の指定が置き換わっても変わらない。
+- **写しを代入し直す** (`Object.assign(s.theme, saved)`) と、関数で渡した指定は写した時点の値に置き換わり、state に付いていかなくなる。戻したい指定だけを代入する。
 - **JSON**: 部品は関数なので、`JSON.stringify(s.part)` は `undefined`、`JSON.stringify(app)` からは抜ける (JavaScript の関数と同じ)。JSON は `JSON.stringify({ ...s.theme })` で作る。
     - `toJSON` を持たせる案は試して、やめた。持たせると `JSON.stringify(app)` に部品が入り、読み込みで `Object.assign(app, saved)` やキーごとの代入をすると、部品がただのオブジェクトに置き換わって外れる。§70.6 で決めた「state を丸ごと保存しても、部品が黙って抜けるので困らない」が崩れる。`toJSON(key)` の `key` で「直接のときだけ書き出す」こともできるが、`JSON.stringify(s.theme)` と `JSON.stringify({ theme: s.theme })` で結果が変わる例外になる。
     - 再検討の条件: `JSON.stringify(s.part)` が `undefined` で困ったという報告が来たとき。
-- **試作から直したこと**: 部品の値が既定で入っていたのは、利用者の操作で変わる値 (onXChange で知らせる値) だけで、`createCollapseBox` の `open` と `createTheme` の 3 つは渡したときだけだった。`createTheme()` で作ると `s.theme.palette` が `undefined` になり、`s.theme.palette === 'light' ? 'dark' : 'light'` の切り替えが 1 回目に効かない。既定の値を入れた。
-- **値を持たない部品**: `createMdEditor` と `createScrollPane` は、textarea・div の属性をそのまま受ける部品 (今までどおり)。`createMdEditor` の `value` は textarea の属性で、部品の値ではない。既定の `''` を入れると、`value` を渡さずに使う形 (textarea が値を持つ) で、描くたびに入力が消える。`createToast`・`createFocusWhen` は指定を持たない。`createTooltip` は描くときに指定を渡す部品で、渡したものが並ぶ。
-- テスト: 全部の部品 (14) について、部品の値が既定で並ぶこと、`children` とメソッドが並ばないこと、`JSON.stringify(part)` が `undefined` で `JSON.stringify(app)` から部品が抜けること。並ぶ名前・評価した値・`on…`・浅いコピー・取った時点の値。
+- **値を持たない部品**: `createMdEditor` と `createScrollPane` は、textarea・div の属性をそのまま受ける部品 (今までどおり)。`createMdEditor` の `value` は textarea の値で、変えるのは利用者とアプリ (oninput)。部品が自分で変える値ではないので、渡したときだけ並ぶ。`createToast`・`createFocusWhen` は指定を持たない。`createTooltip` は描くときに指定を渡す部品で、渡したものが並ぶ。
+- テスト: 全部の部品 (14) について、並ぶのが「渡した指定 + 自分で変える値」ちょうどであること、`children` とメソッドが並ばないこと、`JSON.stringify(part)` が `undefined` で `JSON.stringify(app)` から部品が抜けること。並ぶ名前・評価した値・`on…`・浅いコピー・取った時点の値。
 
 ### 72.5 テーマを外すと、マウント先を当てる前の状態に戻す (オーナーの確認依頼 2)
 
@@ -253,7 +253,7 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 
 ### 72.7 大きさ (gzip、min)
 
-コア 5,350 → 5,357 (+7、`host.roots`)、ui 26,592 → 27,350 (+758)、md-editor 5,480 → 5,806 (+326、`expose` を含むため)。ui は、値を返す関数と読む関数を消した分を、`expose` と部品の `createTheme` が上回った。`toJSON` をやめた分 (72.4) と、どのパレットにもある `--ric-color-fg-muted` / `--ric-color-border` を補う処理 (パレットが必ず決まるので通らない) を消した分で、試作より 72 バイト小さい。
+コア 5,350 → 5,357 (+7、`host.roots`)、ui 26,592 → 27,296 (+704。72.10 で既定値 2 か所を消して 27,350 から 54 減)、md-editor 5,480 → 5,806 (+326、`expose` を含むため)。ui は、値を返す関数と読む関数を消した分を、`expose` と部品の `createTheme` が上回った。`toJSON` をやめた分 (72.4) と、どのパレットにもある `--ric-color-fg-muted` / `--ric-color-border` を補う処理 (パレットが必ず決まるので通らない) を消した分で、試作より 72 バイト小さい。
 
 ### 72.8 テスト
 
@@ -270,6 +270,26 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 - AI 向けの完全な例 (`docs/llms/examples/`): 中身を中央に寄せる `main { max-width; margin: 0 auto }` は、テーマが `#app` だけを塗るので、まわりが塗られなくなる。`#app { min-height: 100vh; padding: 16px max(16px, (100% - 幅) / 2) }` にして、`#app` がページを覆ったまま中央に寄せる。
 - サイトのナビバー (`examples/_nav.js`) は、どのアプリのものでもない `<body>` にテーマを当てるので `applyTheme(document.body, { palette })` のまま (書き方だけ変えた)。
 - 監査の記録 (`docs/API_AUDIT.ja.md`、`docs/V1_PARITY_AUDIT.ja.md`) は、その時点の記録なので書き換えない。
+
+### 72.10 公開前の確認 3 点 (オーナー、2026-12-11「alpha.46として公開する方向で進めてください」)
+
+**1. mdEditor の `value` の例外を、一般的な規則にできないか → できた。例外は mdEditor ではなく、試作が足した 2 か所だった。**
+
+- 規則: **部品が自分で変えて onXChange で知らせる値だけが、渡さなくても既定の値で入っている。ほかの指定は、既定の値があっても、渡したときだけ入る** (未指定と `''` は別。`''` は渡した値)。onXChange の有無で決まるので、部品ごとに覚えることが無い。
+- この規則に合わなかったのは、72.4 の試作で足した `createCollapseBox` の `open` と `createTheme` の `palette`・`density`・`fontSize` の既定値 (どちらも自分では変えない)。消した (コードが減る)。`createTheme()` の `s.theme.palette` は `undefined` になり、描くときの既定は light。読む・bind する指定は渡す (`createTheme({ palette: 'light' })`、文書の例はみなそう書いている)。
+    - 失うもの: 指定を渡さずに `s.theme.palette === 'light' ? 'dark' : 'light'` と切り替えると、1 回目は light を代入するだけで見た目が変わらない。ほかの部品の `width` などと同じ扱いで、例外を作らない方を取った (オーナーの「互換性より簡潔さと一貫性」)。
+    - 再検討の条件: 渡していない指定が `undefined` と読めて困ったという報告。そのときは「既定の値を持つ指定は全部、最初から入れる」にそろえる案 (部品ごとに既定の表が要る) と比べる。
+- **前回の報告の誤り**: mdEditor の `value` に既定の `''` を入れない理由を「`value` を渡さずに使うと、描くたびに入力が消えるから」と書いたが、誤り。mdEditor は `uiTextarea` と同じ制御された欄で、`value` を渡さなければ、もともと描くたびに `''` を書く (uiInput・uiTextarea・uiSelect は `value` を常に書く。§3.2 の編集中ガードの間だけ書かない)。並ばない本当の理由は、部品が自分で変える値ではないこと。テストで事実を固定した (`tests/mdEditor/mdEditor.test.ts`: 渡さなければ描き直しで `''`、oninput と value で文字が残る)。
+
+**2. 写しが浅いコピーであることを正確に説明できているか → 足りなかった。** 「配列やオブジェクトは部品のものそのもの」だけで、何が起きるかを書いていなかった。SPEC §6 と 72.4 に、写しへの代入は部品を変えない、中の配列をその場で変えると部品の値が描き直しも知らせも無く変わる (state の配列と同じ)、写しを代入し直すと関数の指定が値に置き換わる、を書いた。どれもテストで確かめた。
+
+**3. `Object.assign(part, { a, b })` と `part({ a, b })` の違い (render の外)**
+
+- 同じこと: どちらも同じ入口 (update) を通る。描き直しは次の描画の 1 回にまとまる (スケジューラが頼みをまとめる、§4)。onXChange は変わった値ごとに 1 回。開発用の検査も同じ。
+- 違い: 知らせの時点。呼ぶ形は、全部の指定を入れてから onXChange を呼ぶ。`Object.assign` は 1 つずつ代入するので、前の指定の onXChange の中では、後の指定はまだ前の値。
+- render の中では、呼ぶ形は描く、代入は変更 (もう 1 回の描画を頼む。state への代入と同じで、render の中に書かない)。
+- 統一しない理由: `Object.assign` は JavaScript の決まりで 1 つずつ代入する。部品の側で束ねる仕組み (次のタスクまで知らせを遅らせる) を入れると、1 つの代入の知らせが遅れる例外ができる。違いは事実として書く。
+- テスト: `tests/ui/partAssign.test.ts` (描画 1 回・知らせ 1 回・知らせの時点)。
 
 ## 71. AI にリバーシを書かせた評価 (3 件) への対応 (2026-12-11、オーナー決定「おすすめの順で進めてください」)
 
