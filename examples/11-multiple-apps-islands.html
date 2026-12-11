@@ -95,11 +95,11 @@
     put('title', t('Apps inside an existing page', { ja: '既存のページにアプリを埋め込む' }));
     put('lead', t('This article is plain HTML. The boxes in it are separate ricdom apps.', { ja: 'この記事は普通の HTML です。中の箱が、それぞれ別の ricdom アプリです。' }));
     put('h-apps', t('1. Two apps, two states, two themes', { ja: '1. アプリが 2 つ、状態も 2 つ、テーマも 2 つ' }));
-    put('p-apps', t('Each createApp call draws into its own element and keeps its own state. The right one is always dark: a theme belongs to an element, not to the page.', { ja: 'createApp は呼ぶたびに、自分の要素の中だけを描き、自分の状態を持ちます。右の箱はいつも dark です。テーマはページではなく、要素に付きます。' }));
+    put('p-apps', t('Each createApp call draws into its own element and keeps its own state. The right one is always dark: a theme belongs to an app, not to the page.', { ja: 'createApp は呼ぶたびに、自分の要素の中だけを描き、自分の状態を持ちます。右の箱はいつも dark です。テーマはページではなく、アプリに付きます。' }));
     put('h-island', t('2. An island: a canvas that ricdom leaves alone', { ja: '2. 島: ricdom が触らない canvas' }));
     put('p-island', t('The controls are drawn by ricdom. The canvas is drawn by an animation loop of its own.', { ja: '操作する部分は ricdom が描きます。canvas は、独自のアニメーションのループが描きます。' }));
     put('h-portal', t('3. Where a dialog is drawn: portalTo', { ja: '3. ダイアログをどこに描くか: portalTo' }));
-    put('p-portal', t('Both boxes are dark and open the same dialog. The left dialog is dark like its app; the right one follows the page.', { ja: 'どちらの箱も dark で、同じダイアログを開きます。左のダイアログはアプリと同じ dark に、右のダイアログはページのテーマになります。' }));
+    put('p-portal', t('Both boxes are dark and open the same dialog. The left one draws it inside the app, the right one into an element outside the app. Both dialogs are dark: the theme of an app goes with its dialogs.', { ja: 'どちらの箱も dark で、同じダイアログを開きます。左はアプリの中に、右はアプリの外の要素にダイアログを描きます。どちらのダイアログも dark です。アプリのテーマは、そのダイアログにも付いていきます。' }));
   };
   fillArticle();
 
@@ -116,18 +116,17 @@
     ),
   ));
 
-  // App B has a theme of its own. applyTheme sets the theme's CSS variables on the element you give
-  // it, so the components inside that element use them. The rest of the page keeps the theme chosen
-  // in the nav bar.
-  // アプリ B は自分のテーマを持ちます。applyTheme は、渡した要素にテーマの CSS 変数を設定するので、
-  // その要素の中の部品がそれを使います。ページのほかの部分は、ナビバーで選んだテーマのままです。
-  U.applyTheme(document.getElementById('app-b'), { theme: 'dark' });
+  // App B has a theme of its own: createTheme placed in its state. The theme sets its CSS variables
+  // on the app's element, so the components inside use them. The rest of the page keeps the theme
+  // chosen in the nav bar.
+  // アプリ B は自分のテーマを持ちます。state に置いた createTheme です。テーマはアプリの要素に CSS 変数を
+  // 設定するので、中の部品がそれを使います。ページのほかの部分は、ナビバーで選んだテーマのままです。
 
   // Apps talk to each other through ordinary JavaScript: this button assigns to app A's state,
   // and app A redraws by itself.
   // アプリ同士のやりとりは、普通の JavaScript です。このボタンはアプリ A の状態に代入し、
   // アプリ A は自分で描き直します。
-  const appB = ricdom.createApp('#app-b', { clicks: 0 }, (s) => div(
+  const appB = ricdom.createApp('#app-b', { clicks: 0, theme: U.createTheme({ palette: 'dark' }) }, (s) => div(
     U.uiText(t('App B (always dark)', { ja: 'アプリ B (いつも dark)' })),
     U.uiRow(
       U.uiButton(
@@ -209,17 +208,17 @@
 
   // ── 3. portalTo ──────────────────────────────────────────────────────────────────────────────
   // Dialogs, popups and toasts are not drawn where you call them: each app draws them into one
-  // extra element, its "portal". By default the portal is created inside the app's own element, so
-  // a dialog inherits the app's theme. `portalTo` names another element to use instead; here it
-  // sits directly under <body>, so the dialog takes the page's theme. The app adds a container of
-  // its own inside that element and draws there, so the element may hold other content, and
-  // several apps may share it.
+  // extra element, its "portal". By default the portal is created inside the app's own element.
+  // `portalTo` names another element to use instead; here it sits directly under <body>, outside
+  // every app. The app adds a container of its own inside that element and draws there, so the
+  // element may hold other content, and several apps may share it. The app's theme is applied to
+  // that container too, so the dialog keeps the app's theme in both places.
   // ダイアログ・ポップアップ・トーストは、呼び出した場所には描かれません。アプリごとに 1 つある
-  // 「ポータル」という要素にまとめて描かれます。既定ではポータルはアプリ自身の要素の中に作られるので、
-  // ダイアログはアプリのテーマを受け継ぎます。`portalTo` で別の要素を指定できます。ここでは
-  // <body> の直下の要素を指定しているので、ダイアログはページのテーマになります。
+  // 「ポータル」という要素にまとめて描かれます。既定ではポータルはアプリ自身の要素の中に作られます。
+  // `portalTo` で別の要素を指定できます。ここでは、どのアプリの外側にもある <body> の直下の要素を指定しています。
   // アプリはその要素の中に自分専用の入れ物を足して、そこへ描きます。そのため、その要素にほかの内容があっても、
-  // 複数のアプリで同じ要素を使ってもかまいません。
+  // 複数のアプリで同じ要素を使ってもかまいません。アプリのテーマはその入れ物にも当たるので、
+  // ダイアログはどちらの場所でもアプリのテーマのままです。
   //
   // Each of the two apps has a dialog of its own. A dialog keeps state (open or closed), so it is a
   // part: it works once it is placed on the first level of an app's state, and it is written there
@@ -236,17 +235,17 @@
   // 部品に渡した値は、渡した時点の内容のままです。関数を渡すと、部品を描くたびに、アプリの state を引数にして呼ばれます。
   // 文字は t() を通すので、関数で渡しています (`title` はもともと関数です)。こうすると、言語の切り替えに合わせて変わります。
   const makeDialogApp = (selector, title, options) => {
-    U.applyTheme(document.querySelector(selector), { theme: 'dark' });
     return ricdom.createApp(
       selector,
       {
+        theme: U.createTheme({ palette: 'dark' }),
         dlg: U.createDialog(
           {
             trigger: () => U.uiButton({ variant: 'primary' }, t('Open dialog', { ja: 'ダイアログを開く' })),
             title,
-            actions: (s) => [U.uiButton({ variant: 'primary', onclick: () => { s.dlg({ open: false }); } }, t('Close', { ja: '閉じる' }))],
+            actions: (s) => [U.uiButton({ variant: 'primary', onclick: () => { s.dlg.open = false; } }, t('Close', { ja: '閉じる' }))],
           },
-          () => t('Compare my colours with the box that opened me.', { ja: '開いた箱と、このダイアログの色を見比べてください。' }),
+          () => t('My colours are those of the app that opened me, wherever I am drawn.', { ja: 'このダイアログの色は、どこに描かれても、開いたアプリのテーマです。' }),
         ),
       },
       (s) => U.uiRow(U.uiText({ class: 'nowrap' }, title()), s.dlg()),

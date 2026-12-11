@@ -18,8 +18,8 @@
   .note { margin: 0.75rem 0 0.5rem; color: var(--ric-color-fg-muted); }
   .demo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
   .demo--stack { flex-direction: column; align-items: flex-start; }
-  /* The box that gets its own theme. Its gap follows the density chosen for the box.
-     自分のテーマを持つ箱です。すき間 (gap) は、箱に選んだ密度に従います。 */
+  /* The box that gets its own theme: a second app is mounted on it. Its gap follows the density chosen for the box.
+     自分のテーマを持つ箱です。2 つ目のアプリをここにマウントします。すき間 (gap) は、箱に選んだ密度に従います。 */
   .themed-box {
     display: flex;
     flex-direction: column;
@@ -46,6 +46,7 @@
 -->
 <main>
   <div id="app"></div>
+  <div id="box" class="themed-box"></div>
 </main>
 
 <!-- Optional: highlight.js colours the code in this site's Source view. ricdom does not need it.
@@ -89,34 +90,29 @@
     loader: {"p":"M12 3v3M12 18v3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M3 12h3M18 12h3M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"},
   };
 
-  // The values offered in the last section. `theme` has seven built-in names; five are listed here.
-  // 最後の節で選べる値です。`theme` の組み込みの名前は 7 つあり、ここではそのうち 5 つを並べています。
-  const THEMES = ['light', 'dark', 'teal', 'cyber', 'aqua'];
+  // The values offered in the last section. `palette` has seven built-in names; five are listed here.
+  // 最後の節で選べる値です。`palette` の組み込みの名前は 7 つあり、ここではそのうち 5 つを並べています。
+  const PALETTES = ['light', 'dark', 'teal', 'cyber', 'aqua'];
   const DENSITIES = ['comfortable', 'compact', 'tight'];
   const FONT_SIZES = ['sm', 'md', 'lg'];
 
-  // A helper for the last section: one small button per value. The current value is drawn as
-  // `primary`; a click stores the new value in state and themes the box again.
-  // 最後の節のための補助です。値ごとに小さなボタンを 1 つ作ります。いま選ばれている値は `primary` の
-  // 見た目にし、クリックされたら新しい値を状態に入れて、箱にテーマを当て直します。
+  // A helper for the last section: one small button per value. The theme is a component in the
+  // state, and its props are read and written like an object's: s.theme.palette reads the current
+  // value (drawn as `primary`), and a click assigns the new one. The theme follows by itself.
+  // 最後の節のための補助です。値ごとに小さなボタンを 1 つ作ります。テーマは state に置いた部品で、
+  // 指定はオブジェクトと同じように読み書きできます。s.theme.palette でいまの値を読み (`primary` の
+  // 見た目にします)、クリックで新しい値を代入します。テーマはそれに従って変わります。
   const choices = (s, key, values) =>
     values.map((value) =>
       U.uiButton(
-        {
-          size: 'sm',
-          variant: s[key] === value ? 'primary' : 'default',
-          onclick: () => {
-            s[key] = value;
-            themeBox();
-          },
-        },
+        { size: 'sm', variant: s.theme[key] === value ? 'primary' : 'default', onclick: () => { s.theme[key] = value; } },
         value,
       ),
     );
 
   const app = ricdom.createApp(
     '#app',
-    { clicks: 0, theme: 'aqua', density: 'compact', fontSize: 'md' },
+    { clicks: 0 },
     (s) => div(
       h1({ class: 'page-title' }, t('Buttons, text, icons and themes', { ja: 'ボタン・テキスト・アイコン・テーマ' })),
       p(
@@ -216,59 +212,46 @@
         span(U.uiIcon(ICONS.loader, { spin: true }), ' ', t('Loading…', { ja: '読み込んでいます…' })),
       ),
 
-      // ── applyTheme ──
-      // `ref: 'box'` makes this element available as app.refs.get('box'), so themeBox() (below
-      // createApp) can hand it to applyTheme. The components inside are the same as above.
-      // `ref: 'box'` を付けると、この要素を app.refs.get('box') で取り出せます。createApp の下にある
-      // themeBox() が、それを applyTheme に渡します。中の部品は、上で使ったものと同じです。
-      h2({ class: 'section' }, 'applyTheme'),
+      // ── createTheme ──
+      // The box below is a second app, mounted on <div id="box">. It has a theme of its own.
+      // 下の箱は、<div id="box"> にマウントした 2 つ目のアプリです。自分のテーマを持ちます。
+      h2({ class: 'section' }, 'createTheme'),
       p(
         { class: 'note' },
         t(
-          'applyTheme(element, { theme, density, fontSize }) themes one element and everything inside it. The box below has a theme of its own; the rest of the page keeps the one chosen in the nav bar.',
-          { ja: 'applyTheme(要素, { theme, density, fontSize }) は、1 つの要素とその中身全体にテーマを当てます。下の箱は自分のテーマを持ち、ページのほかの部分はナビバーで選んだテーマのままです。' },
-        ),
-      ),
-      div({ class: 'demo' }, 'theme', ...choices(s, 'theme', THEMES)),
-      div({ class: 'demo', style: { marginTop: '0.5rem' } }, 'density', ...choices(s, 'density', DENSITIES)),
-      div({ class: 'demo', style: { marginTop: '0.5rem' } }, 'fontSize', ...choices(s, 'fontSize', FONT_SIZES)),
-      div(
-        { ref: 'box', class: 'themed-box' },
-        U.uiText({ variant: 'title' }, t('A box with its own theme', { ja: '自分のテーマを持つ箱' })),
-        U.uiText(t('density changes the height, padding and gaps of controls; fontSize changes the size of the text.', { ja: 'density はコントロールの高さ・余白・すき間を、fontSize は文字の大きさを変えます。' })),
-        U.uiText({ variant: 'muted' }, t('The other built-in themes are on the "Themes and frosted glass" page.', { ja: 'ほかの組み込みテーマは「テーマとフロストガラス」のページにあります。' })),
-        div(
-          { class: 'demo' },
-          U.uiButton('default'),
-          U.uiButton({ variant: 'primary' }, U.uiIcon(ICONS.check), 'primary'),
-          U.uiButton({ variant: 'ghost' }, 'ghost'),
+          'createTheme({ palette, density, fontSize }) placed in the state themes the app: the element it is mounted on and everything inside it. The box below is an app with a theme of its own; the rest of the page keeps the one chosen in the nav bar.',
+          { ja: 'state に置いた createTheme({ palette, density, fontSize }) は、そのアプリ (マウント先の要素とその中身全体) にテーマを当てます。下の箱は自分のテーマを持つアプリで、ページのほかの部分はナビバーで選んだテーマのままです。' },
         ),
       ),
     ),
   );
 
-  // applyTheme writes the theme as CSS variables onto the one element it is given, and every
-  // component inside that element uses them. `density` is comfortable (the default), compact or
-  // tight; `fontSize` is sm, md (the default) or lg.
-  // The state can be read from `app` the same way as from `s` inside render.
-  // applyTheme は、渡された 1 つの要素にテーマを CSS 変数として書き込み、その要素の中の部品がそれを使います。
-  // `density` は comfortable (既定)・compact・tight、`fontSize` は sm・md (既定)・lg のどれかです。
-  // 状態は、render の中の `s` と同じように `app` からも読めます。
-  const themeBox = () => {
-    U.applyTheme(app.refs.get('box'), { theme: app.theme, density: app.density, fontSize: app.fontSize });
-  };
-
-  // Theme the box once at the start. createApp has already drawn the page by the time it returns,
-  // so the box exists here. (Site helper: the nav bar does the same for the whole page, by calling
-  // applyTheme on <body>. In your own app, call it once on your app's element.)
-  // 最初に 1 回、箱にテーマを当てます。createApp は戻ってきた時点でもうページを描き終えているので、
-  // ここで箱は存在しています。(サイトの補助: ナビバーは <body> に applyTheme を呼んで、ページ全体に
-  // 同じことをしています。自分のアプリでは、アプリの要素に 1 回呼んでください。)
-  themeBox();
+  // The box. `density` is comfortable (the default), compact or tight; `fontSize` is sm, md (the
+  // default) or lg. The theme does not need to be drawn: being in the state is enough.
+  // 箱です。`density` は comfortable (既定)・compact・tight、`fontSize` は sm・md (既定)・lg のどれかです。
+  // テーマは描かなくても効きます。state に置くだけです。
+  const box = ricdom.createApp(
+    '#box',
+    { theme: U.createTheme({ palette: 'aqua', density: 'compact', fontSize: 'md' }) },
+    (s) => [
+      div({ class: 'demo' }, 'palette', ...choices(s, 'palette', PALETTES)),
+      div({ class: 'demo' }, 'density', ...choices(s, 'density', DENSITIES)),
+      div({ class: 'demo' }, 'fontSize', ...choices(s, 'fontSize', FONT_SIZES)),
+      U.uiText({ variant: 'title' }, t('A box with its own theme', { ja: '自分のテーマを持つ箱' })),
+      U.uiText(t('density changes the height, padding and gaps of controls; fontSize changes the size of the text.', { ja: 'density はコントロールの高さ・余白・すき間を、fontSize は文字の大きさを変えます。' })),
+      U.uiText({ variant: 'muted' }, t('The other built-in palettes are on the "Themes and frosted glass" page.', { ja: 'ほかの組み込みパレットは「テーマとフロストガラス」のページにあります。' })),
+      div(
+        { class: 'demo' },
+        U.uiButton('default'),
+        U.uiButton({ variant: 'primary' }, U.uiIcon(ICONS.check), 'primary'),
+        U.uiButton({ variant: 'ghost' }, 'ghost'),
+      ),
+    ],
+  );
 
   // Site helper: t() returns a plain string, so draw again once when the language changes.
   // サイトの補助: t() の戻り値はただの文字列なので、言語が変わったら 1 回描き直します。
-  onLangChange(() => app.renderNow());
+  onLangChange(() => { app.renderNow(); box.renderNow(); });
 </script>
 </body>
 </html>

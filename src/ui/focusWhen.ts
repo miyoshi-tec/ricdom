@@ -93,5 +93,5 @@ export const createFocusWhen: () => FocusWhenInstance = (...args: unknown[]) => 
     guard.dispose();
   };
 
-  return inst;
+  return guard.expose(inst);
 };

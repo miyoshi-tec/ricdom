@@ -110,5 +110,5 @@ export const createToast: () => ToastInstance = (...args: unknown[]) => {
     if (duration > 0) setTimeout(() => beginClose(item), duration);
   };
 
-  return inst;
+  return guard.expose(inst);
 };

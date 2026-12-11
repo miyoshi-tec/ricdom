@@ -38,7 +38,7 @@ const isClosingNow = (el: HTMLElement | null): boolean => !!el && el.classList.c
 // 行の「…」からメニューを開き、「名前変更」を選ぶと入力欄が出る (App-B と同じ流れ)。
 const mountRenameRow = () => {
   const app = setupApp();
-  applyTheme(app, { theme: 'light' });
+  applyTheme(app, { palette: 'light' });
   const menu = createPopup(); // state に置くと、最初の描画の前に登録される
   const state = { editing: false, menu };
   const handle = createApp(
@@ -134,7 +134,7 @@ describe('実ブラウザ: 閉じている途中の popup はキーを拾わな�
 describe('実ブラウザ: 閉じている途中の dropdown は Escape でフォーカスを奪わない', () => {
   it('外から close() したあと別の入力欄へ移り、Escape を押してもフォーカスは動かない', async () => {
     const app = setupApp();
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
     let dd: ReturnType<typeof createDropdown>;
     const handle = createApp('#app', {}, () => ({
       tag: 'div',

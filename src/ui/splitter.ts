@@ -239,5 +239,5 @@ export const createSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => Sp
   });
 
 
-  return inst;
+  return guard.expose(inst);
 };

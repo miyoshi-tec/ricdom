@@ -29,7 +29,7 @@ const gone = (): Promise<void> => until(() => popup() === null, 'ツールチッ
 
 const mount = async (children: unknown = [{ tag: 'button', id: 'target', children: ['Save'] }]) => {
   const app = setupApp();
-  applyTheme(app, { theme: 'light' });
+  applyTheme(app, { palette: 'light' });
   app.style.padding = '80px';
   await parkPointer(); // 前のテストが残したポインタでホバーにならないように
   let tip: ReturnType<typeof createTooltip>;

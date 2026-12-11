@@ -56,7 +56,7 @@ describe('実ブラウザ: createMdEditor', () => {
     // computed される (invalid-at-computed-value-time → 初期値) — その状態では
     // box-sizing content-box/border-box の差がほぼ消えてしまい、この回帰を検知できない
     // (実際に検知漏れを踏んだ)。実運用と同じく必ずテーマを適用してから測る。
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () =>
       md ? md({ value: MIXED_DOC, rows: 3, style: { boxSizing } }) : null,
@@ -212,7 +212,7 @@ describe('実ブラウザ: createMdEditor', () => {
     await flush();
     await flush(250);
 
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
     const headingSpan = () => app.querySelector('.ric-md-heading, span.ric-md-heading') as HTMLElement | null;
     // 見出しのテキストは 2 トークン (marker '###' 相当の '#' + heading 本文) に分かれる —
     // ここでは heading クラスを持つ span を探す (marker と別クラス)。
@@ -221,7 +221,7 @@ describe('実ブラウザ: createMdEditor', () => {
     expect(spanLight).not.toBeNull();
     const colorLight = getComputedStyle(spanLight).color;
 
-    applyTheme(app, { theme: 'dark' });
+    applyTheme(app, { palette: 'dark' });
     await flush(50);
     const spanDark = app.querySelector('pre.ric-md-editor__mirror .ric-md-heading') as HTMLElement;
     const colorDark = getComputedStyle(spanDark).color;
@@ -301,7 +301,7 @@ describe('実ブラウザ: createMdEditor', () => {
   it('wrapperStyle で高さ固定 + textarea style:{height:"100%"} で textarea がラッパーいっぱいに広がる (display:flex column、alpha.17)', async () => {
     const app = setupApp();
     app.style.width = '320px';
-    applyTheme(app, { theme: 'light' });
+    applyTheme(app, { palette: 'light' });
     let md: ReturnType<typeof createMdEditor>;
     const handle = createApp('#app', {}, () =>
       md ? md({ value: MIXED_DOC, wrapperStyle: { height: '240px' }, style: { height: '100%' } }) : null,

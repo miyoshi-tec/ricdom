@@ -154,12 +154,12 @@ describe('型テスト: 部品の props', () => {
       ui.createDropdown({ trigger: 'x', open: (s) => !!s.on });
       // @ts-expect-error -- 変えるときも同じ
       ui.createDropdown({ trigger: 'x' })({ open: () => true });
-      // @ts-expect-error -- props は読むだけ。変えるときは部品を呼ぶ: dlg({ open: true })
-      dlg.props.open = true;
+      // 指定は、プロパティに代入しても変えられる (dlg({ open: true }) と同じ)
+      dlg.open = true;
       // @ts-expect-error -- open() は無い
       dlg.open();
       // tooltip と collapseBox も同じ形
-      ui.createTooltip({ content: 'c' }, 'x').props.content;
+      ui.createTooltip({ content: 'c' }, 'x').content;
       ui.createCollapseBox({ open: true }, 'x').isAnimating();
       // @ts-expect-error -- toast は引数を取らない
       ui.createToast({ duration: 1 });

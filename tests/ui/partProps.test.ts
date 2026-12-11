@@ -115,7 +115,7 @@ describe('create…() への引数', () => {
   ] as [string, unknown, unknown[]][])('%s: 最初の指定と子になる。何も知らせない', (_name, create, args) => {
     const part = (create as Loose)(...args);
     expect(messages()).toEqual([]);
-    expect(part.props).toMatchObject(args[0] as object);
+    expect({ ...part }).toMatchObject(args[0] as object);
   });
 
   // createToast と createFocusWhen は指定を持たない。渡した引数は使われないので、知らせる (2.0.0-alpha.43 から)

@@ -39,7 +39,7 @@ const expectFitsViewport = (b: HTMLElement): void => {
 
 const themedHost = (html: string): void => {
   document.body.innerHTML = `<div id="host">${html}</div>`;
-  applyTheme(document.getElementById('host')!, { theme: 'light' });
+  applyTheme(document.getElementById('host')!, { palette: 'light' });
 };
 
 describe('実ブラウザ: popup / dropdown の修正 (2.0.0-alpha.28、App-B 移行報告)', () => {

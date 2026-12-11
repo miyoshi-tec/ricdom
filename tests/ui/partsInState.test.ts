@@ -108,14 +108,14 @@ describe('置き場所の誤りは、黙って動かないのではなく、エ�
 });
 
 describe('部品の状態は、props で読み、部品を呼んで変える', () => {
-  it('s.dialog({ open: true }) で開き、部品が自分で閉じたときも s.dialog.props.open に出て、描き直す', async () => {
+  it('s.dialog({ open: true }) で開き、部品が自分で閉じたときも s.dialog.open に出て、描き直す', async () => {
     setupApp();
     let draws = 0;
     const app = createApp('#app', { dialog: createDialog() }, (s) => {
       draws += 1;
-      return { tag: 'div', children: [{ tag: 'span', id: 'label', children: [s.dialog.props.open ? '開' : '閉'] }, s.dialog({ title: '題' }, '本文')] };
+      return { tag: 'div', children: [{ tag: 'span', id: 'label', children: [s.dialog.open ? '開' : '閉'] }, s.dialog({ title: '題' }, '本文')] };
     });
-    expect(app.dialog.props.open).toBe(false);
+    expect(app.dialog.open).toBe(false);
     app.dialog({ open: true });
     app.renderNow();
     expect(dialogEl()).not.toBeNull();
@@ -123,7 +123,7 @@ describe('部品の状態は、props で読み、部品を呼んで変える', (
 
     const before = draws;
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); // 部品の中からの変更
-    expect(app.dialog.props.open).toBe(false);
+    expect(app.dialog.open).toBe(false);
     await flush(300);
     expect(draws).toBeGreaterThan(before);
     expect(document.getElementById('label')!.textContent).toBe('閉');
@@ -150,32 +150,31 @@ describe('部品の状態は、props で読み、部品を呼んで変える', (
       children: [s.tabs(), s.split()],
     }));
     app.renderNow();
-    expect(app.tabs.props.value).toBe('b');
+    expect(app.tabs.value).toBe('b');
     expect(document.querySelector('[role="tabpanel"]')!.textContent).toBe('body b');
     app.tabs({ value: 'a' });
     app.renderNow();
-    expect(app.tabs.props.value).toBe('a');
+    expect(app.tabs.value).toBe('a');
     expect(document.querySelector('[role="tabpanel"]')!.textContent).toBe('body a');
 
-    expect(app.split.props.size).toBe(300);
-    expect(app.split.props.open).toBe(true); // 渡していない値は、最初の描画で既定に決まる
+    expect(app.split.size).toBe(300);
+    expect(app.split.open).toBe(true); // 渡していない値は、最初の描画で既定に決まる
     app.split({ size: 200 });
     app.split({ open: false });
     app.renderNow();
-    expect(app.split.props.size).toBe(200);
-    expect(app.split.props.open).toBe(false);
+    expect(app.split.size).toBe(200);
+    expect(app.split.open).toBe(false);
     expect(document.querySelector('.ric-splitter')!.className).toContain('ric-splitter--collapsed');
   });
 
-  it('部品に無い名前へ代入すると、エラーを出して何も変えない (part.open = true とは書けない)', () => {
+  it('指定はプロパティに代入しても変わる (part.open = true は part({ open: true }) と同じ、§72)', () => {
     setupApp();
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const app = createApp('#app', { dialog: createDialog({ title: '題' }, '本文') }, (s) => ({ tag: 'div', children: [s.dialog()] }));
-    (app.dialog as unknown as { open: boolean }).open = true;
+    app.dialog.open = true;
     app.renderNow();
-    expect(dialogEl()).toBeNull();
-    expect((app.dialog as unknown as { open?: boolean }).open).toBeUndefined();
-    expect(errors).toHaveBeenCalledTimes(1);
-    expect(String(errors.mock.calls[0]![0])).toContain('dialog.open does not exist');
+    expect(dialogEl()).not.toBeNull();
+    expect(app.dialog.open).toBe(true);
+    expect(errors).not.toHaveBeenCalled();
   });
 });

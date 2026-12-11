@@ -329,7 +329,7 @@ describe('createTweakPanel: folder 開閉', () => {
     const header = app.querySelector('.ric-tweak-folder__header') as HTMLButtonElement;
     expect(header.tagName).toBe('BUTTON');
     expect(header.getAttribute('aria-expanded')).toBe('false');
-    expect(tweak!.props.openFolders).toEqual([]);
+    expect(tweak!.openFolders).toEqual([]);
 
     const body = () => app.querySelector('.ric-tweak-folder__body') as HTMLElement;
     expect(body().getAttribute('role')).toBe('region');
@@ -339,13 +339,13 @@ describe('createTweakPanel: folder 開閉', () => {
 
     header.click();
     await flush();
-    expect(tweak!.props.openFolders).toEqual(['nested']);
+    expect(tweak!.openFolders).toEqual(['nested']);
     expect(header.getAttribute('aria-expanded')).toBe('true');
     expect(body().hasAttribute('inert')).toBe(false);
 
     header.click();
     await flush();
-    expect(tweak!.props.openFolders).toEqual([]);
+    expect(tweak!.openFolders).toEqual([]);
     expect(body().hasAttribute('inert')).toBe(true);
   });
 
@@ -356,7 +356,7 @@ describe('createTweakPanel: folder 開閉', () => {
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
     tweak = place(handle, createTweakPanel({ openFolders: ['nested'] }));
     await flush();
-    expect(tweak!.props.openFolders).toEqual(['nested']);
+    expect(tweak!.openFolders).toEqual(['nested']);
     expect((app.querySelector('.ric-tweak-folder__header') as HTMLElement).getAttribute('aria-expanded')).toBe('true');
     expect((app.querySelector('.ric-tweak-folder__body') as HTMLElement).hasAttribute('inert')).toBe(false);
   });
@@ -767,7 +767,7 @@ describe('createTweakPanel: folder の openFolders / onOpenFoldersChange', () =>
     expect(calls).toEqual([[['outer', 'other'], 'other']]);
     // アプリが渡す値を変えない限り表示は変わらない
     expect(header('other').getAttribute('aria-expanded')).toBe('false');
-    expect(tweak!.props.openFolders).toEqual(['outer']);
+    expect(tweak!.openFolders).toEqual(['outer']);
 
     // 開いている folder のクリックは、その folder の path が抜ける
     header('outer').click();
@@ -780,7 +780,7 @@ describe('createTweakPanel: folder の openFolders / onOpenFoldersChange', () =>
     handle.renderNow();
     expect(header('other').getAttribute('aria-expanded')).toBe('true');
     expect(header('outer.inner').getAttribute('aria-expanded')).toBe('true');
-    expect(tweak!.props.openFolders).toEqual(['outer', 'other', 'outer.inner']);
+    expect(tweak!.openFolders).toEqual(['outer', 'other', 'outer.inner']);
   });
 
   it('描くたびに渡す openFolders は、作るときに渡した openFolders より優先される', async () => {
@@ -790,7 +790,7 @@ describe('createTweakPanel: folder の openFolders / onOpenFoldersChange', () =>
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, openFolders: [] }) : null));
     tweak = place(handle, createTweakPanel({ openFolders: ['nested'] }));
     await flush();
-    expect(tweak!.props.openFolders).toEqual([]);
+    expect(tweak!.openFolders).toEqual([]);
     expect((app.querySelector('.ric-tweak-folder__header') as HTMLElement).getAttribute('aria-expanded')).toBe('false');
     expect(app.querySelector('.ric-tweak-folder__body')!.hasAttribute('inert')).toBe(true);
   });
@@ -821,7 +821,7 @@ describe('createTweakPanel: folder の openFolders / onOpenFoldersChange', () =>
     header.click();
     await flush();
     expect(header.getAttribute('aria-expanded')).toBe('false');
-    expect(tweak!.props.openFolders).toEqual([]);
+    expect(tweak!.openFolders).toEqual([]);
     expect(onOpenFoldersChange.mock.calls).toEqual([[[], { reason: 'user', path: 'nested' }]]);
   });
 });

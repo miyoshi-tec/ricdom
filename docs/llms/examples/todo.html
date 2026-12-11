@@ -6,8 +6,9 @@
 <title>To-do list</title>
 <link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
 <style>
-  body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
-  main { max-width: 32rem; margin: 0 auto; padding: 16px; }
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  /* The theme paints #app, so #app fills the page; the padding centers the content. */
+  #app { min-height: 100vh; box-sizing: border-box; padding: 16px max(16px, (100% - 32rem) / 2); }
   .done { text-decoration: line-through; opacity: 0.6; }
 </style>
 </head>
@@ -17,18 +18,18 @@
 <script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
-  const { applyTheme, bindInput, createTabs, uiButton, uiCheckbox, uiCol, uiPanel, uiProgress, uiRow, uiText } = ricdomUI;
+  const { bindInput, createTabs, createTheme, uiButton, uiCheckbox, uiCol, uiPanel, uiProgress, uiRow, uiText } = ricdomUI;
   const { form, span } = tags;
-  applyTheme(document.body, { theme: 'light' });
 
   const KEY = 'todo-items';
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? []; } catch { return []; } };
 
   const state = {
+    theme: createTheme({ palette: 'light' }),
     draft: '',
     items: load(),
-    // The row of tabs is the filter. It keeps the chosen key itself: s.filter.props.value
+    // The row of tabs is the filter. It keeps the chosen key itself: s.filter.value
     filter: createTabs({
       variant: 'pill',
       value: 'all',
@@ -56,7 +57,7 @@
 
   const app = createApp('#app', state, (s) => {
     const done = s.items.filter((it) => it.done).length;
-    const filter = s.filter.props.value;
+    const filter = s.filter.value;
     const shown = s.items.filter((it) => filter === 'all' || it.done === (filter === 'done'));
     return uiCol(
       uiText({ variant: 'title' }, 'To-do'),

@@ -368,5 +368,5 @@ export const createMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorIns
     guard.dispose();
   };
 
-  return inst;
+  return guard.expose(inst);
 };

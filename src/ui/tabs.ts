@@ -171,5 +171,5 @@ export const createTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (...
   // 既定の value (先頭の項目) は、項目が配列なら作った時に決める (s.tabs.props.value を、描く前から読める)。
   // 項目が関数のときは state が要るので、最初の描画で決まる (上の value.read)。
   if (Array.isArray(guard.props.items) && guard.props.items[0]) guard.props.value ??= guard.props.items[0].key;
-  return inst;
+  return guard.expose(inst);
 };

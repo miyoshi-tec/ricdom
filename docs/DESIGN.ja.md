@@ -178,6 +178,99 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **追報 4 (alpha.4 取り込み) で第 2 号は完了**: 再現スクリプト 5→5→5→5→5、E2E 10/10、回避策ゼロ。初報 10 + 追報 5 = 15 件が同日中に公式 API で閉じた
 - ~~観察 (対応なし)~~ → **§23 で実バグ (#14) と判明**。DPI 150% の実機で右端密着トリガーの dropdown body の `right` が `innerWidth` を 0.33px 超えた件、統括は「`clampLeft` が右端も収めるので最終位置では起き得ない、実測フェーズの rect を拾ったのでは」と判断したが誤り。consumer が再計測後 (200ms / 600ms) の inline `left` / `offsetWidth` / 本来幅を取り直し、**測った幅そのものが位置依存で過小**になっていることを示した (§23)。教訓: 「式は正しい」で止めず、式に入る実測値の取り方まで疑う
 
+## 72. 部品の指定をプロパティとして読み書きする。テーマは state に置く部品 (2026-12-11、試作、オーナー指示「すべての Part について、通常の JavaScript オブジェクトと同じように props を読み書きできる方向で設計・試作を進めてください」)
+
+**材料**: §71.3 で「テーマは render の中で `applyTheme` を呼ぶ」にしたが、オーナーが書きたい形は次だった。
+
+```js
+createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable', fontSize: 'md' }) }, (s) =>
+  uiButton({ onclick: () => { s.theme.palette = s.theme.palette === 'light' ? 'dark' : 'light'; } }, 'テーマ切替'));
+```
+
+`s.theme.palette = 'dark'` だけで UI 全体に効く。統括の提案「テーマを部品にし、全部の部品の指定をプロパティとして読み書きできるようにする (`s.dlg.open = true` は `s.dlg({ open: true })` と同じ)」にオーナーが賛成した。目的はテーマだけでなく、API 全体の一貫性。オーナーは「既存の bind 系関数がそのまま使える」点を評価した。
+
+**オーナーの条件**: テーマの範囲はアプリのマウント先。`document.body` を暗黙に変えない。dialog や toast などの portal にも、所属するアプリのテーマが届く。互換性より簡潔さと一貫性。新しい例外を作らず、今ある例外を減らす。
+
+### 72.1 部品の指定は、ふつうのオブジェクトと同じに読み書きする
+
+- **読む**: `s.dlg.open`、`s.tabs.value`。`.props` の入れ物は削除した (`s.dlg.props.open` → `s.dlg.open`)。`in`・`Object.keys`・`{ ...s.dlg }` は、部品が持っている指定だけを返す。
+- **変える**: `s.dlg.open = true` は `s.dlg({ open: true })` と同じ。`s.dlg.children = [...]` は子の入れ替え。`delete s.dlg.width` で指定を消す (既定の値に戻る)。
+- **bind…**: `bindSelect(s.tabs, 'value', …)`、`bindSelect(s.theme, 'palette', …)` がそのまま使える (`bind…` は `s[key]` を読み、`s[key] = v` で書くだけなので、部品の側で何も足していない)。
+- **関数で渡した指定**: 読むと、アプリの state で呼んだ値になる (render が見る値と同じ)。持っているのは関数のままで、state が変われば読める値も変わる。`on…` は関数そのものが値なので呼ばない。アプリに置く前は、関数のまま返す (呼ぶ state が無い)。型は、読む値の型 (`Partial<P>`)。関数を渡すのは、作るときと呼ぶとき。
+- **実装**: `createAttachGuard` に `update(patch, children)` と `expose(inst)` を足した。部品を作る関数は、最後に `guard.expose(inst)` を返す (13 部品と `createTheme`)。`expose` は部品の関数を Proxy で包む。
+
+### 72.2 確認したこと (オーナーの 6 項目)
+
+1. **名前の衝突 (関数のプロパティ・メソッド・指定)**:
+    - 部品は関数なので、もともと `name` と `length` を持つ。`createMdEditor` の指定には `name` (textarea の属性) がある。→ `name`・`length` は関数のものを見せない (指定に無ければ `undefined`)。`createMdEditor({ name: 'body' }).name` は `'body'`。
+    - メソッド (`attach`・`dispose`・`renderPortal` と、`openAt`・`show`・`scrollToBottom`・`scrollToTop`・`isAnimating`・`idFor`) と同じ名前の指定は、今は 1 つも無い。これを型のテスト (`tests/ui/partNames.test.ts`) で固定した: `XInstance` の interface に書いたメソッドの名前は、`XProps` の名前と重ならない。
+    - 決める順: メソッド → 指定 → (`name`・`length` は見せない) → それ以外は関数のもの (`call`・`bind` など)。メソッドへの代入はエラーで知らせ、何も変えない。
+2. **書き間違いの検出**: 代入は部品を呼ぶのと同じ入口 (`update`) を通るので、今ある指定の検査 (`checkProps`、開発用のビルドだけ) がそのまま効く。`s.dlg.opne = true` は「createDialog has no prop "opne". Available: …」、形の違う値 (`s.dlg.open = 'yes'`) も知らせる。`createScrollPane` と `createMdEditor` は div・textarea の属性を全部受けるので、今までどおり名前の検査をしない (呼ぶ形と同じ)。
+    - これで、コアに入れていた開発用の検査 (`s.dlg.open = true` は無い名前、とエラーにする、alpha.45) を削除した。代入が正しい書き方になったため。
+3. **呼び出しと代入の共通化**: 部品を render の外で呼んだときも、プロパティに代入したときも、`update(patch, children)` 1 つを通る。指定を重ね、子は渡したときだけ入れ替え、値が変わった指定の `onXChange` に `{ reason: 'api' }` で知らせ、描き直しを頼む。同じ値の代入では知らせない。
+4. **リアクティブな依存**: 部品は state の 1 段目にあるので、`s.dlg.open = true` はコアの 2 段目の代入として描き直しを頼み、部品の側も `update` で頼む (同じ予約にまとまる)。render の中で読んだ `s.tabs.value` は、次の描画で新しい値になる。関数で渡した指定は、読むたびに state で呼ぶので、依存を記録する仕組みは要らない (ricdom は描くたびに全部を読み直す)。
+    - あわせて直したこと: 開発用のビルドでは、コアが 2 段目の関数 (`s.dlg.onOpenChange`) を警告用の Proxy で包んで返していて、製品用のビルドと値が違っていた (`===` で比べると違う)。関数は包まないようにした (製品用と同じ値)。
+5. **アプリを外したときのテーマの解除**: `createTheme` の `dispose` が、マウント先を当てる前の状態に戻す (72.5)。`app.unmount()`、`delete app.theme`、`app.theme = createTheme(…)` (古い方を外してから新しい方を当てる) のどれでも同じ。
+6. **複数のアプリの独立**: テーマを当てる先は `host.roots` (そのアプリのマウント先と、`portalTo` のときのアプリ専用の入れ物)。2 つのアプリは別のテーマを持ち、それぞれの dialog がそれぞれの色になる (実ブラウザで確認)。1 つのアプリを外しても、もう 1 つのテーマは残る。
+
+### 72.3 テーマは state に置く部品 `createTheme({ palette, density, fontSize, vars })`
+
+- **当てる先**: アプリのマウント先。自前の portal はマウント先の中にあるので、dialog・メニュー・toast にも届く (top layer に上がっても、CSS 変数の受け継ぎは DOM の親子に従う)。`portalTo` のときは、portalTo の要素の中に作るアプリ専用の入れ物 (`display: contents` の div) にも当てる。portalTo の要素そのものには当てない (ほかのアプリと共有しうる)。`document.body` には触らない。
+- **描かなくても効く**: `createToast` と同じ。置いた時点で当て、描くたびに当て直す (関数で渡した指定が state に従うため。同じ指定なら `applyTheme` は要素に何も書かない、§71.3)。
+- **1 つのアプリに 1 つ**: 2 つ置くと、同じ要素を取り合うので、エラーで 1 回知らせ、あとから置いた方は当てない。
+- **指定**: `palette` (テーマの名前、旧 `theme`)、`density`、`fontSize`、`vars` (CSS 変数を名前で上書き)。`applyTheme(el, …)` の 2 番目の引数も同じ 4 つにした。名前を変えた理由: `s.theme.theme` にならないように。`palette` の代わりにオブジェクトを渡す形は無くし、上書きは `vars` の 1 つにした (名前とオブジェクトのどちらでも受ける、という例外を減らす)。
+- **削除したもの**: 値を返すだけだった `createTheme(base, overrides)`・`createDensity`・`createFontSize` (「`create` で始まる名前は state に置く部品」の例外だった、§71.3)。要素から読む `exportTheme`・`exportSettings` (指定は state にあるので、保存は `{ ...s.theme }` を書き出せばよい)。型 `ExportedSettings`。
+- **知らない名前を知らせる**: `applyTheme(el, { theme: 'dark' })` (alpha.45 までの名前) は、黙って light にせず「applyTheme has no option "theme". Available: …」と知らせる (開発用のビルドだけ)。部品の `createTheme` は、ほかの部品と同じ指定の検査で知らせる。
+- **残したもの**: `applyTheme(el, { palette, density, fontSize, vars })`。アプリの外の要素 (サイトのナビバー、`document.body` を自分で塗りたいとき) に使う。`create…` ではないので、名前の規則の例外ではない。
+- **ページ全体の色**: テーマはマウント先に当たるので、マウント先の外 (body の余白) は塗らない。ページ全体を塗りたいときは、マウント先を画面いっぱいにするか、`applyTheme(document.body, …)` を自分で呼ぶ。これは文書に FACT として書く。
+
+### 72.4 スナップショットの規則 (オーナーの確認依頼 3、2026-12-11)
+
+`{ ...s.part }`・`Object.keys(s.part)`・`for…in` は、どの部品でも次の規則。
+
+- **並ぶもの**: 部品が持っている指定 = 渡した指定 (作るとき・呼んだとき・代入したとき・指定を渡して描いたとき) と、**部品の値**。部品の値は、渡さなくても既定の値で入っている: `open` (dialog・popup・dropdown・splitter・collapseBox)、`size` (splitter)、`value` (tabs・accordion)、`openFolders` (tweakPanel)、`palette`・`density`・`fontSize` (theme)。ほかの指定 (`width` など) は、渡したものだけ並ぶ。`children` とメソッドは並ばない (`s.dlg.children` で読む)。
+- **値**: 読んだときと同じ。関数で渡した指定は、アプリの state で呼んだ値 (アプリに置く前は関数のまま)。`on…` は関数のまま (JSON には入らない。ふつうのオブジェクトと同じ)。
+- **浅いコピー**: 配列やオブジェクトは、部品が持っているものそのもの。複製しない。スナップショットは取った時点の値で、あとで部品が変わっても変わらない。
+- **JSON**: 部品は関数なので、`JSON.stringify(s.part)` は `undefined`、`JSON.stringify(app)` からは抜ける (JavaScript の関数と同じ)。JSON は `JSON.stringify({ ...s.theme })` で作る。
+    - `toJSON` を持たせる案は試して、やめた。持たせると `JSON.stringify(app)` に部品が入り、読み込みで `Object.assign(app, saved)` やキーごとの代入をすると、部品がただのオブジェクトに置き換わって外れる。§70.6 で決めた「state を丸ごと保存しても、部品が黙って抜けるので困らない」が崩れる。`toJSON(key)` の `key` で「直接のときだけ書き出す」こともできるが、`JSON.stringify(s.theme)` と `JSON.stringify({ theme: s.theme })` で結果が変わる例外になる。
+    - 再検討の条件: `JSON.stringify(s.part)` が `undefined` で困ったという報告が来たとき。
+- **試作から直したこと**: 部品の値が既定で入っていたのは、利用者の操作で変わる値 (onXChange で知らせる値) だけで、`createCollapseBox` の `open` と `createTheme` の 3 つは渡したときだけだった。`createTheme()` で作ると `s.theme.palette` が `undefined` になり、`s.theme.palette === 'light' ? 'dark' : 'light'` の切り替えが 1 回目に効かない。既定の値を入れた。
+- **値を持たない部品**: `createMdEditor` と `createScrollPane` は、textarea・div の属性をそのまま受ける部品 (今までどおり)。`createMdEditor` の `value` は textarea の属性で、部品の値ではない。既定の `''` を入れると、`value` を渡さずに使う形 (textarea が値を持つ) で、描くたびに入力が消える。`createToast`・`createFocusWhen` は指定を持たない。`createTooltip` は描くときに指定を渡す部品で、渡したものが並ぶ。
+- テスト: 全部の部品 (14) について、部品の値が既定で並ぶこと、`children` とメソッドが並ばないこと、`JSON.stringify(part)` が `undefined` で `JSON.stringify(app)` から部品が抜けること。並ぶ名前・評価した値・`on…`・浅いコピー・取った時点の値。
+
+### 72.5 テーマを外すと、マウント先を当てる前の状態に戻す (オーナーの確認依頼 2)
+
+- **試作の問題**: 外すときに `--ric-*`・`color-scheme`・`data-ricdom-theme` を全部消していた。マウント先に前から同じ名前の変数や属性があると、それも消えていた。
+- **直したこと**: テーマが要素を受け持つ最初の時点で、その要素の inline の `--ric-*` と `color-scheme` (値と `!important`)、`data-ricdom-theme` の属性を覚える。外すときは、テーマが書いたものを消してから、覚えた値を戻す。入れ替えても、戻るのは最初の状態 (間のテーマの値は残らない)。
+- **当たっている間**: マウント先の `--ric-*`・`color-scheme`・`data-ricdom-theme` はテーマが決める (前からあった値は使わない。変えたいときは `vars`)。`--ric-` で始まらない inline style には触らない。
+- テスト: jsdom で値・属性・入れ替え、実ブラウザで `!important` (jsdom は変数の `!important` を持たない)。
+
+### 72.6 コアの代入の検査を消して、失われた検出は無いか (オーナーの確認依頼 1)
+
+- **消した検査の範囲**: 条件は `typeof target === 'function' && 'attach' in target` で、部品への代入にだけ効いていた。部品以外の state (ふつうのオブジェクト) の名前は、もともと検査していない (形の決まりが無いので、何が書き間違いか分からない)。開発用の「同じタスクで描き直しが起きなかった深い代入」の警告は、そのまま。
+- **部品への書き間違い**: コアを通る代入 (`app.dlg.opne = true`) も、部品が受け取って指定の検査で知らせる (`tests/ui/themePart.test.ts` の「書き間違えた名前」)。
+- **1 つだけ減った検出**: 開発用のビルドは、2 段目に置いた関数 (`{ cfg: { validate: fn } }` の `validate`) を警告用の Proxy で包んでいたので、その関数のプロパティへの代入 (`s.cfg.validate.foo = 1`) が「描き直しが起きなかった」と警告された。72.2 の 4 で関数を包まないようにしたので、この警告は出ない。もともと 3 段目より深い関数は包んでいなかった (2 段目だけの扱いだった) ので、どの深さでも同じ扱いにそろったことになる。製品用のビルドとも同じ値になる。再検討の条件: 関数のプロパティを state として使うアプリの報告が来たとき。
+
+### 72.7 大きさ (gzip、min)
+
+コア 5,350 → 5,357 (+7、`host.roots`)、ui 26,592 → 27,350 (+758)、md-editor 5,480 → 5,806 (+326、`expose` を含むため)。ui は、値を返す関数と読む関数を消した分を、`expose` と部品の `createTheme` が上回った。`toJSON` をやめた分 (72.4) と、どのパレットにもある `--ric-color-fg-muted` / `--ric-color-border` を補う処理 (パレットが必ず決まるので通らない) を消した分で、試作より 72 バイト小さい。
+
+### 72.8 テスト
+
+- 新しく: `tests/ui/partAssign.test.ts` (読む・変える・消す・bind・書き間違い・メソッドへの代入・写し、部品ごとに回す物を含めて 29 件)、`tests/ui/themePart.test.ts` (マウント先・body に触らない・代入・bind・関数・vars・portal・portalTo・外す・入れ替え・2 つのアプリ・2 つの theme・書き間違い・元に戻す、14 件)、`tests/browser/themePart.test.ts` (top layer の dialog の色・2 つのアプリ・`!important` を元に戻す・portalTo、4 件)。試作の前のソースでは 21 件、試作 (`a59c32d`) のソースでは確認 3 点の 17 件が落ち、新しいソースで全部通る。
+- 書き換え: `.props.x` → `.x` (テスト 38 ファイル)、`applyTheme(el, { theme })` → `{ palette }`、`createTheme('glass', { … })` → `{ palette: 'glass', vars: { … } }`。値を返す関数と読む関数のテストは削除。
+- 名前の規則のテスト: 「部品は `props` を持つ」を「指定は部品のプロパティとして読める」「メソッドと指定は同じ名前にしない」に替え、`createTheme` も部品として対象に入れた。
+
+### 72.9 資料とサンプル (オーナー承認「問題がなければ、資料・サンプル・AI向け文書・CHANGELOGを更新し…developに取り込んでください」)
+
+- 型の名前は `ThemeProps` 1 つにした。試作では `applyTheme` の引数を `ApplyThemeOptions`、部品の props をその別名 `ThemeProps` にしていたが、中身が同じ 2 つの名前は覚える物を増やすだけ (原則 1)。
+- `llms-full.txt` を作る `scripts/build-llms.mjs`: `…Instance` の型は props をプロパティとしても持つようになったので、その一覧から props と `children` を外す (props は `…Props` の一覧で説明する)。`props` を一覧から外す特例は、`props` が無くなったので消した。
+- サンプル 02: 自分のテーマを持つ箱は、2 つ目のアプリにした (`#box` にマウントし、state に `createTheme`)。テーマの選択は `s.theme.palette = …` の代入。
+- サンプル 11 の portalTo の節は、意味が変わった。以前は「`portalTo` の先のダイアログはページのテーマになる」を見せていたが、アプリのテーマは `portalTo` の中の入れ物にも当たるので、どちらのダイアログもアプリのテーマになる。本文をそのように書き換えた。
+- AI 向けの完全な例 (`docs/llms/examples/`): 中身を中央に寄せる `main { max-width; margin: 0 auto }` は、テーマが `#app` だけを塗るので、まわりが塗られなくなる。`#app { min-height: 100vh; padding: 16px max(16px, (100% - 幅) / 2) }` にして、`#app` がページを覆ったまま中央に寄せる。
+- サイトのナビバー (`examples/_nav.js`) は、どのアプリのものでもない `<body>` にテーマを当てるので `applyTheme(document.body, { palette })` のまま (書き方だけ変えた)。
+- 監査の記録 (`docs/API_AUDIT.ja.md`、`docs/V1_PARITY_AUDIT.ja.md`) は、その時点の記録なので書き換えない。
+
 ## 71. AI にリバーシを書かせた評価 (3 件) への対応 (2026-12-11、オーナー決定「おすすめの順で進めてください」)
 
 **材料**: alpha.45 の公開後、オーナーが 3 つの AI に `llms-full.txt` だけを渡してリバーシを書かせ、使いやすさを聞いた。API の名前や書き方を間違えたという報告は 0 件。指摘は、設計 (テーマ、警告の言語) と、資料の案内だった。

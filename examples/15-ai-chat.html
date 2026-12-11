@@ -463,8 +463,8 @@
   //
   // The last four entries are components that keep settings and state of their own. Such a
   // component is put on the first level of the state, with its settings and its content; that is
-  // what connects it to the app. After that, s.x() draws it inside render, s.x({ ... }) changes
-  // it anywhere else, and s.x.props is what it holds now.
+  // what connects it to the app. After that, s.x() draws it inside render, and its props are read
+  // and written like an object's anywhere else: s.x.open = true changes it, s.x.open reads it.
   // A value given to a component stays as it was when it was given. A function is called each
   // time the component is drawn, with the state. So whatever depends on the state, or on the
   // language (the result of t() changes with it), is given as a function. The functions that draw
@@ -486,7 +486,7 @@
   //   focusWhen    Moves the focus at the moment a condition turns true (see the end of render).
   // 最後の 4 つは、自分の設定と状態を持つ部品です。こういう部品は、設定と中身を渡して作り、state の 1 段目に
   // 置きます。置くことで、部品がアプリにつながります。あとは、render の中の s.x() で描き、render の外の
-  // s.x({ … }) で変え、s.x.props でいま持っている内容を読みます。
+  // 指定はオブジェクトと同じように読み書きします。s.x.open = true で変え、s.x.open で読みます。
   // 部品に渡した値は、渡した時点の内容のまま残ります。関数を渡すと、部品を描くたびに、state を引数にして
   // 呼ばれます。そのため、state や言語 (t() の結果は言語で変わります) で決まるものは、関数で渡します。
   // 中身を描く関数 (settingsBody・historyBody) は、この下で定義しています。そのため、(s) => … を通して呼びます。
@@ -520,7 +520,7 @@
         trigger: () => U.uiButton({ size: 'sm' }, t('Connection…', { ja: '接続設定…' })),
         title: () => t('Connection', { ja: '接続設定' }),
         width: 'min(640px, 94vw)',
-        actions: (s) => [U.uiButton({ variant: 'primary', onclick: () => { s.settingsDlg({ open: false }); } }, t('Close', { ja: '閉じる' }))],
+        actions: (s) => [U.uiButton({ variant: 'primary', onclick: () => { s.settingsDlg.open = false; } }, t('Close', { ja: '閉じる' }))],
       },
       (s) => settingsBody(s),
     ),
@@ -555,7 +555,7 @@
   // assignment is all it takes to redraw: ricdom draws once per frame however many pieces arrived
   // in it. s.chatPane.scrollToBottom() jumps to the end once, at the start; after that the pane
   // follows by itself, and only while the reader has not scrolled away.
-  // When the Endpoint or the Model is missing, nothing is sent: s.settingsDlg({ open: true })
+  // When the Endpoint or the Model is missing, nothing is sent: s.settingsDlg.open = true
   // opens the settings instead. Outside render, calling a component with props changes it.
   // "Stop" aborts the signal, which makes either function above reject with an 'AbortError'. That
   // is not shown as an error, and the text received so far stays in the conversation.
@@ -564,7 +564,7 @@
   // 新しい配列で s.messages を置き換えます。描き直しに必要なのは、この代入だけです。1 フレームの間に
   // かけらがいくつ届いても、ricdom が描くのは 1 回です。s.chatPane.scrollToBottom() は、最初に 1 回だけ末尾へ移動します。
   // そのあとはペインが自分で追従し、読み手がスクロールして離れている間は追従しません。
-  // Endpoint か Model が足りないときは、何も送らず、s.settingsDlg({ open: true }) で設定を開きます。
+  // Endpoint か Model が足りないときは、何も送らず、s.settingsDlg.open = true で設定を開きます。
   // render の外で部品に props を渡して呼ぶと、部品が変わります。
   // 「止める」は signal を中断します。すると、上のどちらの関数も 'AbortError' で失敗します。
   // これはエラーとして表示せず、そこまでに届いた文章は会話に残します。
@@ -575,7 +575,7 @@
     const conn = mode === 'demo' ? null : connection(s.cfg, mode);
     if (conn && !(conn.baseURL && conn.model)) {
       s.chatError = { state: 'error', why: 'notReady' };
-      s.settingsDlg({ open: true });
+      s.settingsDlg.open = true;
       return;
     }
 

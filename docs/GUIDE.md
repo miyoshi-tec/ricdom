@@ -350,6 +350,8 @@ as rule 2 shows.
   state or visibly is not. One component placed in two apps is an error too; make one per app.
 - **Saving the state still works.** `JSON.stringify(app)` skips the components, because they
   are functions. When you load the data back, assign the data keys only (`app.notes = saved.notes`).
+  To save what a component holds (the user's theme, say), save a copy of its props:
+  `JSON.stringify({ ...app.theme })`, and assign back what you want: `Object.assign(app.theme, saved)`.
 
 ### Rule 2: making, changing and drawing are the same call
 
@@ -360,8 +362,8 @@ on where it is written:
 |---|---|---|
 | Make | `createDialog(props, ...children)`, in the state | The component starts with these settings and this content. Props that are required are required here (the types say which) |
 | Draw | `s.dlg()`, inside `render` | Returns the node to put in the tree, from what the component holds |
-| Change | `s.dlg(props, ...children)`, outside `render` (an event handler, a timer, a `fetch` callback) | The given props are merged into the ones it holds. Children, if you give any, replace the old ones. The component asks for a new draw |
-| Read | `s.dlg.props` | What it holds now: `s.dlg.props.open`, `s.tabs.props.value` |
+| Change | `s.dlg.open = true`, or `s.dlg(props, ...children)`, outside `render` (an event handler, a timer, a `fetch` callback) | The two are the same. The given props are merged into the ones it holds. Children, if you give any, replace the old ones. The component asks for a new draw |
+| Read | `s.dlg.open`, `s.tabs.value` | What it holds now |
 
 ```js
 import { createApp } from 'ricdom';
@@ -371,15 +373,21 @@ createApp(
   '#app',
   { dlg: createDialog({ title: 'About' }, 'ricdom is a small UI library.') },   // make
   (s) => uiRow(
-    uiButton({ onclick: () => { s.dlg({ open: true }); } }, 'About…'),          // change
-    uiText(s.dlg.props.open ? 'The dialog is open' : 'The dialog is closed'),   // read
+    uiButton({ onclick: () => { s.dlg.open = true; } }, 'About…'),              // change
+    uiText(s.dlg.open ? 'The dialog is open' : 'The dialog is closed'),         // read
     s.dlg(),                                                                    // draw
   ),
 );
 ```
 
 Inside an event handler you already have `s`, so the component is reached as `s.dlg`. Outside
-every render function, use the handle that `createApp` returned: `app.dlg({ open: true })`.
+every render function, use the handle that `createApp` returned: `app.dlg.open = true`.
+
+The props of a component are read and written like the properties of any object. So the `bind…`
+helpers work on a component too: `bindSelect(s.tabs, 'value', { options: ['a', 'b'] })` shows and
+changes the selected tab. A name the component does not have (`s.dlg.opne = true`) is reported in
+the development build, with the names it has. `{ ...s.dlg }` is a copy of what it holds: the props
+you gave and its own values (`open`, `value`, `size`, …), which are there from the start.
 
 Props given to the drawing call (`s.dlg({ … })` inside `render`) are merged first and then it
 draws. That is for a component drawn at several places (see "One component at several places"
@@ -512,8 +520,8 @@ Each of these runs without an exception, so it helps to know them. The developme
 - **A prop the component does not have, or a value of the wrong shape** (`value: 'a'` for an
   accordion, which takes an array of keys) *(dev warning)*. The same goes for an option that
   `toast.show()` does not have. The production build says nothing.
-- **`s.split.props.size` is the value as you gave it.** The splitter clamps it to `minSize` /
-  `maxSize` when it draws, so `s.split({ size: 9999 })` reads back as `9999`. After the user
+- **`s.split.size` is the value as you gave it.** The splitter clamps it to `minSize` /
+  `maxSize` when it draws, so `s.split.size = 9999` reads back as `9999`. After the user
   drags the border, `onSizeChange` receives the size on screen.
 
 ### `createApp` renders once before it returns
@@ -554,40 +562,42 @@ call. Handlers (`onclick`, `onValueChange`) run later, so they may use the `app`
 
 ## 6. Theme and CSS
 
-`applyTheme` sets a family of `--ric-*` CSS variables (plus the native `color-scheme`
-property) as inline style on whatever element you give it — themes are per-element, not
-global, so different parts of a page can carry different themes at once:
+The theme is a component too. Put it in the state, and change it like any other component:
+
+```js
+import { createApp } from 'ricdom';
+import { bindSelect, createTheme, uiButton, uiRow } from 'ricdom/ui';
+
+createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable', fontSize: 'md' }) }, (s) => uiRow(
+  bindSelect(s.theme, 'palette', { options: ['light', 'dark', 'teal'], 'aria-label': 'Theme' }),
+  uiButton({ onclick: () => { s.theme.fontSize = 'lg'; } }, 'Larger text'),
+));
+```
+
+- **It themes the app**: the element the app is mounted on, and the dialogs, menus, toasts and
+  tooltips of the app. It does not touch `document.body` or other apps, so two apps on one page
+  keep their own themes. The page around the app's element is not painted: give the element the
+  size of the page (`#app { min-height: 100vh }`) if the theme should fill it.
+- **Removing it** (`app.unmount()`, `delete app.theme`) puts the element back as it was.
+- `palette`: `light` (default), `dark`, `teal`, `cyber`, `aqua`, `glass`, `glass-dark`.
+  `density`: `comfortable` (default), `compact`, `tight`. `fontSize`: `sm`, `md` (default), `lg`.
+  `vars` changes single CSS variables over what these give:
+  `createTheme({ palette: 'teal', vars: { '--ric-color-accent': '#e91e8c' } })`.
+- To save the user's choice, save `{ ...app.theme }` and assign it back:
+  `Object.assign(app.theme, saved)`.
+
+For an element that no app owns (a page shell around several apps), `applyTheme(el, props)` takes
+the same props and applies them once:
 
 ```js
 import { applyTheme } from 'ricdom/ui';
 
-applyTheme(document.getElementById('app'), { theme: 'dark', density: 'compact' });
+applyTheme(document.body, { palette: 'dark', density: 'compact' });
 ```
 
-When the user can choose the theme, keep the choice in the state and call `applyTheme` at the top
-of `render`. The theme then follows the state like the rest of the screen, from wherever the state
-is changed, and a `bindSelect(s, 'theme', …)` is all the control needs:
-
-```js
-createApp('#app', { theme: 'light' }, (s) => {
-  applyTheme(document.body, { theme: s.theme });
-  return uiPanel(bindSelect(s, 'theme', { options: ['light', 'dark'], 'aria-label': 'Theme' }));
-});
-```
-
-Called again with the same options, `applyTheme` writes nothing, so it costs nothing at every draw.
-
-Built-in themes: `light`, `dark`, `teal`, `cyber`, `aqua`, `glass`, `glass-dark`. Densities:
-`comfortable` (default), `compact`, `tight`. You can also pass your own
-`{ '--ric-color-accent': '#e91e8c', ... }` object as `theme` for a fully custom palette, or
-`createTheme('teal', { ... })` to start from a bundled theme and override just a few
-variables.
-
-`applyTheme` also paints `background`/`color`/`font-size` on the element itself
-(background/color since 2.0.0-alpha.3, font-size added in alpha.6) — with v1's
-`create_ui_page` gone, this is what makes the element you called it on actually look
-themed, not just its descendants (which pick up the `--ric-*` variables through normal CSS
-inheritance either way).
+A theme also paints `background`/`color`/`font-size` on the element itself — this is what makes
+the element look themed, not just its descendants (which pick up the `--ric-*` variables through
+normal CSS inheritance either way).
 
 If you skipped the `<link rel="stylesheet">` in chapter 4 (e.g. a pure `<script>`-only
 page), call `ricdomUI.injectStyles()` once instead — it inserts the same stylesheet at
@@ -637,18 +647,17 @@ const win = new BrowserWindow({
 // renderer, after the window is created with the options above
 document.documentElement.style.background = 'transparent';
 document.body.style.background = 'transparent';
-applyTheme(document.getElementById('app'), {
-  theme: createTheme('glass', { '--ric-color-bg': 'transparent' }),
-});
+const app = createApp('#app', {
+  theme: createTheme({ palette: 'glass', vars: { '--ric-color-bg': 'transparent' } }),
+}, render);
 ```
 
-This `createTheme('glass', ...)` form keeps the same `prefers-reduced-transparency`
-fallback and `data-ricdom-theme="glass"` attribute as passing the plain string `'glass'`
-would (`2.0.0-alpha.19`, via the `--ric-theme` marker every bundled palette carries — see
-SPEC.md §8) — you don't lose either by overriding `--ric-color-bg`.
+Changing `--ric-color-bg` through `vars` keeps the `prefers-reduced-transparency` fallback and the
+`data-ricdom-theme="glass"` attribute of `glass` (via the `--ric-theme` marker every bundled palette
+carries — see SPEC.md §8).
 
 This override only clears the *page* background — `--ric-color-bg` is read solely by
-`[data-ricdom-theme]`, the paint rule on the element you called `applyTheme` on. Every
+`[data-ricdom-theme]`, the paint rule on the themed element. Every
 floating/container surface (dialog, popup, toast, tooltip, dropdown, `uiPanel`, the tweak
 panel) reads its own surface token instead (`--ric-color-control`, `--ric-popup-bg`,
 `--ric-panel-bg`, `--ric-tooltip-bg` — see SPEC.md §8), so those keep their own translucent
@@ -664,12 +673,13 @@ other background. Performance note: `backdrop-filter` is not applied to controls
 specifically because its cost scales with the number of elements using it — a handful of
 floating surfaces is fine, hundreds of inputs would not be.
 
-`prefers-reduced-transparency` is checked once, when `applyTheme` runs — not a live
-subscription (SPEC.md §8). To track the setting live, re-apply the theme on change:
+`prefers-reduced-transparency` is checked when the theme is applied — not a live
+subscription (SPEC.md §8). A theme in the state is applied again at every draw, so to track the
+setting live, draw again when it changes:
 
 ```js
 matchMedia('(prefers-reduced-transparency: reduce)').addEventListener('change', () => {
-  applyTheme(document.getElementById('app'), { theme: 'glass' });
+  app.renderNow();
 });
 ```
 
@@ -682,7 +692,7 @@ surfaces don't cover).
 On Electron 32 / Windows 11, a frameless (`frame: false`) window with `backgroundMaterial`
 set turns solid black the moment it's actually maximized — `win.maximize()`, Win+↑, a
 title-bar double-click, or dragging to the screen top all trigger it, and it never recovers
-even after un-maximizing. This is a Chromium custom-frame issue, not anything `applyTheme`
+even after un-maximizing. This is a Chromium custom-frame issue, not anything the theme
 or `--ric-*` tokens do — `frame: true` windows are unaffected, and none of re-applying
 `setBackgroundMaterial`, `setBackgroundColor`, nudging the bounds, hide/show, minimize/
 restore, or toggling fullscreen (12 attempts) brings the acrylic back. Working recipe:
@@ -713,14 +723,14 @@ drag/Aero Snap if added.
 
 ### Derived tokens must live on the themed element, not `:root`
 
-`applyTheme` writes `--ric-*` as **inline style on the element you called it on**, and CSS
+A theme writes `--ric-*` as **inline style on the themed element** (the app's element), and CSS
 custom properties only inherit downward — a `:root` rule referencing them (e.g.
 `color-mix(in srgb, var(--ric-color-fg) ...)`) sits *above* that element in the DOM and
 never sees the values, so it silently resolves to nothing. Scope your own derived tokens to
 the same element (or an attribute selector that matches it) instead:
 
 ```css
-/* wrong: :root is never a descendant of the applyTheme'd element */
+/* wrong: :root is never a descendant of the themed element */
 :root { --app-hover: color-mix(in srgb, var(--ric-color-fg) 8%, transparent); }
 /* right */
 [data-ricdom-theme] { --app-hover: color-mix(in srgb, var(--ric-color-fg) 8%, transparent); }
@@ -734,7 +744,7 @@ near-white text can lose contrast against it. Rather than reintroducing an opaqu
 scrim:
 
 ```js
-applyTheme(el, { theme: createTheme('glass-dark', { '--ric-color-bg': 'rgba(15,23,42,0.35)' }) });
+createTheme({ palette: 'glass-dark', vars: { '--ric-color-bg': 'rgba(15,23,42,0.35)' } })
 ```
 
 (As of `2.0.0-alpha.22` the bundled `glass`/`glass-dark` surface tokens already target AA
@@ -828,8 +838,8 @@ of a `fetch` — leave `trigger` out and change `open`. Still call `s.dlg()` in 
 while it is closed: it draws nothing at that place, and it is what lets the dialog appear.
 
 ```js
-s.dlg({ open: true });     // opens it (outside `render`); `{ open: false }` closes it
-s.dlg.props.open;          // true while it is open
+s.dlg.open = true;         // opens it (outside `render`); `false` closes it
+s.dlg.open;                // true while it is open
 ```
 
 When the dialog closes, the focus goes back to the element that had it before. To send it
@@ -851,7 +861,7 @@ createDialog(
 ```
 
 **Every component that keeps a state works this way.** The component holds `open`, `value` or
-`size`; you change it with `s.x({ … })` and read it from `s.x.props`; `onOpenChange` /
+`size`; you change it with `s.x.open = …` (or `s.x({ … })`) and read it as `s.x.open`; `onOpenChange` /
 `onValueChange` / `onSizeChange` tell you when it changes; and a function in its place lets
 your app's state decide (chapter 5, and
 [SPEC.md §6](SPEC.md#6-parts-and-the-component-contract)).
@@ -893,8 +903,8 @@ further code on your part. Selecting a menuitem also closes the menu by default 
 
 `trigger` works as for the dialog: an ordinary button, or just its text (`trigger: 'File'`).
 `createDropdown`, for content that is not a menu, takes `trigger` in the same way. Both close
-by themselves, so their `open` takes a value only, not a function: `s.menu({ open: false })`
-closes the menu from your code, `s.menu.props.open` tells whether it is open, and
+by themselves, so their `open` takes a value only, not a function: `s.menu.open = false`
+closes the menu from your code, `s.menu.open` tells whether it is open, and
 `onOpenChange` tells you when that changes. A menu without a `trigger` opens where you say:
 `s.menu.openAt(event)` for a context menu, `s.menu.openAt(element)` for one "…" menu shared by
 every row of a list.

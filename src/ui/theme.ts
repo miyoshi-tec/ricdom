@@ -1,4 +1,10 @@
-// ricdom/ui — テーマ (設計書 §4)
+// ricdom/ui — テーマ (設計書 §4、§72)
+//
+// 2.0.0-alpha.46 (設計書 §72): テーマは state に置く部品 `createTheme({ palette, density, fontSize, vars })` に
+// なった。アプリのマウント先 (と portalTo の入れ物) に当て、`s.theme.palette = 'dark'` で変わり、アプリを外すと消える。
+// `applyTheme(el, 同じ 4 つ)` は、アプリの外の要素に当てるために残す。値を返すだけの関数 (旧 createTheme・
+// createDensity・createFontSize) と、要素から読む関数 (exportTheme・exportSettings) は削除した
+// (指定は state にあるので、保存は { ...s.theme } を書き出せばよい)。以下は、それ以前の経緯。
 //
 // v1 (ric_ui/context.js の make_css_vars / create_theme / export_theme) を
 // TypeScript + camelCase へ移植したもの。v1 との相違点:
@@ -19,6 +25,7 @@
 //     実行時依存ゼロなので、コアの `isDevMode` を import せず `internal/pureHelpers.ts` に
 //     複製されたものを使う)。
 
+import { type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
 import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 
 export type ThemeName = 'light' | 'dark' | 'teal' | 'cyber' | 'aqua' | 'glass' | 'glass-dark';
@@ -28,10 +35,16 @@ export type FontSizeName = 'sm' | 'md' | 'lg';
 /** CSS カスタムプロパティのキー (`--ric-*`) → 値、または `color-scheme` の素の値 */
 export type ThemeVars = Record<string, string>;
 
-export interface ApplyThemeOptions {
-  theme?: ThemeName | ThemeVars;
-  density?: DensityName | ThemeVars;
-  fontSize?: FontSizeName | ThemeVars;
+/** テーマの指定。createTheme の props と applyTheme の 2 番目の引数で同じ */
+export interface ThemeProps {
+  /** 色と形 (既定 'light') */
+  palette?: ThemeName;
+  /** コントロールの高さと余白 (既定 'comfortable') */
+  density?: DensityName;
+  /** 文字の大きさ (既定 'md') */
+  fontSize?: FontSizeName;
+  /** 上の 3 つが決めた CSS 変数を、名前を指定して上書きする: { '--ric-color-accent': '#be185d' } */
+  vars?: ThemeVars;
 }
 
 // ── theme → 色変数 (v1 ric_ui/context.js の COLOR_VARS_* をそのまま移植) ──
@@ -372,20 +385,19 @@ const FONT_SIZE_NAMES: readonly FontSizeName[] = ['sm', 'md', 'lg'];
  * (dev ビルドのみ — focusWhen と同じ慣例)。object (ThemeVars)
  * や既知の名前、`undefined` (= 省略。既定値を使う正常系) は対象外。
  */
-const warnIfInvalidName = <T extends string>(kind: string, value: T | ThemeVars | undefined, validNames: readonly T[], fallbackLabel: string): void => {
-  if (value === undefined || typeof value === 'object') return;
+const warnIfInvalidName = <T extends string>(kind: string, value: T | undefined, validNames: readonly T[], fallbackLabel: string): void => {
+  if (value === undefined) return;
   if ((validNames as readonly string[]).includes(value)) return;
   // `!isDevMode()` ではなく `!(bakedDevMode ?? isDevMode())` (定数を `??` の左) にする理由は
   // internal/pureHelpers.ts の bakedDevMode 定義直前のコメント参照。production IIFE では
   // `!(false ?? …)` → `true` に畳み込まれて無条件 return になり、続く console.warn が
   // 到達不能コードとして dead-code elimination される。
   if (!(bakedDevMode ?? isDevMode())) return;
-  console.warn(`ricdom: applyTheme: ${kind} "${value}" is not valid (valid: ${validNames.join(' / ')}). The default ${fallbackLabel} is used.`);
+  console.warn(`ricdom: theme: ${kind} "${value}" is not valid (valid: ${validNames.join(' / ')}). The default ${fallbackLabel} is used.`);
 };
 
-const resolveColorVars = (theme: ThemeName | ThemeVars | undefined): ThemeVars => {
-  if (theme && typeof theme === 'object') return theme;
-  warnIfInvalidName('theme', theme, THEME_NAMES, 'light');
+const resolveColorVars = (theme: ThemeName | undefined): ThemeVars => {
+  warnIfInvalidName('palette', theme, THEME_NAMES, 'light');
   return theme === 'dark'
     ? COLOR_VARS_DARK
     : theme === 'teal'
@@ -416,14 +428,12 @@ const prefersReducedTransparency = (): boolean => {
   }
 };
 
-const resolveSizeVars = (density: DensityName | ThemeVars | undefined): ThemeVars => {
-  if (density && typeof density === 'object') return density;
+const resolveSizeVars = (density: DensityName | undefined): ThemeVars => {
   warnIfInvalidName('density', density, DENSITY_NAMES, 'comfortable');
   return density === 'tight' ? SIZE_VARS_TIGHT : density === 'compact' ? SIZE_VARS_COMPACT : SIZE_VARS_COMFORTABLE;
 };
 
-const resolveFontVars = (fontSize: FontSizeName | ThemeVars | undefined): ThemeVars => {
-  if (fontSize && typeof fontSize === 'object') return fontSize;
+const resolveFontVars = (fontSize: FontSizeName | undefined): ThemeVars => {
   warnIfInvalidName('fontSize', fontSize, FONT_SIZE_NAMES, 'md');
   return fontSize === 'sm' ? FONT_VARS_SM : fontSize === 'lg' ? FONT_VARS_LG : FONT_VARS_MD;
 };
@@ -432,14 +442,12 @@ const resolveFontVars = (fontSize: FontSizeName | ThemeVars | undefined): ThemeV
 /**
  * theme/density/fontSize から実際に適用する CSS 変数一式 (object) を計算する。
  */
-const computeThemeVars = ({ theme, density, fontSize }: ApplyThemeOptions): ThemeVars => {
-  const color = resolveColorVars(theme);
+const computeThemeVars = ({ palette, density, fontSize, vars: own }: ThemeProps): ThemeVars => {
+  const color = resolveColorVars(palette);
   const size = resolveSizeVars(density);
   const font = resolveFontVars(fontSize);
-  const vars: ThemeVars = { ...size, ...font, ...color };
+  const vars: ThemeVars = { ...size, ...font, ...color, ...own };
 
-  if (!vars['--ric-color-fg-muted']) vars['--ric-color-fg-muted'] = 'color-mix(in srgb, var(--ric-color-fg) 50%, transparent)';
-  if (!vars['--ric-color-border']) vars['--ric-color-border'] = 'color-mix(in srgb, var(--ric-color-fg) 15%, transparent)';
   if (!vars['--ric-scrollbar-thumb']) vars['--ric-scrollbar-thumb'] = 'color-mix(in srgb, var(--ric-color-fg) 30%, transparent)';
   if (!vars['--ric-scrollbar-thumb-hover']) vars['--ric-scrollbar-thumb-hover'] = 'color-mix(in srgb, var(--ric-color-fg) 50%, transparent)';
   if (!vars['--ric-gap-md']) vars['--ric-gap-md'] = 'calc(var(--ric-gap) * 2)';
@@ -477,16 +485,20 @@ const computeThemeVars = ({ theme, density, fontSize }: ApplyThemeOptions): Them
  * 変わらない — consumer は `[data-ricdom-theme="dark"]` のように値でも分岐できる
  * (SPEC §8 参照)。
  */
-export const applyTheme = (el: Element, opts: ApplyThemeOptions = {}): void => {
+export const applyTheme = (el: Element, opts: ThemeProps = {}): void => {
   if (!el || typeof (el as HTMLElement).style === 'undefined') {
     console.error('ricdom: the first argument of applyTheme must be a DOM element.');
     return;
   }
+  // 知らない名前 (2.0.0-alpha.45 までの `theme` など) は、黙って既定のテーマにせず知らせる (開発用のビルドだけ)
+  if (bakedDevMode ?? isDevMode()) {
+    for (const key of Object.keys(opts)) {
+      if (!['palette', 'density', 'fontSize', 'vars'].includes(key)) console.warn(`ricdom: applyTheme has no option "${key}". Available: palette, density, fontSize, vars`);
+    }
+  }
   const vars = computeThemeVars(opts);
-  // 解決したテーマ名 (`--ric-theme` マーカー、2.0.0-alpha.19)。bundled 名の文字列で
-  // 指定した場合も `createTheme(base, overrides)` の戻り値を渡した場合も、ベースの
-  // COLOR_VARS_* から継承されてここに現れる。--ric-theme を持たない ThemeVars (自前の
-  // フルカスタムパレット) では undefined → '' にフォールバックする (従来どおりの挙動)。
+  // 解決したテーマ名 (`--ric-theme` マーカー、2.0.0-alpha.19)。palette のパレットから来る。
+  // vars で `--ric-theme` を上書きしない限り、palette の名前 (省略なら light) になる。
   const resolvedThemeName = typeof vars['--ric-theme'] === 'string' ? vars['--ric-theme'] : '';
   // glass/glass-dark の prefers-reduced-transparency 上書きは「解決結果が glass/glass-dark
   // かどうか」で判定する (2.0.0-alpha.19 で `--ric-theme` マーカーをキーに変更)。
@@ -528,120 +540,87 @@ export const applyTheme = (el: Element, opts: ApplyThemeOptions = {}): void => {
   if (el.getAttribute('data-ricdom-theme') !== resolvedThemeName) el.setAttribute('data-ricdom-theme', resolvedThemeName);
 };
 
-// v1 の create_theme 継承。
-/**
- * ベーステーマに部分上書きしたカスタムテーマオブジェクトを返す。
- *   const myTheme = createTheme('teal', { '--ric-color-accent': '#e91e8c' });
- *   applyTheme(el, { theme: myTheme });
- */
-export const createTheme = (base: ThemeName | ThemeVars = 'light', overrides: ThemeVars = {}): ThemeVars => ({
-  ...resolveColorVars(base),
-  ...overrides,
-});
+// ── createTheme: アプリのテーマを持つ部品 (2.0.0-alpha.46、設計書 §72) ──
+// state の 1 段目に置く。アプリのマウント先 (host.roots) に applyTheme で当てる。portal はマウント先の中にあるので、
+// dialog や toast にも届く (portalTo のときは、アプリ専用の入れ物にも当てる)。document.body には触らない。
+// 描かなくても効く (createToast と同じ)。指定の変化は、部品を呼んでも代入しても同じ入口を通って描き直しになり、
+// 描くたびに当て直す (関数で渡した指定が state に従うため。同じ指定なら applyTheme は要素に何も書かない)。
 
-// v1 `ric_ui/context.js` の `create_density(base='comfortable', overrides={})` 継承
-// (パイロット第 9 号 = App-A からの報告、2.0.0-alpha.10)。v1 のこの関数は値をそのまま返す
-// 純粋関数で、consumer (RicUI デザイナ) はプリセットの寸法一式を「テーマ適用前に」読み取って
-// UI 自体のレイアウト計算に使っていた。v2 には当初 `createTheme` (色) しか無く、consumer は
-// 「detached div に applyTheme して el.style から読み戻す」という回避策 — しかも
-// `--ric-gap`/`--ric-pad-x` 等の非公開の変数名決め打ちに依存する — を書かざるを得なかった。
-/**
- * ベース密度に部分上書きした ThemeVars を返す。値をそのまま返す純粋関数なので、
- * プリセットの寸法一式を「テーマ適用前に」読み取ってレイアウト計算に使うこともできる。
- * `createTheme` と同じ形 (base → 解決 → overrides 上書き) で、
- * `applyTheme(el, { density: createDensity('compact') })` にそのまま渡せる。
- *   const myDensity = createDensity('compact', { '--ric-gap': '2px' });
- *   applyTheme(el, { density: myDensity });
- */
-export const createDensity = (base: DensityName | ThemeVars = 'comfortable', overrides: ThemeVars = {}): ThemeVars => ({
-  ...resolveSizeVars(base),
-  ...overrides,
-});
+export interface ThemeInstance extends Component<ThemeProps> {}
 
-// v1 `ric_ui/context.js` の `create_font_size(base='md', overrides={})` 継承、
-// createDensity と同じ経緯 (2.0.0-alpha.10)。
-/**
- * ベースフォントサイズに部分上書きした ThemeVars を返す (createDensity と同じ形)。
- *   const myFontSize = createFontSize('lg', { '--ric-font-size': '18px' });
- *   applyTheme(el, { fontSize: myFontSize });
- */
-export const createFontSize = (base: FontSizeName | ThemeVars = 'md', overrides: ThemeVars = {}): ThemeVars => ({
-  ...resolveFontVars(base),
-  ...overrides,
-});
+// 要素にテーマを当てている部品。同じアプリに 2 つ置くと、同じ要素を取り合うので知らせる
+const themeOwners = new WeakMap<Element, object>();
 
-// `color-scheme` は `--ric-` プレフィックスを持たない通常の CSS プロパティだが、
-// テーマの一部として export 対象に含める (他の --ric-* と同様、v1 v0.4.2 由来)。
-const isThemeKey = (key: string): boolean => key === 'color-scheme' || key.startsWith('--ric-');
-const DENSITY_PREFIXES = ['--ric-gap', '--ric-pad-', '--ric-control-h'];
-const FONT_PREFIXES = ['--ric-font-'];
-const isDensityVar = (key: string): boolean => DENSITY_PREFIXES.some((p) => key.startsWith(p));
-const isFontVar = (key: string): boolean => FONT_PREFIXES.some((p) => key.startsWith(p));
-
-// v1 の export_theme 継承。
-/**
- * 要素から現在のテーマ変数をオブジェクトで取り出す。
- * density・fontSize 系の変数は除外し、テーマ固有の変数 (色・装飾) のみ返す。
- *   const saved = exportTheme(document.querySelector('#app'));
- *   localStorage.setItem('theme', JSON.stringify(saved));
- *   applyTheme(el, { theme: JSON.parse(localStorage.getItem('theme')!) });
- */
-export const exportTheme = (el: Element): ThemeVars => {
-  if (!el || typeof (el as HTMLElement).style === 'undefined') {
-    console.error('ricdom: exportTheme needs a DOM element.');
-    return {};
-  }
+// テーマが触るもの: inline style の `--ric-*` と color-scheme、属性 data-ricdom-theme。
+// 当てる前の値を覚えておき、外すときに、テーマが書いたものを消してから元に戻す (前からあった値は、値も !important も元どおり)。
+interface Saved { style: [key: string, value: string, priority: string][]; attr: string | null }
+const themeKeys = (style: CSSStyleDeclaration): string[] => {
+  const keys: string[] = [];
+  for (let i = 0; i < style.length; i++) if (style.item(i).startsWith('--ric-') || style.item(i) === 'color-scheme') keys.push(style.item(i));
+  return keys;
+};
+const saveTheme = (el: Element): Saved => {
   const style = (el as HTMLElement).style;
-  const result: ThemeVars = {};
-  for (let i = 0; i < style.length; i++) {
-    const key = style.item(i);
-    if (!key || !isThemeKey(key) || isDensityVar(key) || isFontVar(key)) continue;
-    result[key] = style.getPropertyValue(key).trim();
-  }
-  return result;
+  return { style: themeKeys(style).map((k) => [k, style.getPropertyValue(k), style.getPropertyPriority(k)]), attr: el.getAttribute('data-ricdom-theme') };
+};
+const restoreTheme = (el: Element, saved: Saved): void => {
+  const style = (el as HTMLElement).style;
+  for (const key of themeKeys(style)) style.removeProperty(key);
+  for (const [key, value, priority] of saved.style) style.setProperty(key, value, priority);
+  if (saved.attr === null) el.removeAttribute('data-ricdom-theme');
+  else el.setAttribute('data-ricdom-theme', saved.attr);
 };
 
-// v1 export_settings の 3 グループを camelCase 化したもの。
-/** exportSettings の戻り値 (theme / density / fontSize の 3 グループ)。 */
-export interface ExportedSettings {
-  theme: ThemeVars;
-  density: ThemeVars;
-  fontSize: ThemeVars;
-}
-
-// v1 `ric_ui/context.js` の `export_settings` 継承、v1→v2 パリティ一括監査 #2、
-// 2.0.0-alpha.14。density/fontSize を保存したい consumer は本来 v1 でも `export_settings` を
-// 使っていた (`export_theme` の JSDoc にも明記されている使い分け)。
 /**
- * 要素から theme / density / fontSize をグループ別にまとめて取り出す。
- * `exportTheme` は density/fontSize 系の変数を除外して返すので、それらも保存したい
- * 場合はこちらを使う。分類ロジックは exportTheme と
- * 同じ判定 (isThemeKey/isDensityVar/isFontVar) を使うため、
- * `exportSettings(el).theme` は必ず `exportTheme(el)` と一致する。
- *   const saved = exportSettings(document.querySelector('#app'));
- *   localStorage.setItem('settings', JSON.stringify(saved));
- *   const restored = JSON.parse(localStorage.getItem('settings')!);
- *   applyTheme(el2, restored); // { theme, density, fontSize } をそのまま渡せる
+ * アプリのテーマ。state の 1 段目に置くと、アプリのマウント先と、その中の dialog・メニュー・toast に当たる。
+ *   createApp('#app', { theme: createTheme({ palette: 'light' }) }, (s) => bindSelect(s.theme, 'palette', { options: ['light', 'dark'] }));
+ *   app.theme.palette = 'dark';
  */
-export const exportSettings = (el: Element): ExportedSettings => {
-  if (!el || typeof (el as HTMLElement).style === 'undefined') {
-    console.error('ricdom: exportSettings needs a DOM element.');
-    return { theme: {}, density: {}, fontSize: {} };
-  }
-  const style = (el as HTMLElement).style;
-  const theme: ThemeVars = {};
-  const density: ThemeVars = {};
-  const fontSize: ThemeVars = {};
-  for (let i = 0; i < style.length; i++) {
-    const key = style.item(i);
-    if (!key || !isThemeKey(key)) continue;
-    if (isFontVar(key)) {
-      fontSize[key] = style.getPropertyValue(key).trim();
-    } else if (isDensityVar(key)) {
-      density[key] = style.getPropertyValue(key).trim();
-    } else {
-      theme[key] = style.getPropertyValue(key).trim();
+export const createTheme: (...args: CreateArgs<ThemeProps>) => ThemeInstance = (...args: unknown[]) => {
+  const guard = createAttachGuard('createTheme', { args });
+  const painted = new Map<Element, Saved>(); // 当てた要素と、当てる前の値
+  let told = false;
+  const paint = (): void => {
+    const h = guard.host;
+    if (!h) return;
+    const p = guard.props;
+    const now = (v: unknown): any => (typeof v === 'function' ? v(h.app) : v);
+    const opts: ThemeProps = { palette: now(p.palette), density: now(p.density), fontSize: now(p.fontSize), vars: now(p.vars) };
+    for (const el of h.roots) {
+      const owner = themeOwners.get(el);
+      if (owner && owner !== guard) {
+        if (!told) console.error('ricdom: this app already has a createTheme component. An app has one theme; change it with s.theme.palette = …');
+        told = true;
+        return;
+      }
+      if (!owner) {
+        themeOwners.set(el, guard);
+        painted.set(el, saveTheme(el));
+      }
+      applyTheme(el, opts);
     }
-  }
-  return { theme, density, fontSize };
+  };
+  const inst = guard.part<ThemeInstance, ThemeProps>((bakedDevMode ?? isDevMode()) && { palette: 'string', density: 'string', fontSize: 'string', vars: 'any' }, () => null);
+  // 部品が持つ値は、渡さなくても既定の値で入っている (ほかの部品の open・value と同じ。s.theme.palette がいつも読める)
+  const p = guard.props;
+  p.palette ??= 'light';
+  p.density ??= 'comfortable';
+  p.fontSize ??= 'md';
+  inst.attach = (host) => {
+    guard.attach(host);
+    paint();
+  };
+  inst.renderPortal = () => {
+    paint();
+    return null;
+  };
+  inst.dispose = () => {
+    for (const [el, saved] of painted) {
+      themeOwners.delete(el);
+      restoreTheme(el, saved);
+    }
+    painted.clear();
+    guard.dispose();
+  };
+  return guard.expose(inst);
 };

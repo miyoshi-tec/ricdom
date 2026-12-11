@@ -378,10 +378,9 @@ export const createReactiveState = <S extends object>(rawState: S, scheduleRende
       const proxy = new Proxy(raw as Record<PropertyKey, unknown>, {
         get(target, prop, receiver) {
           const v = Reflect.get(target, prop, receiver);
-          // オブジェクトは従来どおり (isTrackableObject、関数含む・配列除く)。配列は
-          // notify 追跡の対象外という判定 (isTrackableObject) はそのままに、警告 Proxy
-          // だけは別途かける (alpha.11、v2 の負債 B5 続き — wrapDeepWarn 定義直前のコメント参照)。
-          if (prop !== 'ignore' && typeof prop === 'string' && (isTrackableObject(v) || Array.isArray(v))) {
+          // 2 段目のオブジェクトと配列に、警告 Proxy をかける (alpha.11、wrapDeepWarn 定義直前のコメント参照)。
+          // 関数は包まない (production と同じ値を返す。部品の指定 s.dlg.onOpenChange を読むと、渡した関数そのものになる。§72)。
+          if (prop !== 'ignore' && typeof prop === 'string' && (isPlainLike(v) || Array.isArray(v))) {
             return wrapDeepWarn(v, `${key}.${prop}`, pendingCtx!);
           }
           return v;
@@ -389,12 +388,8 @@ export const createReactiveState = <S extends object>(rawState: S, scheduleRende
         set(target, prop, value) {
           // 代入値も unwrapDeep で raw に正規化してから格納する (wrapDeepWarn 定義直前の
           // コメント参照)。
-          // 部品 (attach を持つ関数) に、無い名前で代入したら知らせる (`s.dlg.open = true` など)。黙って受けると、
-          // 画面は変わらないのに、読み返した値だけが変わる (推測の試験で実際に起きた)。変えるときは部品を呼ぶ。
-          if (typeof target === 'function' && 'attach' in target && !(prop in target)) {
-            console.error(`ricdom: ${key}.${String(prop)} does not exist. Available: ${Object.keys(target).filter((k) => !/^(attach|dispose|renderPortal)$/.test(k)).join(', ')}`);
-            return true;
-          }
+          // 部品 (attach を持つ関数) への代入 (`s.dlg.open = true`) も、ここではほかのオブジェクトと同じに扱う。
+          // 部品が自分で受け取る (指定の更新・知らない名前の警告は ricdom/ui の expose、設計書 §72)。
           target[prop] = unwrapDeep(value, new WeakSet());
           if (prop !== 'ignore') notify();
           return true;

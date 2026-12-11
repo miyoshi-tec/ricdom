@@ -867,11 +867,12 @@ promise resolves — there is no "wait one extra render" step. This is what make
 A **part** is what a `create…()` function returns: `createDialog`, `createPopup`,
 `createDropdown`, `createTooltip`, `createToast`, `createTabs`, `createAccordion`,
 `createCollapseBox`, `createSplitter`, `createScrollPane`, `createTweakPanel`,
-`createFocusWhen` (`ricdom/ui`, §10.3 and §10.6) and `createMdEditor` (`ricdom/md-editor`,
-§13). A part keeps something between renders — whether it is open, which tab is selected,
-a scroll position, a timer — and may draw into the portal (§7). All of them follow the same
-four rules (`2.0.0-alpha.45`), so what you learn from one holds for the others. A test reads
-the rules off the published types.
+`createFocusWhen`, `createTheme` (`ricdom/ui`, §8, §10.3 and §10.6) and `createMdEditor`
+(`ricdom/md-editor`, §13). A part keeps something between renders — whether it is open, which
+tab is selected, a scroll position, a timer, the theme — and may draw into the portal (§7). All
+of them follow the same four rules (`2.0.0-alpha.45`), and their props are read and written like
+the properties of an object (`2.0.0-alpha.46`), so what you learn from one holds for the others.
+A test reads the rules off the published types.
 
 ```js
 const app = createApp(
@@ -887,11 +888,11 @@ const app = createApp(
     ),
   },
   (s) => [
-    uiButton({ onclick: () => { s.dlg({ open: true }); } }, 'Edit'),      // rule 2: change
+    uiButton({ onclick: () => { s.dlg.open = true; } }, 'Edit'),          // rule 2: change
     s.dlg(),                                                              // rule 2: draw
   ],
 );
-app.dlg.props.open;                                                       // rule 2: read
+app.dlg.open;                                                             // rule 2: read
 ```
 
 ### Rule 1: a part is placed on the first level of the app's state
@@ -922,6 +923,7 @@ interface Part {
 interface Host {
   notify(): void;                  // request a render, same scheduler as a state assignment
   portal: Element;                 // this app's portal element (§7)
+  roots: readonly Element[];       // where this app draws: its target, and its own container inside `portalTo` (§7)
   app: App<any>;                   // the app the part was placed in
   readonly rendering: boolean;     // true only while the app's render function is being called
 }
@@ -951,41 +953,74 @@ of failing silently.
 | | You write | What happens |
 |---|---|---|
 | make | `createDialog({ title: 'Confirm' }, 'Really?')` | The part starts with these props and children. Required props (`items` of tabs, `trigger` of a dropdown) are given here |
-| change | `s.dlg({ open: true })`, outside `render` | The props you give are merged into those the part has; children are replaced only if you give some. A render is requested. Returns `null` |
+| change | `s.dlg.open = true` or `s.dlg({ open: true })`, outside `render` | The two are the same. The props you give are merged into those the part has; children are replaced only if you give some (`s.dlg.children = [...]`). A render is requested. The call returns `null` |
 | draw | `s.dlg()`, inside `render` | Returns the node to place in the tree. Props and children given here are merged first, as in a change, without a call to `onXChange` and without an extra render |
-| read | `s.dlg.props.open` | `props` is what the part holds now |
+| read | `s.dlg.open` | The prop the part holds now |
 
 "Outside `render`" means an event handler, a timer, a promise, or module code after `createApp`
 — through `s` in a handler written inside `render`, through `app` elsewhere.
 
 - **Props stay until you change them**, settings and state alike. A `title` given once is used by
   every later draw.
-- **`props` is for reading.** Change a part by calling it. In the development build, assigning to
-  a name the part does not have (`s.dlg.open = true`) logs `console.error` with the names it has,
-  and stores nothing.
-- **Defaults are in `props` from the moment the part is made**: after `createDialog()`,
-  `props.open` is `false`; after `createSplitter()`, `props.size` is `240`; after
-  `createTabs({ items })`, `props.value` is the key of the first item. A value given to
-  `create…()` is there from the start. Tabs whose `items` is a function need the state to know
-  the first item, so their `props.value` is `undefined` until the first draw (the same when
-  `items` is empty).
+- **Props are read and written like the properties of an object** (`2.0.0-alpha.46`). Assigning
+  a prop (`s.dlg.open = true`, `s.tabs.value = 'about'`) is a change, exactly like calling the part
+  with it; `delete s.dlg.width` removes a prop, so the part uses its default again. So `bind…()`
+  works on a part as on any object: `bindSelect(s.tabs, 'value', { options })`,
+  `bindSelect(s.theme, 'palette', { options })`.
+- **A wrong name is reported, whichever way it is given.** Assigning a name the part does not have
+  (`s.dlg.opne = true`) or a value of the wrong shape logs the same `console.warn` as passing it in
+  a call (development build, FACT below); the value is stored, as in a call. Assigning to a method
+  (`s.popup.openAt = …`) logs `console.error` and changes nothing.
+- **Names are looked up in this order**: the part's methods (`openAt`, `show`, …), then its props.
+  A part is a function, but its own `name` and `length` are hidden: `s.ed.name` is the `name` prop
+  of an md editor, and `undefined` when there is none. No method has the name of a prop; a test
+  keeps it so.
+- **A part's values are there from the moment the part is made**: after `createDialog()`, `open` is
+  `false`; after `createSplitter()`, `size` is `240`; after `createTabs({ items })`, `value` is the
+  key of the first item; after `createTheme()`, `palette` is `'light'`. A value given to
+  `create…()` is there from the start. Tabs whose `items` is a function need the state to know the
+  first item, so their `value` is `undefined` until the first draw (the same when `items` is
+  empty).
 - **A value given at every draw is applied at every draw.** `s.tabs({ value: s.tab })` in `render`
   puts `s.tab` back on each render, so a click on another tab shows nothing unless
   `onValueChange` writes `s.tab`. Give `value: (s) => s.tab` (rule 3) when making the part
   instead, and keep draw-time props for a part drawn at several places (§10.3, tooltip and
   collapse box).
 - `createToast()` and `createFocusWhen()` hold no props: they take no arguments (the development
-  build warns if given any), have no `.props`, and are used through `toast.show(…)` and
-  `fw(refName, condition)` (§10.3, §10.3.2).
+  build warns if given any) and are used through `toast.show(…)` and `fw(refName, condition)`
+  (§10.3, §10.3.2).
 - **One-time operations are methods**, and their arguments count for that call only:
   `toast.show(message, options)`, `popup.openAt(pointOrElement)`,
   `scrollPane.scrollToBottom()` / `scrollToTop()`. There are no methods that read or change a
-  value the part holds (`open`, `value`, `size`, `openFolders`): that is `props` and a call.
+  value the part holds (`open`, `value`, `size`, `openFolders`): that is the prop itself.
+
+### A snapshot of a part: `{ ...s.dlg }` (`2.0.0-alpha.46`)
+
+`{ ...s.dlg }`, `Object.keys(s.dlg)` and `for…in` follow one rule for every part:
+
+- **What is listed**: the props the part holds — those given (when made, called, assigned, or
+  given at a draw) and the part's values, which are there even when not given (`open`, `size`,
+  `value`, `openFolders`, and `palette` / `density` / `fontSize` of a theme). Other props (`width`,
+  `placement`, …) are listed only when given. `children` and methods are not listed
+  (`s.dlg.children` reads the children).
+- **The values are what reading gives** (rule 3): a prop given as a function is listed as the
+  value it returns for the app's state now; `on…` handlers are listed as the functions.
+- **It is a shallow copy.** Arrays and objects are the ones the part holds, not copies, and the
+  snapshot keeps the values of the moment it was taken.
+- **A part is a function, so it is not JSON**: `JSON.stringify(s.theme)` is `undefined`, and
+  `JSON.stringify(app)` leaves the parts out ("Saving the state" below). Make the JSON of a part
+  from its snapshot: `JSON.stringify({ ...s.theme })`.
+- `createMdEditor` and `createScrollPane` take the attributes of a `<textarea>` and a `<div>`
+  (§13, §10.3): they list what was given. `value` of an md editor is the attribute of its
+  `<textarea>`, not a value the part holds.
 
 ### Rule 3: a value stays as given; a function follows the app's state
 
 A prop or a child given as a value is what it was when you gave it. Given as a function
 `(s) => …`, it is called with the app on every draw, so it shows the state of that moment.
+Reading such a prop (`s.tabs.value`) calls the function too and gives the value for the state of
+that moment; the part keeps the function. Before the part is placed in an app there is no state
+to call it with, and reading gives the function.
 
 ```js
 tabs: createTabs({
@@ -1012,7 +1047,7 @@ tabs: createTabs({
 ### Rule 4: when the user changes a value, the part writes its prop and calls `onXChange(next, detail)`
 
 A click on a tab, `Escape` in a dialog, a drag of a splitter: the part stores the new value in
-its own `props`, asks for a render, and calls the handler named after the prop — `onOpenChange`,
+its prop, asks for a render, and calls the handler named after the prop — `onOpenChange`,
 `onValueChange`, `onSizeChange`, `onOpenFoldersChange`. `next` is always the complete next value.
 Without a handler the part simply works; the handler is for copying the value into your state
 or reacting to it.
@@ -1033,8 +1068,8 @@ or reacting to it.
   backdrop, confirm on `Escape`), so it names the way in place of `'user'`. A menu closes itself
   in many ways that an app does not tell apart, and reports `'user'` for all of them — also
   when it closes because another menu opened.
-- **A change by your code calls the same handler**: `app.tabs({ value: 'about' })` calls
-  `onValueChange('about', { reason: 'api' })`. This happens for a change outside `render` whose
+- **A change by your code calls the same handler**: `app.tabs.value = 'about'` and
+  `app.tabs({ value: 'about' })` call `onValueChange('about', { reason: 'api' })`. This happens for a change outside `render` whose
   new value differs from the old one by `!==` (an array with the same content is a different
   value) and is not a function. A popup or dropdown made with `open: true` opens right after
   its first draw and reports `(true, { reason: 'api' })` then.
@@ -1042,13 +1077,16 @@ or reacting to it.
   `onOpenChange(false, { reason: 'escape' })` and leaves the function in place: the dialog closes when the
   handler writes `s.show = false`, and stays open if it does not. This is how an app decides
   about a change itself (confirm before closing, limit a size). Giving a value outside `render`
-  (`s.dlg({ open: true })`) replaces the function by that value.
+  (`s.dlg.open = true`) replaces the function by that value.
 
 ### Saving the state
 
 `JSON.stringify(app)` gives the data and leaves the parts out (a part is a function, and JSON
 skips functions), which is what a saved state should contain. To load, assign the data keys
-back (`app.doc = saved.doc`); the parts stay where they are. `structuredClone(app)` throws
+back (`app.doc = saved.doc`); the parts stay where they are. To save a part's props too, save a
+snapshot (`JSON.stringify({ ...app.theme })`) and assign back the props you want restored
+(`app.theme.palette = saved.palette`, or `Object.assign(app.theme, saved)`). A snapshot holds
+values, so assigning it back replaces a prop given as a function by its value. `structuredClone(app)` throws
 `DataCloneError` (§3) — copy with `JSON.parse(JSON.stringify(app.doc))`.
 
 ### FACT: TypeScript — a function prop in the state reads `s`, not `app`
@@ -1101,15 +1139,17 @@ The same word means the same thing in every part. A test reads the names off the
 | `trigger` | the button that opens it | dialog, popup, dropdown |
 | `placement` | the side something is placed on | tooltip, splitter |
 | `variant` | the kind of look | tabs, the options of `toast.show()` (and `uiButton`, `uiText`) |
+| `palette` / `density` / `fontSize` / `vars` | colors and shapes / sizes and spacing / text size / CSS variables by name | theme (and `applyTheme`) |
 | `title` / `actions` / `side` / `content` | heading / buttons at the bottom / content of the side panel / content of the hint | dialog / dialog / splitter / tooltip |
 | `items: { key, label, children }[]` | a list of entries | tabs, accordion |
 | children | the main content | dialog, popup, dropdown, collapse box, scroll pane, splitter (the main area), tooltip (the target) |
 | names that exist in HTML | as in HTML (`disabled`, `class`, `onclick`, `aria-label`) | all |
 
-- **The values a part holds are exactly `open`, `value`, `size` and `openFolders`.** Each has its
-  `onXChange`, with two exceptions: `open` of a collapse box (the box has no button, so the user
-  never changes it), and `value` of the md editor (it is the `value` of a `<textarea>`; input is
-  received with `oninput`, the HTML name, as for `uiTextarea`).
+- **The values a part holds are `open`, `value`, `size` and `openFolders`, and `palette`,
+  `density` and `fontSize` of a theme.** A value the part changes itself, on a user action, has its
+  `onXChange`. `open` of a collapse box and the three values of a theme are changed only by your
+  code, so they have none. `value` of the md editor is the `value` of a `<textarea>`; input is
+  received with `oninput`, the HTML name, as for `uiTextarea`.
 - **`open` always means one `true`/`false`.** Where several things can be open the value is an
   array under another name: `value` of an accordion, `openFolders` of a tweak panel.
 - **There is no `defaultX`.** The first value is the `x` given to `create…()`.
@@ -1121,7 +1161,7 @@ The same word means the same thing in every part. A test reads the names off the
 
 In TypeScript a wrong name or a wrong value is a compile error. In plain JavaScript nothing would
 tell you. The development build logs one `console.warn` per part and name, whether the prop is
-given when the part is made, changed or drawn:
+given when the part is made, changed (by a call or an assignment) or drawn:
 
 - a prop the part does not have, with the list of those it has;
 - a value of the wrong shape (`value: 'a'` for an accordion instead of `['a']`); a function is
@@ -1193,6 +1233,11 @@ portal content there. It never touches the element's other children.
   so the other content of the element, and the dialogs and toasts other apps draw into it, stay
   usable, and what should be blocked must be outside the element.
 - `ref`s inside the container are collected into `app.refs` like those of the auto portal (§5).
+  Only the container is searched: refs that other apps draw into the same element are not
+  collected (`2.0.0-alpha.46`; before, the whole element was searched).
+- **The app's theme (`createTheme`, §8) is applied to the container too**, so what the app draws
+  there has the app's theme. The element itself is not themed (`2.0.0-alpha.46`). Together with
+  the target, the container is `Host.roots` (§6).
 
 ### FACT: the auto portal is lifted into the top layer, so floating surfaces ignore the app's ancestors (`2.0.0-alpha.26`)
 
@@ -1314,25 +1359,65 @@ one-line rule to your own CSS, or sidestep the auto-generated portal altogether 
 ## 8. Themes
 
 ```ts
-applyTheme(el: Element, opts?: {
-  theme?: 'light' | 'dark' | 'teal' | 'cyber' | 'aqua' | 'glass' | 'glass-dark' | Record<string, string>;
-  density?: 'comfortable' | 'compact' | 'tight' | Record<string, string>;
-  fontSize?: 'sm' | 'md' | 'lg' | Record<string, string>;
-}): void;
+interface ThemeProps {
+  palette?: 'light' | 'dark' | 'teal' | 'cyber' | 'aqua' | 'glass' | 'glass-dark';   // default 'light'
+  density?: 'comfortable' | 'compact' | 'tight';                                   // default 'comfortable'
+  fontSize?: 'sm' | 'md' | 'lg';                                                   // default 'md'
+  vars?: Record<string, string>;   // CSS variables by name, over what the three above give
+}
+createTheme(props?: ThemeProps): ThemeInstance;      // a part: the theme of an app (§6)
+applyTheme(el: Element, opts?: ThemeProps): void;    // the same, on one element, once
 ```
 
-`applyTheme` computes a set of CSS custom properties (plus the plain `color-scheme`
-property) and writes them as **inline style** on `el` via `style.setProperty()`, then
-marks `el` with `data-ricdom-theme` (an attribute, not a class — used by the scrollbar CSS
-scope, see §9). There is no `:root` write and no global singleton theme: different
-elements on the same page — different `createApp` mounts, or nested containers — can each
-carry their own theme, and CSS custom-property inheritance carries the values down to
-descendants normally.
+A theme is a part (`2.0.0-alpha.46`). Placed in the state, it themes the app:
+
+```js
+const app = createApp('#app', { theme: createTheme({ palette: 'light' }) }, (s) => [
+  bindSelect(s.theme, 'palette', { options: ['light', 'dark'] }),
+  uiButton({ onclick: () => { s.theme.palette = s.theme.palette === 'light' ? 'dark' : 'light'; } }, 'Switch'),
+]);
+```
+
+A theme is a set of CSS custom properties (plus the plain `color-scheme` property), written as
+**inline style** on an element, which is then marked with `data-ricdom-theme` (an attribute,
+not a class — used by the paint and scrollbar CSS, see §9). There is no `:root` write and no
+global singleton theme: different elements on the same page — different apps, or nested
+containers — each carry their own theme, and CSS custom-property inheritance carries the values
+down to descendants normally.
+
+### FACT: `createTheme` themes the app's target, and the dialogs and menus of the app (`2.0.0-alpha.46`)
+
+- **Where**: the app's target element, and, with `portalTo`, the container the app draws into
+  inside that element (§7) — `Host.roots`. The auto portal is inside the target, so dialogs,
+  menus, toasts and tooltips get the theme too: they are lifted into the top layer (§7), and CSS
+  variables follow the DOM tree, not the layer. The `portalTo` element itself is not themed (other
+  apps may draw into it). **`document.body` is never touched**, so two apps on one page keep
+  their own themes.
+- **The page around the target is not painted.** To paint the whole page, let the target fill
+  it (`#app { min-height: 100vh }`), or call `applyTheme(document.body, …)` yourself.
+- **It works without being drawn**, like `createToast`: placing it themes the app at once (before
+  the first paint, since `createApp` draws before it returns), and every render applies it again,
+  so a prop given as a function (`palette: (s) => s.dark ? 'dark' : 'light'`) follows the state.
+  An unchanged theme writes nothing (FACT below).
+- **Its values are always there** (§6): after `createTheme()`, `s.theme.palette` is `'light'`,
+  `density` is `'comfortable'` and `fontSize` is `'md'`.
+- **One theme per app.** A second `createTheme` in the same app logs `console.error` once and
+  does not apply. To change the theme, change its props.
+- **Removing it restores the target.** On `app.unmount()`, `delete app.theme` and when another
+  theme is assigned to the key, the elements go back to what they were before the theme was
+  applied: the inline `--ric-*` properties and `color-scheme` (values and `!important`) and the
+  `data-ricdom-theme` attribute that were there before come back, and what the theme added is
+  removed. Inline properties that do not start with `--ric-` are never touched. While a theme is
+  applied, it decides the element's `--ric-*` properties (to change one, use `vars`).
+
+`applyTheme(el, props)` applies the same thing to one element, once. Use it for an element that
+no app owns (a page shell, a nav bar). It is not a part: nothing calls it again and nothing
+removes it.
 
 ### CSS variables set by `applyTheme`
 
-Color/theme (from the `theme` option — one of the seven bundled names, or your own
-`Record<string, string>` of the same keys):
+Color/theme (from `palette` — one of the seven bundled names; change single variables with
+`vars`):
 
 `--ric-color-fg`, `--ric-color-fg-muted`, `--ric-color-bg`, `--ric-color-control`,
 `--ric-color-border`, `--ric-color-accent`, `--ric-color-accent-fg`, `--ric-tooltip-bg`,
@@ -1353,9 +1438,8 @@ Density (from the `density` option): `--ric-gap`, `--ric-pad-x`, `--ric-pad-y`,
 
 Font size (from the `fontSize` option): `--ric-font-size`.
 
-Computed regardless of options, if not already supplied by the resolved theme/overrides:
-`--ric-color-fg-muted`, `--ric-color-border` (both `color-mix()` derived from
-`--ric-color-fg` when a custom `theme` object omits them), `--ric-scrollbar-thumb`,
+Computed regardless of options, if not already supplied by the palette or `vars`:
+`--ric-scrollbar-thumb`,
 `--ric-scrollbar-thumb-hover`, `--ric-gap-md` (`calc(var(--ric-gap) * 2)`),
 `--ric-duration` (`200ms`), `--ric-easing` (`ease`).
 
@@ -1369,16 +1453,15 @@ out of the box), translucent `rgba()` `--ric-color-control`/`--ric-color-border`
 
 `--ric-surface-blur` is the new public token holding the actual `backdrop-filter` value
 for `glass`/`glass-dark` (e.g. `blur(24px) saturate(160%)`); the other five bundled
-themes set it to the literal string `'none'` so the token is always present (`exportTheme`
-round-trips it regardless of theme). `ricdom-ui.css` applies
+themes set it to the literal string `'none'` so the token is always present. `ricdom-ui.css` applies
 `backdrop-filter: var(--ric-surface-blur, none)` (plus the `-webkit-` prefix) to every
 **floating** surface: `.ric-dialog`, `.ric-toast__item`, `.ric-tooltip__popup`,
 `.ric-dropdown__body`, and the tweak panel root (`.ric-tweak`).
 `.ric-popup__body` and `.ric-panel` instead resolve through the existing `--ric-popup-blur`
 token, whose CSS fallback chain is now `var(--ric-popup-blur, var(--ric-surface-blur,
 none))` — `glass`/`glass-dark` set `--ric-popup-blur` to the same literal value as
-`--ric-surface-blur` (not a `var()` reference, so both are independently readable via
-`exportTheme`), matching how `cyber`/`aqua` already set `--ric-popup-blur` on their own.
+`--ric-surface-blur` (not a `var()` reference, so each can be changed on its own with `vars`),
+matching how `cyber`/`aqua` already set `--ric-popup-blur` on their own.
 **Controls are excluded on purpose**: `.ric-input`, `.ric-textarea`, `.ric-button`,
 `.ric-select`, `.ric-checkbox`, `.ric-radio`, tables, etc. never receive `backdrop-filter`
 — its rendering cost scales with the number of filtered elements, and controls can exist
@@ -1395,66 +1478,49 @@ verified with the existing browser theme tests and the examples smoke test.
 
 Every bundled palette (`light`/`dark`/`teal`/`cyber`/`aqua`/`glass`/`glass-dark`) sets
 `--ric-theme` to its own name as a plain string. `ricdom-ui.css` never reads it — no rule
-references `var(--ric-theme, ...)` anywhere — it exists purely so `applyTheme` (and, if you
-want, your own code) can tell which bundled theme a resolved set of vars came from, even
-after it has passed through `createTheme(base, overrides)`. Because `createTheme` spreads
-its base palette before applying `overrides`, a theme built with `createTheme('glass', {
-'--ric-color-bg': 'transparent' })` carries `--ric-theme: 'glass'` automatically, unless
-your own `overrides` explicitly replace it.
+references `var(--ric-theme, ...)` anywhere — it exists purely so the theme code (and, if you
+want, your own code) can tell which bundled palette a resolved set of vars came from. `vars`
+is applied over the palette, so `{ palette: 'glass', vars: { '--ric-color-bg': 'transparent' } }`
+carries `--ric-theme: 'glass'`, unless `vars` replaces it.
 
-Two things key off `--ric-theme`, both previously keyed off the literal string you passed
-as `opts.theme` (which meant they silently didn't apply to a `createTheme(...)`-derived
-`ThemeVars` object — see the next two FACTs, fixed in `2.0.0-alpha.19`):
+Two things key off `--ric-theme`:
 
-- **`data-ricdom-theme`'s attribute value.** `applyTheme` now sets
-  `el.setAttribute('data-ricdom-theme', resolvedThemeName)` where `resolvedThemeName` is
-  `vars['--ric-theme']` if it's a string, else `''`. A bundled name (string or
-  `createTheme`-derived) resolves to that name (e.g. `data-ricdom-theme="glass"`); a fully
-  custom `ThemeVars` object that never sets `--ric-theme` still resolves to `''`, unchanged
-  from before. Since `[data-ricdom-theme]` (used by the paint/scrollbar rules, see below)
-  matches on the attribute's *presence*, not a particular value, this is purely additive —
-  it doesn't change which elements those rules match. It does let your own CSS or code key
-  on the value, e.g. `[data-ricdom-theme="dark"] { ... }`, or read it back with
-  `getComputedStyle(el).getPropertyValue('--ric-theme')`.
+- **`data-ricdom-theme`'s attribute value** is the resolved `--ric-theme` (e.g.
+  `data-ricdom-theme="glass"`). `[data-ricdom-theme]` (used by the paint/scrollbar rules, see
+  below) matches on the attribute's *presence*, so the value is for your own CSS or code:
+  `[data-ricdom-theme="dark"] { ... }`, or `getComputedStyle(el).getPropertyValue('--ric-theme')`.
 - **The `prefers-reduced-transparency` override** — see the next FACT.
 
-A custom palette that never sets `--ric-theme` (or sets it to your own string) is not an
-error — `applyTheme` doesn't validate it, the same as any other `--ric-*` value.
+A `--ric-theme` replaced through `vars` is not validated, the same as any other `--ric-*` value.
 
 ### FACT: `prefers-reduced-transparency` is applied once, at `applyTheme` call time
 
-Theme variables are written as **inline style** by `applyTheme` (see above), so a
+Theme variables are written as **inline style** (see above), so a
 stylesheet `@media (prefers-reduced-transparency: reduce)` rule cannot override them.
-Instead, `applyTheme` checks `window.matchMedia('(prefers-reduced-transparency: reduce)')`
+Instead, the theme code checks `window.matchMedia('(prefers-reduced-transparency: reduce)')`
 itself: if the *resolved* `--ric-theme` marker (see above) is `'glass'` or `'glass-dark'`
 and the media query matches, an opaque override set is merged in before the variables are
 applied — `--ric-surface-blur`/`--ric-popup-blur` become `'none'` and
 `--ric-color-control`/`--ric-popup-bg`/`--ric-color-border` become opaque colors.
 **`--ric-color-bg` is deliberately excluded** from this override set, so the Electron
 transparent-window recipe below (`--ric-color-bg: 'transparent'`) survives
-reduced-transparency unchanged. Since the check keys on `--ric-theme` rather than on
-whatever you literally passed as `opts.theme`, it applies equally whether `theme` is the
-bundled string `'glass'`/`'glass-dark'` or a `createTheme('glass', overrides)`-derived
-`ThemeVars` object — **before `2.0.0-alpha.19` it only fired for the literal string**, so a
-`ThemeVars` object built with `createTheme` silently lost this accessibility fallback (a
-real gap, since `createTheme('glass', { '--ric-color-bg': 'transparent' })` is exactly the
-form this file's own Electron recipe below recommends). A fully custom `ThemeVars` object
-that never sets `--ric-theme` still never triggers this override — there's no way to infer
-the right opaque set for an arbitrary custom theme. An environment without `matchMedia`
+reduced-transparency unchanged. The check keys on `--ric-theme`, so it applies with `vars`
+too (`{ palette: 'glass', vars: { '--ric-color-bg': 'transparent' } }`, the Electron recipe
+below). An environment without `matchMedia`
 (e.g. `jsdom`) or one where calling it throws is treated as "not reduced" — the theme
 renders translucent as normal, rather than failing.
 
-**This check happens once, at the moment `applyTheme` runs** — it is not a live
-subscription. An app that wants to react to the user changing this OS setting while the
-page is open must re-call `applyTheme` itself, e.g. from a
-`matchMedia(...).addEventListener('change', ...)` handler (see
-[GUIDE.md §6](GUIDE.md#6-theme-and-css) for a snippet).
+**This check happens when the theme is applied** — it is not a live subscription. A
+`createTheme` applies again at every render, so an app that wants to follow the user changing
+this OS setting while the page is open asks for a render from a
+`matchMedia(...).addEventListener('change', ...)` handler (`app.renderNow()`); after
+`applyTheme`, call it again (see [GUIDE.md §6](GUIDE.md#6-theme-and-css) for a snippet).
 
 ### FACT: `--ric-color-bg: transparent` works, for Electron's transparent-window themes
 
-`applyTheme` does not validate the value of any `--ric-*` variable — a `theme` object (or
-`createTheme(base, overrides)` result) with `--ric-color-bg: 'transparent'` passes straight
-through to `style.setProperty` like any other value, and `[data-ricdom-theme]`'s only other
+The theme code does not validate the value of any `--ric-*` variable — `vars:
+{ '--ric-color-bg': 'transparent' }` passes straight through to `style.setProperty` like any
+other value, and `[data-ricdom-theme]`'s only other
 paint is `color`/`font-size` (§ below) — there is no other opaque background declared on
 the attribute selector that would block it. This is the mechanism a `glass`/`glass-dark`
 consumer uses to let an Electron `BrowserWindow`'s own transparency (`backgroundMaterial:
@@ -1475,8 +1541,7 @@ reading a dedicated surface token instead: `.ric-dialog`/`.ric-toast__item` read
 read `--ric-color-control`, `.ric-tooltip__popup` reads
 `--ric-tooltip-bg`, and — new in `2.0.0-alpha.20` — `.ric-panel`/the tweak panel
 (`.ric-tweak`) read `var(--ric-panel-bg, var(--ric-color-bg))`. `--ric-panel-bg` is a new
-public token, present on all seven bundled palettes (`exportTheme`/`exportSettings` round-trip
-it like any other `--ric-*` key): identical to that theme's `--ric-color-bg` value on the
+public token, present on all seven bundled palettes: identical to that theme's `--ric-color-bg` value on the
 five pre-`glass` themes (`light`/`dark`/`teal`/`cyber`/`aqua`), so their rendering is
 pixel-unchanged; an independent translucent value on `glass`/`glass-dark`
 (`rgba(255,255,255,0.55)` / `rgba(15,23,42,0.72)`, raised from the original `0.45`/`0.5` in
@@ -1525,9 +1590,9 @@ composites every `glass`/`glass-dark` surface token over its worst-case backdrop
 `≥ 4.5:1`, independent of the literal alpha values above (so a future palette tweak that
 keeps the ratio above AA doesn't need a matching test change).
 
-If you lower these alphas via `createTheme('glass'|'glass-dark', { '--ric-panel-bg': ... })`
-(or the other surface tokens) for a more transparent look, you take on the contrast risk
-yourself — `applyTheme` does not validate `--ric-*` values, and there is no dynamic
+If you lower these alphas via `vars: { '--ric-panel-bg': ... }` (or the other surface tokens)
+for a more transparent look, you take on the contrast risk yourself — the theme code does not
+validate `--ric-*` values, and there is no dynamic
 per-wallpaper contrast check (RicDOM has no way to sample what's actually behind the
 window).
 
@@ -1563,32 +1628,28 @@ rendering is pixel-identical to before; only `cyber`/`aqua`, which already had t
 distinct (non-fallback) values for these three keys, are unaffected by this change (reported
 by App-B, pilot #6).
 
-### FACT: `applyTheme` owns the element's inline `--ric-*` custom properties (`2.0.0-alpha.21`)
+### FACT: a theme owns the element's inline `--ric-*` custom properties (`2.0.0-alpha.21`)
 
-Calling `applyTheme` on the same element more than once — to switch themes — clears any
-inline `--ric-*` custom property that the *new* call's resolved `vars` doesn't include,
-in addition to setting the ones it does. Concretely: `applyTheme(el, { theme: 'cyber' })`
-followed by `applyTheme(el, { theme: 'dark' })` leaves `el` with `dark`'s
+Applying a theme to the same element again — to switch themes — clears any inline `--ric-*`
+custom property that the *new* resolved variables don't include, in addition to setting the
+ones they do. Concretely: `applyTheme(el, { palette: 'cyber' })` followed by
+`applyTheme(el, { palette: 'dark' })` leaves `el` with `dark`'s
 `--ric-popup-bg`/`--ric-popup-blur`/`--ric-panel-shadow` (not `cyber`'s stale values, and
 not `cyber`'s values mixed with `dark`'s — every key resolves to exactly what a *fresh*
-`applyTheme(el, { theme: 'dark' })` on a blank element would produce). Before this release
+`applyTheme(el, { palette: 'dark' })` on a blank element would produce). Before this release
 `applyTheme` only ever called `style.setProperty()` for the new theme's own keys, so a key
 present in an old theme but absent from the new one (e.g. `cyber`'s `--ric-popup-bg` before
 `dark` had its own — see the previous FACT) stayed behind as a leftover, and the page
 rendered a mix of two themes' surfaces. Now, all seven bundled palettes define the same key
 set, so this specific case can no longer occur between bundled themes — but the ownership
-rule still matters for a custom `ThemeVars` object (or `createTheme(base, overrides)`) that
-carries a key none of the bundled palettes use: that key is cleared the next time
-`applyTheme` runs on the same element with a `theme` that doesn't include it.
+rule still matters for a key that only `vars` gives: that key is cleared the next time the
+theme is applied to the same element without it.
 
 **Only inline properties whose name starts with `--ric-` are touched.** A non-`--ric-*`
 inline property you set yourself (`el.style.setProperty('--app-accent', ...)`,
-`el.style.width = '10px'`, etc.) is left alone. If you want a custom variable to survive a
-later `applyTheme` call on the same element, pass it through `createTheme(base, overrides)`
-(so it becomes part of `vars` every time) rather than setting it directly on `el` — a value
-set directly on `el` before or after `applyTheme` that happens to *not* start with `--ric-`
-survives; one that does start with `--ric-` does not, once a later `applyTheme` call omits
-it.
+`el.style.width = '10px'`, etc.) is left alone. A `--ric-*` variable you want while a theme is
+applied goes in `vars`. A `createTheme` puts back, when it is removed, the `--ric-*` properties
+the element had before (FACT at the top of this section); `applyTheme` keeps no such record.
 
 ### `color-scheme` and native controls
 
@@ -1597,89 +1658,50 @@ native browser chrome inside the themed subtree — scrollbars, `<select>` dropd
 checkboxes, date pickers — automatically follows light/dark, without any ricdom-specific
 styling of those controls.
 
-### `createTheme` / `createDensity` / `createFontSize` / `exportTheme` / `exportSettings`
+### Removed in `2.0.0-alpha.46`: `createTheme(base, overrides)`, `createDensity`, `createFontSize`, `exportTheme`, `exportSettings`
 
-- `createTheme(base, overrides)` returns a plain `ThemeVars` object (a merge of a base
-  theme's color variables with your overrides) suitable for passing back into
-  `applyTheme(el, { theme: createTheme(...) })`.
-- `createDensity(base, overrides)` / `createFontSize(base, overrides)` are the `density`/
-  `fontSize` counterparts of `createTheme`, added in `2.0.0-alpha.10` (a straight port of
-  v1's `create_density`/`create_font_size` from `ric_ui/context.js`, which return the same
-  kind of plain variable map). Each defaults its `base` to the same bundled default
-  `applyTheme` uses (`'comfortable'` / `'md'` respectively), merges in `overrides`, and
-  accepts either one of the bundled names or a `ThemeVars` object as `base` (in which case
-  it's used as-is, bypassing name resolution). The result is a plain `ThemeVars` object,
-  suitable for passing straight into `applyTheme(el, { density: createDensity(...) })` /
-  `applyTheme(el, { fontSize: createFontSize(...) })` — including the round-trip case where
-  the values you get back exactly match what `applyTheme` would have computed from the same
-  name. Before this release, `ricdom/ui` had no way to *read* a density/font-size preset's
-  computed variables without calling `applyTheme` on a detached element and reading them
-  back off `el.style` — undocumented, and dependent on the exact (non-public) variable
-  names `applyTheme` happens to use.
-- `exportTheme(el)` reads the current `--ric-*`/`color-scheme` inline-style values off
-  `el` (density/font-size variables are excluded) — round-trips with `applyTheme`, e.g.
-  for persisting a user's theme choice to `localStorage`. `--ric-theme` round-trips the
-  same way as any other `--ric-*` variable (no special-casing in `exportTheme`), so
-  `applyTheme(el2, { theme: exportTheme(el1) })` reproduces `el1`'s `data-ricdom-theme`
-  attribute value on `el2` too, not just its CSS variables.
-- `exportSettings(el)`, added in `2.0.0-alpha.14` (a port of v1's `export_settings` from
-  `ric_ui/context.js`, flagged as missing by the v1→v2 parity audit, #2), reads the same
-  inline styles as `exportTheme` but returns all three groups separately: `{ theme,
-  density, fontSize }`, each a plain `ThemeVars` object. `exportSettings(el).theme` always
-  equals `exportTheme(el)` (both use the same variable-name classification internally) —
-  use `exportTheme` if you only ever persist the color theme, `exportSettings` if you also
-  want to save/restore a user's density and font-size choice. The result round-trips
-  directly into `applyTheme(el2, exportSettings(el1))`.
+`createTheme` is now the part above. The other four functions, and the old `createTheme` that
+returned variables, are gone, together with the `theme` option of `applyTheme` (now `palette`)
+and passing a variable object as `theme` / `density` / `fontSize` (now `vars`):
 
-### FACT: with the same options `applyTheme` writes nothing, so it can be called in `render` (`2.0.0-alpha.46`)
+| Up to `2.0.0-alpha.45` | Now |
+|---|---|
+| `applyTheme(el, { theme: 'dark' })` | `applyTheme(el, { palette: 'dark' })`, or `createTheme({ palette: 'dark' })` in the state |
+| `applyTheme(el, { theme: createTheme('light', { '--ric-color-accent': '#be185d' }) })` | `{ palette: 'light', vars: { '--ric-color-accent': '#be185d' } }` |
+| `createDensity('compact', { '--ric-gap': '3px' })` | `{ density: 'compact', vars: { '--ric-gap': '3px' } }` |
+| `exportTheme(el)` / `exportSettings(el)`, to save the user's choice | the choice is in the state: `{ ...s.theme }` (§6) |
 
-`applyTheme` is not tied to an app, and nothing calls it for you. To make the theme follow the
-state, call it at the top of `render` with values read from the state:
+The functions that returned variables broke the rule that a name starting with `create` makes a
+part, and the functions that read variables off an element are not needed once the theme is in
+the state.
 
-```js
-createApp('#app', { theme: 'light' }, (s) => {
-  applyTheme(document.body, { theme: s.theme });
-  return uiPanel(bindSelect(s, 'theme', { options: ['light', 'dark'] }));
-});
-```
+### FACT: an unchanged theme writes nothing (`2.0.0-alpha.46`)
 
-- `createApp` draws once before it returns, so the first theme is applied before the page is shown.
-- A call with the same options as the last one changes nothing on the element: the inline
-  `--ric-*` properties keep their values, and `data-ricdom-theme` is written only when the name
-  changes (up to `2.0.0-alpha.45` the attribute was written at every call, which a
-  `MutationObserver` on the element saw). Measured in Chromium, such a call takes about 0.03 ms
-  and the browser does not recalculate styles.
-- The auto portal is a child of the app's target element, so dialogs, menus, toasts and tooltips
-  get the variables from `document.body`, or from any ancestor of the target that was themed.
-  A theme applied to an element that `render` draws **inside** the app does not reach them.
-- Calling `applyTheme` once before `createApp`, and again from a handler when the choice changes,
-  works as before.
+A `createTheme` is applied again at every render, and `applyTheme` may be called as often as you
+like. Applied with the same props as the last time, a theme changes nothing on the element: the
+inline `--ric-*` properties keep their values, and `data-ricdom-theme` is written only when the
+name changes (up to `2.0.0-alpha.45` the attribute was written at every call, which a
+`MutationObserver` on the element saw). Measured in Chromium, such a call takes about 0.03 ms and
+the browser does not recalculate styles.
 
+`applyTheme` only ever touches the one element it's called on — there is no event fired when a
+theme is applied, and no registry of themed elements. Elements outside an app that should show
+the app's theme (a page shell, a second window) are themed with `applyTheme` from the same place
+that changes the theme, or from `render` (with the same props it writes nothing).
 
-`applyTheme` only ever touches the one element it's called on — there is no event (no
-`ric-theme-change` or equivalent) fired when a theme is applied, and no registry of
-previously-themed elements. If an app calls `applyTheme` on more than one root (e.g. a
-main window and a detached popout, or a host page plus an embedded island with its own
-theme), keeping them showing the same theme is entirely the consumer's responsibility:
-call `applyTheme` on each root yourself whenever the theme choice changes. v1 had an
-internal `ric-theme-change` `window` event (`create_ui_page`, not part of its public API)
-that some of its own internal components listened for; v2 has no page component and no
-equivalent — a consumer that needs cross-root sync should call `applyTheme` on every root
-it owns from the same place it decides to change the theme (e.g. a single `state.theme`
-setter that loops over a list of root elements).
+### FACT: a theme warns on an invalid `palette`/`density`/`fontSize` name (2.0.0-alpha.7) and an unknown option (2.0.0-alpha.46)
 
-### FACT: `applyTheme` warns on an invalid `theme`/`density`/`fontSize` name (2.0.0-alpha.7)
-
-If `theme`, `density`, or `fontSize` is given as a string that isn't one of the bundled
+If `palette`, `density`, or `fontSize` is given as a string that isn't one of the bundled
 names (`light`/`dark`/`teal`/`cyber`/`aqua`/`glass`/`glass-dark`; `comfortable`/`compact`/
 `tight`; `sm`/`md`/`lg`
-respectively), `applyTheme` logs one `console.warn` per call naming the invalid value, the
+respectively), the theme logs one `console.warn` each time it is applied, naming the invalid value, the
 valid names, and which default it fell back to — before this release, a typo (e.g.
 `density: 'md'`, which isn't a density name) silently fell back to the default with no
 indication anything was wrong. **The fallback behavior itself is unchanged** — this only
-adds a warning; a typo'd `applyTheme` call still renders with the same default it always
-did. Passing a `ThemeVars` object (your own CSS-variable map) or omitting the option
-entirely never warns, in either case, since neither represents a mistyped name. Like
+adds a warning; a typo'd name still renders with the same default it always did. Omitting the
+option never warns. An option `applyTheme` does not have (`theme`, the name up to
+`2.0.0-alpha.45`) is reported with the names it has (`2.0.0-alpha.46`); on a `createTheme`, a
+wrong prop name is reported like on any part (§6). Like
 `createFocusWhen`'s "ref not found" warning,
 this is dev-build only. "Dev build" for `ricdom/ui` follows the same
 per-distribution-format rule as the core (§3, "Dev-mode warning for untracked deep
@@ -1704,18 +1726,18 @@ path call it before the app's stylesheets are parsed (or use `<link>`). Reported
 apps that never requested the input/textarea/button families had nothing to collide with;
 v2's single sheet always carries those base rules.
 
-### FACT: `applyTheme` paints `background`/`color`/`font-size` on the element (2.0.0-alpha.3, font-size added in alpha.6)
+### FACT: a theme paints `background`/`color`/`font-size` on the element (2.0.0-alpha.3, font-size added in alpha.6)
 
 `ricdom-ui.css` has a rule scoped to the `[data-ricdom-theme]` attribute itself (not its
 descendants): `background: var(--ric-color-bg); color: var(--ric-color-fg); font-size:
-var(--ric-font-size, 14px);`. Without it, `applyTheme` would only ever set CSS custom
+var(--ric-font-size, 14px);`. Without it, a theme would only ever set CSS custom
 properties — the element it's called on stays visually transparent/colorless/at the
 browser's default font size, and only its descendants (which inherit the variables
 normally) end up looking themed, which is not what "apply a theme to this element" implies.
 This mirrors v1's `create_ui_page`, which painted `.ric-page` the same way (including
 `font-size`).
 
-- If a themed element has descendants that are themselves `applyTheme`d (a nested "island"
+- If a themed element has descendants that are themselves themed (a nested "island"
   with its own theme), the nested element paints its own `background`/`color`/`font-size`
   over its ancestor's — this is intentional, matching v1.
 - **Changed in 2.0.0-alpha.8**: the selector is wrapped in `:where(...)` —
@@ -1783,8 +1805,7 @@ it.
 older engines now fall back to their native (theme-untracked) scrollbar instead. There is
 no standard-CSS equivalent for a scrollbar-thumb hover color, so
 `--ric-scrollbar-thumb-hover` has no effect on anything `ricdom-ui.css` itself renders as of
-this release — the token is kept in all seven bundled palettes (and in `exportTheme`/
-`exportSettings` round-trips) for parity, and remains available to a consumer who wants to
+this release — the token is kept in all seven bundled palettes for parity, and remains available to a consumer who wants to
 style their own `::-webkit-scrollbar-thumb:hover` rule. Doing so only takes effect on an
 element where the *standard* properties are not set to a non-`auto` value (per the platform
 rule above) — e.g. reset them first: `scrollbar-width: auto; scrollbar-color: auto;` before
@@ -1896,7 +1917,7 @@ draws text in: the `<button>`s of `.ric-accordion__header`, `.ric-tabs__tab`,
 `.ric-splitter__collapse-btn`, `.ric-dialog__close`,
 `.ric-toast__close` and `.ric-tweak-folder__header` (whose label and summary inherit from it)
 carry `font-family: inherit` with their own `font-size`. ricdom-ui never chooses a typeface:
-set `font-family` once on `<body>` (or on the element you `applyTheme`) and every control
+set `font-family` once on `<body>` (or on the element you theme) and every control
 follows it, the same way labels, panels and text do. The `--ric-*` tokens carry colors, radii, shadows, density
 and font *size* — no font family, on purpose.
 
@@ -2094,7 +2115,7 @@ uiProgress(
   second without being read. The bar's accessible name is `barLabel`, or `label` when that is a
   string.
 - **Colors** come from the theme: fill `--ric-color-accent`, track `--ric-color-border`. Override
-  with `--ric-progress-bar` / `--ric-progress-track` (in `createTheme` overrides or app CSS);
+  with `--ric-progress-bar` / `--ric-progress-track` (in the `vars` of a theme or app CSS);
   they are not palette keys, so themes that do not set them use the defaults.
 - **No built-in clock.** `uiProgress` does not count elapsed or remaining time. ricdom re-renders
   an app as a whole, so a component ticking every second would cost exactly what a one-line
@@ -2154,8 +2175,8 @@ build logs `console.warn` and the menu stays closed.
   attribute, the element holds the state and reports it with the `toggle` event, while
   `<dialog open>` has the attribute.
 - **What an app does instead**: copy the state with `onOpenChange: (next) => { app.menuOpen = next; }`,
-  change it with `s.menu({ open: true })` / `s.menu({ open: false })`, read it with
-  `s.menu.props.open` (`true` from the moment it opens until it starts to close).
+  change it with `s.menu.open = true` / `s.menu.open = false`, read it with
+  `s.menu.open` (`true` from the moment it opens until it starts to close).
 - `onOpenChange(next, detail)` gets `{ reason: 'user' }` for the menu's own openings and
   closings, and `{ reason: 'api' }` for `s.menu({ open: … })` (§6, rule 4).
 - `s.menu({ open: true })` opens at the trigger. On a popup without `trigger` there is no place
@@ -2292,7 +2313,7 @@ Pass `returnFocus` when you make the dialog, or with a call — together with th
   `s.dlg({ open: true })` (§4) — not the call itself. Reopening a dialog that is still closing
   keeps the element recorded for the first opening.
 - **An `Element` given as `returnFocus` is used for one closing and then forgotten**: it is
-  deleted from `props` (`'returnFocus' in s.dlg.props` is `false` afterwards), and the next
+  deleted from the props (`'returnFocus' in s.dlg` is `false` afterwards), and the next
   closing uses the default again. A DOM element belongs to the moment; it is the only prop
   that does not stay (§6, rule 2). `returnFocus: false` is a setting and stays until you give
   something else.
@@ -2542,7 +2563,7 @@ const app = createApp(
 
 - Placed in the state like the other parts (§6); calling one that is not there logs the same
   one-time `console.error` and does nothing.
-- It holds no props: `createFocusWhen()` takes no arguments, there is no `s.fw.props`, and the
+- It holds no props: `createFocusWhen()` takes no arguments, `{ ...s.fw }` is empty, and the
   two arguments of the call are the ref name and the condition, not `(props, ...children)`.
 - Call it during `render`, once per `ref` you want to drive. It tracks each `refName`'s
   previous `condition` independently, so one instance can drive multiple refs.
@@ -2551,7 +2572,7 @@ const app = createApp(
   this same render), it calls `app.refs.get(refName)?.focus()`. `condition` staying `true`
   across renders does not refocus; a false→false or true→false transition does nothing.
 - If `refName` doesn't resolve to a focusable element by the time the render commits, it
-  logs one `console.warn` (dev builds only — see §8's `applyTheme` warning FACT for which
+  logs one `console.warn` (dev builds only — see §8's theme warning FACT for which
   `ricdom/ui` build counts as "dev") and otherwise does nothing — it never throws.
 - Always returns `null` — it exists for its side effect, not to contribute to the render
   tree.
@@ -2570,11 +2591,11 @@ treatment as the rest of this table.
 | `createCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`, `duration` in ms, `easing`) with **no trigger of its own** — unlike `createAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with), and your handler opens it: `s.box({ open: true })`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (sparse list animation; §10.3 FACT); `s.box.isAnimating(key)` says whether that place is still animating. Completion is detected via `transitionend` (not `animationend` — height/width targets are per-instance dynamic values, not expressible as fixed `@keyframes`) with the same 700ms fallback as the rest of §10.3 |
 | `createAccordion(props)` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden` (as of `2.0.0-alpha.23`). Props: `items` (required), `value`, `onValueChange(next, detail)`, `multi`; no children. `value` is the array of the keys of the open items, by default `[]` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
 
-### FACT: `splitter.props.size` is the value as given (`2.0.0-alpha.45`)
+### FACT: `size` of a splitter is the value as given (`2.0.0-alpha.45`)
 
 The splitter keeps the size inside `minSize`…`maxSize` when it draws, not when it stores:
 after `s.split({ size: 10 })` with `minSize: 60`, the panel is 60px wide, `aria-valuenow` is
-`60`, and `s.split.props.size` is still `10` (`onSizeChange(10, { reason: 'api' })` gets the same value). A
+`60`, and `s.split.size` is still `10` (`onSizeChange(10, { reason: 'api' })` gets the same value). A
 size the user sets by dragging or with the arrow keys is already inside the limits when it is
 stored and reported. To learn the size that is shown, use what `onSizeChange` reports for the
 user's changes, or clamp the value you give yourself.
@@ -2618,8 +2639,8 @@ closed; the order in the array means nothing. `open` is not used here: it always
   `detail.key` / `detail.path` is the item or folder that was pressed; it is absent when your code
   changed the value (`detail.reason` is `'api'` then; §6, rule 4).
   With `multi: false`, `next` is `[key]`, or `[]` when the open item was pressed.
-- **Change it from outside by calling the part**: `s.acc({ value: ['general'] })`,
-  `s.tweak({ openFolders: [] })`. Read it with `s.acc.props.value`. Give a new array; a changed
+- **Change it from outside by assigning the prop**: `s.acc.value = ['general']`,
+  `s.tweak.openFolders = []` (or by calling the part with it). Read it with `s.acc.value`. Give a new array; a changed
   array that is the same object is not noticed as a change.
 - **`next` is computed from the value at the moment of the press.** With `value: (s) => s.sections` that is
   your state as it is then, not the value of the last render, so two presses that land before the next
@@ -2775,7 +2796,7 @@ tweak: createTweakPanel({
 }),
 ```
 
-From outside: `s.tweak({ openFolders: [] })` closes every folder, `s.tweak.props.openFolders`
+From outside: `s.tweak({ openFolders: [] })` closes every folder, `s.tweak.openFolders`
 reads the array.
 
 #### FACT: every folder carries `data-ricdom-tweak-key` (2.0.0-alpha.23)
@@ -3133,7 +3154,6 @@ script before both components render to avoid the mismatch entirely.
 
 ### Theme tokens
 
-Five new `--ric-md-*` CSS variables, defined for all seven bundled themes (`applyTheme`,
-§8) and picked up automatically by `exportTheme`/`exportSettings` (they filter on the
-`--ric-` prefix, §8): `--ric-md-heading`, `--ric-md-emphasis`, `--ric-md-link`,
+Five new `--ric-md-*` CSS variables, defined for all seven bundled themes (§8):
+`--ric-md-heading`, `--ric-md-emphasis`, `--ric-md-link`,
 `--ric-md-url`, `--ric-md-code-bg`, `--ric-md-quote`, `--ric-md-marker`, `--ric-md-meta`.

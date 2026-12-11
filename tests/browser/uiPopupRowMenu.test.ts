@@ -25,7 +25,7 @@ const closed = (): Promise<void> => flush(400); // 閉じるアニメーショ�
 // 行が 3 本並ぶ一覧。最後の行は画面の最下部 (下に開くスペースが無い)。メニューは 1 つ。
 const mountRows = () => {
   document.body.innerHTML = '<div id="host" style="height:100vh;display:flex;flex-direction:column;justify-content:space-between"><div id="app" style="display:contents"></div></div>';
-  applyTheme(document.getElementById('host')!, { theme: 'light' });
+  applyTheme(document.getElementById('host')!, { palette: 'light' });
   const picked: string[] = [];
   const menu = createPopup(); // state に置くと、最初の描画の前に登録される
   const state = { row: '', menu };

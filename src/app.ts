@@ -234,6 +234,8 @@ const createResolvedApp = <S extends object>(
     portalBox = portalEl.appendChild(document.createElement('div'));
     portalBox.setAttribute('style', 'display:contents');
   }
+  // このアプリが描く場所 (host.roots)。自前の portal はマウント先の中にあるので、マウント先だけで足りる
+  const roots: readonly Element[] = portalBox ? [targetEl, portalBox] : [targetEl];
 
   // 「target 直下の children 配列」としての prev/next。ownPortal のときは
   // [mainTree, PORTAL_SENTINEL] の 2 要素、そうでなければ [mainTree] の 1 要素として扱う。
@@ -253,9 +255,9 @@ const createResolvedApp = <S extends object>(
   // ownPortal のときは portalEl が targetEl の子孫なので targetEl 側の
   // querySelectorAll だけで portal 内の ref も一緒に拾える (二重登録の心配は無い、
   // Map への set は同じ要素なら同じ結果)。
+  // portalTo のときは、要素全体ではなく、このアプリの入れ物の中だけを探す (同じ要素に描くほかのアプリの ref を拾わない)。
   const registerRefs = (): void => {
     refsMap.clear();
-    const roots = portalEl && !ownPortal ? [targetEl, portalEl] : [targetEl];
     for (const root of roots) {
       for (const node of root.querySelectorAll<HTMLElement>('[data-ricdom-ref]')) {
         const name = node.dataset.ricdomRef;
@@ -392,7 +394,7 @@ const createResolvedApp = <S extends object>(
     if (portalEl) {
       // portalTo 指定時は最初から確定しているのでここに来る。自前 portal の場合も
       // 初回 render 後 (通常は createApp() の戻り値を受け取った時点で既に完了している) なら。
-      const host: Host = { notify: partNotify, portal: portalEl, app: appHandle, get rendering() { return isRendering; } };
+      const host: Host = { notify: partNotify, portal: portalEl, roots, app: appHandle, get rendering() { return isRendering; } };
       part.attach?.(host);
       // 登録直後に renderPortal() の内容を portal へ反映する (part が自分から
       // host.notify() を呼ばなくても、置いた時点の内容は次の描画で拾われる)。
@@ -422,7 +424,7 @@ const createResolvedApp = <S extends object>(
   const pendingAttachParts = new Set<Part>();
   const flushPendingAttach = (): void => {
     if (pendingAttachParts.size === 0 || !portalEl) return;
-    const host: Host = { notify: partNotify, portal: portalEl, app: appHandle, get rendering() { return isRendering; } };
+    const host: Host = { notify: partNotify, portal: portalEl, roots, app: appHandle, get rendering() { return isRendering; } };
     for (const part of pendingAttachParts) part.attach?.(host);
     pendingAttachParts.clear();
   };

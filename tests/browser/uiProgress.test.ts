@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cdp } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { applyTheme, createTheme } from '../../src/ui/theme.js';
+import { applyTheme } from '../../src/ui/theme.js';
 import { uiButton } from '../../src/ui/button.js';
 import { uiProgress } from '../../src/ui/progress.js';
 import { flush, settled, setupApp } from '../_helpers/dom.js';
@@ -18,7 +18,7 @@ injectStyles(document);
 
 const themedApp = (width = 400): HTMLDivElement => {
   const app = setupApp();
-  applyTheme(app, { theme: 'light' });
+  applyTheme(app, { palette: 'light' });
   app.style.width = `${width}px`;
   return app;
 };
@@ -70,11 +70,11 @@ describe('実ブラウザ: uiProgress (2.0.0-alpha.33)', () => {
     expect(getComputedStyle(track).backgroundColor).toBe(colorOf('var(--ric-color-border)'));
     expect(getComputedStyle(fill).backgroundColor).not.toBe(getComputedStyle(track).backgroundColor);
 
-    applyTheme(app, { theme: createTheme('light', { '--ric-progress-bar': 'rgb(1, 2, 3)', '--ric-progress-track': 'rgb(4, 5, 6)' }) });
+    applyTheme(app, { palette: 'light', vars: { '--ric-progress-bar': 'rgb(1, 2, 3)', '--ric-progress-track': 'rgb(4, 5, 6)' } });
     expect(getComputedStyle(fill).backgroundColor).toBe('rgb(1, 2, 3)');
     expect(getComputedStyle(track).backgroundColor).toBe('rgb(4, 5, 6)');
 
-    applyTheme(app, { theme: 'dark' });
+    applyTheme(app, { palette: 'dark' });
     expect(getComputedStyle(fill).backgroundColor, 'ダークテーマでもテーマの色').toBe(colorOf('var(--ric-color-accent)'));
   });
 

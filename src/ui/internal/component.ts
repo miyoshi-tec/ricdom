@@ -34,15 +34,13 @@ export type Kid<C> = Arg<C> | ((s: any) => Arg<C>);
  *   作る: createX(props, ...children)   必須の指定は、ここで渡す
  *   変える: part(props, ...children)     render の外で呼ぶ。渡した指定だけが変わり、子は渡したときだけ入れ替わる
  *   描く: part()                         render の中で呼ぶ (指定を渡すと、変えてから描く)
+ * 指定は、ふつうのオブジェクトと同じように読み書きもできる (設計書 §72): part.open = true は part({ open: true }) と同じ。
  * C は受け取る子の型で、省略 (never) なら子を取らない部品。
  */
 export type Component<P, C = never, V extends keyof P = never> = {
   (...children: Kid<C>[]): RicNode;
   (props: Partial<Given<P, V>> | undefined, ...children: Kid<C>[]): RicNode;
-} & ComponentLifecycle & {
-    /** 部品が今持っている指定。変えるときは部品を呼ぶ: part({ open: true }) */
-    readonly props: Readonly<Given<P, V>>;
-  };
+} & ComponentLifecycle & Partial<P> & ([C] extends [never] ? unknown : { children?: Kid<C>[] });
 /** `createX(...)` の引数。必須の指定があるときは、props を省略できない */
 export type CreateArgs<P, C = never, V extends keyof P = never> = {} extends P ? [props?: Given<P, V>, ...children: Kid<C>[]] | Kid<C>[] : [props: Given<P, V>, ...children: Kid<C>[]];
 
@@ -94,6 +92,16 @@ export interface AttachGuard {
    * ここでまとめて行い、attach / dispose の既定も付ける。検査の表 (known) は開発用のビルドでだけ渡す。
    */
   part: <I extends ComponentLifecycle, P extends object>(known: PropShapes<P> | false, render: (props: P, children: RicNode[], host: Host) => RicNode) => I;
+  /**
+   * 指定を変える。render の外で部品を呼んだときと、プロパティに代入したときの、共通の入口 (設計書 §72)。
+   * 渡した指定を重ね、子は渡したときだけ入れ替え、値が変わった指定の onXChange に知らせて ({ reason: 'api' })、描き直しを頼む。
+   */
+  update: (patch: Record<string, unknown>, children?: unknown[]) => void;
+  /**
+   * 部品を、指定をプロパティとして読み書きできる形にして返す (設計書 §72)。部品を作る関数の最後に 1 回呼ぶ。
+   * メソッド (attach・dispose・renderPortal・openAt・show など) は、ここまでに本体に付けておく。
+   */
+  expose: <I extends object>(inst: I) => I;
 }
 
 // ── 指定の検査 (2.0.0-alpha.43、設計書 §68) ──
@@ -161,6 +169,19 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
   if ((bakedDevMode ?? isDevMode()) && noArgs?.length) console.warn(`ricdom: ${componentName}() takes no arguments.`);
   const stored: Record<string, any> = {};
   let kids: unknown[] = [];
+  // 指定の検査の表 (開発用のビルドでだけ入る)。part() が受け取る。指定を持たない部品 (toast / focusWhen) は空の表
+  let known: Record<string, PropShape> | false = (bakedDevMode ?? isDevMode()) && {};
+  const told = new Set<string>();
+  const check = (props: Record<string, unknown>, children: unknown[]): void => {
+    if ((bakedDevMode ?? isDevMode()) && known) checkProps(componentName, children.length && !known.children ? { ...props, children } : props, known, told);
+  };
+  // 作るとき・変えるとき・描くときで、同じ受け取り方をする: 渡された指定を重ね、子は渡されたときだけ入れ替える
+  const take = (props: Record<string, unknown>, children: unknown[]): null => {
+    check(props, children);
+    Object.assign(stored, props);
+    if (children.length) kids = children;
+    return null;
+  };
   const guard: AttachGuard = {
     get host() {
       return host;
@@ -194,45 +215,79 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
       }
       return null;
     },
-    part: <I extends ComponentLifecycle, P extends object>(known: PropShapes<P> | false, render: (props: P, children: RicNode[], host: Host) => RicNode): I => {
-      const told = new Set<string>();
-      const check = (props: Record<string, unknown>, children: unknown[]): void => {
-        if ((bakedDevMode ?? isDevMode()) && known) checkProps(componentName, children.length && !known.children ? { ...props, children } : props, known as Record<string, PropShape>, told);
-      };
-      const set = (inst: I): I => {
-        inst.attach = guard.attach;
-        inst.dispose = guard.dispose;
-        return inst;
-      };
-      // 作るとき・変えるとき・描くときで、同じ受け取り方をする: 渡された指定を重ね、子は渡されたときだけ入れ替える
-      const take = (props: Record<string, unknown>, children: unknown[]): null => {
-        check(props, children);
-        Object.assign(stored, props);
-        if (children.length) kids = children;
-        return null;
-      };
+    part: <I extends ComponentLifecycle, P extends object>(table: PropShapes<P> | false, render: (props: P, children: RicNode[], host: Host) => RicNode): I => {
+      known = table as Record<string, PropShape> | false;
       const inst = component<any, unknown>((props, children) => {
-        const before = { ...stored };
-        take(props, children);
-        const h = guard.ensure();
-        if (!h) return null;
-        if (h.rendering) {
-          if (guard.drawn === false) guard.drawn = true;
-          // 関数で渡された指定と子は、ここで呼ぶ (on… は呼ばない)
-          const now = (v: unknown): unknown => (typeof v === 'function' ? v(h.app) : v);
-          const view: Record<string, unknown> = {};
-          for (const k in stored) view[k] = k.startsWith('on') ? stored[k] : now(stored[k]);
-          return render(view as P, kids.map(now).flat(Infinity as 1).filter((c) => c != null && c !== false) as RicNode[], h);
+        // render の外で呼ばれた = 変えるだけ。プロパティへの代入と同じ入口 (update) を通る
+        if (!guard.host?.rendering) {
+          guard.update(props, children);
+          return null;
         }
-        // render の外で呼ばれた = 変えるだけ。次の描画で反映する。
-        // 値が変わったら onXChange にも知らせる (利用者の操作で変わったときと同じ。理由は 'api')。
-        for (const k in props) if (before[k] !== stored[k] && typeof stored[k] !== 'function') stored[`on${k[0]!.toUpperCase()}${k.slice(1)}Change`]?.(stored[k], { reason: 'api' });
-        h.notify();
-        return null;
+        take(props, children);
+        const h = guard.ensure()!; // 毎回の描画で、portal を最前面の層に上げ直す (topLayer の部品)
+        if (guard.drawn === false) guard.drawn = true;
+        // 関数で渡された指定と子は、ここで呼ぶ (on… は呼ばない)
+        const now = (v: unknown): unknown => (typeof v === 'function' ? v(h.app) : v);
+        const view: Record<string, unknown> = {};
+        for (const k in stored) view[k] = k.startsWith('on') ? stored[k] : now(stored[k]);
+        return render(view as P, kids.map(now).flat(Infinity as 1).filter((c) => c != null && c !== false) as RicNode[], h);
       }) as unknown as I;
       if (args?.length) (component<any, unknown>(take) as (...a: unknown[]) => unknown)(...args); // createX(props, ...children)
-      (inst as unknown as { props: object }).props = stored;
-      return set(inst);
+      inst.attach = guard.attach;
+      inst.dispose = guard.dispose;
+      return inst;
+    },
+    update: (patch, children = []) => {
+      const before = { ...stored };
+      take(patch, children);
+      const h = guard.ensure(); // 登録されていなければ、初回だけ知らせる (指定は持っておく)
+      if (!h) return;
+      // 値が変わったら onXChange にも知らせる (利用者の操作で変わったときと同じ。理由は 'api')。
+      for (const k in patch) if (before[k] !== stored[k] && typeof stored[k] !== 'function') stored[`on${k[0]!.toUpperCase()}${k.slice(1)}Change`]?.(stored[k], { reason: 'api' });
+      h.notify();
+    },
+    // 指定をプロパティとして読み書きする (設計書 §72)。部品は関数なので、名前の重なりを次の順で決める:
+    //   1. 部品のメソッド (本体に付けた関数: attach・dispose・renderPortal・openAt・show など): 読める。代入は知らせて無視
+    //   2. 指定 (stored): 読み書きできる。代入は update と同じ (部品を呼んだときと同じ)。delete で消せる。
+    //      関数で渡した指定 (on… 以外) は、読むとアプリの state で呼んだ値になる (render が見る値と同じ)。アプリに置く前は関数のまま
+    //   3. 関数がもともと持つ name・length は見せない (指定の name と取り違えないため。無ければ undefined)
+    //   4. それ以外 (call・bind・Symbol など) は関数のまま
+    // スナップショット ({ ...part }・Object.keys・for…in) は、どの部品でも同じ規則 (設計書 §72.4):
+    //   - 並ぶのは、部品が持っている指定: 渡した指定と、部品の値 (渡さなくても既定の値で入っている)。children とメソッドは並ばない
+    //   - 値は、読んだときと同じ (関数で渡した指定は state で呼んだ値。on… は関数のまま)
+    //   - 浅いコピー (配列やオブジェクトは、部品が持っているものそのもの)
+    // 部品は関数なので、JSON.stringify(part) は undefined、JSON.stringify(app) からは抜ける (JavaScript の関数と同じ)。
+    // toJSON は持たせない: 持たせると JSON.stringify(app) に部品が入り、読み込みで Object.assign(app, saved) と
+    // 書くと部品がただのオブジェクトに置き換わって外れる (設計書 §70.6 の「保存しても困らない」が崩れる)。JSON は { ...part } から作る。
+    expose: <I extends object>(inst: I): I => {
+      const own = (t: object, k: string): boolean => Object.prototype.hasOwnProperty.call(t, k) && k !== 'name' && k !== 'length';
+      const read = (k: string): unknown => (typeof stored[k] === 'function' && !k.startsWith('on') && guard.host ? stored[k](guard.host.app) : stored[k]);
+      return new Proxy(inst, {
+        get: (t, k) => {
+          if (typeof k !== 'string') return Reflect.get(t, k);
+          if (own(t, k)) return (t as Record<string, unknown>)[k];
+          if (k === 'children') return kids;
+          if (k in stored || k === 'name' || k === 'length') return read(k);
+          return Reflect.get(t, k);
+        },
+        set: (t, k, v) => {
+          if (typeof k !== 'string') return Reflect.set(t, k, v);
+          if (own(t, k)) console.error(`ricdom: ${k} of ${componentName} is a method; it cannot be assigned.`);
+          else if (k === 'children') guard.update({}, Array.isArray(v) ? v : [v]);
+          else guard.update({ [k]: v });
+          return true;
+        },
+        deleteProperty: (t, k) => {
+          if (typeof k === 'string' && k in stored) {
+            delete stored[k];
+            guard.host?.notify();
+          }
+          return true;
+        },
+        has: (t, k) => (typeof k === 'string' && k in stored) || Reflect.has(t, k),
+        ownKeys: () => Object.keys(stored),
+        getOwnPropertyDescriptor: (t, k) => (typeof k === 'string' && k in stored ? { value: read(k), writable: true, enumerable: true, configurable: true } : undefined),
+      });
     },
   };
   return guard;

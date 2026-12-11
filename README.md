@@ -68,10 +68,10 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 <script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom.iife.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom-ui.iife.min.js"></script>
 <script>
-  const { applyTheme, bindInput, createDialog, uiButton, uiRow } = ricdomUI;
-  applyTheme(document.body, { theme: 'light' }); // or dark, teal, cyber, aqua, glass, glass-dark
+  const { bindInput, createDialog, createTheme, uiButton, uiRow } = ricdomUI;
 
   ricdom.createApp('#app', {
+    theme: createTheme({ palette: 'light' }), // or dark, teal, cyber, aqua, glass, glass-dark
     name: '',
     dialog: createDialog(
       { title: 'Hello', trigger: uiButton({ variant: 'primary' }, 'Greet') },
@@ -235,8 +235,9 @@ ricdom.createApp(
 
 Making, changing and drawing such a component are the same call, `f(props?, ...children)`:
 `createDialog({ title: 'Hello' }, 'Hi')` makes it, `s.dialog()` draws it inside `render`,
-`s.dialog({ open: true })` changes it from an event handler, and `s.dialog.props` is what it
-holds now. A value you give stays as it was; a function `(s) => …` is called at every draw, so
+`s.dialog.open = true` (or `s.dialog({ open: true })`) changes it from an event handler, and
+`s.dialog.open` reads what it holds now — its props are read and written like those of an
+object, so `bindSelect(s.theme, 'palette', …)` works on a component too. A value you give stays as it was; a function `(s) => …` is called at every draw, so
 content that reads the state is given as a function.
 
 ## Learn more

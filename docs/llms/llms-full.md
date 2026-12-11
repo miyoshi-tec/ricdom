@@ -15,7 +15,7 @@ This file is enough to write an app. You do not need the source code or other do
 2. Use only the public API described in this file. Do not guess other names, and do not use internals that you find in the source code. ricdom is not React, Vue or VanJS: there is no JSX, `h()`, `useState`, `ref()`, `van.state`, `className`, `onClick` or `htmlFor`.
 3. Everything is called the same way: `f(props?, ...children)`. Content goes in the arguments, not in a `children` prop.
 4. Change the screen only by assigning to state, through the `s` that `render` receives or the `app` that `createApp` returns. Assign a **new** array or object for anything below the second level (§4).
-5. Names that start with `create` (`createDialog`, `createToast`, …) keep settings and state of their own. Put each one on the first level of the state, with its settings and content: `{ dlg: createDialog({ title: 'Rename' }, …) }`. Draw it with `s.dlg()` in `render`, change it with `s.dlg({ open: true })` in a handler, read `s.dlg.props` (§6).
+5. Names that start with `create` (`createDialog`, `createToast`, …) keep settings and state of their own. Put each one on the first level of the state, with its settings and content: `{ dlg: createDialog({ title: 'Rename' }, …) }`. Draw it with `s.dlg()` in `render`. Its props are read and written like an object's: `s.dlg.open = true` in a handler, `s.dlg.open` to read (§6).
 6. For ordinary UI (buttons, forms, dialogs, tabs, menus, layout) use `ricdom/ui` and its theme before writing HTML and CSS of your own. Write your own elements for what is special to the app: a game board, a chart, a drawing.
 7. Give every item of a list that can change a stable, unique `key`.
 8. Event handlers are lowercase DOM names: `onclick`, `oninput`, `onchange`, `onkeydown`, `onpointerdown`.
@@ -45,10 +45,9 @@ This file is enough to write an app. You do not need the source code or other do
 <script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, component, tags } = ricdom;
-  const { applyTheme, createToast, bindInput, uiButton, uiPanel, uiRow, uiText } = ricdomUI;
-  applyTheme(document.body, { theme: 'light' });
+  const { createTheme, createToast, bindInput, uiButton, uiPanel, uiRow, uiText } = ricdomUI;
 
-  createApp('#app', { name: '', toast: createToast() }, (s) => uiPanel(
+  createApp('#app', { name: '', toast: createToast(), theme: createTheme({ palette: 'light' }) }, (s) => uiPanel(
     uiText({ variant: 'title' }, `Hello, ${s.name || 'stranger'}`),
     uiRow(
       bindInput(s, 'name', { placeholder: 'Your name', 'aria-label': 'Your name' }),
@@ -81,7 +80,7 @@ npm install --save-exact ricdom@{{version}}
 
 ```js
 import { createApp, component, tags } from 'ricdom';
-import { applyTheme, uiButton } from 'ricdom/ui';
+import { createTheme, uiButton } from 'ricdom/ui';
 import { createMdEditor } from 'ricdom/md-editor';
 import { plus, trash2 } from 'ricdom/icons';
 // and once, in an entry file that your bundler handles: import 'ricdom/ui.css';
@@ -318,12 +317,12 @@ A component made by a `create…` function keeps its settings and its state (ope
 createApp('#app', {
   name: 'report.txt',
   rename: createDialog(
-    { title: 'Rename', actions: (s) => [uiButton({ variant: 'primary', onclick: () => { s.rename({ open: false }); } }, 'OK')] },
+    { title: 'Rename', actions: (s) => [uiButton({ variant: 'primary', onclick: () => { s.rename.open = false; } }, 'OK')] },
     (s) => bindInput(s, 'name'),
   ),
 }, (s) => uiRow(
   uiText(s.name),
-  uiButton({ onclick: () => { s.rename({ open: true }); } }, 'Rename'),
+  uiButton({ onclick: () => { s.rename.open = true; } }, 'Rename'),
   s.rename(),
 ));
 ```
@@ -332,14 +331,18 @@ createApp('#app', {
 - Made inside `render`, or placed deeper (`{ ui: { dlg: createDialog() } }`), it is not registered: it logs one error and draws nothing. One component cannot be in two apps.
 - One component is one place on the screen. For two dialogs, make two. Exceptions: one `createToast()` serves the whole app, one `createTooltip()` can serve many targets (§8.3), one `createPopup()` all rows of a list (§8.4), one `createCollapseBox()` many boxes with a `key` each (§8.6).
 
-**2. Make, change and draw are the same call, `f(props?, ...children)`.**
+**2. Make and draw with the call `f(props?, ...children)`. Read and change its props like an object's.**
 
 | When | You write | What happens |
 |---|---|---|
 | make | `createDialog(props, ...children)` | required props must be given here |
 | draw, inside `render` | `s.rename()` | returns the node |
-| change, outside `render` (handlers, timers, after `await`) | `s.rename({ open: true })` | the props you give are added to the ones it has; children, if you give any, replace the old ones; the app draws again |
-| read | `s.rename.props.open` | what it has now. Read only |
+| change, outside `render` (handlers, timers, after `await`) | `s.rename.open = true`, or `s.rename({ open: true })` | the same. Props you give are added to the ones it has; children (`s.rename.children = […]`), if you give any, replace the old ones; the app draws again |
+| read | `s.rename.open` | what it has now. A prop given as a function `(s) => …` reads as its value |
+
+- `bind…` helpers work on components: `bindSelect(s.tabs, 'value', { options: ['list', 'chart'] })`.
+- A wrong prop name (`s.rename.opne = true`) is reported in the development build. Methods (`s.toast.show`) cannot be assigned.
+- `{ ...s.rename }` is a copy of the props: the ones you gave and the component's own values (`open`, `value`, `size`, …), which are there from the start. Not the children, not the methods. A copy: changing it does not change the component.
 
 **3. A value stays as it was when you gave it. A function is called at every draw.** Every prop except the `on…` handlers, and every child, can be a function `(s) => …`; it gets the app's state. Content that shows state must be a function. In the example above, `bindInput(s, 'name')` without `(s) =>` would not even have an `s`; and `title: 'Rename ' + state.name` would keep the first name forever, while `title: (s) => 'Rename ' + s.name` follows it.
 
@@ -374,7 +377,7 @@ The same names in every component:
 
 - Do not give `open`, `value` or `size` as a plain value inside `render` (`s.tabs({ value: 'list' })` at every draw): it overwrites the user's choice at every draw.
 - One-time actions are methods, not props: `s.toast.show(…)`, `s.menu.openAt(…)`, `s.pane.scrollToBottom()`.
-- `JSON.stringify(app)` leaves the components out, so saving the state works as before.
+- `JSON.stringify(app)` leaves the components out, so saving the state works as before. To save what a component holds, save `{ ...app.theme }` and load it with `Object.assign(app.theme, saved)`.
 - Functions as values are a rule of `create…` components only. Plain elements and `ui…` functions are called inside `render` and take values: `uiButton({ disabled: s.busy })`, not `disabled: (s) => s.busy`.
 
 ### Other exports
@@ -608,7 +611,7 @@ const app = createApp('#app', {
     {
       trigger: uiButton('Rename'),
       title: 'Rename',
-      actions: (s) => [uiButton({ variant: 'primary', onclick: () => { save(); s.rename({ open: false }); } }, 'OK')],
+      actions: (s) => [uiButton({ variant: 'primary', onclick: () => { save(); s.rename.open = false; } }, 'OK')],
     },
     (s) => bindInput(s, 'name'),
   ),
@@ -629,7 +632,7 @@ app.rename({ open: true });
 Draw the dialog in every draw, also while it is closed: a dialog that is not drawn cannot open (the development build warns: `…is open, but render does not draw it`). While it is closed its content is not in the page, so inputs in it start fresh from the state each time. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
 
 :::type DialogProps
-trigger: the button that opens it: `uiButton(…)` with any props; a text alone also becomes a button. Without it, open the dialog with `s.dlg({ open: true })`
+trigger: the button that opens it: `uiButton(…)` with any props; a text alone also becomes a button. Without it, open the dialog with `s.dlg.open = true`
 title:
 actions: buttons at the bottom right
 open: default `false`
@@ -771,8 +774,8 @@ const app = createApp('#app', {
     ],
   }),
 }, (s) => div(s.tabs()));
-app.tabs.props.value;         // 'list'
-app.tabs({ value: 'chart' }); // switches
+app.tabs.value;               // 'list'
+app.tabs.value = 'chart';     // switches
 ```
 
 **`createAccordion(props)`**.
@@ -803,9 +806,9 @@ idFor: the `id` of the box, for `aria-controls`
 ```js
 createApp('#app', { more: createCollapseBox({ open: false }, p('Details')) }, (s) => div(
   uiButton({
-    'aria-expanded': s.more.props.open ? 'true' : 'false',
+    'aria-expanded': s.more.open ? 'true' : 'false',
     'aria-controls': s.more.idFor(),
-    onclick: () => { s.more({ open: !s.more.props.open }); },
+    onclick: () => { s.more.open = !s.more.open; },
   }, 'More'),
   s.more(),
 ));
@@ -816,7 +819,7 @@ createApp('#app', { more: createCollapseBox({ open: false }, p('Details')) }, (s
 :::type SplitterProps
 side: content of the side area
 placement [='left']: where the side area is
-size: in px, default `240`. It is kept between `minSize` and `maxSize` when drawn; `s.split.props.size` is the value as it was given
+size: in px, default `240`. It is kept between `minSize` and `maxSize` when drawn; `s.split.size` is the value as it was given
 onSizeChange: after a drag or a key press, not during a drag, and only when the size changed
 minSize [=60]:
 maxSize: default: no limit
@@ -928,43 +931,36 @@ const app = createApp('#app', {
 |---|---|
 | `injectStyles(doc?)` | adds the component styles to the page. Only if you cannot use the `<link>` |
 | `buildStylesheet()` | returns the stylesheet as a string, for build tools |
-| `Component<P, C>`, `Host`, `Part` | types for writing your own stateful component: a function with `attach(host)` and, if needed, `dispose()` and `renderPortal()`. Put on the first level of the state, the app calls `attach`. `host.notify()` requests a draw; `host.rendering` is `true` while `render` runs. The types of the components are `DialogInstance`, `TabsInstance`, `AccordionInstance`, `DropdownInstance`, `SplitterInstance`, `TooltipInstance`, `TweakPanelInstance`, `MdEditorInstance`, … |
+| `Component<P, C>`, `Host`, `Part` | types for writing your own stateful component: a function with `attach(host)` and, if needed, `dispose()` and `renderPortal()`. Put on the first level of the state, the app calls `attach`. `host.notify()` requests a draw; `host.rendering` is `true` while `render` runs. The types of the components are `DialogInstance`, `TabsInstance`, `ThemeInstance`, `AccordionInstance`, `DropdownInstance`, `SplitterInstance`, `TooltipInstance`, `TweakPanelInstance`, `MdEditorInstance`, … |
 
 ## 9. Design and layout
 
 ### Themes
 
-`applyTheme(element, options?)` sets colors, spacing and font size for an element and everything in it, dialogs and menus included.
-
-- A fixed theme: call it on `document.body` once, before `createApp`.
-- A theme that the user chooses: keep the choice in the state and call `applyTheme` at the top of `render`. It then follows the state like everything else, from wherever the state is changed:
+The theme is a component: `createTheme(props?)` on the first level of the state sets colors, spacing and font size for the app — the element it is mounted on and everything in it, dialogs, menus and toasts included. Change it like any component:
 
 ```js
-createApp('#app', { theme: 'light' }, (s) => {
-  applyTheme(document.body, { theme: s.theme });
-  return uiPanel(bindSelect(s, 'theme', { options: ['light', 'dark'], 'aria-label': 'Theme' }));
-});
+createApp('#app', { theme: createTheme({ palette: 'light' }) }, (s) => uiPanel(
+  bindSelect(s.theme, 'palette', { options: ['light', 'dark'], 'aria-label': 'Theme' }),
+  uiButton({ onclick: () => { s.theme.density = 'compact'; } }, 'Compact'),
+));
 ```
 
-Called again with the same options, `applyTheme` writes nothing, so calling it at every draw costs nothing. With `ricdom-ui.css` the element also gets the theme's background, text color and font size, so `body` needs no rules for these.
-
-:::type ApplyThemeOptions
-theme [='light']: or variables from `createTheme`
+:::type ThemeProps
+palette [='light']: the colors
 density [='comfortable']: height of controls 36 / 28 / 22 px
 fontSize [='md']: 12 / 14 / 16 px
+vars: CSS variables by name, over what the three above give: `{ '--ric-color-accent': '#be185d' }`
 :::
 
-- Light themes: `light`, `teal` (green, soft gradient), `aqua` (blue, very round), `glass` (frosted). Dark themes: `dark`, `cyber` (neon, square), `glass-dark`. For business tools use `light` or `dark`, perhaps with your own accent color.
+- It is not drawn: do not call `s.theme()` in `render`. One per app.
+- It does not touch `document.body`. With `ricdom-ui.css` the app's element gets the theme's background, text color and font size; to fill the window, give it the height: `#app { min-height: 100vh }`. `body` needs a `margin: 0`.
+- `app.unmount()` and `delete app.theme` remove the theme and put back what the element had before.
+- Light palettes: `light`, `teal` (green, soft gradient), `aqua` (blue, very round), `glass` (frosted). Dark palettes: `dark`, `cyber` (neon, square), `glass-dark`. For business tools use `light` or `dark`, perhaps with your own accent color in `vars`.
 - The theme does not choose a font family. Set `font-family` on `body`; the components inherit it.
-- Your own theme starts from a bundled one:
-
-```js
-const brand = createTheme('light', { '--ric-color-accent': '#be185d', '--ric-radius': '4px' });
-applyTheme(document.body, { theme: brand, density: 'compact', fontSize: createFontSize('md', { '--ric-font-size': '15px' }) });
-```
-
-- `createDensity(base, overrides)` does the same for spacing. `exportTheme(element)` and `exportSettings(element)` read the current variables (`ThemeVars`, `ExportedSettings`), for saving; they can be passed to `applyTheme` again.
-- Follow the system: start the state with `theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'`.
+- Follow the system: `createTheme({ palette: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' })`.
+- Save the user's choice: `localStorage.theme = JSON.stringify({ ...app.theme })`; load it with `Object.assign(app.theme, JSON.parse(localStorage.theme))`.
+- `applyTheme(element, props?)` applies the same props once to an element that no app owns, such as `document.body` of a page with several apps.
 
 Use the variables in your own CSS, so that it follows the theme:
 
@@ -1070,7 +1066,7 @@ const state: State = {
   draft: '',
   picked: null,
   confirm: createDialog(
-    { title: 'Clear the list?', actions: [uiButton({ variant: 'primary', onclick: () => { app.items = []; app.confirm({ open: false }); } }, 'Clear')] },
+    { title: 'Clear the list?', actions: [uiButton({ variant: 'primary', onclick: () => { app.items = []; app.confirm.open = false; } }, 'Clear')] },
     (s: State) => `${s.items.length} items will be removed.`,
   ),
 };
@@ -1079,13 +1075,13 @@ const app: App<State> = createApp('#app', state, (s) => card(
   bindInput(s, 'draft', { onkeydown: (ev) => { if (ev.key === 'Enter') s.draft = ''; } }),
   tags.input({ oninput: (ev) => { s.draft = (ev.currentTarget as HTMLInputElement).value; } }),
   tags.ul(s.items.map((item) => row(s, item))),
-  dangerButton({ onclick: () => { s.confirm({ open: true }); } }, 'Clear'),
+  dangerButton({ onclick: () => { s.confirm.open = true; } }, 'Clear'),
   s.confirm(),
 ));
 app.items = [{ id: '1', title: 'First' }];
 ```
 
-- `s` gets its type from the state. Declare the state type if it starts with `null` or empty arrays, as above, or if a value is one of a fixed set of names: `{ theme: 'light' }` alone is a `string`, which `applyTheme` does not take; write `interface State { theme: ThemeName }`.
+- `s` gets its type from the state. Declare the state type if it starts with `null` or empty arrays, as above, or if a value is one of a fixed set of names: `{ palette: 'light' }` alone is a `string`, which `createTheme` does not take; write `interface State { palette: ThemeName }`.
 - A handler (`on…`) inside the state may use `app`. A function prop or child reads the state from its argument (`value: (s) => s.tab`), not from `app`: with `value: () => app.tab` TypeScript cannot infer the type of `app` (TS7022). The same holds for `render`: use its `s`.
 - A function given to a component as a prop or child gets `s` as `any`. Write `(s: State) => …` to have it checked.
 - Types of the core: `RicNode` (anything that can be drawn), `RicElementNode` (one element object), `App`, `RenderFn`, `CreateAppOptions`, `AttrsOf<'tag'>`, `KnownTag`, `ClassValue`, `StyleValue`, `ComponentFn<P, C, R>`, `TagFn`, `Tags`, `Part`, `Host`. Each component exports its props: `UiButtonProps`, `DialogProps`, `DialogInstance`, …
@@ -1155,7 +1151,9 @@ button({ onClick: f, className: 'x' }, 'OK')         button({ onclick: f, class:
 button({ onclick: save() }, 'OK')                    button({ onclick: () => save() }, 'OK')
 render: (s) => createTabs({ items })()               { tabs: createTabs({ items }) } in the state, s.tabs() in render   // make it once
 { ui: { dlg: createDialog() } }                      { dlg: createDialog() }            // first level of the state only
-dlg.open()   dlg.close()   dlg.isOpen()              s.dlg({ open: true })   s.dlg({ open: false })   s.dlg.props.open
+dlg.open()   dlg.close()   dlg.isOpen()              s.dlg.open = true   s.dlg.open = false   s.dlg.open
+s.dlg.props.open                                     s.dlg.open
+applyTheme(document.body, { theme: 'dark' })         { theme: createTheme({ palette: 'dark' }) } in the state
 createDialog({ title: 'Edit ' + state.name })        createDialog({ title: (s) => 'Edit ' + s.name })   // a value is fixed when made
 s.tabs({ value: s.tab })  at every draw              createTabs({ items, value: (s) => s.tab, onValueChange: (next) => { app.tab = next; } })
 createPopup({ open: (s) => s.menuOpen })             createPopup({ onOpenChange: (next) => { app.menuOpen = next; } })   // a menu holds `open` itself
@@ -1229,7 +1227,7 @@ await browser.close();
 | `one …() component is in two apps` | make one component per app |
 | `…() takes no arguments` | `createToast` and `createFocusWhen` take no arguments |
 | `open of a menu … must be true or false, not a function` | a function was given as `open` of a popup or dropdown |
-| components without styles | `ricdom-ui.css` is missing. Without colors only: `applyTheme` was not called |
+| components without styles | `ricdom-ui.css` is missing. Without colors only: there is no `createTheme` in the state |
 | `uiMdPre and uiCodePre highlight the syntax when window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |
 | `DataCloneError`, `An object could not be cloned` | a value read through `s` was passed to `structuredClone`, `postMessage` or Electron IPC (§4) |
 | the screen does not change, no message | the `.min` files do not warn. Load the files without `.min` |

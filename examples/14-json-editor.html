@@ -274,8 +274,8 @@
   // It is made, drawn, changed and read in one way:
   //   createX(props, ...children)   makes it, with its settings and its content
   //   s.x()                         draws it (inside render)
-  //   s.x({ open: false })          changes it (anywhere else); it asks for a new draw by itself
-  //   s.x.props                     is what it holds now
+  //   s.x.open = false              changes it (anywhere else); it asks for a new draw by itself
+  //   s.x.open                      reads what it holds now. Its props read and write like an object's
   // A value given to such a component stays as it was when it was given. A function is called
   // each time the component is drawn, with the state. The texts of the dialog are functions
   // because t() depends on the chosen language, and `actions` is one because its buttons use the state.
@@ -288,8 +288,8 @@
   // 置くことで、部品がアプリにつながります。作る・描く・変える・読むは、どの部品も同じ書き方です。
   //   createX(props, ...子)         作ります。設定と中身は、ここで渡します
   //   s.x()                         描きます (render の中で)
-  //   s.x({ open: false })          変えます (render の外で)。描き直しは部品が自分で頼みます
-  //   s.x.props                     部品がいま持っている内容です
+  //   s.x.open = false              変えます (render の外で)。描き直しは部品が自分で頼みます
+  //   s.x.open                      いま持っている値を読みます。指定はオブジェクトと同じように読み書きできます
   // 部品に渡した値は、渡した時点の内容のまま残ります。関数を渡すと、部品を描くたびに、state を引数にして
   // 呼ばれます。ダイアログの文字を関数にしているのは、t() の結果が選択中の言語で変わるからです。
   // `actions` を関数にしているのは、中のボタンが state を使うからです。
@@ -312,7 +312,7 @@
         trigger: () => U.uiButton(t('Reset…', { ja: 'リセット…' })),
         title: () => t('Go back to the demo data?', { ja: 'デモデータに戻しますか？' }),
         actions: (s) => [
-          U.uiButton({ onclick: () => { s.resetDlg({ open: false }); } }, t('Cancel')),
+          U.uiButton({ onclick: () => { s.resetDlg.open = false; } }, t('Cancel')),
           U.uiButton({ variant: 'primary', onclick: () => resetAll(s) }, t('Reset', { ja: 'リセット' })),
         ],
       },
@@ -375,13 +375,13 @@
   // Undo is restore(s, 'undo', 'redo'): take the newest snapshot out of `undo`, and put the
   // current one into `redo`. Redo is the same with the two names swapped.
   // Nothing happens while a row is being edited or the Reset dialog is open
-  // (s.resetDlg.props.open is true while it is).
+  // (s.resetDlg.open is true while it is).
   // 「元に戻す」は restore(s, 'undo', 'redo') です。`undo` からいちばん新しいものを取り出し、
   // いまのものを `redo` に入れます。「やり直す」は、2 つの名前を入れ替えるだけです。
   // 行を編集している間と、リセットのダイアログが開いている間は、何もしません
-  // (開いている間は s.resetDlg.props.open が true です)。
+  // (開いている間は s.resetDlg.open が true です)。
   const restore = (s, from, to) => {
-    if (s[from].length === 0 || s.editing !== null || s.resetDlg.props.open) return;
+    if (s[from].length === 0 || s.editing !== null || s.resetDlg.open) return;
     const back = s[from].at(-1);
     s[to] = [...s[to], snapshot(s)];
     s[from] = s[from].slice(0, -1);
@@ -557,7 +557,7 @@
     s.editing = null;
     s.undo = [];
     s.redo = [];
-    s.resetDlg({ open: false });
+    s.resetDlg.open = false;
     s.toast.show(t('Back to the demo data', { ja: 'デモデータに戻しました' }), { variant: 'success' });
   };
 

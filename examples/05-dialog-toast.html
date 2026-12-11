@@ -74,7 +74,7 @@
   // After them come the dialogs, the toast and focusWhen. These components keep settings and state of their own
   // (a dialog: its title, its content, whether it is open; the toast: its queue of messages). Putting one on
   // the first level of the state is what registers it with the app. Then render draws it with s.confirmDlg(),
-  // and your code changes it with s.confirmDlg({ open: false }).
+  // and your code changes it with s.confirmDlg.open = false.
   // What you give to createDialog: a value stays as it was when you gave it; a function is called every time
   // the dialog is drawn, with the app's state. So everything that reads the state is given as a function,
   // and on this page so is every text from t(), because the language can be switched while the page is open.
@@ -82,7 +82,7 @@
   // 残りはいちばん下の createFocusWhen の実演で使います。
   // 後半は、ダイアログ・トースト・focusWhen です。これらの部品は、自分の設定と状態 (ダイアログなら見出し・中身・
   // 開いているか、トーストなら待ち行列) を持ちます。state の 1 段目に置くと、アプリに登録されます。
-  // 描くときは render の中で s.confirmDlg()、コードから変えるときは s.confirmDlg({ open: false }) と書きます。
+  // 描くときは render の中で s.confirmDlg()、コードから変えるときは s.confirmDlg.open = false と書きます。
   // createDialog に渡すもののうち、値は渡した時点の内容のまま残り、関数は描くたびにアプリの state を引数にして呼ばれます。
   // そのため、state を読むものは関数で渡します。このページでは t() の文字列もすべて関数で渡しています。
   // ページを開いたまま言語を切り替えられるためです。
@@ -99,20 +99,20 @@
 
     // Demo 1. `trigger` is the button that opens the dialog, `title` is the heading, `actions` are the buttons
     // in the footer, and the children are the body. The buttons in the footer close the dialog from code:
-    // s.confirmDlg({ open: false }).
+    // s.confirmDlg.open = false.
     // 実演 1。`trigger` は開くボタン、`title` は見出し、`actions` はフッターのボタン、子は本文です。
-    // フッターのボタンは、s.confirmDlg({ open: false }) でコードから閉じています。
+    // フッターのボタンは、s.confirmDlg.open = false でコードから閉じています。
     confirmDlg: U.createDialog(
       {
         trigger: () => U.uiButton({ variant: 'primary' }, t('Delete 3 files…', { ja: '3 個のファイルを削除…' })),
         title: () => t('Delete files', { ja: 'ファイルの削除' }),
         actions: (s) => [
-          U.uiButton({ onclick: () => { s.confirmDlg({ open: false }); } }, t('Cancel')),
+          U.uiButton({ onclick: () => { s.confirmDlg.open = false; } }, t('Cancel')),
           U.uiButton(
             {
               variant: 'primary',
               onclick: () => {
-                s.confirmDlg({ open: false });
+                s.confirmDlg.open = false;
                 s.toast.show(t('Moved 3 files to the trash', { ja: '3 個のファイルをごみ箱へ移動しました' }), { variant: 'success' });
               },
             },
@@ -131,8 +131,8 @@
       {
         title: () => t('Edit profile', { ja: 'プロフィールの編集' }),
         actions: (s) => [
-          U.uiButton({ onclick: () => { s.formDlg({ open: false }); } }, t('Cancel')),
-          U.uiButton({ variant: 'primary', onclick: () => { s.formDlg({ open: false }); } }, t('Save', { ja: '保存' })),
+          U.uiButton({ onclick: () => { s.formDlg.open = false; } }, t('Cancel')),
+          U.uiButton({ variant: 'primary', onclick: () => { s.formDlg.open = false; } }, t('Save', { ja: '保存' })),
         ],
       },
       (s) => U.uiCol(
@@ -150,7 +150,7 @@
     // The two buttons in the footer are your own code: they write s.discardOpen themselves (onOpenChange is
     // not called for that), and they know their own reason.
     // A dialog that holds `open` itself, like the other three on this page, calls onOpenChange too when your
-    // code changes it with s.confirmDlg({ open: false }); detail.reason is then 'api'.
+    // code changes it with s.confirmDlg.open = false; detail.reason is then 'api'.
     // `autofocus: true` on a control makes it the one that gets the focus when the dialog opens.
     // 実演 3。`open` を関数で渡すと、s.discardOpen が true の間だけ開きます。
     // 利用者が閉じようとしても、ダイアログは自分では何も変えず、onOpenChange(next, detail) を呼びます。
@@ -159,7 +159,7 @@
     // いちばん下で createApp が返す `app` を通して書き込みます。
     // フッターの 2 つのボタンは自分のコードです。自分で s.discardOpen に書き込み (このとき onOpenChange は呼ばれません)、
     // 理由も自分で書きます。
-    // このページのほかの 3 つのように `open` を自分で持つダイアログは、コードから s.confirmDlg({ open: false }) で
+    // このページのほかの 3 つのように `open` を自分で持つダイアログは、コードから s.confirmDlg.open = false で
     // 変えたときにも onOpenChange を呼びます。そのときの detail.reason は 'api' です。
     // 操作部品に `autofocus: true` を付けると、開いたときにその部品へフォーカスが移ります。
     discardDlg: U.createDialog(
@@ -206,12 +206,12 @@
         trigger: () => t('Report a problem…', { ja: '問題を報告…' }),
         title: () => t('Report a problem', { ja: '問題の報告' }),
         actions: (s) => [
-          U.uiButton({ onclick: () => { s.reportDlg({ open: false }); } }, t('Cancel')),
+          U.uiButton({ onclick: () => { s.reportDlg.open = false; } }, t('Cancel')),
           U.uiButton(
             {
               variant: 'primary',
               onclick: () => {
-                s.reportDlg({ open: false });
+                s.reportDlg.open = false;
                 s.toast.show(t('Report sent', { ja: '報告を送信しました' }), { variant: 'success' });
               },
             },
@@ -253,18 +253,18 @@
     demo(
       'createDialog',
       t(
-        'Open it, then close it in four ways: the ✕ button, the Escape key, a click on the backdrop (the dimmed area around it), or a button of your own that calls s.confirmDlg({ open: false }).',
-        { ja: '開いてから、4 通りの方法で閉じてみてください: ✕ ボタン、Escape キー、幕 (まわりの暗くなった部分) のクリック、s.confirmDlg({ open: false }) を呼ぶ自分のボタン。' },
+        'Open it, then close it in four ways: the ✕ button, the Escape key, a click on the backdrop (the dimmed area around it), or a button of your own that sets s.confirmDlg.open = false.',
+        { ja: '開いてから、4 通りの方法で閉じてみてください: ✕ ボタン、Escape キー、幕 (まわりの暗くなった部分) のクリック、s.confirmDlg.open = false と書いた自分のボタン。' },
       ),
       s.confirmDlg(),
     );
 
-  // Demo 2. A button of your own opens the dialog from code: s.formDlg({ open: true }). While the dialog is
+  // Demo 2. A button of your own opens the dialog from code: s.formDlg.open = true. While the dialog is
   // open, Tab and Shift+Tab go round inside it (✕, the fields, the footer buttons) and the rest of the page
   // cannot be reached. When it closes, focus goes back to the element that had it when the dialog opened;
   // `returnFocus` names that element explicitly. It is given together with open: true and used for that one close.
   // This dialog has no `trigger`, so drawing it puts nothing here: s.formDlg() may stand anywhere in render.
-  // 実演 2。自分のボタンから、s.formDlg({ open: true }) でコードから開きます。開いている間、Tab と Shift+Tab は
+  // 実演 2。自分のボタンから、s.formDlg.open = true でコードから開きます。開いている間、Tab と Shift+Tab は
   // ダイアログの中 (✕・入力欄・フッターのボタン) を巡回し、ページの残りの部分には届きません。
   // 閉じると、開いたときにフォーカスのあった要素へ戻ります。`returnFocus` を渡すと、戻り先の要素を明示できます。
   // open: true と一緒に渡し、その 1 回の閉じるときにだけ使われます。
@@ -342,13 +342,13 @@
   // Demo 5. s.focusWhen(refName, condition), called in render, focuses the element that carries
   // `ref: refName` once, at the moment the condition turns from false to true. Above: the input
   // that appears when you rename. Below: a dialog would start on its first field, and focusWhen
-  // sends the focus to the second one instead. Its condition is s.reportDlg.props.open: `props` is
-  // what a component holds now, and the dialog sets `open` there when the user opens or closes it.
+  // sends the focus to the second one instead. Its condition is s.reportDlg.open: what the dialog
+  // holds now. The dialog changes its own `open` when the user opens or closes it.
   // 実演 5。s.focusWhen(ref の名前, 条件) を render の中で呼ぶと、条件が false から true に変わった瞬間に 1 回だけ、
   // `ref: 名前` を付けた要素へフォーカスを移します。上は、名前の変更で現れる入力欄です。
   // 下のダイアログは、そのままなら最初の入力欄から始まりますが、focusWhen で 2 番目の入力欄へ移しています。
-  // 条件は s.reportDlg.props.open です。`props` は部品が今持っている内容で、利用者が開閉すると、
-  // ダイアログがそこの `open` を書き換えます。
+  // 条件は s.reportDlg.open で、ダイアログがいま持っている値です。利用者が開閉すると、
+  // ダイアログが自分の `open` を書き換えます。
   const focusWhenDemo = (s) =>
     demo(
       'createFocusWhen',
@@ -369,7 +369,7 @@
         ),
       s.focusWhen('fileName', s.editing),
       U.uiRow(s.reportDlg()),
-      s.focusWhen('details', s.reportDlg.props.open),
+      s.focusWhen('details', s.reportDlg.open),
     );
 
   // createApp(target, state, render). The components in the state are registered here.

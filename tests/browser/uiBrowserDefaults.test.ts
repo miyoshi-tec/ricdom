@@ -30,7 +30,7 @@ injectStyles(document);
 // 寸法は --ric-* 変数で書かれているので、テーマを当てないと 0 になり検証にならない
 const themedApp = (): HTMLDivElement => {
   const app = setupApp();
-  applyTheme(app, { theme: 'light' });
+  applyTheme(app, { palette: 'light' });
   return app;
 };
 

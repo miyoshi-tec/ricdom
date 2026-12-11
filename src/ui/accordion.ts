@@ -121,5 +121,5 @@ export const createAccordion: (...args: CreateArgs<AccordionProps>) => Accordion
   });
 
 
-  return inst;
+  return guard.expose(inst);
 };

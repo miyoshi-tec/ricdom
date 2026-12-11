@@ -720,10 +720,10 @@ HTML のタグも、`ricdom/ui` の部品も、自作の部品も、どれも `f
 <div id="app"></div>
 <script>
 const { button, div } = ricdom.tags;
-const { applyTheme, createTabs } = ricdomUI;
-applyTheme(document.body, { theme: 'light' });
+const { createTabs, createTheme } = ricdomUI;
 
 ricdom.createApp('#app', {
+  theme: createTheme({ palette: 'light' }),
   hu: 111,
   tabs: createTabs({
     items: [
@@ -733,15 +733,15 @@ ricdom.createApp('#app', {
   }),
 }, (s) => div(
   s.tabs(),
-  button({ onclick: () => { s.tabs({ value: 'b' }); } }, 'B を開く'),
+  button({ onclick: () => { s.tabs.value = 'b'; } }, 'B を開く'),
   button({ onclick: () => { s.hu++; } }, 'hu++'),
-  div(`選ばれているタブ: ${s.tabs.props.value}`),
+  div(`選ばれているタブ: ${s.tabs.value}`),
 ));
 </script>
 ```
 
-この例は `ricdom/ui` を使うので、自分で動かすときは、読み込みが次の 3 行になります。`applyTheme()` は、部品の色と寸法を決める
-テーマを当てる関数です。
+この例は `ricdom/ui` を使うので、自分で動かすときは、読み込みが次の 3 行になります。`createTheme()` は、部品の色と寸法を決める
+テーマです。これも部品で、state に置くと、そのアプリにテーマが当たります。
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom-ui.css">
@@ -753,9 +753,10 @@ ricdom.createApp('#app', {
 
 1. **state に置く。** `tabs: createTabs({ … })` のように、設定と中身を渡して作り、state の 1 段目に置きます。置くことが登録です。
    置いていない部品 (render の中で作った部品や、2 段目より深くに置いた部品) は、エラーを 1 回出して、何も描きません
-2. **作る・変える・描くは、同じ呼び方。** 作るときは `createTabs(props)`、描くときは render の中で `s.tabs()`、変えるときは
-   render の外 (イベントの関数の中など) で `s.tabs({ value: 'b' })` です。変えるときは、渡した指定だけが変わり、画面は部品が
-   描き直します。いまの指定は `s.tabs.props` で読めます (`s.tabs.props.value`)
+2. **指定は、オブジェクトのプロパティと同じように読み書きする。** 作るときは `createTabs(props)`、描くときは render の中で
+   `s.tabs()` です。render の外 (イベントの関数の中など) で `s.tabs.value = 'b'` と代入すると変わり、画面は部品が描き直します。
+   いまの指定は `s.tabs.value` で読めます。指定を渡して呼ぶ `s.tabs({ value: 'b' })` も、代入と同じです。ふつうのプロパティなので、
+   `bindSelect(s.tabs, 'value', …)` も使えます
 3. **値は渡したときのまま、関数は描くたび。** `children: '最初のページ'` のように値で渡したものは、渡したときの内容のままです。
    `children: (s) => …` のように関数で渡すと、描くたびに、アプリの state を引数にして呼ばれます。ですから、**state を読む中身は
    関数で渡します** (値で渡すと、最初の内容のまま変わりません)。`on…` 以外の指定は、どれも関数で渡せます
@@ -771,8 +772,8 @@ ricdom.createApp('#app', {
 dlg: createDialog({ title: '確認', trigger: uiButton('開く') }, (s) => `hu は ${s.hu} です`),
 
 // render の中:     s.dlg()                  … 開くボタンが、その場に描かれる (ダイアログは画面の中央に出る)
-// イベントの中:    s.dlg({ open: false })   … 閉じる
-// どこからでも:    s.dlg.props.open         … 開いていれば true
+// イベントの中:    s.dlg.open = false       … 閉じる
+// どこからでも:    s.dlg.open               … 開いていれば true
 ```
 
 ### データから UI を作る部品
@@ -785,10 +786,10 @@ checkbox、色の文字列には色の選択、入れ子のオブジェクトに
 <div id="app"></div>
 <script>
 const { div } = ricdom.tags;
-const { applyTheme, createTweakPanel } = ricdomUI;
-applyTheme(document.body, { theme: 'light' });
+const { createTheme, createTweakPanel } = ricdomUI;
 
 ricdom.createApp('#app', {
+  theme: createTheme({ palette: 'light' }),
   box: { size: 60, round: 8, color: '#ee7777', shadow: true },
   tweak: createTweakPanel({
     title: 'box',
@@ -883,6 +884,6 @@ JAVIS の記事の末尾に、2024 年の振り返りメモがありました。
 | UI 部品が少ない、自作するしかない | `ricdom/ui` に 29 部品。社内 14 アプリで使われて穴を塞いだもの |
 | resize イベントが 1 テンポ遅れる | splitter / scrollPane は rAF で実測して追従。ポーリング (`_Hz`) そのものが無くなった |
 | `bind()` が外せない | `app.unmount()` |
-| ローカル CSS がほしい | CSS は 1 枚配布 + `--ric-*` の CSS 変数。テーマは要素ごとに `applyTheme()` で当てられる (同一ページに別テーマが共存できる) |
+| ローカル CSS がほしい | CSS は 1 枚配布 + `--ric-*` の CSS 変数。テーマはアプリごとに state の `createTheme()` で当てる (同一ページに別テーマが共存できる) |
 
 メリットの方 (軽い、使いやすい、直接 DOM を更新するので速い) は、そのまま引き継いでいます。コアは gzip 約 5KB です。

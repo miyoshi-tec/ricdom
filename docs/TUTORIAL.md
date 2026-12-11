@@ -792,10 +792,10 @@ render, and **changed** inside an event.
 <div id="app"></div>
 <script>
 const { button, div } = ricdom.tags;
-const { applyTheme, createTabs } = ricdomUI;
-applyTheme(document.body, { theme: 'light' });
+const { createTabs, createTheme } = ricdomUI;
 
 ricdom.createApp('#app', {
+  theme: createTheme({ palette: 'light' }),
   hu: 111,
   tabs: createTabs({
     items: [
@@ -805,16 +805,16 @@ ricdom.createApp('#app', {
   }),
 }, (s) => div(
   s.tabs(),
-  button({ onclick: () => { s.tabs({ value: 'b' }); } }, 'Show B'),
+  button({ onclick: () => { s.tabs.value = 'b'; } }, 'Show B'),
   button({ onclick: () => { s.hu++; } }, 'hu++'),
-  div(`Selected tab: ${s.tabs.props.value}`),
+  div(`Selected tab: ${s.tabs.value}`),
 ));
 </script>
 ```
 
 This example uses `ricdom/ui`, so when you run it yourself, the loading becomes the following three
-lines. `applyTheme()` is the function that applies a theme, which decides the colors and sizes of the
-components.
+lines. `createTheme()` is the theme, which decides the colors and sizes of the components. It is a
+component too, and placed in the state, it themes the app.
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom-ui.css">
@@ -828,10 +828,11 @@ There are four rules.
    put it on the first level of the state. Putting it there is what registers it. A component that is
    not there (one made inside render, or one placed deeper than the first level) logs one error and
    draws nothing
-2. **Making, changing and drawing are the same call.** You make it with `createTabs(props)`, draw it
-   with `s.tabs()` inside render, and change it with `s.tabs({ value: 'b' })` outside render (inside an
-   event function, for example). When you change it, only the settings you pass change, and the
-   component redraws the screen. What it holds now can be read from `s.tabs.props` (`s.tabs.props.value`)
+2. **Its settings are read and written like those of an object.** You make it with `createTabs(props)`
+   and draw it with `s.tabs()` inside render. Outside render (inside an event function, for example),
+   `s.tabs.value = 'b'` changes it, and the component redraws the screen. `s.tabs.value` reads what it
+   holds now. Calling it with settings, `s.tabs({ value: 'b' })`, is the same as assigning them. Because
+   they are ordinary properties, `bindSelect(s.tabs, 'value', …)` works too
 3. **A value stays as you gave it; a function is called at every draw.** Something given as a value,
    like `children: 'The first page'`, stays as it was when you gave it. Something given as a function,
    like `children: (s) => …`, is called every time the component is drawn, with the state of the app as
@@ -852,8 +853,8 @@ the size is `size`, and what is called when one of them changes is `onOpenChange
 dlg: createDialog({ title: 'Confirm', trigger: uiButton('Open') }, (s) => `hu is ${s.hu}`),
 
 // inside render:    s.dlg()                  … the button that opens it is drawn there (the dialog appears in the middle of the screen)
-// inside an event:  s.dlg({ open: false })   … closes it
-// anywhere:         s.dlg.props.open         … true while it is open
+// inside an event:  s.dlg.open = false       … closes it
+// anywhere:         s.dlg.open               … true while it is open
 ```
 
 ### A component that makes the UI from the data
@@ -868,10 +869,10 @@ effect in the app directly. This is a component that starts with `create` too, s
 <div id="app"></div>
 <script>
 const { div } = ricdom.tags;
-const { applyTheme, createTweakPanel } = ricdomUI;
-applyTheme(document.body, { theme: 'light' });
+const { createTheme, createTweakPanel } = ricdomUI;
 
 ricdom.createApp('#app', {
+  theme: createTheme({ palette: 'light' }),
   box: { size: 60, round: 8, color: '#ee7777', shadow: true },
   tweak: createTweakPanel({
     title: 'box',
@@ -982,7 +983,7 @@ of each point in ricdom (v2).
 | Few UI components; you have no choice but to make your own | 29 components in `ricdom/ui`. Their holes were plugged by being used in 14 in-house apps |
 | The resize event lags one beat behind | splitter / scrollPane follow by measuring with rAF. The polling (`_Hz`) itself is gone |
 | `bind()` cannot be removed | `app.unmount()` |
-| I want local CSS | The CSS is distributed as one file + the `--ric-*` CSS variables. A theme can be applied per element with `applyTheme()` (different themes can coexist on the same page) |
+| I want local CSS | The CSS is distributed as one file + the `--ric-*` CSS variables. A theme belongs to an app, `createTheme()` in its state (different themes can coexist on the same page) |
 
 The advantages (light, easy to use, fast because it updates the DOM directly) are carried over as
 they are. The core is about 5KB gzipped.

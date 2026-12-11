@@ -219,6 +219,11 @@ export interface Host {
   notify(): void;
   /** この app の portal 要素。登録された部品はここへ描画する。 */
   portal: Element;
+  /**
+   * このアプリが描く場所: マウント先 (target) と、portalTo を指定したときの、アプリ専用の入れ物。
+   * アプリ全体に効かせるもの (テーマ) は、ここに当てる。portalTo の要素そのものは含まない (ほかのアプリと共有しうる)。
+   */
+  roots: readonly Element[];
   // state を props 経由で明示的に渡す設計は v1 踏襲。
   /**
    * この part を登録した app インスタンス。

@@ -198,5 +198,5 @@ export const createScrollPane: (...args: CreateArgs<ScrollPaneProps, RicNode>) =
     guard.host?.notify();
   };
 
-  return inst;
+  return guard.expose(inst);
 };

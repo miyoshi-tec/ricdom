@@ -38,7 +38,7 @@ const TRAPS: Array<[string, string]> = [
 const mountInBar = (trapCss: string): HTMLElement => {
   document.body.innerHTML = `<div style="height:120px"></div><div id="bar" style="position:sticky;top:0;height:52px;${trapCss}"><div id="app"></div></div><div style="height:2000px"></div>`;
   const bar = document.getElementById('bar')!;
-  applyTheme(bar, { theme: 'light' });
+  applyTheme(bar, { palette: 'light' });
   return document.getElementById('app')!;
 };
 
@@ -72,7 +72,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
 
   it('transform を持つ (画面の途中にある) 箱の中のアプリから開いた popup がトリガーの直下に出る', async () => {
     document.body.innerHTML = '<div style="height:300px"></div><div id="box" style="transform:translateZ(0);padding:8px"><div id="app"></div></div>';
-    applyTheme(document.getElementById('box')!, { theme: 'light' });
+    applyTheme(document.getElementById('box')!, { palette: 'light' });
     let menu: ReturnType<typeof createPopup>;
     const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null));
     menu = place(handle, createPopup());
@@ -91,7 +91,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
 
   it('アプリの外にある z-index 最大の要素よりも、toast が前面に描かれる', async () => {
     document.body.innerHTML = '<div id="host"><div id="app"></div></div><div id="cover" style="position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,0.01)"></div>';
-    applyTheme(document.getElementById('host')!, { theme: 'light' });
+    applyTheme(document.getElementById('host')!, { palette: 'light' });
     let toast: ReturnType<typeof createToast>;
     const handle = createApp('#app', {}, () => {
       toast?.();
@@ -112,7 +112,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
 
   it('portal は 0×0 の箱なので、浮遊面が出ている間もアプリ本体のクリックを奪わない', async () => {
     document.body.innerHTML = '<div id="host"><div id="app"></div></div>';
-    applyTheme(document.getElementById('host')!, { theme: 'light' });
+    applyTheme(document.getElementById('host')!, { palette: 'light' });
     let toast: ReturnType<typeof createToast>;
     let clicks = 0;
     const handle = createApp('#app', {}, () => {
@@ -139,7 +139,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
   it('portal はアプリの文字色・CSS 変数を継承する (popover の UA 既定 color: CanvasText に負けない)', async () => {
     document.body.innerHTML = '<div id="host"><div id="app"></div></div>';
     const host = document.getElementById('host')!;
-    applyTheme(host, { theme: 'dark' });
+    applyTheme(host, { palette: 'dark' });
     let toast: ReturnType<typeof createToast>;
     const handle = createApp('#app', {}, () => {
       toast?.();

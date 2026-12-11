@@ -207,7 +207,7 @@ describe('実ブラウザ (process 未定義): ui dev IIFE (ricdom-ui.iife.js) �
     // 'md' は fontSize の有効値であり、density と混同しやすい値としてあえて選んだ)。
     ricdomUI!.applyTheme(el, { density: 'md' });
     expect(warnSpy).toHaveBeenCalled();
-    expect(warnSpy.mock.calls.some((call) => String(call[0]).includes('applyTheme: density'))).toBe(true);
+    expect(warnSpy.mock.calls.some((call) => String(call[0]).includes('theme: density'))).toBe(true);
     warnSpy.mockRestore();
     el.remove();
   });

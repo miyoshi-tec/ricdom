@@ -282,5 +282,5 @@ export const createPopup: (...args: CreateArgs<PopupProps, RicNode, 'open'>) => 
     menu.openAtPoint(x, y, p.target instanceof HTMLElement ? p.target : typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null);
   };
 
-  return inst;
+  return guard.expose(inst);
 };
