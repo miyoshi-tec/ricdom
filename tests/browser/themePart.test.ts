@@ -53,6 +53,21 @@ describe('実ブラウザ: createTheme はアプリのマウント先に当た�
     expect(surface(a)).not.toBe(surface(b));
   });
 
+  it('外すと、前からあった --ric-* と color-scheme が、値も !important も元どおりになる', () => {
+    mount();
+    const a = document.getElementById('a')!;
+    a.style.setProperty('--ric-color-accent', 'rgb(9, 9, 9)', 'important');
+    a.style.setProperty('color-scheme', 'dark', 'important');
+    const app = createApp('#a', { theme: createTheme({ palette: 'light' }) }, () => 'x');
+    expect(a.style.getPropertyValue('--ric-color-accent')).not.toBe('rgb(9, 9, 9)');
+    app.unmount();
+    expect(a.style.getPropertyValue('--ric-color-accent')).toBe('rgb(9, 9, 9)');
+    expect(a.style.getPropertyPriority('--ric-color-accent')).toBe('important');
+    expect(a.style.getPropertyValue('color-scheme')).toBe('dark');
+    expect(a.style.getPropertyPriority('color-scheme')).toBe('important');
+    expect(a.hasAttribute('data-ricdom-theme')).toBe(false);
+  });
+
   it('portalTo の要素に出した dialog にも、アプリのテーマが届く (portalTo の要素そのものには当てない)', async () => {
     mount();
     const layer = document.getElementById('layer')!;

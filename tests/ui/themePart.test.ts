@@ -145,3 +145,39 @@ describe('createTheme: 間違いを知らせる', () => {
     expect(String(warn.mock.calls[1]![0])).toContain('palette "nope" is not valid');
   });
 });
+
+describe('createTheme: 外すと、当てる前の状態に戻す (設計書 §72.5)', () => {
+  it('前からあった同じ名前の変数・color-scheme・属性は、元の値に戻る。テーマが足したものは消える', () => {
+    const { a } = mount();
+    a.style.setProperty('--ric-color-accent', 'rgb(9, 9, 9)');
+    a.style.setProperty('--ric-my-extra', '1px', 'important');
+    a.style.setProperty('color-scheme', 'dark');
+    a.style.setProperty('margin', '3px');
+    a.setAttribute('data-ricdom-theme', 'mine');
+    const app = createApp('#a', { theme: createTheme({ palette: 'light' }) }, () => 'x');
+    expect(a.style.getPropertyValue('--ric-color-accent')).not.toBe('rgb(9, 9, 9)'); // 当たっている間はテーマの値
+    expect(a.getAttribute('data-ricdom-theme')).toBe('light');
+    app.theme.palette = 'dark';
+    app.renderNow();
+    app.unmount();
+    expect(a.style.getPropertyValue('--ric-color-accent')).toBe('rgb(9, 9, 9)');
+    expect(a.style.getPropertyValue('--ric-my-extra')).toBe('1px');
+    // !important が戻ることは実ブラウザで確かめる (jsdom は変数の !important を持たない): tests/browser/themePart.test.ts
+    expect(scheme(a)).toBe('dark');
+    expect(a.style.getPropertyValue('margin')).toBe('3px');
+    expect(a.getAttribute('data-ricdom-theme')).toBe('mine');
+    expect(ricVars(a).sort()).toEqual(['--ric-color-accent', '--ric-my-extra']);
+  });
+
+  it('入れ替えても、外したときに戻るのは最初の状態 (間のテーマの値は残らない)', () => {
+    const { a } = mount();
+    a.style.setProperty('--ric-color-accent', 'rgb(9, 9, 9)');
+    const app = createApp('#a', { theme: createTheme({ palette: 'dark' }) } as { theme?: ReturnType<typeof createTheme> }, () => 'x');
+    app.theme = createTheme({ palette: 'teal' });
+    app.renderNow();
+    delete app.theme;
+    expect(ricVars(a)).toEqual(['--ric-color-accent']);
+    expect(a.style.getPropertyValue('--ric-color-accent')).toBe('rgb(9, 9, 9)');
+    expect(a.hasAttribute('data-ricdom-theme')).toBe(false);
+  });
+});

@@ -252,10 +252,15 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
     //      関数で渡した指定 (on… 以外) は、読むとアプリの state で呼んだ値になる (render が見る値と同じ)。アプリに置く前は関数のまま
     //   3. 関数がもともと持つ name・length は見せない (指定の name と取り違えないため。無ければ undefined)
     //   4. それ以外 (call・bind・Symbol など) は関数のまま
-    // Object.keys や { ...part } は、指定だけを返す (JSON.stringify(part) は関数なので undefined。{ ...part } を渡す)。
+    // スナップショット ({ ...part }・Object.keys・for…in・JSON.stringify(part)) は、どの部品でも同じ規則 (設計書 §72.4):
+    //   - 並ぶのは、部品が持っている指定: 渡した指定と、部品の値 (渡さなくても既定の値で入っている)。children とメソッドは並ばない
+    //   - 値は、読んだときと同じ (関数で渡した指定は state で呼んだ値。on… は関数のまま)
+    //   - 浅いコピー (配列やオブジェクトは、部品が持っているものそのもの)
+    // JSON.stringify(part) は、部品が関数なので、そのままでは undefined になる。toJSON で { ...part } を返す。
     expose: <I extends object>(inst: I): I => {
       const own = (t: object, k: string): boolean => Object.prototype.hasOwnProperty.call(t, k) && k !== 'name' && k !== 'length';
       const read = (k: string): unknown => (typeof stored[k] === 'function' && !k.startsWith('on') && guard.host ? stored[k](guard.host.app) : stored[k]);
+      Object.defineProperty(inst, 'toJSON', { configurable: true, value: () => Object.fromEntries(Object.keys(stored).map((k) => [k, read(k)])) });
       return new Proxy(inst, {
         get: (t, k) => {
           if (typeof k !== 'string') return Reflect.get(t, k);

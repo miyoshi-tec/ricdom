@@ -210,7 +210,7 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 3. **呼び出しと代入の共通化**: 部品を render の外で呼んだときも、プロパティに代入したときも、`update(patch, children)` 1 つを通る。指定を重ね、子は渡したときだけ入れ替え、値が変わった指定の `onXChange` に `{ reason: 'api' }` で知らせ、描き直しを頼む。同じ値の代入では知らせない。
 4. **リアクティブな依存**: 部品は state の 1 段目にあるので、`s.dlg.open = true` はコアの 2 段目の代入として描き直しを頼み、部品の側も `update` で頼む (同じ予約にまとまる)。render の中で読んだ `s.tabs.value` は、次の描画で新しい値になる。関数で渡した指定は、読むたびに state で呼ぶので、依存を記録する仕組みは要らない (ricdom は描くたびに全部を読み直す)。
     - あわせて直したこと: 開発用のビルドでは、コアが 2 段目の関数 (`s.dlg.onOpenChange`) を警告用の Proxy で包んで返していて、製品用のビルドと値が違っていた (`===` で比べると違う)。関数は包まないようにした (製品用と同じ値)。
-5. **アプリを外したときのテーマの解除**: `createTheme` の `dispose` が、当てた `--ric-*`・`color-scheme`・`data-ricdom-theme` を消す (`--ric-` で始まらない inline style は残す)。`app.unmount()`、`delete app.theme`、`app.theme = createTheme(…)` (古い方を外してから新しい方を当てる) のどれでも同じ。
+5. **アプリを外したときのテーマの解除**: `createTheme` の `dispose` が、マウント先を当てる前の状態に戻す (72.5)。`app.unmount()`、`delete app.theme`、`app.theme = createTheme(…)` (古い方を外してから新しい方を当てる) のどれでも同じ。
 6. **複数のアプリの独立**: テーマを当てる先は `host.roots` (そのアプリのマウント先と、`portalTo` のときのアプリ専用の入れ物)。2 つのアプリは別のテーマを持ち、それぞれの dialog がそれぞれの色になる (実ブラウザで確認)。1 つのアプリを外しても、もう 1 つのテーマは残る。
 
 ### 72.3 テーマは state に置く部品 `createTheme({ palette, density, fontSize, vars })`
@@ -224,11 +224,36 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 - **残したもの**: `applyTheme(el, { palette, density, fontSize, vars })`。アプリの外の要素 (サイトのナビバー、`document.body` を自分で塗りたいとき) に使う。`create…` ではないので、名前の規則の例外ではない。
 - **ページ全体の色**: テーマはマウント先に当たるので、マウント先の外 (body の余白) は塗らない。ページ全体を塗りたいときは、マウント先を画面いっぱいにするか、`applyTheme(document.body, …)` を自分で呼ぶ。これは文書に FACT として書く。
 
-### 72.4 大きさ (gzip、min)
+### 72.4 スナップショットの規則 (オーナーの確認依頼 3、2026-12-11)
 
-コア 5,351 → 5,357 (+6、`host.roots`)、ui 26,592 → 27,136 (+544)、md-editor 5,480 → 5,806 (+326、`expose` を含むため)。ui は、値を返す関数と読む関数を消した分を、`expose` と部品の `createTheme` が上回った。
+`{ ...s.part }`・`Object.keys(s.part)`・`for…in`・`JSON.stringify(s.part)` は、どの部品でも次の規則。
 
-### 72.5 テスト
+- **並ぶもの**: 部品が持っている指定 = 渡した指定 (作るとき・呼んだとき・代入したとき・指定を渡して描いたとき) と、**部品の値**。部品の値は、渡さなくても既定の値で入っている: `open` (dialog・popup・dropdown・splitter・collapseBox)、`size` (splitter)、`value` (tabs・accordion)、`openFolders` (tweakPanel)、`palette`・`density`・`fontSize` (theme)。ほかの指定 (`width` など) は、渡したものだけ並ぶ。`children` とメソッドは並ばない (`s.dlg.children` で読む)。
+- **値**: 読んだときと同じ。関数で渡した指定は、アプリの state で呼んだ値 (アプリに置く前は関数のまま)。`on…` は関数のまま (JSON には入らない。ふつうのオブジェクトと同じ)。
+- **浅いコピー**: 配列やオブジェクトは、部品が持っているものそのもの。複製しない。スナップショットは取った時点の値で、あとで部品が変わっても変わらない。
+- **JSON.stringify(s.part)**: 部品は関数なので、そのままでは `undefined` になる (黙って消える)。`toJSON` を持たせて、`{ ...s.part }` と同じものを書き出す。
+- **試作から直したこと**: 部品の値が既定で入っていたのは、利用者の操作で変わる値 (onXChange で知らせる値) だけで、`createCollapseBox` の `open` と `createTheme` の 3 つは渡したときだけだった。`createTheme()` で作ると `s.theme.palette` が `undefined` になり、`s.theme.palette === 'light' ? 'dark' : 'light'` の切り替えが 1 回目に効かない。既定の値を入れた。
+- **値を持たない部品**: `createMdEditor` と `createScrollPane` は、textarea・div の属性をそのまま受ける部品 (今までどおり)。`createMdEditor` の `value` は textarea の属性で、部品の値ではない。既定の `''` を入れると、`value` を渡さずに使う形 (textarea が値を持つ) で、描くたびに入力が消える。`createToast`・`createFocusWhen` は指定を持たない。`createTooltip` は描くときに指定を渡す部品で、渡したものが並ぶ。
+- テスト: 全部の部品 (14) について、部品の値が既定で並ぶこと、`children` が並ばないこと、`JSON.stringify(part)` が `{ ...part }` と同じこと。並ぶ名前・評価した値・`on…`・浅いコピー・取った時点の値。
+
+### 72.5 テーマを外すと、マウント先を当てる前の状態に戻す (オーナーの確認依頼 2)
+
+- **試作の問題**: 外すときに `--ric-*`・`color-scheme`・`data-ricdom-theme` を全部消していた。マウント先に前から同じ名前の変数や属性があると、それも消えていた。
+- **直したこと**: テーマが要素を受け持つ最初の時点で、その要素の inline の `--ric-*` と `color-scheme` (値と `!important`)、`data-ricdom-theme` の属性を覚える。外すときは、テーマが書いたものを消してから、覚えた値を戻す。入れ替えても、戻るのは最初の状態 (間のテーマの値は残らない)。
+- **当たっている間**: マウント先の `--ric-*`・`color-scheme`・`data-ricdom-theme` はテーマが決める (前からあった値は使わない。変えたいときは `vars`)。`--ric-` で始まらない inline style には触らない。
+- テスト: jsdom で値・属性・入れ替え、実ブラウザで `!important` (jsdom は変数の `!important` を持たない)。
+
+### 72.6 コアの代入の検査を消して、失われた検出は無いか (オーナーの確認依頼 1)
+
+- **消した検査の範囲**: 条件は `typeof target === 'function' && 'attach' in target` で、部品への代入にだけ効いていた。部品以外の state (ふつうのオブジェクト) の名前は、もともと検査していない (形の決まりが無いので、何が書き間違いか分からない)。開発用の「同じタスクで描き直しが起きなかった深い代入」の警告は、そのまま。
+- **部品への書き間違い**: コアを通る代入 (`app.dlg.opne = true`) も、部品が受け取って指定の検査で知らせる (`tests/ui/themePart.test.ts` の「書き間違えた名前」)。
+- **1 つだけ減った検出**: 開発用のビルドは、2 段目に置いた関数 (`{ cfg: { validate: fn } }` の `validate`) を警告用の Proxy で包んでいたので、その関数のプロパティへの代入 (`s.cfg.validate.foo = 1`) が「描き直しが起きなかった」と警告された。72.2 の 4 で関数を包まないようにしたので、この警告は出ない。もともと 3 段目より深い関数は包んでいなかった (2 段目だけの扱いだった) ので、どの深さでも同じ扱いにそろったことになる。製品用のビルドとも同じ値になる。再検討の条件: 関数のプロパティを state として使うアプリの報告が来たとき。
+
+### 72.7 大きさ (gzip、min)
+
+コア 5,351 → 5,357 (+6、`host.roots`)、ui 26,592 → 27,422 (+830)、md-editor 5,480 → 5,854 (+374、`expose` を含むため)。ui は、値を返す関数と読む関数を消した分を、`expose` と部品の `createTheme` が上回った。
+
+### 72.8 テスト
 
 - 新しく: `tests/ui/partAssign.test.ts` (読む・変える・消す・bind・書き間違い・メソッドへの代入、13 件)、`tests/ui/themePart.test.ts` (マウント先・body に触らない・代入・bind・関数・vars・portal・portalTo・外す・入れ替え・2 つのアプリ・2 つの theme・書き間違い、12 件)、`tests/browser/themePart.test.ts` (top layer の dialog の色・2 つのアプリ・portalTo、3 件)。古いソースでは 21 件が落ち、新しいソースで全部通る。
 - 書き換え: `.props.x` → `.x` (テスト 38 ファイル)、`applyTheme(el, { theme })` → `{ palette }`、`createTheme('glass', { … })` → `{ palette: 'glass', vars: { … } }`。値を返す関数と読む関数のテストは削除。

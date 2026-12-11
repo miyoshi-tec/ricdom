@@ -555,13 +555,24 @@ export interface ThemeInstance extends Component<ThemeProps> {}
 // 要素にテーマを当てている部品。同じアプリに 2 つ置くと、同じ要素を取り合うので知らせる
 const themeOwners = new WeakMap<Element, object>();
 
-// applyTheme が当てたもの (`--ric-*`・color-scheme・data-ricdom-theme) を消す。アプリを外したとき
-const clearTheme = (el: Element): void => {
-  const style = (el as HTMLElement).style;
+// テーマが触るもの: inline style の `--ric-*` と color-scheme、属性 data-ricdom-theme。
+// 当てる前の値を覚えておき、外すときに、テーマが書いたものを消してから元に戻す (前からあった値は、値も !important も元どおり)。
+interface Saved { style: [key: string, value: string, priority: string][]; attr: string | null }
+const themeKeys = (style: CSSStyleDeclaration): string[] => {
   const keys: string[] = [];
-  for (let i = 0; i < style.length; i++) keys.push(style.item(i));
-  for (const key of keys) if (key.startsWith('--ric-') || key === 'color-scheme') style.removeProperty(key);
-  el.removeAttribute('data-ricdom-theme');
+  for (let i = 0; i < style.length; i++) if (style.item(i).startsWith('--ric-') || style.item(i) === 'color-scheme') keys.push(style.item(i));
+  return keys;
+};
+const saveTheme = (el: Element): Saved => {
+  const style = (el as HTMLElement).style;
+  return { style: themeKeys(style).map((k) => [k, style.getPropertyValue(k), style.getPropertyPriority(k)]), attr: el.getAttribute('data-ricdom-theme') };
+};
+const restoreTheme = (el: Element, saved: Saved): void => {
+  const style = (el as HTMLElement).style;
+  for (const key of themeKeys(style)) style.removeProperty(key);
+  for (const [key, value, priority] of saved.style) style.setProperty(key, value, priority);
+  if (saved.attr === null) el.removeAttribute('data-ricdom-theme');
+  else el.setAttribute('data-ricdom-theme', saved.attr);
 };
 
 /**
@@ -571,7 +582,7 @@ const clearTheme = (el: Element): void => {
  */
 export const createTheme: (...args: CreateArgs<ThemeProps>) => ThemeInstance = (...args: unknown[]) => {
   const guard = createAttachGuard('createTheme', { args });
-  let painted: readonly Element[] = [];
+  const painted = new Map<Element, Saved>(); // 当てた要素と、当てる前の値
   let told = false;
   const paint = (): void => {
     const h = guard.host;
@@ -586,12 +597,19 @@ export const createTheme: (...args: CreateArgs<ThemeProps>) => ThemeInstance = (
         told = true;
         return;
       }
-      themeOwners.set(el, guard);
+      if (!owner) {
+        themeOwners.set(el, guard);
+        painted.set(el, saveTheme(el));
+      }
       applyTheme(el, opts);
     }
-    painted = h.roots;
   };
   const inst = guard.part<ThemeInstance, ThemeProps>((bakedDevMode ?? isDevMode()) && { palette: 'string', density: 'string', fontSize: 'string', vars: 'any' }, () => null);
+  // 部品が持つ値は、渡さなくても既定の値で入っている (ほかの部品の open・value と同じ。s.theme.palette がいつも読める)
+  const p = guard.props;
+  p.palette ??= 'light';
+  p.density ??= 'comfortable';
+  p.fontSize ??= 'md';
   inst.attach = (host) => {
     guard.attach(host);
     paint();
@@ -601,12 +619,11 @@ export const createTheme: (...args: CreateArgs<ThemeProps>) => ThemeInstance = (
     return null;
   };
   inst.dispose = () => {
-    for (const el of painted) {
-      if (themeOwners.get(el) !== guard) continue;
+    for (const [el, saved] of painted) {
       themeOwners.delete(el);
-      clearTheme(el);
+      restoreTheme(el, saved);
     }
-    painted = [];
+    painted.clear();
     guard.dispose();
   };
   return guard.expose(inst);

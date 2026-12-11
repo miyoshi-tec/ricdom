@@ -11,6 +11,8 @@ import { createPopup } from '../../src/ui/popup.js';
 import { createTabs } from '../../src/ui/tabs.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createMdEditor } from '../../src/mdEditor/mdEditor.js';
+import * as ui from '../../src/ui/index.js';
+const { createAccordion, createCollapseBox, createDropdown, createFocusWhen, createScrollPane, createSplitter, createTheme, createTooltip, createTweakPanel } = ui;
 import { setupApp } from '../_helpers/dom.js';
 
 const dialogEl = (): Element | null => document.querySelector('[role="dialog"]');
@@ -140,5 +142,56 @@ describe('間違いを知らせる', () => {
     (popup as unknown as Record<string, unknown>).openAt = 1;
     expect(popup.openAt).toBe(openAt);
     expect(String(error.mock.calls[0]![0])).toContain('openAt of createPopup is a method');
+  });
+});
+
+// スナップショットの規則は、どの部品でも同じ (設計書 §72.4)
+describe('スナップショット: { ...part }・Object.keys・JSON.stringify(part)', () => {
+  // 部品の値 (渡さなくても既定の値で入っている)。ほかの指定は、渡したものだけ並ぶ
+  const PARTS: [string, () => object, Record<string, unknown>][] = [
+    ['createAccordion', () => createAccordion({ items: [{ key: 'a', label: 'A', children: 'x' }] }), { value: [] }],
+    ['createCollapseBox', () => createCollapseBox(), { open: false }],
+    ['createDialog', () => createDialog(), { open: false }],
+    ['createDropdown', () => createDropdown({ trigger: 't' }), { open: false }],
+    ['createPopup', () => createPopup(), { open: false }],
+    ['createSplitter', () => createSplitter(), { open: true }],
+    ['createTabs', () => createTabs({ items: [{ key: 'a', label: 'A' }] }), { value: 'a' }],
+    ['createTheme', () => createTheme(), { palette: 'light', density: 'comfortable', fontSize: 'md' }],
+    ['createTweakPanel', () => createTweakPanel({ data: {} }), { openFolders: [] }],
+    // 値を持たない部品 (createMdEditor と createScrollPane は、textarea と div の属性を受ける部品。value は textarea の属性)
+    ['createFocusWhen', () => createFocusWhen(), {}],
+    ['createMdEditor', () => createMdEditor(), {}],
+    ['createScrollPane', () => createScrollPane(), {}],
+    ['createToast', () => createToast(), {}],
+    ['createTooltip', () => createTooltip(), {}],
+  ];
+
+  it('前提: 全部の部品を並べている', () => {
+    expect(PARTS.map(([n]) => n).sort()).toEqual(Object.keys({ ...ui, createMdEditor }).filter((n) => /^create[A-Z]/.test(n)).sort());
+  });
+
+  it.each(PARTS)('%s: 部品の値は、渡さなくても既定の値で並ぶ', (_name, make, values) => {
+    const part = make() as Record<string, unknown>;
+    for (const [k, v] of Object.entries(values)) expect(part[k], k).toEqual(v);
+    // 並ぶのは指定だけ (children とメソッドは並ばない)。JSON にしても同じ
+    expect(Object.keys(part)).not.toContain('children');
+    expect(JSON.parse(JSON.stringify(part))).toEqual(JSON.parse(JSON.stringify({ ...part })));
+  });
+
+  it('並ぶのは、渡した指定と部品の値。値は読んだときと同じ (関数は state で呼んだ値、on… は関数のまま)。浅いコピー', () => {
+    setupApp();
+    const items = [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }];
+    const onValueChange = vi.fn();
+    const app = createApp('#app', { pick: 'b', tabs: createTabs({ items, value: (s: { pick: string }) => s.pick, onValueChange }, ) }, (s) => s.tabs());
+    const snap = { ...app.tabs };
+    expect(Object.keys(snap).sort()).toEqual(['items', 'onValueChange', 'value']);
+    expect(snap.value).toBe('b');
+    expect(snap.onValueChange).toBe(onValueChange);
+    expect(JSON.parse(JSON.stringify(app.tabs))).toEqual({ items, value: 'b' }); // on… は JSON に入らない (ふつうのオブジェクトと同じ)
+    // 浅いコピー: 配列は部品が持っているものそのもの (製品用のビルドで確かめる値。開発用は 2 段目の配列を警告用に包む)
+    expect(createTabs({ items }).items).toBe(items);
+    app.pick = 'a';
+    expect(snap.value).toBe('b'); // スナップショットは、取った時点の値
+    expect({ ...app.tabs }.value).toBe('a');
   });
 });
