@@ -87,7 +87,10 @@ export const createSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => Sp
 
   const toggle = (): void => openValue.change(!openValue.get());
 
-  const handleMouseDown = (ev: MouseEvent): void => {
+  // ドラッグは pointer events で受ける (マウス・指・ペンが同じ経路)。指で動かせるよう、仕切りの CSS は
+  // touch-action: none (ブラウザがスクロールに使わない)。alpha.46 までは mouse events だけで、指では動かなかった
+  const handlePointerDown = (ev: PointerEvent): void => {
+    if (ev.button !== 0) return; // マウスの左ボタン (指・ペンも 0) だけ
     // 折り畳みボタンのクリックはドラッグ開始させない (ボタン側の onclick に任せる)
     if ((ev.target as HTMLElement).closest('.ric-splitter__collapse-btn')) return;
     if (!openValue.get()) return; // 折り畳み中はドラッグ無効 (展開は onclick で行う)
@@ -108,29 +111,34 @@ export const createSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => Sp
     if (sideEl) sideEl.style.transition = 'none';
     dividerEl?.classList.add('ric-splitter__divider--dragging');
 
-    const onMove = (moveEv: MouseEvent): void => {
+    const onMove = (moveEv: PointerEvent): void => {
+      if (moveEv.pointerId !== ev.pointerId) return; // 別の指は見ない
       const delta = (isHorizontal() ? moveEv.clientX : moveEv.clientY) - startCoord;
       dragSize = clampSize(startSize + sign * delta);
       if (sideEl) sideEl.style.flexBasis = `${dragSize}px`;
     };
-    const onUp = (): void => {
+    // 離したとき・ブラウザが取り消したとき (pointercancel) に、その時の大きさで終える
+    const onUp = (upEv: PointerEvent): void => {
+      if (upEv.pointerId !== ev.pointerId) return;
       if (sideEl) sideEl.style.transition = '';
       dividerEl?.classList.remove('ric-splitter__divider--dragging');
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
       // ドラッグ終了を 1 回だけ通知 (永続化などのため、リスナー解除後に呼ぶ、v1 継承)
       const next = getSize();
       dragSize = null;
       if (next !== sizeValue.get()) sizeValue.change(next);
       guard.host?.notify(); // アプリが大きさを持っていて変えなかったときは、元の大きさに戻す
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onUp);
   };
 
   // 矢印キーでのリサイズ (APG window splitter、v1 未対応の a11y 新規実装)。
   // placement が 'left'/'top' なら正方向キーで拡大、'right'/'bottom' は逆方向キーで拡大
-  // (マウスドラッグの sign と揃える)。キーボードには mouseup 相当の「確定」イベントが
+  // (ドラッグの sign と揃える)。キーボードには pointerup 相当の「確定」イベントが
   // 無いため、1 回の押下を 1 回の確定リサイズとみなし、その場で onSizeChange を呼ぶ。
   const handleKeydown = (ev: KeyboardEvent): void => {
     if (!openValue.get()) return;
@@ -192,7 +200,7 @@ export const createSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => Sp
         // max が無いときは aria-valuemax を省略する (論理的な上限が無いため)
         ...(max !== undefined ? { 'aria-valuemax': max } : {}),
         tabIndex: 0,
-        onmousedown: handleMouseDown,
+        onpointerdown: handlePointerDown,
         onkeydown: handleKeydown,
         onclick: isCollapsed
           ? (ev: MouseEvent) => {

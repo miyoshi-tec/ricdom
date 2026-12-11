@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.47] — the splitter moves with a finger
+
+From the migration report of App-K and App-L (both moved to `2.0.0-alpha.46` with no problem in
+the migration itself).
+
+### Fixed
+
+- **The border of `createSplitter` can be dragged with a finger or a pen.** It listened to mouse
+  events only, so on a touch screen it did not move (also in earlier versions). It now uses
+  pointer events, and the border has `touch-action: none`, so the browser does not take the drag
+  for a scroll. A drag starts with the left mouse button only, and ends on `pointerup` or
+  `pointercancel`. If your tests drag the border with `mousedown` / `mousemove` / `mouseup`
+  events made in JavaScript, use `pointerdown` / `pointermove` / `pointerup` (real mouse input,
+  such as Playwright's `page.mouse`, works as before).
+
+### Docs
+
+- `llms-full.txt` §13: the theme check looked at `document.body`. The theme is on the app's
+  element (`#app`), and it is applied at the next draw: wait for the attribute, or call
+  `app.renderNow()` first.
+- A function given as a prop or a child is called at every draw, also while the component shows
+  nothing (a closed dialog) — SPEC rule 3, `llms-full.txt` §6 and §8, the guide. Keep costly work
+  out of it. Returning `null` while a dialog is closed empties it during its closing animation.
+- `llms-full.txt` §8: in the types of the `create…` components, every prop except `on…` can also
+  be a function. Splitter: when `maxSize` is smaller than `minSize`, `minSize` wins.
+
+### Size (gzip, min)
+
+`ricdom/ui` 27,296 → 27,343 bytes.
+
 ## [2.0.0-alpha.46] — props read and written like an object's, the theme as a component, messages in English, a board game
 
 From the reports of three AIs that each wrote a reversi game with `2.0.0-alpha.45` and only

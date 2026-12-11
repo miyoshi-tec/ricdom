@@ -129,7 +129,7 @@ ricdom が扱うのは、このオブジェクトです。このオブジェク�
 まず、ricdom を読み込みます。`<script>` 1 本です。あなたのページにビルドは要りません。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom.iife.min.js"></script>
 ```
 
 (jsDelivr という CDN から読み込んでいます。npm のパッケージの中のファイルを、そのまま配っているサービスです。
@@ -744,9 +744,9 @@ ricdom.createApp('#app', {
 テーマです。これも部品で、state に置くと、そのアプリにテーマが当たります。
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.46/dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom-ui.iife.min.js"></script>
 ```
 
 規則は 4 つです。

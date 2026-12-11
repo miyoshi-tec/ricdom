@@ -345,7 +345,7 @@ createApp('#app', {
 - `{ ...s.rename }` is a copy of the props: the ones you gave, and the values the component changes by itself (those with an `onXChange`: `open`, `value`, `size`, `openFolders`), which are there from the start. A prop you did not give is `undefined`, even if the component has a default: give the props you read (`createTheme({ palette: 'light' })`). Not the children, not the methods. A shallow copy: assigning to it changes nothing, but an array in it is the component's own array; do not change it in place (`push`), assign a new one.
 - Several props at once: `s.rename({ open: true, title: 'x' })` and `Object.assign(s.rename, { open: true, title: 'x' })` both draw once and call `onOpenChange` once. The call stores all props before `onOpenChange`; `Object.assign` assigns one after the other.
 
-**3. A value stays as it was when you gave it. A function is called at every draw.** Every prop except the `on…` handlers, and every child, can be a function `(s) => …`; it gets the app's state. Content that shows state must be a function. In the example above, `bindInput(s, 'name')` without `(s) =>` would not even have an `s`; and `title: 'Rename ' + state.name` would keep the first name forever, while `title: (s) => 'Rename ' + s.name` follows it.
+**3. A value stays as it was when you gave it. A function is called at every draw, whether or not the component shows the result.** Every prop except the `on…` handlers, and every child, can be a function `(s) => …`; it gets the app's state. Content that shows state must be a function. In the example above, `bindInput(s, 'name')` without `(s) =>` would not even have an `s`; and `title: 'Rename ' + state.name` would keep the first name forever, while `title: (s) => 'Rename ' + s.name` follows it.
 
 **4. When the user changes something, the component changes its own prop and calls `onXChange(next, detail)`.** `x` is `open`, `value` or `size`. `detail` is an object, the same for every component: `detail.reason` is `'user'`, or `'api'` when your code changed it (rule 2). A dialog says what was used in place of `'user'` (`'trigger'`, `'close-button'`, `'escape'`, `'overlay'`); an accordion adds `detail.key`, a tweak panel `detail.path`. To let your state decide instead, give the prop as a function and write the state in the handler; then the component never changes it by itself:
 
@@ -430,6 +430,7 @@ Conventions:
 - `uiCheckbox`, `uiRadiobutton`, `uiRange` and `uiColor` have an element around the `<input>`, and these attributes go to the outer one. An `aria-label` there does not name the input. Give a slider or color picker its name with a label around it: `label('Volume', bindRange(s, 'volume'))`.
 - `uiInput`, `uiTextarea` and `uiSelect` are the `<input>`, `<textarea>` and `<select>` themselves, so `id` with `uiText({ variant: 'label', for: id }, …)` names them.
 - A component with "children" takes the content as arguments. The others take props only.
+- In the types of the `create…` components, every prop except the `on…` handlers, and every child, can also be a function `(s) => …` that returns that type (§6, rule 3). It is called at every draw, also while the component shows nothing (a closed dialog).
 - A value prop always needs its handler, as with plain inputs.
 - Every component root has a stable `data-ricdom-role` (`button`, `dialog`, `tabs-tab`, …) for tests and CSS.
 
@@ -630,7 +631,7 @@ const app = createApp('#app', {
 app.rename({ open: true });
 ```
 
-Draw the dialog in every draw, also while it is closed: a dialog that is not drawn cannot open (the development build warns: `…is open, but render does not draw it`). While it is closed its content is not in the page, so inputs in it start fresh from the state each time. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
+Draw the dialog in every draw, also while it is closed: a dialog that is not drawn cannot open (the development build warns: `…is open, but render does not draw it`). While it is closed its content is not in the page, so inputs in it start fresh from the state each time. Its content functions are still called at every draw (rule 3): keep costly work out of them (compute it when its inputs change and keep the result in the state). Do not return `null` while it is closed (`(s) => (s.dlg.open ? … : null)`): the dialog would be empty during its closing animation. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
 
 :::type DialogProps
 trigger: the button that opens it: `uiButton(…)` with any props; a text alone also becomes a button. Without it, open the dialog with `s.dlg.open = true`
@@ -815,7 +816,7 @@ createApp('#app', { more: createCollapseBox({ open: false }, p('Details')) }, (s
 ));
 ```
 
-**`createSplitter(props?, ...children)`**: two areas with a border that can be dragged, also with the arrow keys. `side` is the content of the area that has a size, the children are the rest. It fills its parent, so the parent needs a height (`height: 100vh`).
+**`createSplitter(props?, ...children)`**: two areas with a border that can be dragged with a mouse, a finger or a pen, also moved with the arrow keys. `side` is the content of the area that has a size, the children are the rest. It fills its parent, so the parent needs a height (`height: 100vh`).
 
 :::type SplitterProps
 side: content of the side area
@@ -823,7 +824,7 @@ placement [='left']: where the side area is
 size: in px, default `240`. It is kept between `minSize` and `maxSize` when drawn; `s.split.size` is the value as it was given
 onSizeChange: after a drag or a key press, not during a drag, and only when the size changed
 minSize [=60]:
-maxSize: default: no limit
+maxSize: default: no limit. When it is smaller than `minSize`, `minSize` wins
 collapsible [=true]: shows a button to fold the side area
 open: whether the side area is shown. Default `true`
 onOpenChange:
@@ -1186,7 +1187,7 @@ Do not report that an app works because the code looks right. Open it, and check
 2. **Started**: `document.querySelector('#app').children.length > 0`, and no error in the console. Write and test with the files without `.min`: only they print the `ricdom:` warnings (a change that is not tracked, a prop that does not exist). Switch to the `.min` files when the console shows no `ricdom:` message.
 3. **State → screen, events**: click and type, and look at the text that should change.
 4. **Focus**: type several letters into each field. If the focus is lost after one letter, the field is built again: give it a stable `key`.
-5. **Theme**: after switching, `document.body.dataset.ricdomTheme` has the new name, and all text is readable.
+5. **Theme**: after switching, the app's element (`#app`) has `data-ricdom-theme` with the new name, and all text is readable. The theme is applied at the next draw, like every change: wait for the attribute to change, or call `app.renderNow()` first.
 6. **Width**: at 360px, `document.documentElement.scrollWidth <= innerWidth`.
 
 With Playwright:

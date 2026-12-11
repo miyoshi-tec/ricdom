@@ -1209,6 +1209,7 @@ const SPLITTER_CSS = (): string => `
   position: relative;
   transition: background 0.15s;
   user-select: none;
+  touch-action: none;
   z-index: 1;
 }
 .ric-splitter__divider:focus-visible { outline: 2px solid ${ac}; outline-offset: -2px; }
