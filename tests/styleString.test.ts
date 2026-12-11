@@ -48,7 +48,7 @@ describe('style の文字列', () => {
     tags.div(loose({ style: 'margin-top: 4px' }));
     tags.div(loose({ style: 'color: red' }));
     expect(info).toHaveBeenCalledTimes(1);
-    expect(String(info.mock.calls[0]![0])).toContain('できるだけオブジェクトで書いてください');
+    expect(String(info.mock.calls[0]![0])).toContain('an object is better');
     expect(String(info.mock.calls[0]![0])).toContain('style: {"marginTop":"4px"}');
   });
 

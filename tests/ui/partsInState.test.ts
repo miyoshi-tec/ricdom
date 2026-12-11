@@ -77,7 +77,7 @@ describe('置き場所の誤りは、黙って動かないのではなく、エ�
     app.renderNow();
     expect(dialogEl()).toBeNull();
     expect(errors).toHaveBeenCalledTimes(1);
-    expect(String(errors.mock.calls[0]![0])).toContain('state の 1 段目に置いてください');
+    expect(String(errors.mock.calls[0]![0])).toContain('Put it on the first level of the state');
   });
 
   it('描くたびに open を渡す形でも、同じエラーになる', () => {
@@ -103,7 +103,7 @@ describe('置き場所の誤りは、黙って動かないのではなく、エ�
     const dialog = createDialog();
     createApp('#one', { dialog }, () => ({ tag: 'div' }));
     createApp('#two', { dialog }, () => ({ tag: 'div' }));
-    expect(errors.mock.calls.some((c) => String(c[0]).includes('2 つのアプリ'))).toBe(true);
+    expect(errors.mock.calls.some((c) => String(c[0]).includes('in two apps'))).toBe(true);
   });
 });
 
@@ -176,6 +176,6 @@ describe('部品の状態は、props で読み、部品を呼んで変える', (
     expect(dialogEl()).toBeNull();
     expect((app.dialog as unknown as { open?: boolean }).open).toBeUndefined();
     expect(errors).toHaveBeenCalledTimes(1);
-    expect(String(errors.mock.calls[0]![0])).toContain('dialog.open という名前はありません');
+    expect(String(errors.mock.calls[0]![0])).toContain('dialog.open does not exist');
   });
 });

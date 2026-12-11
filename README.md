@@ -26,7 +26,9 @@ and the [7 themes](https://miyoshi-tec.github.io/ricdom/examples/08-themes.html)
 - **Add it to an existing app** → [Which way to load ricdom](docs/GUIDE.md#which-way-to-load-ricdom)
   in the guide, then [Two rules to know first](#two-rules-to-know-first).
 - **Have an AI write the app** → give it <https://miyoshi-tec.github.io/ricdom/llms-full.txt> together with
-  your idea. That one file has every function, every component and complete examples.
+  your idea. That one file has every function, every component and complete examples. That URL always has
+  the latest version; the text fixed to one version is at
+  <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.45/llms-full.txt>.
 - **Move an app from RicDOM v1** → v2 is not source-compatible with v1. The
   [guide](docs/GUIDE.md) notes what differs from v1 where it matters, and
   [CHANGELOG.md](CHANGELOG.md) lists every change.

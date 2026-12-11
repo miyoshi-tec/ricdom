@@ -44,7 +44,7 @@ const checkBind: (name: string, part: string, options: object, event: string) =>
     for (const key of ['value', 'checked', event]) {
       if (!(key in options) || toldBind.has(name + key)) continue;
       toldBind.add(name + key);
-      console.warn(`ricdom: ${name} に渡した "${key}" は使われません。値の変化を自分で受けるときは、${part} に ${part === 'uiCheckbox' ? 'checked' : 'value'} と ${event} を渡してください。`);
+      console.warn(`ricdom: "${key}" given to ${name} is not used. To handle the change yourself, use ${part} with ${part === 'uiCheckbox' ? 'checked' : 'value'} and ${event}.`);
     }
   };
 })();

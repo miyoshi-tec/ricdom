@@ -66,7 +66,7 @@ export const createFocusWhen: () => FocusWhenInstance = (...args: unknown[]) => 
     // 理由は internal/pureHelpers.ts の bakedDevMode 定義直前のコメント参照
     // (production IIFE でこの warn ごと dead-code elimination させるため)。
     if (bakedDevMode ?? isDevMode()) {
-      console.warn(`RicDOM UI: createFocusWhen: ref "${refName}" が見つかりません (フォーカスできる要素が render 結果に無い、または ref 名の綴りが違う可能性があります)。`);
+      console.warn(`ricdom: createFocusWhen: ref "${refName}" was not found (render drew no element with that ref, or the name is misspelled).`);
     }
   };
 

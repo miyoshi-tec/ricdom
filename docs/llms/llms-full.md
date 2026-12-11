@@ -7,7 +7,7 @@ llms-full.txt の原稿。書き出すのは scripts/build-llms.mjs (npm run bui
 
 > ricdom is a small JavaScript UI library for web pages and Electron apps. You build the UI with plain functions, `f(props?, ...children)`, and change it by assigning to state. No build step is needed: one HTML file with two `<script>` tags is a complete app. `ricdom/ui` adds ready-made accessible components and themes.
 
-This file is enough to write an app. You do not need the source code or other documents. It describes version {{version}} only. ricdom is in alpha and the API can change before 2.0.0, so always use the exact version in URLs.
+This file is enough to write an app. You do not need the source code or other documents. It describes version {{version}} only. ricdom is in alpha and the API can change before 2.0.0, so always use the exact version in URLs. This text stays at `https://cdn.jsdelivr.net/npm/ricdom@{{version}}/llms-full.txt`. Do not combine it with a document, a search result or code for another version: names changed between the alpha versions.
 
 ## 1. Rules to follow
 
@@ -69,7 +69,7 @@ Start from this page. Order: the stylesheet, then your CSS; `ricdom.iife.min.js`
 | `ricdom-ui.css` | | the styles of all components, 6 KB gzipped |
 | `ricdom-md-editor.iife.min.js` | `ricdomMdEditor` | optional Markdown textarea (§8.6) |
 
-- While developing, load `ricdom.iife.js` and `ricdom-ui.iife.js` (without `.min`): the same code plus warnings about common mistakes. Some messages are in Japanese; §13 explains them.
+- While developing, load `ricdom.iife.js` and `ricdom-ui.iife.js` (without `.min`): the same code plus warnings about common mistakes. Every message starts with `ricdom: `; §13 lists them.
 - Always write `ricdom@{{version}}` in the URL. During the alpha `ricdom@2` does not resolve, and `ricdom@latest` would change under your app.
 - `ricdom/icons` has no `<script>` build. Copy the icon data you need from §8.5.
 
@@ -87,7 +87,7 @@ import { plus, trash2 } from 'ricdom/icons';
 // and once, in an entry file that your bundler handles: import 'ricdom/ui.css';
 ```
 
-The globals and the modules have the same members. Without a bundler, `https://esm.sh/ricdom@{{version}}` works as a module URL. For an app that must run offline (Electron, kiosk), copy the files out of `node_modules/ricdom/dist/` and load them with relative paths.
+The globals and the modules have the same members. Without a bundler, `https://esm.sh/ricdom@{{version}}` works as a module URL. For an app that must run offline (Electron, kiosk), or when the CDN cannot be reached where you test, copy the files out of `node_modules/ricdom/dist/` and load them with relative paths. The GitHub repository does not contain `dist/`: in a clone, run `npm ci && npm run build` first.
 
 ### Facts
 
@@ -626,7 +626,7 @@ const app = createApp('#app', {
 app.rename({ open: true });
 ```
 
-Draw the dialog in every draw, also while it is closed: a dialog that is not drawn cannot open (the development build warns: `…render の中で描かれていません`). While it is closed its content is not in the page, so inputs in it start fresh from the state each time. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
+Draw the dialog in every draw, also while it is closed: a dialog that is not drawn cannot open (the development build warns: `…is open, but render does not draw it`). While it is closed its content is not in the page, so inputs in it start fresh from the state each time. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
 
 :::type DialogProps
 trigger: the button that opens it: `uiButton(…)` with any props; a text alone also becomes a button. Without it, open the dialog with `s.dlg({ open: true })`
@@ -1157,7 +1157,7 @@ Also wrong:
 Do not report that an app works because the code looks right. Open it, and check in this order:
 
 1. **Loaded**: no failed request in the network panel; `ricdom.version` and `ricdomUI.version` both give `{{version}}`.
-2. **Started**: `document.querySelector('#app').children.length > 0`, and no error in the console. Use the files without `.min` for this, so that warnings appear.
+2. **Started**: `document.querySelector('#app').children.length > 0`, and no error in the console. Write and test with the files without `.min`: only they print the `ricdom:` warnings (a change that is not tracked, a prop that does not exist). Switch to the `.min` files when the console shows no `ricdom:` message.
 3. **State → screen, events**: click and type, and look at the text that should change.
 4. **Focus**: type several letters into each field. If the focus is lost after one letter, the field is built again: give it a stable `key`.
 5. **Theme**: after switching, `document.body.dataset.ricdomTheme` has the new name, and all text is readable.
@@ -1190,20 +1190,20 @@ await browser.close();
 | What you see | Cause |
 |---|---|
 | `ricdom is not defined`, `ricdomUI is not defined` | a script did not load, or your script runs before it. Check the URL, the version and the order |
-| `target "…" が見つかりません` | no element matches the selector: the `id` is missing |
-| `…のあと、同じタスク内で再描画が発火されませんでした` | a change that is not tracked (§4). Assign a new array or object |
-| `兄弟の key が重複しています` | two siblings have the same `key` |
-| `ノードに tag がありません` | an object that is not a node was used as a child, for example props after the first argument |
-| `.map(li) の形で渡すと…` | write `.map((x) => li(x))` |
+| `target "…" was not found` | no element matches the selector: the `id` is missing |
+| `…was not followed by a redraw in the same task` | a change that is not tracked (§4). Assign a new array or object |
+| `two siblings have the same key` | two siblings have the same `key` |
+| `a node has no tag` | an object that is not a node was used as a child, for example props after the first argument |
+| `.map(li) also passes the index and the array…` | write `.map((x) => li(x))` |
 | `attribute "…" received a function` | a function was given to something that is not an event, for example `click:` instead of `onclick:`. A misspelled `onclik:` gives no message |
-| `… に "…" という指定はありません` | a prop that the component does not have; the message lists the right ones |
-| `…の部品が、アプリに登録されていません` | a `create…` component is not on the first level of the state, or was made inside `render` |
-| `…の部品が開いていますが、render の中で描かれていません` | a dialog, popup or dropdown is open, but `render` does not call `s.x()`. Call it at every draw, not only while it is open |
-| `1 つの部品を、2 つのアプリに置いています` | make one component per app |
-| `…() は引数を取りません` | `createToast` and `createFocusWhen` take no arguments |
-| `open には、true か false を渡してください` | a function was given as `open` of a popup or dropdown |
+| `… has no prop "…"` | a prop that the component does not have; the message lists the right ones |
+| `…component is not registered with an app` | a `create…` component is not on the first level of the state, or was made inside `render` |
+| `…component is open, but render does not draw it` | a dialog, popup or dropdown is open, but `render` does not call `s.x()`. Call it at every draw, not only while it is open |
+| `one …() component is in two apps` | make one component per app |
+| `…() takes no arguments` | `createToast` and `createFocusWhen` take no arguments |
+| `open of a menu … must be true or false, not a function` | a function was given as `open` of a popup or dropdown |
 | components without styles | `ricdom-ui.css` is missing. Without colors only: `applyTheme` was not called |
-| `uiMdPre/uiCodePre は window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |
+| `uiMdPre and uiCodePre highlight the syntax when window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |
 | `DataCloneError`, `An object could not be cloned` | a value read through `s` was passed to `structuredClone`, `postMessage` or Electron IPC (§4) |
 | the screen does not change, no message | the `.min` files do not warn. Load the files without `.min` |
 | a field does not clear after Enter | it has focus (§5): set the element's `value` too |

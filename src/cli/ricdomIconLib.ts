@@ -25,7 +25,7 @@ export const LUCIDE_TAGS = 'https://cdn.jsdelivr.net/npm/lucide-static@latest/ta
 // ※ この帰属ブロックと ICONS 整形は v1 (docs/icon_playground.html) と意図的に重複していた
 //    経緯を引き継ぐ (browser/Node 境界を跨ぐため共通化しない、v1 コメント継承)。出力フォーマット
 //    変更時は tests/cli/ricdomIcon.test.ts も更新すること。
-export const LUCIDE_NOTICE = `// アイコン: Lucide (ISC License) https://lucide.dev/
+export const LUCIDE_NOTICE = `// Icons: Lucide (ISC License) https://lucide.dev/
 // Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as
 // part of Feather (MIT). All other copyright (c) for Lucide are held by
 // Lucide Contributors 2022. Licensed under the ISC License.`;
@@ -40,7 +40,7 @@ export const buildBlock = (entries: [string, IconDescriptor][], lucideNames: str
   const lines: string[] = [];
   if (lucideNames.length) {
     lines.push(LUCIDE_NOTICE);
-    lines.push(`// Lucide 由来: ${lucideNames.join(', ')}`);
+    lines.push(`// From Lucide: ${lucideNames.join(', ')}`);
     lines.push('');
   }
   lines.push('const ICONS = {');
@@ -68,7 +68,7 @@ export const fetchText = (url: string, redirects = 0): Promise<string> =>
         if (statusCode != null && statusCode >= 300 && statusCode < 400 && headers.location) {
           res.resume(); // body を drain してソケットを解放
           if (redirects >= 5) {
-            reject(new Error('リダイレクトが多すぎます'));
+            reject(new Error('too many redirects'));
             return;
           }
           resolve(fetchText(new URL(headers.location, url).toString(), redirects + 1));
@@ -94,7 +94,7 @@ export const fetchLucide = async (name: string): Promise<IconDescriptor> => {
   try {
     svg = await fetchText(LUCIDE_SVG(name));
   } catch (e) {
-    throw new Error(`Lucide '${name}' を取得できません (${(e as Error).message})`);
+    throw new Error(`cannot fetch Lucide '${name}' (${(e as Error).message})`);
   }
   return svgToDescriptor(svg); // circle/rect/polygon も path 化される
 };
@@ -140,11 +140,11 @@ export const HELP = `Usage: ricdom-icon <name...> [--json]
        ricdom-icon --search <term>
        ricdom-icon --names
 
-アイコン descriptor を名前で引いて stdout に出す。
-  <name...>      1 つ以上のアイコン名。同梱優先、無ければ Lucide を取得して path 化。
-  --json         const ICONS ラッパー無しの素の descriptor ({ name: {...} }) を出す。
-  --search TERM  名前候補を出す (同梱 + 可能なら Lucide)。
-  --names        同梱アイコンの名前一覧を出す。
-  -h, --help     このヘルプ。
+Prints icon descriptors by name to stdout.
+  <name...>      One or more icon names. Bundled icons first; others are fetched from Lucide and turned into paths.
+  --json         Prints the plain descriptors ({ name: {...} }) without the const ICONS wrapper.
+  --search TERM  Lists matching names (bundled, and Lucide when it can be reached).
+  --names        Lists the names of the bundled icons.
+  -h, --help     This help.
 
-出力は stdout、ログ/警告は stderr。例: ricdom-icon settings refresh-cw >> icons.js`;
+Output goes to stdout, logs and warnings to stderr. Example: ricdom-icon settings refresh-cw >> icons.js`;

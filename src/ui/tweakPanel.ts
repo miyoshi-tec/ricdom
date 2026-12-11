@@ -459,7 +459,7 @@ const safeGetOverrideValue = (label: string, get: () => unknown): unknown => {
   try {
     return get();
   } catch (e) {
-    console.error(`RicDOM UI: createTweakPanel の keys.get ('${label}') が例外を投げました。`, e);
+    console.error(`ricdom: keys.get ('${label}') of createTweakPanel threw.`, e);
     return undefined;
   }
 };
@@ -468,7 +468,7 @@ const safeSetOverrideValue = (label: string, set: (v: unknown) => void, val: unk
   try {
     set(val);
   } catch (e) {
-    console.error(`RicDOM UI: createTweakPanel の keys.set ('${label}') が例外を投げました。`, e);
+    console.error(`ricdom: keys.set ('${label}') of createTweakPanel threw.`, e);
   }
 };
 
@@ -480,7 +480,7 @@ const buildDataDrivenRow = (k: string, data: Record<string, unknown>, ov: TweakK
   // 宣言 (const) を含まない形で書く: `if (定数) { const … }` は、条件が false に畳まれても min に残る (実測)
   if ((bakedDevMode ?? isDevMode()) && ov) {
     checkProps(
-      `createTweakPanel の keys (${path})`,
+      `createTweakPanel keys (${path})`,
       ov,
       {
         label: 'any', type: 'string', min: 'number', max: 'number', step: 'number', options: 'array', disabled: 'boolean', placeholder: 'string', maxlength: 'number',

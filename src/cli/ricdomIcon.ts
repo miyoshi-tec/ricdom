@@ -39,14 +39,14 @@ const main = async (): Promise<void> => {
   if (args.includes('--search')) {
     const term = (args[args.indexOf('--search') + 1] || '').toLowerCase();
     if (!term) {
-      process.stderr.write('--search には検索語が必要です\n');
+      process.stderr.write('--search needs a search term\n');
       process.exitCode = 1;
       return;
     }
     const localHits = Object.keys(bundled)
       .filter((n) => n.includes(term))
       .sort();
-    process.stdout.write('# 同梱:\n' + (localHits.length ? localHits.map((n) => '  ' + n).join('\n') : '  (なし)') + '\n');
+    process.stdout.write('# bundled:\n' + (localHits.length ? localHits.map((n) => '  ' + n).join('\n') : '  (none)') + '\n');
     // Lucide は任意 (ネット必須)。失敗してもエラーにしない。
     try {
       const tags = JSON.parse(await fetchText(LUCIDE_TAGS)) as Record<string, unknown>;
@@ -54,9 +54,9 @@ const main = async (): Promise<void> => {
         .filter((n) => n.includes(term))
         .sort()
         .slice(0, 40);
-      process.stdout.write('# Lucide:\n' + (lhits.length ? lhits.map((n) => '  ' + n).join('\n') : '  (なし)') + '\n');
+      process.stdout.write('# Lucide:\n' + (lhits.length ? lhits.map((n) => '  ' + n).join('\n') : '  (none)') + '\n');
     } catch {
-      process.stderr.write('(Lucide 検索はスキップ: ネットに接続できません)\n');
+      process.stderr.write('(Lucide search skipped: no network connection)\n');
     }
     return;
   }
@@ -65,7 +65,7 @@ const main = async (): Promise<void> => {
   const json = args.includes('--json');
   const names = args.filter((a) => !a.startsWith('-'));
   if (names.length === 0) {
-    process.stderr.write('アイコン名を 1 つ以上指定してください\n');
+    process.stderr.write('Give one or more icon names\n');
     process.exitCode = 1;
     return;
   }

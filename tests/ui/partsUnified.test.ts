@@ -200,7 +200,7 @@ describe('popup と dropdown の open (開閉は部品が持つ)', () => {
     const handle = createApp('#app', { on: true, menu: create({ trigger: 'メニュー', open: ((s: { on: boolean }) => s.on) as never }, '項目') }, (s) => s.menu());
     await flush();
     await flush();
-    expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('open には、true か false を渡してください')).length).toBeGreaterThan(0);
+    expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('must be true or false, not a function')).length).toBeGreaterThan(0);
     expect(handle.menu.props.open).toBe(false);
     expect(app.querySelector(bodySelector)).toBeNull();
   });
@@ -382,18 +382,18 @@ describe('知らない名前の指定', () => {
     setupApp();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const loose = (p: object): never => p as never;
-    const messages = (): string[] => warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('ricdom: '));
+    const messages = (): string[] => warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('ricdom: ') && !m.includes('ricdom-ui.css'));
 
     const dlg = createDialog(loose({ titel: '題' }));
-    expect(messages()).toEqual(['ricdom: createDialog に "titel" という指定はありません。使えるのは: trigger, title, actions, open, onOpenChange, width, returnFocus, children']);
+    expect(messages()).toEqual(['ricdom: createDialog has no prop "titel". Available: trigger, title, actions, open, onOpenChange, width, returnFocus, children']);
 
     const app = createApp('#app', { dlg }, (s) => s.dlg(loose({ onClose: () => {} })));
     app.dlg(loose({ defaultOpen: true }));
     app.renderNow();
-    expect(messages().map((m) => m.slice(0, m.indexOf('。')))).toEqual([
-      'ricdom: createDialog に "titel" という指定はありません',
-      'ricdom: createDialog に "onClose" という指定はありません',
-      'ricdom: createDialog に "defaultOpen" という指定はありません',
+    expect(messages().map((m) => m.slice(0, m.indexOf('. ')))).toEqual([
+      'ricdom: createDialog has no prop "titel"',
+      'ricdom: createDialog has no prop "onClose"',
+      'ricdom: createDialog has no prop "defaultOpen"',
     ]);
   });
 });

@@ -101,7 +101,7 @@ export const createToast: () => ToastInstance = (...args: unknown[]) => {
     // 式の形で書く: `if (定数) for (const … in …)` は、条件が false に畳まれても min に残る (実測)
     (bakedDevMode ?? isDevMode()) &&
       Object.keys(options).forEach((key) => {
-        if (key !== 'variant' && key !== 'duration') console.warn(`ricdom: createToast の show に "${key}" という指定はありません。使えるのは: variant, duration`);
+        if (key !== 'variant' && key !== 'duration') console.warn(`ricdom: show of createToast has no option "${key}". Available: variant, duration`);
       });
     const { variant = 'default', duration = 3000 } = options;
     const item: ToastItem = { id: nextId++, msg, variant, closing: false, entering: true };

@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+From the reports of three AIs that each wrote a reversi game with `2.0.0-alpha.45` and only
+`llms-full.txt`. None of them wrote a wrong API name; the changes below are what they found hard.
+
+### Changed
+
+- **Every message is in English and starts with `ricdom: `.** Most errors and warnings were in
+  Japanese, while the documents are in English, and three prefixes were in use (`RicDOM:`,
+  `RicDOM UI:`, `ricdom:`). Every message (about 60), the help of `ricdom-icon` and the errors of
+  `svgToDescriptor` were rewritten. A test or a log filter that looked for the old text or for
+  `RicDOM UI:` has to be changed; pick the messages by the prefix `ricdom: `.
+
+### Docs
+
+- `llms-full.txt`: the table "Messages and causes" quotes the English messages. The file says where
+  its own fixed copy is (`https://cdn.jsdelivr.net/npm/ricdom@<version>/llms-full.txt`) and not to
+  combine it with material for another version. Test with the files without `.min` until the
+  console shows no `ricdom:` message, then switch to `.min`. Where the CDN cannot be reached, take
+  the files from the npm package; a clone of the repository has no `dist/` until it is built.
+- README: the link to `llms-full.txt` on the site is the latest version; the link to the copy fixed
+  to one version is next to it.
+
+### Size (gzip, min)
+
+The English text is shorter than the escaped Japanese: core 5,585 → 5,350 bytes, `ricdom/ui`
+27,002 → 26,581, `ricdom/md-editor` 5,665 → 5,480.
+
 ## [2.0.0-alpha.45] — one notation for the components that keep state
 
 The components made by a `create…` function are now written the same way when you make them, change

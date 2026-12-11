@@ -114,8 +114,8 @@ export const checkProps: (name: string, props: object, known: Record<string, Pro
   if (typeof __RICDOM_DEV__ === 'boolean' && !__RICDOM_DEV__) return () => {};
   return (name, props, known, told) => {
     const hints: Record<PropShape, string> = {
-      any: '', boolean: 'true か false ', string: '文字列', number: '数値', function: '関数', array: '配列',
-      node: '文字列か uiButton(…) などのノード', items: '[{ key, label, children }] の形の配列',
+      any: '', boolean: 'true or false', string: 'a string', number: 'a number', function: 'a function', array: 'an array',
+      node: 'a string or a node such as uiButton(…)', items: 'an array of { key, label, children }',
     };
     const fits = (v: unknown, shape: PropShape): boolean => {
       if (shape === 'any' || v === null || typeof v === 'function') return true; // 関数は、描くときに呼ばれる値
@@ -130,8 +130,8 @@ export const checkProps: (name: string, props: object, known: Record<string, Pro
       told.add(key);
       console.warn(
         shape
-          ? `ricdom: ${name} の "${key}" には、${hints[shape]}を渡してください。`
-          : `ricdom: ${name} に "${key}" という指定はありません。使えるのは: ${Object.keys(known).join(', ')}`,
+          ? `ricdom: "${key}" of ${name} must be ${hints[shape]}.`
+          : `ricdom: ${name} has no prop "${key}". Available: ${Object.keys(known).join(', ')}`,
       );
     }
   };
@@ -158,7 +158,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
   let host: Host | null = null;
   let warned = false;
   const { topLayer = false, args, noArgs } = options;
-  if ((bakedDevMode ?? isDevMode()) && noArgs?.length) console.warn(`ricdom: ${componentName}() は引数を取りません。`);
+  if ((bakedDevMode ?? isDevMode()) && noArgs?.length) console.warn(`ricdom: ${componentName}() takes no arguments.`);
   const stored: Record<string, any> = {};
   let kids: unknown[] = [];
   const guard: AttachGuard = {
@@ -168,7 +168,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
     props: stored,
     drawn: false,
     attach: (h: Host) => {
-      if (host && host.app !== h.app) console.error(`RicDOM UI: ${componentName}() の 1 つの部品を、2 つのアプリに置いています。アプリごとに作ってください。`);
+      if (host && host.app !== h.app) console.error(`ricdom: one ${componentName}() component is in two apps. Make one for each app.`);
       host = h;
       warned = false; // 登録し直されたら警告状態もリセットする
       if (typeof document !== 'undefined') warnIfStylesMissing(document);
@@ -187,9 +187,9 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
       if (!warned) {
         warned = true;
         console.error(
-          `RicDOM UI: ${componentName}() の部品が、アプリに登録されていません。何も描画されません。\n` +
-            `✅ state の 1 段目に置いてください: createApp('#app', { part: ${componentName}() }, (s) => s.part({ ... }))\n` +
-            '   (render の中で作った部品、state の 2 段目より深くに置いた部品は登録されません)',
+          `ricdom: a ${componentName}() component is not registered with an app. Nothing is drawn.\n` +
+            `Put it on the first level of the state: createApp('#app', { part: ${componentName}() }, (s) => s.part({ ... }))\n` +
+            '(a component made inside render, or placed deeper than the first level, is not registered)',
         );
       }
       return null;

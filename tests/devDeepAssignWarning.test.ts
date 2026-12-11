@@ -33,7 +33,7 @@ describe('dev の深い代入警告 (発火忘れ、microtask flush 後)', () =>
     expect(warnSpy).not.toHaveBeenCalled(); // 代入した瞬間はまだ警告しない (発火忘れと確定していない)
     await flushMicrotasks();
     expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy.mock.calls[0]![0]).toContain('shallow copy');
+    expect(warnSpy.mock.calls[0]![0]).toContain('Assign a new value at the top level');
   });
 
   it('production (NODE_ENV=production) では警告が出ない', async () => {

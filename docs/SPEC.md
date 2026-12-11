@@ -474,6 +474,17 @@ This is the one and only supported pattern for deep updates — there is no `wat
 `effect()` helper and no deep-Proxy mode. It keeps the reactivity system's cost bounded
 regardless of state shape, and keeps "why didn't this re-render" answerable by one rule.
 
+### FACT: every message starts with `ricdom: ` and is in English (`2.0.0-alpha.46`)
+
+Everything ricdom writes to the console starts with `ricdom: ` and is written in English, like
+the documents: the errors, which both builds print, and the warnings, which only the development
+build prints. A test or a log filter can pick ricdom's messages by that prefix. The wording of a
+message is not part of the API and can change between versions.
+
+Up to `2.0.0-alpha.45` most messages were in Japanese, and three prefixes were in use (`RicDOM:`,
+`RicDOM UI:`, `ricdom:`). The command line tool `ricdom-icon` and the errors thrown by
+`svgToDescriptor` (prefix `svgToDescriptor:`) are in English too.
+
 ### Dev-mode warning for untracked deep assignment
 
 In a non-production build, reading a nested object through the reactive state returns it

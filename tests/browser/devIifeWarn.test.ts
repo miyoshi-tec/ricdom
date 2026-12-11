@@ -71,7 +71,7 @@ describe('実ブラウザ (process 未定義): dev IIFE (.iife.js) は深い代�
     expect(warnSpy).not.toHaveBeenCalled(); // 代入した瞬間はまだ警告しない (発火忘れと確定していない)
     await flushMicrotasks(); // 同じタスクの終わりに発火が起きなかったと確定 → ここで初めて警告
     expect(warnSpy).toHaveBeenCalled();
-    expect(warnSpy.mock.calls.some((call) => String(call[0]).includes('再描画が発火されませんでした'))).toBe(true);
+    expect(warnSpy.mock.calls.some((call) => String(call[0]).includes('was not followed by a redraw'))).toBe(true);
     warnSpy.mockRestore();
   });
 
@@ -207,7 +207,7 @@ describe('実ブラウザ (process 未定義): ui dev IIFE (ricdom-ui.iife.js) �
     // 'md' は fontSize の有効値であり、density と混同しやすい値としてあえて選んだ)。
     ricdomUI!.applyTheme(el, { density: 'md' });
     expect(warnSpy).toHaveBeenCalled();
-    expect(warnSpy.mock.calls.some((call) => String(call[0]).includes('applyTheme の density'))).toBe(true);
+    expect(warnSpy.mock.calls.some((call) => String(call[0]).includes('applyTheme: density'))).toBe(true);
     warnSpy.mockRestore();
     el.remove();
   });

@@ -101,10 +101,10 @@ describe('svgToDescriptor: fill モード判定', () => {
 
 describe('svgToDescriptor: 異常系', () => {
   it('描画要素ゼロ → throw', () => {
-    expect(() => svgToDescriptor('<svg viewBox="0 0 24 24"></svg>')).toThrow(/描画要素/);
+    expect(() => svgToDescriptor('<svg viewBox="0 0 24 24"></svg>')).toThrow(/no element to draw/);
   });
 
   it('文字列以外 → throw', () => {
-    expect(() => svgToDescriptor(null as unknown as string)).toThrow(/文字列/);
+    expect(() => svgToDescriptor(null as unknown as string)).toThrow(/must be a string/);
   });
 });

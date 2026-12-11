@@ -43,7 +43,7 @@ describe('ricdom-icon: buildBlock', () => {
   it('Lucide 由来があれば冒頭に ISC 帰属ブロック + 由来一覧', () => {
     const out = buildBlock([['settings', { p: ['a', 'b'] }]], ['settings']);
     expect(out.includes(LUCIDE_NOTICE)).toBe(true);
-    expect(out).toMatch(/\/\/ Lucide 由来: settings/);
+    expect(out).toMatch(/\/\/ From Lucide: settings/);
   });
 
   it('Lucide が無ければ帰属ブロックを出さない', () => {
@@ -93,14 +93,14 @@ describe('ricdom-icon: resolveAll (同梱・オフライン)', () => {
     // errors[] に { name, msg } として積まれる」という resolveAll の分岐そのものを検証する。
     const b = loadBundled();
     const alwaysFail = async (name: string): Promise<never> => {
-      throw new Error(`Lucide '${name}' を取得できません (HTTP 404)`);
+      throw new Error(`cannot fetch Lucide '${name}' (HTTP 404)`);
     };
     const { entries, lucide, errors } = await resolveAll(['x', 'totally-unknown-icon-name'], b, alwaysFail);
     expect(entries.length).toBe(1); // 'x' は同梱解決 (fetch 不要)
     expect(entries[0]![0]).toBe('x');
     expect(lucide.length).toBe(0); // fetch 自体は失敗したので lucide 由来にはカウントされない
     expect(errors.length).toBe(1);
-    expect(errors[0]).toEqual({ name: 'totally-unknown-icon-name', msg: "Lucide 'totally-unknown-icon-name' を取得できません (HTTP 404)" });
+    expect(errors[0]).toEqual({ name: 'totally-unknown-icon-name', msg: "cannot fetch Lucide 'totally-unknown-icon-name' (HTTP 404)" });
   });
 
   it('同梱に無い名前が Lucide 取得に成功すれば entries + lucide[] の両方に入る', async () => {

@@ -380,7 +380,7 @@ const warnIfInvalidName = <T extends string>(kind: string, value: T | ThemeVars 
   // `!(false ?? …)` → `true` に畳み込まれて無条件 return になり、続く console.warn が
   // 到達不能コードとして dead-code elimination される。
   if (!(bakedDevMode ?? isDevMode())) return;
-  console.warn(`RicDOM UI: applyTheme の ${kind} "${value}" は無効です (有効: ${validNames.join(' / ')})。既定値 ${fallbackLabel} を使います。`);
+  console.warn(`ricdom: applyTheme: ${kind} "${value}" is not valid (valid: ${validNames.join(' / ')}). The default ${fallbackLabel} is used.`);
 };
 
 const resolveColorVars = (theme: ThemeName | ThemeVars | undefined): ThemeVars => {
@@ -479,7 +479,7 @@ const computeThemeVars = ({ theme, density, fontSize }: ApplyThemeOptions): Them
  */
 export const applyTheme = (el: Element, opts: ApplyThemeOptions = {}): void => {
   if (!el || typeof (el as HTMLElement).style === 'undefined') {
-    console.error('RicDOM UI: applyTheme の第 1 引数には有効な DOM 要素を渡してください。');
+    console.error('ricdom: the first argument of applyTheme must be a DOM element.');
     return;
   }
   const vars = computeThemeVars(opts);
@@ -585,7 +585,7 @@ const isFontVar = (key: string): boolean => FONT_PREFIXES.some((p) => key.starts
  */
 export const exportTheme = (el: Element): ThemeVars => {
   if (!el || typeof (el as HTMLElement).style === 'undefined') {
-    console.error('RicDOM UI: exportTheme には有効な DOM 要素を渡してください。');
+    console.error('ricdom: exportTheme needs a DOM element.');
     return {};
   }
   const style = (el as HTMLElement).style;
@@ -622,7 +622,7 @@ export interface ExportedSettings {
  */
 export const exportSettings = (el: Element): ExportedSettings => {
   if (!el || typeof (el as HTMLElement).style === 'undefined') {
-    console.error('RicDOM UI: exportSettings には有効な DOM 要素を渡してください。');
+    console.error('ricdom: exportSettings needs a DOM element.');
     return { theme: {}, density: {}, fontSize: {} };
   }
   const style = (el as HTMLElement).style;

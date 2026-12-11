@@ -83,21 +83,21 @@ const createAppImpl = <S extends object>(
   // ── 引数バリデーション (throw しない: console.error + NOOP App、設計書 §3.6) ──
   if (typeof target !== 'string' && !isDomElement(target)) {
     console.error(
-      'RicDOM: createApp の第 1 引数は CSS セレクタ文字列または DOM 要素です。\n' +
-        "✅ 例: createApp('#app', { count: 0 }, (s) => ({ tag: 'div', children: [s.count] }))",
+      'ricdom: the first argument of createApp must be a CSS selector string or a DOM element.\n' +
+        "Example: createApp('#app', { count: 0 }, (s) => ({ tag: 'div', children: [s.count] }))",
     );
     return createNoopApp<S>();
   }
 
   if (state === null || typeof state !== 'object') {
-    console.error('RicDOM: createApp の第 2 引数 state はオブジェクトである必要があります。');
+    console.error('ricdom: the second argument of createApp (state) must be an object.');
     return createNoopApp<S>();
   }
 
   if (typeof render !== 'function') {
     console.error(
-      'RicDOM: createApp の第 3 引数 render は関数である必要があります。\n' +
-        "✅ 例: createApp('#app', { count: 0 }, (s) => ({ tag: 'div', children: [s.count] }))",
+      'ricdom: the third argument of createApp (render) must be a function.\n' +
+        "Example: createApp('#app', { count: 0 }, (s) => ({ tag: 'div', children: [s.count] }))",
     );
     return createNoopApp<S>();
   }
@@ -107,11 +107,11 @@ const createAppImpl = <S extends object>(
   // 式の形で書く: `if (定数) { for … }` の形は、esbuild が条件を false に畳んでも中身を消さない (実測)。
   (bakedDevMode ?? isDevMode()) &&
     Object.keys(options ?? {}).forEach((key) => {
-      if (key !== 'portalTo') console.warn(`ricdom: createApp の options に "${key}" という指定はありません。使えるのは: portalTo`);
+      if (key !== 'portalTo') console.warn(`ricdom: createApp has no option "${key}". Available: portalTo`);
     });
   // portalTo は要素だけ (セレクタの文字列は受けない)。違うものは、知らせて、自動の置き場所を使う
   if (options?.portalTo !== undefined && !isDomElement(options.portalTo)) {
-    console.error('RicDOM: options.portalTo には DOM 要素を渡してください');
+    console.error('ricdom: options.portalTo must be a DOM element.');
     options = undefined;
   }
 
@@ -125,7 +125,7 @@ const createAppImpl = <S extends object>(
     return createDeferredApp<S>(target, state, render, options);
   }
 
-  console.error(`RicDOM: target "${String(target)}" が見つかりません。`);
+  console.error(`ricdom: target "${String(target)}" was not found.`);
   return createNoopApp<S>();
 };
 
@@ -152,7 +152,7 @@ const createDeferredApp = <S extends object>(
     if (resolved) {
       inner = createResolvedApp<S>(resolved, bufferState, render, options);
     } else {
-      console.error(`RicDOM: target "${String(target)}" が見つかりません (DOMContentLoaded 後も解決できませんでした)。`);
+      console.error(`ricdom: target "${String(target)}" was not found (also not after DOMContentLoaded).`);
       inner = createNoopApp<S>();
     }
   };
@@ -463,11 +463,11 @@ const createResolvedApp = <S extends object>(
           doRender();
           return true;
         }
-        console.error('RicDOM: render は関数である必要があります。');
+        console.error('ricdom: render must be a function.');
         return true;
       }
       if (RESERVED_KEYS.has(prop as string)) {
-        console.error(`RicDOM: "${String(prop)}" は予約済みのプロパティ名です (上書きできません)。`);
+        console.error(`ricdom: "${String(prop)}" is a reserved name and cannot be assigned.`);
         return true;
       }
       const before = (state as Record<PropertyKey, unknown>)[prop];

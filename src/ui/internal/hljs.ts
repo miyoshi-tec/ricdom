@@ -42,8 +42,8 @@ export const warnHljsMissing = (): void => {
   if (typeof console === 'undefined' || typeof console.warn !== 'function') return;
   hljsWarned = true;
   console.warn(
-    'RicDOM UI: uiMdPre/uiCodePre は window.hljs (highlight.js) があればシンタックスハイライトします。\n' +
-      '✅ hljs を <script> で読み込むか、ハイライト不要なら無視して構いません (プレーンテキストで表示されます)。',
+    'ricdom: uiMdPre and uiCodePre highlight the syntax when window.hljs (highlight.js) is loaded.\n' +
+      'Load hljs with a <script>, or ignore this if you do not need highlighting (the text is shown plain).',
   );
 };
 

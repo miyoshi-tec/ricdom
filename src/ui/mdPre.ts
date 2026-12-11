@@ -65,7 +65,7 @@ const pushProseText = (nodes: RicNode[], str: string, transformText: MdTransform
     else if (Array.isArray(result)) nodes.push(...result);
     else nodes.push(str);
   } catch (e) {
-    console.error('RicDOM UI: uiMdPre の transformText が例外を投げました。元のテキストで表示を続けます。', e);
+    console.error('ricdom: transformText of uiMdPre threw. The original text is shown.', e);
     nodes.push(str);
   }
 };
@@ -76,10 +76,10 @@ const resolveImageSrc = (src: string, alt: string, transformImageSrc: MdTransfor
   try {
     const result = transformImageSrc(src, alt);
     if (typeof result === 'string') return result;
-    console.error('RicDOM UI: uiMdPre の transformImageSrc は string を返す必要があります。元の src で表示を続けます。');
+    console.error('ricdom: transformImageSrc of uiMdPre must return a string. The original src is used.');
     return src;
   } catch (e) {
-    console.error('RicDOM UI: uiMdPre の transformImageSrc が例外を投げました。元の src で表示を続けます。', e);
+    console.error('ricdom: transformImageSrc of uiMdPre threw. The original src is used.', e);
     return src;
   }
 };

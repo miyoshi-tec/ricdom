@@ -596,7 +596,7 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
   // (2.0.0-alpha.10)。定数側を左に置けば `false && X` は無条件に `false` へ畳み込まれ、
   // 右側 (console.warn を含む) ごと dead-code elimination される。
   if ((bakedDevMode ?? isDevMode()) && hasDuplicateKey) {
-    console.warn('RicDOM: 兄弟の key が重複しています。');
+    console.warn('ricdom: two siblings have the same key.');
   }
 };
 

@@ -100,7 +100,7 @@ const elemToD = (tag: string, a: Record<string, string>): string => {
 // v1 svg_to_descriptor の TS 移植。
 /** SVG 文字列 → uiIcon descriptor `{ v?, s?, p }`。 */
 export const svgToDescriptor = (svg: string): IconDescriptor => {
-  if (typeof svg !== 'string') throw new Error('svgToDescriptor: 文字列を渡してください');
+  if (typeof svg !== 'string') throw new Error('svgToDescriptor: the argument must be a string');
 
   // <svg ...> ルートタグの属性
   const rootM = svg.match(/<svg\b([^>]*)>/i);
@@ -126,7 +126,7 @@ export const svgToDescriptor = (svg: string): IconDescriptor => {
     const d = elemToD(m[1]!.toLowerCase(), parseAttrs(m[2]!));
     if (d) paths.push(d);
   }
-  if (paths.length === 0) throw new Error('svgToDescriptor: 描画要素が見つかりません');
+  if (paths.length === 0) throw new Error('svgToDescriptor: no element to draw was found');
 
   // 正準化
   const out: IconDescriptor = {};

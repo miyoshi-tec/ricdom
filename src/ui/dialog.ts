@@ -309,7 +309,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
   inst.renderPortal = (): RicNode => {
     if ((bakedDevMode ?? isDevMode()) && guard.host && guard.drawn !== null) {
       // 開いているのに、この回の render で描かれていない (AttachGuard.drawn)。宣言を含まない形で書く (min から消えるように)
-      if ((openValue.get() || entered) && !guard.drawn) console.warn('ricdom: createDialog の部品が開いていますが、render の中で描かれていません。開いている間も閉じている間も、render の中で s.キー() を呼んでください (s.shown ? s.キー() : null のようには書きません)。');
+      if ((openValue.get() || entered) && !guard.drawn) console.warn('ricdom: a createDialog component is open, but render does not draw it. Call s.key() in render while it is open and while it is closed (do not write s.shown ? s.key() : null).');
       guard.drawn = (openValue.get() || entered) && !guard.drawn ? null : false;
     }
     if (!guard.host || !(entered || isClosing)) return null;

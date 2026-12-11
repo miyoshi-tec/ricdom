@@ -11,7 +11,7 @@ let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => { warn = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
 afterEach(() => vi.restoreAllMocks());
 
-const messages = (): string[] => warn.mock.calls.map((c: unknown[]) => String(c[0])).filter((m: string) => m.startsWith('ricdom: '));
+const messages = (): string[] => warn.mock.calls.map((c: unknown[]) => String(c[0])).filter((m: string) => m.startsWith('ricdom: ') && !m.includes('ricdom-ui.css'));
 /** 部品を 1 つ描いて、出た警告を返す。指定は、渡す場面 (when) で渡す */
 type When = '作るとき' | '変えるとき' | '描くとき';
 const use = (when: When, create: unknown, ...args: unknown[]): string[] => {
@@ -42,12 +42,12 @@ describe('知らない名前', () => {
     const key = Object.keys(props).pop()!;
     const got = use(when, create, props);
     expect(got.length).toBe(1);
-    expect(got[0]).toContain(`${name} に "${key}" という指定はありません。使えるのは: `);
+    expect(got[0]).toContain(`${name} has no prop "${key}". Available: `);
   });
 
   it('使える名前の一覧は、その部品の指定の名前', () => {
     const got = draw(ui.createTabs, { items: [], active: 'a' });
-    expect(got).toEqual(['ricdom: createTabs に "active" という指定はありません。使えるのは: items, value, onValueChange, variant']);
+    expect(got).toEqual(['ricdom: createTabs has no prop "active". Available: items, value, onValueChange, variant']);
   });
 
   it.each([
@@ -59,11 +59,11 @@ describe('知らない名前', () => {
     ['createTweakPanel', ui.createTweakPanel, { data: {}, defaultOpen: { a: true } }],
   ] as [string, unknown, object][])('%s: 無くなった名前 %o も、知らない名前として知らせる', (name, create, props) => {
     const key = Object.keys(props).pop()!;
-    expect(draw(create, props)).toEqual([expect.stringContaining(`${name} に "${key}" という指定はありません`)]);
+    expect(draw(create, props)).toEqual([expect.stringContaining(`${name} has no prop "${key}"`)]);
   });
 
   it.each(WHEN)('子を取らない部品に子を渡したときも知らせる (%s)', (when) => {
-    expect(use(when, ui.createTabs, { items: [] }, 'x')).toEqual([expect.stringContaining('"children" という指定はありません')]);
+    expect(use(when, ui.createTabs, { items: [] }, 'x')).toEqual([expect.stringContaining('has no prop "children"')]);
   });
 
   it('値が undefined なら言わない (条件で外した指定)', () => {
@@ -71,7 +71,7 @@ describe('知らない名前', () => {
   });
 
   it('createTweakPanel の keys の中も見る', () => {
-    expect(draw(ui.createTweakPanel, { data: { a: { b: 1 } }, keys: { a: { open: true } } })).toEqual([expect.stringContaining('keys (a) に "open" という指定はありません')]);
+    expect(draw(ui.createTweakPanel, { data: { a: { b: 1 } }, keys: { a: { open: true } } })).toEqual([expect.stringContaining('keys (a) has no prop "open"')]);
   });
 
   it('属性を素通しする部品 (scrollPane / mdEditor) では言わない', () => {
@@ -82,12 +82,12 @@ describe('知らない名前', () => {
 
 describe('値の形', () => {
   it.each([
-    ['value に key だけ', ui.createAccordion, { items: [], value: 'a' }, '"value" には、配列を渡してください'],
-    ['openFolders に { path: true }', ui.createTweakPanel, { data: {}, openFolders: { a: true } }, '"openFolders" には、配列を渡してください'],
-    ['open に文字列', ui.createDialog, { open: 'yes' }, '"open" には、true か false を渡してください'],
-    ['items の古いキー', ui.createAccordion, { items: [{ id: 'a', title: 'A' }] }, '"items" には、[{ key, label, children }] の形の配列を渡してください'],
-    ['trigger に設定のオブジェクト', ui.createPopup, { trigger: { label: 'x' } }, '"trigger" には、文字列か uiButton(…) などのノードを渡してください'],
-    ['大きさに文字列', ui.createSplitter, { size: '240px' }, '"size" には、数値を渡してください'],
+    ['value に key だけ', ui.createAccordion, { items: [], value: 'a' }, '"value" of createAccordion must be an array'],
+    ['openFolders に { path: true }', ui.createTweakPanel, { data: {}, openFolders: { a: true } }, '"openFolders" of createTweakPanel must be an array'],
+    ['open に文字列', ui.createDialog, { open: 'yes' }, '"open" of createDialog must be true or false'],
+    ['items の古いキー', ui.createAccordion, { items: [{ id: 'a', title: 'A' }] }, '"items" of createAccordion must be an array of { key, label, children }'],
+    ['trigger に設定のオブジェクト', ui.createPopup, { trigger: { label: 'x' } }, '"trigger" of createPopup must be a string or a node such as uiButton(…)'],
+    ['大きさに文字列', ui.createSplitter, { size: '240px' }, '"size" of createSplitter must be a number'],
   ] as [string, unknown, object, string][])('%s', (_name, create, props, expected) => {
     expect(draw(create, props).join('\n')).toContain(expected);
     expect(use('作るとき', create, props).join('\n')).toContain(expected);
@@ -122,7 +122,7 @@ describe('create…() への引数', () => {
   it.each([['createToast', ui.createToast], ['createFocusWhen', ui.createFocusWhen]] as [string, unknown][])('%s は引数を取らない: 渡したら知らせる', (name, create) => {
     (create as Loose)({ x: 1 });
     expect(messages().length).toBe(1);
-    expect(messages()[0]).toContain(`${name}() は引数を取りません`);
+    expect(messages()[0]).toContain(`${name}() takes no arguments`);
   });
 });
 
@@ -132,8 +132,8 @@ describe('bind… に渡しても使わない指定', () => {
     for (let i = 0; i < 2; i++) (ui.bindInput as Loose)(s, 'name', { oninput: () => {} });
     (ui.bindCheckbox as Loose)(s, 'agree', { onchange: () => {} }, '同意');
     expect(messages()).toEqual([
-      'ricdom: bindInput に渡した "oninput" は使われません。値の変化を自分で受けるときは、uiInput に value と oninput を渡してください。',
-      'ricdom: bindCheckbox に渡した "onchange" は使われません。値の変化を自分で受けるときは、uiCheckbox に checked と onchange を渡してください。',
+      'ricdom: "oninput" given to bindInput is not used. To handle the change yourself, use uiInput with value and oninput.',
+      'ricdom: "onchange" given to bindCheckbox is not used. To handle the change yourself, use uiCheckbox with checked and onchange.',
     ]);
   });
 });

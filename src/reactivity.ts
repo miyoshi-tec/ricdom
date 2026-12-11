@@ -257,7 +257,7 @@ const wrapDeepWarn = <T extends object>(value: T, path: string, ctx: PendingWarn
   // 配列要素は `path[i]`、オブジェクトのプロパティは `path.prop` で子パスを作る。
   const childPath = (prop: string): string => (isArr && /^\d+$/.test(prop) ? `${path}[${prop}]` : `${path}.${prop}`);
   const suggestion =
-    `トップレベルを差し替えるか (例: app.${rootKey} = ${path[rootKey!.length] === '.' ? `{ ...app.${rootKey} }` : `[...app.${rootKey}]`})、` + 'shallow copy で書き直してください。';
+    `Assign a new value at the top level, for example: app.${rootKey} = ${path[rootKey!.length] === '.' ? `{ ...app.${rootKey} }` : `[...app.${rootKey}]`}`;
 
   const proxy = new Proxy(raw as Record<PropertyKey, unknown>, {
     get(target, prop, receiver) {
@@ -267,8 +267,8 @@ const wrapDeepWarn = <T extends object>(value: T, path: string, ctx: PendingWarn
           recordPendingWarning(
             ctx,
             label,
-            `RicDOM: "${label}" のあと、同じタスク内で再描画が発火されませんでした` +
-              ' (配列の要素変更は再描画をトリガーしません)。\n' +
+            `ricdom: "${label}" was not followed by a redraw in the same task` +
+              ' (changing an array in place is not tracked).\n' +
               suggestion,
           );
           // target (生配列) に直接適用する。receiver (この Proxy) 越しに呼ぶと
@@ -289,8 +289,8 @@ const wrapDeepWarn = <T extends object>(value: T, path: string, ctx: PendingWarn
       recordPendingWarning(
         ctx,
         label,
-        `RicDOM: "${label}" への代入のあと、同じタスク内で再描画が発火されませんでした` +
-          ' (Proxy は 1 段目までしか追跡しません)。\n' +
+        `ricdom: the assignment to "${label}" was not followed by a redraw in the same task` +
+          ' (only app.x = … and app.x.y = … are tracked).\n' +
           suggestion,
       );
       // production と同じ結果になるよう代入自体は実施する。alpha.13: 代入値も
@@ -306,7 +306,7 @@ const wrapDeepWarn = <T extends object>(value: T, path: string, ctx: PendingWarn
       recordPendingWarning(
         ctx,
         label,
-        `RicDOM: "${label}" の削除のあと、同じタスク内で再描画が発火されませんでした。\n` + suggestion,
+        `ricdom: deleting "${label}" was not followed by a redraw in the same task.\n` + suggestion,
       );
       delete target[prop];
       return true;
@@ -392,7 +392,7 @@ export const createReactiveState = <S extends object>(rawState: S, scheduleRende
           // 部品 (attach を持つ関数) に、無い名前で代入したら知らせる (`s.dlg.open = true` など)。黙って受けると、
           // 画面は変わらないのに、読み返した値だけが変わる (推測の試験で実際に起きた)。変えるときは部品を呼ぶ。
           if (typeof target === 'function' && 'attach' in target && !(prop in target)) {
-            console.error(`ricdom: ${key}.${String(prop)} という名前はありません。使えるのは: ${Object.keys(target).filter((k) => !/^(attach|dispose|renderPortal)$/.test(k)).join(', ')}`);
+            console.error(`ricdom: ${key}.${String(prop)} does not exist. Available: ${Object.keys(target).filter((k) => !/^(attach|dispose|renderPortal)$/.test(k)).join(', ')}`);
             return true;
           }
           target[prop] = unwrapDeep(value, new WeakSet());

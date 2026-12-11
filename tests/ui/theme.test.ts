@@ -75,7 +75,7 @@ describe('applyTheme: 無効な theme/density/fontSize の warn (2.0.0-alpha.7)'
     const el = document.createElement('div');
     applyTheme(el, { theme: 'nope' as unknown as 'light' });
     expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy.mock.calls[0]![0]).toContain('theme "nope" は無効です');
+    expect(warnSpy.mock.calls[0]![0]).toContain('theme "nope" is not valid');
     expect(el.style.getPropertyValue('color-scheme')).toBe('light'); // 既定 (light) にフォールバック
   });
 
@@ -83,7 +83,7 @@ describe('applyTheme: 無効な theme/density/fontSize の warn (2.0.0-alpha.7)'
     const el = document.createElement('div');
     applyTheme(el, { density: 'md' as unknown as 'comfortable' });
     expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy.mock.calls[0]![0]).toContain('density "md" は無効です');
+    expect(warnSpy.mock.calls[0]![0]).toContain('density "md" is not valid');
     expect(el.style.getPropertyValue('--ric-control-h')).toBe('36px'); // comfortable の値
   });
 
@@ -91,7 +91,7 @@ describe('applyTheme: 無効な theme/density/fontSize の warn (2.0.0-alpha.7)'
     const el = document.createElement('div');
     applyTheme(el, { fontSize: 'huge' as unknown as 'md' });
     expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy.mock.calls[0]![0]).toContain('fontSize "huge" は無効です');
+    expect(warnSpy.mock.calls[0]![0]).toContain('fontSize "huge" is not valid');
     expect(el.style.getPropertyValue('--ric-font-size')).toBe('14px'); // md の値
   });
 

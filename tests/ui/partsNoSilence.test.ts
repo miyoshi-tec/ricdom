@@ -1,6 +1,6 @@
 // 文書とサンプルを新しい記法に書き直している間に見つけた 3 件 (設計書 §70.12)。
 // どれも「黙って違う動きをする」か「理由のない警告が出る」もの。
-//   1. 部品が自分で深い場所に書いて、描き直しも頼んだのに、「再描画が発火されませんでした」が出る
+//   1. 部品が自分で深い場所に書いて、描き直しも頼んだのに、「was not followed by a redraw」が出る
 //      (tweakPanel のフォルダの中の値。alpha.44 でも同じ)
 //   2. 部品が決める既定値 (dialog の open = false など) が、最初の描画まで props に無い
 //   3. 開いたのに render の中で描いていない dialog / popup / dropdown は、何も出ないか、空で出る
@@ -37,7 +37,7 @@ describe('部品が深い場所に書いて描き直しを頼んだとき、発�
     await flush();
     expect(app.params.border.on).toBe(false);
     expect(root.querySelector('output')!.textContent).toBe('{"top":1,"border":{"on":false}}');
-    expect(warnings().filter((w) => w.includes('再描画が発火されませんでした'))).toEqual([]);
+    expect(warnings().filter((w) => w.includes('was not followed by a redraw'))).toEqual([]);
   });
 
   it('アプリが深い場所に書いただけのとき (描き直しを頼んでいない) は、今までどおり警告が出る', async () => {
@@ -45,7 +45,7 @@ describe('部品が深い場所に書いて描き直しを頼んだとき、発�
     const app = createApp('#app', { params: { border: { on: true } } }, (s) => String(s.params.border.on));
     app.params.border.on = false;
     await flushMicrotasks();
-    expect(warnings().filter((w) => w.includes('再描画が発火されませんでした'))).toHaveLength(1);
+    expect(warnings().filter((w) => w.includes('was not followed by a redraw'))).toHaveLength(1);
   });
 });
 
@@ -101,12 +101,12 @@ describe('開いたのに render の中で描いていない部品は、開発�
     app.dlg({ open: true });
     await flush();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-    const told = warnings().filter((w) => w.includes('描かれていません'));
+    const told = warnings().filter((w) => w.includes('render does not draw it'));
     expect(told).toHaveLength(1);
     expect(told[0]).toContain('createDialog');
     app.renderNow();
     app.renderNow();
-    expect(warnings().filter((w) => w.includes('描かれていません'))).toHaveLength(1);
+    expect(warnings().filter((w) => w.includes('render does not draw it'))).toHaveLength(1);
   });
 
   it('popup と dropdown も同じ (開くのを待ったままになる)', async () => {
@@ -117,7 +117,7 @@ describe('開いたのに render の中で描いていない部品は、開発�
     await flush();
     app.dd({ open: true });
     await flush();
-    const told = warnings().filter((w) => w.includes('描かれていません'));
+    const told = warnings().filter((w) => w.includes('render does not draw it'));
     expect(told.filter((w) => w.includes('createPopup'))).toHaveLength(1);
     expect(told.filter((w) => w.includes('createDropdown'))).toHaveLength(1);
   });
@@ -128,7 +128,7 @@ describe('開いたのに render の中で描いていない部品は、開発�
     await flush();
     app.menu.openAt({ x: 10, y: 10 });
     await flush();
-    expect(warnings().filter((w) => w.includes('描かれていません') && w.includes('createPopup'))).toHaveLength(1);
+    expect(warnings().filter((w) => w.includes('render does not draw it') && w.includes('createPopup'))).toHaveLength(1);
   });
 
   it('dialog: 開いている間だけ描く書き方 (s.show ? s.dlg() : null) は、閉じられなくなる → 警告', async () => {
@@ -141,11 +141,11 @@ describe('開いたのに render の中で描いていない部品は、開発�
     app.show = true;
     await flush();
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(warnings().filter((w) => w.includes('描かれていません'))).toEqual([]);
+    expect(warnings().filter((w) => w.includes('render does not draw it'))).toEqual([]);
     app.show = false; // 描くのをやめた: 閉じる処理が始まらず、画面に残る
     await flush();
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(warnings().filter((w) => w.includes('描かれていません') && w.includes('createDialog'))).toHaveLength(1);
+    expect(warnings().filter((w) => w.includes('render does not draw it') && w.includes('createDialog'))).toHaveLength(1);
   });
 
   it('描いている部品は、開いても閉じても警告が出ない', async () => {
@@ -164,7 +164,7 @@ describe('開いたのに render の中で描いていない部品は、開発�
     await flush();
     app.dd({ open: true });
     await flush();
-    expect(warnings().filter((w) => w.includes('描かれていません'))).toEqual([]);
+    expect(warnings().filter((w) => w.includes('render does not draw it'))).toEqual([]);
   });
 
   it('閉じている部品は、描いていなくても警告が出ない (別の画面にある部品)', async () => {
@@ -173,6 +173,6 @@ describe('開いたのに render の中で描いていない部品は、開発�
     await flush();
     app.page = 3;
     await flush();
-    expect(warnings().filter((w) => w.includes('描かれていません'))).toEqual([]);
+    expect(warnings().filter((w) => w.includes('render does not draw it'))).toEqual([]);
   });
 });

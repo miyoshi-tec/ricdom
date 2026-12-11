@@ -217,7 +217,7 @@ export const createPopup: (...args: CreateArgs<PopupProps, RicNode, 'open'>) => 
   inst.renderPortal = (): RicNode => {
     if ((bakedDevMode ?? isDevMode()) && guard.host && guard.drawn !== null) {
       // 開いているのに、この回の render で描かれていない (AttachGuard.drawn)。宣言を含まない形で書く (min から消えるように)
-      if ((menu.isOpen() || menu.pending()) && !guard.drawn) console.warn('ricdom: createPopup の部品が開いていますが、render の中で描かれていません。開いている間も閉じている間も、render の中で s.キー() を呼んでください (s.shown ? s.キー() : null のようには書きません)。');
+      if ((menu.isOpen() || menu.pending()) && !guard.drawn) console.warn('ricdom: a createPopup component is open, but render does not draw it. Call s.key() in render while it is open and while it is closed (do not write s.shown ? s.key() : null).');
       guard.drawn = (menu.isOpen() || menu.pending()) && !guard.drawn ? null : false;
     }
     if (!guard.host || !menu.isOpen()) return null;
@@ -268,7 +268,7 @@ export const createPopup: (...args: CreateArgs<PopupProps, RicNode, 'open'>) => 
     }
     if (menu.isClosing()) return;
     if (!point || typeof point !== 'object') {
-      console.error('RicDOM UI: createPopup().openAt には要素、または { x, y } / { clientX, clientY } を持つオブジェクトを渡してください。');
+      console.error('ricdom: createPopup().openAt needs an element, or an object with { x, y } or { clientX, clientY }.');
       return;
     }
     // ここに来るのは点の形だけ (要素は上で return 済み。`typeof Element` の確認を挟むので TS は絞り込めない)
@@ -276,7 +276,7 @@ export const createPopup: (...args: CreateArgs<PopupProps, RicNode, 'open'>) => 
     const x = p.x ?? p.clientX;
     const y = p.y ?? p.clientY;
     if (typeof x !== 'number' || typeof y !== 'number' || Number.isNaN(x) || Number.isNaN(y)) {
-      console.error('RicDOM UI: createPopup().openAt: x/y (または clientX/clientY) が数値ではありません。');
+      console.error('ricdom: createPopup().openAt: x and y (or clientX and clientY) must be numbers.');
       return;
     }
     menu.openAtPoint(x, y, p.target instanceof HTMLElement ? p.target : typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null);

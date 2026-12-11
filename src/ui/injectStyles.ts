@@ -18,7 +18,7 @@ const STYLE_MARKER_VALUE = 'styles';
  */
 export const injectStyles = (doc: Document = document): void => {
   if (!doc || typeof doc.createElement !== 'function') {
-    console.error('RicDOM UI: injectStyles には有効な Document を渡してください。');
+    console.error('ricdom: injectStyles needs a Document.');
     return;
   }
   if (doc.querySelector(`style[${STYLE_MARKER_ATTR}="${STYLE_MARKER_VALUE}"]`)) return; // 既に注入済み
@@ -75,9 +75,9 @@ export const warnIfStylesMissing = (doc: Document = document): void => {
   if (hasRicdomStylesheetLoaded(doc)) return; // 生 CSS を <style> にインライン埋め込み済み (#App-A)
   warnedMissingStyles = true;
   console.warn(
-    'RicDOM UI: ricdom-ui.css がまだ読み込まれていないようです。\n' +
-      '✅ <link rel="stylesheet" href=".../dist/ricdom-ui.css"> を読み込むか、' +
-      "コード側で import { injectStyles } from 'ricdom/ui'; injectStyles(); を呼んでください。",
+    'ricdom: ricdom-ui.css does not seem to be loaded.\n' +
+      'Load <link rel="stylesheet" href=".../dist/ricdom-ui.css">, or call ' +
+      "import { injectStyles } from 'ricdom/ui'; injectStyles(); in your code.",
   );
 };
 

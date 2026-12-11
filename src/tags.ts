@@ -52,7 +52,7 @@ export const component = <P extends { tag?: never; children?: never; [name: stri
     const [item, index, list] = args;
     if ((bakedDevMode ?? isDevMode()) && args.length === 3 && Array.isArray(list) && typeof index === 'number' && index in list && list[index] === item && !warnedMaps.has(render)) {
       warnedMaps.add(render);
-      console.warn('ricdom: .map(li) の形で渡すと、番号と配列も子になります。.map((x) => li(x)) と書いてください。', item);
+      console.warn('ricdom: .map(li) also passes the index and the array as children. Write .map((x) => li(x)).', item);
     }
     const { children, ...props } = isProps(args[0]) ? (args.shift() as Record<string, unknown>) : {};
     if (props.style) props.style = styleToObject(props.style);

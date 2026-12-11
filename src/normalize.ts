@@ -35,7 +35,7 @@ export const styleToObject = <T>(style: T): T | Record<string, string> => {
   for (const [, key, value] of style.matchAll(/([\w-]+)\s*:((?:[^;"'(]|"[^"]*"|'[^']*'|\([^)]*\))+)/g)) result[convertStyleKeyToCamel(key!)] = value!.replace(/!important/i, '').trim();
   if ((bakedDevMode ?? isDevMode()) && !toldStringStyle) {
     toldStringStyle = true;
-    console.info(`ricdom: style は文字列でも動きますが、できるだけオブジェクトで書いてください (値ごとに差し替えられ、型の検査も効きます)。
+    console.info(`ricdom: a style string works, but an object is better (each value is patched on its own, and the types are checked).
   "${style}"
   → style: ${JSON.stringify(result)}`);
   }
@@ -139,7 +139,7 @@ export const normalizeNode = (raw: RicNode): NormalizedNode => {
   // として扱う (throw しない方針の継承)。
   if (typeof node.tag !== 'string') {
     console.error(
-      'RicDOM: ノードに tag がありません (tag は必須です)。\n' + "✅ 例: { tag: 'div', children: [...] }",
+      'ricdom: a node has no tag (tag is required).\n' + "Example: { tag: 'div', children: [...] }",
     );
     return { kind: 'invisible' };
   }
