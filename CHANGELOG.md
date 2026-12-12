@@ -80,7 +80,9 @@ problem in the migration itself), and from a test in which an AI wrote a sudoku 
 
 ### Size (gzip, min)
 
-`ricdom/ui` 27,296 → 27,343 bytes.
+Core 5,357 → 5,363 bytes (arrays tracked), `ricdom/ui` 27,296 → 27,429 (the splitter and the
+children), `ricdom/md-editor` 5,806 → 5,893 (it carries its own copy of the mechanism for
+children).
 
 ## [2.0.0-alpha.46] — props read and written like an object's, the theme as a component, messages in English, a board game
 
