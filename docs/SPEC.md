@@ -2945,9 +2945,11 @@ package) and ships no IIFE build — a no-bundler consumer is expected to use th
 paste the resulting literal directly into their own code, rather than adding another
 `<script>` tag for 36 icons they mostly won't use.
 
-Of the 36 bundled icons, all but `contrast` are original to this project (simple
-geometric shapes in a Lucide-compatible style); `contrast` is derived from Lucide (ISC
-license) — see `THIRD_PARTY_NOTICES.md` for full attribution.
+Of the 36 bundled icons, 23 derive from Feather (MIT license), 5 from Lucide (ISC license),
+and 8 are original to this project. The chevron drawn by `createAccordion` and `uiTweakPanel`
+is Feather's `chevron-down`. `THIRD_PARTY_NOTICES.md` lists the origin of each icon (and how it
+was checked) and has the full license texts. The output of `npx ricdom-icon` starts with a
+notice comment when it holds at least one icon from Feather or Lucide, bundled or fetched.
 
 ---
 

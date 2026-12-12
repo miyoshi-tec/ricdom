@@ -62,7 +62,7 @@ import { uiColor } from './color.js';
 import { button, div, fieldset, label as labelTag, legend, pre, span } from './internal/tags.js';
 
 // 開閉インジケータ (chevron-down)。閉=下向き、開=CSS で 180° 回転して上向き
-// (createAccordion.ts と同じ descriptor、v1 継承)。
+// (createAccordion.ts と同じ descriptor、v1 継承。形は Feather の chevron-down、THIRD_PARTY_NOTICES.md)。
 const CHEVRON_DOWN = { p: 'm6 9 6 6 6-6' };
 
 // ─────────────────────────────────────────────────────────────

@@ -85,7 +85,7 @@ The globals and the modules have the same members. Without a bundler, `https://e
 
 ### Facts
 
-- License: MIT. Runtime dependencies: none. The types are included. Publisher: Miyoshi Seisakusyo.
+- License: MIT. Most bundled icons (`ricdom/icons`) and the chevron of `ricdom/ui` come from Feather (MIT) and Lucide (ISC); their notices are in `THIRD_PARTY_NOTICES.md`. Runtime dependencies: none. The types are included. Publisher: Miyoshi Seisakusyo.
 - Environment: a browser or Electron. ES2020. There is no server-side rendering. The automated tests run in Chromium. `ricdom/ui` also uses `inert`, `color-mix()` and the Popover API, so use current versions of Chrome, Edge, Firefox or Safari.
 - `ricdom` (core): tags, `component`, `createApp`, state, diffing. `ricdom/ui`: functions that return the same plain objects, plus CSS. The core does not know `ricdom/ui`.
 

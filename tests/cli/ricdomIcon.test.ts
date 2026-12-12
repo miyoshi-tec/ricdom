@@ -4,7 +4,7 @@
 // 同梱解決・出力整形・resolveAll のオフライン経路のみを検証する。
 
 import { describe, expect, it } from 'vitest';
-import { buildBlock, buildJson, loadBundled, LUCIDE_NOTICE, resolveAll } from '../../src/cli/ricdomIconLib.js';
+import { buildBlock, buildJson, ICON_NOTICE, loadBundled, resolveAll } from '../../src/cli/ricdomIconLib.js';
 
 describe('ricdom-icon: loadBundled', () => {
   it('同梱 (ricdom/icons の ICONS_BY_NAME) を読めて 36 個ある', () => {
@@ -40,15 +40,18 @@ describe('ricdom-icon: buildBlock', () => {
     expect(body.includes('//')).toBe(false);
   });
 
-  it('Lucide 由来があれば冒頭に ISC 帰属ブロック + 由来一覧', () => {
+  it('Feather か Lucide に由来するアイコンがあれば、冒頭に帰属ブロック + 由来一覧', () => {
     const out = buildBlock([['settings', { p: ['a', 'b'] }]], ['settings']);
-    expect(out.includes(LUCIDE_NOTICE)).toBe(true);
-    expect(out).toMatch(/\/\/ From Lucide: settings/);
+    expect(out.includes(ICON_NOTICE)).toBe(true);
+    expect(ICON_NOTICE).toContain('Feather (MIT License)');
+    expect(ICON_NOTICE).toContain('Lucide (ISC License)');
+    expect(out).toMatch(/\/\/ From Feather or Lucide: settings/);
   });
 
-  it('Lucide が無ければ帰属ブロックを出さない', () => {
-    const out = buildBlock([['x', { p: 'M..' }]], []);
+  it('由来のあるアイコンが無ければ帰属ブロックを出さない', () => {
+    const out = buildBlock([['search', { p: 'M..' }]], []);
     expect(out.includes('Lucide')).toBe(false);
+    expect(out.includes('Feather')).toBe(false);
   });
 
   it('ハイフン入りの名前はキーをクォートする', () => {
@@ -77,14 +80,21 @@ describe('ricdom-icon: buildJson', () => {
 });
 
 describe('ricdom-icon: resolveAll (同梱・オフライン)', () => {
-  it('同梱名は fetch せずに解決し、lucide/errors は空', async () => {
+  it('同梱名は fetch せずに解決する。オリジナルのアイコンだけなら attributed は空', async () => {
     const b = loadBundled();
-    const { entries, lucide, errors } = await resolveAll(['x', 'check'], b);
+    const { entries, attributed, errors } = await resolveAll(['search', 'play'], b);
     expect(entries.length).toBe(2);
-    expect(lucide.length).toBe(0);
+    expect(attributed.length).toBe(0);
     expect(errors.length).toBe(0);
-    expect(entries[0]![0]).toBe('x');
+    expect(entries[0]![0]).toBe('search');
     expect(entries[0]![1].p).toBeTruthy();
+  });
+
+  it('Feather・Lucide に由来する同梱アイコンは attributed に入る (帰属ブロックが付く)', async () => {
+    const b = loadBundled();
+    const { entries, attributed } = await resolveAll(['pencil', 'search', 'contrast'], b);
+    expect(entries.length).toBe(3);
+    expect(attributed).toEqual(['pencil', 'contrast']);
   });
 
   it('不明な名前 (同梱に無い) は Lucide 取得を試み、失敗すれば errors に集約される', async () => {
@@ -95,21 +105,21 @@ describe('ricdom-icon: resolveAll (同梱・オフライン)', () => {
     const alwaysFail = async (name: string): Promise<never> => {
       throw new Error(`cannot fetch Lucide '${name}' (HTTP 404)`);
     };
-    const { entries, lucide, errors } = await resolveAll(['x', 'totally-unknown-icon-name'], b, alwaysFail);
+    const { entries, attributed, errors } = await resolveAll(['x', 'totally-unknown-icon-name'], b, alwaysFail);
     expect(entries.length).toBe(1); // 'x' は同梱解決 (fetch 不要)
     expect(entries[0]![0]).toBe('x');
-    expect(lucide.length).toBe(0); // fetch 自体は失敗したので lucide 由来にはカウントされない
+    expect(attributed).toEqual(['x']); // x は Feather 由来。fetch に失敗した名前は数えない
     expect(errors.length).toBe(1);
     expect(errors[0]).toEqual({ name: 'totally-unknown-icon-name', msg: "cannot fetch Lucide 'totally-unknown-icon-name' (HTTP 404)" });
   });
 
-  it('同梱に無い名前が Lucide 取得に成功すれば entries + lucide[] の両方に入る', async () => {
+  it('同梱に無い名前が Lucide 取得に成功すれば entries + attributed の両方に入る', async () => {
     const b = loadBundled();
     const dummyDescriptor = { p: 'M0 0' };
     const alwaysSucceed = async (): Promise<{ p: string }> => dummyDescriptor;
-    const { entries, lucide, errors } = await resolveAll(['refresh-cw'], b, alwaysSucceed);
+    const { entries, attributed, errors } = await resolveAll(['refresh-cw'], b, alwaysSucceed);
     expect(entries).toEqual([['refresh-cw', dummyDescriptor]]);
-    expect(lucide).toEqual(['refresh-cw']);
+    expect(attributed).toEqual(['refresh-cw']);
     expect(errors.length).toBe(0);
   });
 });

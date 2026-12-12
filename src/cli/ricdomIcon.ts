@@ -70,12 +70,12 @@ const main = async (): Promise<void> => {
     return;
   }
 
-  const { entries, lucide, errors } = await resolveAll(names, bundled);
+  const { entries, attributed, errors } = await resolveAll(names, bundled);
 
   for (const e of errors) process.stderr.write(`! ${e.name}: ${e.msg}\n`);
 
   if (entries.length) {
-    process.stdout.write((json ? buildJson(entries) : buildBlock(entries, lucide)) + '\n');
+    process.stdout.write((json ? buildJson(entries) : buildBlock(entries, attributed)) + '\n');
   }
   // process.exit() は使わない (https.get がソケットを閉じるのでループは自然に空になる、v1 継承)。
   // exitCode だけ立てて return すると、Windows の libuv assertion を踏まずに終了できる。

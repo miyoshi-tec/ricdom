@@ -32,6 +32,15 @@ the migration itself).
   be a function. Splitter: when `maxSize` is smaller than `minSize`, `minSize` wins.
 - The tutorials said that the name stands for "Rich Control DOM". It is short for
   **Real-time Control DOM**.
+- **`THIRD_PARTY_NOTICES.md` said that most bundled icons are original. That was wrong.** Of the
+  36 icons, 23 derive from Feather (MIT) and 5 from Lucide (ISC); 8 are original. The chevron
+  that `createAccordion` and `uiTweakPanel` draw is Feather's. The file now lists the origin of
+  each icon, says how it was checked, and has the full license texts of Feather and Lucide.
+  When you distribute an app, copy `THIRD_PARTY_NOTICES.md` together with `LICENSE` (the guide
+  said it concerned `ricdom/icons` only).
+- `npx ricdom-icon`: the notice comment at the top of the output now covers Feather and Lucide,
+  and is also added for bundled icons that come from them (before, only icons fetched from
+  Lucide got it). The line that lists them reads `// From Feather or Lucide: …`.
 
 ### Size (gzip, min)
 

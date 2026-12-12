@@ -189,8 +189,9 @@ source-compatible with v1 — see [CHANGELOG.md](CHANGELOG.md) for the breaking 
 you're migrating an existing v1 app.
 
 License: [MIT](LICENSE). Every `.js` and `.css` file in `dist/` starts with a one-line notice
-(name, version, license, copyright holder). A few bundled icons derive from Lucide (ISC); see
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+(name, version, license, copyright holder). Of the 36 bundled icons, 23 derive from Feather (MIT)
+and 5 from Lucide (ISC), and the chevron of the accordion and the tweak panel is Feather's; their
+notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Author and contact
 

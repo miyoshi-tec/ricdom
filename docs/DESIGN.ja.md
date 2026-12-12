@@ -178,6 +178,18 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **追報 4 (alpha.4 取り込み) で第 2 号は完了**: 再現スクリプト 5→5→5→5→5、E2E 10/10、回避策ゼロ。初報 10 + 追報 5 = 15 件が同日中に公式 API で閉じた
 - ~~観察 (対応なし)~~ → **§23 で実バグ (#14) と判明**。DPI 150% の実機で右端密着トリガーの dropdown body の `right` が `innerWidth` を 0.33px 超えた件、統括は「`clampLeft` が右端も収めるので最終位置では起き得ない、実測フェーズの rect を拾ったのでは」と判断したが誤り。consumer が再計測後 (200ms / 600ms) の inline `left` / `offsetWidth` / 本来幅を取り直し、**測った幅そのものが位置依存で過小**になっていることを示した (§23)。教訓: 「式は正しい」で止めず、式に入る実測値の取り方まで疑う
 
+## 74. 同梱アイコンの由来を確かめ直した (2026-12-12、オーナーの指摘「pencil などは Feather 由来 (MIT) に見えます」)
+
+- **結果**: 同梱 36 個のうち Feather 由来 23 個、Lucide 由来 5 個、オリジナル 8 個。v1 から引き継いだ「大半はオリジナル、Lucide 由来は `contrast` だけ」は誤りだった (v1 v0.3.28 でアイコンを入れたときの説明を、どちらの版でも確かめずに使い続けていた)。§60・§61 の「他者由来は `contrast` だけ」「`THIRD_PARTY_NOTICES.md` が要るのは `ricdom/icons` を使うアプリだけ」も同じく誤り。`createAccordion` と `uiTweakPanel` の開閉の矢印 (`m6 9 6 6 6-6`) も Feather の `chevron-down` と同じ形で、`dist/ui` にも入っている。
+- **確かめ方**: Feather 4.29.2 (287 個) と Lucide 0.300.0・0.460.0 の全アイコンを `svgToDescriptor` で path にし、実ブラウザの canvas に 48px・線の太さ 2 で描いて、塗られた画素の重なり (IoU) が最大のものを探した。0.99 以上 = 同じ形。`loader` (0.81、8 本の線の並びが Feather と同じ) と `eye` (Lucide 0.300.0 と 0.94) は、元の形を変えたものとして由来に数えた。Lucide は Feather から分かれたので、両方に同じ形があるときは Feather。矢印や `x` のような単純な形も、座標が同じなので数えた (「単純だから著作物ではない」という判断はしない。帰属を書く手間は小さい)。
+- **やったこと**:
+    - `THIRD_PARTY_NOTICES.md` を書き直した: 36 個の表 (由来・元のアイコン・重なり)、確かめ方、Feather の MIT と Lucide の ISC の全文 (前は Lucide の著作権の 1 文だけで、許諾文が無かった)。
+    - 由来の表を `src/icons/sources.ts` (公開 API ではない) にも持ち、`tests/icons/sources.test.ts` で文書の表と食い違わないことを検査する。
+    - `ricdom-icon` CLI: 帰属のコメントを Feather と Lucide の 1 つにまとめ、由来のある同梱アイコンにも付ける (前は Lucide から取得したものだけ)。由来ごとに分けないのは、Lucide が Feather の後継で、使う人が区別する必要がないため。
+    - 文書: README (英・日)、SPEC §12、GUIDE (配布するときは `LICENSE` と `THIRD_PARTY_NOTICES.md` を両方写す。「icons を使うときだけ」をやめ、規則を 1 つにした)、llms-full の Facts、CHANGELOG。
+- **やらなかったこと**: アイコンを描き直して由来を消すこと。帰属を書けば使える許諾 (MIT・ISC) なので、描き直す理由がない。npm の alpha.41〜46 に入っている古い `THIRD_PARTY_NOTICES.md` は直せない (CHANGELOG に誤りだったと書いた)。
+- **v1**: `docs/icons/ATTRIBUTION.md` も同じ誤り (同じ 36 個)。v1 は保守モードなので、直すかはオーナーの判断。
+
 ## 73. 移行の報告 (App-K・App-L、alpha.46、2026-12-12) への対応
 
 移行そのものの問題は 0 件。気づき 5 件への判断:

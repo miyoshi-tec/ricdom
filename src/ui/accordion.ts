@@ -26,6 +26,7 @@ import { uiIcon } from './icon.js';
 import { button, div, span } from './internal/tags.js';
 
 // 開閉インジケータ (chevron-down)。閉=下向き、開=CSS で 180° 回転して上向き (v1 継承)。
+// 形は Feather の chevron-down と同じ (MIT、THIRD_PARTY_NOTICES.md)。
 const CHEVRON_DOWN = { p: 'm6 9 6 6 6-6' };
 
 export interface AccordionItem {

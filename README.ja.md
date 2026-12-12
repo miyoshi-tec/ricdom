@@ -186,8 +186,9 @@ ricdom は、普通のオブジェクトでできた UI ツリー (オブジェ�
 移行する場合の破壊的変更は [CHANGELOG.md](CHANGELOG.md) を参照。
 
 ライセンス: [MIT](LICENSE)。`dist/` の `.js` と `.css` は、どれも 1 行の表記 (名前・版・ライセンス・著作権者) で
-始まります。同梱アイコンの一部は Lucide (ISC) 由来 →
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+始まります。同梱アイコン 36 個のうち 23 個は Feather (MIT)、5 個は Lucide (ISC) に由来し、
+アコーディオンと調整パネルの開閉の矢印も Feather の形です。それぞれの表記は
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。
 
 ## 作者と連絡先
 

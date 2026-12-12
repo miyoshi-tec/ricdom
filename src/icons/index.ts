@@ -13,9 +13,9 @@
 // 引ける — CLI の検索・`--names` 一覧、および `npx ricdom-icon <kebab-name>` との
 // 対応付けに使う。
 //
-// 帰属: このセットの大半は RicDOM オリジナルの単純幾何アイコン (Lucide 互換スタイル)。
-// `contrast` のみ Lucide (ISC) から `ricdom-icon` CLI で取得した実物 (下記コメント参照)。
-// ライセンス全文は THIRD_PARTY_NOTICES.md (リポジトリ直下) を参照。
+// 帰属: 36 個のうち 23 個は Feather (MIT)、5 個は Lucide (ISC) に由来し、オリジナルは 8 個
+// (2026-12-12 に確かめた。それまでは大半をオリジナルと誤って書いていた)。アイコンごとの
+// 由来は ./sources.ts、許諾文の全文は THIRD_PARTY_NOTICES.md (リポジトリ直下) にある。
 
 import type { IconDescriptor } from './types.js';
 
@@ -35,8 +35,7 @@ export const chevronUp: IconDescriptor = { p: 'm18 15-6-6-6 6' };
 export const circleCheck: IconDescriptor = { p: ['M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20z', 'm9 12 2 2 4-4'] };
 export const circleDot: IconDescriptor = { s: null, p: 'M12 6a6 6 0 1 0 0 12 6 6 0 1 0 0-12z' };
 export const circleX: IconDescriptor = { p: ['M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20z', 'm15 9-6 6', 'm9 9 6 6'] };
-// contrast: Lucide (ISC) 由来。`ricdom-icon contrast --json` (v1) で取得・path 化したもの
-// (THIRD_PARTY_NOTICES.md 参照)。他のアイコンと違い RicDOM オリジナルではない。
+// contrast: Lucide (ISC) から `ricdom-icon contrast --json` (v1) で取得・path 化したもの。
 export const contrast: IconDescriptor = { p: ['M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z', 'M12 18a6 6 0 0 0 0-12v12z'] };
 export const download: IconDescriptor = { p: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3' };
 export const externalLink: IconDescriptor = { p: ['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'] };

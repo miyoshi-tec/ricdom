@@ -104,10 +104,11 @@ Then point `<script src>` and `<link href>` at your copies.
   forget to copy, the app keeps running the old files and nothing tells you. (Where git
   converts line endings, `core.autocrlf=true`, mark the copied files `-text` in
   `.gitattributes`; otherwise the comparison fails after a checkout.)
-- **Copy `node_modules/ricdom/LICENSE` too** when you distribute the app. Each `.js` and `.css`
-  file starts with a one-line notice (name, version, license, copyright holder), so a copied
-  file still says what it is; the full license text is in `LICENSE`. `THIRD_PARTY_NOTICES.md`
-  concerns only the bundled icons of `ricdom/icons`.
+- **Copy `node_modules/ricdom/LICENSE` and `THIRD_PARTY_NOTICES.md` too** when you distribute
+  the app. Each `.js` and `.css` file starts with a one-line notice (name, version, license,
+  copyright holder), so a copied file still says what it is; the full license text is in
+  `LICENSE`. `THIRD_PARTY_NOTICES.md` has the notices of Feather (MIT) and Lucide (ISC): most
+  bundled icons of `ricdom/icons` and the chevron of `ricdom/ui` come from them.
 - `--save-dev` is enough, because the app does not read `node_modules` at run time. In an
   Electron app, it also keeps the packager from shipping `node_modules/ricdom` a second time.
 - `--save-exact` writes the version without `^`. Until `2.0.0`, an alpha may rename or remove
