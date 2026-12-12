@@ -33,6 +33,7 @@ export type Kid<C> = Arg<C> | ((s: any) => Arg<C>);
  * 状態を持つ部品の型。作る・変える・描くを、同じ `f(props?, ...children)` で書く。
  *   作る: createX(props, ...children)   必須の指定は、ここで渡す
  *   変える: part(props, ...children)     render の外で呼ぶ。渡した指定だけが変わり、子は渡したときだけ入れ替わる
+ *   子の引数を書いたら、それが新しい子 (空の配列や null でも)。書かなければ (part()、part(props))、前の子のまま
  *   描く: part()                         render の中で呼ぶ (指定を渡すと、変えてから描く)
  * 指定は、ふつうのオブジェクトと同じように読み書きもできる (設計書 §72): part.open = true は part({ open: true }) と同じ。
  * C は受け取る子の型で、省略 (never) なら子を取らない部品。
@@ -96,7 +97,7 @@ export interface AttachGuard {
    * 指定を変える。render の外で部品を呼んだときと、プロパティに代入したときの、共通の入口 (設計書 §72)。
    * 渡した指定を重ね、子は渡したときだけ入れ替え、値が変わった指定の onXChange に知らせて ({ reason: 'api' })、描き直しを頼む。
    */
-  update: (patch: Record<string, unknown>, children?: unknown[]) => void;
+  update: (patch: Record<string, unknown>, children?: unknown[]) => void; // children を渡したら (空の配列でも) 入れ替える
   /**
    * 部品を、指定をプロパティとして読み書きできる形にして返す (設計書 §72)。部品を作る関数の最後に 1 回呼ぶ。
    * メソッド (attach・dispose・renderPortal・openAt・show など) は、ここまでに本体に付けておく。
@@ -175,11 +176,14 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
   const check = (props: Record<string, unknown>, children: unknown[]): void => {
     if ((bakedDevMode ?? isDevMode()) && known) checkProps(componentName, children.length && !known.children ? { ...props, children } : props, known, told);
   };
-  // 作るとき・変えるとき・描くときで、同じ受け取り方をする: 渡された指定を重ね、子は渡されたときだけ入れ替える
-  const take = (props: Record<string, unknown>, children: unknown[]): null => {
+  // 作るとき・変えるとき・描くときで、同じ受け取り方をする: 渡された指定を重ね、子は渡されたときだけ入れ替える。
+  // 「渡した」は子の引数を書いたこと (空の配列や null でも)。component() は子を平らにして見えない値を除くので、
+  // 部品が受け取った children が空でも、渡さなかったのか空を渡したのかは分からない。呼んだときの引数で決める (gave)。
+  // 2.0.0-alpha.46 までは children.length で決めていて、s.x([])・s.x(null)・s.x.children = [] が黙って前の子を残した (設計書 §76)
+  const take = (props: Record<string, unknown>, children: unknown[], gave: boolean): null => {
     check(props, children);
     Object.assign(stored, props);
-    if (children.length) kids = children;
+    if (gave) kids = children;
     return null;
   };
   const guard: AttachGuard = {
@@ -217,13 +221,14 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
     },
     part: <I extends ComponentLifecycle, P extends object>(table: PropShapes<P> | false, render: (props: P, children: RicNode[], host: Host) => RicNode): I => {
       known = table as Record<string, PropShape> | false;
-      const inst = component<any, unknown>((props, children) => {
+      let gave = false; // 今の呼び出しで子の引数を書いたか (下の inst が、component() に渡す前に数える)
+      const call = component<any, unknown>((props, children) => {
         // render の外で呼ばれた = 変えるだけ。プロパティへの代入と同じ入口 (update) を通る
         if (!guard.host?.rendering) {
-          guard.update(props, children);
+          guard.update(props, gave ? children : undefined);
           return null;
         }
-        take(props, children);
+        take(props, children, gave);
         const h = guard.ensure()!; // 毎回の描画で、portal を最前面の層に上げ直す (topLayer の部品)
         if (guard.drawn === false) guard.drawn = true;
         // 関数で渡された指定と子は、ここで呼ぶ (on… は呼ばない)
@@ -231,15 +236,19 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
         const view: Record<string, unknown> = {};
         for (const k in stored) view[k] = k.startsWith('on') ? stored[k] : now(stored[k]);
         return render(view as P, kids.map(now).flat(Infinity as 1).filter((c) => c != null && c !== false) as RicNode[], h);
+      }) as (...a: unknown[]) => unknown;
+      const inst = ((...a: unknown[]) => {
+        gave = gaveChildren(a);
+        return call(...a);
       }) as unknown as I;
-      if (args?.length) (component<any, unknown>(take) as (...a: unknown[]) => unknown)(...args); // createX(props, ...children)
+      if (args?.length) (component<any, unknown>((p, c) => take(p, c, gaveChildren(args))) as (...a: unknown[]) => unknown)(...args); // createX(props, ...children)
       inst.attach = guard.attach;
       inst.dispose = guard.dispose;
       return inst;
     },
-    update: (patch, children = []) => {
+    update: (patch, children) => {
       const before = { ...stored };
-      take(patch, children);
+      take(patch, children ?? [], children !== undefined);
       const h = guard.ensure(); // 登録されていなければ、初回だけ知らせる (指定は持っておく)
       if (!h) return;
       // 値が変わったら onXChange にも知らせる (利用者の操作で変わったときと同じ。理由は 'api')。
@@ -291,6 +300,17 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
     },
   };
   return guard;
+};
+
+/**
+ * 子の引数を書いたか。component() と同じ分け方: 最初の引数が「tag を持たない object」なら props で、その後ろが子。
+ * props の中の children も子。最初の引数の undefined は「props を省いた」(f(props?, ...children) の型どおり) として数えない
+ */
+const gaveChildren = (args: unknown[]): boolean => {
+  const first = args[0];
+  if (first === undefined) return args.length > 1;
+  if (typeof first === 'object' && first !== null && !Array.isArray(first) && typeof (first as { tag?: unknown }).tag !== 'string') return args.length > 1 || 'children' in first;
+  return true;
 };
 
 /** 関数で渡された中身を、今の内容にする (items の children など、部品の中で読むもの用) */

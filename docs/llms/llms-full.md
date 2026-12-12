@@ -337,7 +337,7 @@ createApp('#app', {
 |---|---|---|
 | make | `createDialog(props, ...children)` | required props must be given here |
 | draw, inside `render` | `s.rename()` | returns the node |
-| change, outside `render` (handlers, timers, after `await`) | `s.rename.open = true`, or `s.rename({ open: true })` | the same. Props you give are added to the ones it has; children (`s.rename.children = […]`), if you give any, replace the old ones; the app draws again |
+| change, outside `render` (handlers, timers, after `await`) | `s.rename.open = true`, or `s.rename({ open: true })` | the same. Props you give are added to the ones it has; children (`s.rename.children = […]`), if you give any, replace the old ones, also an empty array or `null`; writing none (`s.rename()`) keeps them, and a spread of an empty array (`s.rename(...[])`) is none: pass a list as the array or a function; the app draws again |
 | read | `s.rename.open` | what it has now. A prop given as a function `(s) => …` reads as its value |
 
 - `bind…` helpers work on components: `bindSelect(s.tabs, 'value', { options: ['list', 'chart'] })`.

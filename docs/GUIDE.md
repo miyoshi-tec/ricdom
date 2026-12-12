@@ -369,7 +369,7 @@ on where it is written:
 |---|---|---|
 | Make | `createDialog(props, ...children)`, in the state | The component starts with these settings and this content. Props that are required are required here (the types say which) |
 | Draw | `s.dlg()`, inside `render` | Returns the node to put in the tree, from what the component holds |
-| Change | `s.dlg.open = true`, or `s.dlg(props, ...children)`, outside `render` (an event handler, a timer, a `fetch` callback) | The two are the same. The given props are merged into the ones it holds. Children, if you give any, replace the old ones. The component asks for a new draw |
+| Change | `s.dlg.open = true`, or `s.dlg(props, ...children)`, outside `render` (an event handler, a timer, a `fetch` callback) | The two are the same. The given props are merged into the ones it holds. Children, if you give any, replace the old ones: an empty array or `null` empties it, writing none keeps them. For a list that can become empty, pass the array (`s.dlg(items)`), not a spread (`...items` of nothing is no argument). The component asks for a new draw |
 | Read | `s.dlg.open`, `s.tabs.value` | What it holds now |
 
 ```js

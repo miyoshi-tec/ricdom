@@ -7,8 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [2.0.0-alpha.47] — arrays in the state are tracked like objects, and the splitter moves with a finger
 
-From the migration report of App-K and App-L (both moved to `2.0.0-alpha.46` with no problem in
-the migration itself), and from a test in which an AI wrote a sudoku game.
+From the migration reports of App-K, App-L and App-B (all moved to `2.0.0-alpha.46` with no
+problem in the migration itself), and from a test in which an AI wrote a sudoku game.
 
 ### Changed
 
@@ -36,6 +36,15 @@ the migration itself), and from a test in which an AI wrote a sudoku game.
 
 ### Fixed
 
+- **A component's children are replaced when you give an empty child.** `s.box([])`,
+  `s.box(items)` with `items = []`, `s.box(null)`, `s.box({ children: [] })` and
+  `s.box.children = []` now empty the component, at a draw and outside `render` alike. Until
+  `2.0.0-alpha.46` they were ignored without a warning, and the previous children stayed (for example
+  the items of an open menu whose row had been removed), although the documents said that children
+  you give replace the old ones. Writing no child (`s.box()`, `s.box({ open: true })`) keeps the
+  children, as before. A spread of an empty array is no argument in JavaScript (`s.box(...[])` is
+  `s.box()`), so pass a list that can become empty as the array, or as a function `(s) => items`.
+  Reported by App-B.
 - **The border of `createSplitter` can be dragged with a finger or a pen.** It listened to mouse
   events only, so on a touch screen it did not move (also in earlier versions). It now uses
   pointer events, and the border has `touch-action: none`, so the browser does not take the drag

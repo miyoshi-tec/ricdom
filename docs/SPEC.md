@@ -981,6 +981,13 @@ of failing silently.
 
 - **Props stay until you change them**, settings and state alike. A `title` given once is used by
   every later draw.
+- **Children are replaced when you write a child argument, even an empty one** (`2.0.0-alpha.47`).
+  `s.box(items)` with `items = []`, `s.box(null)`, `s.box({ children: [] })` and
+  `s.box.children = []` leave the part empty. Writing none (`s.box()`, `s.box({ open: true })`)
+  keeps the children it has. A spread of an empty array writes none: `s.box(...[])` is `s.box()`, so
+  for content whose number of children can reach zero pass the array (`s.box(items)`) or a function
+  (`s.box((s) => items)`). Until `2.0.0-alpha.46` an empty child argument and `children = []` were
+  ignored silently, and the previous children stayed.
 - **Props are read and written like the properties of an object** (`2.0.0-alpha.46`). Assigning
   a prop (`s.dlg.open = true`, `s.tabs.value = 'about'`) is a change, exactly like calling the part
   with it; `delete s.dlg.width` removes a prop, so the part uses its default again. So `bind…()`
