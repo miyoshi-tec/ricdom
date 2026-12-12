@@ -235,18 +235,24 @@ and writing through `app`/`s`, this never comes up again.
 ### One more rule: shallow
 
 The reactive wrapper only tracks the state object's own top-level properties, plus one
-level into any object-valued property:
+level into any object or array placed there:
 
 ```js
 app.user = { name: 'x' };      // ✅ tracked (top level)
 app.user.name = 'y';            // ✅ tracked (one level in)
+app.items.push('y');            // ✅ tracked (one level into an array; also items[i] = …)
 app.user.address.city = 'z';    // ❌ not tracked (two levels in)
+app.items[0].done = true;       // ❌ not tracked (two levels in)
 ```
+
+An array follows the same rule as an object since `2.0.0-alpha.47`; before that, nothing inside
+an array was tracked. The elements are the objects you put there (`indexOf` and `===` work).
 
 To update something nested two or more levels deep, shallow-copy the level that changed:
 
 ```js
 app.user = { ...app.user, address: { ...app.user.address, city: 'z' } };
+app.items[0] = { ...app.items[0], done: true };
 ```
 
 In a development build, writing to an untracked nested path like that still writes the

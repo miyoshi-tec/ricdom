@@ -576,9 +576,9 @@ ricdom.createApp('#app', { items: ['item-01', 'item-02', 'item-03', 'item-04'], 
 </script>
 ```
 
-When you press Append while it is open, the list animates as it grows taller. Note that
-`s.items` is **replaced** with `[...s.items, newItem]` rather than changed with `push()` (the reason
-is "shallow tracking" in chapter 15).
+When you press Append while it is open, the list animates as it grows taller. Here `s.items` is
+**replaced** with `[...s.items, newItem]`; `s.items.push(newItem)` works just as well (chapter 15,
+"shallow tracking").
 
 By the way, HTML has the `<details>` / `<summary>` tags, which are "exactly an accordion". When I
 wrote the JAVIS article they could not be animated, but now more and more browsers let you put a
@@ -720,11 +720,11 @@ ricdom.createApp('#app', { items: ['aaa', 'bbb', 'ccc'], item: 'Hello ricdom' },
     s.items.map((it, i) => li(
       it,
       ' ',
-      button({ onclick: () => { s.items = s.items.filter((_, j) => j !== i); } }, 'x'),
+      button({ onclick: () => { s.items.splice(i, 1); } }, 'x'),
     )),
   ),
   input({ value: s.item, oninput: (ev) => { s.item = ev.target.value; } }),
-  button({ onclick: () => { s.items = [...s.items, s.item]; } }, 'Add'),
+  button({ onclick: () => { s.items.push(s.item); } }, 'Add'),
 ));
 </script>
 ```
@@ -951,8 +951,9 @@ this.
 
 - **Shallow tracking, and how to assign deep down**: up to `s.user.name = 'x'` is tracked, but
   `s.user.address.city = 'y'` is not. You copy the levels you changed and replace them
-  (`s.user = { ...s.user, address: { ...s.user.address, city: 'y' } }`). This is why chapters 9, 10,
-  and 12 replaced the arrays with `[...s.items, x]` / `filter()` instead of `push()` / `splice()`.
+  (`s.user = { ...s.user, address: { ...s.user.address, city: 'y' } }`). An array follows the same
+  rule: `s.items.push(x)` and `s.items[i] = x` are tracked (chapter 12), `s.items[i].done = true` is
+  not. This is why chapter 10 replaced the array after moving the points inside it (`p.x += …`).
   In the development build, a `console.warn` tells you about a deep assignment that did not lead to
   a re-render
 - **`key`**: a key for reusing the DOM when a list is reordered. Make it unique among siblings

@@ -163,10 +163,10 @@
     const flips = flipsFor(app.board, at, player);
     if (app.busy || flips.length === 0) return;
 
-    // A new array, not `app.board[at] = player`: ricdom notices an assignment to `app.board`,
-    // not a change inside the array. All these assignments together cause one redraw.
-    // `app.board[at] = player` ではなく、新しい配列を代入します。ricdom が気づくのは `app.board` への
-    // 代入で、配列の中の書き換えではありません。ここの代入は、まとめて 1 回の描き直しになります。
+    // The next board is built first and assigned in one go. Writing the squares in place
+    // (`app.board[i] = player`) would be noticed too. All these assignments together cause one redraw.
+    // 次の盤面を先に作り、まとめて代入します。マスをその場で書く (`app.board[i] = player`) のでも、
+    // ricdom は気づきます。ここの代入は、まとめて 1 回の描き直しになります。
     const board = [...app.board];
     for (const i of [at, ...flips]) board[i] = player;
     app.board = board;

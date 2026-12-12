@@ -445,17 +445,34 @@ other than `svg` itself).
 
 ## 3. Reactivity
 
-`createApp(target, state, render)` wraps `state` in a **shallow** `Proxy` (one level deep,
-plus one more for object-valued top-level properties):
+`createApp(target, state, render)` wraps `state` in a **shallow** `Proxy`. One rule says what is
+tracked: **`state.x = …` and `state.x.y = …`**. An object or an array placed directly in the state
+is wrapped too, and nothing below it is:
 
 ```
-state.count = 1            // tracked → triggers a render
-state.user.name = 'x'       // tracked → user itself is a Proxy'd child, its set trap fires
+state.count = 1               // tracked → triggers a render
+state.user.name = 'x'         // tracked → user itself is a Proxy'd child, its set trap fires
+state.list[0] = 'x'           // tracked → the same for an array placed directly in the state
+state.list.push('x')          // tracked → push assigns an element and length
 state.user.address.city = 'x' // NOT tracked → nothing renders
+state.users[0].name = 'x'     // NOT tracked → users[0] is two levels in
+state.grid[1][1] = 0          // NOT tracked → a board as an array of rows is two levels in
 ```
 
-Arrays are not tracked inside: `state.list.push(x)` and `state.list[0] = x` render nothing;
-`state.list = [...state.list, x]` does. `Map`, `Set`, `Date`, DOM elements and other built-in objects
+Every method that changes an array in place (`push`, `pop`, `shift`, `unshift`, `splice`, `sort`,
+`reverse`, `fill`, `copyWithin`) and assigning `length` are tracked on an array placed directly in
+the state, because they assign through the same Proxy. Reading (`map`, `filter`, `indexOf`, `for…of`,
+`JSON.stringify` …) is not a change. The elements themselves are not wrapped: `state.users[0]` is the
+object you put there, so `indexOf`, `includes` and `===` work with it.
+
+Changed in `2.0.0-alpha.47`: until `2.0.0-alpha.46` an array placed directly in the state was the one
+exception, and nothing inside it was tracked (`state.list.push(x)` and `state.list[0] = x` rendered
+nothing). An app whose development build showed no warning renders the same as before: such code always
+assigned something tracked afterwards (below). Two things changed for it. Reading a large array placed
+directly in the state goes through the Proxy (about 70 ns more per element in Chromium, about 7 ms
+for 100,000 elements read once per render). And `structuredClone(state.list)` throws in the
+production build as well (the FACT below). Put a large array that the screen does not change in place under `ignore`, or one
+level deeper (`state.chart.points`), to read it at full speed. `Map`, `Set`, `Date`, DOM elements and other built-in objects
 are stored as they are: their methods work, and a change made through them is not tracked, so
 replace the value (`state.picked = new Set(state.picked).add(id)`). Until `2.0.0-alpha.41` calling a
 method of one, such as `state.picked.has(id)`, threw a `TypeError`. An instance of your own class is
@@ -468,10 +485,13 @@ To change something two or more levels deep, replace the shallow-copied parent:
 
 ```js
 app.user = { ...app.user, address: { ...app.user.address, city: 'x' } };
+app.users[i] = { ...app.users[i], name: 'x' };   // one row of a list (2.0.0-alpha.47)
 ```
 
 This is the one and only supported pattern for deep updates — there is no `watch()` /
-`effect()` helper and no deep-Proxy mode. It keeps the reactivity system's cost bounded
+`effect()` helper, no deep-Proxy mode and no option to set the depth (an option was measured and
+not adopted in `2.0.0-alpha.47`: wrapping the elements of an array breaks `indexOf` and `===` on
+them). It keeps the reactivity system's cost bounded
 regardless of state shape, and keeps "why didn't this re-render" answerable by one rule.
 
 ### FACT: every message starts with `ricdom: ` and is in English (`2.0.0-alpha.46`)
@@ -547,20 +567,16 @@ half-updated across an `await` is a real staleness window in its own right (a re
 triggered by something else between the two lines above would see the old value), and the
 warning is incidentally also catching that.
 
-Arrays are a separate axis from this and the two halves must not be conflated:
+Arrays follow the same rule as objects:
 
-- **Tracking (render scheduling): arrays are never tracked, at any depth** (matches v1,
-  unchanged by 2.0.0-alpha.11 below). `state.list.push(x)` never schedules a render, no
-  matter how the array was reached. Replacing the array is the one supported pattern —
-  `app.list = [...app.list, x]` — because it is an ordinary top-level (or one-level-deep)
-  assignment and is tracked like any other.
-- **Dev warning: arrays ARE wrapped, from the first level down (2.0.0-alpha.11)**. Before
-  2.0.0-alpha.11, the same code path that wraps nested objects for the warning above skipped
-  arrays entirely, which meant any assignment reached through an array element — the shape
-  most list-like state takes (`state.pages[0].page.width = 1`, `state.items[i].x = 1`) —
-  was invisible to the dev warning at any depth, even though it was exactly as untracked as
-  the plain-object case the warning exists to catch. Reading an array through reactive state
-  in dev now returns a read-only-style Proxy of it (`Array.isArray()` still reports `true`,
+- **Tracking (render scheduling)**: an array placed directly in the state is tracked like an
+  object placed there (`2.0.0-alpha.47`, above). An array two or more levels in
+  (`state.grid[1]`, `state.note.tags`) is not tracked, like an object at that depth.
+- **Dev warning**: what is not tracked is wrapped for the warning, arrays included
+  (`2.0.0-alpha.11`). Before `2.0.0-alpha.11` the code path that wraps nested objects for the
+  warning skipped arrays entirely, so an assignment reached through an array element
+  (`state.pages[0].page.width = 1`, `state.items[i].x = 1`) was invisible to the warning. Reading
+  such an array in dev returns a read-only-style Proxy of it (`Array.isArray()` still reports `true`,
   since it's a Proxy *of* the array): element assignment (`arr[0] = x`), `length` assignment,
   and `deleteProperty` warn like the object case; the nine mutating methods
   (`push`/`pop`/`shift`/`unshift`/`splice`/`sort`/`reverse`/`fill`/`copyWithin`) warn once per
@@ -569,8 +585,10 @@ Arrays are a separate axis from this and the two halves must not be conflated:
   produce one warning per swap); every non-mutating read (`map`/`filter`/`slice`/`forEach`/
   `find`/`includes`/`indexOf`/`join`/`concat`/`flat`/`entries`/`keys`/`values`/`for...of`/
   `JSON.stringify`/`length` reads) stays silent and returns the same values as production.
-  Production (`.iife.min.js`, `__RICDOM_DEV__` baked `false`) is unaffected: arrays read
-  from state are the plain, unwrapped array, identical to before this change.
+  Production (`.iife.min.js`, `__RICDOM_DEV__` baked `false`) has no such wrapper: what is two
+  or more levels in is the plain, unwrapped value. From `2.0.0-alpha.11` to `2.0.0-alpha.46` an
+  array placed directly in the state was wrapped for the warning only, and the warning said
+  `changing an array in place is not tracked`.
 
 **FACT — a value read through the state cannot be structured-cloned; the object you passed to
 `createApp` always can.** `structuredClone()`, `postMessage()`, IndexedDB and Electron's IPC
@@ -579,12 +597,13 @@ Arrays are a separate axis from this and the two halves must not be conflated:
 
 | Read through `s` / `app` | development build | production build |
 |---|---|---|
-| an object directly in the state (`s.note`) | throws | throws (it is the Proxy that tracks `s.note.title = …`) |
-| an array, or anything deeper (`s.list`, `s.list[0]`, `s.note.meta`) | throws (the Proxy behind the warning above) | works |
+| an object or array directly in the state (`s.note`, `s.list`) | throws | throws (it is the Proxy that tracks `s.note.title = …` and `s.list[0] = …`) |
+| anything deeper (`s.list[0]`, `s.note.meta`) | throws (the Proxy behind the warning above) | works |
 | a copy made with a spread (`{ ...s.note }`, `[...s.list]`) | throws as soon as it contains an object or array | works |
 
-So code that saves `s.list` over IPC works with `.min.js` and fails with the development build. Two ways work
-in both builds:
+So code that saves `s.list[0]` or `s.note.meta` over IPC works with `.min.js` and fails with the
+development build, and code that saves `s.list` fails with both (since `2.0.0-alpha.47`; until
+`2.0.0-alpha.46` it worked with `.min.js`). Two ways work in both builds:
 
 - read from the original object: `const state = { … }; const app = createApp('#app', state, …);` and then
   `save(state.list)`. That object never contains a Proxy (next paragraph) and always has the current data;

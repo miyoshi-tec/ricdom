@@ -5,10 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.0.0-alpha.47] — the splitter moves with a finger
+## [2.0.0-alpha.47] — arrays in the state are tracked like objects, and the splitter moves with a finger
 
 From the migration report of App-K and App-L (both moved to `2.0.0-alpha.46` with no problem in
-the migration itself).
+the migration itself), and from a test in which an AI wrote a sudoku game.
+
+### Changed
+
+- **An array placed directly in the state is tracked like an object placed there.**
+  `s.values[i] = n`, `s.values.push(n)`, `pop`, `shift`, `unshift`, `splice`, `sort`, `reverse`,
+  `fill`, `copyWithin` and `s.values.length = 0` now draw. Until `2.0.0-alpha.46` nothing inside an
+  array was tracked, and the development build warned `changing an array in place is not tracked`.
+  There is now one rule: `s.x = …` and `s.x.y = …` are tracked. Two levels in
+  (`s.users[i].name = …`, a board of rows `s.grid[r][c] = …`) is still not tracked, and the
+  development build warns as before. The elements are the objects you put there: `indexOf`,
+  `includes` and `===` work with them.
+- What this changes for an app that showed no warning: the screen is the same. Reading a large array
+  placed directly in the state goes through a Proxy, about 70 ns more per element in Chromium
+  (about 7 ms for 100,000 elements read once per draw); put such an array under `ignore`, or one
+  level deeper (`s.chart.points`). `structuredClone(s.values)`, `postMessage` and Electron IPC
+  now refuse `s.values` in the production build too; read from the object you passed to
+  `createApp`, or copy it (SPEC §3).
+- A value read from the state and put into something placed directly in the state
+  (`s.history.push(s.current)`, `s.user.best = s.current`) is stored as the original object in the
+  production build too. Before, the object passed to `createApp` could end up holding a Proxy, and
+  `structuredClone` of it threw.
+- An option for the depth of tracking (`createApp(…, { reactiveDepth })`) was measured and not
+  added. Wrapping the elements of an array breaks `indexOf` and `===` on them, and the same line of
+  code would work or not depending on an option set elsewhere.
 
 ### Fixed
 
@@ -22,6 +46,9 @@ the migration itself).
 
 ### Docs
 
+- The tracking rule (above) in README, the guide, the tutorial, SPEC §3, `llms-full.txt` §4 and
+  §13, and `V1_VS_V2.ja.md`. Chapter 12 of the tutorial (the ToDo list compared with Vue) uses
+  `push` and `splice` like the Vue version. Samples 06 and 12 use `push` and `reverse`.
 - `llms-full.txt` §13: the theme check looked at `document.body`. The theme is on the app's
   element (`#app`), and it is applied at the next draw: wait for the attribute, or call
   `app.renderNow()` first.

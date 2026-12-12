@@ -182,9 +182,9 @@ app.count += 1; // draws again
 |---|---|
 | `s.count = 1`, also for a new key, the same value, or `delete s.count` | yes |
 | `s.user.name = 'Rin'`: one level into an object | yes |
+| `s.items.push(x)`, `s.items[0] = x`, `s.items.splice(i, 1)`, `s.items.sort()`: one level into an array | yes |
 | `s.user.address.city = 'Kyoto'`: deeper | **no** → `s.user = { ...s.user, address: { ...s.user.address, city: 'Kyoto' } }` |
-| `s.items.push(x)`, `s.items[0] = x`, `s.items.sort()` | **no** → `s.items = [...s.items, x]` |
-| `s.items[0].done = true` | **no** → `s.items = s.items.map((it) => (it.id === id ? { ...it, done: true } : it))` |
+| `s.items[0].done = true`: deeper | **no** → `s.items[0] = { ...s.items[0], done: true }` |
 | `s.picked.add(id)` on a `Set` or `Map` | **no** → `s.picked = new Set(s.picked).add(id)` |
 | `state.count = 1` on the object that was passed to `createApp` | **no** → assign to `app` or `s` |
 | a local variable | no |
@@ -194,10 +194,10 @@ The common updates (`crypto.randomUUID()` exists only on https, localhost and `f
 
 ```js
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
-s.items = [...s.items, { id: newId(), title: 'New', done: false }];               // add
+s.items.push({ id: newId(), title: 'New', done: false });                         // add
 s.items = s.items.filter((it) => it.id !== id);                                  // remove
 s.items = s.items.map((it) => (it.id === id ? { ...it, title: 'x' } : it));       // change one
-s.items = [...s.items].sort((x, y) => x.title.localeCompare(y.title));            // sort
+s.items.sort((x, y) => x.title.localeCompare(y.title));                          // sort
 Object.assign(s, { page: 'home', error: null });                                  // several at once
 ```
 
@@ -1677,8 +1677,8 @@ Larger samples of this version, with comments: [JSON editor](https://raw.githubu
 
 ```js
 // WRONG                                             // RIGHT
-s.items.push(item);                                  s.items = [...s.items, item];
-s.items[0].done = true;                              s.items = s.items.map((it, i) => (i === 0 ? { ...it, done: true } : it));
+s.items[0].done = true;                              s.items[0] = { ...s.items[0], done: true };
+s.grid[r][c] = 1;                                    s.grid[r] = s.grid[r].map((v, j) => (j === c ? 1 : v));   // rows: two levels in
 ul(items.map(li))                                    ul(items.map((x) => li(x)))        // map also passes the index and the array
 uiButton({ children: ['OK'] })                       uiButton('OK')
 uiButton('OK', { onclick })                          uiButton({ onclick }, 'OK')        // props come first

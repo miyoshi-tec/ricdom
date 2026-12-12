@@ -26,13 +26,13 @@
   12 Lists and key: what happens to the real DOM elements when a list changes.
   1. Reordering: without `key`, elements stay where they are and only their content is rewritten;
      with `key`, each element travels with its item.
-  2. Changing one item: assign a new array (or a new item object) so that ricdom notices.
+  2. Changing one item: assign a new item object (s.items[0] = …) so that ricdom notices.
   3. The development build of ricdom prints a warning for the mistakes shown here. This page loads
      that build and shows the warnings at the bottom.
 
   12 リストと key: リストが変わるとき、実際の DOM 要素に何が起きるかを確かめます。
   1. 並べ替え: `key` が無いと、要素は動かず中身だけが書き換わります。`key` があると、要素は項目と一緒に動きます。
-  2. 項目 1 つの変更: ricdom が気づけるように、新しい配列 (または新しい項目のオブジェクト) を代入します。
+  2. 項目 1 つの変更: ricdom が気づけるように、新しい項目のオブジェクトを代入します (s.items[0] = …)。
   3. ricdom の開発用ビルドは、ここで見せる間違いに警告を出します。このページはそのビルドを読み込み、
      警告をページの下に表示します。
 -->
@@ -131,11 +131,11 @@
       ),
       U.uiRow(
         { class: 'wrap' },
-        // A new array is assigned each time: `reverse()` and `sort()` change an array in place,
-        // so copy it first with [...s.items].
-        // 毎回、新しい配列を代入しています。`reverse()` や `sort()` は配列そのものを書き換えるので、
-        // 先に [...s.items] で写しを作ります。
-        U.uiButton({ onclick: () => { s.items = [...s.items].reverse(); } }, t('Reverse', { ja: '逆順にする' })),
+        // `reverse()` changes the array in place. That is an assignment one level below the state
+        // (s.items[0] = …), so ricdom notices it.
+        // `reverse()` は配列そのものを書き換えます。これは状態の 1 つ下への代入 (s.items[0] = …) なので、
+        // ricdom は気づきます。
+        U.uiButton({ onclick: () => { s.items.reverse(); } }, t('Reverse', { ja: '逆順にする' })),
         U.uiButton(
           {
             onclick: () => {
@@ -182,16 +182,16 @@
       ),
       U.uiRow(
         { class: 'wrap' },
-        // The right way: build a new array in which the changed item is a new object.
-        // 正しい書き方: 変える項目だけ新しいオブジェクトにした、新しい配列を作って代入します。
+        // The right way: assign a new object for the item, one level below the state.
+        // 正しい書き方: 変える項目に、新しいオブジェクトを代入します。状態の 1 つ下への代入です。
         U.uiButton(
           {
             variant: 'primary',
             onclick: () => {
-              s.items = s.items.map((item, i) => (i === 0 ? { ...item, done: !item.done } : item));
+              s.items[0] = { ...s.items[0], done: !s.items[0].done };
             },
           },
-          t('Toggle the first item (new array)', { ja: '先頭の項目を切り替える (新しい配列)' }),
+          t('Toggle the first item (new object)', { ja: '先頭の項目を切り替える (新しいオブジェクト)' }),
         ),
         // The mistake: the data changes, but nothing is redrawn until something else causes a
         // render. The development build reports it in the log below.

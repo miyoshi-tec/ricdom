@@ -208,7 +208,9 @@ ricdom は、**三好製作所** (Miyoshi Seisakusyo) が開発・運営して�
 ```js
 app.count = 1;              // 追いかける: 再描画される
 app.user.name = 'Rin';      // 追いかける: オブジェクトの 1 段下まで
+app.todos.push({ title: 'Tea', done: false });  // 追いかける: 配列の 1 段下まで
 app.user.address.city = 'Kyoto';   // 追いかけない: 再描画されない
+app.todos[0].done = true;          // 追いかけない: 2 段下
 
 // もっと深いところを変えるときは、親のコピーを代入する:
 app.user = { ...app.user, address: { ...app.user.address, city: 'Kyoto' } };

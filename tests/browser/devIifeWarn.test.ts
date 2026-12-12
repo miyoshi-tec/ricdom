@@ -160,7 +160,7 @@ describe('実ブラウザ (process 未定義): 配列経由の深い代入は de
     expect(() => structuredClone(handle.arr)).toThrow();
   });
 
-  it('dist/ricdom.iife.min.js (production) は process が無くても app.pages[0].page.width = 1 で console.warn しない・配列は Proxy で包まれない', async () => {
+  it('dist/ricdom.iife.min.js (production) は process が無くても app.pages[0].page.width = 1 で console.warn しない・要素は Proxy で包まれない', async () => {
     const code = await commands.readFile('dist/ricdom.iife.min.js');
     loadScript(code);
 
@@ -177,8 +177,11 @@ describe('実ブラウザ (process 未定義): 配列経由の深い代入は de
     await flushMicrotasks();
     expect(warnSpy).not.toHaveBeenCalled();
     expect(handle.pages[0]!.page.width).toBe(1);
-    // 配列が Proxy で包まれていなければ structuredClone は素通りする (dev との対比)。
-    expect(() => structuredClone(handle.pages)).not.toThrow();
+    // 要素は Proxy で包まれないので structuredClone できる (dev との対比)。配列そのものは
+    // 1 段目の追跡の Proxy なので、本番用でも structuredClone できない (alpha.47、設計書 §75)。
+    expect(() => structuredClone(handle.pages[0])).not.toThrow();
+    expect(() => structuredClone(handle.pages)).toThrow();
+    expect(() => structuredClone(rawPages)).not.toThrow();
     warnSpy.mockRestore();
   });
 });

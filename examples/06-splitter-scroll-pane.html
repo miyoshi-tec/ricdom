@@ -323,14 +323,14 @@
       ),
   );
 
-  // For demo 3: while s.incoming is true, a message arrives every second. Arrays in the state are
-  // replaced with a new array instead of being pushed to; the assignment is what redraws the page.
-  // 実演 3 のために、s.incoming が true の間、1 秒ごとにメッセージを 1 件追加します。state の中の配列は、
-  // push せずに新しい配列で置き換えます。この代入をきっかけに、画面が描き直されます。
+  // For demo 3: while s.incoming is true, a message arrives every second. push on an array placed
+  // directly in the state is an assignment one level below it, so it redraws the page.
+  // 実演 3 のために、s.incoming が true の間、1 秒ごとにメッセージを 1 件追加します。state に直接置いた
+  // 配列への push は、その 1 つ下への代入なので、画面が描き直されます。
   setInterval(() => {
     if (!app.incoming) return;
     app.count += 1;
-    app.messages = [...app.messages, { n: app.count }];
+    app.messages.push({ n: app.count });
   }, 1000);
 
   // Site helper: t() returns a plain string, so draw again once when the language changes.

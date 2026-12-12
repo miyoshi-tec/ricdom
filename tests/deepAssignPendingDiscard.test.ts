@@ -123,10 +123,10 @@ describe('深い代入の発火忘れ警告: 本当に発火を忘れた代入�
     expect(warnSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('push だけで完結すると 1 回警告する', async () => {
+  it('2 段目の配列の push だけで完結すると 1 回警告する (1 段目の配列は alpha.47 から追跡される)', async () => {
     process.env.NODE_ENV = 'development';
-    const app = createReactiveState<{ arr: number[] }>({ arr: [1] }, () => {});
-    app.arr.push(2);
+    const app = createReactiveState<{ rows: number[][] }>({ rows: [[1]] }, () => {});
+    app.rows[0]!.push(2);
     await flushMicrotasks();
     expect(warnSpy).toHaveBeenCalledTimes(1);
   });

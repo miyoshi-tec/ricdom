@@ -11,6 +11,12 @@
 //   - state.obj.nested.prop = v       … 追跡されない (nested は 2 段目。読み出し時に
 //                                        raw オブジェクトが返るため、その先の代入は
 //                                        どの Proxy も経由しない)
+//   - state.list[i] = v / state.list.push(v)
+//                                     … 追跡される (2.0.0-alpha.47、設計書 §75)。1 段目の
+//                                        配列は 1 段目のオブジェクトと同じに扱う。前は
+//                                        「配列の中は追跡しない」という例外があった。
+//                                        要素は包まない (読むと元の物が返る) ので、
+//                                        state.list[i].prop = v は追跡されない (2 段目)
 //
 // 2 段目以降の未追跡代入は「気づけない」のが実害 (v1 の負債 B5)。dev ビルドでは
 // 2 段目以降の読み出しを read-only 相当の Proxy で包み、そこへの set を検知して
@@ -79,8 +85,12 @@ export const isDevMode = (): boolean => {
 };
 
 // =====================================================================
-// 2 段目以降 (+ 配列は 1 段目から): read-only 相当の警告 Proxy (dev only)
+// 2 段目以降: read-only 相当の警告 Proxy (dev only)
 // =====================================================================
+//
+// 2.0.0-alpha.47 からは、1 段目の配列は追跡される (設計書 §75)。この警告 Proxy で包むのは
+// 1 段目の配列・オブジェクトの中にある物 (2 段目) から先だけになった。下の alpha.11 の
+// 経緯は、1 段目の配列も警告 Proxy で包んでいたころのもの。
 //
 // 2.0.0-alpha.11 で判明した穴 (App-A の最小再現、統括確認済み、v2 の負債 B5 続き):
 // 配列は「再描画の追跡対象外」(isTrackableObject が除外、これは変更しない — 配列の
@@ -268,7 +278,7 @@ const wrapDeepWarn = <T extends object>(value: T, path: string, ctx: PendingWarn
             ctx,
             label,
             `ricdom: "${label}" was not followed by a redraw in the same task` +
-              ' (changing an array in place is not tracked).\n' +
+              ' (only app.x = … and app.x.y = … are tracked).\n' +
               suggestion,
           );
           // target (生配列) に直接適用する。receiver (この Proxy) 越しに呼ぶと
@@ -321,7 +331,10 @@ const wrapDeepWarn = <T extends object>(value: T, path: string, ctx: PendingWarn
 // 1 段目: 子オブジェクトの Proxy (v1 の _wrap_child 継承)
 // =====================================================================
 
-const isTrackableObject = (v: unknown): v is object => typeof v === 'function' || isPlainLike(v);
+// 1 段目で追跡の Proxy (wrapChild) をかける物: 部品 (関数)、普通のオブジェクト、配列。
+// 配列は 2.0.0-alpha.47 から (設計書 §75)。配列も同じ set トラップで、要素への代入・
+// length の代入・push などのメソッド (中で要素と length に代入する) が捕まる。
+const isTrackableObject = (v: unknown): v is object => typeof v === 'function' || isPlainLike(v) || Array.isArray(v);
 
 // `ignore` キーの扱いは v1 継承。
 /**
@@ -380,8 +393,9 @@ export const createReactiveState = <S extends object>(rawState: S, scheduleRende
           const v = Reflect.get(target, prop, receiver);
           // 2 段目のオブジェクトと配列に、警告 Proxy をかける (alpha.11、wrapDeepWarn 定義直前のコメント参照)。
           // 関数は包まない (production と同じ値を返す。部品の指定 s.dlg.onOpenChange を読むと、渡した関数そのものになる。§72)。
+          // 1 段目が配列なら、要素の path は `list[0]` の形にする (警告の文に出る)。
           if (prop !== 'ignore' && typeof prop === 'string' && (isPlainLike(v) || Array.isArray(v))) {
-            return wrapDeepWarn(v, `${key}.${prop}`, pendingCtx!);
+            return wrapDeepWarn(v, Array.isArray(raw) && /^\d+$/.test(prop) ? `${key}[${prop}]` : `${key}.${prop}`, pendingCtx!);
           }
           return v;
         },
@@ -413,7 +427,9 @@ export const createReactiveState = <S extends object>(rawState: S, scheduleRende
         return Reflect.get(target, prop, receiver);
       },
       set(target, prop, value) {
-        target[prop] = value;
+        // 1 段目から読んだ値 (Proxy) を入れても、生 state には raw を入れる (根の set と同じ)。
+        // `s.history.push(s.current)` で、渡したオブジェクトに Proxy が入らないようにする (alpha.47)。
+        target[prop] = toRaw(value);
         if (prop !== 'ignore') notify();
         return true;
       },
@@ -431,25 +447,10 @@ export const createReactiveState = <S extends object>(rawState: S, scheduleRende
   const rootProxy = new Proxy(rawState as Record<PropertyKey, unknown>, {
     get(target, prop, receiver) {
       const v = Reflect.get(target, prop, receiver);
-      // 元の分岐 (`prop === 'ignore' || typeof prop !== 'string' || !isTrackableObject(v)`)
-      // はそのまま温存する (production ビルドの minify 後の形を変えないため —
-      // 分岐を組み替えると内容が同じでも esbuild の変数名割り当てがずれ、DCE で
-      // 消えるはずの配列分岐が無くても gzip が数バイト変動することを実測で確認した)。
-      // 配列は notify 追跡の子 Proxy (wrapChild) を持たない (`app.pages = [...]` の
-      // 差し替えがそのままトップレベル代入として追跡されるため、それで十分) が、
-      // 1 段目で読んだ配列そのものへの要素代入・mutating メソッドは dev では
-      // 警告 Proxy で包む (alpha.11、wrapDeepWarn 定義直前のコメント参照) ので、
-      // この分岐の内側にだけ追加する。
-      if (prop === 'ignore' || typeof prop !== 'string' || !isTrackableObject(v)) {
-        // 定数 (`bakedDevMode ?? isDevMode()`) を `&&` の左に置く。右に置くと
-        // (`Array.isArray(v) && 定数`) 、左が非定数のため esbuild は `Array.isArray(v)`
-        // の呼び出し自体を副作用ありとみなして残してしまい、DCE が効かない
-        // (isDevMode 定義直前のコメント、および dom.ts で一度ハマった教訓と同じ規律)。
-        if (prop !== 'ignore' && typeof prop === 'string' && (bakedDevMode ?? isDevMode()) && Array.isArray(v)) {
-          return wrapDeepWarn(v, prop, pendingCtx!);
-        }
-        return v;
-      }
+      // 1 段目の部品・オブジェクト・配列は、追跡の子 Proxy (wrapChild) で返す。
+      // alpha.46 までは配列をここで素通しにし (dev では警告 Proxy で包み)、中の代入を
+      // 追跡しなかった。alpha.47 で配列もオブジェクトと同じ扱いにした (設計書 §75)。
+      if (prop === 'ignore' || typeof prop !== 'string' || !isTrackableObject(v)) return v;
       return wrapChild(v, prop);
     },
     set(target, prop, value) {

@@ -523,8 +523,8 @@ ricdom.createApp('#app', { items: ['item-01', 'item-02', 'item-03', 'item-04'], 
 </script>
 ```
 
-Append を押すと、開いている間は高さが伸びる方向にアニメーションします。`s.items` を `push()` ではなく `[...s.items, 追加]` で
-**差し替えている**ところに注意してください (理由は 15 章の「浅い監視」)。
+Append を押すと、開いている間は高さが伸びる方向にアニメーションします。ここでは `s.items` を `[...s.items, 追加]` で
+**差し替えて**いますが、`s.items.push(追加)` でも同じに動きます (15 章の「浅い監視」)。
 
 ちなみに、HTML には `<details>` / `<summary>` という「まさしくアコーディオン」なタグがあります。JAVIS の記事を書いた当時は
 アニメーションできませんでしたが、今は `::details-content` に transition を掛けられるブラウザが増えてきました。ricdom では
@@ -654,11 +654,11 @@ ricdom.createApp('#app', { items: ['aaa', 'bbb', 'ccc'], item: 'Hello ricdom' },
     s.items.map((it, i) => li(
       it,
       ' ',
-      button({ onclick: () => { s.items = s.items.filter((_, j) => j !== i); } }, 'x'),
+      button({ onclick: () => { s.items.splice(i, 1); } }, 'x'),
     )),
   ),
   input({ value: s.item, oninput: (ev) => { s.item = ev.target.value; } }),
-  button({ onclick: () => { s.items = [...s.items, s.item]; } }, 'Add'),
+  button({ onclick: () => { s.items.push(s.item); } }, 'Add'),
 ));
 </script>
 ```
@@ -859,7 +859,8 @@ JAVIS.js は `_Hz` (既定 144) で state を**ポーリング**していまし�
 
 - **浅い監視と、深い代入の作法**: `s.user.name = 'x'` までは監視されますが、`s.user.address.city = 'y'` は監視されません。
   変えた階層をコピーして差し替えます (`s.user = { ...s.user, address: { ...s.user.address, city: 'y' } }`)。
-  9 章・10 章・12 章で配列を `push()` / `splice()` ではなく `[...s.items, x]` / `filter()` で差し替えていたのはこのためです。
+  配列も同じ規則で、`s.items.push(x)` や `s.items[i] = x` は監視されます (12 章) が、`s.items[i].done = true` は監視されません。
+  10 章で、配列の中の点を動かした (`p.x += …`) あとに配列を差し替えていたのはこのためです。
   開発ビルドでは、再描画につながらなかった深い代入を `console.warn` で教えてくれます
 - **`key`**: リストの並べ替えで DOM を使い回すためのキー。兄弟内で一意にします
 - **島 (island)**: `div({ island: true })` と書くと、その中は ricdom が触りません。`<canvas>` や外部ライブラリの置き場です

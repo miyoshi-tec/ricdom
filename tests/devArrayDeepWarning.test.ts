@@ -68,25 +68,26 @@ describe('dev の配列経由の深い代入警告 (発火忘れ、microtask flu
     expect(notify).toHaveBeenCalledTimes(1); // トップレベル代入として通常どおり追跡される
   });
 
+  // 1 段目の配列は alpha.47 から追跡される (tests/arrayFirstLevelTracked.test.ts)。ここで見るのは 2 段目の配列。
   it.each(['push', 'splice', 'sort'] as const)(
-    'mutating メソッド %s だけで完結すると 1 回の呼び出しで警告 1 回 (要素数分にならない)',
+    '2 段目の配列の mutating メソッド %s だけで完結すると 1 回の呼び出しで警告 1 回 (要素数分にならない)',
     async (method) => {
       process.env.NODE_ENV = 'development';
-      const state = createReactiveState({ arr: [3, 1, 2, 4, 5] }, () => {});
-      if (method === 'push') state.arr.push(6);
-      if (method === 'splice') state.arr.splice(1, 2, 9, 9, 9);
-      if (method === 'sort') state.arr.sort();
+      const state = createReactiveState({ rows: [[3, 1, 2, 4, 5]] }, () => {});
+      if (method === 'push') state.rows[0]!.push(6);
+      if (method === 'splice') state.rows[0]!.splice(1, 2, 9, 9, 9);
+      if (method === 'sort') state.rows[0]!.sort();
       await flushMicrotasks();
       expect(warnSpy).toHaveBeenCalledTimes(1);
-      expect(warnSpy.mock.calls[0]![0]).toContain(`arr.${method}()`);
+      expect(warnSpy.mock.calls[0]![0]).toContain(`rows[0].${method}()`);
     },
   );
 
   it('push を複数回呼んでも同じ呼び出し形は 1 件にまとめられ、警告は 1 回', async () => {
     process.env.NODE_ENV = 'development';
-    const state = createReactiveState({ arr: [1] }, () => {});
-    state.arr.push(2);
-    state.arr.push(3);
+    const state = createReactiveState({ rows: [[1]] }, () => {});
+    state.rows[0]!.push(2);
+    state.rows[0]!.push(3);
     await flushMicrotasks();
     expect(warnSpy).toHaveBeenCalledTimes(1);
   });
@@ -108,14 +109,17 @@ describe('dev の配列経由の深い代入警告 (発火忘れ、microtask flu
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
-  it('production (NODE_ENV=production) では配列が Proxy で包まれない (素通し・同一性維持)', async () => {
+  it('production (NODE_ENV=production) では要素が Proxy で包まれない (同一性維持)、深い代入は追跡も警告もしない', async () => {
     process.env.NODE_ENV = 'production';
     const raw = { arr: [{ x: 1 }] };
-    const state = createReactiveState(raw, () => {});
-    expect(state.arr).toBe(raw.arr); // 包まれていれば別オブジェクト (Proxy) になるはず
+    const notify = vi.fn();
+    const state = createReactiveState(raw, notify);
+    // 配列そのものは 1 段目の追跡の Proxy (alpha.47)。要素は元の物のまま
+    expect(state.arr[0]).toBe(raw.arr[0]);
     state.arr[0]!.x = 2; // 代入自体は行われる
     await flushMicrotasks();
     expect(warnSpy).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
     expect(state.arr[0]!.x).toBe(2);
   });
 });

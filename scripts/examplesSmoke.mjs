@@ -496,8 +496,8 @@ const checkReadmeExamples = async (browser, baseUrl) => {
       const lines = deep.split('\n').map((l) => l.replace(/\/\/.*$/, '').trim()).filter(Boolean);
       const { page, errors } = await run(
         `<div id="app"></div><script src="${baseUrl}/dist/ricdom.iife.min.js"></script><script>
-          window.app = ricdom.createApp('#app', { count: 0, user: { name: '', address: { city: '' } } },
-            (s) => ({ tag: 'output', children: [s.count + '/' + s.user.name + '/' + s.user.address.city] }));
+          window.app = ricdom.createApp('#app', { count: 0, user: { name: '', address: { city: '' } }, todos: [] },
+            (s) => ({ tag: 'output', children: [s.count + '/' + s.user.name + '/' + s.user.address.city + '/' + s.todos.map((t) => (t.done ? 'x' : 'o')).join('')] }));
         </script>`,
       );
       const seen = [];
@@ -506,7 +506,8 @@ const checkReadmeExamples = async (browser, baseUrl) => {
         await page.waitForTimeout(350); // rAF、または 200ms の予備のタイマーで描かれるのを待つ
         seen.push(await page.locator('#app output').innerText());
       }
-      const expected = ['1//', '1/Rin/', '1/Rin/', '1/Rin/Kyoto'];
+      // 配列の 1 段下 (push) は描き直す。2 段下 (todos[0].done) は描き直さず、最後の親の差し替えで一緒に出る (2.0.0-alpha.47)
+      const expected = ['1///', '1/Rin//', '1/Rin//o', '1/Rin//o', '1/Rin//o', '1/Rin/Kyoto/x'];
       if (JSON.stringify(seen) !== JSON.stringify(expected) || errors.length > 0) {
         issues.push(`${doc} の規則 1 (深い代入): 行ごとの画面 ${JSON.stringify(seen)} (期待: ${JSON.stringify(expected)})、${errors.join(' / ') || 'エラーなし'}`);
       }

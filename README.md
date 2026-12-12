@@ -213,7 +213,9 @@ details.
 ```js
 app.count = 1;              // tracked: re-renders
 app.user.name = 'Rin';      // tracked: one level into an object
+app.todos.push({ title: 'Tea', done: false });  // tracked: one level into an array
 app.user.address.city = 'Kyoto';   // NOT tracked: nothing re-renders
+app.todos[0].done = true;          // NOT tracked: two levels in
 
 // To change something deeper, assign a copy of the parent:
 app.user = { ...app.user, address: { ...app.user.address, city: 'Kyoto' } };
