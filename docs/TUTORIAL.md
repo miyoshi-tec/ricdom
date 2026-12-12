@@ -31,10 +31,10 @@ ricdom does not sell itself on being feature-rich. Quite the opposite: its selli
 **simple and lightweight**. The core is about 5KB gzipped, and it asks for no build step on your
 side. It runs with a single `<script>` tag.
 
-- **ricdom**: pronounced "rick-dom". It stands for **Ri**ch **C**ontrol **DOM**, meaning "a DOM that
-  is easy to work with". JAVIS was named out of the wish to "bind JavaScript data to the UI
-  (Visualization)", whereas ricdom is named from the other end: "the well-controlled DOM you get as
-  a result"
+- **ricdom**: pronounced "rick-dom". It is short for **Real-time Control DOM**: a DOM that you
+  control in real time. JAVIS was named out of the wish to "bind JavaScript data to the UI
+  (Visualization)", whereas ricdom is named from the other end: "the DOM you get as a result,
+  controlled in real time"
 - **Web browser**: here this mainly means Chrome (Chromium) on a PC. Many of the in-house apps that
   use ricdom are Electron apps (Chromium inside), so that is where most of the testing is done. It
   also works in Firefox and Safari

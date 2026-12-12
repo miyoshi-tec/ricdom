@@ -23,9 +23,9 @@ Web ブラウザで動く快適な UI を実装するには、HTML のタグを�
 ricdom は高機能が売りではありません。むしろ逆で、**シンプルで軽量**であることが売りです。コアは gzip で約 5KB、
 利用者側にビルド工程を要求しません。`<script>` 1 本で動きます。
 
-- **ricdom**: 「りっくどむ」と読みます。**Ri**ch **C**ontrol **DOM**、つまり「操作しやすい DOM」の意味です。
+- **ricdom**: 「りっくどむ」と読みます。**リアルタイムコントロール DOM** (Real-time Control DOM) の略です。
   JAVIS が「JavaScript のデータと UI (Visualization) をバインドする」気持ちから名付けられたのに対し、
-  ricdom は「結果として手に入る、よく制御された DOM」の側から名付けました
+  ricdom は「結果として手に入る、リアルタイムに制御できる DOM」の側から名付けました
 - **Web ブラウザ**: ここでは主に PC 向けの Chrome (Chromium) を指します。ricdom を使う社内アプリの多くが Electron
   (中身は Chromium) なので、動作確認の主軸がそこにあるためです。Firefox / Safari でも動きます
 - **UI ライブラリ**: React / Vue.js / Svelte / Solid / Lit のような「UI とデータを関連付ける」ライブラリの総称として使います。

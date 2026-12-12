@@ -30,6 +30,8 @@ the migration itself).
   out of it. Returning `null` while a dialog is closed empties it during its closing animation.
 - `llms-full.txt` §8: in the types of the `create…` components, every prop except `on…` can also
   be a function. Splitter: when `maxSize` is smaller than `minSize`, `minSize` wins.
+- The tutorials said that the name stands for "Rich Control DOM". It is short for
+  **Real-time Control DOM**.
 
 ### Size (gzip, min)
 
