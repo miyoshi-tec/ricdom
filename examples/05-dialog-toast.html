@@ -73,8 +73,9 @@
   // to demo 3, and the rest to the focus demo at the bottom.
   // After them come the dialogs and the toast. These components keep settings and state of their own
   // (a dialog: its title, its content, whether it is open; the toast: its queue of messages). Putting one on
-  // the first level of the state is what registers it with the app. Then render draws its button with s.confirmDlg(),
-  // and your code changes it with s.confirmDlg.open = false.
+  // the first level of the state is what registers it with the app. They have no place on the page, so render
+  // does not call them: a button of your own opens a dialog with s.confirmDlg.open = true, and your code closes it
+  // with s.confirmDlg.open = false.
   // What you give to createDialog: a value stays as it was when you gave it; a function is called every time
   // the dialog is drawn, with the app's state. So everything that reads the state is given as a function,
   // and on this page so is every text from t(), because the language can be switched while the page is open.
@@ -82,7 +83,8 @@
   // 残りはいちばん下のフォーカスの実演で使います。
   // 後半は、ダイアログとトーストです。これらの部品は、自分の設定と状態 (ダイアログなら見出し・中身・
   // 開いているか、トーストなら待ち行列) を持ちます。state の 1 段目に置くと、アプリに登録されます。
-  // 開くボタンを描くときは render の中で s.confirmDlg()、コードから変えるときは s.confirmDlg.open = false と書きます。
+  // 画面に場所が無いので、render では呼びません。自分のボタンから s.confirmDlg.open = true で開き、
+  // コードから s.confirmDlg.open = false で閉じます。
   // createDialog に渡すもののうち、値は渡した時点の内容のまま残り、関数は描くたびにアプリの state を引数にして呼ばれます。
   // そのため、state を読むものは関数で渡します。このページでは t() の文字列もすべて関数で渡しています。
   // ページを開いたまま言語を切り替えられるためです。
@@ -97,14 +99,12 @@
     subject: '',
     details: '',
 
-    // Demo 1. `trigger` is the button that opens the dialog, `title` is the heading, `actions` are the buttons
-    // in the footer, and the children are the body. The buttons in the footer close the dialog from code:
-    // s.confirmDlg.open = false.
-    // 実演 1。`trigger` は開くボタン、`title` は見出し、`actions` はフッターのボタン、子は本文です。
+    // Demo 1. `title` is the heading, `actions` are the buttons in the footer, and the children are the body.
+    // The buttons in the footer close the dialog from code: s.confirmDlg.open = false.
+    // 実演 1。`title` は見出し、`actions` はフッターのボタン、子は本文です。
     // フッターのボタンは、s.confirmDlg.open = false でコードから閉じています。
     confirmDlg: U.createDialog(
       {
-        trigger: () => U.uiButton({ variant: 'primary' }, t('Delete 3 files…', { ja: '3 個のファイルを削除…' })),
         title: () => t('Delete files', { ja: 'ファイルの削除' }),
         actions: (s) => [
           U.uiButton({ onclick: () => { s.confirmDlg.open = false; } }, t('Cancel')),
@@ -123,10 +123,8 @@
       () => t('3 files will be moved to the trash.', { ja: '3 個のファイルをごみ箱へ移動します。' }),
     ),
 
-    // Demo 2. This dialog has no `trigger`: a button of your own opens it (see keyboardDemo below).
-    // The body reads the state (the two fields, the focus line), so it is a function.
-    // 実演 2。このダイアログには `trigger` がありません。自分のボタンから開きます (下の keyboardDemo)。
-    // 本文は state を読む (2 つの入力欄と、フォーカスの位置の行) ので、関数で渡しています。
+    // Demo 2. The body reads the state (the two fields, the focus line), so it is a function.
+    // 実演 2。本文は state を読む (2 つの入力欄と、フォーカスの位置の行) ので、関数で渡しています。
     formDlg: U.createDialog(
       {
         title: () => t('Edit profile', { ja: 'プロフィールの編集' }),
@@ -197,13 +195,10 @@
       () => t('Your edits have not been saved.', { ja: '編集した内容は、まだ保存されていません。' }),
     ),
 
-    // Demo 5. A `trigger` that is only a text becomes an ordinary button. A dialog starts on its first
-    // field; `autofocus` on the textarea makes it start there instead.
-    // 実演 5。`trigger` に文字だけを渡すと、ふつうのボタンになります。ダイアログは最初の入力欄から始まりますが、
-    // textarea に `autofocus` を付けると、そこから始まります。
+    // Demo 5. A dialog starts on its first field; `autofocus` on the textarea makes it start there instead.
+    // 実演 5。ダイアログは最初の入力欄から始まりますが、textarea に `autofocus` を付けると、そこから始まります。
     reportDlg: U.createDialog(
       {
-        trigger: () => t('Report a problem…', { ja: '問題を報告…' }),
         title: () => t('Report a problem', { ja: '問題の報告' }),
         actions: (s) => [
           U.uiButton({ onclick: () => { s.reportDlg.open = false; } }, t('Cancel')),
@@ -241,12 +236,11 @@
     ...children,
   );
 
-  // Demo 1. Drawing a dialog that has a `trigger` gives that button, in this place; it also gets the
-  // attribute that says "this opens a dialog". The dialog itself is drawn on top of the page, outside this panel.
-  // Opening puts the focus on the first control in the body, or (as here, where the body is only text)
-  // on the first footer button.
-  // 実演 1。`trigger` を持つダイアログを描くと、その場所に開くボタンが出ます。「ダイアログを開く」ことを示す属性も付きます。
-  // ダイアログ本体は、このパネルの外、ページの手前に描かれます。開くと、本文の最初の操作部品にフォーカスが移ります。
+  // Demo 1. A button of your own opens the dialog: s.confirmDlg.open = true. The dialog itself is drawn on top
+  // of the page, outside this panel. Opening puts the focus on the first control in the body, or (as here,
+  // where the body is only text) on the first footer button.
+  // 実演 1。自分のボタンから s.confirmDlg.open = true で開きます。ダイアログ本体は、このパネルの外、
+  // ページの手前に描かれます。開くと、本文の最初の操作部品にフォーカスが移ります。
   // ここのように本文が文字だけのときは、フッターの最初のボタンに移ります。
   const quickDemo = (s) =>
     demo(
@@ -255,19 +249,17 @@
         'Open it, then close it in four ways: the ✕ button, the Escape key, a click on the backdrop (the dimmed area around it), or a button of your own that sets s.confirmDlg.open = false.',
         { ja: '開いてから、4 通りの方法で閉じてみてください: ✕ ボタン、Escape キー、幕 (まわりの暗くなった部分) のクリック、s.confirmDlg.open = false と書いた自分のボタン。' },
       ),
-      s.confirmDlg(),
+      U.uiButton({ variant: 'primary', onclick: () => { s.confirmDlg.open = true; } }, t('Delete 3 files…', { ja: '3 個のファイルを削除…' })),
     );
 
   // Demo 2. A button of your own opens the dialog from code: s.formDlg.open = true. While the dialog is
   // open, Tab and Shift+Tab go round inside it (✕, the fields, the footer buttons) and the rest of the page
   // cannot be reached. When it closes, focus goes back to the element that had it when the dialog opened;
   // `returnFocus` names that element explicitly. It is given together with open: true and used for that one close.
-  // This dialog has no `trigger`, so it has no place on the page, and render does not call it (like the toast).
   // 実演 2。自分のボタンから、s.formDlg.open = true でコードから開きます。開いている間、Tab と Shift+Tab は
   // ダイアログの中 (✕・入力欄・フッターのボタン) を巡回し、ページの残りの部分には届きません。
   // 閉じると、開いたときにフォーカスのあった要素へ戻ります。`returnFocus` を渡すと、戻り先の要素を明示できます。
   // open: true と一緒に渡し、その 1 回の閉じるときにだけ使われます。
-  // このダイアログには `trigger` が無いので、画面に場所がありません。render では呼びません (トーストと同じ)。
   const keyboardDemo = (s) =>
     demo(
       t('Keyboard: the focus stays inside', { ja: 'キーボード: フォーカスは中に閉じ込められる' }),
@@ -277,9 +269,6 @@
       ),
       U.uiButton(
         {
-          // This button is your own element, so the attribute that says "this opens a dialog" is yours to add.
-          // このボタンは自分の要素なので、「ダイアログを開く」ことを示す属性は自分で付けます。
-          'aria-haspopup': 'dialog',
           onclick: (e) => { s.formDlg({ open: true, returnFocus: e.currentTarget }); },
         },
         t('Edit profile…', { ja: 'プロフィールを編集…' }),
@@ -362,7 +351,7 @@
           U.uiText(s.fileName),
           U.uiButton({ onclick: () => { s.editing = true; s.renderNow(); s.refs.get('fileName')?.focus(); } }, t('Rename', { ja: '名前を変更' })),
         ),
-      U.uiRow(s.reportDlg()),
+      U.uiRow(U.uiButton({ onclick: () => { s.reportDlg.open = true; } }, t('Report a problem…', { ja: '問題を報告…' }))),
     );
 
   // createApp(target, state, render). The components in the state are registered here.

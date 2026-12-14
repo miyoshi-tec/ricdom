@@ -1,4 +1,4 @@
-// 実ブラウザ回帰テスト: createMdEditor (src/mdEditor/mdEditor.ts)。
+// 実ブラウザ回帰テスト: createUiMdEditor (src/mdEditor/mdEditor.ts)。
 //
 // jsdom はレイアウトを持たない (scrollHeight/clientWidth/getComputedStyle の font metrics が
 // 常に 0 or 既定値) ため、「ミラー <pre> の折返し・高さが本物の textarea と一致する」という
@@ -9,7 +9,7 @@ import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { createMdEditor } from '../../src/mdEditor/mdEditor.js';
+import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
@@ -41,7 +41,7 @@ const contentWidth = (el: HTMLElement): number => {
   return el.clientWidth - parseFloat(cs.paddingLeft || '0') - parseFloat(cs.paddingRight || '0');
 };
 
-describe('実ブラウザ: createMdEditor', () => {
+describe('実ブラウザ: createUiMdEditor', () => {
   // 縦スクロールバーが出る (= 折返し高さがビューポートより大きい) 状態で、ミラーの
   // scrollHeight/幅/content 幅が textarea と一致することを確認する。box-sizing が
   // content-box (既定、.ric-textarea の CSS は border-box を指定しない) と border-box
@@ -57,11 +57,11 @@ describe('実ブラウザ: createMdEditor', () => {
     // box-sizing content-box/border-box の差がほぼ消えてしまい、この回帰を検知できない
     // (実際に検知漏れを踏んだ)。実運用と同じく必ずテーマを適用してから測る。
     applyTheme(app, { palette: 'light' });
-    let md: ReturnType<typeof createMdEditor>;
+    let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () =>
       md ? md({ value: MIXED_DOC, rows: 3, style: { boxSizing } }) : null,
     );
-    md = place(handle, createMdEditor());
+    md = place(handle, createUiMdEditor());
     await flush();
     await flush(250); // rAF + 200ms バックストップの同期を待つ
 
@@ -102,7 +102,7 @@ describe('実ブラウザ: createMdEditor', () => {
     const app = setupApp();
     app.style.width = '320px';
     let value = '';
-    let md: ReturnType<typeof createMdEditor>;
+    let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () =>
       md
         ? md({
@@ -113,7 +113,7 @@ describe('実ブラウザ: createMdEditor', () => {
           })
         : null,
     );
-    md = place(handle, createMdEditor());
+    md = place(handle, createUiMdEditor());
     await flush();
     await flush(250);
 
@@ -138,13 +138,13 @@ describe('実ブラウザ: createMdEditor', () => {
       return mirror ? (mirror.textContent ?? '').replace(zeroWidth, '') : null;
     };
     const body = '# title\n\n**bold** text';
-    let md: ReturnType<typeof createMdEditor>;
+    let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', { mode: 'split' }, (s) => {
       if (!md || s.mode === 'preview') return { tag: 'p', children: ['preview'] };
       const editor = md({ value: body });
       return s.mode === 'split' ? { tag: 'section', key: 'split', children: [editor] } : { tag: 'article', key: 'edit', children: [editor] };
     });
-    md = place(handle, createMdEditor());
+    md = place(handle, createUiMdEditor());
     await flush();
     await flush(250);
     expect(mirrorText()).toBe(body);
@@ -169,9 +169,9 @@ describe('実ブラウザ: createMdEditor', () => {
   it('ラッパー幅を変えると (ResizeObserver 経由で) 折返し高さが再同期される', async () => {
     const app = setupApp();
     app.style.width = '320px';
-    let md: ReturnType<typeof createMdEditor>;
+    let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: MIXED_DOC }) : null));
-    md = place(handle, createMdEditor());
+    md = place(handle, createUiMdEditor());
     await flush();
     await flush(250);
 
@@ -188,10 +188,10 @@ describe('実ブラウザ: createMdEditor', () => {
   it('textarea.scrollTop を変えて scroll を発火すると、ミラーの scrollTop も同じ値になる', async () => {
     const app = setupApp();
     app.style.width = '320px';
-    let md: ReturnType<typeof createMdEditor>;
+    let md: ReturnType<typeof createUiMdEditor>;
     const bigValue = Array.from({ length: 60 }, (_, i) => `line ${i}`).join('\n');
     const handle = createApp('#app', {}, () => (md ? md({ value: bigValue, rows: 4 }) : null));
-    md = place(handle, createMdEditor());
+    md = place(handle, createUiMdEditor());
     await flush();
     await flush(250);
 
@@ -206,9 +206,9 @@ describe('実ブラウザ: createMdEditor', () => {
 
   it('テーマ切替で .ric-md-heading の computed color が変わる', async () => {
     const app = setupApp();
-    let md: ReturnType<typeof createMdEditor>;
+    let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '# heading' }) : null));
-    md = place(handle, createMdEditor());
+    md = place(handle, createUiMdEditor());
     await flush();
     await flush(250);
 
@@ -232,9 +232,9 @@ describe('実ブラウザ: createMdEditor', () => {
 
   it('highlight:"none" では .ric-md-editor が存在せず、textarea の文字色は透明ではない', async () => {
     const app = setupApp();
-    let md: ReturnType<typeof createMdEditor>;
+    let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: 'plain text', highlight: 'none' }) : null));
-    md = place(handle, createMdEditor());
+    md = place(handle, createUiMdEditor());
     await flush();
 
     expect(app.querySelector('.ric-md-editor')).toBeNull();
@@ -246,9 +246,9 @@ describe('実ブラウザ: createMdEditor', () => {
 
   it('IME 変換中 (compositionstart→input→compositionend) でもミラーが正しく追従し、console error を出さない', async () => {
     const app = setupApp();
-    let md: ReturnType<typeof createMdEditor>;
+    let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '' }) : null));
-    md = place(handle, createMdEditor());
+    md = place(handle, createUiMdEditor());
     await flush();
     await flush(100);
 
@@ -276,9 +276,9 @@ describe('実ブラウザ: createMdEditor', () => {
   // 発火せず compositionend だけで同期されることを見て、その配線だけを直接確認する。
   it('compositionend 単体 (input イベントを発火しない) でもミラーが同期する — addEventListener 配線の直接確認', async () => {
     const app = setupApp();
-    let md: ReturnType<typeof createMdEditor>;
+    let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '' }) : null));
-    md = place(handle, createMdEditor());
+    md = place(handle, createUiMdEditor());
     await flush();
     await flush(250); // addEventListener が張られる (初回 sync) のを待つ
 
@@ -302,11 +302,11 @@ describe('実ブラウザ: createMdEditor', () => {
     const app = setupApp();
     app.style.width = '320px';
     applyTheme(app, { palette: 'light' });
-    let md: ReturnType<typeof createMdEditor>;
+    let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () =>
       md ? md({ value: MIXED_DOC, wrapperStyle: { height: '240px' }, style: { height: '100%' } }) : null,
     );
-    md = place(handle, createMdEditor());
+    md = place(handle, createUiMdEditor());
     await flush();
     await flush(250); // rAF + 200ms バックストップの同期を待つ
 
@@ -336,9 +336,9 @@ describe('実ブラウザ: createMdEditor', () => {
 
   it('consumer が textarea に当てた font-family がミラーにもコピーされる', async () => {
     const app = setupApp();
-    let md: ReturnType<typeof createMdEditor>;
+    let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: 'x', style: { fontFamily: 'monospace' } }) : null));
-    md = place(handle, createMdEditor());
+    md = place(handle, createUiMdEditor());
     await flush();
     await flush(250);
 

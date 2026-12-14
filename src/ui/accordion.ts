@@ -1,4 +1,4 @@
-// ricdom/ui — createAccordion (設計書 §3.4 部品契約 + 付録 E a11y)
+// ricdom/ui — createUiAccordion (設計書 §3.4 部品契約 + 付録 E a11y)
 //
 // v1 (ric_ui/composite/create_ui_accordion.js) の移植。開閉パネルリスト、内部状態付き。
 //
@@ -15,9 +15,9 @@
 // アニメーションする (scrollHeight 計測不要、v1 継承)。
 //
 // 使い方:
-//   置く: createApp('#app', { acc: createAccordion({ value: ['a'], items: [{ key: 'a', label: 'A', children: … }] }) }, …)
+//   置く: createApp('#app', { acc: createUiAccordion({ value: ['a'], items: [{ key: 'a', label: 'A', children: … }] }) }, …)
 //   描く: s.acc()   変える: s.acc({ value: ['a', 'b'] })   読む: s.acc.props.value
-//   アプリが値を持つ: createAccordion({ items, value: (s) => s.sections, onValueChange: (next) => { app.sections = next; } })
+//   アプリが値を持つ: createUiAccordion({ items, value: (s) => s.sections, onValueChange: (next) => { app.sections = next; } })
 
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now } from './internal/component.js';
@@ -56,11 +56,11 @@ let nextAccordionId = 0;
 
 /**
  * 開閉パネルリストを作る。状態を持つため、state の 1 段目に置く。
- *   createApp('#app', { acc: createAccordion({ items: [{ key: 'a', label: 'A', children: [...] }] }) }, (s) => s.acc())
+ *   createApp('#app', { acc: createUiAccordion({ items: [{ key: 'a', label: 'A', children: [...] }] }) }, (s) => s.acc())
  */
-export const createAccordion: (...args: CreateArgs<AccordionProps>) => AccordionInstance = (...args: unknown[]) => {
+export const createUiAccordion: (...args: CreateArgs<AccordionProps>) => AccordionInstance = (...args: unknown[]) => {
   const fid = ++nextAccordionId;
-  const guard: AttachGuard = createAttachGuard('createAccordion', { args });
+  const guard: AttachGuard = createAttachGuard('createUiAccordion', { args });
   const openValue = createPartValue<string[]>(guard, 'value', []);
 
   const headerId = (id: string): string => `ricdom-accordion-${fid}-${encodeURIComponent(id)}-header`;

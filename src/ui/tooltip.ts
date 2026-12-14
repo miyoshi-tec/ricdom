@@ -1,13 +1,13 @@
-// ricdom/ui — createTooltip (設計書 §3.4 部品契約 + §5/付録 E a11y)
+// ricdom/ui — createUiTooltip (設計書 §3.4 部品契約 + §5/付録 E a11y)
 //
 // v1 (ric_ui/popup/create_ui_tooltip.js) の移植 + a11y 新規実装 (aria-describedby / Esc)。
 // v1 との相違点は portal の描画先が host.portal になったこと (§3.5) のみ、
 // 位置計算 (top→bottom→right→left の優先順位) は v1 のロジックをそのまま使う。
-// Pos/posToStyle は `internal/popupPosition.ts` に切り出し、createPopup /
-// createDropdown と共有する (4 方向判定そのものは tooltip 固有なので移植しない)。
+// Pos/posToStyle は `internal/popupPosition.ts` に切り出し、createMenu /
+// createPopover と共有する (4 方向判定そのものは tooltip 固有なので移植しない)。
 //
 // 使い方:
-//   置く: createApp('#app', { tip: createTooltip() }, …)
+//   置く: createApp('#app', { tip: createUiTooltip() }, …)
 //   render 内: s.tip({ content: 'ヒントテキスト' }, uiButton('?'))
 //   1 つの部品を何か所にも描ける。場所ごとに、そこで渡した content と placement が使われる。
 
@@ -34,13 +34,13 @@ export type TooltipInstance = Component<TooltipProps, RicNode>;
 
 /**
  * hover/focus で表示するツールチップを作る。状態を持つため、state の 1 段目に置く。
- *   createApp('#app', { tip: createTooltip() }, (s) => s.tip({ content: 'ヒント' }, uiButton('?')))
+ *   createApp('#app', { tip: createUiTooltip() }, (s) => s.tip({ content: 'ヒント' }, uiButton('?')))
  */
 // 1 つの部品を何か所にも使うので、作るときは何も渡さなくてよい (content は使う場所で渡す)
-export const createTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNode>) => TooltipInstance = (...args: unknown[]) => {
+export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNode>) => TooltipInstance = (...args: unknown[]) => {
   const id = ++nextTooltipId;
   const tooltipId = `ricdom-tooltip-${id}`;
-  const guard: AttachGuard = createAttachGuard('createTooltip', { topLayer: true, args });
+  const guard: AttachGuard = createAttachGuard('createUiTooltip', { topLayer: true, args });
 
   let isOpen = false;
   let pos: Pos = {};
@@ -150,7 +150,7 @@ export const createTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNode>
     return span(
       {
         class: 'ric-tooltip',
-        // dropdownTrigger/popupTrigger と同じ理由で追加 (#2 の役割棚卸し、2.0.0-alpha.8):
+        // 役割の棚卸しで追加 (#2、2.0.0-alpha.8):
         // ホバー/フォーカス対象のトリガーそのものと、portal 側に出る本体 (tooltip role) を
         // CSS/E2E から別々に掴めるようにする。
         'data-ricdom-role': UI_ROLE.tooltipTrigger,

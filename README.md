@@ -73,13 +73,10 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
   ricdom.createApp('#app', {
     theme: createTheme({ palette: 'light' }), // or dark, teal, cyber, aqua, glass, glass-dark
     name: '',
-    dialog: createDialog(
-      { title: 'Hello', trigger: uiButton({ variant: 'primary' }, 'Greet') },
-      (s) => `Nice to meet you, ${s.name}.`,
-    ),
+    dialog: createDialog({ title: 'Hello' }, (s) => `Nice to meet you, ${s.name}.`),
   }, (s) => uiRow(
     bindInput(s, 'name', { placeholder: 'Your name' }),
-    s.dialog(),
+    uiButton({ variant: 'primary', onclick: () => { s.dialog.open = true; } }, 'Greet'),
   ));
 </script>
 ```
@@ -168,7 +165,7 @@ is published under the `alpha` tag — see [Quick start](#quick-start).)
   named exports, plus a CLI that fetches and converts any [Lucide](https://lucide.dev/)
   icon on demand. Icon path data is never meant to be hand-written.
 - **`ricdom/md-editor`** — opt-in, own IIFE, adds nothing to `ricdom/ui`'s bundle.
-  `createMdEditor` gives a `uiTextarea` that colors Markdown syntax as you type.
+  `createUiMdEditor` gives a `uiTextarea` that colors Markdown syntax as you type.
 - Not in the box: an LZ self-extracting build. For single-file distribution
   without gzip, use the separate MIT tool
   [ricdom-lz](https://github.com/miyoshi-tec/ricdom-lz) (needs `'unsafe-eval'` in CSP;
@@ -221,12 +218,17 @@ app.todos[0].done = true;          // NOT tracked: two levels in
 app.user = { ...app.user, address: { ...app.user.address, city: 'Kyoto' } };
 ```
 
-**2. A component that keeps its own state goes on the first level of the app's state.** Plain
-components (`uiButton`, `uiInput`, …) are functions you call inside `render`. A dialog, a
-popup, a toast, tabs and the like (`createDialog`, `createPopup`, `createToast`,
-`createTabs`, …) keep state of their own, such as open or closed. Put each one directly in
-the state you give to `createApp`, with its settings and content; anywhere else (made inside
-`render`, or nested deeper in the state) it draws nothing and logs one error:
+**2. The name says how to use a component.**
+
+| Name | Where it goes | Called in `render`? |
+|---|---|---|
+| `ui…` (`uiButton`, `uiInput`, …) | nowhere: it is a function | yes, where it shows |
+| `create…` (`createDialog`, `createMenu`, `createPopover`, `createToast`, `createTheme`) | the first level of the app's state | no: it has no place on the page |
+| `createUi…` (`createUiTabs`, `createUiSplitter`, `createUiTooltip`, …) | the first level of the app's state | yes, where it shows |
+
+A component whose name starts with `create` keeps state of its own, such as open or closed. Put
+each one directly in the state you give to `createApp`, with its settings and content; anywhere
+else (made inside `render`, or nested deeper in the state) it draws nothing and logs one error:
 
 ```js
 ricdom.createApp(
@@ -237,13 +239,13 @@ ricdom.createApp(
 ```
 
 Making, changing and drawing such a component are the same call, `f(props?, ...children)`:
-`createDialog({ title: 'Hello', trigger: 'Greet' }, 'Hi')` makes it, `s.dialog()` draws its button inside `render`,
+`createUiTabs({ items })` makes it and `s.tabs()` draws it inside `render`;
 `s.dialog.open = true` (or `s.dialog({ open: true })`) changes it from an event handler, and
 `s.dialog.open` reads what it holds now — its props are read and written like those of an
 object, so `bindSelect(s.theme, 'palette', …)` works on a component too. A value you give stays as it was; a function `(s) => …` is called at every draw, so
-content that reads the state is given as a function. `render` calls a component only where it
-puts something on the page, like any `ui…` function: a toast, the theme, and a dialog or menu
-without `trigger` have no place on the page, so `render` does not call them.
+content that reads the state is given as a function. A dialog, a menu and a popover are opened
+by a button of your own: `s.dialog.open = true`, or `s.menu.openAt(button)` for a menu or a
+popover, which opens below that button.
 
 ## Learn more
 

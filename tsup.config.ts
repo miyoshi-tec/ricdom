@@ -202,7 +202,7 @@ export default defineConfig([
   {
     // ricdom/md-editor サブパスの ESM/CJS + 型宣言 (opt-in、App-C パイロット第 5 号
     // からの要望、2.0.0-alpha.16)。`ricdom/ui` の一部として ui.js には含めない —
-    // createMdEditor/tokenizeMarkdown を必要としない既存 consumer の `ricdom/ui` バンドル
+    // createUiMdEditor/tokenizeMarkdown を必要としない既存 consumer の `ricdom/ui` バンドル
     // サイズに一切影響を与えないための独立サブパス (src/mdEditor/index.ts のヘッダコメント
     // 参照)。src/ui/internal/* の値・型を import するが、実行時はそのままバンドルに
     // インライン化されるだけで `ricdom/ui` への実行時依存にはならない (コアとの関係と同じ
@@ -219,7 +219,7 @@ export default defineConfig([
   },
   {
     // ricdomMdEditor IIFE (production)。`<script src>` 1 本 (ricdom-md-editor) だけでも
-    // createMdEditor が動く自己完結ビルド — ただし見た目 (CSS) は `ricdom-ui.css` 側にしか
+    // createUiMdEditor が動く自己完結ビルド — ただし見た目 (CSS) は `ricdom-ui.css` 側にしか
     // 無いので、実際に使うには結局それも読み込む (src/mdEditor/index.ts 参照)。
     entry: { 'ricdom-md-editor': 'src/mdEditor/index.ts' },
     format: ['iife'],

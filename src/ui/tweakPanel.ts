@@ -1,4 +1,4 @@
-// ricdom/ui — createTweakPanel (設計書 §3.4 部品契約 + 付録 E a11y)
+// ricdom/ui — createUiTweakPanel (設計書 §3.4 部品契約 + 付録 E a11y)
 //
 // v1 (ric_ui/composite/ui_tweak.js: create_ui_tweak_panel / ui_tweak_panel / ui_tweak_row /
 // ui_tweak_folder) の移植。dat.GUI / Tweakpane ライクなパラメータ調整パネル。
@@ -9,11 +9,11 @@
 //     2 factory に分かれていたが、v2 は 1 部品の props (`data`+`keys` / `rows` / `title` /
 //     `width`) に統合した — 呼び出し側が毎 render 呼ぶ契約は同じなので tier3 の
 //     「静的配列だと get が再評価されない」問題 (v1 の ctx 関数渡し要件) がそもそも起きない。
-//   - folder は v1 のネイティブ `<details>` を廃止し、createAccordion と同じ
+//   - folder は v1 のネイティブ `<details>` を廃止し、createUiAccordion と同じ
 //     `<button aria-expanded aria-controls>` + `role="region"` パターンに変更 (a11y、
 //     設計書付録 E)。開閉状態は v1 の DOM 自前管理 (`<details open>`) と違い、この部品が
 //     `path` (データのキー鎖を `.` 区切りにしたもの) をキーに JS state として保持する。
-//     閉じたパネルは createAccordion と同じく `inert` 属性でフォーカスと a11y ツリーから
+//     閉じたパネルは createUiAccordion と同じく `inert` 属性でフォーカスと a11y ツリーから
 //     除外する (role="region" は維持。2.0.0-alpha.23 で `hidden` から変更 — CSS の
 //     `display: grid` が UA の `[hidden]` に勝つため hidden は無効だった)。
 //   - 開いている folder は `openFolders` (path の配列)。`onOpenFoldersChange(next, { path })` に次の状態の全体を渡す。
@@ -39,7 +39,7 @@
 //   ③ rows に自由 RicNode … 自前で組んだ行 (uiInput 等) をそのまま末尾に追加
 //
 // 使い方:
-//   置く: createApp('#app', { tweak: createTweakPanel({ … 下の指定 … }) }, …)   描く: s.tweak()
+//   置く: createApp('#app', { tweak: createUiTweakPanel({ … 下の指定 … }) }, …)   描く: s.tweak()
 //   指定:
 //   ({
 //     title: 'パラメータ',
@@ -62,7 +62,7 @@ import { uiColor } from './color.js';
 import { button, div, fieldset, label as labelTag, legend, pre, span } from './internal/tags.js';
 
 // 開閉インジケータ (chevron-down)。閉=下向き、開=CSS で 180° 回転して上向き
-// (createAccordion.ts と同じ descriptor、v1 継承。形は Feather の chevron-down、THIRD_PARTY_NOTICES.md)。
+// (createUiAccordion.ts と同じ descriptor、v1 継承。形は Feather の chevron-down、THIRD_PARTY_NOTICES.md)。
 const CHEVRON_DOWN = { p: 'm6 9 6 6 6-6' };
 
 // ─────────────────────────────────────────────────────────────
@@ -438,7 +438,7 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
         id: bodyId,
         role: 'region',
         'aria-labelledby': headerId,
-        // 閉じた folder は inert でフォーカス (Tab) と a11y ツリーから除外する (createAccordion
+        // 閉じた folder は inert でフォーカス (Tab) と a11y ツリーから除外する (createUiAccordion
         // と同じ、2.0.0-alpha.23 App-M 報告)。以前の `hidden` は、CSS の
         // `.ric-tweak-folder__body { display: grid }` (grid-template-rows のクローズ
         // アニメーション用) が UA の `[hidden] { display: none }` に勝つため無効で、閉じていても
@@ -459,7 +459,7 @@ const safeGetOverrideValue = (label: string, get: () => unknown): unknown => {
   try {
     return get();
   } catch (e) {
-    console.error(`ricdom: keys.get ('${label}') of createTweakPanel threw.`, e);
+    console.error(`ricdom: keys.get ('${label}') of createUiTweakPanel threw.`, e);
     return undefined;
   }
 };
@@ -468,7 +468,7 @@ const safeSetOverrideValue = (label: string, set: (v: unknown) => void, val: unk
   try {
     set(val);
   } catch (e) {
-    console.error(`ricdom: keys.set ('${label}') of createTweakPanel threw.`, e);
+    console.error(`ricdom: keys.set ('${label}') of createUiTweakPanel threw.`, e);
   }
 };
 
@@ -480,7 +480,7 @@ const buildDataDrivenRow = (k: string, data: Record<string, unknown>, ov: TweakK
   // 宣言 (const) を含まない形で書く: `if (定数) { const … }` は、条件が false に畳まれても min に残る (実測)
   if ((bakedDevMode ?? isDevMode()) && ov) {
     checkProps(
-      `createTweakPanel keys (${path})`,
+      `createUiTweakPanel keys (${path})`,
       ov,
       {
         label: 'any', type: 'string', min: 'number', max: 'number', step: 'number', options: 'array', disabled: 'boolean', placeholder: 'string', maxlength: 'number',
@@ -541,18 +541,18 @@ const buildRows = (data: Record<string, unknown>, keys: TweakKeys, pathPrefix: s
 };
 
 // ─────────────────────────────────────────────────────────────
-// createTweakPanel
+// createUiTweakPanel
 // ─────────────────────────────────────────────────────────────
 
 let nextFactoryId = 0;
 
 /**
  * dat.GUI 風のパラメータ調整パネルを作る。状態を持つため、state の 1 段目に置く。
- *   createApp('#app', { tweak: createTweakPanel({ title: 'パラメータ', data: (s) => s.params }) }, (s) => s.tweak())
+ *   createApp('#app', { tweak: createUiTweakPanel({ title: 'パラメータ', data: (s) => s.params }) }, (s) => s.tweak())
  */
-export const createTweakPanel: (...args: CreateArgs<TweakPanelProps>) => TweakPanelInstance = (...args: unknown[]) => {
+export const createUiTweakPanel: (...args: CreateArgs<TweakPanelProps>) => TweakPanelInstance = (...args: unknown[]) => {
   const fid = ++nextFactoryId;
-  const guard: AttachGuard = createAttachGuard('createTweakPanel', { args });
+  const guard: AttachGuard = createAttachGuard('createUiTweakPanel', { args });
   const openValue = createPartValue<string[]>(guard, 'openFolders', []);
   const told = new Map<string, Set<string>>();
 

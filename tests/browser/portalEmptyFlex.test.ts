@@ -23,7 +23,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, place, setupApp } from '../_helpers/dom.js';
+import { flush, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -52,22 +52,21 @@ describe('実ブラウザ: 空の portal は flex/grid の gap に数えられ�
 
   it('dialog を開くと portal の computed display が none でなくなり、閉じて空に戻ると再び none になる', async () => {
     const app = makeFlexGapTarget();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp(app, {}, () => (dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null));
-    dlg = place(handle, createDialog());
+    // dialog は画面に場所が無いので render では呼ばない (2.0.0-alpha.48)。開くボタンはアプリが書く
+    const handle = createApp(app, { dlg: createDialog({ title: 't' }, '本文') }, (s) => ({ tag: 'button', onclick: () => { s.dlg.open = true; }, children: ['開く'] }));
     await flush();
 
     const portal = app.querySelector(PORTAL_SELECTOR) as HTMLElement;
     expect(getComputedStyle(portal).display).toBe('none');
 
-    const trigger = app.querySelector('button')!;
-    trigger.click();
+    const opener = app.querySelector('button')!;
+    opener.click();
     await flush(300); // entrance animationend を待つ (uiDialog.test.ts と同じ待ち方)
 
     expect(portal.childElementCount).toBeGreaterThan(0);
     expect(getComputedStyle(portal).display).not.toBe('none');
 
-    (dlg({ open: false }));
+    handle.dlg.open = false;
     await flush(300); // exit animationend を待つ
 
     expect(portal.childElementCount).toBe(0);

@@ -10,7 +10,7 @@
 // createApp() ごとに一意なので、これを WeakMap のキーにする — app が GC されれば
 // レジストリごと回収される (v1 の無制限成長問題が構造的に起きない)。
 //
-// createPopup (menu) と createDropdown (popover) の両方がここを共有する。
+// createMenu (menu) と createPopover (popover) の両方がここを共有する。
 // 「popup 系」全体で 1 つ開いたら他を閉じる、という UX 上の意味も v1 を踏襲する
 // (メニューとドロップダウンが同時に複数開いているのは基本的にユーザーの意図に反する)。
 

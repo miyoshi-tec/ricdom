@@ -1,4 +1,4 @@
-// 実ブラウザ契約テスト: createTooltip はキーボードのフォーカスでも出て、説明が読み上げの対象になる
+// 実ブラウザ契約テスト: createUiTooltip はキーボードのフォーカスでも出て、説明が読み上げの対象になる
 // (2.0.0-alpha.36)。
 //
 // 背景 (サンプル 13 を書く過程で見つかった): tooltip は包む側の `<span class="ric-tooltip">` に
@@ -16,7 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
-import { createTooltip } from '../../src/ui/tooltip.js';
+import { createUiTooltip } from '../../src/ui/tooltip.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { place, settled, setupApp, until } from '../_helpers/dom.js';
@@ -32,17 +32,17 @@ const mount = async (children: unknown = [{ tag: 'button', id: 'target', childre
   applyTheme(app, { palette: 'light' });
   app.style.padding = '80px';
   await parkPointer(); // 前のテストが残したポインタでホバーにならないように
-  let tip: ReturnType<typeof createTooltip>;
+  let tip: ReturnType<typeof createUiTooltip>;
   const handle = createApp('#app', {}, () => ({
     tag: 'div',
     children: [{ tag: 'button', id: 'before', children: ['before'] }, tip ? tip({ content: '保存します' }, children as never) : null, { tag: 'button', id: 'after', children: ['after'] }],
   }));
-  tip = place(handle, createTooltip({ content: '保存します' }));
+  tip = place(handle, createUiTooltip({ content: '保存します' }));
   handle.renderNow();
   return { app, handle };
 };
 
-describe('実ブラウザ: createTooltip はフォーカスでも出る (2.0.0-alpha.36)', () => {
+describe('実ブラウザ: createUiTooltip はフォーカスでも出る (2.0.0-alpha.36)', () => {
   it('Tab で中のボタンに移ると出て、次へ移ると消える', async () => {
     const { handle } = await mount();
     document.getElementById('before')!.focus();

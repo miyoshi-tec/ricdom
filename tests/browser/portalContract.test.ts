@@ -1,9 +1,9 @@
-// 実ブラウザ回帰テスト: ポータル部品 (popup/dropdown/tooltip/toast/dialog) の共通コントラクト
+// 実ブラウザ回帰テスト: ポータル部品 (menu/popover/tooltip/toast/dialog) の共通コントラクト
 // (2.0.0-alpha.3、パイロット第 2 号からのテスト戦略提案 #1)。
 //
 // 方針 (統括の指示): 「部品内部の決定 (class 名・inline 値) ではなく、利用者が観測できる
 // 結果 (どこに出る・何にフォーカスがあるか・閉じたか) を assert する」。個々の部品テスト
-// (uiPopup.test.ts 等) は各部品固有の挙動を見るが、このファイルは 5 部品共通で成り立つべき
+// (uiMenu.test.ts 等) は各部品固有の挙動を見るが、このファイルは 5 部品共通で成り立つべき
 // 契約をパラメタライズして検証する:
 //   (a) 開いた本体の getBoundingClientRect() が viewport 内
 //   (b) 本体の computed position が fixed (該当する要素で)
@@ -11,19 +11,20 @@
 //       開いても、target 内の兄弟コンテンツの rect が開く前後で変わらない
 //       (#9 の再現条件そのもの — `.ric-dropdown__body` に position:fixed が無いと、
 //       portal 内の本体が通常フローの高さを持ち、同じ flex 列に並ぶ兄弟を押し込んでいた)
-// トリガーを持つ部品 (popup/dropdown/tooltip) は、本体がトリガーから妥当な距離
-// (ここでは 32px) にあることも確認する。dialog はトリガーはあるが本体は viewport 中央に
-// 固定表示される設計 (トリガーへの anchor ではない) なので距離チェックは対象外、
-// toast はそもそもトリガーを持たない (queue に push するだけの通知 UI) ので対象外 —
+// 基準の要素に合わせて開く部品 (menu/popover はアプリのボタンから openAt で、tooltip はホバーした要素)
+// は、本体がその要素から妥当な距離 (ここでは 32px) にあることも確認する。dialog は開くボタンはあるが
+// 本体は viewport 中央に固定表示される設計 (ボタンへの anchor ではない) なので距離チェックは対象外、
+// toast はそもそも基準の要素を持たない (queue に push するだけの通知 UI) ので対象外 —
 // どちらも理由をコメントで明記し、テストを skip するのではなく最初から対象リストに
 // 含めない形にする。
 
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
-import { createPopup } from '../../src/ui/popup.js';
-import { createDropdown } from '../../src/ui/dropdown.js';
-import { createTooltip } from '../../src/ui/tooltip.js';
+import { uiButton } from '../../src/ui/button.js';
+import { createMenu } from '../../src/ui/menu.js';
+import { createPopover } from '../../src/ui/popover.js';
+import { createUiTooltip } from '../../src/ui/tooltip.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
@@ -39,14 +40,14 @@ const makeFlexColumnTarget = (): HTMLDivElement => {
   app.style.display = 'flex';
   app.style.flexDirection = 'column';
   app.style.height = '100vh';
-  // flex item の既定 align-items:stretch のままだと、トリガー <button> 自身がコンテナの
+  // flex item の既定 align-items:stretch のままだと、開くボタンの <button> 自身がコンテナの
   // クロス軸幅 (= viewport 幅) いっぱいに引き伸ばされてしまい、それを基準に
-  // computeAnchoredLeft / label モードの minWidth を計算する dropdown の位置計算が
+  // computeAnchoredLeft / ボタンの幅からの minWidth を計算する popover の位置計算が
   // 意図せず巨大な幅を測ってしまう (テスト環境固有のノイズ、#9 の再現条件とは無関係) —
   // 兄弟を自然な幅のまま並べるため flex-start にする。
   app.style.alignItems = 'flex-start';
-  // トリガーが viewport の左端ぎりぎりに来ると、水平方向のはみ出し clamp を持たない
-  // createTooltip (popup/dropdown と違い computeAnchoredLeft/clampLeft を使わない、
+  // 基準の要素が viewport の左端ぎりぎりに来ると、水平方向のはみ出し clamp を持たない
+  // createUiTooltip (menu/popover と違い computeAnchoredLeft/clampLeft を使わない、
   // 中心揃え + transform:translateX(-50%) のみ) が左にはみ出す — これは #9 の再現対象
   // (position:fixed の有無) とは無関係な、tooltip 側の既知の制約 (今回の 4 件のバグ修正
   // 対象外) なので、テスト環境側で余白を確保して踏まないようにする。
@@ -57,30 +58,35 @@ const makeFlexColumnTarget = (): HTMLDivElement => {
 interface PortalCase {
   name: string;
   bodySelector: string;
-  /** トリガーからの距離チェックをするか (無い場合は build() 呼び出しコメントに理由あり) */
+  /** 基準の要素 (triggerEl) からの距離チェックをするか (無い場合は build() 呼び出しコメントに理由あり) */
   hasAnchorTrigger: boolean;
   build: () => Promise<{
     app: HTMLDivElement;
+    /** 開くのに使う要素 (menu/popover/dialog はアプリの開くボタン、tooltip はホバーする要素) */
     triggerEl: HTMLElement | null;
     open: () => Promise<void>;
   }>;
 }
 
+// menu / popover を state の 1 段目に置き、兄弟と、アプリが書く開くボタン (.opener) を描く
+// (2.0.0-alpha.48 で部品の開くボタン (trigger) を廃止。部品は画面に場所を持たず、render では呼ばない)
+const mountFloating = (part: ReturnType<typeof createMenu> | ReturnType<typeof createPopover>, label: string, withSibling: boolean) => {
+  const handle = createApp('#app', { part }, (s) => [
+    withSibling ? { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] } : null,
+    uiButton({ class: 'opener', 'aria-expanded': String(s.part.open), onclick: (ev: MouseEvent) => s.part.openAt(ev.currentTarget) }, label),
+  ]);
+  return { handle, opener: document.querySelector('#app .opener') as HTMLElement };
+};
+
 const CASES: PortalCase[] = [
   {
-    name: 'createPopup',
+    name: 'createMenu',
     bodySelector: '[data-ricdom-role="popup"]',
     hasAnchorTrigger: true,
     build: async () => {
       const app = makeFlexColumnTarget();
-      let menu: ReturnType<typeof createPopup>;
-      const handle = createApp('#app', {}, () => [
-        { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
-        menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
-      ]);
-      menu = place(handle, createPopup());
+      const { opener: triggerEl } = mountFloating(createMenu({ tag: 'button', class: 'ric-button', children: ['A'] }), '⋯', true);
       await flush();
-      const triggerEl = app.querySelector('button') as HTMLElement;
       return {
         app,
         triggerEl,
@@ -92,19 +98,13 @@ const CASES: PortalCase[] = [
     },
   },
   {
-    name: 'createDropdown',
+    name: 'createPopover',
     bodySelector: '[data-ricdom-role="dropdown"]',
     hasAnchorTrigger: true,
     build: async () => {
       const app = makeFlexColumnTarget();
-      let dd: ReturnType<typeof createDropdown>;
-      const handle = createApp('#app', {}, () => [
-        { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
-        dd ? dd() : null,
-      ]);
-      dd = place(handle, createDropdown({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }));
+      const { opener: triggerEl } = mountFloating(createPopover({ tag: 'div', children: ['項目'] }), '選択肢', true);
       await flush();
-      const triggerEl = app.querySelector('button') as HTMLElement;
       return {
         app,
         triggerEl,
@@ -116,17 +116,17 @@ const CASES: PortalCase[] = [
     },
   },
   {
-    name: 'createTooltip',
+    name: 'createUiTooltip',
     bodySelector: '[data-ricdom-role="tooltip"]',
     hasAnchorTrigger: true,
     build: async () => {
       const app = makeFlexColumnTarget();
-      let tip: ReturnType<typeof createTooltip>;
+      let tip: ReturnType<typeof createUiTooltip>;
       const handle = createApp('#app', {}, () => [
         { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
         tip ? tip() : null,
       ]);
-      tip = place(handle, createTooltip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }));
+      tip = place(handle, createUiTooltip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }));
       await flush();
       // aria-describedby を持つ <span class="ric-tooltip"> が onmouseenter を持つ実要素
       // (中の <button> ではない、tooltip.ts の ev.currentTarget 参照)。
@@ -170,18 +170,17 @@ const CASES: PortalCase[] = [
   {
     name: 'createDialog',
     bodySelector: '[data-ricdom-role="dialog"]',
-    // dialog は viewport 中央に固定表示される設計で、トリガーの隣に anchor されるわけ
-    // ではない (popup/dropdown/tooltip と違い位置計算そのものが無い) ため、距離チェックは
+    // dialog は viewport 中央に固定表示される設計で、開くボタンの隣に anchor されるわけ
+    // ではない (menu/popover/tooltip と違い位置計算そのものが無い) ため、距離チェックは
     // 対象外とする。
     hasAnchorTrigger: false,
     build: async () => {
       const app = makeFlexColumnTarget();
-      let dlg: ReturnType<typeof createDialog>;
-      const handle = createApp('#app', {}, () => [
+      // 指定と本文は作るときに渡す。画面に場所が無いので render では呼ばず、アプリのボタンで開く
+      createApp('#app', { dlg: createDialog({ title: 't' }, '本文') }, (s) => [
         { tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] },
-        dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null,
+        { tag: 'button', onclick: () => { s.dlg.open = true; }, children: ['開く'] },
       ]);
-      dlg = place(handle, createDialog());
       await flush();
       const triggerEl = app.querySelector('button') as HTMLElement;
       return {
@@ -196,23 +195,23 @@ const CASES: PortalCase[] = [
   },
 ];
 
-// #14 (2.0.0-alpha.5): popup (トリガー経路) と dropdown 共通の横幅測定バグ。
+// #14 (2.0.0-alpha.5): menu (要素に合わせて開く経路) と popover 共通の横幅測定バグ。
 // 実測 render (visibility:hidden) の間、本体が `left: rect.left` のままだと、
 // position:fixed + 幅未指定 (shrink-to-fit) の本体が使える横幅が
-// `innerWidth - rect.left` に制限され、トリガーが viewport 右端に近いと折り返し可能な
-// 長文が本来より狭く折り返されて offsetWidth が過小に測られる (uiDropdown.test.ts /
-// uiPopup.test.ts の個別再現テストと同じ原因)。ここでは「部品固有の値ではなく利用者が
+// `innerWidth - rect.left` に制限され、開いたボタンが viewport 右端に近いと折り返し可能な
+// 長文が本来より狭く折り返されて offsetWidth が過小に測られる (uiPopover.test.ts /
+// uiMenu.test.ts の個別再現テストと同じ原因)。ここでは「部品固有の値ではなく利用者が
 // 観測できる結果を見る」というこのファイルの方針に沿い、offsetWidth が本来幅 (viewport
-// 左端近くのトリガーで開いたときの幅) と一致するかを popup/dropdown 共通の形で検証する
+// 左端近くのボタンから開いたときの幅) と一致するかを menu/popover 共通の形で検証する
 // (パイロット第 2 号からの「部品横断で捕まえる」提案への対応)。tooltip は
 // computeAnchoredLeft 系のロジックを使わない (中心揃え + transform のみ) ため対象外、
-// toast/dialog はそもそも横幅がトリガー位置に依存しないため対象外。
+// toast/dialog はそもそも横幅が開くボタンの位置に依存しないため対象外。
 const LONG_TEXT = 'Alpha bravo charlie delta echo';
 
 interface WidthCase {
   name: string;
   bodySelector: string;
-  build: (triggerStyle: { left?: string; right?: string }) => Promise<{ width: number; right: number }>;
+  build: (openerStyle: { left?: string; right?: string }) => Promise<{ width: number; right: number }>;
 }
 
 const measureBody = (app: HTMLElement, bodySelector: string): { width: number; right: number } => {
@@ -222,34 +221,28 @@ const measureBody = (app: HTMLElement, bodySelector: string): { width: number; r
 
 const WIDTH_CASES: WidthCase[] = [
   {
-    name: 'createPopup (トリガー経路)',
+    name: 'createMenu (openAt(要素) の経路)',
     bodySelector: '[data-ricdom-role="popup"]',
-    build: async (triggerStyle) => {
+    build: async (openerStyle) => {
       const app = setupApp();
-      let menu: ReturnType<typeof createPopup>;
-      // `.ric-button` は white-space:nowrap を持つため使わない (uiPopup.test.ts と同じ理由)。
-      const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'div', children: [LONG_TEXT] }) : null));
-      menu = place(handle, createPopup());
+      // `.ric-button` は white-space:nowrap を持つため使わない (uiMenu.test.ts と同じ理由)。
+      const { opener } = mountFloating(createMenu({ tag: 'div', children: [LONG_TEXT] }), '⋯', false);
       await flush();
-      const trigger = app.querySelector('button')!;
-      Object.assign(trigger.style, { position: 'fixed', top: '50px' }, triggerStyle);
-      trigger.click();
+      Object.assign(opener.style, { position: 'fixed', top: '50px' }, openerStyle);
+      opener.click();
       await flush(100);
       return measureBody(app, '[data-ricdom-role="popup"]');
     },
   },
   {
-    name: 'createDropdown',
+    name: 'createPopover',
     bodySelector: '[data-ricdom-role="dropdown"]',
-    build: async (triggerStyle) => {
+    build: async (openerStyle) => {
       const app = setupApp();
-      let dd: ReturnType<typeof createDropdown>;
-      const handle = createApp('#app', {}, () => (dd ? dd() : null));
-      dd = place(handle, createDropdown({ trigger: '選択肢' }, { tag: 'div', children: [LONG_TEXT] }));
+      const { opener } = mountFloating(createPopover({ tag: 'div', children: [LONG_TEXT] }), '選択肢', false);
       await flush();
-      const trigger = app.querySelector('button')!;
-      Object.assign(trigger.style, { position: 'fixed', top: '50px' }, triggerStyle);
-      trigger.click();
+      Object.assign(opener.style, { position: 'fixed', top: '50px' }, openerStyle);
+      opener.click();
       await flush(100);
       return measureBody(app, '[data-ricdom-role="dropdown"]');
     },
@@ -291,7 +284,7 @@ describe('実ブラウザ: ポータル部品の共通コントラクト', () =>
       });
 
       if (c.hasAnchorTrigger) {
-        it('本体がトリガーから妥当な距離 (32px 以内) にある', async () => {
+        it('本体が基準の要素から妥当な距離 (32px 以内) にある', async () => {
           const { app, open, triggerEl } = await c.build();
           await open();
           const body = app.querySelector(c.bodySelector) as HTMLElement;
@@ -316,16 +309,16 @@ describe('実ブラウザ: ポータル部品の共通コントラクト', () =>
   }
 });
 
-// light dismiss (#A、2.0.0-alpha.12、パイロット第 10 号・App-F からの報告)。popup/dropdown の
-// 個別テスト (uiPopup.test.ts/uiDropdown.test.ts) が詳細を見るのに対し、このファイルの方針
+// light dismiss (#A、2.0.0-alpha.12、パイロット第 10 号・App-F からの報告)。menu/popover の
+// 個別テスト (uiMenu.test.ts/uiPopover.test.ts) が詳細を見るのに対し、このファイルの方針
 // (部品横断で「利用者が観測できる結果」を見る) に合わせて、5 部品のうち実際に外側クリックで
-// 閉じる契約を持つ 2 部品 (popup/dropdown) だけを対象に「本体が消える」「そのクリックが下の
+// 閉じる契約を持つ 2 部品 (menu/popover) だけを対象に「本体が消える」「そのクリックが下の
 // 要素まで届く」を確認する。tooltip はホバー/フォーカスで開閉し外側クリックの契約を持たない、
 // toast はそもそも閉じる操作の対象ではない (queue 経由の通知)、dialog は独自の overlay
 // (`.ric-dialog__overlay`、pointer-events:auto のまま、クリックを吸うモーダル背景として
 // 意図的に維持) を持ち今回のスコープ外 — いずれも対象から外す理由をここに明記する。
 describe('実ブラウザ: ポータル部品の light dismiss (外側 pointerdown で閉じ、下の要素にクリックが届く、2.0.0-alpha.12)', () => {
-  const LIGHT_DISMISS_CASES = CASES.filter((c) => c.name === 'createPopup' || c.name === 'createDropdown');
+  const LIGHT_DISMISS_CASES = CASES.filter((c) => c.name === 'createMenu' || c.name === 'createPopover');
 
   for (const c of LIGHT_DISMISS_CASES) {
     it(`${c.name}: 外側の要素をクリックすると閉じ、そのクリックが下の要素まで届く`, async () => {
@@ -343,7 +336,7 @@ describe('実ブラウザ: ポータル部品の light dismiss (外側 pointerdo
 
       // userEvent.click (実マウスイベント列 = pointerdown を含む) を使う — `.click()`
       // (プログラム的呼び出し) は 'click' イベントのみで pointerdown を発火しないため、
-      // light dismiss の再現には userEvent 経由が必須 (uiPopup.test.ts と同じ理由)。
+      // light dismiss の再現には userEvent 経由が必須 (uiMenu.test.ts と同じ理由)。
       await userEvent.click(outsideBtn);
       await until(() => app.querySelector(c.bodySelector) === null, '外側クリックで本体が閉じて DOM から消える');
 

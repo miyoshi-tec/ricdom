@@ -5,38 +5,80 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.0.0-alpha.48] — `render` calls a component only where it shows on the page, and `createFocusWhen` is removed
+## [2.0.0-alpha.48] — The name of a component says how to use it; `trigger` and `createFocusWhen` are removed
 
 From a test in which an AI wrote an app with ricdom for the first time: `createTheme` and
 `createToast` are not called in `render`, but `createDialog` had to be, and nothing in the names
-told why.
+told why. **This version renames components and removes props: every app has to change** (the
+table below is the whole list; all of it is renaming or writing your own button).
 
 ### Changed
 
-- **`render` calls a `create…` component only where it puts something on the page**, as it writes
-  `uiButton(…)` where the button goes. Two rules now say how to use any of them: a `create…`
-  component keeps state of its own and goes on the first level of the state; `render` calls it
-  where it shows on the page. A dialog or popup without `trigger`, `createToast` and
-  `createTheme` have no place on the page and are not called. A dialog, popup or dropdown with
-  `trigger` is called where its button goes; tabs, splitters and the other in-place components
-  where they appear.
-- A dialog or popup without `trigger` now works without the call: it opens, closes (also its
-  closing animation), follows the state with its function props and children, takes the focus
-  and gives it back, and closes on Escape. Until `2.0.0-alpha.47` it had to be called at every
-  draw: a dialog that was not called did not open, a popup opened with `openAt()` showed an empty
-  body, and a dialog that stopped being called while open did not close.
-- **What to change in an app**: nothing has to change. Remove the calls of dialogs and menus
-  without `trigger` from `render` (and of `createToast` / `createTheme`, if any): the development
-  build now warns `render calls a createDialog() component that has no place on the page`. A
-  call still works as before; props and children given there are still merged. If a menu's items
-  were given only in that call (`s.menu((s) => items)` in `render`), give them when you make it:
-  `createPopup((s) => items)`.
+- **Three prefixes, three ways to use a component.**
+
+  | Name | Where it goes | Called in `render`? |
+  |---|---|---|
+  | `ui…` | nowhere: it is a function | yes, where it shows |
+  | `create…` | the first level of the app's state | no: it has no place on the page |
+  | `createUi…` | the first level of the app's state | yes, where it shows |
+
+  `createDialog`, `createMenu`, `createPopover`, `createToast` and `createTheme` are the `create…`
+  ones; the components that show in place got `Ui` in their name.
+- **Renamed** (the old names are gone; they are not kept as aliases):
+
+  | Until `2.0.0-alpha.47` | From `2.0.0-alpha.48` |
+  |---|---|
+  | `createPopup` | `createMenu` (a list of commands) |
+  | `createDropdown` | `createPopover` (any content; a click inside does not close it) |
+  | `createTabs`, `createAccordion`, `createCollapseBox`, `createSplitter`, `createScrollPane`, `createTweakPanel`, `createTooltip` | `createUiTabs`, `createUiAccordion`, `createUiCollapseBox`, `createUiSplitter`, `createUiScrollPane`, `createUiTweakPanel`, `createUiTooltip` |
+  | `createMdEditor` (`ricdom/md-editor`) | `createUiMdEditor` |
+  | types `PopupProps`, `PopupInstance`, `PopupPoint` | `MenuProps`, `MenuInstance`, `OpenAtPoint` |
+  | types `DropdownProps`, `DropdownInstance` | `PopoverProps`, `PopoverInstance` |
+
+  The type names of the other components (`TabsProps`, …), CSS classes and `data-ricdom-role`
+  values (`popup`, `dropdown`) are unchanged.
+- **A dialog, a menu and a popover are not called in `render`, and work without the call**: they
+  open, close (also the closing animation), follow the state with their function props and
+  children, take the focus and give it back, and close on Escape. Until `2.0.0-alpha.47` a dialog
+  or popup had to be called at every draw: a dialog that was not called did not open, a popup
+  opened with `openAt()` showed an empty body. The development build warns when `render` calls a
+  `create…` component: `render calls a createDialog() component that has no place on the page`.
+  The call still works as a change (props and children given there are merged) and draws nothing.
+- **`createPopover` opens with `openAt`**, as `createMenu` does: `openAt(element)` opens it under
+  the element (above if there is no room), the same element closes it again, and the panel is
+  never narrower than the element; `openAt({ x, y })` or a mouse event opens it at a point.
+- **`open = true` on a menu or popover does nothing** (they open at a place). The development
+  build warns: `createMenu() opens at a place: use s.key.openAt(element) …`. Until
+  `2.0.0-alpha.47` it opened at the `trigger`. Reading `open` and `open = false` are unchanged.
 - The warning `…component is open, but render does not draw it` is gone: nothing breaks any more
-  when a dialog, popup or dropdown is not drawn. If `render` stops drawing the `trigger` of an open
-  menu, the menu stays open with its content until it closes the usual way.
+  when a dialog or menu is not drawn.
 
 ### Removed
 
+- **`trigger`** of `createDialog`, `createPopup` and `createDropdown`. Few apps used it on a
+  dialog, and with it the same component was called in `render` or not depending on a prop. Write
+  the button yourself; it opens the part:
+
+  ```js
+  // until 2.0.0-alpha.47
+  dlg: createDialog({ trigger: 'Delete…', title: 'Delete?' }, …),   // render: s.dlg()
+  menu: createPopup({ trigger: '⋯' }, …),                            // render: s.menu()
+  dd: createDropdown({ trigger: 'Filter' }, …),                      // render: s.dd()
+  // from 2.0.0-alpha.48: the parts in the state, your buttons in render
+  dlg: createDialog({ title: 'Delete?' }, …),
+  menu: createMenu(…),
+  dd: createPopover(…),
+  uiButton({ onclick: () => { s.dlg.open = true; } }, 'Delete…'),
+  uiButton({ 'aria-haspopup': 'menu', 'aria-expanded': String(s.menu.open), onclick: (e) => s.menu.openAt(e.currentTarget) }, '⋯'),
+  uiButton({ 'aria-expanded': String(s.dd.open), onclick: (e) => s.dd.openAt(e.currentTarget) }, 'Filter'),
+  ```
+
+  `openAt(button)` does what the part's own button did (opens under it, closes on a second
+  click, gives the focus back to it). The ARIA attributes are now yours: a menu button carries
+  `aria-haspopup="menu"` and `aria-expanded`; a popover button `aria-expanded`; a dialog button
+  needs neither. The dialog's `onOpenChange` reason `'trigger'` and the roles `dialog-trigger`,
+  `popup-trigger` and `dropdown-trigger` are gone with it. Given anyway, `trigger` is reported as a
+  prop the part does not have (development build) and ignored.
 - **`createFocusWhen`** (and its type `FocusWhenInstance`). Two things that already exist do what
   it did, so ricdom no longer keeps a component for it. In the code that changes the state, draw
   at once and focus the element through `refs`:
@@ -56,16 +98,29 @@ told why.
   `if (document.activeElement === document.body || document.activeElement.disabled) …`.
   Samples 05, 14 and 15 use these forms.
 
+### What to change in an app
+
+1. Rename as in the table above (a search and replace by whole word).
+2. Remove `trigger` from dialogs, menus and popovers, and draw your own button where `render`
+   called the part (the example above).
+3. Remove the calls of `create…` components from `render` (the development build names each one).
+   If a menu's items were given only in that call (`s.menu((s) => items)` in `render`), give them
+   when you make it: `createMenu((s) => items)`.
+4. Replace `createFocusWhen` as shown above.
+
 ### Docs
 
+- README, GUIDE, SPEC, TUTORIAL, `V1_VS_V2.ja.md` and `llms.txt` / `llms-full.txt` describe the
+  three prefixes, and every example opens dialogs, menus and popovers from its own button. Sample 13
+  is now "Menu, popover, tooltip, collapse box" (its file name is unchanged).
 - `llms.txt` said that changes inside arrays do not draw. Since `2.0.0-alpha.47`, an array placed
   directly in the state is tracked like an object (`s.items.push(x)`, `s.items[0] = x`).
 
 ### Size (gzip, min)
 
-Core unchanged (5,363 bytes). `ricdom/ui` 27,429 → 27,343 (`createFocusWhen` removed; the work of
-each draw of a dialog or popup moved, and the development warning added), `ricdom/md-editor`
-5,893 → 5,894.
+Core unchanged (5,363 bytes). `ricdom/ui` 27,429 → 26,900 (`trigger` and `createFocusWhen`
+removed, the popover's `openAt` shared with the menu, the development warnings added),
+`ricdom/md-editor` 5,893 → 5,884.
 
 ## [2.0.0-alpha.47] — arrays in the state are tracked like objects, and the splitter moves with a finger
 

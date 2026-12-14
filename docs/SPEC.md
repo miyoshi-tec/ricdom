@@ -203,7 +203,7 @@ limitation of the "reassign a property every patch" mechanism.
 Wire these events with `addEventListener` yourself instead, after the element exists —
 via `app.refs.get(name)` (§5) once a render has put the element there, or from inside a
 part (§6) that already holds a reference to its own DOM node. `ricdom/md-
-editor`'s `createMdEditor` (§13) is the in-tree example: it needs a `compositionend`
+editor`'s `createUiMdEditor` (§13) is the in-tree example: it needs a `compositionend`
 safety net for its mirror sync and does so via `textarea.addEventListener('compositionend',
 handler)`, attached/detached whenever the observed `<textarea>` element changes (the same
 place its `ResizeObserver` is attached) — not via an `oncompositionend` prop.
@@ -771,8 +771,8 @@ returns — no placeholder branch, no second render:
 ```js
 const app = createApp(
   '#app',
-  { dlg: createDialog({ trigger: 'Open', title: 'Confirm' }, 'Really?') },
-  (s) => s.dlg(),
+  { tabs: createUiTabs({ items: [{ key: 'a', label: 'A', children: 'First' }] }) },
+  (s) => s.tabs(),
 );
 ```
 
@@ -883,10 +883,10 @@ promise resolves — there is no "wait one extra render" step. So `app.renderNow
 
 ## 6. Parts and the component contract
 
-A **part** is what a `create…()` function returns: `createDialog`, `createPopup`,
-`createDropdown`, `createTooltip`, `createToast`, `createTabs`, `createAccordion`,
-`createCollapseBox`, `createSplitter`, `createScrollPane`, `createTweakPanel`,
-`createTheme` (`ricdom/ui`, §8, §10.3 and §10.6) and `createMdEditor`
+A **part** is what a `create…()` function returns: `createDialog`, `createMenu`,
+`createPopover`, `createUiTooltip`, `createToast`, `createUiTabs`, `createUiAccordion`,
+`createUiCollapseBox`, `createUiSplitter`, `createUiScrollPane`, `createUiTweakPanel`,
+`createTheme` (`ricdom/ui`, §8, §10.3 and §10.6) and `createUiMdEditor`
 (`ricdom/md-editor`, §13). A part keeps something between renders — whether it is open, which
 tab is selected, a scroll position, a timer, the theme — and may draw into the portal (§7). All
 of them follow the same four rules (`2.0.0-alpha.45`), and their props are read and written like
@@ -908,7 +908,7 @@ const app = createApp(
   },
   (s) => [
     uiButton({ onclick: () => { s.dlg.open = true; } }, 'Edit'),          // rule 2: change
-    // rule 2: draw. This dialog has no `trigger`, so it has no place on the page: render does not call it
+    // rule 2: draw. createDialog has no place on the page (its name has no `Ui`): render does not call it
   ],
 );
 app.dlg.open;                                                             // rule 2: read
@@ -925,7 +925,7 @@ Placing it there is the registration, and the only one. There is no method to ca
   (another part included), on `delete app.dlg`, and on `app.unmount()`. A disposed dialog that
   was open disappears with the next render and gives back the elements it had made `inert`.
 - **When the number of parts is not known in advance**, use computed keys:
-  `app['editor-' + id] = createMdEditor(…)`, and `delete app['editor-' + id]` when the document is
+  `app['editor-' + id] = createUiMdEditor(…)`, and `delete app['editor-' + id]` when the document is
   closed.
 - The same part under two keys is disposed when the last of them goes away (`app.b = app.a;
   delete app.a;` leaves it working).
@@ -956,7 +956,7 @@ from `ricdom`, so a part of your own follows the same contract.
 
 ### FACT: a part that is not on the first level of the state does nothing, on purpose
 
-A part made inside `render` (`createTabs({ … })()`), kept in a variable only, or placed deeper
+A part made inside `render` (`createUiTabs({ … })()`), kept in a variable only, or placed deeper
 (`{ page: { dlg: createDialog() } }`) has no `Host` and therefore no way to notify or to reach
 the portal. Every part detects this and, **the first time only**, logs a `console.error`
 explaining the fix, then returns `null`/renders nothing on every subsequent call — it does
@@ -971,7 +971,7 @@ of failing silently.
 
 | | You write | What happens |
 |---|---|---|
-| make | `createDialog({ title: 'Confirm' }, 'Really?')` | The part starts with these props and children. Required props (`items` of tabs, `trigger` of a dropdown) are given here |
+| make | `createDialog({ title: 'Confirm' }, 'Really?')` | The part starts with these props and children. Required props (`items` of tabs) are given here |
 | change | `s.dlg.open = true` or `s.dlg({ open: true })`, outside `render` | The two are the same. The props you give are merged into those the part has; children are replaced only if you give some (`s.dlg.children = [...]`). A render is requested. The call returns `null` |
 | draw | `s.tabs()`, inside `render`, where the part shows on the page | Returns the node to place in the tree. Props and children given here are merged first, as in a change, without a call to `onXChange` and without an extra render. A part with no place on the page is not called (below) |
 | read | `s.dlg.open` | The prop the part holds now |
@@ -981,18 +981,22 @@ of failing silently.
 
 - **Props stay until you change them**, settings and state alike. A `title` given once is used by
   every later draw.
-- **`render` calls a part only where it puts something on the page** (`2.0.0-alpha.48`), as it
-  writes `uiButton(…)` where the button goes. A part with no place on the page is not called:
-  `createToast`, `createTheme`, and a dialog or popup without `trigger` (its body is drawn in the
-  portal, §7). Such a part works without the call: at every render the app asks each registered
-  part for its portal content (`renderPortal`), and that is where a dialog or popup calls its
-  function props and children, notices that it should open or start to close, and binds its keys.
-  The development build logs one `console.warn` per part when `render` calls one
-  (`render calls a createDialog() component that has no place on the page`); the call still works
-  as before (props given there are merged). A dialog, popup or dropdown with `trigger` is called
-  where its button goes. Until `2.0.0-alpha.47` a dialog or popup had to be called at every
-  render, also without `trigger`: a dialog that was not called did not open, a popup opened with
-  `openAt()` showed an empty body, and a dialog that stopped being called while open did not close.
+- **The name says whether `render` calls a part** (`2.0.0-alpha.48`). A `createUi…` part
+  (tabs, accordion, collapse box, splitter, scroll pane, tweak panel, tooltip, Markdown editor)
+  shows in a place on the page, so `render` calls it there, as it writes `uiButton(…)` where the
+  button goes. A `create…` part without `Ui` (`createDialog`, `createMenu`, `createPopover`,
+  `createToast`, `createTheme`) has no place on the page and is not called: a dialog, a menu and a
+  popover draw their body in the portal (§7), and a button of the app opens them
+  (`s.dlg.open = true`, `s.menu.openAt(button)`). Such a part works without the call: at every
+  render the app asks each registered part for its portal content (`renderPortal`), and that is
+  where a dialog or menu calls its function props and children, notices that it should open or
+  start to close, and binds its keys. The development build logs one `console.warn` per part when
+  `render` calls one (`render calls a createDialog() component that has no place on the page`); the
+  call still works as a change (props given there are merged) and draws nothing. Until
+  `2.0.0-alpha.47` the names did not say this: a dialog, popup or dropdown could take a `trigger`
+  button and was then called where the button went, and a dialog or popup had to be called at every
+  render also without `trigger` (a dialog that was not called did not open, a popup opened with
+  `openAt()` showed an empty body). `trigger` was removed in `2.0.0-alpha.48` (§10.3.1a).
 - **Children are replaced when you write a child argument, even an empty one** (`2.0.0-alpha.47`).
   `s.box(items)` with `items = []`, `s.box(null)`, `s.box({ children: [] })` and
   `s.box.children = []` leave the part empty. Writing none (`s.box()`, `s.box({ open: true })`)
@@ -1008,19 +1012,19 @@ of failing silently.
 - **A wrong name is reported, whichever way it is given.** Assigning a name the part does not have
   (`s.dlg.opne = true`) or a value of the wrong shape logs the same `console.warn` as passing it in
   a call (development build, FACT below); the value is stored, as in a call. Assigning to a method
-  (`s.popup.openAt = …`) logs `console.error` and changes nothing.
+  (`s.menu.openAt = …`) logs `console.error` and changes nothing.
 - **Names are looked up in this order**: the part's methods (`openAt`, `show`, …), then its props.
   A part is a function, but its own `name` and `length` are hidden: `s.ed.name` is the `name` prop
   of an md editor, and `undefined` when there is none. No method has the name of a prop; a test
   keeps it so.
 - **A prop is there only when given — except the values the part changes by itself.** Those are
-  the props with an `onXChange` (rule 4): `open` of dialog, popup, dropdown and splitter, `size` of
+  the props with an `onXChange` (rule 4): `open` of dialog, menu, popover and splitter, `size` of
   splitter, `value` of tabs and accordion, `openFolders` of the tweak panel. They are there from the
   moment the part is made, with their default: after `createDialog()`, `open` is `false`; after
-  `createSplitter()`, `size` is `240`; after `createTabs({ items })`, `value` is the key of the first
+  `createUiSplitter()`, `size` is `240`; after `createUiTabs({ items })`, `value` is the key of the first
   item. Every other prop is `undefined` until given, even when the part has a default for it: after
   `createTheme()`, `palette` is `undefined` and the theme draws with `'light'`; after
-  `createCollapseBox()`, `open` is `undefined` and the box is closed. Not given and `''` are
+  `createUiCollapseBox()`, `open` is `undefined` and the box is closed. Not given and `''` are
   different: `''` is a value that was given. Tabs whose `items` is a function need the state to
   know the first item, so their `value` is `undefined` until the first draw (the same when `items`
   is empty).
@@ -1040,7 +1044,7 @@ of failing silently.
 - `createToast()` holds no props: it takes no arguments (the development build warns if given
   any) and is used through `toast.show(…)` (§10.3).
 - **One-time operations are methods**, and their arguments count for that call only:
-  `toast.show(message, options)`, `popup.openAt(pointOrElement)`,
+  `toast.show(message, options)`, `menu.openAt(pointOrElement)`, `popover.openAt(pointOrElement)`,
   `scrollPane.scrollToBottom()` / `scrollToTop()`. There are no methods that read or change a
   value the part holds (`open`, `value`, `size`, `openFolders`): that is the prop itself.
 
@@ -1070,7 +1074,7 @@ of failing silently.
 - **A part is a function, so it is not JSON**: `JSON.stringify(s.theme)` is `undefined`, and
   `JSON.stringify(app)` leaves the parts out ("Saving the state" below). Make the JSON of a part
   from its snapshot: `JSON.stringify({ ...s.theme })`.
-- `createMdEditor` and `createScrollPane` take the attributes of a `<textarea>` and a `<div>`
+- `createUiMdEditor` and `createUiScrollPane` take the attributes of a `<textarea>` and a `<div>`
   (§13, §10.3): they list what was given. `value` of an md editor is the value of its
   `<textarea>`, which the user and the app change (`oninput`), not the part: it is listed only
   when given. As in `uiTextarea`, a `value` that is not given is drawn as `''`.
@@ -1088,7 +1092,7 @@ that moment; the part keeps the function. Before the part is placed in an app th
 to call it with, and reading gives the function.
 
 ```js
-tabs: createTabs({
+tabs: createUiTabs({
   value: (s) => s.tab,                                    // follows s.tab
   onValueChange: (next) => { app.tab = next; },
   items: [
@@ -1104,7 +1108,7 @@ tabs: createTabs({
 - **A value that reads the state goes stale.** `createDialog({ title: 'Edit ' + state.name })`
   shows the name of the moment the dialog was made, for good; nothing warns, because a constant
   title is written the same way. Whatever reads the state is given as a function.
-- **Exception: `open` of `createPopup` and `createDropdown` takes `true`/`false` only** (§10.3,
+- **Exception: `open` of `createMenu` and `createPopover` takes `true`/`false` only** (§10.3,
   FACT). A function there is a type error and, in the development build, a `console.warn`.
 - **This is a rule of parts.** A function given to an attribute or a DOM property of a plain
   element, a tag function or a stateless `ui…` function is not called (§2.1).
@@ -1124,10 +1128,10 @@ or reacting to it.
   | Changed by | `detail` |
   |---|---|
   | your code, outside `render` | `{ reason: 'api' }` |
-  | the user: tabs, splitter, popup, dropdown | `{ reason: 'user' }` |
+  | the user: tabs, splitter, menu, popover | `{ reason: 'user' }` |
   | the user: accordion | `{ reason: 'user', key }` — `key` of the header that was pressed |
   | the user: tweak panel | `{ reason: 'user', path }` — path of the folder that was pressed |
-  | the user: dialog | `{ reason }` — what was used: `'trigger'`, `'close-button'`, `'escape'`, `'overlay'` |
+  | the user: dialog | `{ reason }` — what was used: `'close-button'`, `'escape'`, `'overlay'` (`'trigger'` until `2.0.0-alpha.47`) |
 
   A dialog has several ways to be opened and closed and apps treat them differently (ignore the
   backdrop, confirm on `Escape`), so it names the way in place of `'user'`. A menu closes itself
@@ -1136,8 +1140,8 @@ or reacting to it.
 - **A change by your code calls the same handler**: `app.tabs.value = 'about'` and
   `app.tabs({ value: 'about' })` call `onValueChange('about', { reason: 'api' })`. This happens for a change outside `render` whose
   new value differs from the old one by `!==` (an array with the same content is a different
-  value) and is not a function. A popup or dropdown made with `open: true` opens right after
-  its first draw and reports `(true, { reason: 'api' })` then.
+  value) and is not a function. A menu or popover does not open from `open: true` (it opens at a
+  place, with `openAt()`, which reports `(true, { reason: 'user' })`).
 - **A prop given as a function is not overwritten.** With `open: (s) => s.show` the part calls
   `onOpenChange(false, { reason: 'escape' })` and leaves the function in place: the dialog closes when the
   handler writes `s.show = false`, and stays open if it does not. This is how an app decides
@@ -1156,7 +1160,7 @@ values, so assigning it back replaces a prop given as a function by its value. `
 
 ### FACT: TypeScript — a function prop in the state reads `s`, not `app`
 
-`const app = createApp('#app', { tab: 'a', tabs: createTabs({ items, value: () => app.tab }) }, …)`
+`const app = createApp('#app', { tab: 'a', tabs: createUiTabs({ items, value: () => app.tab }) }, …)`
 is an error (TS7022): the type of `app` is inferred from its own initializer, and the return
 type of that function is part of it. The same holds for a `render` that reads `app` instead of
 its argument. Use the `s` the function receives — `value: (s) => s.tab` (typed `any`; annotate
@@ -1176,11 +1180,11 @@ and draws it (rule 2 above):
 ```js
 uiButton({ variant: 'primary' }, 'Save')
 createDialog({ title: 'Confirm' }, 'Really?')
-createPopup({ trigger: '⋯' }, uiButton('Rename'), uiButton('Delete'))
+createMenu({ closeOnSelect: false }, uiButton('Rename'), uiButton('Delete'))
 ```
 
 - **The main content is the children. A second place for content has a name and stays a prop**:
-  `actions` and `trigger` of a dialog, `trigger` of a popup, `side` of a splitter, `content` of a
+  `actions` of a dialog, `side` of a splitter, `content` of a
   tooltip, `label` and `action` of a progress bar. So do lists of data: `items` of tabs and
   accordion, `options` of a select.
 - Components without a main content (`uiInput`, `uiSelect`, tabs, accordion, …) take props only;
@@ -1196,18 +1200,17 @@ The same word means the same thing in every part. A test reads the names off the
 
 | Name | Meaning | Parts |
 |---|---|---|
-| `open` (`true` / `false`) | shown or hidden | dialog, popup, dropdown, collapse box, splitter (its side panel) |
+| `open` (`true` / `false`) | shown or hidden. A menu and a popover open at a place with `openAt()`; their `open = false` closes them | dialog, menu, popover, collapse box, splitter (its side panel) |
 | `value` | what is selected, or the text | tabs (one key), accordion (the array of open keys), md editor (the text of the field) |
 | `size` | a size in px | splitter |
 | `openFolders` | the paths of the open folders | tweak panel |
 | `onXChange(next, detail)` | the value `x` changed (rule 4) | `onOpenChange`, `onValueChange`, `onSizeChange`, `onOpenFoldersChange` |
-| `trigger` | the button that opens it | dialog, popup, dropdown |
 | `placement` | the side something is placed on | tooltip, splitter |
 | `variant` | the kind of look | tabs, the options of `toast.show()` (and `uiButton`, `uiText`) |
 | `palette` / `density` / `fontSize` / `vars` | colors and shapes / sizes and spacing / text size / CSS variables by name | theme (and `applyTheme`) |
 | `title` / `actions` / `side` / `content` | heading / buttons at the bottom / content of the side panel / content of the hint | dialog / dialog / splitter / tooltip |
 | `items: { key, label, children }[]` | a list of entries | tabs, accordion |
-| children | the main content | dialog, popup, dropdown, collapse box, scroll pane, splitter (the main area), tooltip (the target) |
+| children | the main content | dialog, menu, popover, collapse box, scroll pane, splitter (the main area), tooltip (the target) |
 | names that exist in HTML | as in HTML (`disabled`, `class`, `onclick`, `aria-label`) | all |
 
 - **The values a part holds are `open`, `value`, `size` and `openFolders`, and `palette`,
@@ -1218,8 +1221,8 @@ The same word means the same thing in every part. A test reads the names off the
 - **`open` always means one `true`/`false`.** Where several things can be open the value is an
   array under another name: `value` of an accordion, `openFolders` of a tweak panel.
 - **There is no `defaultX`.** The first value is the `x` given to `create…()`.
-- **A part inside a part is passed as it is**: `trigger: uiButton({ variant: 'ghost' }, 'Menu')`.
-- `createTooltip`, `createScrollPane` and `createToast` hold no value an app needs to read.
+- **A part inside a part is passed as it is**: `actions: [uiButton({ variant: 'primary' }, 'OK')]`.
+- `createUiTooltip`, `createUiScrollPane` and `createToast` hold no value an app needs to read.
 
 ### FACT: the development build reports settings that would be ignored (`2.0.0-alpha.43`)
 
@@ -1231,16 +1234,17 @@ given when the part is made, changed (by a call or an assignment) or drawn:
 - a value of the wrong shape (`value: 'a'` for an accordion instead of `['a']`); a function is
   accepted wherever rule 3 allows one;
 - a child given to a part that takes none (tabs, accordion, tweak panel);
-- a function as `open` of a popup or dropdown;
+- a function as `open` of a menu or popover, and `open = true` on them (they open at a place:
+  `openAt()`, `2.0.0-alpha.48`);
 - an argument passed to `createToast()`, and an option `toast.show()`
   does not have (`2.0.0-alpha.45`);
-- `render` calling a part that has no place on the page: a dialog or popup without `trigger`,
-  `createToast`, `createTheme` (§6, rule 2, `2.0.0-alpha.48`. It replaces the warning, from
+- `render` calling a part that has no place on the page: `createDialog`, `createMenu`,
+  `createPopover`, `createToast`, `createTheme` (§6, rule 2, `2.0.0-alpha.48`. It replaces the warning, from
   `2.0.0-alpha.45`, about a dialog, popup or dropdown that was open in a render that did not draw it);
 - an option `createApp` does not have (§5, `2.0.0-alpha.45`);
 - a `value`, `checked` or event handler passed to `bind…()`, which sets these itself.
 
-Components that pass extra props on to an element (§10.5), `createScrollPane` and `createMdEditor` cannot tell an
+Components that pass extra props on to an element (§10.5), `createUiScrollPane` and `createUiMdEditor` cannot tell an
 unknown name from an attribute and do not report it. A prop whose value is `undefined` is not reported.
 
 ### Stateless components are plain functions
@@ -1306,7 +1310,7 @@ portal content there. It never touches the element's other children.
 
 ### FACT: the auto portal is lifted into the top layer, so floating surfaces ignore the app's ancestors (`2.0.0-alpha.26`)
 
-Dialogs, popups, dropdowns, toasts and tooltips each place themselves with
+Dialogs, menus, popovers, toasts and tooltips each place themselves with
 `position: fixed`. CSS resolves a fixed element against the viewport **unless** an ancestor
 has `transform`, `filter`, `backdrop-filter`, `contain`, `perspective` or a matching
 `will-change` — then that ancestor becomes the containing block. ricdom-ui therefore lifts
@@ -1316,8 +1320,8 @@ floating component is registered with the app (put in the state), the portal get
 
 - **What this guarantees**: wherever you mount the app (a frosted-glass header, a
   `transform`ed card, a `glass`-themed panel, a scroll container with `overflow: hidden`),
-  a dialog is centred in the viewport with its overlay covering the whole viewport, a popup
-  or tooltip sits next to its trigger, and toasts are drawn above every element on the page,
+  a dialog is centred in the viewport with its overlay covering the whole viewport, a menu,
+  popover or tooltip sits next to the element it opened from, and toasts are drawn above every element on the page,
   whatever its `z-index`.
 - **What does not change**: the portal stays where it is in the DOM, so it still inherits the
   theme's CSS variables and `color` from the app; a dialog still makes the portal's siblings
@@ -1385,12 +1389,12 @@ off-screen/background window used for pre-rendering), `document.visibilityState`
 a background browser tab gets. This is not unique to ricdom: the core scheduler's
 rAF-and-200ms-`setTimeout`-backstop double-up (§4) exists precisely because rAF can stop,
 and every `ricdom/ui` part that waits on an entrance/exit CSS `animationend` (dialog,
-popup, toast, tooltip, `createScrollPane`'s follow-scroll as of 2.0.0-alpha.9 — see §10)
+popup, toast, tooltip, `createUiScrollPane`'s follow-scroll as of 2.0.0-alpha.9 — see §10)
 has the same 200ms-or-`ANIMATION_FALLBACK_MS`-backstop shape for the same reason. But in a
 hidden window, Chromium *also* clamps `setTimeout`/`setInterval` to fire no more than about
 once per second — so the backstop itself is throttled, not just rAF. The practical
 consequence: rendering and every animation-driven state transition (a dialog finishing its
-open/close, a toast auto-dismissing, `createScrollPane` catching up to newly-added
+open/close, a toast auto-dismissing, `createUiScrollPane` catching up to newly-added
 content) can lag up to roughly 1 second behind in a hidden Electron window, instead of the
 usual ~16ms (rAF) or 200ms (backstop) upper bound. This is confirmed unchanged from v1 (a
 pilot app ran the same scenario against v1 and v2 side by side and saw the same ~1s lag in
@@ -1406,7 +1410,7 @@ matches what a focused, visible window would do.
 
 The auto-generated portal element (`[data-ricdom-role="portal"]`) is appended to `target`
 unconditionally, whether or not your app's state ever holds a part with `renderPortal()`. For
-an app that never uses a portal-backed component (dialog/popup/toast/tooltip/dropdown),
+an app that never uses a portal-backed component (dialog/menu/toast/tooltip/popover),
 this div sits there empty for the app's entire lifetime. If `target` happens to be a flex
 or grid container with a `gap`, an empty block-level child still counts as a layout
 participant — it contributes one extra `gap` to the total, even though it renders nothing
@@ -1878,7 +1882,7 @@ rule above) — e.g. reset them first: `scrollbar-width: auto; scrollbar-color: 
 adding your own `::-webkit-scrollbar-thumb:hover { background: var(--ric-scrollbar-thumb-hover); }`
 (a fact about the platform's precedence rule, not a `ricdom` recipe).
 
-`createScrollPane`'s `.ric-scroll-pane` follows the same rule: it sets `scrollbar-width: thin`
+`createUiScrollPane`'s `.ric-scroll-pane` follows the same rule: it sets `scrollbar-width: thin`
 and `scrollbar-color` on itself, and its former `::-webkit-scrollbar*` rules (dead for the
 same reason) were removed in the same release. No `::-webkit-scrollbar*` rule remains
 anywhere in `ricdom-ui.css`.
@@ -2002,7 +2006,7 @@ and font *size* — no font family, on purpose.
   inherit }` see no change.
 - **Changed in `2.0.0-alpha.29`**: alpha.24 covered the four controls above but not the
   component-internal `<button>`s listed after them, which stayed at the user-agent font
-  (tweak folder headers, accordion headers, tabs, dropdown triggers, the splitter's collapse
+  (tweak folder headers, accordion headers, tabs, the dropdown triggers of that time, the splitter's collapse
   button and the ✕ of dialogs and toasts). A browser contract test now walks every form
   element ricdom-ui renders (in the app and in the portal), so a new component cannot miss it.
 - **Changed in `2.0.0-alpha.32` — weight, style and letter spacing follow the page too.** The
@@ -2034,7 +2038,7 @@ for the combination, so a new rule cannot miss it. In practice:
   border — `width: 300` gives a 300px card, not 302px.
 - `uiCodePre({ maxHeight })` limits the outer height (it used to add padding and border on top:
   `maxHeight: '100px'` gave 126px).
-- A toast is between 220px and 360px wide, a tooltip at most 200px wide, a popup or dropdown body
+- A toast is between 220px and 360px wide, a tooltip at most 200px wide, a menu or popover body
   at least 160px wide — all measured at the border.
 - The same holds for sizes you set yourself on these elements in app CSS.
 
@@ -2052,7 +2056,7 @@ values that were only the user-agent default. What it changed:
   made them 2px smaller than their slot on every side).
 - Fixed-size icon buttons (dialog and toast ✕) have
   `padding: 0` instead of the user-agent `1px 6px` (Chromium), which ate into the 20–24px box.
-- `createTooltip`: the wrapper `<span class="ric-tooltip">` is `display: inline-flex`, so its box
+- `createUiTooltip`: the wrapper `<span class="ric-tooltip">` is `display: inline-flex`, so its box
   is the box of what it wraps and the popup keeps its 8px gap from it (v1 had this rule; it was
   lost in the port, and the popup overlapped a button by 2px because an inline `<span>`'s box is
   the line box). The popup wraps at its maximum width instead of `white-space: nowrap`, which
@@ -2139,7 +2143,7 @@ select is cut with "…" and the arrow stays visible. The outer height is always
   outside it.** Where the browser supports `appearance: base-select`, the opened list is made of
   the select's own `<option>` elements, drawn in the top layer, so a click on one has that
   option as its target. Code that decides "outside" with `element.contains(event.target)` sees
-  it as inside: ricdom's dropdown, popup and dialog do this, and a select inside them can be used
+  it as inside: ricdom's popover, menu and dialog do this, and a select inside them can be used
   without closing them, also when the list extends past their box (checked with real clicks).
   Code that decides "outside" by the pointer position against a box would see it as outside.
   Without `base-select` the list is drawn by the operating system and no pointer event reaches
@@ -2197,7 +2201,7 @@ uiProgress(
 | `uiGrid(props?, ...children)` | CSS grid. `columns`/`rows`: a number expands to `N` × `1fr`; a string passes through to `grid-template-*` as-is; `'auto-fit 200px'`/`'auto-fill 120px'` expand to `repeat(auto-fit, minmax(200px, 1fr))`. `gap` is the same as `uiCol`/`uiRow` |
 | `uiPanel(props?, ...children)` | Surface/background/border container. `layout: 'col' \| 'row'`. `disabled: true` sets the native `inert` attribute (disables focus, click, and text selection on every descendant) — dims via `.ric-panel[inert]` CSS, not inline style |
 
-### 10.3 Stateful — dialog / popup / toast / tooltip / dropdown
+### 10.3 Stateful — dialog / menu / toast / tooltip / popover
 
 All of these are parts: place them on the first level of the app's state (§6). All animate their open/close transitions on real
 CSS (`animationend`/`transitionend`) with a 700ms `setTimeout` fallback in case the CSS
@@ -2206,29 +2210,28 @@ completes even without `ricdom-ui.css` present, it just skips the animation.
 
 | Component | ARIA / a11y contract |
 |---|---|
-| `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside (plain DOM order, unaffected by the above); `Escape` closes and returns focus to the triggering element; every sibling of the portal is set `inert` while open. Props: `trigger`, `title`, `actions`, `open`, `onOpenChange(next, detail)`, `width`, `returnFocus`; the children are the body. With `trigger`, `s.dlg()` returns that button and a click on it opens the dialog (§10.3.1a); without it the call draws nothing in place, and the dialog is opened with `s.dlg({ open: true })` (§6). `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code and for opening through `trigger`. `props.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
-| `createPopup(props?, ...children)` | `role="menu"` dropdown. Trigger gets `aria-haspopup="menu"` + `aria-expanded`; every menu child is auto-wrapped with `role="menuitem"`, its `class` merged (not replaced) with `.ric-popup__item`. `ArrowUp`/`ArrowDown`/`Home`/`End` move focus among items; `Escape` closes and restores focus to the trigger. Activating a menuitem (click; for a `<button>` item, `Enter`/`Space` fire a native click) closes the menu and returns focus to the trigger too (APG menu button pattern) — set `closeOnSelect: false` to opt out (checkbox-style menus); a `disabled: true`/`aria-disabled="true"` item, or one whose `role` was overridden away from `'menuitem'` (e.g. a separator), never triggers this regardless of `closeOnSelect` (§10.3.1d). `openAt({x,y} \| MouseEvent)` opens at an arbitrary point instead of a trigger button — the same close-on-select behavior applies to menus opened this way. `trigger` is the button (§10.3.1a); omitting `trigger` renders nothing (an `openAt`-only menu), and `openAt(element)` opens anchored to that element like a trigger — the canon for a "⋯" menu on every row (§10.3.1f, `2.0.0-alpha.27`). `open` takes `true`/`false` only and reads as the menu's state at that moment; `s.menu({ open: true })` opens it at the trigger, `s.menu({ open: false })` closes it; `onOpenChange(next)` reports every opening and closing (FACT below). Menu-open state is exclusive with `createDropdown` within the same app (opening one closes any other open popup/dropdown) |
+| `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside (plain DOM order, unaffected by the above); `Escape` closes and returns focus to the element that had it when the dialog opened; every sibling of the portal is set `inert` while open. Props: `title`, `actions`, `open`, `onOpenChange(next, detail)`, `width`, `returnFocus`; the children are the body. It has no place on the page: `render` does not call it, and a button of the app opens it with `s.dlg.open = true` (§6, rule 2; `trigger` was removed in `2.0.0-alpha.48`, §10.3.1a). The button that opens it needs no ARIA attribute. `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code. `props.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
+| `createMenu(props?, ...children)` | `role="menu"` menu, a list of commands (named `createPopup` until `2.0.0-alpha.47`). It has no place on the page: `render` does not call it, and the app's button opens it with `s.menu.openAt(button)`. That button carries `aria-haspopup="menu"` + `aria-expanded`, written by the app (the menu button pattern of the APG); every menu child is auto-wrapped with `role="menuitem"`, its `class` merged (not replaced) with `.ric-popup__item`. `ArrowUp`/`ArrowDown`/`Home`/`End` move focus among items; `Escape` closes and restores focus to the element it opened from. Activating a menuitem (click; for a `<button>` item, `Enter`/`Space` fire a native click) closes the menu and returns focus there too (APG menu button pattern) — set `closeOnSelect: false` to opt out (checkbox-style menus); a `disabled: true`/`aria-disabled="true"` item, or one whose `role` was overridden away from `'menuitem'` (e.g. a separator), never triggers this regardless of `closeOnSelect` (§10.3.1d). `openAt(element)` opens it under that element (above it if there is no room), and the same element again closes it; one menu serves a "⋯" button on every row (§10.3.1f, `2.0.0-alpha.27`). `openAt({x,y} \| MouseEvent)` opens at a point — the same close-on-select behavior applies to menus opened this way. `open` takes `true`/`false` only and reads as the menu's state at that moment; `s.menu.open = false` closes it, `s.menu.open = true` does nothing (it needs a place; the development build warns); `onOpenChange(next)` reports every opening and closing (FACT below). Menu-open state is exclusive with `createPopover` within the same app (opening one closes any other open menu or popover) |
 | `createToast()` | No props (§6). `toast.show(msg, { variant, duration })` queues a notification; `variant` is `'default' \| 'success' \| 'error' \| 'warning' \| 'info'`; `variant: 'error'` renders `role="alert"`/`aria-live="assertive"`, everything else `role="status"`/`aria-live="polite"`. `duration` is in ms (default 3000); `duration: 0` disables auto-dismiss (manual close only). Never steals focus |
-| `createTooltip(props?, ...children)` | Props: `content` (what the hint shows), `placement`; the children are the target. `aria-describedby` is put on the **first element child** (the element that takes focus; a value you set there is kept and the tooltip id appended), or on the wrapper `<span>` when the children are text only. Shown on hover or when focus enters the wrapper (keyboard `Tab` included), dismissed when focus leaves, on mouseleave, and on `Escape` — also when it was shown by hover alone. FACT below (`2.0.0-alpha.36`). `placement: 'auto' \| 'top' \| 'bottom' \| 'right' \| 'left'`, `'auto'` picks a side that fits the viewport. One tooltip part serves any number of targets (FACT below) |
-| `createDropdown(props, ...children)` | Generic popover (not a menu): trigger gets `aria-haspopup="dialog"` + `aria-expanded`; body content's semantics are entirely up to you. `trigger` is the button (§10.3.1a) and is required. The body is never narrower than the trigger, nor than 160px. `open` and `onOpenChange(next)` as for `createPopup`. Shares position-flip logic and the exclusive-open registry with `createPopup` |
+| `createUiTooltip(props?, ...children)` | Props: `content` (what the hint shows), `placement`; the children are the target. `aria-describedby` is put on the **first element child** (the element that takes focus; a value you set there is kept and the tooltip id appended), or on the wrapper `<span>` when the children are text only. Shown on hover or when focus enters the wrapper (keyboard `Tab` included), dismissed when focus leaves, on mouseleave, and on `Escape` — also when it was shown by hover alone. FACT below (`2.0.0-alpha.36`). `placement: 'auto' \| 'top' \| 'bottom' \| 'right' \| 'left'`, `'auto'` picks a side that fits the viewport. One tooltip part serves any number of targets (FACT below) |
+| `createPopover(props?, ...children)` | Generic popover, not a menu (named `createDropdown` until `2.0.0-alpha.47`): a click inside does not close it; body content's semantics are entirely up to you. It has no place on the page and opens like a menu: `openAt(element)` under the app's button (the same button closes it), or `openAt(point)`. The app's button carries `aria-expanded`. Opened from an element, the body is never narrower than that element, nor than 160px. `open` and `onOpenChange(next)` as for `createMenu`. Shares `openAt`, position-flip logic and the exclusive-open registry with `createMenu` |
 
 ### FACT: a part appears where `render` calls it (`2.0.0-alpha.45`)
 
-`render` calls a dialog, popup or dropdown only where its `trigger` button goes (`s.menu()`), and a
-tooltip where its target is (§6, rule 2, `2.0.0-alpha.48`). A dialog or popup without `trigger`, and
-the toast, have no place on the page and are not called: they open, follow the state and close
-without the call. A popup or dropdown given `open: true` when it is made opens after the first draw
-of its trigger. If `render` stops drawing the trigger while the menu is open, the menu stays open
-with its content until it closes the usual way (a click outside, Escape, scrolling).
+`render` calls a `createUi…` part where it shows: a tooltip where its target is, tabs where the tabs
+go (§6, rule 2, `2.0.0-alpha.48`). A dialog, a menu, a popover and the toast have no place on the
+page and are not called: they open, follow the state and close without the call. If the element a
+menu opened from leaves the page while the menu is open, the menu stays open with its content until
+it closes the usual way (a click outside, Escape, scrolling).
 
-### FACT: `open` of `createPopup` and `createDropdown` takes a value only (`2.0.0-alpha.45`)
+### FACT: `open` of `createMenu` and `createPopover` takes a value only (`2.0.0-alpha.45`)
 
 Everywhere else a prop may be a function that follows the app's state (§6, rule 3). `open` of a
-menu may not: `createPopup({ open: (s) => s.menuOpen })` is a type error, and the development
+menu may not: `createMenu({ open: (s) => s.menuOpen })` is a type error, and the development
 build logs `console.warn` and the menu stays closed.
 
 - **Why**: whether a menu is open is not decided by one boolean of the app. A menu needs a place
-  to open at — its trigger, or the point or element given to `openAt()` — and it closes by
+  to open at — the point or element given to `openAt()` — and it closes by
   itself: on a press outside, on scrolling, on `Escape`, when an item is chosen, and when
   another menu opens. With a function as `open`, each of these would only *report* (§6, rule 4),
   and the menu would stay open until the app writes its state: a menu that does not close on an
@@ -2236,22 +2239,22 @@ build logs `console.warn` and the menu stays closed.
   attribute, the element holds the state and reports it with the `toggle` event, while
   `<dialog open>` has the attribute.
 - **What an app does instead**: copy the state with `onOpenChange: (next) => { app.menuOpen = next; }`,
-  change it with `s.menu.open = true` / `s.menu.open = false`, read it with
+  open it with `s.menu.openAt(button)`, close it with `s.menu.open = false`, read it with
   `s.menu.open` (`true` from the moment it opens until it starts to close).
 - `onOpenChange(next, detail)` gets `{ reason: 'user' }` for the menu's own openings and
-  closings, and `{ reason: 'api' }` for `s.menu({ open: … })` (§6, rule 4).
-- `s.menu({ open: true })` opens at the trigger. On a popup without `trigger` there is no place
-  to open at and nothing happens: open it with `openAt()`. `open: true` given to `create…()`
-  opens the menu right after it is first drawn.
+  closings and for `openAt()`, and `{ reason: 'api' }` for `s.menu.open = false` (§6, rule 4).
+- `s.menu.open = true`, and `open: true` given to `create…()`, do nothing: there is no place to
+  open at. The development build warns (`createMenu() opens at a place: use s.key.openAt(element)
+  …`). Until `2.0.0-alpha.47` they opened the menu at its `trigger`.
 
 ### FACT: one tooltip part serves many targets; a collapse box needs a `key` per place (`2.0.0-alpha.45`)
 
 A tooltip used once is written like every part:
-`tip: createTooltip({ content: 'Save the file' }, uiButton('Save'))`, drawn with `s.tip()`. To
+`tip: createUiTooltip({ content: 'Save the file' }, uiButton('Save'))`, drawn with `s.tip()`. To
 give hints to many targets, make one part and pass the props and the child where it is drawn:
 
 ```js
-// state: { tip: createTooltip(), … }
+// state: { tip: createUiTooltip(), … }
 uiRow(
   s.tip({ content: 'Save the file', placement: 'top' }, uiButton('Save')),
   s.tip({ content: 'Delete it', placement: 'bottom' }, uiButton('Delete')),
@@ -2271,7 +2274,7 @@ uiRow(
 
 ### FACT: keyboard and focus behavior of the floating components (`2.0.0-alpha.36`)
 
-- **`createTooltip` appears on keyboard focus.** The component listens for `focusin`/`focusout`
+- **`createUiTooltip` appears on keyboard focus.** The component listens for `focusin`/`focusout`
   on `document` while it is registered and shows the tooltip when focus is inside its wrapper.
   Before `2.0.0-alpha.36` it put `onfocus`/`onblur` on the wrapper `<span>`; those events do not
   bubble, the focused element is the child, and so the tooltip never appeared for keyboard users
@@ -2282,16 +2285,16 @@ uiRow(
 - **`aria-describedby` goes on the element that takes focus** (see the table). Screen readers
   announce the description of the focused element only, so the attribute on the wrapper was
   never read.
-- **Arrow keys in a `createPopup` menu skip natively `disabled` items.** A `disabled`
+- **Arrow keys in a `createMenu` menu skip natively `disabled` items.** A `disabled`
   `<button>` cannot take focus; before `2.0.0-alpha.36` `ArrowDown` stopped in front of it and the
   items after it could not be reached with the arrow keys. `Home`/`End` go to the first/last
   focusable item. An `aria-disabled="true"` item takes focus and is still visited (and still
   does not close the menu, §10.3.1d).
-- **Closing a popup or dropdown from your code (`s.menu({ open: false })`) returns focus when it
+- **Closing a menu or popover from your code (`s.menu.open = false`) returns focus when it
   would otherwise be lost.** If focus is inside the body at that moment (the usual case: a button
   in the body closes it), focus goes back to the element that opened the body, as `Escape` does.
   If focus is elsewhere, closing does not move it.
-- **A closing `createPopup` / `createDropdown` does not handle keys.** The body stays in the DOM
+- **A closing `createMenu` / `createPopover` does not handle keys.** The body stays in the DOM
   until its closing animation ends (about 0.2 s). During that time `ArrowUp`/`ArrowDown`/`Home`/
   `End` and `Escape` are left alone, so they reach whatever has focus now — for example an input
   that the chosen item has just opened. In `2.0.0-alpha.39` and earlier the closing menu still
@@ -2302,51 +2305,52 @@ uiRow(
   symmetry with the other parts and renders nothing; in `render`, the development build warns
   (§6, rule 2).
 
-### FACT: `createPopup`/`createDropdown` horizontal position rule
+### FACT: `createMenu`/`createPopover` horizontal position rule
 
-Both flip below/above the trigger based on available vertical space (as before), and
+Both flip below/above the element they open from (the element given to `openAt`) based on available
+vertical space (as before), and
 resolve their horizontal position in the same three steps once the body's width is known:
-1. If it fits starting at the trigger's left edge (`rect.left`), that's where it goes.
-2. Otherwise, align it to the trigger's **right edge** instead (`rect.right - width`) — this
-   keeps the body visually anchored under/over the trigger rather than jumping to an
+1. If it fits starting at the element's left edge (`rect.left`), that's where it goes.
+2. Otherwise, align it to the element's **right edge** instead (`rect.right - width`) — this
+   keeps the body visually anchored under/over the element rather than jumping to an
    unrelated part of the screen.
 3. If even that overflows the viewport (content wider than the viewport itself), the
    position is clamped into `[8px, innerWidth - width - 8px]` as a last resort.
 
 Before the body's width has been measured (the first paint of an open, pre-`requestAnimationFrame`,
 body rendered `visibility: hidden`), the body is placed at `left: 8px` — the same margin steps 2/3
-clamp into — rather than at the trigger's own position (`rect.left`, or `x` for `openAt`); the real
+clamp into — rather than at the element's own position (`rect.left`, or `x` for `openAt`); the real
 position from steps 1–3 replaces this placeholder once measured (`2.0.0-alpha.5`, #14). This keeps
 the width available to the body during measurement close to the full viewport width regardless of
-where the trigger sits, so `offsetWidth` reflects what the content actually needs — anchoring the
-placeholder near the trigger instead (`2.0.0-alpha.4` and earlier) constrained that available width
-to `innerWidth - rect.left`, so a trigger near the viewport's right edge measured a falsely small
+where the element sits, so `offsetWidth` reflects what the content actually needs — anchoring the
+placeholder near the element instead (`2.0.0-alpha.4` and earlier) constrained that available width
+to `innerWidth - rect.left`, so an element near the viewport's right edge measured a falsely small
 `offsetWidth` for wrappable content, which steps 2/3 then anchored flush against the right edge
 with no margin to spare.
 
-### FACT: popup/dropdown positioning is viewport-based, with no containing-block search (v1→v2 parity audit #14)
+### FACT: menu/popover positioning is viewport-based, with no containing-block search (v1→v2 parity audit #14)
 
 The three steps above (and the below/above flip) are computed purely from
-`window.innerWidth`/`innerHeight` and the trigger's `getBoundingClientRect()` — there is
+`window.innerWidth`/`innerHeight` and the element's `getBoundingClientRect()` — there is
 no search up the DOM tree for a `position: fixed`'s actual containing block. v1's
 `_popup_utils.js` had this search (`_get_portal_cb`, walking ancestors of `.ric-page` for
 a `backdrop-filter`/`transform`/`filter` that would change what a `position: fixed`
 descendant is actually positioned relative to) plus `_get_expand_ref` (finding a "logical
 container" to decide which way an icon-mode menu should expand). Neither is ported to v2:
-there is no `.ric-page` concept to search from, and `createPopup`/`createDropdown` already
+there is no `.ric-page` concept to search from, and `createMenu`/`createPopover` already
 treat the viewport as ground truth. **Since `2.0.0-alpha.26` that assumption always holds**:
 the app's portal is in the top layer (§7 FACT), so a `position: fixed` element inside it is
 positioned relative to the viewport no matter which `backdrop-filter`/`transform`/`filter`
 the app's ancestors carry. Before that release (and in browsers without the Popover API,
 where nothing is lifted) the popup's left/top were off by the offset of the nearest such
-ancestor — e.g. ~300px below the trigger for an app inside a `transform`ed box 300px down the
+ancestor — e.g. ~300px below the element for an app inside a `transform`ed box 300px down the
 page (measured in `tests/browser/uiTopLayer.test.ts`).
 
 #### 10.3.1 FACT: dialog focus-return control (`returnFocus`)
 
 By default, closing a dialog returns focus to whatever `document.activeElement` was
-**at the moment it opened** (the APG-recommended behavior) — its `trigger`, or the button
-whose handler called `s.dlg({ open: true })`. This is not always what you
+**at the moment it opened** (the APG-recommended behavior) — usually the button whose handler
+set `s.dlg.open = true`. This is not always what you
 want: if the dialog was opened from a non-focusable element (a `<span>`
 click handler, say), "whatever happened to be focused right before that click" can be an
 unrelated element (e.g. a number input the user was last typing into) — restoring focus
@@ -2413,29 +2417,39 @@ This runs on both the CSS `animationend` path and the 700ms fallback timer (§10
 fires first; the other is a no-op) — step 1 makes both of those safe to skip when something
 else already moved focus in the meantime.
 
-### 10.3.1a FACT: `trigger` is your button (`2.0.0-alpha.43`)
+### 10.3.1a FACT: the button that opens a dialog, a menu or a popover is the app's (`2.0.0-alpha.48`)
 
-`createDialog`, `createPopup` and `createDropdown` take the button that opens them as a node, and
-the call in `render` returns that button (`s.menu()`):
+`createDialog`, `createMenu` and `createPopover` have no place on the page and no button of their
+own. `render` does not call them; a button the app writes opens them:
 
 ```js
-menu: createPopup({ trigger: uiButton({ variant: 'ghost', 'aria-label': 'Actions' }, uiIcon(MORE)) }, …),
-dd: createDropdown({ trigger: 'Filter' }, …),
-dlg: createDialog({ trigger: uiButton({ variant: 'primary' }, 'Delete…'), title: 'Delete the file?' }, …),
+// state: dlg: createDialog({ title: 'Delete the file?' }, …), menu: createMenu(…), filter: createPopover(…)
+uiButton({ variant: 'primary', onclick: () => { s.dlg.open = true; } }, 'Delete…'),
+uiButton(
+  { variant: 'ghost', 'aria-label': 'Actions', 'aria-haspopup': 'menu', 'aria-expanded': String(s.menu.open),
+    onclick: (e) => s.menu.openAt(e.currentTarget) },
+  uiIcon(MORE),
+),
+uiButton({ 'aria-expanded': String(s.filter.open), onclick: (e) => s.filter.openAt(e.currentTarget) }, 'Filter'),
 ```
 
-- The first `<button>` in `trigger` gets `aria-haspopup`, `aria-expanded`, `data-ricdom-role` and the click that
-  opens and closes (for a dialog: opens). Everything else on it stays: variant, size, `class`, `disabled`, `title`, `data-*`. Your own
-  `onclick` runs first. It is also found inside a wrapper, for example a tooltip around the button.
-- `trigger` is required for a dropdown and optional for the other two: a popup without it is opened with
-  `openAt()` (§10.3.1f), a dialog without it with `s.dlg({ open: true })` (`2.0.0-alpha.45`).
-- Without a `<button>` in it (text, an icon, a list of both) `trigger` becomes the content of an ordinary `uiButton`.
-- The node you passed is not changed, so the same object may be passed on every render.
-- For an arrow, put an icon or a `▾` into the button.
+- `openAt(button)` does what the part's own button did: the menu or popover opens under the
+  button (above it if there is no room), the same button closes it, a press on that button does
+  not count as a press outside, and closing with `Escape` or an item puts the focus back on it. A
+  popover is never narrower than the button.
+- ARIA on the button is the app's. A menu button carries `aria-haspopup="menu"` and
+  `aria-expanded` (the APG menu button pattern); a popover button `aria-expanded`; a dialog button
+  needs neither. Without them the button still works; a screen reader then announces an ordinary
+  button. The development build does not check them.
+- From `2.0.0-alpha.43` to `2.0.0-alpha.47` the three parts took the button as a `trigger` node,
+  added these attributes and the click to it, and `render` called the part where the button went.
+  Few apps used it for a dialog, and with it the name of a part did not say whether `render` calls
+  it (§6, rule 2). `trigger` was removed in `2.0.0-alpha.48`; given anyway, it is reported as a prop
+  the part does not have (development build) and ignored.
 
-### 10.3.1b FACT: `createTabs` panel-less mode
+### 10.3.1b FACT: `createUiTabs` panel-less mode
 
-If no `TabItem` in `items` has a `children` field, `createTabs` renders only the tab list
+If no `TabItem` in `items` has a `children` field, `createUiTabs` renders only the tab list
 (no `tabpanel`, and no `aria-controls` on the tab buttons) — for segmented-control-style
 usage where selecting a tab doesn't reveal an associated content panel. If even one item in
 `items` has `children`, the panel is rendered as before (for every item — items without
@@ -2454,10 +2468,10 @@ width). Before `2.0.0-alpha.36` the bar never wrapped and the tabs ran out of th
 inside a dialog, which clips its content, the last tabs could not be reached. When they fit,
 nothing changes.
 
-### 10.3.1d FACT: `createPopup`'s `closeOnSelect` (menu close-on-activate)
+### 10.3.1d FACT: `createMenu`'s `closeOnSelect` (menu close-on-activate)
 
 By default (`closeOnSelect` omitted or `true`), activating a menuitem closes the menu and
-restores focus to the trigger — this is implemented by wrapping the item's own `onclick`
+restores focus to the element it opened from — this is implemented by wrapping the item's own `onclick`
 (not by listening for a `click` event on the menu body), so it still closes even if the
 item's `onclick` calls `ev.stopPropagation()`. The wrapped handler always calls the item's
 original `onclick` first, then closes.
@@ -2469,8 +2483,8 @@ original `onclick` first, then closes.
   `aria-disabled="true"` (a soft/visual disable — `click` still fires, but the menu won't
   close on it), or if its `role` was explicitly overridden to something other than
   `'menuitem'` (e.g. a `role: 'separator'` divider you pass as one of the children).
-- Applies identically regardless of how the menu was opened — from the trigger button or
-  via `openAt()`.
+- Applies identically regardless of how the menu was opened — `openAt(element)` or
+  `openAt(point)`.
 - **A child whose `role` is not an item role is not an item at all** (`2.0.0-alpha.28`). Children
   are menu items when their `role` is omitted (it becomes `'menuitem'`) or is `'menuitem'`,
   `'menuitemcheckbox'` or `'menuitemradio'`. Any other `role` — a divider
@@ -2480,7 +2494,7 @@ original `onclick` first, then closes.
   every child got those three, so focus stopped on dividers and dividers picked up the item
   border and hover color (an app reported overriding them by hand).
 
-### 10.3.1e FACT: `createPopup`/`createDropdown` light dismiss (2.0.0-alpha.12)
+### 10.3.1e FACT: `createMenu`/`createPopover` light dismiss (2.0.0-alpha.12)
 
 Both close on an outside `pointerdown` — and, unlike a click landing on `.ric-popup__overlay`
 in earlier versions, that same pointerdown/click is **not** consumed: it reaches whatever
@@ -2501,24 +2515,22 @@ behavior rather than a modal backdrop.
   bind/unbind pattern already used for the `Escape` listener). It closes with
   **no** forced focus restore (unlike `Escape` or menuitem activation, which both close and
   restore focus) whenever the event's target is outside both the rendered body and
-  the trigger button.
-- A click landing back on the trigger button itself is deliberately excluded from this check
-  and left entirely to the trigger's own `onclick` (the existing open/close toggle) — the two
-  mechanisms never both fire for the same click, so a second click on the trigger closes
-  exactly once and still restores focus to it.
-- Applies identically to a popup opened via `openAt()` with no trigger button ever clicked —
-  every `pointerdown` outside the rendered body then counts as "outside" (§10.3.1a). The one
-  exception is the element passed to `openAt(element)` (§10.3.1f), which is treated like a
-  trigger: `openAt` itself does the toggle.
+  the element passed to `openAt(element)`.
+- A click landing back on that element is deliberately excluded from this check and left to
+  its own `onclick`, which calls `openAt` again (the open/close toggle) — the two mechanisms
+  never both fire for the same click, so a second click on the button closes exactly once and
+  still restores focus to it.
+- A menu opened at a point (`openAt({ x, y })`, `openAt(mouseEvent)`) has no such element: every
+  `pointerdown` outside the rendered body counts as "outside".
 - `createDialog`'s own `.ric-dialog__overlay` is unaffected by this — it stays a modal
   backdrop (`pointer-events: auto`, closes on click, `reason: 'overlay'`) by design; a dialog
   is not meant to let clicks fall through to whatever is behind it.
 
-### 10.3.1f Canon: a "⋯" menu on every row is one `createPopup()` opened with `openAt(element)` (`2.0.0-alpha.27`)
+### 10.3.1f Canon: a "⋯" menu on every row is one `createMenu()` opened with `openAt(element)` (`2.0.0-alpha.27`)
 
-A list whose rows each carry a "⋯" button does not make one popup per row. Place one
-`createPopup(…)` in the state **without `trigger`** (it has no place on the page, so `render`
-does not call it, §6 rule 2), keep "which row" in state, and open it from the row's button:
+A list whose rows each carry a "⋯" button does not make one menu per row. Place one
+`createMenu(…)` in the state (it has no place on the page, so `render` does not call it, §6
+rule 2), keep "which row" in state, and open it from the row's button:
 
 ```js
 const app = createApp(
@@ -2526,7 +2538,7 @@ const app = createApp(
   {
     rows: [{ id: 1, name: 'a.txt' }, { id: 2, name: 'b.txt' }],
     menuRow: null,
-    menu: createPopup((s) => [
+    menu: createMenu((s) => [
       uiButton({ key: 'rename', onclick: () => { rename(s.menuRow); } }, 'Rename'),
       uiButton({ key: 'delete', onclick: () => { remove(s.menuRow); } }, 'Delete'),
     ]),
@@ -2536,7 +2548,11 @@ const app = createApp(
       { key: row.id },
       row.name,
       uiButton(
-        { 'aria-haspopup': 'menu', onclick: (e) => { s.menuRow = row.id; s.menu.openAt(e.currentTarget); } },
+        {
+          'aria-haspopup': 'menu',
+          'aria-expanded': String(s.menu.open && s.menuRow === row.id),
+          onclick: (e) => { s.menuRow = row.id; s.menu.openAt(e.currentTarget); },
+        },
         '⋯',
       ),
     )),
@@ -2547,20 +2563,20 @@ const app = createApp(
 - The items are a function child, so they are built from the state at each draw (§6, rule 3) and
   can depend on the row: `(s) => itemsFor(s.menuRow)`.
 
-- `openAt(element)` places the menu exactly like a trigger-opened popup: under the element's
+- `openAt(element)` places the menu under the element's
   bottom edge, or above its top edge when it does not fit below (it never covers the button),
   aligned to the element horizontally and clamped into the viewport. The point forms,
   `openAt({ x, y })` / `openAt(mouseEvent)`, are unchanged and remain the right choice for a
   right-click context menu.
-- Calling `openAt` with the element the menu is already open on closes it (the toggle a
-  trigger button has). Calling it with another element moves the menu there in the same
+- Calling `openAt` with the element the menu is already open on closes it (the toggle of a
+  menu button). Calling it with another element moves the menu there in the same
   click, even while the previous one is still animating closed. Focus returns to that element
   when the menu closes via `Escape` or by choosing an item.
-- Because it is a regular popup, the menu also gets the top layer (§7), arrow-key navigation,
-  light dismiss (no document listener of your own) and the exclusive "one popup open at a
-  time" rule. Set `aria-haspopup="menu"` (and `aria-expanded` if you track it) on the row
-  buttons yourself — they are your elements.
-- **Give the items `key`s when the content depends on the row.** One popup serves every row,
+- The menu also gets the top layer (§7), arrow-key navigation, light dismiss (no document
+  listener of your own) and the exclusive "one menu open at a time" rule. Set
+  `aria-haspopup="menu"` and `aria-expanded` on the row buttons, as on every menu button
+  (§10.3.1a).
+- **Give the items `key`s when the content depends on the row.** One menu serves every row,
   so when it reopens on a different row, its item list is diffed against the previous row's.
   Without keys, items are matched by position: the DOM node that was "Cut" becomes "Chrome".
   A click already in flight on the closing menu (an end-to-end test that grabbed the element a
@@ -2571,13 +2587,13 @@ const app = createApp(
   first one — "Move to trash" on the wrong file. Since `2.0.0-alpha.28` any scroll of an element
   that contains the anchor element, or of the page, closes it (§10.3.1g).
 
-### 10.3.1g FACT: popups and dropdowns close on scroll, and shrink to fit (`2.0.0-alpha.28`)
+### 10.3.1g FACT: menus and popovers close on scroll, and shrink to fit (`2.0.0-alpha.28`)
 
 Both stay at the spot where they opened (`position: fixed`), so two situations used to leave
 them in the wrong place:
 
 - **Scroll.** A `scroll` of the page (document), or of any element that contains the element the
-  menu was placed against (its trigger, or the element passed to `openAt(element)`), closes the
+  menu was placed against (the element passed to `openAt(element)`), closes the
   menu. Scrolling inside the menu itself (see below) does not. A menu opened at a point with
   `openAt({ x, y })` has no anchor element and closes only when the page scrolls, so an
   unrelated region that scrolls by itself (a log pane following its end) does not close a
@@ -2641,11 +2657,11 @@ treatment as the rest of this table.
 
 | Component | ARIA / a11y contract |
 |---|---|
-| `createTabs(props)` | `role="tablist"`/`"tab"`/`"tabpanel"`, `aria-selected`, roving `tabindex` (active tab `0`, others `-1`). **Automatic activation**: `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown` move focus *and* switch the active tab in the same step (not focus-only); `Home`/`End` jump to the first/last tab. Props: `items` (required), `value`, `onValueChange(next)`, `variant`; no children. `value` is the key of the selected tab (§6), by default the first one. A `value` that is not in `items` shows the first tab, and `props.value` stays as given. `variant: 'line' \| 'pill'`. See §10.3.1b for the panel-less (no `TabItem.children`) mode |
-| `createSplitter(props?, ...children)` | Two-pane resizable layout: `side` is the content of the panel that has a size, the children are the rest, `placement: 'left' \| 'right' \| 'top' \| 'bottom'` is where the side panel goes. The divider is `role="separator"` + `aria-orientation` + `aria-valuenow`/`aria-valuemin`/`aria-valuemax` (the last omitted without `maxSize`) + `tabIndex: 0`; resizes by dragging with a mouse, a finger or a pen (pointer events; the divider has `touch-action: none`, `2.0.0-alpha.47` — before, a finger did not move it) or with the arrow keys (10px per keypress, in the direction that grows the side panel). Values: `size` in px (default 240) and `open`, whether the side panel is shown (default `true`) (§6). `onSizeChange(next)` fires once per drag (on `pointerup` or `pointercancel`) or once per keypress, never during a drag, and only when the size really changed; if `size` is a function of your state and the handler does not take the new size, the panel goes back. The size shown is always between `minSize` (60) and `maxSize`; when `maxSize` is smaller than `minSize`, `minSize` wins; `s.split.size` is the value as given (FACT below). The collapse button (`collapsible: false` removes it) gets `aria-label: 'Expand' \| 'Collapse'` and reports through `onOpenChange(next)` |
-| `createScrollPane(props?, ...children)` | A scrollable container that auto-follows new content at the `follow: 'bottom' \| 'top' \| 'none'` edge (within `threshold` px) unless the user has scrolled away from it — no ARIA role of its own (it's a plain `overflow: auto` region, not a live-region announcer). All other props go to its `<div>`. The children are the content; content that grows with the state is given as a function (`createScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…))`, §6 rule 3). `s.pane.scrollToBottom()`/`scrollToTop()` force a scroll regardless of the current follow state |
-| `createCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`, `duration` in ms, `easing`) with **no trigger of its own** — unlike `createAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with), and your handler opens it: `s.box({ open: true })`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (sparse list animation; §10.3 FACT); `s.box.isAnimating(key)` says whether that place is still animating. Completion is detected via `transitionend` (not `animationend` — height/width targets are per-instance dynamic values, not expressible as fixed `@keyframes`) with the same 700ms fallback as the rest of §10.3 |
-| `createAccordion(props)` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden` (as of `2.0.0-alpha.23`). Props: `items` (required), `value`, `onValueChange(next, detail)`, `multi`; no children. `value` is the array of the keys of the open items, by default `[]` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
+| `createUiTabs(props)` | `role="tablist"`/`"tab"`/`"tabpanel"`, `aria-selected`, roving `tabindex` (active tab `0`, others `-1`). **Automatic activation**: `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown` move focus *and* switch the active tab in the same step (not focus-only); `Home`/`End` jump to the first/last tab. Props: `items` (required), `value`, `onValueChange(next)`, `variant`; no children. `value` is the key of the selected tab (§6), by default the first one. A `value` that is not in `items` shows the first tab, and `props.value` stays as given. `variant: 'line' \| 'pill'`. See §10.3.1b for the panel-less (no `TabItem.children`) mode |
+| `createUiSplitter(props?, ...children)` | Two-pane resizable layout: `side` is the content of the panel that has a size, the children are the rest, `placement: 'left' \| 'right' \| 'top' \| 'bottom'` is where the side panel goes. The divider is `role="separator"` + `aria-orientation` + `aria-valuenow`/`aria-valuemin`/`aria-valuemax` (the last omitted without `maxSize`) + `tabIndex: 0`; resizes by dragging with a mouse, a finger or a pen (pointer events; the divider has `touch-action: none`, `2.0.0-alpha.47` — before, a finger did not move it) or with the arrow keys (10px per keypress, in the direction that grows the side panel). Values: `size` in px (default 240) and `open`, whether the side panel is shown (default `true`) (§6). `onSizeChange(next)` fires once per drag (on `pointerup` or `pointercancel`) or once per keypress, never during a drag, and only when the size really changed; if `size` is a function of your state and the handler does not take the new size, the panel goes back. The size shown is always between `minSize` (60) and `maxSize`; when `maxSize` is smaller than `minSize`, `minSize` wins; `s.split.size` is the value as given (FACT below). The collapse button (`collapsible: false` removes it) gets `aria-label: 'Expand' \| 'Collapse'` and reports through `onOpenChange(next)` |
+| `createUiScrollPane(props?, ...children)` | A scrollable container that auto-follows new content at the `follow: 'bottom' \| 'top' \| 'none'` edge (within `threshold` px) unless the user has scrolled away from it — no ARIA role of its own (it's a plain `overflow: auto` region, not a live-region announcer). All other props go to its `<div>`. The children are the content; content that grows with the state is given as a function (`createUiScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…))`, §6 rule 3). `s.pane.scrollToBottom()`/`scrollToTop()` force a scroll regardless of the current follow state |
+| `createUiCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`, `duration` in ms, `easing`) with **no trigger of its own** — unlike `createUiAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with), and your handler opens it: `s.box({ open: true })`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (sparse list animation; §10.3 FACT); `s.box.isAnimating(key)` says whether that place is still animating. Completion is detected via `transitionend` (not `animationend` — height/width targets are per-instance dynamic values, not expressible as fixed `@keyframes`) with the same 700ms fallback as the rest of §10.3 |
+| `createUiAccordion(props)` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden` (as of `2.0.0-alpha.23`). Props: `items` (required), `value`, `onValueChange(next, detail)`, `multi`; no children. `value` is the array of the keys of the open items, by default `[]` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
 
 ### FACT: `size` of a splitter is the value as given (`2.0.0-alpha.45`)
 
@@ -2656,7 +2672,7 @@ size the user sets by dragging or with the arrow keys is already inside the limi
 stored and reported. To learn the size that is shown, use what `onSizeChange` reports for the
 user's changes, or clamp the value you give yourself.
 
-### FACT: `createScrollPane` stops following as soon as the user scrolls away (`2.0.0-alpha.36`)
+### FACT: `createUiScrollPane` stops following as soon as the user scrolls away (`2.0.0-alpha.36`)
 
 "Following" means: when a render adds content and the pane was at its `follow` edge, the pane is
 scrolled to that edge again one frame later.
@@ -2675,7 +2691,7 @@ scrolled to that edge again one frame later.
   and the write, and steps smaller than `threshold` always measured as "still at the edge".
   The user could only get away with a large jump (`PageUp`, dragging the scrollbar).
 
-### FACT: `createCollapseBox` opened with no content shows content added later at once (`2.0.0-alpha.36`)
+### FACT: `createUiCollapseBox` opened with no content shows content added later at once (`2.0.0-alpha.36`)
 
 When a box opens and its measured content size is 0 (no children yet), there is nothing to
 animate; the box is open immediately and children added in a later render are visible in that
@@ -2683,7 +2699,7 @@ render. Before `2.0.0-alpha.36` the box stayed in its "opening" state with `heig
 700ms safety timer, because a `0px → 0px` change fires no `transitionend` — content added in
 that window was invisible (opening an empty folder, then adding an item to it).
 
-### 10.3.3a FACT: several things open — `value` of `createAccordion`, `openFolders` of `createTweakPanel` (`2.0.0-alpha.45`)
+### 10.3.3a FACT: several things open — `value` of `createUiAccordion`, `openFolders` of `createUiTweakPanel` (`2.0.0-alpha.45`)
 
 These two have several things to open, so the value is an array of what is open:
 `value: ['general']` holds the `key`s of the open items of an accordion, `openFolders: ['shadow', 'shadow.color']`
@@ -2704,7 +2720,7 @@ closed; the order in the array means nothing. `open` is not used here: it always
 
 ### 10.3.3b FACT: a closed accordion panel / tweak folder body is `inert`, not `hidden` (2.0.0-alpha.23)
 
-Applies to `createAccordion` panels (`.ric-accordion__body`) and `createTweakPanel` folder
+Applies to `createUiAccordion` panels (`.ric-accordion__body`) and `createUiTweakPanel` folder
 bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body carries the
 `inert` attribute (`inert=""`; removed when open) and **no** `hidden` attribute.
 
@@ -2738,7 +2754,7 @@ bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body
 does not know the name. Before `2.0.0-alpha.36` they called `hljs.highlight()` and caught its
 exception, but highlight.js writes a `console.error` before it throws — once per render, and
 also for every partial name while a reply is streamed (`` ```js `` passes through `` ```j ``).
-`createMdEditor` (`ricdom/md-editor`) colours fences with the same check since
+`createUiMdEditor` (`ricdom/md-editor`) colours fences with the same check since
 `2.0.0-alpha.37`; in `2.0.0-alpha.36` and before, its mirror still wrote that error on the
 first render and on every keystroke while the text held a fence in an unknown language.
 
@@ -2759,7 +2775,7 @@ those of a `<section>`. Anything else is an error, so `uiButton({ varient: 'prim
 `uiButton({ disabeld: true })` are caught (`2.0.0-alpha.42`; before, the props types accepted any
 key with any value).
 
-### 10.6 Stateful — `createTweakPanel`
+### 10.6 Stateful — `createUiTweakPanel`
 
 Also a part (§6). Builds a parameter panel from a `data` object in three
 tiers: `data` alone infers a row per property from its runtime type (Tier 1); `keys`
@@ -2771,7 +2787,7 @@ const app = createApp(
   '#app',
   {
     params: { size: 10, shadow: { blur: 4, color: '#000000' } },
-    tweak: createTweakPanel({ title: 'Parameters', data: (s) => s.params }),
+    tweak: createUiTweakPanel({ title: 'Parameters', data: (s) => s.params }),
   },
   (s) => s.tweak(),
 );
@@ -2791,7 +2807,7 @@ expose a value that doesn't live in `data` at all (e.g. a center distance derive
 module/teeth pair): give `keys` an entry for a property name that doesn't exist in `data`,
 with a `get`. Rows declared this way (key present in `keys`, absent from `data`) render
 *after* all of `data`'s own rows, in the order they appear in `keys`. If `get` (or `set`)
-throws, `createTweakPanel` logs `console.error` and continues rendering (`get` falls back
+throws, `createUiTweakPanel` logs `console.error` and continues rendering (`get` falls back
 to `undefined` for that render) — a broken hook degrades one row, it does not break the
 panel.
 
@@ -2808,7 +2824,7 @@ folder rather than at the panel's outer edge.
 v1's `ui_tweak.js` rendered a folder as a native `<details>`/`<summary>` pair. v2 renders
 `tweak-folder-header` as a `<button aria-expanded aria-controls>` and `tweak-folder-body`
 as a `<div role="region">` that carries `inert` while closed (matching the same
-open/close-state pattern as `createAccordion`, §10.3.3; the `inert` vs `hidden` FACT is in
+open/close-state pattern as `createUiAccordion`, §10.3.3; the `inert` vs `hidden` FACT is in
 §10.3.3b — through `2.0.0-alpha.22` the body carried `hidden`, which had no effect). Functionally
 these are equivalent for click-to-toggle and for screen readers, but `<details>` carries one
 behavior v2's markup doesn't reproduce: a browser's in-page find (Ctrl+F) can automatically
@@ -2842,10 +2858,10 @@ folder header. A path is the dot-joined key chain, the same as in `data-ricdom-t
 
 ```js
 // the panel keeps it
-tweak: createTweakPanel({ data: (s) => s.params, openFolders: ['shadow', 'shadow.color'] }),
+tweak: createUiTweakPanel({ data: (s) => s.params, openFolders: ['shadow', 'shadow.color'] }),
 
 // it follows your state
-tweak: createTweakPanel({
+tweak: createUiTweakPanel({
   data: (s) => s.params,
   openFolders: (s) => s.folders,
   onOpenFoldersChange: (next) => { app.folders = next; },
@@ -2881,15 +2897,16 @@ is the one exception to the usual row shape: because `uiCheckbox` renders its ow
 
 Every `ricdom/ui` component's rendered root (and several internal parts) carries a
 `data-ricdom-role` attribute for stable E2E/CSS targeting that does not depend on class
-names or DOM structure. Portal-root elements of dialog/popup/toast/tooltip/dropdown carry
-this too, distinct from their trigger element's role (if any). As of 2.0.0-alpha.2 this
+names or DOM structure. Portal-root elements of dialog/menu/toast/tooltip/popover carry
+this too. The roles of the menu and the popover keep their earlier names, `popup` and `dropdown`,
+as their CSS classes do (`2.0.0-alpha.48` renamed the functions only). As of 2.0.0-alpha.2 this
 extends to sub-parts of the portal-mounted components, not just their root:
 
 `button` `input` `textarea` `checkbox` `radiogroup` `select` `range` `color` `separator` `progress`
 `text` `icon` `col` `row` `grid` `panel` `md-pre` `code-pre` — `dialog` `dialog-overlay`
-`dialog-header` `dialog-title` `dialog-body` `dialog-footer` `dialog-close` `dialog-trigger` `popup`
-`popup-trigger` `popup-overlay` `popup-item` `toast` `toast-item` `toast-msg`
-`toast-close` `tooltip` `tooltip-trigger` `dropdown` `dropdown-trigger` —
+`dialog-header` `dialog-title` `dialog-body` `dialog-footer` `dialog-close` `popup`
+`popup-overlay` `popup-item` `toast` `toast-item` `toast-msg`
+`toast-close` `tooltip` `tooltip-trigger` `dropdown` —
 `scroll-pane` `splitter` `splitter-side` `splitter-main` `splitter-divider`
 `splitter-toggle` `collapse-box` `accordion` `accordion-item` `accordion-header`
 `accordion-body` `accordion-title` `tabs` `tabs-bar` `tabs-tab` `tabs-panel`
@@ -2897,31 +2914,32 @@ extends to sub-parts of the portal-mounted components, not just their root:
 `tweak-row` `tweak-folder-summary` (§10.6) — `md-editor` `md-editor-mirror` (§13, `ricdom/md-editor`; the
 `<textarea>` inside it keeps the plain `textarea` role, unchanged).
 
-`popup-overlay` is shared by `createPopup` and `createDropdown` — both use the same
+`popup-overlay` is shared by `createMenu` and `createPopover` — both use the same
 `.ric-popup__overlay` element and role. Dialog's sub-part roles map onto its existing CSS
 classes one-to-one: `dialog-overlay` → `.ric-dialog__overlay`, `dialog-header` →
 `.ric-dialog__header`, `dialog-title` → `.ric-dialog__title`, `dialog-body` →
 `.ric-dialog__body`, `dialog-footer` → `.ric-dialog__footer`, `dialog-close` →
-`.ric-dialog__close`. `dialog-trigger` (`2.0.0-alpha.45`) is on the button of a dialog made
-with `trigger` (§10.3.1a), as `popup-trigger` and `dropdown-trigger` are on theirs; that button
-is in the app's tree, not in the portal.
+`.ric-dialog__close`. `dialog-trigger` (`2.0.0-alpha.45`), `popup-trigger` and `dropdown-trigger`
+were on the buttons the parts drew from `trigger`; they went away with `trigger` in
+`2.0.0-alpha.48` (§10.3.1a). The buttons that open these parts are the app's, with the roles the
+app gives them (a `uiButton` carries `button`).
 
-**Sub-part role audit (2.0.0-alpha.8, pilots 5-7 = App-C / App-B / App-I, three Electron apps migrating at once)**: `createPopup`'s trigger button now carries
-`popup-trigger` (it had `aria-haspopup="menu"` but, unlike `createDropdown`'s
-`dropdown-trigger`, no role — an inconsistency, now fixed). `createTooltip`'s hover/focus
-wrapper (`.ric-tooltip`, the trigger — not the floating `tooltip` popup) now carries
+**Sub-part role audit (2.0.0-alpha.8, pilots 5-7 = App-C / App-B / App-I, three Electron apps migrating at once)**: the popup's trigger button then got
+`popup-trigger` (it had `aria-haspopup="menu"` but, unlike the dropdown's
+`dropdown-trigger`, no role; both were removed with `trigger` in `2.0.0-alpha.48`). `createUiTooltip`'s hover/focus
+wrapper (`.ric-tooltip`, the target — not the floating `tooltip` popup) now carries
 `tooltip-trigger`, for the same reason. `createToast`'s per-item message text
 (`.ric-toast__msg`) now carries `toast-msg`, so it can be targeted separately from the
-whole item (`toast-item`) or its close button (`toast-close`). `createTweakPanel`'s
+whole item (`toast-item`) or its close button (`toast-close`). `createUiTweakPanel`'s
 optional `title` (`.ric-tweak__title`) now carries `tweak-title`.
 
 **Deliberately not roled** (same audit): the per-row label spans/legends inside
-`createTweakPanel` rows and folders (`.ric-tweak-row__label`, `.ric-tweak-folder__label`)
+`createUiTweakPanel` rows and folders (`.ric-tweak-row__label`, `.ric-tweak-folder__label`)
 and the JSON-fallback preview (`.ric-tweak-row__json`). Unlike the roots above, these
 repeat once per row/folder and the row/folder container already carries a unique hook
 (`data-ricdom-tweak-key` on the row, `tweak-folder` role on the folder) — combine that with
 the class name (e.g. `[data-ricdom-tweak-key="x"] .ric-tweak-row__label`) instead. Also not
-roled: plain unclassed wrapper `<span>`s used purely to group text (e.g. `createTooltip`'s
+roled: plain unclassed wrapper `<span>`s used purely to group text (e.g. `createUiTooltip`'s
 default string-content wrapper) — they carry no `ric-*`
 class in the first place, so they were out of scope for this audit (which only looked at
 elements that already have a `ric-*` class but no role).
@@ -2973,7 +2991,7 @@ paste the resulting literal directly into their own code, rather than adding ano
 `<script>` tag for 36 icons they mostly won't use.
 
 Of the 36 bundled icons, 23 derive from Feather (MIT license), 5 from Lucide (ISC license),
-and 8 are original to this project. The chevron drawn by `createAccordion` and `uiTweakPanel`
+and 8 are original to this project. The chevron drawn by `createUiAccordion` and `uiTweakPanel`
 is Feather's `chevron-down`. `THIRD_PARTY_NOTICES.md` lists the origin of each icon (and how it
 was checked) and has the full license texts. The output of `npx ricdom-icon` starts with a
 notice comment when it holds at least one icon from Feather or Lucide, bundled or fetched.
@@ -2982,7 +3000,7 @@ notice comment when it holds at least one icon from Feather or Lucide, bundled o
 
 ## 13. `ricdom/md-editor` (opt-in subpath)
 
-`createMdEditor()` is a "`uiTextarea` with Markdown syntax colors" — the DOM element the
+`createUiMdEditor()` is a "`uiTextarea` with Markdown syntax colors" — the DOM element the
 consumer touches is a real `<textarea>` with the exact same contract as `uiTextarea`
 (§10.1): every prop `uiTextarea` accepts, plus `ref`, `class`, `style`,
 `onkeydown`/`onpaste`/`ondrop`/`ondragover`, `spellcheck`, and `autoResize`, lands on that
@@ -2990,9 +3008,9 @@ same `<textarea>` — `app.refs.get(ref)` resolves to it, `app.refs.get(ref)?.fo
 and the caret, IME composition, undo history, spellcheck, and screen-reader behavior are
 all the browser's native textarea behavior, untouched.
 
-Added as a **separate subpath** (`import { createMdEditor } from 'ricdom/md-editor'`), not
+Added as a **separate subpath** (`import { createUiMdEditor } from 'ricdom/md-editor'`), not
 as part of `ricdom/ui` — a consumer who never imports it pays nothing: `ricdom/ui`'s own
-bundle (`dist/ricdom-ui.iife.min.js`) does not contain `createMdEditor`/`tokenizeMarkdown`
+bundle (`dist/ricdom-ui.iife.min.js`) does not contain `createUiMdEditor`/`tokenizeMarkdown`
 (verified by grepping the built bundle). It ships its own IIFE
 (`dist/ricdom-md-editor.iife.min.js`, `globalName: ricdomMdEditor`) that is self-contained
 at the JS level (it bundles its own copy of `uiTextarea` and the shared `ricdom/ui`
@@ -3001,14 +3019,14 @@ classes) lives in the single `ricdom-ui.css` stylesheet (§9), per the "CSS ship
 file" policy, so a consumer still needs `ricdom-ui.css` loaded for it to look like
 anything.
 
-It is a part like `createScrollPane` — place it on the first level of the app's state (§6):
+It is a part like `createUiScrollPane` — place it on the first level of the app's state (§6):
 
 ```js
 const app = createApp(
   '#app',
   {
     body: '# Title',
-    md: createMdEditor({
+    md: createUiMdEditor({
       value: (s) => s.body,
       oninput: (ev) => { app.body = ev.target.value; },
     }),
@@ -3024,7 +3042,7 @@ const app = createApp(
 - It takes no children. Props it does not know go to the `<textarea>`, so an unknown name is
   not reported by the development build (§6).
 - **One editor per document, number not known in advance**: use computed keys,
-  `app['editor-' + id] = createMdEditor({ … })`, drawn with `s['editor-' + id]()`, and
+  `app['editor-' + id] = createUiMdEditor({ … })`, drawn with `s['editor-' + id]()`, and
   `delete app['editor-' + id]` when the document is closed (§6, rule 1).
 
 ### Mechanism: a transparent textarea over a colored mirror
@@ -3043,7 +3061,7 @@ renders the same text with `<span class="ric-md-*">` wrapping each colored regio
 `<textarea>` itself is styled `color: transparent; caret-color: <fg>` (`z-index: 1`) so
 only its caret and native selection highlight are visible — the colored text you see is
 entirely the mirror underneath. The mirror is `island: true`, so `ricdom`'s own diff/patch
-never touches its children; `createMdEditor` owns and rebuilds that DOM directly.
+never touches its children; `createUiMdEditor` owns and rebuilds that DOM directly.
 
 ### Props table (in addition to every `uiTextarea` prop)
 
@@ -3070,7 +3088,7 @@ consumer-supplied). Prefer the role selector, or your own `wrapperClass`, over a
 
 ### FACT: `highlight: 'none'` is byte-for-byte identical to `uiTextarea`
 
-An editor made with `createMdEditor({ ...props, highlight: 'none' })` draws exactly `uiTextarea(rest)`
+An editor made with `createUiMdEditor({ ...props, highlight: 'none' })` draws exactly `uiTextarea(rest)`
 (`rest` = every prop except `highlight`) — no wrapper `<div>`, no mirror, nothing added.
 This is the deliberate escape hatch: a consumer that wants to conditionally disable
 highlighting (e.g. a "plain text mode" toggle) gets the identical DOM shape either way, so
@@ -3106,7 +3124,7 @@ points:
 - **`scroll`**: copies `scrollTop`/`scrollLeft` onto the mirror, before calling your own
   `onscroll` (if given).
 - **After every render this instance was called in**: schedules a layout re-sync via the
-  same rAF + 200ms `setTimeout` backstop double-up used by `createScrollPane` (§10.3.3) —
+  same rAF + 200ms `setTimeout` backstop double-up used by `createUiScrollPane` (§10.3.3) —
   whichever fires first wins, so this still works in a hidden/throttled window where rAF
   doesn't fire.
 - **When the editor's elements are created again** (the same part drawn in another place, or not drawn
@@ -3165,7 +3183,7 @@ misalign the highlighted text under the caret. `**strong**` is therefore rendere
 
 Chromium fires `input` events while an IME composition is still in progress (not only on
 `compositionend`), so the mirror already tracks composing text through the ordinary
-`input`-triggered sync — `createMdEditor` does not add any composition-specific freezing or
+`input`-triggered sync — `createUiMdEditor` does not add any composition-specific freezing or
 buffering logic. The `compositionend` handler exists only as a cheap extra safety net (one
 more synchronous rebuild once composition finishes), matching `uiTextarea`'s own existing
 IME caveat (§10.1) about controlled `value`/`oninput` and IME confirmation timing. As
@@ -3194,13 +3212,13 @@ except the one exception below) while staying byte-identical to the textarea's v
 Fenced code bodies with a language hint are run through `window.hljs.highlight(code, {
 language })` if `window.hljs` exists (the same optional integration as `uiCodePre`/`uiMdPre`,
 §10.4) — this is the one place `innerHTML` is used, on that single `<span>`. Unlike
-`uiMdPre`/`uiCodePre`, **`createMdEditor` never warns when `hljs` is missing** — plain,
+`uiMdPre`/`uiCodePre`, **`createUiMdEditor` never warns when `hljs` is missing** — plain,
 un-highlighted color is the expected default here (a Markdown-colored textarea is still
 useful without a syntax-highlighting library loaded), not a degraded state worth flagging.
 *(2.0.0-alpha.17)* Because of this asymmetry, an app using both `uiMdPre`/`uiCodePre` and
-`createMdEditor` together (e.g. a live Markdown preview next to the editor) can end up with
+`createUiMdEditor` together (e.g. a live Markdown preview next to the editor) can end up with
 colored fences in the preview but plain ones in the editor if the `hljs` `<script>` loads
-*after* `createMdEditor`'s first render: `uiMdPre`/`uiCodePre` are plain functions
+*after* `createUiMdEditor`'s first render: `uiMdPre`/`uiCodePre` are plain functions
 re-evaluated on every render, so they pick up `window.hljs` the next time anything triggers
 a re-render regardless of whether the Markdown text itself changed, but the mirror only
 re-tokenizes on a discrete trigger (`input`/`compositionend`/an actual value change caught

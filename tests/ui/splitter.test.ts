@@ -1,14 +1,14 @@
-// createSplitter (設計書 §3.4 部品契約 + 付録 E a11y)
+// createUiSplitter (設計書 §3.4 部品契約 + 付録 E a11y)
 // 実ドラッグ (pointer events) と矢印キーでの実リサイズは jsdom のレイアウト非対応のため
 // tests/browser/uiSplitter.test.ts (実ブラウザ) で検証する。ここでは ARIA 属性・
 // 開閉と大きさをアプリが持つ場合・部品が持つ場合・登録忘れの検知を確認する。
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createSplitter } from '../../src/ui/splitter.js';
+import { createUiSplitter } from '../../src/ui/splitter.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
-describe('createSplitter: 登録忘れの検知 (設計書 A)', () => {
+describe('createUiSplitter: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -16,18 +16,18 @@ describe('createSplitter: 登録忘れの検知 (設計書 A)', () => {
   afterEach(() => errorSpy.mockRestore());
 
   it('state に置いていない splitter を直接呼ぶと console.error を出し null を返す', () => {
-    const split = createSplitter();
+    const split = createUiSplitter();
     expect(split({})).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
   });
 });
 
-describe('createSplitter: 構造 / ARIA (placement="left" 既定)', () => {
+describe('createUiSplitter: 構造 / ARIA (placement="left" 既定)', () => {
   it('side/divider/main の順で並び、divider に role=separator + aria-orientation=vertical を持つ', async () => {
     const app = setupApp();
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split() : null));
-    split = place(handle, createSplitter({ side: [{ tag: 'span', children: ['S'] }], size: 200, minSize: 60, maxSize: 400 }, { tag: 'span', children: ['M'] }));
+    split = place(handle, createUiSplitter({ side: [{ tag: 'span', children: ['S'] }], size: 200, minSize: 60, maxSize: 400 }, { tag: 'span', children: ['M'] }));
     await flush();
 
     const root = app.querySelector('.ric-splitter')!;
@@ -49,18 +49,18 @@ describe('createSplitter: 構造 / ARIA (placement="left" 既定)', () => {
 
   it('maxSize 省略時は aria-valuemax を持たない', async () => {
     const app = setupApp();
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split({}) : null));
-    split = place(handle, createSplitter());
+    split = place(handle, createUiSplitter());
     await flush();
     expect(app.querySelector('.ric-splitter__divider')!.hasAttribute('aria-valuemax')).toBe(false);
   });
 
   it('placement="right"/"top"/"bottom" で並び順と aria-orientation が変わる', async () => {
     const app = setupApp();
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split({ placement: 'top' }) : null));
-    split = place(handle, createSplitter());
+    split = place(handle, createUiSplitter());
     await flush();
 
     const root = app.querySelector('.ric-splitter')!;
@@ -71,20 +71,20 @@ describe('createSplitter: 構造 / ARIA (placement="left" 既定)', () => {
 
   it('collapsible:false では折り畳みボタンを描画しない', async () => {
     const app = setupApp();
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split({ collapsible: false }) : null));
-    split = place(handle, createSplitter());
+    split = place(handle, createUiSplitter());
     await flush();
     expect(app.querySelector('.ric-splitter__collapse-btn')).toBeNull();
   });
 });
 
-describe('createSplitter: 部品が開閉を持つ', () => {
+describe('createUiSplitter: 部品が開閉を持つ', () => {
   it('collapse-btn クリックで toggle し、collapsed クラスが付く', async () => {
     const app = setupApp();
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split({}) : null));
-    split = place(handle, createSplitter());
+    split = place(handle, createUiSplitter());
     await flush();
 
     expect(split!.open).toBe(true);
@@ -97,9 +97,9 @@ describe('createSplitter: 部品が開閉を持つ', () => {
 
   it('render の外で split({ open: false }) と呼んでも、同じように切り替わる', async () => {
     const app = setupApp();
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split({}) : null));
-    split = place(handle, createSplitter());
+    split = place(handle, createUiSplitter());
     await flush();
     split!({ open: false });
     await flush();
@@ -108,11 +108,11 @@ describe('createSplitter: 部品が開閉を持つ', () => {
   });
 });
 
-describe('createSplitter: 描くたびに open を渡す (アプリが状態を持つ)', () => {
+describe('createUiSplitter: 描くたびに open を渡す (アプリが状態を持つ)', () => {
   it('渡した open で表示が決まり、ボタンを押しても、アプリが open を変えるまで表示は変わらない', async () => {
     const app = setupApp();
     const calls: boolean[] = [];
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const state = { nav: true };
     const handle = createApp('#app', state, (s) =>
       split
@@ -124,7 +124,7 @@ describe('createSplitter: 描くたびに open を渡す (アプリが状態を�
           })
         : null,
     );
-    split = place(handle, createSplitter());
+    split = place(handle, createUiSplitter());
     await flush();
 
     (app.querySelector('.ric-splitter__collapse-btn') as HTMLElement).click();
@@ -144,13 +144,13 @@ describe('createSplitter: 描くたびに open を渡す (アプリが状態を�
   });
 });
 
-describe('createSplitter: 大きさ', () => {
+describe('createUiSplitter: 大きさ', () => {
   it('size は minSize / maxSize に収めて描く (props.size は渡した値のまま)', async () => {
     const app = setupApp();
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const state = { size: 500 };
     const handle = createApp('#app', state, (s) => (split ? split({ size: s.size, minSize: 50, maxSize: 200 }) : null));
-    split = place(handle, createSplitter());
+    split = place(handle, createUiSplitter());
     await flush();
 
     const side = () => app.querySelector('.ric-splitter__side') as HTMLElement;
@@ -171,13 +171,13 @@ describe('createSplitter: 大きさ', () => {
   it('矢印キー: 部品が大きさを持てば変わり、描くたびに size を渡していれば onSizeChange だけが呼ばれる', async () => {
     const app = setupApp();
     const calls: number[] = [];
-    let own: ReturnType<typeof createSplitter>;
-    let held: ReturnType<typeof createSplitter>;
+    let own: ReturnType<typeof createUiSplitter>;
+    let held: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (own !== undefined && held !== undefined
       ? [own(), held({ size: 100 })]
       : null));
-    own = place(handle, createSplitter({ size: 100, onSizeChange: (px) => calls.push(px) }));
-    held = place(handle, createSplitter({ onSizeChange: (px) => calls.push(px) }));
+    own = place(handle, createUiSplitter({ size: 100, onSizeChange: (px) => calls.push(px) }));
+    held = place(handle, createUiSplitter({ onSizeChange: (px) => calls.push(px) }));
     await flush();
     for (const divider of app.querySelectorAll('.ric-splitter__divider')) divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await flush();
@@ -194,7 +194,7 @@ describe('createSplitter: 大きさ', () => {
   it('矢印キーを続けて押すと、描画を待たずに、押した回数だけ進む (部品が持つ形)', async () => {
     const app = setupApp();
     const sizes: number[] = [];
-    const handle = createApp('#app', { split: createSplitter({ side: 'S', size: 200, onSizeChange: (px) => sizes.push(px) }, 'M') }, (s) => s.split());
+    const handle = createApp('#app', { split: createUiSplitter({ side: 'S', size: 200, onSizeChange: (px) => sizes.push(px) }, 'M') }, (s) => s.split());
     await flush();
     const divider = app.querySelector('.ric-splitter__divider')!;
     divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
@@ -207,7 +207,7 @@ describe('createSplitter: 大きさ', () => {
     const app = setupApp();
     const handle = createApp(
       '#app',
-      { px: 200, split: createSplitter({ side: 'S', size: (s: { px: number }) => s.px, onSizeChange: (px) => { handle.px = px; } }, 'M') },
+      { px: 200, split: createUiSplitter({ side: 'S', size: (s: { px: number }) => s.px, onSizeChange: (px) => { handle.px = px; } }, 'M') },
       (s) => s.split(),
     );
     await flush();
@@ -219,7 +219,7 @@ describe('createSplitter: 大きさ', () => {
 
   it('矢印キーを続けて押すと、描画を待たずに、押した回数だけ進む (アプリが持つ形: 描くたびに size を渡す)', async () => {
     const app = setupApp();
-    const handle = createApp('#app', { px: 200, split: createSplitter({ side: 'S', onSizeChange: (px) => { handle.px = px; } }, 'M') }, (s) => s.split({ size: s.px }));
+    const handle = createApp('#app', { px: 200, split: createUiSplitter({ side: 'S', onSizeChange: (px) => { handle.px = px; } }, 'M') }, (s) => s.split({ size: s.px }));
     await flush();
     const divider = app.querySelector('.ric-splitter__divider')!;
     divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
@@ -229,7 +229,7 @@ describe('createSplitter: 大きさ', () => {
 
   it('保存した大きさを、あとから戻す: split({ size }) (以前の setSize)', async () => {
     const app = setupApp();
-    const handle = createApp('#app', { split: createSplitter({ side: 'S' }, 'M') }, (s) => s.split());
+    const handle = createApp('#app', { split: createUiSplitter({ side: 'S' }, 'M') }, (s) => s.split());
     await flush();
     handle.split({ size: 320 });
     handle.renderNow();
@@ -238,9 +238,9 @@ describe('createSplitter: 大きさ', () => {
 
   it('作るときに open: false を渡すと、最初から折り畳まれていて、アニメーションはしない', async () => {
     const app = setupApp();
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split() : null));
-    split = place(handle, createSplitter({ open: false }));
+    split = place(handle, createUiSplitter({ open: false }));
     await flush();
     expect(split!.open).toBe(false);
     expect(app.querySelector('.ric-splitter__side')!.className).toContain('ric-splitter__side--collapsed');
@@ -248,12 +248,12 @@ describe('createSplitter: 大きさ', () => {
   });
 });
 
-describe('createSplitter: dispose', () => {
+describe('createUiSplitter: dispose', () => {
   it('unmount 後は再登録するまで描画されない', async () => {
     const app = setupApp();
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split({}) : null));
-    split = place(handle, createSplitter());
+    split = place(handle, createUiSplitter());
     await flush();
     expect(app.querySelector('.ric-splitter')).not.toBeNull();
 

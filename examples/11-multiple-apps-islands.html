@@ -223,15 +223,16 @@
   // Each of the two apps has a dialog of its own. A dialog keeps state (open or closed), so it is a
   // part: it works once it is placed on the first level of an app's state, and it is written there
   // with its settings and its content. One part belongs to one app, so every call of this function
-  // makes a new one. `trigger` is the button that opens the dialog; s.dlg() draws that button in
-  // the row, and the dialog itself goes to the portal.
+  // makes a new one. The dialog has no place on the page, so render does not call it: a button in
+  // the row opens it with s.dlg.open = true, and the dialog itself goes to the portal.
   // A value given to a part stays as it was when you gave it; a function is called every time the
   // part is drawn, with the app's state. The texts go through t(), so they are given as functions
   // (`title` already is one) and follow the language.
   // 2 つのアプリは、それぞれ自分のダイアログを持ちます。ダイアログは状態 (開いているか) を持つ「部品」で、
   // アプリの state の 1 段目に置くと使えるようになります。そこに設定と中身ごと書きます。
   // 部品 1 つは 1 つのアプリのものなので、この関数は呼ばれるたびに新しい部品を作ります。
-  // `trigger` はダイアログを開くボタンです。s.dlg() はそのボタンを行の中に描き、ダイアログの本体はポータルに出ます。
+  // ダイアログは画面に場所が無いので、render では呼びません。行の中のボタンが s.dlg.open = true で開き、
+  // ダイアログの本体はポータルに出ます。
   // 部品に渡した値は、渡した時点の内容のままです。関数を渡すと、部品を描くたびに、アプリの state を引数にして呼ばれます。
   // 文字は t() を通すので、関数で渡しています (`title` はもともと関数です)。こうすると、言語の切り替えに合わせて変わります。
   const makeDialogApp = (selector, title, options) => {
@@ -241,14 +242,16 @@
         theme: U.createTheme({ palette: 'dark' }),
         dlg: U.createDialog(
           {
-            trigger: () => U.uiButton({ variant: 'primary' }, t('Open dialog', { ja: 'ダイアログを開く' })),
             title,
             actions: (s) => [U.uiButton({ variant: 'primary', onclick: () => { s.dlg.open = false; } }, t('Close', { ja: '閉じる' }))],
           },
           () => t('My colours are those of the app that opened me, wherever I am drawn.', { ja: 'このダイアログの色は、どこに描かれても、開いたアプリのテーマです。' }),
         ),
       },
-      (s) => U.uiRow(U.uiText({ class: 'nowrap' }, title()), s.dlg()),
+      (s) => U.uiRow(
+        U.uiText({ class: 'nowrap' }, title()),
+        U.uiButton({ variant: 'primary', onclick: () => { s.dlg.open = true; } }, t('Open dialog', { ja: 'ダイアログを開く' })),
+      ),
       options,
     );
   };

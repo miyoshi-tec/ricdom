@@ -15,7 +15,7 @@ This file is enough to write an app. You do not need the source code or other do
 2. Use only the public API described in this file. Do not guess other names, and do not use internals that you find in the source code. ricdom is not React, Vue or VanJS: there is no JSX, `h()`, `useState`, `ref()`, `van.state`, `className`, `onClick` or `htmlFor`.
 3. Everything is called the same way: `f(props?, ...children)`. Content goes in the arguments, not in a `children` prop.
 4. Change the screen only by assigning to state, through the `s` that `render` receives or the `app` that `createApp` returns. Assign a **new** array or object for anything below the second level (§4).
-5. Names that start with `create` (`createDialog`, `createToast`, …) keep settings and state of their own. Put each one on the first level of the state, with its settings and content: `{ dlg: createDialog({ title: 'Rename' }, …) }`. Call it in `render` only where it puts something on the page, as you would write a `ui…` function: `s.tabs()`, `s.split()`, or a dialog or menu that has a `trigger` button, where the button goes. A component with no place on the page is not called in `render`: a dialog or menu without `trigger`, `createToast`, `createTheme`. Its props are read and written like an object's: `s.dlg.open = true` in a handler, `s.dlg.open` to read (§6).
+5. The name says how to use a component. `ui…`: a function, called in `render` where it shows. `create…` (`createDialog`, `createMenu`, `createPopover`, `createToast`, `createTheme`): put it on the first level of the state, with its settings and content (`{ dlg: createDialog({ title: 'Rename' }, …) }`); it has no place on the page, so `render` never calls it. `createUi…` (`createUiTabs`, `createUiSplitter`, `createUiTooltip`, …): put it on the first level of the state, and call it in `render` where it shows (`s.tabs()`). A button of yours opens a dialog (`s.dlg.open = true`) or a menu or popover (`s.menu.openAt(e.currentTarget)`). Props are read and written like an object's: `s.dlg.open = true` in a handler, `s.dlg.open` to read (§6).
 6. For ordinary UI (buttons, forms, dialogs, tabs, menus, layout) use `ricdom/ui` and its theme before writing HTML and CSS of your own. Write your own elements for what is special to the app: a game board, a chart, a drawing.
 7. Give every item of a list that can change a stable, unique `key`.
 8. Event handlers are lowercase DOM names: `onclick`, `oninput`, `onchange`, `onkeydown`, `onpointerdown`.
@@ -81,7 +81,7 @@ npm install --save-exact ricdom@{{version}}
 ```js
 import { createApp, component, tags } from 'ricdom';
 import { createTheme, uiButton } from 'ricdom/ui';
-import { createMdEditor } from 'ricdom/md-editor';
+import { createUiMdEditor } from 'ricdom/md-editor';
 import { plus, trash2 } from 'ricdom/icons';
 // and once, in an entry file that your bundler handles: import 'ricdom/ui.css';
 ```
@@ -307,9 +307,9 @@ The returned `App` is the state plus these members. Do not use their names as st
 
 Several apps can run on one page; each has its own state.
 
-### Components that keep their own state (`create…`)
+### Components that keep their own state (`create…`, `createUi…`)
 
-A component made by a `create…` function keeps its settings and its state (open or closed, the current tab, a size). Four rules, the same for all of them:
+A component made by a `create…` or `createUi…` function keeps its settings and its state (open or closed, the current tab, a size). The name says whether `render` calls it: a `createUi…` component shows in a place on the page and is called there; a `create…` component (dialog, menu, popover, toast, theme) has no place and is never called in `render`. Four rules, the same for all of them:
 
 **1. Put it on the first level of the state.** That registers it. There is no other way.
 
@@ -323,19 +323,19 @@ createApp('#app', {
 }, (s) => uiRow(
   uiText(s.name),
   uiButton({ onclick: () => { s.rename.open = true; } }, 'Rename'),
-)); // the dialog has no `trigger`, so it has no place on the page: render does not call it
+)); // createDialog has no place on the page: render does not call it
 ```
 
 - Later: `app.help = createDialog(…)`. Assigning another value to the key, `delete app.help` and `app.unmount()` dispose it.
 - Made inside `render`, or placed deeper (`{ ui: { dlg: createDialog() } }`), it is not registered: it logs one error and draws nothing. One component cannot be in two apps.
-- One component is one place on the screen. For two dialogs, make two. Exceptions: one `createToast()` serves the whole app, one `createTooltip()` can serve many targets (§8.3), one `createPopup()` all rows of a list (§8.4), one `createCollapseBox()` many boxes with a `key` each (§8.6).
+- One component is one place on the screen. For two dialogs, make two. Exceptions: one `createToast()` serves the whole app, one `createUiTooltip()` can serve many targets (§8.3), one `createMenu()` all rows of a list (§8.4), one `createUiCollapseBox()` many boxes with a `key` each (§8.6).
 
 **2. Make and draw with the call `f(props?, ...children)`. Read and change its props like an object's.**
 
 | When | You write | What happens |
 |---|---|---|
 | make | `createDialog(props, ...children)` | required props must be given here |
-| draw, inside `render`, where it shows on the page | `s.tabs()`; a dialog or menu only when it has a `trigger` | returns the node |
+| draw, inside `render`, where it shows on the page | `s.tabs()`: `createUi…` components only | returns the node |
 | change, outside `render` (handlers, timers, after `await`) | `s.rename.open = true`, or `s.rename({ open: true })` | the same. Props you give are added to the ones it has; children (`s.rename.children = […]`), if you give any, replace the old ones, also an empty array or `null`; writing none (`s.rename()`) keeps them, and a spread of an empty array (`s.rename(...[])`) is none: pass a list as the array or a function; the app draws again |
 | read | `s.rename.open` | what it has now. A prop given as a function `(s) => …` reads as its value |
 
@@ -346,12 +346,12 @@ createApp('#app', {
 
 **3. A value stays as it was when you gave it. A function is called at every draw, whether or not the component shows the result.** Every prop except the `on…` handlers, and every child, can be a function `(s) => …`; it gets the app's state. Content that shows state must be a function. In the example above, `bindInput(s, 'name')` without `(s) =>` would not even have an `s`; and `title: 'Rename ' + state.name` would keep the first name forever, while `title: (s) => 'Rename ' + s.name` follows it.
 
-**4. When the user changes something, the component changes its own prop and calls `onXChange(next, detail)`.** `x` is `open`, `value` or `size`. `detail` is an object, the same for every component: `detail.reason` is `'user'`, or `'api'` when your code changed it (rule 2). A dialog says what was used in place of `'user'` (`'trigger'`, `'close-button'`, `'escape'`, `'overlay'`); an accordion adds `detail.key`, a tweak panel `detail.path`. To let your state decide instead, give the prop as a function and write the state in the handler; then the component never changes it by itself:
+**4. When the user changes something, the component changes its own prop and calls `onXChange(next, detail)`.** `x` is `open`, `value` or `size`. `detail` is an object, the same for every component: `detail.reason` is `'user'`, or `'api'` when your code changed it (rule 2). A dialog says what was used in place of `'user'` (`'close-button'`, `'escape'`, `'overlay'`); an accordion adds `detail.key`, a tweak panel `detail.path`. To let your state decide instead, give the prop as a function and write the state in the handler; then the component never changes it by itself:
 
 ```js
 const app = createApp('#app', {
   page: 'list',
-  tabs: createTabs({
+  tabs: createUiTabs({
     value: (s) => s.page,
     onValueChange: (next) => { app.page = next; },
     items: [{ key: 'list', label: 'List' }, { key: 'chart', label: 'Chart' }],
@@ -365,11 +365,10 @@ The same names in every component:
 
 | Name | Meaning | Components |
 |---|---|---|
-| `open` (`true` / `false`) | shown or hidden | dialog, popup, dropdown, collapse box, the side area of the splitter |
+| `open` (`true` / `false`) | shown or hidden. A menu and a popover open with `openAt(element or point)`; `open = false` closes them | dialog, menu, popover, collapse box, the side area of the splitter |
 | `value` | what is selected | tabs (one key), accordion (array of the open keys) |
 | `size` | px | splitter |
 | `onOpenChange`, `onValueChange`, `onSizeChange` | called with the complete new value | the same |
-| `trigger` | the button that opens it | dialog, popup, dropdown |
 | `placement` | on which side | tooltip, splitter |
 | `variant` | the kind of look | `uiButton`, `uiText`, tabs, `toast.show` |
 | `items: [{ key, label, children }]` | sections | tabs, accordion |
@@ -399,7 +398,7 @@ The same names in every component:
 | text field, number, date, password, search | `bindInput` / `uiInput` with `type` |
 | multi-line text | `bindTextarea` with `autoResize` |
 | on/off | `bindCheckbox` |
-| one of a few | `bindRadiobutton`, or `createTabs({ variant: 'pill' })` without panels |
+| one of a few | `bindRadiobutton`, or `createUiTabs({ variant: 'pill' })` without panels |
 | one of many | `bindSelect` |
 | a number by dragging, a color | `bindRange`, `bindColor` |
 | headings, labels, muted text | `uiText` |
@@ -407,17 +406,17 @@ The same names in every component:
 | a card or a framed area | `uiPanel` |
 | to ask, confirm or edit in front of the page | `createDialog` |
 | a short message after an action | `createToast` |
-| a menu of commands, a right-click menu, a "⋯" menu per row | `createPopup` |
-| filters or any other content that opens from a button | `createDropdown` |
-| a hint on hover and focus | `createTooltip` |
-| switch between views | `createTabs` |
-| sections that open and close | `createAccordion`; one animated area with your own button: `createCollapseBox` |
-| a sidebar with a movable border | `createSplitter` |
-| a log or chat that follows new lines | `createScrollPane` |
+| a menu of commands, a right-click menu, a "⋯" menu per row | `createMenu` |
+| filters or any other content that opens from a button | `createPopover` |
+| a hint on hover and focus | `createUiTooltip` |
+| switch between views | `createUiTabs` |
+| sections that open and close | `createUiAccordion`; one animated area with your own button: `createUiCollapseBox` |
+| a sidebar with a movable border | `createUiSplitter` |
+| a log or chat that follows new lines | `createUiScrollPane` |
 | progress, busy | `uiProgress`; without `value` it shows "busy" |
 | show Markdown, code or JSON | `uiMdPre`, `uiCodePre` |
-| edit Markdown | `createMdEditor` |
-| a panel of parameters from an object | `createTweakPanel` |
+| edit Markdown | `createUiMdEditor` |
+| a panel of parameters from an object | `createUiTweakPanel` |
 | focus a field when something happens | no component: in the code that changes the state, `app.renderNow(); app.refs.get('name')?.focus()`. In a dialog, `autofocus: true` on the field |
 | tables, charts, boards, drawings, drag and drop, a date picker other than `<input type="date">` | your own elements with `tags`; there is no component |
 
@@ -599,44 +598,42 @@ disabled [=false]:
 
 ### 8.3 Dialog, toast, tooltip
 
-All names from here that start with `create` follow the four rules of §6. The examples show the state and the `render` of a small app.
+All names from here that start with `create` follow the four rules of §6. A `create…` one has no place on the page and is never called in `render`; a `createUi…` one is called where it shows. The examples show the state and the `render` of a small app.
 
-**`createDialog(props?, ...children)`**: a modal dialog. The children are its body. Focus moves into it and back; Escape, the ✕ button and the backdrop close it.
+**`createDialog(props?, ...children)`**: a modal dialog. The children are its body. Focus moves into it and back; Escape, the ✕ button and the backdrop close it. A button of yours opens it; that button needs no ARIA attribute.
 
 ```js
 const app = createApp('#app', {
   name: 'report.txt',
   editing: null,
-  // 1. With `trigger`: s.rename() draws the button, and the button opens the dialog
+  // 1. A button of yours opens it: s.rename.open = true
   rename: createDialog(
     {
-      trigger: uiButton('Rename'),
       title: 'Rename',
       actions: (s) => [uiButton({ variant: 'primary', onclick: () => { save(); s.rename.open = false; } }, 'OK')],
     },
     (s) => bindInput(s, 'name'),
   ),
-  // 2. Your state decides: it is open while s.editing is set. No `trigger`: render does not call it
+  // 2. Your state decides: it is open while s.editing is set
   edit: createDialog(
     { title: 'Edit', open: (s) => s.editing !== null, onOpenChange: (next) => { if (!next) app.editing = null; } },
     (s) => s.editing && bindInput(s.editing, 'title'),
   ),
 }, (s) => uiRow(
-  s.rename(),
+  uiButton({ onclick: () => { s.rename.open = true; } }, 'Rename'),
   uiButton({ onclick: () => { s.editing = { title: 'Draft' }; } }, 'Edit'),
 ));
 // 3. From your own code, anywhere outside render
 app.rename({ open: true });
 ```
 
-A dialog without `trigger` has no place on the page: do not call it in `render` (the development build warns: `…has no place on the page`). Give its props and content when you make it; functions follow the state. While it is closed its content is not in the page, so inputs in it start fresh from the state each time. Its content functions are still called at every draw (rule 3): keep costly work out of them (compute it when its inputs change and keep the result in the state). Do not return `null` while it is closed (`(s) => (s.dlg.open ? … : null)`): the dialog would be empty during its closing animation. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
+A dialog has no place on the page: do not call it in `render` (the development build warns: `…has no place on the page`). Give its props and content when you make it; functions follow the state. While it is closed its content is not in the page, so inputs in it start fresh from the state each time. Its content functions are still called at every draw (rule 3): keep costly work out of them (compute it when its inputs change and keep the result in the state). Do not return `null` while it is closed (`(s) => (s.dlg.open ? … : null)`): the dialog would be empty during its closing animation. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
 
 :::type DialogProps
-trigger: the button that opens it: `uiButton(…)` with any props; a text alone also becomes a button. `s.dlg()` draws it where you call it. Without it, the dialog has no place on the page: open it with `s.dlg.open = true`, and do not call it in `render`
 title:
 actions: buttons at the bottom right
 open: default `false`
-onOpenChange: `detail.reason` says what was used: `'trigger'`, `'close-button'`, `'escape'`, `'overlay'`, or `'api'` when your code changed `open`
+onOpenChange: `detail.reason` says what was used: `'close-button'`, `'escape'`, `'overlay'`, or `'api'` when your code changed `open`
 width: number in px or a CSS length. Default `min(360px, 90vw)`
 returnFocus: where the focus goes after closing. Default: the element that had it before. An element is used for the next closing only and then forgotten; `false` (do not move the focus) stays
 :::
@@ -654,7 +651,7 @@ duration [=3000]: milliseconds; `0` = until closed by hand
 show: the message is a string
 :::
 
-**`createTooltip(props?, ...children)`**: wraps the children in a `<span>` and shows `content` on hover and on focus. One tooltip can serve many targets: give `content` and the target each time you draw it.
+**`createUiTooltip(props?, ...children)`**: wraps the children in a `<span>` and shows `content` on hover and on focus. One tooltip can serve many targets: give `content` and the target each time you draw it.
 
 :::type TooltipProps
 content:
@@ -662,7 +659,7 @@ placement [='auto']:
 :::
 
 ```js
-createApp('#app', { tip: createTooltip() }, (s) => uiRow(
+createApp('#app', { tip: createUiTooltip() }, (s) => uiRow(
   s.tip({ content: 'Delete the selected rows' }, uiButton('Delete')),
   s.tip({ content: 'Copy the selected rows' }, uiButton('Copy')),
 ));
@@ -670,31 +667,34 @@ createApp('#app', { tip: createTooltip() }, (s) => uiRow(
 
 Give the same set of props at each place: a prop that you leave out keeps the value from the place before.
 
-### 8.4 Menu and dropdown
+### 8.4 Menu and popover
 
-**`createPopup(props?, ...children)`**: a menu. Every child is a menu item, normally a `uiButton` with `variant: 'ghost'`. Arrow keys, Escape, clicks outside and scrolling are handled; choosing an item closes it.
+**`createMenu(props?, ...children)`**: a menu, a list of commands. Every child is a menu item, normally a `uiButton` with `variant: 'ghost'`. Arrow keys, Escape, clicks outside and scrolling are handled; choosing an item closes it. It has no place on the page: a button of yours opens it with `s.menu.openAt(e.currentTarget)`, below that button (above if there is no room); the same button closes it, and closing puts the focus back on it. Give that button `'aria-haspopup': 'menu'` and `'aria-expanded'`.
 
 ```js
 createApp('#app', {
   dirty: false,
-  menu: createPopup(
-    { trigger: uiButton({ variant: 'ghost' }, 'File') },
+  menu: createMenu(
     uiButton({ variant: 'ghost', onclick: save }, 'Save'),
     div({ role: 'separator', class: 'ric-popup__sep' }),
     (s) => uiButton({ variant: 'ghost', disabled: !s.dirty, onclick: save }, 'Save as…'),
   ),
-}, (s) => uiRow(s.menu()));
+}, (s) => uiRow(
+  uiButton(
+    { variant: 'ghost', 'aria-haspopup': 'menu', 'aria-expanded': String(s.menu.open), onclick: (e) => s.menu.openAt(e.currentTarget) },
+    'File',
+  ),
+));
 ```
 
-:::type PopupProps
-open: `true` opens it at the trigger, `false` closes it. A value only, never a function: a menu closes itself (a click outside, Escape, scrolling, choosing an item, another menu), and tells you with `onOpenChange`
+:::type MenuProps
+open: read it to know whether the menu is open; `false` closes it. `true` does nothing (the development build warns): opening needs a place, use `openAt`. A value only, never a function: a menu closes itself (a click outside, Escape, scrolling, choosing an item, another menu), and tells you with `onOpenChange`
 onOpenChange:
-trigger: the button: `uiButton(…)` with any props; a text alone also becomes a button. Leave it out to open the menu only with `openAt`
 closeOnSelect [=true]: `false` for menus with check marks
 :::
 
-:::type PopupInstance
-openAt: an element opens the menu under it; a mouse event or `{ x, y }` (`PopupPoint`) at that point
+:::type MenuInstance
+openAt: an element opens the menu under it, and the same element again closes it; a mouse event or `{ x, y }` (`OpenAtPoint`) opens it at that point
 :::
 
 One menu for all rows of a list: remember the row in the state, open the same menu at the row's button. A right-click menu works the same way with `oncontextmenu: (ev) => { ev.preventDefault(); s.target = it; s.menu.openAt(ev); }`.
@@ -703,32 +703,37 @@ One menu for all rows of a list: remember the row in the state, open the same me
 createApp('#app', {
   files: [{ id: 1, name: 'a.txt' }, { id: 2, name: 'b.txt' }],
   target: null,
-  menu: createPopup(
+  menu: createMenu(
     (s) => uiButton({ key: 'delete', variant: 'ghost', onclick: () => { s.files = s.files.filter((f) => f.id !== s.target.id); } }, 'Delete'),
   ),
 }, (s) => div(
   ul(s.files.map((file) => li(
     { key: file.id },
     file.name,
-    uiButton({ variant: 'ghost', 'aria-label': `Actions for ${file.name}`, 'aria-haspopup': 'menu', onclick: (ev) => { s.target = file; s.menu.openAt(ev.currentTarget); } }, '⋯'),
+    uiButton({ variant: 'ghost', 'aria-label': `Actions for ${file.name}`, 'aria-haspopup': 'menu', 'aria-expanded': String(s.menu.open && s.target === file), onclick: (ev) => { s.target = file; s.menu.openAt(ev.currentTarget); } }, '⋯'),
   ))),
-)); // no `trigger`: the menu has no place on the page, render does not call it
+)); // the menu has no place on the page: render does not call it
 ```
 
-**`createDropdown(props, ...children)`**: any content that opens from a button. It stays open while you use the content.
+**`createPopover(props?, ...children)`**: any content (checkboxes, a small form) that opens from a button. It stays open while you use the content, and it is never narrower than the button. It opens as a menu does, with `openAt`; its button gets `'aria-expanded'` (not `'aria-haspopup': 'menu'`: it is not a menu).
 
-:::type DropdownProps
-open: as for `createPopup`
+:::type PopoverProps
+open: as for `createMenu`
 onOpenChange:
-trigger: the button, as for `createPopup`. Required
+:::
+
+:::type PopoverInstance
+openAt: as for `createMenu`
 :::
 
 ```js
 createApp('#app', {
   showDone: true,
   showOld: false,
-  filter: createDropdown({ trigger: 'Filter ▾' }, (s) => [bindCheckbox(s, 'showDone', 'Show done'), bindCheckbox(s, 'showOld', 'Show old')]),
-}, (s) => uiRow(s.filter()));
+  filter: createPopover((s) => [bindCheckbox(s, 'showDone', 'Show done'), bindCheckbox(s, 'showOld', 'Show old')]),
+}, (s) => uiRow(
+  uiButton({ 'aria-expanded': String(s.filter.open), onclick: (e) => s.filter.openAt(e.currentTarget) }, 'Filter ▾'),
+));
 ```
 
 ### 8.5 Icons
@@ -754,7 +759,7 @@ With a bundler, `import { plus } from 'ricdom/icons'`. It exports: {{iconNames}}
 
 ### 8.6 Larger components
 
-**`createTabs(props)`**. Without `children` in any item, only the row of tabs is drawn (a switch), and you draw the rest from your state. With `children`, only the panel of the current tab is in the page.
+**`createUiTabs(props)`**. Without `children` in any item, only the row of tabs is drawn (a switch), and you draw the rest from your state. With `children`, only the panel of the current tab is in the page.
 
 :::type TabsProps
 items: `TabItem` = `{ key, label, children? }`; `children` can be a function `(s) => …`
@@ -766,7 +771,7 @@ variant [='line']:
 ```js
 const app = createApp('#app', {
   rows: [],
-  tabs: createTabs({
+  tabs: createUiTabs({
     items: [
       { key: 'list', label: 'List', children: (s) => uiText(`${s.rows.length} rows`) },
       { key: 'chart', label: 'Chart', children: uiText('…') },
@@ -777,7 +782,7 @@ app.tabs.value;               // 'list'
 app.tabs.value = 'chart';     // switches
 ```
 
-**`createAccordion(props)`**.
+**`createUiAccordion(props)`**.
 
 :::type AccordionProps
 items: `AccordionItem` = `{ key, label, children? }`; `children` can be a function `(s) => …`
@@ -786,7 +791,7 @@ value: the keys of the open items, for example `['general']`
 onValueChange: `next` is the whole array; `detail.key` is the item that was clicked (absent when your code changed `value`)
 :::
 
-**`createCollapseBox(props?, ...children)`**: shows and hides its content with an animation. It has no button of its own: you write the button and change `open`.
+**`createUiCollapseBox(props?, ...children)`**: shows and hides its content with an animation. It has no button of its own: you write the button and change `open`.
 
 :::type CollapseBoxProps
 key: only if one box is drawn at several places: a different key at each place
@@ -803,7 +808,7 @@ idFor: the `id` of the box, for `aria-controls`
 :::
 
 ```js
-createApp('#app', { more: createCollapseBox({ open: false }, p('Details')) }, (s) => div(
+createApp('#app', { more: createUiCollapseBox({ open: false }, p('Details')) }, (s) => div(
   uiButton({
     'aria-expanded': s.more.open ? 'true' : 'false',
     'aria-controls': s.more.idFor(),
@@ -813,7 +818,7 @@ createApp('#app', { more: createCollapseBox({ open: false }, p('Details')) }, (s
 ));
 ```
 
-**`createSplitter(props?, ...children)`**: two areas with a border that can be dragged with a mouse, a finger or a pen, also moved with the arrow keys. `side` is the content of the area that has a size, the children are the rest. It fills its parent, so the parent needs a height (`height: 100vh`).
+**`createUiSplitter(props?, ...children)`**: two areas with a border that can be dragged with a mouse, a finger or a pen, also moved with the arrow keys. `side` is the content of the area that has a size, the children are the rest. It fills its parent, so the parent needs a height (`height: 100vh`).
 
 :::type SplitterProps
 side: content of the side area
@@ -829,13 +834,13 @@ onOpenChange:
 
 ```js
 const app = createApp('#app', {
-  split: createSplitter({ side: uiText('Files'), size: 200, onSizeChange: (px) => localStorage.setItem('side', String(px)) }, uiText('Content')),
+  split: createUiSplitter({ side: uiText('Files'), size: 200, onSizeChange: (px) => localStorage.setItem('side', String(px)) }, uiText('Content')),
 }, (s) => div({ style: { height: '100vh' } }, s.split()));
 app.split({ size: Number(localStorage.getItem('side')) || 200 }); // set it later, for example a saved size
 app.split({ open: false });                                       // fold the side area
 ```
 
-**`createScrollPane(props?, ...children)`**: a scrolling area that stays at the end when content is added, until the user scrolls away. Give it a height.
+**`createUiScrollPane(props?, ...children)`**: a scrolling area that stays at the end when content is added, until the user scrolls away. Give it a height.
 
 :::type ScrollPaneProps
 follow [='bottom']:
@@ -850,11 +855,11 @@ scrollToTop:
 ```js
 createApp('#app', {
   log: [],
-  pane: createScrollPane({ style: { height: '300px' } }, (s) => s.log.map((entry) => div({ key: entry.id }, entry.text))),
+  pane: createUiScrollPane({ style: { height: '300px' } }, (s) => s.log.map((entry) => div({ key: entry.id }, entry.text))),
 }, (s) => div(s.pane()));
 ```
 
-**`createTweakPanel(props)`**: a form made from an object. It writes the changes back into `data` and draws again. Booleans become checkboxes, numbers number fields, colors color pickers, other strings text fields, nested objects folders. (`inferTweakType(value)` tells which: `TweakInferredType` = {{union TweakInferredType}}.)
+**`createUiTweakPanel(props)`**: a form made from an object. It writes the changes back into `data` and draws again. Booleans become checkboxes, numbers number fields, colors color pickers, other strings text fields, nested objects folders. (`inferTweakType(value)` tells which: `TweakInferredType` = {{union TweakInferredType}}.)
 
 :::type TweakPanelProps
 title:
@@ -888,7 +893,7 @@ set: what to do with a new value
 ```js
 createApp('#app', {
   params: { size: 10, color: '#ff0000', spin: true, kind: 'a' },
-  panel: createTweakPanel({
+  panel: createUiTweakPanel({
     title: 'Shape',
     data: (s) => s.params,
     keys: { size: { type: 'range', min: 1, max: 50 }, kind: { type: 'select', options: ['a', 'b'] } },
@@ -905,7 +910,7 @@ const app = createApp('#app', { editing: false, title: '' }, (s) => div(
 ));
 ```
 
-**`createMdEditor(props?)`** (`ricdom/md-editor`, global `ricdomMdEditor`): a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. `value` and `oninput` are those of a textarea. `tokenizeMarkdown(text)` is the function behind it and returns an array of lines of `MdToken`.
+**`createUiMdEditor(props?)`** (`ricdom/md-editor`, global `ricdomMdEditor`): a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. `value` and `oninput` are those of a textarea. `tokenizeMarkdown(text)` is the function behind it and returns an array of lines of `MdToken`.
 
 :::type MdEditorProps
 value:
@@ -919,7 +924,7 @@ autoResize: as in `uiTextarea`
 ```js
 const app = createApp('#app', {
   text: '# Title',
-  md: createMdEditor({ value: (s) => s.text, oninput: (ev) => { app.text = ev.target.value; }, autoResize: { minRows: 8 } }),
+  md: createUiMdEditor({ value: (s) => s.text, oninput: (ev) => { app.text = ev.target.value; }, autoResize: { minRows: 8 } }),
 }, (s) => div(s.md()));
 ```
 
@@ -929,7 +934,7 @@ const app = createApp('#app', {
 |---|---|
 | `injectStyles(doc?)` | adds the component styles to the page. Only if you cannot use the `<link>` |
 | `buildStylesheet()` | returns the stylesheet as a string, for build tools |
-| `Component<P, C>`, `Host`, `Part` | types for writing your own stateful component: a function with `attach(host)` and, if needed, `dispose()` and `renderPortal()`. Put on the first level of the state, the app calls `attach`. `host.notify()` requests a draw; `host.rendering` is `true` while `render` runs. The types of the components are `DialogInstance`, `TabsInstance`, `ThemeInstance`, `AccordionInstance`, `DropdownInstance`, `SplitterInstance`, `TooltipInstance`, `TweakPanelInstance`, `MdEditorInstance`, … |
+| `Component<P, C>`, `Host`, `Part` | types for writing your own stateful component: a function with `attach(host)` and, if needed, `dispose()` and `renderPortal()`. Put on the first level of the state, the app calls `attach`. `host.notify()` requests a draw; `host.rendering` is `true` while `render` runs. The types of the components are `DialogInstance`, `TabsInstance`, `ThemeInstance`, `AccordionInstance`, `PopoverInstance`, `SplitterInstance`, `TooltipInstance`, `TweakPanelInstance`, `MdEditorInstance`, … |
 
 ## 9. Design and layout
 
@@ -976,7 +981,7 @@ There is no variable for "danger" or "success"; choose a color that is readable 
 ### Page structure
 
 - A simple tool: a centered `main` with `max-width`, one or more `uiPanel`s in a `uiCol`.
-- An application: `height: 100vh`, a header `uiRow`, and below it a `createSplitter` or a CSS grid with a sidebar.
+- An application: `height: 100vh`, a header `uiRow`, and below it a `createUiSplitter` or a CSS grid with a sidebar.
 - A dashboard: `uiGrid({ columns: 'auto-fit 240px' })` of `uiPanel`s.
 - Spacing comes from `gap` on `uiRow` / `uiCol` / `uiGrid` and from the theme. Avoid margins on components. `uiInput`, `uiSelect`, `uiTextarea` are as wide as their parent; limit the parent, or set `style: { maxWidth: '12rem' }`.
 - Override a component with an ordinary class rule in your CSS after `ricdom-ui.css`: `.ric-button { text-transform: uppercase; }`. No `!important` is needed.
@@ -1022,7 +1027,7 @@ ricdom has no animation API. Choose one way:
 2. **CSS `@keyframes`** for something that repeats or plays on appearance. A draw does not restart it. To play it again, change the element's `key`.
 3. **A `requestAnimationFrame` loop** that assigns to the state, for simulations and games. Add the elapsed time instead of counting frames, so that pausing and slow frames do no harm. Keep the frame id outside the state and cancel it when you stop. For hundreds of moving things use a `canvas` island.
 
-- An element that is removed from the tree disappears at once, without an exit animation. Keep it and animate with `createCollapseBox`, or keep it with a "leaving" class and remove it in `ontransitionend`.
+- An element that is removed from the tree disappears at once, without an exit animation. Keep it and animate with `createUiCollapseBox`, or keep it with a "leaving" class and remove it in `ontransitionend`.
 - To go on after the transitions have ended (the next turn of a board game, the computer's move), do not repeat the CSS durations in a timer. Draw, then wait for the animations that the browser is running:
 
 ```js
@@ -1146,14 +1151,14 @@ uiButton({ children: ['OK'] })                       uiButton('OK')
 uiButton('OK', { onclick })                          uiButton({ onclick }, 'OK')        // props come first
 button({ onClick: f, className: 'x' }, 'OK')         button({ onclick: f, class: 'x' }, 'OK')
 button({ onclick: save() }, 'OK')                    button({ onclick: () => save() }, 'OK')
-render: (s) => createTabs({ items })()               { tabs: createTabs({ items }) } in the state, s.tabs() in render   // make it once
+render: (s) => createUiTabs({ items })()               { tabs: createUiTabs({ items }) } in the state, s.tabs() in render   // make it once
 { ui: { dlg: createDialog() } }                      { dlg: createDialog() }            // first level of the state only
 dlg.open()   dlg.close()   dlg.isOpen()              s.dlg.open = true   s.dlg.open = false   s.dlg.open
 s.dlg.props.open                                     s.dlg.open
 applyTheme(document.body, { theme: 'dark' })         { theme: createTheme({ palette: 'dark' }) } in the state
 createDialog({ title: 'Edit ' + state.name })        createDialog({ title: (s) => 'Edit ' + s.name })   // a value is fixed when made
-s.tabs({ value: s.tab })  at every draw              createTabs({ items, value: (s) => s.tab, onValueChange: (next) => { app.tab = next; } })
-createPopup({ open: (s) => s.menuOpen })             createPopup({ onOpenChange: (next) => { app.menuOpen = next; } })   // a menu holds `open` itself
+s.tabs({ value: s.tab })  at every draw              createUiTabs({ items, value: (s) => s.tab, onValueChange: (next) => { app.tab = next; } })
+createMenu({ open: (s) => s.menuOpen })             createMenu({ onOpenChange: (next) => { app.menuOpen = next; } })   // a menu holds `open` itself
 uiButton({ disabled: (s) => s.busy })                uiButton({ disabled: s.busy })     // functions as values: create… components only
 toast.show('Failed', { type: 'error' })              s.toast.show('Failed', { variant: 'error' })
 label({ htmlFor: 'a' }, 'A')                         label({ for: 'a' }, 'A')
@@ -1220,10 +1225,11 @@ await browser.close();
 | `attribute "…" received a function` | a function was given to something that is not an event, for example `click:` instead of `onclick:`. A misspelled `onclik:` gives no message |
 | `… has no prop "…"` | a prop that the component does not have; the message lists the right ones |
 | `…component is not registered with an app` | a `create…` component is not on the first level of the state, or was made inside `render` |
-| `render calls a …() component that has no place on the page` | `render` calls a dialog or menu without `trigger`, `createToast` or `createTheme`. Remove the call: give props and content when you make it, change them with `s.x.open = true` |
+| `render calls a …() component that has no place on the page` | `render` calls a `create…` component (dialog, menu, popover, toast, theme). Remove the call: give props and content when you make it; open a dialog with `s.x.open = true`, a menu or popover with `s.x.openAt(button)` |
+| `…() opens at a place: use s.key.openAt(…)` | `open = true` was given to a menu or popover. Open it with `s.x.openAt(e.currentTarget)` |
 | `one …() component is in two apps` | make one component per app |
 | `…() takes no arguments` | `createToast` takes no arguments |
-| `open of a menu … must be true or false, not a function` | a function was given as `open` of a popup or dropdown |
+| `open of …() must be true or false, not a function` | a function was given as `open` of a menu or popover |
 | components without styles | `ricdom-ui.css` is missing. Without colors only: there is no `createTheme` in the state |
 | `uiMdPre and uiCodePre highlight the syntax when window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |
 | `DataCloneError`, `An object could not be cloned` | a value read through `s` was passed to `structuredClone`, `postMessage` or Electron IPC (§4) |

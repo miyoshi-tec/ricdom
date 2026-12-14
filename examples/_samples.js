@@ -62,8 +62,8 @@ window.RICDOM_SAMPLES = [
     file: '07-tabs-accordion.html',
     title: { en: 'Tabs and accordion', ja: 'タブとアコーディオン' },
     blurb: {
-      en: 'createTabs and createAccordion: the component keeps what is selected, or follows your own state.',
-      ja: 'createTabs と createAccordion。選択を部品が持つ書き方と、自分の状態に従わせる書き方。',
+      en: 'createUiTabs and createUiAccordion: the component keeps what is selected, or follows your own state.',
+      ja: 'createUiTabs と createUiAccordion。選択を部品が持つ書き方と、自分の状態に従わせる書き方。',
     },
   },
   {
@@ -86,8 +86,8 @@ window.RICDOM_SAMPLES = [
     file: '10-tweak-panel.html',
     title: { en: 'Tweak panel', ja: 'Tweak パネル' },
     blurb: {
-      en: 'createTweakPanel: a dat.GUI-style parameter panel with live output.',
-      ja: 'createTweakPanel: dat.GUI 風のパラメータ調整パネル。即時に出力へ反映。',
+      en: 'createUiTweakPanel: a dat.GUI-style parameter panel with live output.',
+      ja: 'createUiTweakPanel: dat.GUI 風のパラメータ調整パネル。即時に出力へ反映。',
     },
   },
   {
@@ -108,10 +108,10 @@ window.RICDOM_SAMPLES = [
   },
   {
     file: '13-popup-dropdown-tooltip.html',
-    title: { en: 'Popup, dropdown, tooltip, collapse box', ja: 'ポップアップ・ドロップダウン・ツールチップ・折りたたみ' },
+    title: { en: 'Menu, popover, tooltip, collapse box', ja: 'メニュー・ポップオーバー・ツールチップ・折りたたみ' },
     blurb: {
-      en: 'Menus (on every row and on right-click too), dropdown panels, tooltips and a collapsing box.',
-      ja: 'メニュー (行ごと・右クリックも)、ドロップダウンのパネル、ツールチップ、折りたたむ箱。',
+      en: 'Menus (on every row and on right-click too), popover panels, tooltips and a collapsing box.',
+      ja: 'メニュー (行ごと・右クリックも)、ポップオーバーのパネル、ツールチップ、折りたたむ箱。',
     },
   },
   {

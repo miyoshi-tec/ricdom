@@ -1,4 +1,4 @@
-// 実ブラウザ回帰テスト: createTweakPanel (設計書 §7)
+// 実ブラウザ回帰テスト: createUiTweakPanel (設計書 §7)
 //
 // v1 の v0.3.37 バグ (number 行で小数点を打っている最中に別 state の再 render が走ると
 // 入力が潰れる) が、v2 のコア規則 (編集中ガード、src/dom.ts の shouldSkipValueReapply) に
@@ -9,20 +9,20 @@
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
-import { createTweakPanel } from '../../src/ui/tweakPanel.js';
+import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
-describe('実ブラウザ: createTweakPanel の number 行', () => {
+describe('実ブラウザ: createUiTweakPanel の number 行', () => {
   it('小数点を打っている最中 (userEvent.type) に無関係な state の再 render が走っても入力が潰れない', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { size: 1 };
     let other = 0;
     const handle = createApp('#app', {}, () => (tweak ? [tweak({ data }), String(other)] : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const input = app.querySelector('input[type="number"]') as HTMLInputElement;
@@ -48,10 +48,10 @@ describe('実ブラウザ: createTweakPanel の number 行', () => {
 
   it('blur すると min/max の clamp を経て確定値が data に書き戻される', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { size: 1 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { size: { min: 0, max: 10 } } }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const input = app.querySelector('input[type="number"]') as HTMLInputElement;
@@ -66,13 +66,13 @@ describe('実ブラウザ: createTweakPanel の number 行', () => {
   });
 });
 
-describe('実ブラウザ: createTweakPanel の folder 開閉', () => {
+describe('実ブラウザ: createUiTweakPanel の folder 開閉', () => {
   it('ヘッダをクリックすると実際に inert が切り替わり、中の行が見える/見えなくなる', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const header = app.querySelector('.ric-tweak-folder__header') as HTMLButtonElement;
@@ -101,13 +101,13 @@ describe('実ブラウザ: createTweakPanel の folder 開閉', () => {
 // `display: grid` (閉じアニメーション用) が UA の `[hidden] { display: none }` に勝つため、
 // `hidden` 属性には a11y 上の効果が無く、中の input が Tab でフォーカスされ AX ツリーにも
 // 残っていた。alpha.23 から `inert` で除外する。
-describe('実ブラウザ: createTweakPanel の閉じた folder は inert (フォーカス・AX ツリーから除外)', () => {
+describe('実ブラウザ: createUiTweakPanel の閉じた folder は inert (フォーカス・AX ツリーから除外)', () => {
   const mount = async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { a: 1, b: 2 } };
     const handle = createApp('#app', {}, () => (tweak ? [tweak({ data }), { tag: 'button', id: 'after', children: ['after'] }] : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
     return { app, handle };
   };
@@ -161,13 +161,13 @@ describe('実ブラウザ: createTweakPanel の閉じた folder は inert (フ�
 
 // ── summary (閉じた folder のヘッダに出す要約、alpha.23): 長い要約は省略記号で切れ、
 // ラベルは全文を保ち、開閉矢印はヘッダからはみ出さない。実レイアウトは jsdom では測れない。
-describe('実ブラウザ: createTweakPanel folder の summary レイアウト (幅 240px)', () => {
+describe('実ブラウザ: createUiTweakPanel folder の summary レイアウト (幅 240px)', () => {
   const mount = async (summary: string, label?: string) => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, width: 240, keys: { nested: { ...(label ? { label } : {}), summary } } }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
     return { app, handle };
   };
@@ -211,10 +211,10 @@ describe('実ブラウザ: createTweakPanel folder の summary レイアウト (
 
   it('要約なしの folder でも矢印は従来どおり右端 (ラベルの flex:1 を外した影響が無い)', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, width: 240 }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
     const header = app.querySelector('.ric-tweak-folder__header') as HTMLElement;
     const arrow = app.querySelector('.ric-tweak-folder__arrow') as Element;
@@ -245,10 +245,10 @@ describe('実ブラウザ: createTweakPanel folder の summary レイアウト (
 });
 
 // ── openFolders / onOpenFoldersChange: アプリが state の openFolders を書き換えると folder が開く。
-describe('実ブラウザ: createTweakPanel folder の openFolders (アプリが持つ)', () => {
+describe('実ブラウザ: createUiTweakPanel folder の openFolders (アプリが持つ)', () => {
   it('openFolders を state で書き換えると folder が開閉し、ヘッダクリックは onOpenFoldersChange 経由で state を更新する', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 } };
     const state = { open: [] as string[] };
     const handle = createApp('#app', state, (s) =>
@@ -262,7 +262,7 @@ describe('実ブラウザ: createTweakPanel folder の openFolders (アプリが
           })
         : null,
     );
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const header = () => app.querySelector('[data-ricdom-tweak-key="nested"] > .ric-tweak-folder__header') as HTMLButtonElement;

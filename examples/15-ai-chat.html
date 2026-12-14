@@ -50,17 +50,17 @@
 <!--
   15 AI chat: a chat screen that shows the reply while it is still arriving.
   Each piece of the reply is added to the state, uiMdPre draws what has arrived so far as Markdown,
-  and createScrollPane keeps the newest line in view. The settings are a createDialog: its own
+  and createUiScrollPane keeps the newest line in view. The settings are a createDialog: its own
   button opens it, and so does the code that sends a message when a setting is missing. Inside it,
-  createTabs chooses the kind of server, and follows the app's state. Every server is called
+  createUiTabs chooses the kind of server, and follows the app's state. Every server is called
   through the OpenAI-compatible API, so one piece of code talks to all of them. The page starts in
   demo mode, which plays back a prepared text and contacts no server.
   No build step: two scripts (ricdom, then ricdom/ui) and one stylesheet.
 
   15 AI チャット: 応答を、届いている途中から表示するチャット画面です。
   応答のかけらが届くたびに state へ足し、uiMdPre が届いたところまでを Markdown として描き、
-  createScrollPane が最新の行を表示し続けます。設定は createDialog です。自分の開くボタンで開くほか、
-  設定が足りないときは、メッセージを送る処理からも開きます。その中の createTabs でサーバーの種類を選び、
+  createUiScrollPane が最新の行を表示し続けます。設定は createDialog です。自分の開くボタンで開くほか、
+  設定が足りないときは、メッセージを送る処理からも開きます。その中の createUiTabs でサーバーの種類を選び、
   タブはアプリの state に従います。どのサーバーも OpenAI 互換の API で呼ぶので、
   同じコードですべてと通信できます。最初は、用意した文章を再生するだけでどのサーバーにも
   接続しないデモになっています。
@@ -401,7 +401,7 @@
     'No AI wrote this. The text was prepared in advance, and a timer hands it to the page a few characters at a time, along the same path as a reply streamed from a server. While it arrives, you can see:',
     '',
     '- **Markdown that grows**: `uiMdPre` draws the text received so far each time the page is drawn again.',
-    "- **The newest line in view**: `createScrollPane` scrolls along with the reply. Scroll up, and it stops following.",
+    "- **The newest line in view**: `createUiScrollPane` scrolls along with the reply. Scroll up, and it stops following.",
     '- **Stop**: the button ends the reply through an `AbortController`. What has arrived stays.',
     '',
     '### One assignment for each piece',
@@ -417,10 +417,10 @@
     '',
     '| Part | Component |',
     '|---|---|',
-    '| History | `createScrollPane` |',
+    '| History | `createUiScrollPane` |',
     '| Reply | `uiMdPre` |',
     '| Input | `uiTextarea` with `autoResize` |',
-    '| Settings | `createDialog` and `createTabs` |',
+    '| Settings | `createDialog` and `createUiTabs` |',
     '',
     'To talk to a real model, open **Connection…** and choose a server.',
   ].join('\n');
@@ -432,7 +432,7 @@
     'この文章は AI が書いたものではありません。あらかじめ用意した文章を、タイマーが数文字ずつページに渡しています。通り道は、サーバーからストリーミングで届く応答と同じです。届いている間に、次のことが見えます。',
     '',
     '- **伸びていく Markdown**: `uiMdPre` が、画面を描き直すたびに、届いたところまでの文章を描きます。',
-    "- **最新の行を表示し続ける**: `createScrollPane` が、応答に合わせてスクロールします。上へスクロールすると、追従をやめます。",
+    "- **最新の行を表示し続ける**: `createUiScrollPane` が、応答に合わせてスクロールします。上へスクロールすると、追従をやめます。",
     '- **止める**: ボタンが `AbortController` で応答を打ち切ります。届いた分は残ります。',
     '',
     '### かけら 1 つにつき、代入 1 回',
@@ -448,10 +448,10 @@
     '',
     '| 場所 | 部品 |',
     '|---|---|',
-    '| 履歴 | `createScrollPane` |',
+    '| 履歴 | `createUiScrollPane` |',
     '| 応答 | `uiMdPre` |',
     '| 入力 | `uiTextarea` と `autoResize` |',
-    '| 設定 | `createDialog` と `createTabs` |',
+    '| 設定 | `createDialog` と `createUiTabs` |',
     '',
     '本物のモデルと話すには、**接続設定…** を開いてサーバーを選んでください。',
   ].join('\n');
@@ -477,8 +477,9 @@
   // language (the result of t() changes with it), is given as a function. The functions that draw
   // the content (settingsBody, historyBody) are defined further down, so they are called through
   // (s) => ...: by the time a component is drawn, they exist.
-  //   settingsDlg  The settings dialog. `trigger` is the button that opens it: s.settingsDlg()
-  //                draws that button, and the dialog itself appears above the page. `width`
+  //   settingsDlg  The settings dialog. It has no place on the page, so render does not call it:
+  //                a button opens it with s.settingsDlg.open = true, and the dialog itself appears
+  //                above the page. `width`
   //                replaces the default (at most 360px); min() keeps the dialog inside a narrow screen.
   //   modeTabs     The tabs for the kind of server. The choice is kept in s.cfg.mode, because it
   //                is saved with the other settings. So `value` is a function that reads it, and
@@ -497,8 +498,8 @@
   // 呼ばれます。そのため、state や言語 (t() の結果は言語で変わります) で決まるものは、関数で渡します。
   // 中身を描く関数 (settingsBody・historyBody) は、この下で定義しています。そのため、(s) => … を通して呼びます。
   // 部品を描く時点では、もう定義されています。
-  //   settingsDlg  設定ダイアログです。`trigger` は開くボタンです。s.settingsDlg() はそのボタンを描き、
-  //                ダイアログ本体はページの上に重ねて表示されます。`width` は既定の幅 (最大 360px) を
+  //   settingsDlg  設定ダイアログです。画面に場所が無いので、render では呼びません。ボタンが
+  //                s.settingsDlg.open = true で開き、ダイアログ本体はページの上に重ねて表示されます。`width` は既定の幅 (最大 360px) を
   //                置き換えます。min() で、幅の狭い画面でもダイアログが画面内に収まります。
   //   modeTabs     サーバーの種類を選ぶタブです。選んだ種類は、ほかの設定と一緒に保存するので、
   //                s.cfg.mode に持ちます。そこで、`value` はそれを読む関数にし、onValueChange で
@@ -522,20 +523,19 @@
 
     settingsDlg: U.createDialog(
       {
-        trigger: () => U.uiButton({ size: 'sm' }, t('Connection…', { ja: '接続設定…' })),
         title: () => t('Connection', { ja: '接続設定' }),
         width: 'min(640px, 94vw)',
         actions: (s) => [U.uiButton({ variant: 'primary', onclick: () => { s.settingsDlg.open = false; } }, t('Close', { ja: '閉じる' }))],
       },
       (s) => settingsBody(s),
     ),
-    modeTabs: U.createTabs({
+    modeTabs: U.createUiTabs({
       variant: 'pill',
       items: () => MODES.map((m) => ({ key: m, label: modeLabel(m) })),
       value: (s) => s.cfg.mode,
       onValueChange: (next) => setMode(app, next),
     }),
-    chatPane: U.createScrollPane(
+    chatPane: U.createUiScrollPane(
       {
         class: 'chat__log',
         role: 'log',
@@ -761,13 +761,10 @@
   // ── The chat ──
   // The top line: a dot that is green when the last "Get models" or "Test" for this server
   // succeeded (the demo is always green), the server and model in use, and the button that opens
-  // the settings. That button is the dialog's `trigger`: s.settingsDlg() draws it here, and the
-  // dialog adds the click that opens it and the attributes that say "this opens a dialog".
+  // the settings with s.settingsDlg.open = true.
   // ── チャット ──
   // いちばん上の行です。このサーバーへの直近の「一覧取得」か「接続テスト」が成功していれば緑になる点
-  // (デモは常に緑)、使っているサーバーとモデル、設定を開くボタンを並べます。このボタンはダイアログの
-  // `trigger` です。s.settingsDlg() がここに描き、開くためのクリックと、「ダイアログを開く」ことを示す属性は
-  // ダイアログが付けます。
+  // (デモは常に緑)、使っているサーバーとモデル、s.settingsDlg.open = true で設定を開くボタンを並べます。
   const header = (s) => {
     const mode = s.cfg.mode;
     const checked = mode === 'demo' || s.modelStatus[mode]?.state === 'ok' || s.testStatus[mode]?.state === 'ok';
@@ -777,7 +774,7 @@
       { class: 'chat__head' },
       span({ class: checked ? 'chat__dot chat__dot--on' : 'chat__dot', role: 'img', 'aria-label': dotLabel, title: dotLabel }),
       U.uiText({ variant: 'muted', class: 'chat__where' }, where),
-      s.settingsDlg(),
+      U.uiButton({ size: 'sm', onclick: () => { s.settingsDlg.open = true; } }, t('Connection…', { ja: '接続設定…' })),
     );
   };
 

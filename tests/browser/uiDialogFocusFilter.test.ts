@@ -10,25 +10,26 @@ import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { uiButton } from '../../src/ui/button.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { dialogOpened, flush, place, setupApp } from '../_helpers/dom.js';
+import { dialogOpened, flush, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
 describe('実ブラウザ: createDialog の focus trap 可視要素フィルタ', () => {
   it('display:none の focusable は Tab 循環の対象から外れる', async () => {
     const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () =>
-      dlg
-        ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg(
+    // dialog は画面に場所が無いので render では呼ばない。指定と本文は作るときに渡し、開くボタンはアプリが書く
+    createApp(
+      '#app',
+      {
+        dlg: createDialog(
           { title: 't' },
           uiButton('A'),
           uiButton({ style: { display: 'none' } }, '隠れB'),
           uiButton('C'),
-        )]
-        : null,
+        ),
+      },
+      (s) => ({ tag: 'button', onclick: () => { s.dlg.open = true; }, children: ['開く'] }),
     );
-    dlg = place(handle, createDialog());
     await flush();
 
     await userEvent.click(app.querySelector('button')!);
@@ -50,9 +51,8 @@ describe('実ブラウザ: createDialog の focus trap 可視要素フィルタ'
 
   it('disabled / tabindex="-1" だけでなく非表示要素も getFocusables から除外されるので、全 focusable が非表示なら root 自身にフォーカスが留まる', async () => {
     const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, uiButton({ style: { display: 'none' } }, '隠れ'))] : null));
-    dlg = place(handle, createDialog());
+    // dialog は画面に場所が無いので render では呼ばない。指定と本文は作るときに渡し、開くボタンはアプリが書く
+    createApp('#app', { dlg: createDialog({ title: 't' }, uiButton({ style: { display: 'none' } }, '隠れ')) }, (s) => ({ tag: 'button', onclick: () => { s.dlg.open = true; }, children: ['開く'] }));
     await flush();
 
     await userEvent.click(app.querySelector('button')!);

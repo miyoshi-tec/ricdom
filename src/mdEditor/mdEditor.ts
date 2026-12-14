@@ -1,4 +1,4 @@
-// ricdom/md-editor — createMdEditor (設計書 §3.4 部品契約、opt-in サブパス)
+// ricdom/md-editor — createUiMdEditor (設計書 §3.4 部品契約、opt-in サブパス)
 //
 // App-C (パイロット第 5 号) からの要望: 「uiTextarea と同じ props/DOM 挙動を持つ
 // "Markdown ソースを色分け表示する textarea"」。consumer が実際に触る DOM は本物の
@@ -10,7 +10,7 @@
 // `aria-hidden="true"` + `island: true` で ricdom の diff から完全に外れる、この部品自身が
 // DOM を直接書き換えて管理する)。
 //
-// state の 1 段目に置いて登録する、状態を持つ部品 (createScrollPane と同じ形、
+// state の 1 段目に置いて登録する、状態を持つ部品 (createUiScrollPane と同じ形、
 // src/ui/scrollPane.ts のヘッダコメント参照)。ただし portal は使わない (scrollPane 同様、
 // render が返すツリーの中に直接混ざる)。
 //
@@ -24,7 +24,7 @@
 // **同期のタイミング**: (1) `input` イベント (composedInput) で同期的にミラーを再構築、
 // (2) `compositionend` でも安全のため再同期 (IME 確定後の取りこぼし対策)、(3) `scroll`
 // イベントで scrollTop/scrollLeft をミラーへコピー、(4) render のたびに rAF + 200ms
-// バックストップの二重化 (createScrollPane と同じアルゴリズム) でレイアウト
+// バックストップの二重化 (createUiScrollPane と同じアルゴリズム) でレイアウト
 // (フォント計測・幅/高さ) を再同期 — ResizeObserver で textarea 自身のサイズ変化
 // (splitter ドラッグ・`resize:vertical` ハンドル) も追う。
 
@@ -120,11 +120,11 @@ let nextMdEditorId = 0;
 /**
  * uiTextarea と同じ props/DOM 挙動を保ったまま、Markdown ソースを VS Code 風に色分け表示する
  * textarea を作る。状態を持つため、state の 1 段目に置く。
- *   createApp('#app', { md: createMdEditor({ value: (s) => s.body, oninput: (ev) => { app.body = ev.target.value; } }) }, (s) => s.md())
+ *   createApp('#app', { md: createUiMdEditor({ value: (s) => s.body, oninput: (ev) => { app.body = ev.target.value; } }) }, (s) => s.md())
  */
-export const createMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorInstance = (...args: unknown[]) => {
+export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorInstance = (...args: unknown[]) => {
   const id = ++nextMdEditorId;
-  const guard: AttachGuard = createAttachGuard('createMdEditor', { args });
+  const guard: AttachGuard = createAttachGuard('createUiMdEditor', { args });
 
   // 直近にミラーへ反映済みのテキストと、それを描いたミラーの要素 (再構築が必要かどうかの同期比較用)。
   // 要素も覚える: 欄が作り直されると新しいミラーは空なので、本文が同じでも描き直す必要がある
@@ -134,7 +134,7 @@ export const createMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorIns
   let resizeObserver: ResizeObserver | null = null;
   let observedTextarea: HTMLTextAreaElement | null = null;
 
-  // rAF + setTimeout(200ms) バックストップの二重化 (createScrollPane と同じアルゴリズムの
+  // rAF + setTimeout(200ms) バックストップの二重化 (createUiScrollPane と同じアルゴリズムの
   // 複製 — インスタンスごとに閉じた状態であるべきで、かつこの部品はコアの一部ではないため)。
   let syncScheduled = false;
   let syncRafId: number | null = null;

@@ -111,10 +111,7 @@ export const UI_ROLE = {
   dialogClose: 'dialog-close',
   popup: 'popup',
   popupItem: 'popup-item',
-  /** popup を開くトリガーボタン (2.0.0-alpha.8、#2 の役割棚卸しで発見: dropdown には
-   *  dropdownTrigger があるのに popup のトリガー (`aria-haspopup="menu"` の button) には
-   *  role が無かった非対称を解消)。 */
-  popupTrigger: 'popup-trigger',
+  // popup-trigger / dropdown-trigger / dialog-trigger は 2.0.0-alpha.48 で開くボタン (trigger) と一緒に廃止
   /** popup/dropdown で共有する背景オーバーレイ (`.ric-popup__overlay`、両部品が同じ要素を使う) */
   popupOverlay: 'popup-overlay',
   toast: 'toast',
@@ -125,7 +122,7 @@ export const UI_ROLE = {
   toastClose: 'toast-close',
   tooltip: 'tooltip',
   /** tooltip のホバー/フォーカス対象トリガー (`.ric-tooltip`、2.0.0-alpha.8、#2 の役割棚卸しで
-   *  追加。dropdownTrigger/popupTrigger と同じ理由 — トリガー自身と portal 側の本体
+   *  追加。トリガー自身と portal 側の本体
    *  (tooltip role) を CSS/E2E から別々に掴めるようにする)。 */
   tooltipTrigger: 'tooltip-trigger',
   scrollPane: 'scroll-pane',
@@ -145,7 +142,6 @@ export const UI_ROLE = {
   tabsTab: 'tabs-tab',
   tabsPanel: 'tabs-panel',
   dropdown: 'dropdown',
-  dropdownTrigger: 'dropdown-trigger',
   // ── パラメータ調整パネル ──
   tweakPanel: 'tweak-panel',
   /** パネル全体のタイトル (`.ric-tweak__title`、2.0.0-alpha.8、#2 の役割棚卸しで追加。

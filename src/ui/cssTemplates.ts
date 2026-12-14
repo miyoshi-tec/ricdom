@@ -11,7 +11,7 @@
 //     v2 に page 部品が無いため `[data-ricdom-theme]` (applyTheme が付与するマーカー属性) を
 //     スコープに使う方式に置き換えた (設計書 §13 で確定。SCROLLBAR_CSS 参照)。
 //   - v1 の create_ui_popup は label/icon/chevron の 3 モードを持つ汎用ドロップダウンだったが、
-//     v2 の createPopup は「トリガー + role=menu の本体」に絞ったメニュー部品として設計
+//     v2 の createMenu は「トリガー + role=menu の本体」に絞ったメニュー部品として設計
 //     し直した (設計書 E の記述 — aria-haspopup="menu" / role="menu" / menuitem 自動付与)。
 //     CSS もそれに合わせて簡略化する。
 //   - v1 の ui_panel はテーマ上書き props (`{theme, density, font_size}`) を持ったが、v2 の
@@ -70,7 +70,7 @@ const ps = 'var(--ric-panel-shadow, var(--ric-shadow))';
 const sbf = 'var(--ric-surface-blur, none)';
 const fs = 'var(--ric-font-size, 14px)';
 // ricdom/md-editor (opt-in サブパス) のトークン。このファイル (ricdom/ui) には
-// createMdEditor の実装コードは一切無い — CSS だけをここに置く理由は「CSS は 1 枚」の
+// createUiMdEditor の実装コードは一切無い — CSS だけをここに置く理由は「CSS は 1 枚」の
 // canon (consumer が既に読み込んでいる ricdom-ui.css の外に 2 枚目のスタイルシートを
 // 増やさない) を優先するため。
 const mdh = 'var(--ric-md-heading)';
@@ -309,7 +309,7 @@ const DIALOG_CSS = (): string => `
 // popup/dropdown 側。v1 (ric_ui/popup/_popup_utils.js の _pos_style) は overlay/本体とも
 // 401 固定 (「オーバーレイも本体も z:401 だが、DOM 順で本体が後方に置かれるため自然に
 // 前面になる」という v1 のコメントをそのまま踏襲)。dropdown 本体 (.ric-dropdown__body、
-// DROPDOWN_CSS 側) も createPopup/createDropdown が同じ overlay クラスを共有するため、
+// DROPDOWN_CSS 側) も createMenu/createPopover が同じ overlay クラスを共有するため、
 // そちらも 401 に揃える。
 // 下のテンプレートの「.ric-popup__overlay { position: fixed; inset: 0; z-index: 401; pointer-events: none; }」についてのメモ (配布する CSS に入れないよう、外に置く):
 //   light dismiss (#A、2.0.0-alpha.12、パイロット第 10 号・App-F からの報告): alpha.11 以前は
@@ -1173,7 +1173,7 @@ const CODE_PRE_CSS = (): string => `
 // ── 状態を持つ部品 (composite) ─────────────────────────
 
 // scroll-pane はスクロールバー配色のみ提供する。挙動は inline style (overflow-y:auto)
-// + JS の scrollTop 制御で担う (createScrollPane 参照)。
+// + JS の scrollTop 制御で担う (createUiScrollPane 参照)。
 // `::-webkit-scrollbar*` ルールは 2.0.0-alpha.21 で削除 — SCROLLBAR_CSS と同じ理由 (同じ要素に
 // 標準の scrollbar-width / scrollbar-color を当てている時点で Chromium 121+ では webkit 疑似
 // 要素が無視される dead code だった。ここも [data-ricdom-theme] 配下では既定規則と二重だった)。
@@ -1185,7 +1185,7 @@ const SCROLL_PANE_CSS = (): string => `
 }`;
 
 // collapse-box は inline style の overflow/transition/width/height で動作するため
-// (createCollapseBox 参照)、CSS 側はセマンティクスとしての class 名だけ用意する。
+// (createUiCollapseBox 参照)、CSS 側はセマンティクスとしての class 名だけ用意する。
 // consumer 側で .ric-collapse-box--entering/--closing を見て追加演出を載せたい場合に使う。
 const COLLAPSE_BOX_CSS = (): string => `
 .ric-collapse-box {
@@ -1344,12 +1344,12 @@ const TABS_CSS = (): string => `
   box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 }`;
 
-// createDropdown の本体。開くボタンは利用者が渡すので (2.0.0-alpha.43)、トリガーの規則は持たない。
+// createPopover の本体。開くボタンは利用者が渡すので (2.0.0-alpha.43)、トリガーの規則は持たない。
 // 本体の開閉アニメ (@keyframes ric-popup-in/out) とオーバーレイ (.ric-popup__overlay) は
 // POPUP_CSS で既に定義済みのものをそのまま再利用する (buildStylesheet が両方を結合する
 // ため、同じスタイルシート内で参照できる。重複定義しない)。
 // 下のテンプレートの「box-sizing: border-box」についてのメモ (配布する CSS に入れないよう、外に置く):
-//   createDropdown 新設時 (Phase 3b) からの欠落。.ric-popup__body は position:fixed を
+//   createPopover 新設時 (Phase 3b) からの欠落。.ric-popup__body は position:fixed を
 //   持つが、こちらは持たないまま inline の top/left/bottom (dropdown.ts の computePos)
 //   を当てていたため static のまま無視され、本体が portal 内の通常フローに並んでいた —
 //   target が display:flex; flex-direction:column だとページ本体がその分押し込まれる
@@ -1375,7 +1375,7 @@ const DROPDOWN_CSS = (): string => `
 // ── ric-tweak (パラメータ調整パネル) ──
 // v1 (ric_ui/css_templates.js の ric-tweak/ric-tweak-row/ric-tweak-folder) の移植。
 // folder は v1 のネイティブ <details> (::before の三角形 + rotate) を廃止し、
-// createAccordion と同じ <button> + grid-template-rows トリックに置き換えた
+// createUiAccordion と同じ <button> + grid-template-rows トリックに置き換えた
 // (tweakPanel.ts のヘッダコメント参照)。
 // .ric-tweak 自身も SPEC §8 の「フローティング面」一覧に入っており (backdrop-filter:
 // ${sbf} を持つ)、.ric-panel と同じ「コンテナ面」の役割なので同じ --ric-panel-bg を読む
@@ -1393,7 +1393,7 @@ const DROPDOWN_CSS = (): string => `
 //   すべて引き受けて省略記号で切れる — 長い要約でもラベルと矢印は欠けない。要約が無いときは
 //   header の space-between が矢印を右端に置く (ラベルの flex:1 を外した分の補い)。
 // 下のテンプレートの「.ric-tweak-folder__body」についてのメモ (配布する CSS に入れないよう、外に置く):
-//   grid-template-rows のトリックで auto 高さに対してアニメーションする (createAccordion と同じ)
+//   grid-template-rows のトリックで auto 高さに対してアニメーションする (createUiAccordion と同じ)
 const TWEAK_CSS = (): string => `
 .ric-tweak {
   display: flex;
@@ -1508,14 +1508,14 @@ const TWEAK_CSS = (): string => `
 }`;
 
 // ── ricdom/md-editor (opt-in サブパス) ──
-// 本体の実装 (createMdEditor/tokenizeMarkdown) は `ricdom/md-editor` サブパス
+// 本体の実装 (createUiMdEditor/tokenizeMarkdown) は `ricdom/md-editor` サブパス
 // (src/mdEditor/) にあり、`ricdom/ui` の IIFE (dist/ricdom-ui.iife.min.js) には一切
 // 含まれない。ここに CSS だけを置くのは「CSS は 1 枚」の canon のため — consumer は
 // 既に読み込んでいる ricdom-ui.css をそのまま使い続けられる。
 //
 // **文字幅不変の原則 (SPEC 参照)**: 本物の `<textarea>` (透明文字) の後ろに
 // `<pre aria-hidden>` のミラーを重ね、Markdown の色分けをミラー側の span に適用する
-// 構成 (createMdEditor 参照)。ミラーの折返し位置が textarea と 1px でもずれるとキャレット
+// 構成 (createUiMdEditor 参照)。ミラーの折返し位置が textarea と 1px でもずれるとキャレット
 // 位置と表示が食い違うため、トークンの色分けクラス (.ric-md-*) は
 // color/background-color/text-decoration/text-shadow/opacity/border-radius **だけ**を
 // 使うこと — font-weight/font-style/font-family/font-size/letter-spacing/padding は

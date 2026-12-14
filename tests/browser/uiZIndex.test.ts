@@ -1,4 +1,4 @@
-// 実ブラウザ回帰テスト: dialog/popup の z-index が createSplitter の divider を貫通しない
+// 実ブラウザ回帰テスト: dialog/menu (当時の名前は popup) の z-index が createUiSplitter の divider を貫通しない
 // ことの確認 (App-E #1、2.0.0-alpha.9)。
 //
 // CSS クラス化 (Phase 1) の際に v1 (ric_ui/popup/create_ui_dialog.js の zIndex: 500/501、
@@ -11,7 +11,7 @@
 // 検証できる。
 //
 // ⚠️ dialog テストの構成についての注記 (この観測手法特有の落とし穴):
-// 素朴に「splitter の main にダイアログのトリガーを置き、開いた状態で divider との
+// 素朴に「splitter の main にダイアログを開くボタンを置き、開いた状態で divider との
 // 交点を elementFromPoint する」という構成にすると、createDialog の setInert(true) が
 // portal の兄弟要素 (= splitter 全体) を `inert` にする副作用により、divider が
 // hit-test の対象から外れてしまい (`inert` は accessibility だけでなく
@@ -25,7 +25,7 @@
 // 「portal の兄弟要素」だけなので、この構成では main 内の他の子 (今回は無し) だけが
 // 対象になり、main の外側にある divider は一切 inert 化されない — hit-test が
 // 素通りしない、CSS の見た目どおりの検証になる。ダイアログは uncontrolled の
-// `(dlg({ open: true }))` で開く (トリガー要素を経由しないので、上記の入れ子構成と両立する)。
+// `dlg.open = true` で開く (開くボタンを経由しないので、上記の入れ子構成と両立する)。
 //
 // ⚠️ 追記 (App-E alpha.9 追検証、指摘 A): 上記の portalTo 回避は「splitter が portal の
 // 兄弟にならない」構成に作り替えることで inert の巻き添えを避けているが、App-E の実構造は
@@ -36,7 +36,7 @@
 // capturePage() で実際に画面をピクセル比較して検証した (ダイアログの上に divider の
 // ピクセルが乗っていることを目視・差分の両方で確認)。
 // 下の 3 つ目のテストがこの構造を補う変種: splitter を portal の兄弟のまま (portalTo を
-// 使わない) にして dialog を main 内のトリガーから開き、setInert(true) で splitter が
+// 使わない) にして dialog を main 内の開くボタンから開き、setInert(true) で splitter が
 // inert 化されるところまでは実機と同じにする。そのうえで **テスト側が inert を外して
 // から** elementFromPoint を呼ぶ — `inert` 仕様はヒットテスト (ポインタイベント/
 // elementFromPoint) からの除外だけを行い、要素の描画順 (stacking / z-index の適用結果)
@@ -57,8 +57,8 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
-import { createPopup } from '../../src/ui/popup.js';
-import { createSplitter } from '../../src/ui/splitter.js';
+import { createMenu } from '../../src/ui/menu.js';
+import { createUiSplitter } from '../../src/ui/splitter.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
@@ -75,7 +75,7 @@ const intersect = (a: DOMRect, b: DOMRect): DOMRect | null => {
   return new DOMRect(left, top, right - left, bottom - top);
 };
 
-describe('実ブラウザ: dialog/popup の z-index が createSplitter の divider を貫通しない (App-E #1)', () => {
+describe('実ブラウザ: dialog/menu の z-index が createUiSplitter の divider を貫通しない (App-E #1)', () => {
   it('dialog を開くと、divider と重なる座標の elementFromPoint がダイアログ側になる', async () => {
     const app = setupApp();
     // 位置 fixed + inset:0 で app 自身を viewport 全域にする。
@@ -85,7 +85,7 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     // まず splitter だけを普通に描画する。main の中に「dialog の portal 先」専用の
     // 入れ子 div (#portal-host) を置く — ファイルヘッダの注記のとおり、これを
     // portalTo に使うことで setInert の巻き添えから divider を守る。
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const splitterHandle = createApp('#app', {}, () =>
       split
         ? split()
@@ -94,23 +94,21 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     // side 幅を viewport 幅の半分にする → divider は viewport 水平中央のすぐ近くに来る。
     // divider は .ric-splitter__main と同じ高さ (100%) を占めるため、垂直方向は
     // viewport 全域をカバーする (計算不要)。
-    split = place(splitterHandle, createSplitter({ size: Math.round(window.innerWidth / 2), side: 'side' }, { tag: 'div', id: 'portal-host' }));
+    split = place(splitterHandle, createUiSplitter({ size: Math.round(window.innerWidth / 2), side: 'side' }, { tag: 'div', id: 'portal-host' }));
     await flush();
 
     const portalHost = document.getElementById('portal-host')!;
     expect(portalHost).not.toBeNull();
 
     // dialog は別の createApp インスタンスとして portalTo: portalHost で登録する
-    // (target 自体は使わない使い捨て要素 — トリガーを経由せず (dlg({ open: true })) で開くため
-    // 通常描画は不要)。これで dialog の portal は splitter の外の何かではなく
-    // splitter の main の中に生える (見た目の座標としては同じ main 領域内)。
+    // (target 自体は使わない使い捨て要素 — 開くボタンを経由せず dlg.open = true で開くため
+    // 通常描画は不要。dialog は画面に場所が無いので、render でも呼ばない)。これで dialog の portal は
+    // splitter の外の何かではなく splitter の main の中に生える (見た目の座標としては同じ main 領域内)。
     const unusedTarget = document.createElement('div');
-    let dlg: ReturnType<typeof createDialog>;
-    const dialogHandle = createApp(unusedTarget, {}, () => (dlg ? dlg({ title: 't' }, '本文') : null), { portalTo: portalHost });
-    dlg = place(dialogHandle, createDialog());
+    const dialogHandle = createApp(unusedTarget, { dlg: createDialog({ title: 't' }, '本文') }, () => null, { portalTo: portalHost });
     await flush();
 
-    (dlg!({ open: true }));
+    dialogHandle.dlg.open = true;
     await flush(300); // entrance animationend を待つ (他 dialog テストと同じ待ち方)
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -153,25 +151,19 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     // 自前生成される (app.ts の ownPortal 経路)。splitter も同じ target の直下に描画する
     // ので、splitter (root) と portal センチネルは兄弟になる — これが App-E の実構造:
     // setInert(true) が「portal の兄弟要素」全部を inert にする対象に、splitter 全体が
-    // 入ってしまう構成そのもの。ダイアログのトリガーは main の中に置く (実操作の導線と
-    // 同じ — main 内のボタンをクリックして開く)。
-    let split: ReturnType<typeof createSplitter>;
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => {
-      if (!split || !dlg) return null;
-      return split(
-        { side: 'side' },
-        { tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] },
-        dlg({ title: 't' }, '本文'),
-      );
+    // 入ってしまう構成そのもの。ダイアログを開くボタンは main の中に置く (実操作の導線と
+    // 同じ — main 内のボタンをクリックして開く)。dialog は画面に場所が無いので render では呼ばない。
+    let split: ReturnType<typeof createUiSplitter>;
+    const handle = createApp('#app', { dlg: createDialog({ title: 't' }, '本文') }, (s) => {
+      if (!split) return null;
+      return split({ side: 'side' }, { tag: 'button', onclick: () => { s.dlg.open = true; }, children: ['開く'] });
     });
-    split = place(handle, createSplitter({ size: Math.round(window.innerWidth / 2) }));
-    dlg = place(handle, createDialog());
+    split = place(handle, createUiSplitter({ size: Math.round(window.innerWidth / 2) }));
     await flush();
 
-    const trigger = app.querySelector('.ric-splitter__main button') as HTMLButtonElement;
-    expect(trigger).not.toBeNull();
-    trigger.click();
+    const opener = app.querySelector('.ric-splitter__main button') as HTMLButtonElement;
+    expect(opener).not.toBeNull();
+    opener.click();
     await flush(300); // entrance animationend を待つ (他 dialog テストと同じ待ち方)
 
     const splitterEl = app.querySelector('.ric-splitter') as HTMLElement;
@@ -216,21 +208,21 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     expect(dialogEl === hit || dialogEl.contains(hit)).toBe(true);
   });
 
-  it('popup を divider の実測 rect と重なる座標に開くと、その交差点の elementFromPoint がポップアップ側になる', async () => {
-    // popup は dialog と違い背景を inert 化しない (createPopup に setInert 相当の処理が
-    // 無い) ため、素朴な「splitter の main にトリガーを置く」構成のままで安全に検証できる。
+  it('menu を divider の実測 rect と重なる座標に開くと、その交差点の elementFromPoint がメニュー側になる', async () => {
+    // menu は dialog と違い背景を inert 化しない (createMenu に setInert 相当の処理が
+    // 無い) ため、素朴に splitter と同じアプリに置く構成のままで安全に検証できる。
+    // menu は画面に場所が無いので render では呼ばない (項目は作るときに渡す)。
     const app = setupApp();
     app.style.position = 'fixed';
     app.style.inset = '0';
 
-    let split: ReturnType<typeof createSplitter>;
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () => {
-      if (!split || !menu) return null;
-      return split({ side: 'side' }, menu({ trigger: '⋯' }, { tag: 'div', children: ['項目'] }));
+    let split: ReturnType<typeof createUiSplitter>;
+    const handle = createApp('#app', { menu: createMenu({ tag: 'div', children: ['項目'] }) }, () => {
+      if (!split) return null;
+      return split({ side: 'side' }, 'main');
     });
-    split = place(handle, createSplitter({ size: Math.round(window.innerWidth / 2) }));
-    menu = place(handle, createPopup());
+    split = place(handle, createUiSplitter({ size: Math.round(window.innerWidth / 2) }));
+    const menu = handle.menu;
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -240,7 +232,7 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     // divider の実測 rect の左端付近の座標に openAt する → 本体の left は divider の
     // 左端とほぼ一致し、5px 幅の divider と本体の左端側で確実に重なる帯ができる。
     menu.openAt({ x: dividerRect.left, y: dividerRect.top + 20 });
-    await flush(100); // rAF 実測フェーズ + 再描画を待つ (他 popup テストと同じ)
+    await flush(100); // rAF 実測フェーズ + 再描画を待つ (他 menu テストと同じ)
 
     const body = app.querySelector('[role="menu"]') as HTMLElement;
     expect(body).not.toBeNull();
@@ -252,7 +244,7 @@ describe('実ブラウザ: dialog/popup の z-index が createSplitter の divid
     const px = overlap!.left + overlap!.width / 2;
     const py = overlap!.top + overlap!.height / 2;
 
-    // 修正前 (z-index 未指定): divider の z-index:1 だけが有効で popup 本体
+    // 修正前 (z-index 未指定): divider の z-index:1 だけが有効で menu 本体
     // (z-index 無し = auto) より前面に描かれ、ここで divider が返っていた。
     const hit = document.elementFromPoint(px, py);
     expect(divider.contains(hit)).toBe(false);

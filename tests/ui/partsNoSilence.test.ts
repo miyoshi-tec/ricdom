@@ -3,15 +3,15 @@
 //   1. 部品が自分で深い場所に書いて、描き直しも頼んだのに、「was not followed by a redraw」が出る
 //      (tweakPanel のフォルダの中の値。alpha.44 でも同じ)
 //   2. 部品が決める既定値 (dialog の open = false など) が、最初の描画まで props に無い
-//   3. (2.0.0-alpha.48 で変わった) 開いたのに render の中で描いていない dialog / popup / dropdown は、何も出ないか、空で出ていた。
+//   3. (2.0.0-alpha.48 で変わった) 開いたのに render の中で描いていない dialog / popup (今の menu) / dropdown (今の popover) は、何も出ないか、空で出ていた。
 //      今は、画面に場所の無い部品は描かなくても動く (tests/ui/partsNoPlace.test.ts、設計書 §77)
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createAccordion } from '../../src/ui/accordion.js';
+import { createUiAccordion } from '../../src/ui/accordion.js';
 import { createDialog } from '../../src/ui/dialog.js';
-import { createSplitter } from '../../src/ui/splitter.js';
-import { createTabs } from '../../src/ui/tabs.js';
-import { createTweakPanel } from '../../src/ui/tweakPanel.js';
+import { createUiSplitter } from '../../src/ui/splitter.js';
+import { createUiTabs } from '../../src/ui/tabs.js';
+import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
 import { flush, flushMicrotasks, setupApp } from '../_helpers/dom.js';
 
 let warn: ReturnType<typeof vi.spyOn>;
@@ -26,7 +26,7 @@ describe('部品が深い場所に書いて描き直しを頼んだとき、発�
     const root = setupApp();
     const app = createApp(
       '#app',
-      { params: { top: 1, border: { on: true } }, panel: createTweakPanel({ data: (s) => s.params, openFolders: ['border'] }) },
+      { params: { top: 1, border: { on: true } }, panel: createUiTweakPanel({ data: (s) => s.params, openFolders: ['border'] }) },
       (s) => [s.panel(), { tag: 'output', children: [JSON.stringify(s.params)] }],
     );
     await flush();
@@ -51,22 +51,22 @@ describe('部品が深い場所に書いて描き直しを頼んだとき、発�
 describe('部品が決める既定値は、作った時から props にある', () => {
   it('dialog の open、accordion の value、splitter の open と size、tweakPanel の openFolders', () => {
     expect(createDialog().open).toBe(false);
-    expect(createAccordion({ items: [] }).value).toEqual([]);
-    expect(createSplitter().open).toBe(true);
-    expect(createSplitter().size).toBe(240);
-    expect(createTweakPanel({ data: {} }).openFolders).toEqual([]);
+    expect(createUiAccordion({ items: [] }).value).toEqual([]);
+    expect(createUiSplitter().open).toBe(true);
+    expect(createUiSplitter().size).toBe(240);
+    expect(createUiTweakPanel({ data: {} }).openFolders).toEqual([]);
   });
 
   it('渡した値は、既定で上書きされない', () => {
     expect(createDialog({ open: true }).open).toBe(true);
-    expect({ ...createSplitter({ open: false, size: 300 }) }).toMatchObject({ open: false, size: 300 });
-    expect(createAccordion({ items: [], value: ['a'] }).value).toEqual(['a']);
+    expect({ ...createUiSplitter({ open: false, size: 300 }) }).toMatchObject({ open: false, size: 300 });
+    expect(createUiAccordion({ items: [], value: ['a'] }).value).toEqual(['a']);
   });
 
   it('最初の描画より前に読んでも、既定値が読める (render の中で、描く前に読む形)', () => {
     setupApp();
     const seen: unknown[] = [];
-    createApp('#app', { split: createSplitter({ side: 'side' }, 'main') }, (s) => {
+    createApp('#app', { split: createUiSplitter({ side: 'side' }, 'main') }, (s) => {
       seen.push(s.split.open, s.split.size);
       return s.split();
     });
@@ -75,7 +75,7 @@ describe('部品が決める既定値は、作った時から props にある', 
 
   it('tabs の value は先頭の項目。項目が配列なら、作った時から読める (関数のときは changeDetail.test.ts)', () => {
     setupApp();
-    const tabs = createTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }] });
+    const tabs = createUiTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }] });
     expect(tabs.value).toBe('a');
     createApp('#app', { tabs }, (s) => s.tabs());
     expect(tabs.value).toBe('a');

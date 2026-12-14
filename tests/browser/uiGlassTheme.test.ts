@@ -13,7 +13,7 @@
 // 絡めず、各テーマの静的な computed style だけを見る)。
 //
 // 検証方針:
-//   - フローティング面 (dialog/popup/toast/tooltip/dropdown/panel) は glass テーマの
+//   - フローティング面 (dialog/menu/toast/tooltip/popover/panel) は glass テーマの
 //     要素下で computed backdropFilter が 'none' ではなく blur( を含むこと。
 //   - 同じ面が light テーマの要素下では backdropFilter === 'none' のままであること
 //     (既存 5 テーマの見た目が変わらないことの回帰ガード、cssTemplates.ts の
@@ -28,13 +28,14 @@
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
+import { uiButton } from '../../src/ui/button.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import type { ThemeName } from '../../src/ui/theme.js';
 import { createDialog } from '../../src/ui/dialog.js';
-import { createPopup } from '../../src/ui/popup.js';
+import { createMenu } from '../../src/ui/menu.js';
 import { createToast } from '../../src/ui/toast.js';
-import { createTooltip } from '../../src/ui/tooltip.js';
-import { createDropdown } from '../../src/ui/dropdown.js';
+import { createUiTooltip } from '../../src/ui/tooltip.js';
+import { createPopover } from '../../src/ui/popover.js';
 import { uiPanel } from '../../src/ui/panel.js';
 import { uiInput } from '../../src/ui/input.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
@@ -45,21 +46,19 @@ injectStyles(document);
 const dialogBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { palette: theme });
-  let dlg: ReturnType<typeof createDialog>;
-  const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null));
-  dlg = place(handle, createDialog());
+  // dialog は画面に場所が無いので render では呼ばない。開くボタンはアプリが書く
+  createApp('#app', { dlg: createDialog({ title: 't' }, '本文') }, (s) => uiButton({ onclick: () => { s.dlg.open = true; } }, '開く'));
   await flush();
   await userEvent.click(app.querySelector('button')!);
   await flush(300); // entrance アニメーション終了待ち
   return getComputedStyle(document.querySelector('.ric-dialog')!).backdropFilter;
 };
 
-const popupBackdropFilter = async (theme: ThemeName): Promise<string> => {
+const menuBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { palette: theme });
-  let menu: ReturnType<typeof createPopup>;
-  const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['メニュー'] }, { tag: 'button', children: ['項目'] }) : null));
-  menu = place(handle, createPopup());
+  // menu は画面に場所が無いので render では呼ばない。開くボタンはアプリが書き、openAt で開く
+  createApp('#app', { menu: createMenu({ tag: 'button', children: ['項目'] }) }, (s) => uiButton({ onclick: (ev: MouseEvent) => s.menu.openAt(ev.currentTarget) }, 'メニュー'));
   await flush();
   await userEvent.click(app.querySelector('button')!);
   await flush(150);
@@ -84,21 +83,19 @@ const toastBackdropFilter = async (theme: ThemeName): Promise<string> => {
 const tooltipBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { palette: theme });
-  let tip: ReturnType<typeof createTooltip>;
+  let tip: ReturnType<typeof createUiTooltip>;
   const handle = createApp('#app', {}, () => (tip ? tip() : null));
-  tip = place(handle, createTooltip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }));
+  tip = place(handle, createUiTooltip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }));
   await flush();
   app.querySelector('.ric-tooltip')!.dispatchEvent(new Event('mouseenter'));
   await flush();
   return getComputedStyle(document.querySelector('[role="tooltip"]')!).backdropFilter;
 };
 
-const dropdownBackdropFilter = async (theme: ThemeName): Promise<string> => {
+const popoverBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { palette: theme });
-  let dd: ReturnType<typeof createDropdown>;
-  const handle = createApp('#app', {}, () => (dd ? dd() : null));
-  dd = place(handle, createDropdown({ trigger: '選択肢' }, { tag: 'div', children: ['項目'] }));
+  createApp('#app', { pop: createPopover({ tag: 'div', children: ['項目'] }) }, (s) => uiButton({ onclick: (ev: MouseEvent) => s.pop.openAt(ev.currentTarget) }, '選択肢'));
   await flush();
   await userEvent.click(app.querySelector('button')!);
   await flush(100);
@@ -114,21 +111,21 @@ const panelBackdropFilter = async (theme: ThemeName): Promise<string> => {
 };
 
 describe('実ブラウザ: glass テーマの backdrop-filter (フローティング面)', () => {
-  it('dialog / popup / toast / tooltip / dropdown / panel は glass の下で backdrop-filter に blur( を含む', async () => {
+  it('dialog / menu / toast / tooltip / popover / panel は glass の下で backdrop-filter に blur( を含む', async () => {
     expect(await dialogBackdropFilter('glass')).toContain('blur(');
-    expect(await popupBackdropFilter('glass')).toContain('blur(');
+    expect(await menuBackdropFilter('glass')).toContain('blur(');
     expect(await toastBackdropFilter('glass')).toContain('blur(');
     expect(await tooltipBackdropFilter('glass')).toContain('blur(');
-    expect(await dropdownBackdropFilter('glass')).toContain('blur(');
+    expect(await popoverBackdropFilter('glass')).toContain('blur(');
     expect(await panelBackdropFilter('glass')).toContain('blur(');
   });
 
   it('同じ面は light の下では backdrop-filter が none のまま (既存テーマの見た目は不変)', async () => {
     expect(await dialogBackdropFilter('light')).toBe('none');
-    expect(await popupBackdropFilter('light')).toBe('none');
+    expect(await menuBackdropFilter('light')).toBe('none');
     expect(await toastBackdropFilter('light')).toBe('none');
     expect(await tooltipBackdropFilter('light')).toBe('none');
-    expect(await dropdownBackdropFilter('light')).toBe('none');
+    expect(await popoverBackdropFilter('light')).toBe('none');
     expect(await panelBackdropFilter('light')).toBe('none');
   });
 
@@ -160,9 +157,7 @@ describe('実ブラウザ: 透明ウィンドウ対応 (createTheme override、2
     applyTheme(app, { palette: 'glass', vars: { '--ric-color-bg': 'transparent' } });
     expect(app.getAttribute('data-ricdom-theme')).toBe('glass');
 
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, '本文')] : null));
-    dlg = place(handle, createDialog());
+    createApp('#app', { dlg: createDialog({ title: 't' }, '本文') }, (s) => uiButton({ onclick: () => { s.dlg.open = true; } }, '開く'));
     await flush();
     await userEvent.click(app.querySelector('button')!);
     await flush(300); // entrance アニメーション終了待ち

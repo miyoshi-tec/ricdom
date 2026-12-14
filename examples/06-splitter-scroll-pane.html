@@ -23,14 +23,14 @@
 <body>
 <!--
   06 Splitter and scroll pane: the two components that give an app screen its frame.
-  createSplitter divides an area into a side panel and a main panel with a divider you can drag.
-  createScrollPane is a scrolling area that keeps showing the newest content, like a chat or a log.
+  createUiSplitter divides an area into a side panel and a main panel with a divider you can drag.
+  createUiScrollPane is a scrolling area that keeps showing the newest content, like a chat or a log.
   Both keep state (the size, whether to follow), so each is put on the first level of the app's state.
   No build step: two scripts (ricdom, then ricdom/ui) and one stylesheet.
 
   06 スプリッターとスクロールペイン: アプリの画面の骨組みを作る 2 つの部品です。
-  createSplitter は、領域をサイドパネルとメインパネルに分け、仕切り線をドラッグして大きさを変えられるようにします。
-  createScrollPane は、チャットやログのように、いちばん新しい内容を表示し続けるスクロール領域です。
+  createUiSplitter は、領域をサイドパネルとメインパネルに分け、仕切り線をドラッグして大きさを変えられるようにします。
+  createUiScrollPane は、チャットやログのように、いちばん新しい内容を表示し続けるスクロール領域です。
   どちらも状態 (大きさ、追従するかどうか) を持つので、それぞれアプリの state の 1 段目に置きます。
   ビルド不要: <script> 2 本 (ricdom → ricdom/ui) と CSS 1 本で動きます。
 -->
@@ -88,7 +88,7 @@
   // own (a splitter: its panels, its size, whether the side panel is shown; a scroll pane: whether it is
   // following). Putting one on the first level of the state is what registers it with the app; render
   // then draws it with s.split().
-  // What you give to createSplitter and createScrollPane: a value stays as it was when you gave it; a function
+  // What you give to createUiSplitter and createUiScrollPane: a value stays as it was when you gave it; a function
   // is called every time the component is drawn, with the app's state. So content that reads the state is
   // given as a function, and on this page so is every text from t(), because the language can be switched
   // while the page is open.
@@ -96,7 +96,7 @@
   // 後半は、スプリッターとスクロールペインです。これらの部品は、自分の設定と状態 (スプリッターならパネルの中身・
   // 大きさ・サイドパネルを見せているか、スクロールペインなら追従しているか) を持ちます。state の 1 段目に置くと、
   // アプリに登録されます。描くときは render の中で s.split() と書きます。
-  // createSplitter と createScrollPane に渡すもののうち、値は渡した時点の内容のまま残り、関数は描くたびにアプリの state を
+  // createUiSplitter と createUiScrollPane に渡すもののうち、値は渡した時点の内容のまま残り、関数は描くたびにアプリの state を
   // 引数にして呼ばれます。そのため、state を読む中身は関数で渡します。このページでは t() の文字列もすべて関数で渡しています。
   // ページを開いたまま言語を切り替えられるためです。
   const state = {
@@ -130,7 +130,7 @@
     // 利用者が大きさを変えると、スプリッターは決まった大きさで onSizeChange(next) を呼びます。ドラッグが終わったときに 1 回、
     // 矢印キーでは押すたびに 1 回です。大きさが変わるのは、その中で state に書き込むからです。大きさを保存するのも、ここです。
     // onSizeChange は render の外で呼ばれ、state を引数に受け取らないので、いちばん下で createApp が返す `app` を通して書き込みます。
-    split: U.createSplitter(
+    split: U.createUiSplitter(
       {
         open: true,
         size: (s) => s.sideSize,
@@ -145,14 +145,14 @@
     // Demo 2. A splitter can sit inside another one. The outer one puts the file list on the left
     // (the default `placement`), and its main panel draws the inner one. The inner one (placement: 'bottom')
     // puts a log under the "editor". Here `size` is a value: each splitter starts at that size and holds
-    // the rest itself. The log is a createScrollPane that fills its panel (height: 100%) and follows its end
+    // the rest itself. The log is a createUiScrollPane that fills its panel (height: 100%) and follows its end
     // as lines are added. The whole layout is written here; render only draws s.outerSplit().
     // 実演 2。スプリッターは入れ子にできます。外側のスプリッターはファイル一覧を左 (`placement` の既定) に置き、
     // メインパネルに内側のスプリッターを描きます。内側のスプリッター (placement: 'bottom') は「エディタ」の下にログを置きます。
-    // ここでは `size` を値で渡しています。その大きさで始まり、あとはスプリッターが自分で持ちます。ログは createScrollPane で、
+    // ここでは `size` を値で渡しています。その大きさで始まり、あとはスプリッターが自分で持ちます。ログは createUiScrollPane で、
     // パネルいっぱいに広げ (height: 100%)、行が増えるたびに末尾へ追従します。
     // 配置はすべてここに書いてあるので、render が描くのは s.outerSplit() だけです。
-    outerSplit: U.createSplitter(
+    outerSplit: U.createUiSplitter(
       {
         size: 130,
         minSize: 90,
@@ -176,7 +176,7 @@
       },
       (s) => s.innerSplit(),
     ),
-    innerSplit: U.createSplitter(
+    innerSplit: U.createUiSplitter(
       {
         placement: 'bottom',
         size: 90,
@@ -186,28 +186,28 @@
       },
       (s) => div({ class: 'pad' }, t`Contents of ${s.file}`),
     ),
-    logPane: U.createScrollPane(
+    logPane: U.createUiScrollPane(
       { class: 'pad', style: { boxSizing: 'border-box', height: '100%' } },
       (s) => s.log.map((f) => div(t`Opened ${f}`)),
     ),
 
-    // Demo 3. createScrollPane is a scrolling box that goes back to its newest edge (`follow`) each time
+    // Demo 3. createUiScrollPane is a scrolling box that goes back to its newest edge (`follow`) each time
     // the page is drawn, but only if the view was already at that edge (within 50px unless you
     // pass `threshold`); once the reader has scrolled away, it leaves the view alone.
     // s.chatPane.scrollToBottom() and s.newestPane.scrollToTop() jump there regardless.
     // The two panes show the same messages: oldest first with follow: 'bottom' (the default), and newest
     // first with follow: 'top'. The other settings (class, style) go to the pane's <div>.
-    // 実演 3。createScrollPane は、画面が描き直されるたびに新しい側の端 (`follow`) へ移動するスクロール領域です。
+    // 実演 3。createUiScrollPane は、画面が描き直されるたびに新しい側の端 (`follow`) へ移動するスクロール領域です。
     // ただし移動するのは、表示位置がすでにその端にあったとき (`threshold` を渡さなければ 50px 以内) だけです。
     // 読み手がスクロールして端を離れている間は、表示位置を動かしません。
     // s.chatPane.scrollToBottom() と s.newestPane.scrollToTop() は、どこを見ていてもそこへ移動します。
     // 2 つのペインは同じメッセージを表示しています。古い順は follow: 'bottom' (既定)、新しい順は follow: 'top' です。
     // そのほかの設定 (class・style) は、ペインの <div> に付きます。
-    chatPane: U.createScrollPane(
+    chatPane: U.createUiScrollPane(
       { class: 'frame pad', style: { height: '130px' } },
       (s) => s.messages.map(messageLine),
     ),
-    newestPane: U.createScrollPane(
+    newestPane: U.createUiScrollPane(
       { follow: 'top', class: 'frame pad', style: { height: '130px' } },
       (s) => [...s.messages].reverse().map(messageLine),
     ),
@@ -228,7 +228,7 @@
   // スプリッターそのものを変えます。2 つ目のボタンは、`size` が読んでいる state に書き込みます。
   const splitterDemo = (s) =>
     demo(
-      'createSplitter',
+      'createUiSplitter',
       t(
         'Drag the divider, or move to it with Tab and press ← or →. The side panel stays between 100px and 320px. The small button on the divider (it appears when the pointer is over the splitter) folds the side panel away.',
         { ja: '仕切り線をドラッグするか、Tab キーで仕切り線に移動して ← → を押してください。サイドパネルの幅は 100px〜320px の範囲に収まります。仕切り線の上の小さなボタン (ポインターをスプリッターに乗せると現れます) で、サイドパネルを折りたためます。' },
@@ -263,7 +263,7 @@
   // 両方のペインを最新の端へ移動します。
   const scrollPaneDemo = (s) =>
     demo(
-      'createScrollPane',
+      'createUiScrollPane',
       t(
         'Start the incoming messages: both panes keep the newest one in view. Now scroll one pane away from its newest end: it stops following until you scroll back, or press the button that jumps there.',
         { ja: '「メッセージの受信」を始めると、どちらのペインも最新のメッセージを表示し続けます。次に、片方のペインをスクロールして最新の端から離してください。端まで戻すか、端へ移動するボタンを押すまで、追従が止まります。' },

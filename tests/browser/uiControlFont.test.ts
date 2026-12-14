@@ -20,14 +20,14 @@ import { uiInput } from '../../src/ui/input.js';
 import { uiRange } from '../../src/ui/range.js';
 import { uiSelect } from '../../src/ui/select.js';
 import { uiTextarea } from '../../src/ui/textarea.js';
-import { createAccordion } from '../../src/ui/accordion.js';
+import { createUiAccordion } from '../../src/ui/accordion.js';
 import { createDialog } from '../../src/ui/dialog.js';
-import { createDropdown } from '../../src/ui/dropdown.js';
-import { createPopup } from '../../src/ui/popup.js';
-import { createSplitter } from '../../src/ui/splitter.js';
-import { createTabs } from '../../src/ui/tabs.js';
+import { createMenu } from '../../src/ui/menu.js';
+import { createPopover } from '../../src/ui/popover.js';
+import { createUiSplitter } from '../../src/ui/splitter.js';
+import { createUiTabs } from '../../src/ui/tabs.js';
 import { createToast } from '../../src/ui/toast.js';
-import { createTweakPanel } from '../../src/ui/tweakPanel.js';
+import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
@@ -89,6 +89,9 @@ describe('実ブラウザ: フォームコントロールはページの書体�
   // 描く見出し・トリガー・閉じるボタン (tweak フォルダ / accordion / tabs / dropdown / splitter /
   // dialog・toast の ✕) が UA 既定の Arial のまま残っていた。部品の一覧を手で持つと次の部品で
   // また漏れるので、「ricdom-ui が描いたフォーム要素はすべて」をページ全体の走査で確かめる。
+  // 2.0.0-alpha.48 で menu / popover (当時の popup / dropdown) の開くボタン (trigger) を廃止したので、
+  // 前提の一覧から `[data-ricdom-role="dropdown-trigger"]` を外した。開くボタンはアプリが書くもので
+  // (ここでは uiButton)、部品が描くボタンではない。実際のページと同じく、アプリの開くボタンとして置いておく。
   it('ricdom-ui が描く文字入りのフォーム要素は、部品を問わずすべてページの書体になる (portal 内も含む)', async () => {
     const app = setupApp();
     const prevBodyFont = document.body.style.fontFamily;
@@ -96,15 +99,14 @@ describe('実ブラウザ: フォームコントロールはページの書体�
     // dialog / toast の ✕ もここから継承する
     document.body.style.fontFamily = PAGE_FONT;
     try {
-      let acc: ReturnType<typeof createAccordion>;
-      let tabs: ReturnType<typeof createTabs>;
-      let ddLabel: ReturnType<typeof createDropdown>;
-      let split: ReturnType<typeof createSplitter>;
-      let dlg: ReturnType<typeof createDialog>;
+      let acc: ReturnType<typeof createUiAccordion>;
+      let tabs: ReturnType<typeof createUiTabs>;
+      let split: ReturnType<typeof createUiSplitter>;
       let toast: ReturnType<typeof createToast>;
-      let tweak: ReturnType<typeof createTweakPanel>;
-      let pop: ReturnType<typeof createPopup>;
-      const handle = createApp('#app', {}, () => {
+      let tweak: ReturnType<typeof createUiTweakPanel>;
+      // menu / popover は画面に場所が無いので render では呼ばない。開くボタンはアプリが書く
+      const state = { menu: createMenu(uiButton('項目 Item')), pop: createPopover({ tag: 'div', children: ['x'] }) };
+      const handle = createApp('#app', state, (s) => {
         if (!acc) return null;
         toast();
         return {
@@ -112,30 +114,28 @@ describe('実ブラウザ: フォームコントロールはページの書体�
           children: [
             acc(),
             tabs(),
-            ddLabel(),
+            uiButton({ 'aria-haspopup': 'menu', 'aria-expanded': String(s.menu.open), onclick: (ev: MouseEvent) => s.menu.openAt(ev.currentTarget) }, 'メニュー Menu'),
+            uiButton({ 'aria-expanded': String(s.pop.open), onclick: (ev: MouseEvent) => s.pop.openAt(ev.currentTarget) }, '選択 Choose'),
             split({ side: 'side' }, 'main'),
-            dlg({ title: 't' }, '本文 Body'),
             tweak({ data: { gear: { teeth: 20 } }, keys: { gear: { summary: '要約 Summary' } } }),
-            pop({ trigger: 'メニュー Menu' }, uiButton('項目 Item')),
           ],
         };
       });
-      acc = place(handle, createAccordion({ items: [{ key: 'a', label: '見出し Header', children: ['a'] }] }));
-      tabs = place(handle, createTabs({ items: [{ key: 'a', label: 'タブ Tab', children: ['a'] }] }));
-      ddLabel = place(handle, createDropdown({ trigger: '選択 Choose' }, { tag: 'div', children: ['x'] }));
-      split = place(handle, createSplitter());
-      dlg = place(handle, createDialog());
+      acc = place(handle, createUiAccordion({ items: [{ key: 'a', label: '見出し Header', children: ['a'] }] }));
+      tabs = place(handle, createUiTabs({ items: [{ key: 'a', label: 'タブ Tab', children: ['a'] }] }));
+      split = place(handle, createUiSplitter());
+      // dialog は画面に場所が無いので render では呼ばない。指定と本文は作るときに渡す
+      const dlg = place(handle, createDialog({ title: 't' }, '本文 Body'));
       toast = place(handle, createToast());
-      tweak = place(handle, createTweakPanel());
-      pop = place(handle, createPopup());
+      tweak = place(handle, createUiTweakPanel());
       handle.renderNow();
-      (dlg({ open: true }));
+      dlg.open = true;
       toast.show('保存しました Saved');
       await flush();
 
       // 前提: 見落としやすい部品が実際に描かれている (描かれていなければ走査が空振りする)
       for (const sel of [
-        '.ric-accordion__header', '.ric-tabs__tab', '[data-ricdom-role="dropdown-trigger"]',
+        '.ric-accordion__header', '.ric-tabs__tab',
         '.ric-splitter__collapse-btn', '.ric-dialog__close', '.ric-toast__close',
         '.ric-tweak-folder__header', '.ric-tweak-folder__label', '.ric-tweak-folder__summary',
       ]) {
@@ -170,13 +170,11 @@ describe('実ブラウザ: フォームコントロールはページの書体�
     const prev = document.body.getAttribute('style');
     Object.assign(document.body.style, { letterSpacing: '1.5px', fontStyle: 'italic', fontWeight: '300' });
     try {
-      let acc: ReturnType<typeof createAccordion>;
-      let tabs: ReturnType<typeof createTabs>;
-      let ddLabel: ReturnType<typeof createDropdown>;
-      let split: ReturnType<typeof createSplitter>;
-      let dlg: ReturnType<typeof createDialog>;
+      let acc: ReturnType<typeof createUiAccordion>;
+      let tabs: ReturnType<typeof createUiTabs>;
+      let split: ReturnType<typeof createUiSplitter>;
       let toast: ReturnType<typeof createToast>;
-      let tweak: ReturnType<typeof createTweakPanel>;
+      let tweak: ReturnType<typeof createUiTweakPanel>;
       const handle = createApp('#app', {}, () => {
         if (!acc) return null;
         toast();
@@ -189,22 +187,20 @@ describe('実ブラウザ: フォームコントロールはページの書体�
             uiSelect({ value: 'a', options: ['a', 'b'] }),
             acc(),
             tabs(),
-            ddLabel(),
             split({ side: 'side' }, 'main'),
-            dlg({ title: 't' }, 'Body'),
             tweak({ data: { gear: { teeth: 20 } } }),
           ],
         };
       });
-      acc = place(handle, createAccordion({ items: [{ key: 'a', label: 'Header', children: ['a'] }] }));
-      tabs = place(handle, createTabs({ items: [{ key: 'a', label: 'Tab A', children: ['a'] }, { key: 'b', label: 'Tab B', children: ['b'] }] }));
-      ddLabel = place(handle, createDropdown({ trigger: 'Choose' }, { tag: 'div', children: ['x'] }));
-      split = place(handle, createSplitter());
-      dlg = place(handle, createDialog());
+      acc = place(handle, createUiAccordion({ items: [{ key: 'a', label: 'Header', children: ['a'] }] }));
+      tabs = place(handle, createUiTabs({ items: [{ key: 'a', label: 'Tab A', children: ['a'] }, { key: 'b', label: 'Tab B', children: ['b'] }] }));
+      split = place(handle, createUiSplitter());
+      // dialog は画面に場所が無いので render では呼ばない (popover の開くボタンは alpha.48 で廃止したので外した)
+      const dlg = place(handle, createDialog({ title: 't' }, 'Body'));
       toast = place(handle, createToast());
-      tweak = place(handle, createTweakPanel());
+      tweak = place(handle, createUiTweakPanel());
       handle.renderNow();
-      (dlg({ open: true }));
+      dlg.open = true;
       toast.show('Saved');
       await flush();
 

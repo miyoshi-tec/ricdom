@@ -2,7 +2,7 @@
 // 開発用のビルドで知らせる。作るとき・render の外で変えるとき・描くときの、どこで渡しても同じ。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createMdEditor } from '../../src/mdEditor/index.js';
+import { createUiMdEditor } from '../../src/mdEditor/index.js';
 import * as ui from '../../src/ui/index.js';
 import { setupApp } from '../_helpers/dom.js';
 
@@ -30,14 +30,14 @@ const WHEN: When[] = ['作るとき', '変えるとき', '描くとき'];
 describe('知らない名前', () => {
   const cases: [string, unknown, object][] = [
     ['createDialog', ui.createDialog, { onClose: () => {} }],
-    ['createPopup', ui.createPopup, { label: 'x' }],
-    ['createDropdown', ui.createDropdown, { trigger: 'x', chevron: true }],
-    ['createTooltip', ui.createTooltip, { content: 'x', dir: 'top' }],
-    ['createTabs', ui.createTabs, { items: [], active: 'a' }],
-    ['createAccordion', ui.createAccordion, { items: [], onToggle: () => {} }],
-    ['createCollapseBox', ui.createCollapseBox, { visible: true }],
-    ['createSplitter', ui.createSplitter, { collapsed: true }],
-    ['createTweakPanel', ui.createTweakPanel, { data: {}, onToggle: () => {} }],
+    ['createMenu', ui.createMenu, { label: 'x' }],
+    ['createPopover', ui.createPopover, { chevron: true }],
+    ['createUiTooltip', ui.createUiTooltip, { content: 'x', dir: 'top' }],
+    ['createUiTabs', ui.createUiTabs, { items: [], active: 'a' }],
+    ['createUiAccordion', ui.createUiAccordion, { items: [], onToggle: () => {} }],
+    ['createUiCollapseBox', ui.createUiCollapseBox, { visible: true }],
+    ['createUiSplitter', ui.createUiSplitter, { collapsed: true }],
+    ['createUiTweakPanel', ui.createUiTweakPanel, { data: {}, onToggle: () => {} }],
   ];
   it.each(cases.flatMap(([name, create, props]) => WHEN.map((when) => [name, when, create, props] as const)))('%s (%s): 名前と、使える名前の一覧を 1 回だけ出す', (name, when, create, props) => {
     const key = Object.keys(props).pop()!;
@@ -47,48 +47,51 @@ describe('知らない名前', () => {
   });
 
   it('使える名前の一覧は、その部品の指定の名前', () => {
-    const got = draw(ui.createTabs, { items: [], active: 'a' });
-    expect(got).toEqual(['ricdom: createTabs has no prop "active". Available: items, value, onValueChange, variant']);
+    const got = draw(ui.createUiTabs, { items: [], active: 'a' });
+    expect(got).toEqual(['ricdom: createUiTabs has no prop "active". Available: items, value, onValueChange, variant']);
   });
 
   it.each([
     ['createDialog', ui.createDialog, { defaultOpen: true }],
-    ['createTabs', ui.createTabs, { items: [], defaultValue: 'a' }],
-    ['createSplitter', ui.createSplitter, { defaultSize: 240 }],
-    ['createAccordion', ui.createAccordion, { items: [], open: { a: true } }],
-    ['createAccordion', ui.createAccordion, { items: [], onOpenChange: () => {} }],
-    ['createTweakPanel', ui.createTweakPanel, { data: {}, defaultOpen: { a: true } }],
+    ['createUiTabs', ui.createUiTabs, { items: [], defaultValue: 'a' }],
+    ['createUiSplitter', ui.createUiSplitter, { defaultSize: 240 }],
+    ['createUiAccordion', ui.createUiAccordion, { items: [], open: { a: true } }],
+    ['createUiAccordion', ui.createUiAccordion, { items: [], onOpenChange: () => {} }],
+    ['createUiTweakPanel', ui.createUiTweakPanel, { data: {}, defaultOpen: { a: true } }],
+    // 開くボタン (trigger) は 2.0.0-alpha.48 で廃止 (設計書 §77)
+    ['createDialog', ui.createDialog, { trigger: 'x' }],
+    ['createMenu', ui.createMenu, { trigger: 'x' }],
+    ['createPopover', ui.createPopover, { trigger: 'x' }],
   ] as [string, unknown, object][])('%s: 無くなった名前 %o も、知らない名前として知らせる', (name, create, props) => {
     const key = Object.keys(props).pop()!;
     expect(draw(create, props)).toEqual([expect.stringContaining(`${name} has no prop "${key}"`)]);
   });
 
   it.each(WHEN)('子を取らない部品に子を渡したときも知らせる (%s)', (when) => {
-    expect(use(when, ui.createTabs, { items: [] }, 'x')).toEqual([expect.stringContaining('has no prop "children"')]);
+    expect(use(when, ui.createUiTabs, { items: [] }, 'x')).toEqual([expect.stringContaining('has no prop "children"')]);
   });
 
   it('値が undefined なら言わない (条件で外した指定)', () => {
     expect(draw(ui.createDialog, { title: 't', onClose: undefined })).toEqual([]);
   });
 
-  it('createTweakPanel の keys の中も見る', () => {
-    expect(draw(ui.createTweakPanel, { data: { a: { b: 1 } }, keys: { a: { open: true } } })).toEqual([expect.stringContaining('keys (a) has no prop "open"')]);
+  it('createUiTweakPanel の keys の中も見る', () => {
+    expect(draw(ui.createUiTweakPanel, { data: { a: { b: 1 } }, keys: { a: { open: true } } })).toEqual([expect.stringContaining('keys (a) has no prop "open"')]);
   });
 
   it('属性を素通しする部品 (scrollPane / mdEditor) では言わない', () => {
-    expect(draw(ui.createScrollPane, { 'data-x': 1, title: 't' })).toEqual([]);
-    expect(draw(createMdEditor, { value: '', 'data-x': 1 })).toEqual([]);
+    expect(draw(ui.createUiScrollPane, { 'data-x': 1, title: 't' })).toEqual([]);
+    expect(draw(createUiMdEditor, { value: '', 'data-x': 1 })).toEqual([]);
   });
 });
 
 describe('値の形', () => {
   it.each([
-    ['value に key だけ', ui.createAccordion, { items: [], value: 'a' }, '"value" of createAccordion must be an array'],
-    ['openFolders に { path: true }', ui.createTweakPanel, { data: {}, openFolders: { a: true } }, '"openFolders" of createTweakPanel must be an array'],
+    ['value に key だけ', ui.createUiAccordion, { items: [], value: 'a' }, '"value" of createUiAccordion must be an array'],
+    ['openFolders に { path: true }', ui.createUiTweakPanel, { data: {}, openFolders: { a: true } }, '"openFolders" of createUiTweakPanel must be an array'],
     ['open に文字列', ui.createDialog, { open: 'yes' }, '"open" of createDialog must be true or false'],
-    ['items の古いキー', ui.createAccordion, { items: [{ id: 'a', title: 'A' }] }, '"items" of createAccordion must be an array of { key, label, children }'],
-    ['trigger に設定のオブジェクト', ui.createPopup, { trigger: { label: 'x' } }, '"trigger" of createPopup must be a string or a node such as uiButton(…)'],
-    ['大きさに文字列', ui.createSplitter, { size: '240px' }, '"size" of createSplitter must be a number'],
+    ['items の古いキー', ui.createUiAccordion, { items: [{ id: 'a', title: 'A' }] }, '"items" of createUiAccordion must be an array of { key, label, children }'],
+    ['大きさに文字列', ui.createUiSplitter, { size: '240px' }, '"size" of createUiSplitter must be a number'],
   ] as [string, unknown, object, string][])('%s', (_name, create, props, expected) => {
     expect(draw(create, props).join('\n')).toContain(expected);
     expect(use('作るとき', create, props).join('\n')).toContain(expected);
@@ -96,23 +99,23 @@ describe('値の形', () => {
 
   it('関数で渡した値は、形を見ない (描くときに呼ばれる値)', () => {
     expect(use('作るとき', ui.createDialog, { title: () => 't', open: () => true, actions: () => [] })).toEqual([]);
-    expect(use('作るとき', ui.createTabs, { items: () => [{ key: 'a', label: 'A' }], value: () => 'a' })).toEqual([]);
+    expect(use('作るとき', ui.createUiTabs, { items: () => [{ key: 'a', label: 'A' }], value: () => 'a' })).toEqual([]);
   });
 });
 
 describe('create…() への引数', () => {
   it.each([
     ['createDialog', ui.createDialog, [{ title: 't', open: true }, '本文']],
-    ['createPopup', ui.createPopup, [{ trigger: 'x' }, '項目']],
-    ['createDropdown', ui.createDropdown, [{ trigger: 'x' }, '中身']],
-    ['createTabs', ui.createTabs, [{ items: [], value: 'a' }]],
-    ['createAccordion', ui.createAccordion, [{ items: [], value: ['a'] }]],
-    ['createSplitter', ui.createSplitter, [{ side: 'left', size: 200 }, '本文']],
-    ['createTweakPanel', ui.createTweakPanel, [{ data: {}, openFolders: ['a'] }]],
-    ['createScrollPane', ui.createScrollPane, [{ class: 'x' }, '中身']],
-    ['createMdEditor', createMdEditor, [{ value: '' }]],
-    ['createTooltip', ui.createTooltip, [{ content: 'c' }, 'x']],
-    ['createCollapseBox', ui.createCollapseBox, [{ open: true }, 'x']],
+    ['createMenu', ui.createMenu, [{ closeOnSelect: false }, '項目']],
+    ['createPopover', ui.createPopover, [{ open: false }, '中身']],
+    ['createUiTabs', ui.createUiTabs, [{ items: [], value: 'a' }]],
+    ['createUiAccordion', ui.createUiAccordion, [{ items: [], value: ['a'] }]],
+    ['createUiSplitter', ui.createUiSplitter, [{ side: 'left', size: 200 }, '本文']],
+    ['createUiTweakPanel', ui.createUiTweakPanel, [{ data: {}, openFolders: ['a'] }]],
+    ['createUiScrollPane', ui.createUiScrollPane, [{ class: 'x' }, '中身']],
+    ['createUiMdEditor', createUiMdEditor, [{ value: '' }]],
+    ['createUiTooltip', ui.createUiTooltip, [{ content: 'c' }, 'x']],
+    ['createUiCollapseBox', ui.createUiCollapseBox, [{ open: true }, 'x']],
   ] as [string, unknown, unknown[]][])('%s: 最初の指定と子になる。何も知らせない', (_name, create, args) => {
     const part = (create as Loose)(...args);
     expect(messages()).toEqual([]);

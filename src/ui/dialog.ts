@@ -23,34 +23,32 @@
 // 使い方:
 //   置く: createApp('#app', { dlg: createDialog({ title }, (s) => 本文) }, …)   render では呼ばない (画面に場所が無い)
 //   開く・閉じる: s.dlg.open = true / false   読む: s.dlg.open
-//   開くボタンも部品に任せる: createDialog({ trigger: '開く', title }, 本文) → ボタンを出したい場所で s.dlg()
+//   開くボタンはアプリが書く: uiButton({ onclick: () => { s.dlg.open = true; } }, '開く')
+//   (2.0.0-alpha.47 までの trigger は 2.0.0-alpha.48 で廃止。設計書 §77)
 //   アプリが値を持つ: createDialog({ title, open: (s) => s.show, onOpenChange: (next) => { app.show = next; } }, 本文)
 // 描くたびの仕事 (指定と子を今の値にする・開く/閉じるの始まり・Esc の登録) は renderPortal で行う。renderPortal は
 // アプリが描くたびに、登録された全部の部品について呼ばれるので、render の中で呼ばれなくても動く
 // (2.0.0-alpha.48、設計書 §77。それまではその場で描く関数でしていたので、描かないと開かなかった)。
 
 import type { RicNode } from '../types.js';
-import { asTrigger } from './internal/trigger.js';
 import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
 /** 利用者が dialog を開いた・閉じたときに使ったもの (`onOpenChange` の `detail.reason`。アプリが変えたときは `'api'`) */
-type DialogReason = 'trigger' | 'close-button' | 'escape' | 'overlay';
+type DialogReason = 'close-button' | 'escape' | 'overlay';
 
 export interface DialogProps {
-  /** 開くボタン。popup・dropdown と同じ。省略すると何も描かない (open で開く) */
-  trigger?: RicNode;
   title?: string;
   /** フッターに並べるボタン等 */
   actions?: RicNode[];
   /** 開いているか */
   open?: boolean;
   /**
-   * 開閉が変わったときに呼ばれる。`detail.reason` は何で変わったか: `'trigger'` (開くボタン) / `'close-button'` (✕) /
-   * `'escape'` / `'overlay'` (幕)。アプリが `s.dlg({ open })` で変えたときは `'api'`
+   * 開閉が変わったときに呼ばれる。`detail.reason` は何で変わったか: `'close-button'` (✕) / `'escape'` /
+   * `'overlay'` (幕)。アプリが `s.dlg.open = …` で変えたときは `'api'`
    */
-  onOpenChange?: (next: boolean, detail: { reason: 'trigger' | 'close-button' | 'escape' | 'overlay' | 'api' }) => void;
+  onOpenChange?: (next: boolean, detail: { reason: 'close-button' | 'escape' | 'overlay' | 'api' }) => void;
   /** ダイアログ幅 (px 数値 or 任意の CSS 長さ文字列)。省略時は CSS 既定 (min(360px,90vw))。 */
   width?: number | string;
   // パイロット移行の報告 #4 で追加。
@@ -101,9 +99,10 @@ const getFocusables = (root: Element): HTMLElement[] => {
 // 決めるのは閉じるとき (handleExitAnimationEnd)。
 
 /**
- * モーダルダイアログを作る。状態を持つため、state の 1 段目に置く。
- *   createApp('#app', { dlg: createDialog({ trigger: 'Delete', title: 'Confirm' }, 'Really?') }, (s) => s.dlg())
- *   開く・閉じる: s.dlg({ open: true }) / s.dlg({ open: false })
+ * モーダルダイアログを作る。状態を持つため、state の 1 段目に置く。画面に場所が無いので render では呼ばない。
+ *   createApp('#app', { dlg: createDialog({ title: 'Confirm' }, 'Really?') }, (s) =>
+ *     uiButton({ onclick: () => { s.dlg.open = true; } }, 'Delete'))
+ *   開く・閉じる: s.dlg.open = true / false
  */
 export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => DialogInstance = (...args: unknown[]) => {
   const id = ++nextDialogId;
@@ -277,23 +276,13 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     }
   };
 
-  // その場に描くのは、開くボタン (trigger) だけ。popup・dropdown と同じ。渡されていなければ画面に場所が無い
+  // 画面に場所が無い (本体は portal に出る)。render で呼ばれたら、開発用のビルドで知らせる
   const inst = guard.part<DialogInstance, DialogProps>(
-    (bakedDevMode ?? isDevMode()) && { trigger: 'node', title: 'any', actions: 'array', open: 'boolean', onOpenChange: 'function', width: 'any', returnFocus: 'any', children: 'any' },
-    (props) => {
-      if (props.trigger === undefined) {
-        // 開発用のビルドだけ (式の形にすると、製品用のビルドで文ごと消える)
-        (bakedDevMode ?? isDevMode()) && guard.noPlace('give its props and content when you make it, and open it with s.key.open = true.');
-        return null;
-      }
-      return asTrigger(props.trigger, {
-        'data-ricdom-role': 'dialog-trigger',
-        'aria-haspopup': 'dialog',
-        'aria-expanded': openValue.get() ? 'true' : 'false',
-        onclick: () => {
-          if (!openValue.get()) openValue.change(true, { reason: 'trigger' });
-        },
-      });
+    (bakedDevMode ?? isDevMode()) && { title: 'any', actions: 'array', open: 'boolean', onOpenChange: 'function', width: 'any', returnFocus: 'any', children: 'any' },
+    () => {
+      // 式の形にすると、製品用のビルドで文ごと消える
+      (bakedDevMode ?? isDevMode()) && guard.noPlace('give its props and content when you make it, and open it with s.key.open = true from your button.');
+      return null;
     },
   );
 

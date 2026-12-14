@@ -2,15 +2,15 @@
 // 以前は「最後に描いた content」がどの場所にも出ていた (設計書 §21 に既知の穴として記録していた)。
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createTooltip } from '../../src/ui/tooltip.js';
+import { createUiTooltip } from '../../src/ui/tooltip.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 
 const hint = (): Element | null => document.querySelector('[role="tooltip"]');
 
-describe('createTooltip: 1 つの部品を何か所にも描く', () => {
+describe('createUiTooltip: 1 つの部品を何か所にも描く', () => {
   const mount = () => {
     const app = setupApp();
-    createApp('#app', { tip: createTooltip() }, (s) => ({
+    createApp('#app', { tip: createUiTooltip() }, (s) => ({
       tag: 'div',
       children: [
         s.tip({ content: '切り取り', placement: 'bottom' }, { tag: 'button', id: 'cut', children: ['Cut'] }),

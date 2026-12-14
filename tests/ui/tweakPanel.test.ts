@@ -1,11 +1,11 @@
-// createTweakPanel (設計書 §3.4 部品契約 + 付録 E a11y)
+// createUiTweakPanel (設計書 §3.4 部品契約 + 付録 E a11y)
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createTweakPanel, inferTweakType } from '../../src/ui/tweakPanel.js';
+import { createUiTweakPanel, inferTweakType } from '../../src/ui/tweakPanel.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
-describe('createTweakPanel: 登録忘れの検知 (設計書 A)', () => {
+describe('createUiTweakPanel: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -13,7 +13,7 @@ describe('createTweakPanel: 登録忘れの検知 (設計書 A)', () => {
   afterEach(() => errorSpy.mockRestore());
 
   it('state に置いていない panel を直接呼ぶと console.error を出し null を返す', () => {
-    const tweak = createTweakPanel();
+    const tweak = createUiTweakPanel();
     expect(tweak({ data: { a: 1 } })).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
   });
@@ -41,13 +41,13 @@ describe('inferTweakType: Tier1 型推論', () => {
   });
 });
 
-describe('createTweakPanel: Tier1 (data のみ) — 型ごとの行生成', () => {
+describe('createUiTweakPanel: Tier1 (data のみ) — 型ごとの行生成', () => {
   it('boolean は checkbox 行 (uiCheckbox 内蔵ラベル、row 側に __label は出ない)', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { flag: true };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const row = app.querySelector('.ric-tweak-row--checkbox')!;
@@ -58,10 +58,10 @@ describe('createTweakPanel: Tier1 (data のみ) — 型ごとの行生成', () =
 
   it('number は <label> + type=number input', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { size: 10 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const row = app.querySelector('.ric-tweak-row') as HTMLLabelElement;
@@ -73,10 +73,10 @@ describe('createTweakPanel: Tier1 (data のみ) — 型ごとの行生成', () =
 
   it('hex 文字列は color 行 (input[type=color])', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { tint: '#ff0000' };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     expect(app.querySelector('input[type="color"]')).not.toBeNull();
@@ -84,10 +84,10 @@ describe('createTweakPanel: Tier1 (data のみ) — 型ごとの行生成', () =
 
   it('通常の文字列は text 行', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { name: 'hello' };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const input = app.querySelector('input[type="text"]') as HTMLInputElement;
@@ -96,10 +96,10 @@ describe('createTweakPanel: Tier1 (data のみ) — 型ごとの行生成', () =
 
   it('配列値は json プレビュー (<pre>) にフォールバックする', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { list: [1, 2, 3] };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const pre = app.querySelector('.ric-tweak-row__json') as HTMLElement;
@@ -109,10 +109,10 @@ describe('createTweakPanel: Tier1 (data のみ) — 型ごとの行生成', () =
 
   it('plain object は folder になり、子の行を再帰生成する', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     expect(app.querySelector('.ric-tweak-folder')).not.toBeNull();
@@ -123,13 +123,13 @@ describe('createTweakPanel: Tier1 (data のみ) — 型ごとの行生成', () =
   });
 });
 
-describe('createTweakPanel: 値の変更が data に反映される (set)', () => {
+describe('createUiTweakPanel: 値の変更が data に反映される (set)', () => {
   it('number 行の oninput が data[k] を更新する', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { size: 10 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const input = app.querySelector('input[type="number"]') as HTMLInputElement;
@@ -140,10 +140,10 @@ describe('createTweakPanel: 値の変更が data に反映される (set)', () =
 
   it('checkbox 行の onchange が data[k] を更新する', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { flag: false };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const input = app.querySelector('input[type="checkbox"]') as HTMLInputElement;
@@ -154,10 +154,10 @@ describe('createTweakPanel: 値の変更が data に反映される (set)', () =
 
   it('nested folder 内の行も set が正しいパスの値を更新する', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel({ openFolders: ['nested'] }));
+    tweak = place(handle, createUiTweakPanel({ openFolders: ['nested'] }));
     await flush();
 
     const input = app.querySelector('.ric-tweak-folder input[type="number"]') as HTMLInputElement;
@@ -167,13 +167,13 @@ describe('createTweakPanel: 値の変更が data に反映される (set)', () =
   });
 });
 
-describe('createTweakPanel: blur 時の clamp (v1 継承、部品固有の責務)', () => {
+describe('createUiTweakPanel: blur 時の clamp (v1 継承、部品固有の責務)', () => {
   it('min/max を超えた値は blur で clamp され、set() で書き戻される', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { size: 10 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { size: { min: 0, max: 100 } } }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const input = app.querySelector('input[type="number"]') as HTMLInputElement;
@@ -187,10 +187,10 @@ describe('createTweakPanel: blur 時の clamp (v1 継承、部品固有の責務
 
   it('badInput 相当 (NaN) の blur は直近の確定値へフォールバックする', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { size: 10 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { size: { min: 0, max: 100 } } }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const input = app.querySelector('input[type="number"]') as HTMLInputElement;
@@ -200,13 +200,13 @@ describe('createTweakPanel: blur 時の clamp (v1 継承、部品固有の責務
   });
 });
 
-describe('createTweakPanel: Tier2 (keys で部分上書き)', () => {
+describe('createUiTweakPanel: Tier2 (keys で部分上書き)', () => {
   it('type: select + options', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { mode: 'a' };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { mode: { type: 'select', options: ['a', 'b', 'c'] } } }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const select = app.querySelector('select') as HTMLSelectElement;
@@ -217,10 +217,10 @@ describe('createTweakPanel: Tier2 (keys で部分上書き)', () => {
 
   it('type: range + min/max/step', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { size: 10 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { size: { type: 'range', min: 0, max: 20, step: 2 } } }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const range = app.querySelector('input[type="range"]') as HTMLInputElement;
@@ -232,10 +232,10 @@ describe('createTweakPanel: Tier2 (keys で部分上書き)', () => {
 
   it('type: radiobutton + options (fieldset/legend で構成される)', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { mode: 'a' };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { mode: { type: 'radiobutton', options: ['a', 'b'] } } }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const fieldset = app.querySelector('fieldset.ric-tweak-row--radiobutton') as HTMLFieldSetElement;
@@ -246,12 +246,12 @@ describe('createTweakPanel: Tier2 (keys で部分上書き)', () => {
 
   it('label 上書き、disabled、placeholder/maxlength (text)', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nm: 'x' };
     const handle = createApp('#app', {}, () =>
       tweak ? tweak({ data, keys: { nm: { label: 'Name', disabled: true, placeholder: 'ph', maxlength: 5 } } }) : null,
     );
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const row = app.querySelector('.ric-tweak-row') as HTMLElement;
@@ -264,10 +264,10 @@ describe('createTweakPanel: Tier2 (keys で部分上書き)', () => {
 
   it('false を指定すると行が非表示になる', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { a: 1, b: 2 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { b: false } }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const labels = Array.from(app.querySelectorAll('.ric-tweak-row__label')).map((n) => n.textContent);
@@ -275,15 +275,15 @@ describe('createTweakPanel: Tier2 (keys で部分上書き)', () => {
   });
 });
 
-describe('createTweakPanel: Tier3 (rows にカスタム RicNode)', () => {
+describe('createUiTweakPanel: Tier3 (rows にカスタム RicNode)', () => {
   it('自動生成行の後ろに rows がそのまま追加される', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { a: 1 };
     const handle = createApp('#app', {}, () =>
       tweak ? tweak({ data, rows: [{ tag: 'div', class: 'my-custom-row', children: ['custom'] }] }) : null,
     );
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const custom = app.querySelector('.my-custom-row');
@@ -296,9 +296,9 @@ describe('createTweakPanel: Tier3 (rows にカスタム RicNode)', () => {
 
   it('data 省略 + rows のみ (stateless 相当の使い方)', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const handle = createApp('#app', {}, () => (tweak ? tweak({ title: 'T', rows: [{ tag: 'span', children: ['x'] }] }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     expect(app.querySelector('.ric-tweak__title')!.textContent).toBe('T');
@@ -306,24 +306,24 @@ describe('createTweakPanel: Tier3 (rows にカスタム RicNode)', () => {
   });
 });
 
-describe('createTweakPanel: width', () => {
+describe('createUiTweakPanel: width', () => {
   it('数値は px 化、文字列はそのまま style.width に反映', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const handle = createApp('#app', {}, () => (tweak ? tweak({ width: 240 }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
     expect((app.querySelector('.ric-tweak') as HTMLElement).style.width).toBe('240px');
   });
 });
 
-describe('createTweakPanel: folder 開閉', () => {
+describe('createUiTweakPanel: folder 開閉', () => {
   it('ヘッダは button+aria-expanded+aria-controls、クリックで開閉しトグルする', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const header = app.querySelector('.ric-tweak-folder__header') as HTMLButtonElement;
@@ -351,10 +351,10 @@ describe('createTweakPanel: folder 開閉', () => {
 
   it('作るときに openFolders を渡すと、その folder が最初から開いている', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel({ openFolders: ['nested'] }));
+    tweak = place(handle, createUiTweakPanel({ openFolders: ['nested'] }));
     await flush();
     expect(tweak!.openFolders).toEqual(['nested']);
     expect((app.querySelector('.ric-tweak-folder__header') as HTMLElement).getAttribute('aria-expanded')).toBe('true');
@@ -363,11 +363,11 @@ describe('createTweakPanel: folder 開閉', () => {
 
   it('render の外で openFolders を渡すと開閉が変わり、onOpenFoldersChange(next, { reason: "api" }) が来る', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const calls: unknown[][] = [];
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel({ onOpenFoldersChange: (...a: unknown[]) => calls.push(a) }));
+    tweak = place(handle, createUiTweakPanel({ onOpenFoldersChange: (...a: unknown[]) => calls.push(a) }));
     await flush();
     const header = app.querySelector('.ric-tweak-folder__header') as HTMLElement;
     expect(header.getAttribute('aria-expanded')).toBe('false');
@@ -380,10 +380,10 @@ describe('createTweakPanel: folder 開閉', () => {
 
   it('ネストした folder は path (a.b 形式) で区別される', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { outer: { inner: { deep: 1 } } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel({ openFolders: ['outer', 'outer.inner'] }));
+    tweak = place(handle, createUiTweakPanel({ openFolders: ['outer', 'outer.inner'] }));
     await flush();
     const expanded = Array.from(app.querySelectorAll('.ric-tweak-folder__header')).map((n) => n.getAttribute('aria-expanded'));
     expect(expanded).toEqual(['true', 'true']);
@@ -394,10 +394,10 @@ describe('createTweakPanel: folder 開閉', () => {
   });
 });
 
-describe('createTweakPanel: radiobutton 行の name 既知制約 (v1 から移植)', () => {
+describe('createUiTweakPanel: radiobutton 行の name 既知制約 (v1 から移植)', () => {
   it('同じ label の radiobutton 行を 2 つ置くと同じ name (= 同一グループ) になる', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const dataA = { mode: 'a' };
     const dataB = { mode: 'b' };
     const handle = createApp('#app', {}, () =>
@@ -408,7 +408,7 @@ describe('createTweakPanel: radiobutton 行の name 既知制約 (v1 から移�
           ]
         : null,
     );
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const names = new Set(Array.from(app.querySelectorAll('input[type="radio"]')).map((el) => (el as HTMLInputElement).name));
@@ -417,10 +417,10 @@ describe('createTweakPanel: radiobutton 行の name 既知制約 (v1 から移�
   });
 });
 
-describe('createTweakPanel: keys の get/set (計算値の行、data に無いキーもキーだけで宣言できる)', () => {
+describe('createUiTweakPanel: keys の get/set (計算値の行、data に無いキーもキーだけで宣言できる)', () => {
   it('data に存在するキーでも get/set があれば data[k] を触らずそちらに委ねる', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { size: 10 };
     let backing = 5;
     const handle = createApp('#app', {}, () =>
@@ -438,7 +438,7 @@ describe('createTweakPanel: keys の get/set (計算値の行、data に無い�
           })
         : null,
     );
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const input = app.querySelector('input[type="number"]') as HTMLInputElement;
@@ -451,7 +451,7 @@ describe('createTweakPanel: keys の get/set (計算値の行、data に無い�
 
   it('data に無いキーでも keys.get だけで行を宣言できる (計算値、App-K のユースケース)', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { module: 2, teeth: 20 };
     const handle = createApp('#app', {}, () =>
       tweak
@@ -464,7 +464,7 @@ describe('createTweakPanel: keys の get/set (計算値の行、data に無い�
           })
         : null,
     );
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const labels = Array.from(app.querySelectorAll('.ric-tweak-row__label')).map((n) => n.textContent);
@@ -477,7 +477,7 @@ describe('createTweakPanel: keys の get/set (計算値の行、data に無い�
 
   it('get 未指定 (set のみ、または override 無し) の data に無いキーは行が生成されない', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { a: 1 };
     const handle = createApp('#app', {}, () =>
       tweak
@@ -487,7 +487,7 @@ describe('createTweakPanel: keys の get/set (計算値の行、data に無い�
           })
         : null,
     );
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const labels = Array.from(app.querySelectorAll('.ric-tweak-row__label')).map((n) => n.textContent);
@@ -496,9 +496,9 @@ describe('createTweakPanel: keys の get/set (計算値の行、data に無い�
 
   it('data 省略 + keys.get のみでもパネルを組める', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const handle = createApp('#app', {}, () => (tweak ? tweak({ keys: { computed: { get: () => 'hi' } } }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const input = app.querySelector('input[type="text"]') as HTMLInputElement;
@@ -508,7 +508,7 @@ describe('createTweakPanel: keys の get/set (計算値の行、data に無い�
   it('get が例外を投げても render は落ちず console.error のみ (throw しない方針)', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { a: 1 };
     const handle = createApp('#app', {}, () =>
       tweak
@@ -524,7 +524,7 @@ describe('createTweakPanel: keys の get/set (計算値の行、data に無い�
           })
         : null,
     );
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     expect(app.querySelector('.ric-tweak')).not.toBeNull();
@@ -533,10 +533,10 @@ describe('createTweakPanel: keys の get/set (計算値の行、data に無い�
   });
 });
 
-describe('createTweakPanel: folder override の rows (Tier3 の folder 版)', () => {
+describe('createUiTweakPanel: folder override の rows (Tier3 の folder 版)', () => {
   it('folder override.rows がその folder 本体の末尾に描画される', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () =>
       tweak
@@ -550,7 +550,7 @@ describe('createTweakPanel: folder override の rows (Tier3 の folder 版)', ()
           })
         : null,
     );
-    tweak = place(handle, createTweakPanel({ openFolders: ['nested'] }));
+    tweak = place(handle, createUiTweakPanel({ openFolders: ['nested'] }));
     await flush();
 
     const body = app.querySelector('.ric-tweak-folder__body-inner') as HTMLElement;
@@ -561,10 +561,10 @@ describe('createTweakPanel: folder override の rows (Tier3 の folder 版)', ()
   });
 });
 
-describe('createTweakPanel: leaf row の安定フック (data-ricdom-role="tweak-row" + data-ricdom-tweak-key)', () => {
+describe('createUiTweakPanel: leaf row の安定フック (data-ricdom-role="tweak-row" + data-ricdom-tweak-key)', () => {
   it('各行種別のコンテナに role/key 属性が付く', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = {
       num: 10,
       flag: true,
@@ -582,7 +582,7 @@ describe('createTweakPanel: leaf row の安定フック (data-ricdom-role="tweak
           })
         : null,
     );
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const rows = app.querySelectorAll('[data-ricdom-role="tweak-row"]');
@@ -594,10 +594,10 @@ describe('createTweakPanel: leaf row の安定フック (data-ricdom-role="tweak
 
   it('checkbox 行はラベル span が無い (uiCheckbox 内蔵の label のみ) が role/key は付く', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { flag: true };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const row = app.querySelector('[data-ricdom-role="tweak-row"]') as HTMLElement;
@@ -607,10 +607,10 @@ describe('createTweakPanel: leaf row の安定フック (data-ricdom-role="tweak
 
   it('key path はネストで dot 連結される (folder 内の行)', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { outer: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel({ openFolders: ['outer'] }));
+    tweak = place(handle, createUiTweakPanel({ openFolders: ['outer'] }));
     await flush();
 
     const row = app.querySelector('[data-ricdom-role="tweak-row"]') as HTMLElement;
@@ -619,10 +619,10 @@ describe('createTweakPanel: leaf row の安定フック (data-ricdom-role="tweak
 
   it('計算値 (keys.get) の行にも role/key が付く', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { a: 1 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { computed: { get: () => 42 } } }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const rows = app.querySelectorAll('[data-ricdom-role="tweak-row"]');
@@ -631,13 +631,13 @@ describe('createTweakPanel: leaf row の安定フック (data-ricdom-role="tweak
   });
 });
 
-describe('createTweakPanel: dispose', () => {
+describe('createUiTweakPanel: dispose', () => {
   it('unmount 後は再度呼んでも描画されない', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { a: 1 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
     handle.unmount();
 
@@ -647,13 +647,13 @@ describe('createTweakPanel: dispose', () => {
   });
 });
 
-describe('createTweakPanel: 閉じた folder 本体は inert (hidden は付かない、2.0.0-alpha.23)', () => {
+describe('createUiTweakPanel: 閉じた folder 本体は inert (hidden は付かない、2.0.0-alpha.23)', () => {
   it('閉じている間は inert 属性があり hidden 属性は無い。開くと inert が外れる', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const body = () => app.querySelector('.ric-tweak-folder__body') as HTMLElement;
@@ -668,15 +668,15 @@ describe('createTweakPanel: 閉じた folder 本体は inert (hidden は付か�
   });
 });
 
-describe('createTweakPanel: folder の summary (閉じている間だけ、alpha.23)', () => {
+describe('createUiTweakPanel: folder の summary (閉じている間だけ、alpha.23)', () => {
   const mount = async (summary: unknown, extra: Record<string, unknown> = {}) => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 }, leaf: 5 };
     const handle = createApp('#app', {}, () =>
       tweak ? tweak({ data, keys: { nested: { summary: summary as never, ...extra }, leaf: { summary: 'ignored' as never } } }) : null,
     );
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
     return { app, tweak: tweak! };
   };
@@ -726,13 +726,13 @@ describe('createTweakPanel: folder の summary (閉じている間だけ、alpha
   });
 });
 
-describe('createTweakPanel: folder に data-ricdom-tweak-key (alpha.23)', () => {
+describe('createUiTweakPanel: folder に data-ricdom-tweak-key (alpha.23)', () => {
   it('folder コンテナに dot 連結のキー鎖が付く (ネストは a.b)', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { a: { b: { c: 1 } }, top: 1 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const folders = Array.from(app.querySelectorAll('[data-ricdom-role="tweak-folder"]'));
@@ -743,17 +743,17 @@ describe('createTweakPanel: folder に data-ricdom-tweak-key (alpha.23)', () => 
   });
 });
 
-describe('createTweakPanel: folder の openFolders / onOpenFoldersChange', () => {
+describe('createUiTweakPanel: folder の openFolders / onOpenFoldersChange', () => {
   const NESTED = () => ({ outer: { inner: { deep: 1 } }, other: { x: 1 } });
 
   it('描くたびに openFolders を渡す: クリックは onOpenFoldersChange(next, path) を呼ぶだけで、渡す値が変わるまで表示は変わらない', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const calls: [string[], string][] = [];
     let open: string[] = ['outer'];
     const data = NESTED();
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, openFolders: open, onOpenFoldersChange: (next, d) => calls.push([next, d.path ?? d.reason]) }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
 
     const header = (path: string) => app.querySelector(`[data-ricdom-tweak-key="${path}"] > .ric-tweak-folder__header`) as HTMLElement;
@@ -785,10 +785,10 @@ describe('createTweakPanel: folder の openFolders / onOpenFoldersChange', () =>
 
   it('描くたびに渡す openFolders は、作るときに渡した openFolders より優先される', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, openFolders: [] }) : null));
-    tweak = place(handle, createTweakPanel({ openFolders: ['nested'] }));
+    tweak = place(handle, createUiTweakPanel({ openFolders: ['nested'] }));
     await flush();
     expect(tweak!.openFolders).toEqual([]);
     expect((app.querySelector('.ric-tweak-folder__header') as HTMLElement).getAttribute('aria-expanded')).toBe('false');
@@ -797,10 +797,10 @@ describe('createTweakPanel: folder の openFolders / onOpenFoldersChange', () =>
 
   it('描くたびに openFolders を渡していて onOpenFoldersChange が無ければ、クリックしても何も起きない (例外も出ない)', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, openFolders: [] }) : null));
-    tweak = place(handle, createTweakPanel());
+    tweak = place(handle, createUiTweakPanel());
     await flush();
     const header = app.querySelector('.ric-tweak-folder__header') as HTMLElement;
     header.click();
@@ -808,13 +808,13 @@ describe('createTweakPanel: folder の openFolders / onOpenFoldersChange', () =>
     expect(header.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('部品が開閉を持つときも onOpenFoldersChange が呼ばれる (createAccordion と同じ)', async () => {
+  it('部品が開閉を持つときも onOpenFoldersChange が呼ばれる (createUiAccordion と同じ)', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createTweakPanel>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
     const onOpenFoldersChange = vi.fn();
     const data = { nested: { inner: 1 } };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createTweakPanel({ onOpenFoldersChange, openFolders: ['nested'] }));
+    tweak = place(handle, createUiTweakPanel({ onOpenFoldersChange, openFolders: ['nested'] }));
     await flush();
     const header = app.querySelector('.ric-tweak-folder__header') as HTMLElement;
     expect(header.getAttribute('aria-expanded')).toBe('true');

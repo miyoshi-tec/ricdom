@@ -1,11 +1,11 @@
-// 実ブラウザ回帰テスト: createSplitter の実ドラッグ (pointer events。マウスも指も同じ) と
+// 実ブラウザ回帰テスト: createUiSplitter の実ドラッグ (pointer events。マウスも指も同じ) と
 // 矢印キーでの実リサイズ (設計書 F、付録 E: APG window splitter)。jsdom は
 // getBoundingClientRect が実レイアウト値を持たないため、ドラッグ量に基づく
 // リサイズの実効果はここでのみ検証できる。
 
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createSplitter } from '../../src/ui/splitter.js';
+import { createUiSplitter } from '../../src/ui/splitter.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
@@ -16,14 +16,14 @@ const pointer = (type: string, target: EventTarget, pointerType: string, x: numb
   target.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType, isPrimary: true, button: 0, clientX: x, clientY: y, bubbles: true, cancelable: true }));
 };
 
-describe('実ブラウザ: createSplitter', () => {
+describe('実ブラウザ: createUiSplitter', () => {
   it('divider を実ドラッグするとサイドパネルの実サイズが変わり、離したときに onSizeChange(size) が 1 回呼ばれる', async () => {
     const app = setupApp();
     app.style.height = '400px';
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const sizes: number[] = [];
     const handle = createApp('#app', {}, () => (split ? split() : null));
-    split = place(handle, createSplitter({ size: 200, minSize: 60, maxSize: 400, onSizeChange: (s) => sizes.push(s), side: 'side' }, 'main'));
+    split = place(handle, createUiSplitter({ size: 200, minSize: 60, maxSize: 400, onSizeChange: (s) => sizes.push(s), side: 'side' }, 'main'));
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -50,9 +50,9 @@ describe('実ブラウザ: createSplitter', () => {
   it('min/max を超えるドラッグは clamp される', async () => {
     const app = setupApp();
     app.style.height = '400px';
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split() : null));
-    split = place(handle, createSplitter({ size: 200, minSize: 60, maxSize: 400 }));
+    split = place(handle, createUiSplitter({ size: 200, minSize: 60, maxSize: 400 }));
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -70,10 +70,10 @@ describe('実ブラウザ: createSplitter', () => {
   it('指 (pointerType touch) でもドラッグできる。仕切りは touch-action: none (ブラウザのスクロールに取られない)', async () => {
     const app = setupApp();
     app.style.height = '400px';
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const sizes: number[] = [];
     const handle = createApp('#app', {}, () => (split ? split() : null));
-    split = place(handle, createSplitter({ size: 200, onSizeChange: (s) => sizes.push(s) }, 'main'));
+    split = place(handle, createUiSplitter({ size: 200, onSizeChange: (s) => sizes.push(s) }, 'main'));
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -92,10 +92,10 @@ describe('実ブラウザ: createSplitter', () => {
   it('pointercancel でもドラッグを終える (その時の大きさで確定し、そのあとの移動では動かない)', async () => {
     const app = setupApp();
     app.style.height = '400px';
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const sizes: number[] = [];
     const handle = createApp('#app', {}, () => (split ? split() : null));
-    split = place(handle, createSplitter({ size: 200, onSizeChange: (s) => sizes.push(s) }, 'main'));
+    split = place(handle, createUiSplitter({ size: 200, onSizeChange: (s) => sizes.push(s) }, 'main'));
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -113,9 +113,9 @@ describe('実ブラウザ: createSplitter', () => {
   it('マウスの左ボタン以外 (右クリックなど) ではドラッグを始めない', async () => {
     const app = setupApp();
     app.style.height = '400px';
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split() : null));
-    split = place(handle, createSplitter({ size: 200 }, 'main'));
+    split = place(handle, createUiSplitter({ size: 200 }, 'main'));
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -131,9 +131,9 @@ describe('実ブラウザ: createSplitter', () => {
   it('maxSize が minSize より小さいときは minSize が勝つ (文書の FACT)', async () => {
     const app = setupApp();
     app.style.height = '400px';
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split() : null));
-    split = place(handle, createSplitter({ size: 50, minSize: 120, maxSize: 80 }, 'main'));
+    split = place(handle, createUiSplitter({ size: 50, minSize: 120, maxSize: 80 }, 'main'));
     await flush();
     expect((app.querySelector('.ric-splitter__side') as HTMLElement).getBoundingClientRect().width).toBe(120);
   });
@@ -141,10 +141,10 @@ describe('実ブラウザ: createSplitter', () => {
   it('divider にフォーカスして矢印キーを押すと実際にサイズが変わる', async () => {
     const app = setupApp();
     app.style.height = '400px';
-    let split: ReturnType<typeof createSplitter>;
+    let split: ReturnType<typeof createUiSplitter>;
     const sizes: number[] = [];
     const handle = createApp('#app', {}, () => (split ? split() : null));
-    split = place(handle, createSplitter({ size: 200, minSize: 60, maxSize: 400, onSizeChange: (s) => sizes.push(s) }));
+    split = place(handle, createUiSplitter({ size: 200, minSize: 60, maxSize: 400, onSizeChange: (s) => sizes.push(s) }));
     await flush();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;

@@ -1,4 +1,4 @@
-// 実ブラウザ契約テスト: 閉じるアニメーションの間、popup と dropdown はキーを拾わない。
+// 実ブラウザ契約テスト: 閉じるアニメーションの間、menu と popover (当時の名前は popup と dropdown) はキーを拾わない。
 //
 // 背景 (App-B の報告、2026-12-07): 行の「…」メニューで「名前変更」を選ぶと、メニューは閉じ始め、
 // アプリは名前の入力欄にフォーカスを移す。その直後 (閉じるアニメーションの間) に End を押すと、
@@ -15,11 +15,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
-import { createDropdown } from '../../src/ui/dropdown.js';
-import { createPopup } from '../../src/ui/popup.js';
+import { uiButton } from '../../src/ui/button.js';
+import { createPopover } from '../../src/ui/popover.js';
+import { createMenu } from '../../src/ui/menu.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
-import { flush, place, settled, setupApp, until } from '../_helpers/dom.js';
+import { flush, settled, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -39,25 +40,23 @@ const isClosingNow = (el: HTMLElement | null): boolean => !!el && el.classList.c
 const mountRenameRow = () => {
   const app = setupApp();
   applyTheme(app, { palette: 'light' });
-  const menu = createPopup(); // state に置くと、最初の描画の前に登録される
+  // 項目は作るときに渡す (メニューは画面に場所が無いので render では呼ばない)。state に置くと、最初の描画の前に登録される
+  const menu = createMenu(
+    (s: { editing: boolean }) => ({ tag: 'button', id: 'item-rename', onclick: () => { s.editing = true; }, children: ['Rename'] }),
+    { tag: 'button', id: 'item-copy', children: ['Copy'] },
+    { tag: 'button', id: 'item-delete', children: ['Delete'] },
+  );
   const state = { editing: false, menu };
   const handle = createApp(
     '#app',
     state,
-    (s) => [
-      {
-        tag: 'div',
-        children: [
-          s.editing ? { tag: 'input', id: 'rename', key: 'rename', value: 'build.bat' } : { tag: 'span', key: 'name', children: ['build.bat'] },
-          { tag: 'button', id: 'more', key: 'more', onclick: (e: MouseEvent) => menu.openAt(e.currentTarget as HTMLElement), children: ['⋯'] },
-        ],
-      },
-      menu(
-        { tag: 'button', id: 'item-rename', onclick: () => { s.editing = true; }, children: ['Rename'] },
-        { tag: 'button', id: 'item-copy', children: ['Copy'] },
-        { tag: 'button', id: 'item-delete', children: ['Delete'] },
-      ),
-    ],
+    (s) => ({
+      tag: 'div',
+      children: [
+        s.editing ? { tag: 'input', id: 'rename', key: 'rename', value: 'build.bat' } : { tag: 'span', key: 'name', children: ['build.bat'] },
+        { tag: 'button', id: 'more', key: 'more', onclick: (e: MouseEvent) => s.menu.openAt(e.currentTarget), children: ['⋯'] },
+      ],
+    }),
   );
   return { handle };
 };
@@ -76,7 +75,7 @@ const startRename = async (): Promise<HTMLInputElement> => {
   return input;
 };
 
-describe('実ブラウザ: 閉じている途中の popup はキーを拾わない', () => {
+describe('実ブラウザ: 閉じている途中の menu はキーを拾わない', () => {
   it('End: フォーカスは入力欄に残り、カーソルが末尾へ動く', async () => {
     const { handle } = mountRenameRow();
     const input = await startRename();
@@ -131,16 +130,18 @@ describe('実ブラウザ: 閉じている途中の popup はキーを拾わな�
   });
 });
 
-describe('実ブラウザ: 閉じている途中の dropdown は Escape でフォーカスを奪わない', () => {
-  it('外から close() したあと別の入力欄へ移り、Escape を押してもフォーカスは動かない', async () => {
+describe('実ブラウザ: 閉じている途中の popover は Escape でフォーカスを奪わない', () => {
+  it('外から open = false で閉じたあと別の入力欄へ移り、Escape を押してもフォーカスは動かない', async () => {
     const app = setupApp();
     applyTheme(app, { palette: 'light' });
-    let dd: ReturnType<typeof createDropdown>;
-    const handle = createApp('#app', {}, () => ({
+    // popover は画面に場所が無いので render では呼ばない。開くボタンはアプリが書く
+    const handle = createApp('#app', { dd: createPopover({ tag: 'div', children: ['項目'] }) }, (s) => ({
       tag: 'div',
-      children: [dd ? dd() : null, { tag: 'input', id: 'elsewhere' }],
+      children: [
+        uiButton({ class: 'opener', 'aria-expanded': String(s.dd.open), onclick: (ev: MouseEvent) => s.dd.openAt(ev.currentTarget) }, '並び順'),
+        { tag: 'input', id: 'elsewhere' },
+      ],
     }));
-    dd = place(handle, createDropdown({ trigger: '並び順' }, { tag: 'div', children: ['項目'] }));
     await flush();
 
     // 開くアニメーションの終了イベントが届き終わってから閉じる。本体は「閉じている途中に届いた
@@ -155,13 +156,13 @@ describe('実ブラウザ: 閉じている途中の dropdown は Escape でフ�
       };
       document.addEventListener('animationend', onEnd, true);
     });
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(app.querySelector('.opener')!);
     await settled(dropdownBody);
     await openAnimationDone;
     await flush(); // イベントを配り終えるのを待つ
     const elsewhere = document.getElementById('elsewhere') as HTMLInputElement;
     elsewhere.focus();
-    (dd({ open: false }));
+    handle.dd.open = false;
     await until(() => isClosingNow(dropdownBody()), '閉じ始める');
 
     await userEvent.keyboard('{Escape}');

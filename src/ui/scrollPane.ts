@@ -1,4 +1,4 @@
-// ricdom/ui — createScrollPane (設計書 §3.4 部品契約)
+// ricdom/ui — createUiScrollPane (設計書 §3.4 部品契約)
 //
 // v1 (ric_ui/composite/create_ui_scroll_pane.js) の移植。「最下部 (または最上部) 追従型の
 // スクロール領域」— チャット UI・ログビューアで「内容が追加されたら自動で端までスクロール、
@@ -15,7 +15,7 @@
 //     同じ二層構成) を持たせる。
 //
 // 使い方:
-//   置く: createApp('#app', { pane: createScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…)) }, …)
+//   置く: createApp('#app', { pane: createUiScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…)) }, …)
 //   描く: s.pane()
 //   強制的に端まで (例: ユーザー送信時): s.pane.scrollToBottom() / s.pane.scrollToTop()
 
@@ -43,11 +43,11 @@ let nextScrollPaneId = 0;
 
 /**
  * 端まで自動追従するスクロール領域を作る (チャット UI 等)。状態を持つため、state の 1 段目に置く。
- *   createApp('#app', { pane: createScrollPane({}, (s) => s.messages.map(…)) }, (s) => s.pane())
+ *   createApp('#app', { pane: createUiScrollPane({}, (s) => s.messages.map(…)) }, (s) => s.pane())
  */
-export const createScrollPane: (...args: CreateArgs<ScrollPaneProps, RicNode>) => ScrollPaneInstance = (...args: unknown[]) => {
+export const createUiScrollPane: (...args: CreateArgs<ScrollPaneProps, RicNode>) => ScrollPaneInstance = (...args: unknown[]) => {
   const id = ++nextScrollPaneId;
-  const guard: AttachGuard = createAttachGuard('createScrollPane', { args });
+  const guard: AttachGuard = createAttachGuard('createUiScrollPane', { args });
 
   let follow: ScrollPaneFollow = 'bottom';
   let threshold = 50;
@@ -85,7 +85,7 @@ export const createScrollPane: (...args: CreateArgs<ScrollPaneProps, RicNode>) =
   // rAF + setTimeout(200ms) バックストップの二重化用の状態 (App-E #5)。
   // 「先に来た方が実行し、後発は no-op」はコアの描画スケジューラ (src/scheduler.ts) と
   // 同じ考え方 (コア自体は import せず、同じアルゴリズムをここに複製する — 状態が
-  // インスタンスごとに閉じているべきで、かつ createScrollPane はコア (src/*.ts 直下) の
+  // インスタンスごとに閉じているべきで、かつ createUiScrollPane はコア (src/*.ts 直下) の
   // 一部ではないため)。
   let applyScheduled = false;
   let applyRafId: number | null = null;

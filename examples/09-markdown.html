@@ -125,7 +125,7 @@
   // `on…` のハンドラだけは別です。oninput は state ではなくイベントを受け取るので、createApp が返す `app` を通して書き込みます。
   const state = {
     body: SAMPLE,
-    md: MD.createMdEditor({
+    md: MD.createUiMdEditor({
       value: (s) => s.body,
       placeholder: () => t('Write Markdown…', { ja: 'Markdown を書いてください…' }),
       wrapperClass: 'example-md-editor',

@@ -98,14 +98,16 @@
 
   // App state: plain data and, next to it, the parts. The components whose name starts with
   // `create` keep settings and state of their own; such a part works once it is placed on the first
-  // level of the app's state. Each one is written here with its settings and its content, and drawn
-  // in render with s.dlg(), s.menu() and so on.
+  // level of the app's state. Each one is written here with its settings and its content. A name that
+  // starts with `createUi` also shows in a place on the page, so render calls it there (s.tip(…)); the
+  // dialog, the menu, the popover and the toast have no place, so your own buttons open them.
   // A value given to a part stays as it was when you gave it; a function is called every time the
   // part is drawn, with the app's state. So texts that go through t(), and anything that reads the
   // state, are given as functions.
   // アプリの状態です。ふつうのデータと、その横に部品を置いています。名前が `create` で始まる部品は、
   // 自分の設定と状態を持ちます。こうした部品は、アプリの state の 1 段目に置くと使えるようになります。
-  // ここに設定と中身ごと書いておき、render の中では s.dlg() や s.menu() のように描きます。
+  // ここに設定と中身ごと書いておきます。名前が `createUi` で始まる部品は画面の場所にも出るので、render のその場所で
+  // 呼びます (s.tip(…))。ダイアログ・メニュー・ポップオーバー・トーストは画面に場所が無いので、自分のボタンから開きます。
   // 部品に渡した値は、渡した時点の内容のままです。関数を渡すと、部品を描くたびに、アプリの state を引数にして呼ばれます。
   // そのため、t() を通す文字と、state を読むものは、関数で渡しています。
   const state = {
@@ -115,38 +117,36 @@
     volume: 60,
     params: { size: 100, color: '#4f8ef7', rounded: 16 },
 
-    // `trigger` is the button that opens the dialog: s.dlg() draws it, and the dialog itself appears
-    // above the page. The OK button closes it with s.dlg.open = false.
-    // `trigger` はダイアログを開くボタンです。s.dlg() はこのボタンを描き、ダイアログの本体はページの手前に出ます。
-    // OK ボタンは s.dlg.open = false で閉じます。
+    // The dialog appears above the page. The OK button closes it with s.dlg.open = false.
+    // ダイアログの本体はページの手前に出ます。OK ボタンは s.dlg.open = false で閉じます。
     dlg: U.createDialog(
       {
-        trigger: () => U.uiButton({ variant: 'primary' }, t('Open dialog', { ja: 'ダイアログを開く' })),
         title: () => t('Confirm', { ja: '確認' }),
         actions: (s) => [U.uiButton({ variant: 'primary', onclick: () => { s.dlg.open = false; } }, 'OK')],
       },
       () => t('The body of this dialog is frosted glass too.', { ja: 'このダイアログの本文の背景もフロストガラスです。' }),
     ),
-    menu: U.createPopup(
-      { trigger: () => t('Popup menu ▾', { ja: 'ポップアップメニュー ▾' }) },
+    // A menu is a list of commands: choosing one closes it. A popover holds any content and stays open
+    // while you use it.
+    // メニューは命令の一覧で、選ぶと閉じます。ポップオーバーは中身が自由で、使っている間は開いたままです。
+    menu: U.createMenu(
       (s) => [
         U.uiButton({ onclick: () => s.toast.show(t('Selected item A', { ja: '項目 A を選択' })) }, t('Item A', { ja: '項目 A' })),
         U.uiButton({ onclick: () => s.toast.show(t('Selected item B', { ja: '項目 B を選択' })) }, t('Item B', { ja: '項目 B' })),
       ],
     ),
-    dd: U.createDropdown(
-      { trigger: (s) => t('Dropdown: ', { ja: 'ドロップダウン: ' }) + s.name + ' ▾' },
-      (s) => ['name', 'date', 'size'].map((v) => U.uiButton({ onclick: () => { s.dd.open = false; } }, v)),
+    pop: U.createPopover(
+      (s) => U.bindInput(s, 'name', { 'aria-label': t('Name', { ja: '名前' }) }),
     ),
     // The toast is not drawn anywhere: s.toast.show(message) is all there is to it. The tooltip gets
     // its hint and its target where it is drawn.
     // トーストは、どこにも描きません。s.toast.show(メッセージ) を呼ぶだけです。ツールチップのヒントと対象は、描く場所で渡します。
     toast: U.createToast(),
-    tip: U.createTooltip(),
+    tip: U.createUiTooltip(),
     // The tweak panel edits s.params in place. `data` is a function, so the panel always reads the
     // object that the state holds now.
     // tweak パネルは s.params をその場で書き換えます。`data` は関数なので、パネルはいつも、state が今持っているオブジェクトを読みます。
-    tweak: U.createTweakPanel({ title: () => t('Parameters', { ja: 'パラメータ' }), data: (s) => s.params }),
+    tweak: U.createUiTweakPanel({ title: () => t('Parameters', { ja: 'パラメータ' }), data: (s) => s.params }),
   };
 
   // One button per built-in theme; the current theme is drawn as the primary button.
@@ -183,9 +183,17 @@
         h2(t('Floating surfaces (with backdrop-filter)', { ja: 'フローティング面 (backdrop-filter あり)' })),
         div(
           { class: 'row' },
-          s.dlg(),
-          s.menu(),
-          s.dd(),
+          U.uiButton({ variant: 'primary', onclick: () => { s.dlg.open = true; } }, t('Open dialog', { ja: 'ダイアログを開く' })),
+          // A menu button says so to screen readers: aria-haspopup="menu", and aria-expanded while it is open.
+          // メニューを開くボタンは、そのことを読み上げに伝えます: aria-haspopup="menu" と、開いている間の aria-expanded。
+          U.uiButton(
+            { 'aria-haspopup': 'menu', 'aria-expanded': String(s.menu.open), onclick: (e) => s.menu.openAt(e.currentTarget) },
+            t('Menu ▾', { ja: 'メニュー ▾' }),
+          ),
+          U.uiButton(
+            { 'aria-expanded': String(s.pop.open), onclick: (e) => s.pop.openAt(e.currentTarget) },
+            t('Popover: ', { ja: 'ポップオーバー: ' }) + s.name + ' ▾',
+          ),
           U.uiButton({ onclick: () => s.toast.show(t('Saved', { ja: '保存しました' }), { variant: 'success' }) }, t('Show a toast', { ja: 'トーストを出す' })),
           s.tip(
             { content: t('The tooltip is frosted glass too', { ja: 'ツールチップもフロストガラスです' }) },

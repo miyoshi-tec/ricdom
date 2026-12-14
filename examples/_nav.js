@@ -198,8 +198,8 @@
           ? U.uiButton(
             {
               size: 'sm',
-              // The source is fetched first, so the dialog is opened from here and not by a
-              // `trigger`: s.dlg({ open: true }) outside render changes the dialog.
+              // The source is fetched first, then the dialog is opened: s.dlg({ open: true }) outside
+              // render changes the dialog.
               onclick: function () {
                 loadSource().then(function (text) { s.source = text; s.dlg({ open: true }); });
               },
@@ -225,9 +225,8 @@
             onchange: function (e) { I.setLang(e.target.value); },
           }),
         ),
-        // Drawing the dialog: it has no `trigger`, so nothing appears here, and the dialog itself
-        // is drawn above the page while it is open.
-        showSource ? s.dlg() : null,
+        // The dialog has no place on the page, so render does not call it; it is drawn above the
+        // page while it is open.
       );
     },
   );

@@ -1,11 +1,11 @@
-// createTabs (設計書 §3.4 部品契約 + 付録 E a11y)
+// createUiTabs (設計書 §3.4 部品契約 + 付録 E a11y)
 // 矢印キー移動で実フォーカスが動くことの確認は jsdom のフォーカス/レイアウト非対応のため
 // tests/browser/uiTabs.test.ts (実ブラウザ) で検証する。ここでは構造・ARIA・
 // value の持ち方・roving tabindex の状態・登録忘れの検知を確認する。
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createTabs } from '../../src/ui/tabs.js';
+import { createUiTabs } from '../../src/ui/tabs.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
 const ITEMS = [
@@ -14,7 +14,7 @@ const ITEMS = [
   { key: 'c', label: 'C', children: [{ tag: 'span', children: ['content-c'] }] },
 ];
 
-describe('createTabs: 登録忘れの検知 (設計書 A)', () => {
+describe('createUiTabs: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -22,18 +22,18 @@ describe('createTabs: 登録忘れの検知 (設計書 A)', () => {
   afterEach(() => errorSpy.mockRestore());
 
   it('state に置いていない tabs を直接呼ぶと console.error を出し null を返す', () => {
-    const tabs = createTabs({ items: ITEMS });
+    const tabs = createUiTabs({ items: ITEMS });
     expect(tabs()).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
   });
 });
 
-describe('createTabs: 構造 / ARIA', () => {
+describe('createUiTabs: 構造 / ARIA', () => {
   it('role=tablist/tab/tabpanel + aria-selected + roving tabindex', async () => {
     const app = setupApp();
-    let tabs: ReturnType<typeof createTabs>;
+    let tabs: ReturnType<typeof createUiTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-    tabs = place(handle, createTabs({ items: ITEMS }));
+    tabs = place(handle, createUiTabs({ items: ITEMS }));
     await flush();
 
     expect(app.querySelector('[role="tablist"]')).not.toBeNull();
@@ -54,20 +54,20 @@ describe('createTabs: 構造 / ARIA', () => {
 
   it('variant:"pill" で ric-tabs--pill クラスが付く', async () => {
     const app = setupApp();
-    let tabs: ReturnType<typeof createTabs>;
+    let tabs: ReturnType<typeof createUiTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-    tabs = place(handle, createTabs({ items: ITEMS, variant: 'pill' }));
+    tabs = place(handle, createUiTabs({ items: ITEMS, variant: 'pill' }));
     await flush();
     expect(app.querySelector('.ric-tabs')!.className).toContain('ric-tabs--pill');
   });
 });
 
-describe('createTabs: 部品が選択を持つ', () => {
+describe('createUiTabs: 部品が選択を持つ', () => {
   it('クリックでアクティブが切り替わり、roving tabindex が移動する', async () => {
     const app = setupApp();
-    let tabs: ReturnType<typeof createTabs>;
+    let tabs: ReturnType<typeof createUiTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-    tabs = place(handle, createTabs({ items: ITEMS }));
+    tabs = place(handle, createUiTabs({ items: ITEMS }));
     await flush();
 
     (Array.from(app.querySelectorAll('[role="tab"]'))[1] as HTMLElement).click();
@@ -83,9 +83,9 @@ describe('createTabs: 部品が選択を持つ', () => {
 
   it('作るときに value を渡すと、そのタブが最初から選ばれている', async () => {
     const app = setupApp();
-    let tabs: ReturnType<typeof createTabs>;
+    let tabs: ReturnType<typeof createUiTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-    tabs = place(handle, createTabs({ items: ITEMS, value: 'c' }));
+    tabs = place(handle, createUiTabs({ items: ITEMS, value: 'c' }));
     await flush();
     expect(app.querySelector('[role="tabpanel"]')!.textContent).toBe('content-c');
     expect(tabs.value).toBe('c');
@@ -93,9 +93,9 @@ describe('createTabs: 部品が選択を持つ', () => {
 
   it('矢印キー (ArrowRight/Home/End) でアクティブが切り替わる (フォーカス移動自体は実ブラウザで検証)', async () => {
     const app = setupApp();
-    let tabs: ReturnType<typeof createTabs>;
+    let tabs: ReturnType<typeof createUiTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-    tabs = place(handle, createTabs({ items: ITEMS }));
+    tabs = place(handle, createUiTabs({ items: ITEMS }));
     await flush();
 
     const firstTab = () => app.querySelectorAll('[role="tab"]')[0] as HTMLElement;
@@ -114,11 +114,11 @@ describe('createTabs: 部品が選択を持つ', () => {
   });
 });
 
-describe('createTabs: 描くたびに value を渡す (アプリが状態を持つ)', () => {
+describe('createUiTabs: 描くたびに value を渡す (アプリが状態を持つ)', () => {
   it('value で表示が決まり、選択は onValueChange 経由でのみ反映される', async () => {
     const app = setupApp();
     const changes: string[] = [];
-    let tabs: ReturnType<typeof createTabs>;
+    let tabs: ReturnType<typeof createUiTabs>;
     const state = { tab: 'a' };
     const handle = createApp('#app', state, (s) =>
       tabs
@@ -130,7 +130,7 @@ describe('createTabs: 描くたびに value を渡す (アプリが状態を持�
           })
         : null,
     );
-    tabs = place(handle, createTabs({ items: ITEMS }));
+    tabs = place(handle, createUiTabs({ items: ITEMS }));
     await flush();
 
     (Array.from(app.querySelectorAll('[role="tab"]'))[1] as HTMLElement).click();
@@ -145,12 +145,12 @@ describe('createTabs: 描くたびに value を渡す (アプリが状態を持�
   });
 });
 
-describe('createTabs: dispose', () => {
+describe('createUiTabs: dispose', () => {
   it('unmount 後は再度呼んでも描画されない', async () => {
     const app = setupApp();
-    let tabs: ReturnType<typeof createTabs>;
+    let tabs: ReturnType<typeof createUiTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-    tabs = place(handle, createTabs({ items: ITEMS }));
+    tabs = place(handle, createUiTabs({ items: ITEMS }));
     await flush();
     handle.unmount();
 
@@ -160,7 +160,7 @@ describe('createTabs: dispose', () => {
   });
 });
 
-describe('createTabs: パネル無しモード (2.0.0-alpha.2、v1 parity — セグメントコントロール用途)', () => {
+describe('createUiTabs: パネル無しモード (2.0.0-alpha.2、v1 parity — セグメントコントロール用途)', () => {
   const PANEL_LESS_ITEMS = [
     { key: 'a', label: 'A' },
     { key: 'b', label: 'B' },
@@ -169,9 +169,9 @@ describe('createTabs: パネル無しモード (2.0.0-alpha.2、v1 parity — �
 
   it('全 item に children が無ければ tabpanel を描かず、aria-controls も省略する', async () => {
     const app = setupApp();
-    let tabs: ReturnType<typeof createTabs>;
+    let tabs: ReturnType<typeof createUiTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-    tabs = place(handle, createTabs({ items: PANEL_LESS_ITEMS }));
+    tabs = place(handle, createUiTabs({ items: PANEL_LESS_ITEMS }));
     await flush();
 
     expect(app.querySelector('[role="tabpanel"]')).toBeNull();
@@ -182,9 +182,9 @@ describe('createTabs: パネル無しモード (2.0.0-alpha.2、v1 parity — �
   it('1 つでも children があれば従来どおり tabpanel を描く', async () => {
     const app = setupApp();
     const mixedItems = [{ key: 'a', label: 'A' }, { key: 'b', label: 'B', children: [{ tag: 'span', children: ['content-b'] }] }];
-    let tabs: ReturnType<typeof createTabs>;
+    let tabs: ReturnType<typeof createUiTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-    tabs = place(handle, createTabs({ items: mixedItems, value: 'b' }));
+    tabs = place(handle, createUiTabs({ items: mixedItems, value: 'b' }));
     await flush();
 
     expect(app.querySelector('[role="tabpanel"]')).not.toBeNull();

@@ -1,10 +1,10 @@
-// 実ブラウザ回帰テスト: createScrollPane の follow:'bottom' で追加後に scrollTop が
+// 実ブラウザ回帰テスト: createUiScrollPane の follow:'bottom' で追加後に scrollTop が
 // 末尾になる (設計書 F)。jsdom は scrollHeight/clientHeight が常に 0 (レイアウト無し) の
 // ため、「端にいるかどうか」の判定と実 scrollTop 反映はここでのみ検証できる。
 
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createScrollPane, type ScrollPaneFollow } from '../../src/ui/scrollPane.js';
+import { createUiScrollPane, type ScrollPaneFollow } from '../../src/ui/scrollPane.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
@@ -12,13 +12,13 @@ injectStyles(document);
 
 const renderMessages = (messages: string[]) => messages.map((m) => ({ tag: 'div', style: { height: '30px' }, children: [m] }));
 
-describe('実ブラウザ: createScrollPane', () => {
+describe('実ブラウザ: createUiScrollPane', () => {
   it('末尾にいる状態でメッセージを追加すると自動で末尾まで追従する', async () => {
     const app = setupApp();
-    let pane: ReturnType<typeof createScrollPane>;
+    let pane: ReturnType<typeof createUiScrollPane>;
     let messages = Array.from({ length: 20 }, (_, i) => `msg ${i}`);
     const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom', style: { height: '200px' } }, renderMessages(messages)) : null));
-    pane = place(handle, createScrollPane());
+    pane = place(handle, createUiScrollPane());
     await flush();
     await flush(50);
 
@@ -39,10 +39,10 @@ describe('実ブラウザ: createScrollPane', () => {
 
   it('途中を見ている間 (端から threshold より離れている) は自動スクロールしない', async () => {
     const app = setupApp();
-    let pane: ReturnType<typeof createScrollPane>;
+    let pane: ReturnType<typeof createUiScrollPane>;
     let messages = Array.from({ length: 20 }, (_, i) => `msg ${i}`);
     const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom', threshold: 20, style: { height: '200px' } }, renderMessages(messages)) : null));
-    pane = place(handle, createScrollPane());
+    pane = place(handle, createUiScrollPane());
     await flush();
     await flush(50);
 
@@ -66,7 +66,7 @@ describe('実ブラウザ: createScrollPane', () => {
 //     「まだ端の近く」と判定されて毎回戻される
 // 直した後は、端から離れる向きのスクロールを scroll イベントで見て、その時点で追従をやめる。
 // 端 (threshold 以内) まで戻ると追従を再開する。
-describe('実ブラウザ: createScrollPane は、内容が増え続けている間でも端から離れられる (2.0.0-alpha.36)', () => {
+describe('実ブラウザ: createUiScrollPane は、内容が増え続けている間でも端から離れられる (2.0.0-alpha.36)', () => {
   const frames = async (n: number): Promise<void> => {
     for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(() => r(null)));
   };
@@ -74,10 +74,10 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
 
   const mount = async (options: { follow?: ScrollPaneFollow; threshold?: number } = { follow: 'bottom' }, extra: Record<string, unknown> = {}) => {
     const app = setupApp();
-    let pane: ReturnType<typeof createScrollPane>;
+    let pane: ReturnType<typeof createUiScrollPane>;
     const data = { messages: Array.from({ length: 30 }, (_, i) => `msg ${i}`) };
     const handle = createApp('#app', {}, () => (pane ? pane({ ...options, style: { height: '200px' }, ...extra }, renderMessages(data.messages)) : null));
-    pane = place(handle, createScrollPane());
+    pane = place(handle, createUiScrollPane());
     await flush(50);
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
     pane!.scrollToBottom();
@@ -138,10 +138,10 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
 
   it('内容が減って scrollTop が押し戻されただけでは、追従をやめない', async () => {
     const app = setupApp();
-    let pane: ReturnType<typeof createScrollPane>;
+    let pane: ReturnType<typeof createUiScrollPane>;
     const data = { messages: Array.from({ length: 30 }, (_, i) => `msg ${i}`) };
     const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'bottom', style: { height: '200px' } }, renderMessages(data.messages)) : null));
-    pane = place(handle, createScrollPane());
+    pane = place(handle, createUiScrollPane());
     await flush(50);
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
     pane!.scrollToBottom();
@@ -161,10 +161,10 @@ describe('実ブラウザ: createScrollPane は、内容が増え続けている
 
   it("follow: 'top' でも同じ: 下へ離れたら戻されず、上端の近くへ戻ると再開する", async () => {
     const app = setupApp();
-    let pane: ReturnType<typeof createScrollPane>;
+    let pane: ReturnType<typeof createUiScrollPane>;
     const data = { messages: Array.from({ length: 30 }, (_, i) => `msg ${i}`) };
     const handle = createApp('#app', {}, () => (pane ? pane({ follow: 'top', threshold: 50, style: { height: '200px' } }, renderMessages(data.messages)) : null));
-    pane = place(handle, createScrollPane());
+    pane = place(handle, createUiScrollPane());
     await flush(50);
     const el = app.querySelector('.ric-scroll-pane') as HTMLElement;
     const prepend = (): void => {

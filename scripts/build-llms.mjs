@@ -140,7 +140,8 @@ for (const name of types.keys()) {
 for (const [file, text] of Object.entries(outputs)) {
   // 原稿で「誤りの例」「旧版の名前」と断った場所は除いて調べる
   const rest = read(`docs/llms/${file.replace('.txt', '.md')}`).replace(/^```\w+ wrong\n[\s\S]*?^```$/gm, '');
-  for (const [name] of rest.matchAll(/\b(?:ui|create|bind)[A-Z]\w*\b/g)) {
+  // 名前の頭を「createUi…」のように … 付きで書いたもの (名前の決まりの説明) は、名前ではないので飛ばす
+  for (const [name] of rest.matchAll(/\b(?:ui|create|bind)[A-Z]\w*\b(?!…)/g)) {
     if (!values.has(name) && name !== 'createElementNS') errors.push(`${file}: ${name} は公開していない`);
   }
   if (/\{\{|^:::/m.test(text)) errors.push(`${file}: 置き換わっていない印が残っている`);

@@ -1,4 +1,4 @@
-// 実ブラウザ契約テスト: 浮遊面 (dialog / popup / dropdown / toast / tooltip) は、アプリが
+// 実ブラウザ契約テスト: 浮遊面 (dialog / menu / popover / toast / tooltip) は、アプリが
 // どこにマウントされていても画面 (viewport) 基準で表示される (SPEC §7 FACT、2.0.0-alpha.26)。
 //
 // 背景 (オーナー報告 2026-10-09): docs サイトのナビバー (`backdrop-filter: blur()` の
@@ -18,8 +18,9 @@
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
+import { uiButton } from '../../src/ui/button.js';
 import { createDialog } from '../../src/ui/dialog.js';
-import { createPopup } from '../../src/ui/popup.js';
+import { createMenu } from '../../src/ui/menu.js';
 import { createToast } from '../../src/ui/toast.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
@@ -48,11 +49,10 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
   for (const [name, css] of TRAPS) {
     it(`${name} を持つバーの中のアプリから開いたダイアログが画面中央に出て、幕が画面全体を覆う`, async () => {
       mountInBar(css);
-      let dlg: ReturnType<typeof createDialog>;
-      const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 'T' }, 'body') : null));
-      dlg = place(handle, createDialog());
+      // dialog は画面に場所が無いので render では呼ばない (指定と本文は作るときに渡す)
+      const handle = createApp('#app', { dlg: createDialog({ title: 'T' }, 'body') }, () => null);
       await flush();
-      (dlg({ open: true }));
+      handle.dlg.open = true;
       await flush();
       await waitAnim();
 
@@ -70,20 +70,21 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
     });
   }
 
-  it('transform を持つ (画面の途中にある) 箱の中のアプリから開いた popup がトリガーの直下に出る', async () => {
+  it('transform を持つ (画面の途中にある) 箱の中のアプリから開いた menu が、開いたボタンの直下に出る', async () => {
     document.body.innerHTML = '<div style="height:300px"></div><div id="box" style="transform:translateZ(0);padding:8px"><div id="app"></div></div>';
     applyTheme(document.getElementById('box')!, { palette: 'light' });
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null));
-    menu = place(handle, createPopup());
+    // menu は画面に場所が無いので render では呼ばない。開くボタンはアプリが書き、openAt で開く
+    const handle = createApp('#app', { menu: createMenu({ tag: 'button', class: 'ric-button', children: ['A'] }) }, (s) =>
+      uiButton({ 'aria-haspopup': 'menu', onclick: (ev: MouseEvent) => s.menu.openAt(ev.currentTarget) }, '⋯'),
+    );
     await flush();
 
-    const trigger = document.querySelector('#app button') as HTMLElement;
-    await userEvent.click(trigger);
+    const opener = document.querySelector('#app button') as HTMLElement;
+    await userEvent.click(opener);
     await flush(150); // rAF 実測フェーズ
-    const t = trigger.getBoundingClientRect();
+    const t = opener.getBoundingClientRect();
     const p = document.querySelector('[data-ricdom-role="popup"]')!.getBoundingClientRect();
-    // 修正前は transform の箱 (top 300px) を基準に top が解決され、トリガーより約 300px 下に出た
+    // 修正前は transform の箱 (top 300px) を基準に top が解決され、ボタンより約 300px 下に出た
     expect(p.top).toBeGreaterThanOrEqual(t.bottom - 1);
     expect(p.top - t.bottom).toBeLessThan(20);
     handle.unmount();

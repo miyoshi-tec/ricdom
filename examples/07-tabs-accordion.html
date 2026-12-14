@@ -85,14 +85,14 @@
   // After them come the tabs and the accordions. These components keep settings and state of their own (the
   // items, which tab is selected, which panels are open). Putting one on the first level of the state is
   // what registers it with the app; render then draws it with s.plainTabs().
-  // What you give to createTabs and createAccordion: a value stays as it was when you gave it; a function
+  // What you give to createUiTabs and createUiAccordion: a value stays as it was when you gave it; a function
   // is called every time the component is drawn, with the app's state. On this page `items` is always a
   // function, because the labels come from t() and the language can be switched while the page is open.
   // アプリの状態です。前半はふつうの値です。ウィザードの段階 (実演 2)、表示の種類 (実演 3)、
   // 「複数のパネルを同時に開く」(実演 4)、開いている設定パネルとその中の 2 つの入力欄 (実演 5) です。
   // 後半は、タブとアコーディオンです。これらの部品は、自分の設定と状態 (項目の並び、選択中のタブ、開いているパネル) を
   // 持ちます。state の 1 段目に置くと、アプリに登録されます。描くときは render の中で s.plainTabs() と書きます。
-  // createTabs と createAccordion に渡すもののうち、値は渡した時点の内容のまま残り、関数は描くたびにアプリの state を
+  // createUiTabs と createUiAccordion に渡すもののうち、値は渡した時点の内容のまま残り、関数は描くたびにアプリの state を
   // 引数にして呼ばれます。このページでは `items` をいつも関数で渡しています。見出しの文字が t() から来ていて、
   // ページを開いたまま言語を切り替えられるためです。
   const state = {
@@ -109,7 +109,7 @@
     // 実演 1。部品に任せる書き方のタブです。必要なのは `items` (key・label・children) だけです。
     // 選択中のタブは、部品が `value` として持ちます。ここで `value` を渡さなければ、最初は先頭のタブが選ばれます。
     // コードからは、s.plainTabs.value で読み、s.plainTabs.value = 'billing' で変えられます。
-    plainTabs: U.createTabs({
+    plainTabs: U.createUiTabs({
       value: 'notifications',
       items: () => [
         { key: 'profile', label: t('Profile', { ja: 'プロフィール' }), children: [t('Your name and photo.', { ja: '名前と写真の設定です。' })] },
@@ -127,7 +127,7 @@
     // 利用者がタブを選んでも、部品は自分では何も変えず、onValueChange(next) を呼びます。タブが切り替わるのは、
     // その中で state に書き込むからです。onValueChange は render の外で呼ばれ、state を引数に受け取らないので、
     // いちばん下で createApp が返す `app` を通して書き込みます。
-    stepTabs: U.createTabs({
+    stepTabs: U.createUiTabs({
       value: (s) => s.step,
       onValueChange: (next) => { app.step = next; },
       items: () => [
@@ -138,12 +138,12 @@
     }),
 
     // Demo 3. variant: 'pill' draws the tabs as a row of rounded buttons (the default is 'line', as
-    // above). When no item has `children`, createTabs draws only the row of tabs and no panel: a
+    // above). When no item has `children`, createUiTabs draws only the row of tabs and no panel: a
     // switch whose result you draw yourself. Here the result is drawn from s.view, so `value` follows that key.
     // 実演 3。variant: 'pill' を渡すと、タブを角の丸いボタンの列として描きます (既定は上の 2 つと同じ 'line')。
     // どの item にも `children` が無いときは、タブの列だけを描き、パネルは描きません。切り替えた結果は自分で描きます。
     // ここでは結果を s.view から描くので、`value` もそのキーに合わせています。
-    viewTabs: U.createTabs({
+    viewTabs: U.createUiTabs({
       variant: 'pill',
       value: (s) => s.view,
       onValueChange: (next) => { app.view = next; },
@@ -161,7 +161,7 @@
     // 開いているパネルの key は、部品が `value` (配列) として持ちます。['q1'] で、最初に q1 を開いています。
     // multi: false にすると、1 つを開けばほかは閉じます。既定では複数を同時に開けます。
     // ここでは `multi` を関数で渡し、チェックボックスの値を state から読んでいます。
-    faq: U.createAccordion({
+    faq: U.createUiAccordion({
       multi: (s) => s.multi,
       value: ['q1'],
       items: () => [
@@ -174,8 +174,8 @@
           key: 'q2',
           label: t('How do I register a stateful component?', { ja: '状態を持つ部品はどう登録しますか？' }),
           children: [t(
-            "Put it on the first level of the app's state: createApp('#app', { faq: createAccordion({ items }) }, render).",
-            { ja: "アプリの state の 1 段目に置きます: createApp('#app', { faq: createAccordion({ items }) }, render)。" },
+            "Put it on the first level of the app's state: createApp('#app', { faq: createUiAccordion({ items }) }, render).",
+            { ja: "アプリの state の 1 段目に置きます: createApp('#app', { faq: createUiAccordion({ items }) }, render)。" },
           )],
         },
         {
@@ -192,7 +192,7 @@
     // 実演 5。state で持つ書き方のアコーディオンです。`value` は、s.openPanels (key の配列) を返す関数です。
     // 見出しをクリックすると onValueChange(next, detail) が呼ばれます。next は次の状態の配列全体なので、
     // それを state に入れるだけで済みます。`items` も state を受け取り、パネルの中の入力欄に使っています。
-    settings: U.createAccordion({
+    settings: U.createUiAccordion({
       value: (s) => s.openPanels,
       onValueChange: (next) => { app.openPanels = next; },
       items: (s) => [
@@ -228,7 +228,7 @@
   // 実演 1。描くのは 1 回の呼び出しだけです。Tab キーで移動できるのは選択中のタブだけで、タブの間は矢印キーで移動します。
   const plainTabsDemo = (s) =>
     demo(
-      t('createTabs: the component remembers', { ja: 'createTabs: 部品に任せる' }),
+      t('createUiTabs: the component remembers', { ja: 'createUiTabs: 部品に任せる' }),
       t(
         'Click a tab. With the keyboard: Tab moves to the selected tab, ← and → switch tabs, Home and End jump to the first and the last.',
         { ja: 'タブをクリックしてください。キーボードでは、Tab キーで選択中のタブへ移動し、← → でタブを切り替え、Home / End で先頭 / 末尾のタブへ移動します。' },
@@ -241,7 +241,7 @@
   const stepTabsDemo = (s) => {
     const index = STEPS.indexOf(s.step);
     return demo(
-      t('createTabs: your state decides', { ja: 'createTabs: 自分の state で持つ' }),
+      t('createUiTabs: your state decides', { ja: 'createUiTabs: 自分の state で持つ' }),
       t(
         'The Back and Next buttons are outside the tabs: they just assign s.step. Clicking a tab does the same through onValueChange.',
         { ja: '「戻る」「次へ」ボタンはタブの外にあり、s.step に代入しているだけです。タブのクリックも、onValueChange を通して同じことをしています。' },
@@ -261,7 +261,7 @@
   const viewTabsDemo = (s) => {
     const tiles = [1, 2, 3, 4].map((n) => div({ class: 'tile' }, t`Item ${n}`));
     return demo(
-      t("createTabs: variant 'pill', and tabs without panels", { ja: "createTabs: variant 'pill' と、パネルの無いタブ" }),
+      t("createUiTabs: variant 'pill', and tabs without panels", { ja: "createUiTabs: variant 'pill' と、パネルの無いタブ" }),
       t(
         'These tabs have no panels of their own. They only choose how the items below are laid out.',
         { ja: 'このタブは自分のパネルを持ちません。下の項目の並べ方を選ぶだけです。' },
@@ -277,7 +277,7 @@
   // 見出しは本物のボタンなので、Enter キーと Space キーで開閉できます。
   const faqDemo = (s) =>
     demo(
-      t('createAccordion: the component remembers', { ja: 'createAccordion: 部品に任せる' }),
+      t('createUiAccordion: the component remembers', { ja: 'createUiAccordion: 部品に任せる' }),
       t(
         'Click a question to open it. Tick the box and several answers can stay open at the same time.',
         { ja: '質問をクリックすると開きます。チェックを入れると、複数の答えを同時に開いておけます。' },
@@ -292,7 +292,7 @@
   // 閉じたパネルは inert になり、中の操作部品は Tab キーで飛ばされ、スクリーンリーダーからも隠されます。
   const settingsDemo = (s) =>
     demo(
-      t('createAccordion: your state decides', { ja: 'createAccordion: 自分の state で持つ' }),
+      t('createUiAccordion: your state decides', { ja: 'createUiAccordion: 自分の state で持つ' }),
       t(
         'Open and close panels with the buttons or by clicking the headers: both change the same state. Then press Tab through the accordion: the inputs in closed panels are skipped.',
         { ja: 'ボタンでも、見出しのクリックでも開閉できます。どちらも同じ state を書き換えています。次に、Tab キーでアコーディオンの中を移動してみてください。閉じたパネルの入力欄は飛ばされます。' },

@@ -32,7 +32,7 @@ const textColor = (root: ParentNode): string => getComputedStyle(root.querySelec
 describe('実ブラウザ: createTheme はアプリのマウント先に当たり、そのアプリの dialog に届く', () => {
   it('top layer に上がった dialog も、アプリのテーマの色になる。body には何も書かない', async () => {
     mount();
-    const app = createApp('#a', { theme: createTheme({ palette: 'light' }), dlg: createDialog({ title: '題', open: true }, '本文') }, (s) => s.dlg());
+    const app = createApp('#a', { theme: createTheme({ palette: 'light' }), dlg: createDialog({ title: '題', open: true }, '本文') }, () => null);
     await dialogOpened();
     const light = textColor(document);
     app.theme.palette = 'dark';
@@ -44,8 +44,8 @@ describe('実ブラウザ: createTheme はアプリのマウント先に当た�
 
   it('2 つのアプリの dialog は、それぞれのアプリのテーマで描かれる', async () => {
     mount();
-    createApp('#a', { theme: createTheme({ palette: 'light' }), dlg: createDialog({ title: 'A', open: true }, 'A') }, (s) => s.dlg());
-    createApp('#b', { theme: createTheme({ palette: 'dark' }), dlg: createDialog({ title: 'B', open: true }, 'B') }, (s) => s.dlg());
+    createApp('#a', { theme: createTheme({ palette: 'light' }), dlg: createDialog({ title: 'A', open: true }, 'A') }, () => null);
+    createApp('#b', { theme: createTheme({ palette: 'dark' }), dlg: createDialog({ title: 'B', open: true }, 'B') }, () => null);
     await flush(); // 2 つ開いているので、フォーカスは片方にしか入らない (描かれるのを待つだけ)
     const a = document.getElementById('a')!;
     const b = document.getElementById('b')!;
@@ -71,7 +71,7 @@ describe('実ブラウザ: createTheme はアプリのマウント先に当た�
   it('portalTo の要素に出した dialog にも、アプリのテーマが届く (portalTo の要素そのものには当てない)', async () => {
     mount();
     const layer = document.getElementById('layer')!;
-    createApp('#a', { theme: createTheme({ palette: 'dark' }), dlg: createDialog({ title: '題', open: true }, '本文') }, (s) => s.dlg(), { portalTo: layer });
+    createApp('#a', { theme: createTheme({ palette: 'dark' }), dlg: createDialog({ title: '題', open: true }, '本文') }, () => null, { portalTo: layer });
     await dialogOpened();
     const darkInApp = getComputedStyle(document.getElementById('a')!).color;
     expect(layer.contains(document.querySelector('.ric-dialog'))).toBe(true);

@@ -178,11 +178,11 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **追報 4 (alpha.4 取り込み) で第 2 号は完了**: 再現スクリプト 5→5→5→5→5、E2E 10/10、回避策ゼロ。初報 10 + 追報 5 = 15 件が同日中に公式 API で閉じた
 - ~~観察 (対応なし)~~ → **§23 で実バグ (#14) と判明**。DPI 150% の実機で右端密着トリガーの dropdown body の `right` が `innerWidth` を 0.33px 超えた件、統括は「`clampLeft` が右端も収めるので最終位置では起き得ない、実測フェーズの rect を拾ったのでは」と判断したが誤り。consumer が再計測後 (200ms / 600ms) の inline `left` / `offsetWidth` / 本来幅を取り直し、**測った幅そのものが位置依存で過小**になっていることを示した (§23)。教訓: 「式は正しい」で止めず、式に入る実測値の取り方まで疑う
 
-## 77. render で部品を呼ぶのは、画面のその場所に何かが出るときだけ。createFocusWhen は廃止 (2026-12-14、2.0.0-alpha.48、初めて ricdom を使った AI の指摘)
+## 77. 部品の使い方を名前で表す (`ui…` / `create…` / `createUi…`)。trigger と createFocusWhen は廃止 (2026-12-14、2.0.0-alpha.48、初めて ricdom を使った AI の指摘)
 
 - **指摘**: `createTheme`・`createToast` は render で呼ばないのに、`createDialog` は呼ぶ必要がある。名前から使い方を推論できず、個別の規則を覚える必要がある。依頼の決定事項は「`createDialog` も render で呼ばなくてよくする」。
 - **棚卸し (14 個)**: その場に出る部品 (tabs・accordion・splitter・collapseBox・scrollPane・tweakPanel・mdEditor・tooltip) を render で呼ぶのは、`uiTextarea` を書くのと同じで個別の規則ではない。ずれていたのは、画面の決まった場所に出ないのに呼ばないと動かない 2 つ (trigger の無い dialog と popup) と、画面に何も出ないのに render の中で位置の引数で呼ぶ `createFocusWhen`。
-- **規則を 2 つの独立した規則にした (採用)**: ① `create…` は自分で何かを覚えている部品。state の 1 段目に置く (今と同じ) ② render で呼ぶのは、画面のその場所に何かを出す部品だけ (`ui…` と同じ)。名前の接頭辞は増やさない (同じ `createPopup` でも、trigger があれば場所があり、`openAt` だけなら無い。名前で分けると外れる)。コアに新しい仕組みは入れない。
+- **規則を 2 つの独立した規則にした (採用)**: ① `create…` は自分で何かを覚えている部品。state の 1 段目に置く (今と同じ) ② render で呼ぶのは、画面のその場所に何かを出す部品だけ (`ui…` と同じ)。コアに新しい仕組みは入れない。最初の提案では「名前の接頭辞は増やさない (同じ `createPopup` でも、trigger があれば場所があり、`openAt` だけなら無い)」としたが、下の名前の決定で、この理由は trigger の廃止とともに無くなった。
 - **直し方**: dialog・popup の描くたびの仕事 (関数の指定と子を今の値にする・開く/閉じるの始まり・Esc とリスナーの登録) を、その場で描く関数から `renderPortal` に移した。`renderPortal` は、アプリが描くたびに登録された全部の部品に呼ばれる (テーマもここで塗る) ので、render で呼ばれなくても動く。取り出しは `guard.view(h)` (部品の共通の仕組み) にまとめ、その場で描く関数と共有。dropdown も同じ形にした (trigger 必須なので呼ぶのは同じ)。
 - **消したもの**: 「開いているのに render が描いていない」警告 (alpha.45〜) と、そのための `AttachGuard.drawn`・`floatingMenu.pending()`。描かなくても壊れなくなったので要らない。開いたまま trigger を描くのをやめたメニューは、中身のまま開いていて、いつもの閉じ方で閉じる (テストで確認)。
 - **足したもの**: 画面に場所の無い部品 (trigger の無い dialog・popup、toast、theme) を render で呼ぶと、開発用のビルドで部品ごとに 1 回 `render calls a createX() component that has no place on the page` (依頼の「不要な呼び出しを警告できるか」)。呼んでも動きは今までどおり (渡した指定は重なる)。呼び出し側を `(bakedDevMode ?? isDevMode()) &&` の式にして、製品用のビルドから文ごと消す (最初は文が残って ui が +193 B だった)。
@@ -201,6 +201,27 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
   - テスト: `tests/browser/focusAfterAction.test.ts` (部品が無いこと、アクションの形、ダイアログの autofocus、ダイアログの外の autofocus が効かないこと)。部品のテスト 2 本は削除。
   - 再検討の条件: 条件を変えるアクションが無く、アクションの中では書けない用途の報告。
 - **再検討の条件 (dialog の振る舞い)**: 閉じている間も関数の中身を呼ぶ手間が問題になる数字の報告 (§73 の条件のまま)。
+
+### 77.1 名前で使い方を表す (オーナー決定「おっけー。もう一度、なにをどう変えることにしたのかをまとめてから実装を開始してください。」)
+
+- **指摘 (依頼者の 2 回目)**: 「画面に場所があるかで決める」規則は、利用者がその部品の性質を既に知っていることが前提。名前だけで使い方が決まるようにしたい。コアと内部の仕組みは変えない。
+- **決定した名前の規則**: `ui…` = render で呼ぶ。`create…` = state の 1 段目に置き、render では呼ばない。`createUi…` = 両方。新しい言葉は無い (`create` と `ui` の意味を組み合わせただけ)。
+  - `create…`: `createDialog`・`createToast`・`createTheme` (名前はそのまま)、`createMenu` (旧 `createPopup`)、`createPopover` (旧 `createDropdown`)。
+  - `createUi…`: Tabs・Accordion・CollapseBox・Splitter・ScrollPane・TweakPanel・Tooltip・MdEditor。
+  - 古い名前は残さない (残すと書き方が 2 通りになる。古い名前で呼ぶとエラーになるので、黙って動かなくなることは無い)。
+- **途中で退けた案と理由** (経緯を残す):
+  - 「少ない方 (場所の無い方) に印を付ける `createAuto…`」: オーナーの提案。名前の変わる部品は少ないが、印を付けたい 4 つ (dialog・toast・theme・ボタンの無いメニュー) に共通するのは「render で置かない」だけで、場所の決まり方は ricdom (中央・隅)・アプリ (`openAt`)・場所そのものが無い (テーマ) とばらばら。「Auto」はメニューに合わない (オーナーの疑問「ポップアップメニューは必ず表示する位置を指定するはず」)。ほかの一語も見つからなかった。
+  - 型の名前を `UiTabsProps` に変える案: 型の名前は利用者が呼ぶものではなく、使い方の推論に効かない (オーナーの「これはなぜ？」)。`createUi…` の部品の型の名前は変えない。
+  - ダイアログとメニューを `createDialog`/`createUiDialog` のように 2 つの名前に分ける案: 得るものは名前だけで render で呼ぶか分かることの 1 つ、失うものは同じ部品に名前が 2 つあること (オーナーの「２つに分けるメリットはなに？」)。
+- **開くボタン (`trigger`) を廃止 (オーナー決定「ボタン付きが少ないのなら、ボタン付きは廃止して、アプリ側で自前でボタンを用意してもらう方針にしましょう」)**: この PC のアプリ 20 個で数えると、trigger 付きは dialog 79 か所中ほぼ 0、popup 27 か所中 3 ほど、dropdown 2 か所。失うものをソースで確かめた:
+  - dialog: 閉じたあとのフォーカスの戻り先は「開く直前にフォーカスのあった要素」で、trigger と関係ない。失うのは `aria-haspopup`・`aria-expanded` と click の配線だけ。この 2 つの属性は、ダイアログを開くボタンには必須ではない (APG の dialog の型に決まりが無い)。
+  - menu: `openAt(要素)` が、trigger と同じ動き (下に開く・同じ要素で閉じる・その要素の上の pointerdown は外側と数えない・閉じたらフォーカスを戻す) を既に持っていた。失うのは `aria-haspopup="menu"`・`aria-expanded` の自動付与だけ。APG のメニューボタンの型では必要なので、文書の例とサンプルのメニューのボタンに必ず書く。書き忘れを開発版で警告する案は取り下げた (AI も人も例を写して書く。警告のコードを足すほどではない)。
+  - trigger を受け取る内部の仕組み (`internal/trigger.ts` の asTrigger、`popup-trigger`・`dropdown-trigger`・`dialog-trigger` の役割、floatingMenu の `triggerEl`・`scrollAnchor`・作るときの `open: true` を最初の描画のあとで開く `wantOpen`) を丸ごと消した。
+  - menu と popover の `open = true` は何もしない (開く場所が無い)。黙って無視しないよう、開発用のビルドで警告する (原則 4)。trigger があった頃は trigger の位置に開いていた。
+- **Dropdown と Popup の違いを名前に (オーナーの「Popup となにが違うの？」)**: 違いは中身 (命令の一覧か、使う間開いておく自由な中身か) で、名前からは分からなかった。中身で名前を付け、`createPopup` → `createMenu`、`createDropdown` → `createPopover` (HTML の `popover` と同じ言葉)。開き方は両方とも `openAt` (popover に足した。menu の `openAt` を floatingMenu に移して共有)。popover は要素で開くと、その要素より狭くならない (trigger のときと同じ)。CSS のクラスと `data-ricdom-role` (`popup`・`dropdown`) は変えない (見た目とテストの印は利用者の CSS が使っている。関数の名前だけを変えた)。
+- **大きさ (gzip)**: コア 5,363 B (変わらず)。ui 27,429 (alpha.47) → 26,900 (-529。trigger と createFocusWhen の削除、openAt の共有、警告の追加)。md-editor 5,893 → 5,884。
+- **書き換え**: 全アプリで名前の置き換え (機械的) と、trigger を使っていた所の自分のボタン。CHANGELOG に置き換え表と例を書いた。サンプル 05・08・11・13・14・15 とサイトの `_nav.js`、README の最初の例を書き換えた。サンプル 13 の題は「Menu, popover, tooltip, collapse box」(ファイル名はリンクのため変えない)。
+- **再検討の条件**: 開くボタンを部品に任せたい、という具体的な報告が 2 件 (ARIA の書き忘れが実害になった、など)。そのときも名前の規則 (`createUi…` = その場で呼ぶ) に合わせた形で足す。
 
 ## 76. 部品の子: 子の引数を書いたら、空でも入れ替える (2026-12-12、2.0.0-alpha.47、App-B の alpha.46 移行の報告)
 

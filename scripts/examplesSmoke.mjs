@@ -125,36 +125,38 @@ const checkNav = async (page, issues) => {
   return true;
 };
 
-// popup/dropdown/dialog のトリガーを順に開いて rect と Escape を確認する (従来のスモークテスト)。
+// aria-haspopup の付いたボタン (サンプルではメニューを開くボタン) を順に押して、開いた本体の rect と Escape を確認する。
+// 2.0.0-alpha.48 で開くボタン (trigger) を廃止し、ボタンはアプリが書く。サンプルはメニューのボタンに
+// aria-haspopup="menu" を付ける (ダイアログとポップオーバーのボタンには付けない。これらは tests/browser で確かめる)。
 const checkPopups = async (page, issues) => {
-  const triggers = await page.locator('button[aria-haspopup]').all();
+  const openers = await page.locator('button[aria-haspopup]').all();
   const viewport = page.viewportSize() ?? { width: 1280, height: 720 };
   const bodySelector = '[data-ricdom-role="popup"], [data-ricdom-role="dropdown"], [data-ricdom-role="dialog"]';
-  for (let i = 0; i < triggers.length; i++) {
-    await triggers[i].click();
+  for (let i = 0; i < openers.length; i++) {
+    await openers[i].click();
     await page.waitForTimeout(150); // rAF 実測フェーズ + アニメーション開始を待つ
     const body = page.locator(bodySelector).first();
     if ((await body.count()) === 0) {
-      issues.push(`trigger #${i} (aria-haspopup) をクリックしても popup/dropdown/dialog の本体が現れなかった`);
+      issues.push(`ボタン #${i} (aria-haspopup) をクリックしても本体が現れなかった`);
       continue;
     }
     const role = await body.getAttribute('data-ricdom-role');
     const rect = await body.boundingBox();
     if (!rect || !rectWithinViewport(rect, viewport.width, viewport.height)) {
-      issues.push(`trigger #${i} (${role}) の本体 rect が viewport 外: ${JSON.stringify(rect)} (viewport ${viewport.width}x${viewport.height})`);
+      issues.push(`ボタン #${i} (${role}) の本体 rect が viewport 外: ${JSON.stringify(rect)} (viewport ${viewport.width}x${viewport.height})`);
     }
     await page.keyboard.press('Escape');
     await page.waitForTimeout(350); // exit アニメーション終了を待つ
-    if ((await body.count()) > 0) issues.push(`trigger #${i} (${role}) が Escape で閉じなかった`);
+    if ((await body.count()) > 0) issues.push(`ボタン #${i} (${role}) が Escape で閉じなかった`);
   }
-  return triggers.length;
+  return openers.length;
 };
 
 // サンプル 1 ページ分の確認。
 const checkExample = async (browser, baseUrl, file, isSample) => {
   const { page, context, problems } = await openPage(browser, baseUrl, `examples/${file}`);
   const issues = [];
-  const triggerCount = await checkPopups(page, issues);
+  const openerCount = await checkPopups(page, issues);
 
   if (file === 'index.html') await checkNav(page, issues);
   if (isSample) {
@@ -221,7 +223,7 @@ const checkExample = async (browser, baseUrl, file, isSample) => {
 
   if (problems.length > 0) issues.push(...problems);
   await context.close();
-  return { label: `examples/${file}`, issues, note: `trigger ${triggerCount} 件` };
+  return { label: `examples/${file}`, issues, note: `aria-haspopup ${openerCount} 件` };
 };
 
 // 見出し数 (.doc-body 内の h2) を数える。

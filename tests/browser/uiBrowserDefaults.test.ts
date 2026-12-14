@@ -20,9 +20,8 @@ import { uiColor } from '../../src/ui/color.js';
 import { uiMdPre } from '../../src/ui/mdPre.js';
 import { uiRange } from '../../src/ui/range.js';
 import { createDialog } from '../../src/ui/dialog.js';
-import { createDropdown } from '../../src/ui/dropdown.js';
 import { createToast } from '../../src/ui/toast.js';
-import { createTooltip } from '../../src/ui/tooltip.js';
+import { createUiTooltip } from '../../src/ui/tooltip.js';
 import { dialogOpened, flush, place, settled, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
@@ -76,17 +75,17 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
 
   it('大きさを固定した小さなボタン (✕) は、内側の余白を UA に任せない', async () => {
     const app = themedApp();
-    let dlg: ReturnType<typeof createDialog>;
     let toast: ReturnType<typeof createToast>;
     const handle = createApp('#app', {}, () => {
-      if (!dlg) return null;
+      if (!toast) return null;
       toast();
-      return { tag: 'div', children: [dlg({ title: 'T' }, 'body')] };
+      return { tag: 'div' };
     });
-    dlg = place(handle, createDialog());
+    // dialog は画面に場所が無いので render では呼ばない (指定と本文は作るときに渡す)
+    const dlg = place(handle, createDialog({ title: 'T' }, 'body'));
     toast = place(handle, createToast());
     handle.renderNow();
-    (dlg({ open: true }));
+    dlg.open = true;
     toast.show('toast');
     await dialogOpened();
 
@@ -101,8 +100,8 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
   // 200px を超える文は枠の外へはみ出し、ページの上に明るい文字で重なって読めなかった。
   it('ツールチップの長い文は最大幅で折り返して枠に収まり、短い文は 1 行のまま', async () => {
     const app = themedApp();
-    let tipLong: ReturnType<typeof createTooltip>;
-    let tipShort: ReturnType<typeof createTooltip>;
+    let tipLong: ReturnType<typeof createUiTooltip>;
+    let tipShort: ReturnType<typeof createUiTooltip>;
     const handle = createApp('#app', {}, () =>
       tipLong
         ? {
@@ -115,8 +114,8 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
           }
         : null,
     );
-    tipLong = place(handle, createTooltip({ content: 'とても長いツールチップの説明文です。200px を超える長さがあります。' }, uiButton({ id: 'long' }, 'long')));
-    tipShort = place(handle, createTooltip({ content: '短い説明' }, uiButton({ id: 'short' }, 'short')));
+    tipLong = place(handle, createUiTooltip({ content: 'とても長いツールチップの説明文です。200px を超える長さがあります。' }, uiButton({ id: 'long' }, 'long')));
+    tipShort = place(handle, createUiTooltip({ content: '短い説明' }, uiButton({ id: 'short' }, 'short')));
     handle.renderNow();
 
     await userEvent.hover(app.querySelector('#short')!);
@@ -141,25 +140,24 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
 
   it('幅や高さの指定は外形の大きさを指す: dialog の width、uiCodePre の maxHeight、toast と tooltip の最大幅', async () => {
     const app = themedApp();
-    let dlg: ReturnType<typeof createDialog>;
     let toast: ReturnType<typeof createToast>;
-    let tip: ReturnType<typeof createTooltip>;
+    let tip: ReturnType<typeof createUiTooltip>;
     const LONG = 'とても長いメッセージ '.repeat(12);
     const handle = createApp('#app', {}, () => {
-      if (!dlg) return null;
+      if (!tip) return null;
       toast();
       return {
         tag: 'div',
         children: [
           uiCodePre({ lang: 'text', maxHeight: '100px' }, Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n')),
           tip(),
-          dlg({ title: 'T', width: 300 }, 'body'),
         ],
       };
     });
-    dlg = place(handle, createDialog());
+    // dialog は画面に場所が無いので render では呼ばない (指定と本文は作るときに渡す)
+    const dlg = place(handle, createDialog({ title: 'T', width: 300 }, 'body'));
     toast = place(handle, createToast());
-    tip = place(handle, createTooltip({ content: LONG }, uiButton({ id: 'tip-target' }, 'hover')));
+    tip = place(handle, createUiTooltip({ content: LONG }, uiButton({ id: 'tip-target' }, 'hover')));
     handle.renderNow();
 
     // uiCodePre: maxHeight は padding と枠線を含む外形の高さ
@@ -183,7 +181,7 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
     expect(item.getBoundingClientRect().width).toBeLessThanOrEqual(360.5);
 
     // dialog: width: 300 は枠線を含む外形の幅
-    (dlg({ open: true }));
+    dlg.open = true;
     const card = await dialogOpened();
     expect(px(card, 'border-left-width'), '前提: 枠線がある').toBeGreaterThan(0);
     expect(card.getBoundingClientRect().width).toBeCloseTo(300, 0);

@@ -18,7 +18,7 @@
 <script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
-  const { bindInput, createTabs, createTheme, uiButton, uiCheckbox, uiCol, uiPanel, uiProgress, uiRow, uiText } = ricdomUI;
+  const { bindInput, createUiTabs, createTheme, uiButton, uiCheckbox, uiCol, uiPanel, uiProgress, uiRow, uiText } = ricdomUI;
   const { form, span } = tags;
 
   const KEY = 'todo-items';
@@ -30,7 +30,7 @@
     draft: '',
     items: load(),
     // The row of tabs is the filter. It keeps the chosen key itself: s.filter.value
-    filter: createTabs({
+    filter: createUiTabs({
       variant: 'pill',
       value: 'all',
       items: [{ key: 'all', label: 'All' }, { key: 'open', label: 'Open' }, { key: 'done', label: 'Done' }],

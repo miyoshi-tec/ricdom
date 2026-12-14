@@ -24,11 +24,11 @@
 </head>
 <body>
 <!--
-  10 Tweak panel: createTweakPanel builds a parameter panel from a plain data object.
+  10 Tweak panel: createUiTweakPanel builds a parameter panel from a plain data object.
   Change a number, colour or option in the panel and the shape on the right follows at once.
   No build step: two scripts (ricdom, then ricdom/ui) and one stylesheet.
 
-  10 tweak パネル: createTweakPanel は、普通のデータのオブジェクトからパラメータ調整パネルを作ります。
+  10 tweak パネル: createUiTweakPanel は、普通のデータのオブジェクトからパラメータ調整パネルを作ります。
   パネルで数値・色・選択肢を変えると、右の図形がその場で変わります。
   ビルド不要: <script> 2 本 (ricdom → ricdom/ui) と CSS 1 本で動きます。
 -->
@@ -94,7 +94,7 @@
   const state = {
     params: defaults(),
     lastFolder: '-',
-    tweak: U.createTweakPanel({
+    tweak: U.createUiTweakPanel({
       title: () => t('Parameters', { ja: 'パラメータ' }),
       width: 260,
       data: (s) => s.params,

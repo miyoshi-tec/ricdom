@@ -71,13 +71,10 @@ English version: [README.md](README.md)
   ricdom.createApp('#app', {
     theme: createTheme({ palette: 'light' }), // ほかに dark, teal, cyber, aqua, glass, glass-dark
     name: '',
-    dialog: createDialog(
-      { title: 'こんにちは', trigger: uiButton({ variant: 'primary' }, 'あいさつ') },
-      (s) => `はじめまして、${s.name} さん。`,
-    ),
+    dialog: createDialog({ title: 'こんにちは' }, (s) => `はじめまして、${s.name} さん。`),
   }, (s) => uiRow(
     bindInput(s, 'name', { placeholder: 'お名前' }),
-    s.dialog(),
+    uiButton({ variant: 'primary', onclick: () => { s.dialog.open = true; } }, 'あいさつ'),
   ));
 </script>
 ```
@@ -166,7 +163,7 @@ ricdom は、普通のオブジェクトでできた UI ツリー (オブジェ�
   named export として提供し、CLI で任意の [Lucide](https://lucide.dev/) アイコンを
   その場で取得・変換できる。アイコンの path データを手書きすることは想定していない。
 - **`ricdom/md-editor`** — opt-in の別サブパス (独自 IIFE、`ricdom/ui` のバンドルには
-  含まれない)。`createMdEditor` は、入力しながら Markdown 構文を色分け表示する
+  含まれない)。`createUiMdEditor` は、入力しながら Markdown 構文を色分け表示する
   `uiTextarea`。
 - 意図的に同梱しないもの: LZ 自己展開版。gzip の無い環境で単一ファイル配布したい場合は
   MIT の別ツール [ricdom-lz](https://github.com/miyoshi-tec/ricdom-lz) を使う (CSP に
@@ -216,9 +213,15 @@ app.todos[0].done = true;          // 追いかけない: 2 段下
 app.user = { ...app.user, address: { ...app.user.address, city: 'Kyoto' } };
 ```
 
-**2. 自分で状態を持つ部品は、アプリの state の 1 段目に置く。** ふつうの部品 (`uiButton`・`uiInput` など) は、
-`render` の中で呼ぶだけの関数です。ダイアログ・ポップアップ・トースト・タブなど (`createDialog`・`createPopup`・
-`createToast`・`createTabs` など) は、開いているか閉じているかといった状態を自分で持ちます。設定と中身を渡して作り、
+**2. 部品の使い方は、名前でわかる。**
+
+| 名前 | 置く場所 | `render` で呼ぶか |
+|---|---|---|
+| `ui…` (`uiButton`・`uiInput` など) | 置かない (ただの関数) | 呼ぶ (出したい場所で) |
+| `create…` (`createDialog`・`createMenu`・`createPopover`・`createToast`・`createTheme`) | アプリの state の 1 段目 | 呼ばない (画面に場所が無い) |
+| `createUi…` (`createUiTabs`・`createUiSplitter`・`createUiTooltip` など) | アプリの state の 1 段目 | 呼ぶ (出したい場所で) |
+
+名前が `create` で始まる部品は、開いているか閉じているかといった状態を自分で持ちます。設定と中身を渡して作り、
 `createApp` に渡す state に、そのまま置いてください。ほかの場所 (`render` の中で作る、state の深いところに置く) では
 何も描かれず、エラーが 1 回だけ出ます。
 
@@ -230,12 +233,12 @@ ricdom.createApp(
 );
 ```
 
-こういう部品は、作る・変える・描くを、同じ `f(props?, ...children)` の形で書きます。`createDialog({ title: 'Hello', trigger: 'Greet' }, 'Hi')` で作り、
-`render` の中の `s.dialog()` で開くボタンを描き、イベントの関数の中の `s.dialog.open = true` (または `s.dialog({ open: true })`) で変えます。
+こういう部品は、作る・変える・描くを、同じ `f(props?, ...children)` の形で書きます。`createUiTabs({ items })` で作り、
+`render` の中の `s.tabs()` で描きます。イベントの関数の中では `s.dialog.open = true` (または `s.dialog({ open: true })`) で変えます。
 いま持っている指定は `s.dialog.open` で読めます。指定はふつうのオブジェクトと同じように読み書きできるので、
 `bindSelect(s.theme, 'palette', …)` のように `bind…` も部品に使えます。値で渡したものは渡したときのまま、関数 `(s) => …` で渡したものは描くたびに呼ばれるので、
-state を読む中身は関数で渡します。`render` で部品を呼ぶのは、`ui…` の関数と同じく、画面のその場所に何かを出すときだけです。
-トースト・テーマ・`trigger` の無いダイアログやメニューは画面に場所が無いので、`render` では呼びません。
+state を読む中身は関数で渡します。ダイアログ・メニュー・ポップオーバーは、自分のボタンから開きます。ダイアログは
+`s.dialog.open = true`、メニューとポップオーバーは `s.menu.openAt(ボタン)` で、そのボタンの下に開きます。
 
 ## 詳しく知る
 

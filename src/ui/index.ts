@@ -80,36 +80,36 @@ export type { UiCodePreProps } from './codePre.js';
 export { createDialog } from './dialog.js';
 export type { DialogProps, DialogInstance } from './dialog.js';
 
-export { createPopup } from './popup.js';
-export type { PopupProps, PopupInstance, PopupPoint } from './popup.js';
+export { createMenu } from './menu.js';
+export type { MenuProps, MenuInstance, OpenAtPoint } from './menu.js';
 
 export { createToast } from './toast.js';
 export type { ToastInstance, ToastShowOptions, ToastVariant } from './toast.js';
 
-export { createTooltip } from './tooltip.js';
+export { createUiTooltip } from './tooltip.js';
 export type { TooltipProps, TooltipInstance, TooltipPlacement } from './tooltip.js';
 
 // ── 状態を持つ部品 ──
-export { createSplitter } from './splitter.js';
+export { createUiSplitter } from './splitter.js';
 export type { SplitterProps, SplitterInstance, SplitterPlacement } from './splitter.js';
 
-export { createScrollPane } from './scrollPane.js';
+export { createUiScrollPane } from './scrollPane.js';
 export type { ScrollPaneProps, ScrollPaneInstance, ScrollPaneFollow } from './scrollPane.js';
 
-export { createCollapseBox } from './collapseBox.js';
+export { createUiCollapseBox } from './collapseBox.js';
 export type { CollapseBoxProps, CollapseBoxInstance, CollapseBoxDirection } from './collapseBox.js';
 
-export { createAccordion } from './accordion.js';
+export { createUiAccordion } from './accordion.js';
 export type { AccordionProps, AccordionInstance, AccordionItem } from './accordion.js';
 
-export { createTabs } from './tabs.js';
+export { createUiTabs } from './tabs.js';
 export type { TabsProps, TabsInstance, TabItem, TabsVariant } from './tabs.js';
 
-export { createDropdown } from './dropdown.js';
-export type { DropdownProps, DropdownInstance } from './dropdown.js';
+export { createPopover } from './popover.js';
+export type { PopoverProps, PopoverInstance } from './popover.js';
 
 // ── パラメータ調整パネル ──
-export { createTweakPanel, inferTweakType } from './tweakPanel.js';
+export { createUiTweakPanel, inferTweakType } from './tweakPanel.js';
 export type { TweakPanelProps, TweakPanelInstance, TweakKeyOverride, TweakKeys, TweakRowType, TweakInferredType } from './tweakPanel.js';
 
 export type { Component, Host } from './internal/component.js';

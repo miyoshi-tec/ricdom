@@ -582,7 +582,7 @@ When you press Append while it is open, the list animates as it grows taller. He
 
 By the way, HTML has the `<details>` / `<summary>` tags, which are "exactly an accordion". When I
 wrote the JAVIS article they could not be animated, but now more and more browsers let you put a
-transition on `::details-content`. ricdom provides the accordion as a component (`createAccordion`,
+transition on `::details-content`. ricdom provides the accordion as a component (`createUiAccordion`,
 with keyboard operation and a11y), so use that one in a real app. What I wanted to show here is the
 division of roles: "state → compute the style → CSS animates by itself".
 
@@ -783,7 +783,7 @@ An HTML tag, a component of `ricdom/ui` and a component of yours: all three are 
 A component such as a button or an input field is a function that just returns an element every time
 you call it. Components such as tabs, a dialog or a menu are different: they remember by themselves
 "which tab is selected now" or "whether it is open". The names of these components start with `create`
-(`createTabs` / `createDialog` / `createPopup` / `createToast` and so on).
+(`createUiTabs` / `createDialog` / `createMenu` / `createToast` and so on).
 
 How to write them is all in the next example. The component is **put in the state**, **drawn** inside
 render, and **changed** inside an event.
@@ -792,12 +792,12 @@ render, and **changed** inside an event.
 <div id="app"></div>
 <script>
 const { button, div } = ricdom.tags;
-const { createTabs, createTheme } = ricdomUI;
+const { createUiTabs, createTheme } = ricdomUI;
 
 ricdom.createApp('#app', {
   theme: createTheme({ palette: 'light' }),
   hu: 111,
-  tabs: createTabs({
+  tabs: createUiTabs({
     items: [
       { key: 'a', label: 'A', children: 'The first page' },
       { key: 'b', label: 'B', children: (s) => `hu: ${s.hu}` },
@@ -824,12 +824,12 @@ component too, and placed in the state, it themes the app.
 
 There are four rules.
 
-1. **Put it in the state.** Make it with its settings and content, as in `tabs: createTabs({ … })`, and
+1. **Put it in the state.** Make it with its settings and content, as in `tabs: createUiTabs({ … })`, and
    put it on the first level of the state. Putting it there is what registers it. A component that is
    not there (one made inside render, or one placed deeper than the first level) logs one error and
    draws nothing
-2. **Its settings are read and written like those of an object.** You make it with `createTabs(props)`
-   and draw it with `s.tabs()` inside render. Outside render (inside an event function, for example),
+2. **Its settings are read and written like those of an object.** You make it with `createUiTabs(props)`
+   and draw it with `s.tabs()` inside render (only a `createUi…` component is drawn this way). Outside render (inside an event function, for example),
    `s.tabs.value = 'b'` changes it, and the component redraws the screen. `s.tabs.value` reads what it
    holds now. Calling it with settings, `s.tabs({ value: 'b' })`, is the same as assigning them. Because
    they are ordinary properties, `bindSelect(s.tabs, 'value', …)` works too
@@ -849,17 +849,23 @@ the size is `size`, and what is called when one of them changes is `onOpenChange
 `onSizeChange`. A dialog, for example, is written like this.
 
 ```js
-// Put it in the state. trigger is the button that opens it. The body reads the state, so it is given as a function
-dlg: createDialog({ title: 'Confirm', trigger: uiButton('Open') }, (s) => `hu is ${s.hu}`),
+// Put it in the state. The body reads the state, so it is given as a function
+dlg: createDialog({ title: 'Confirm' }, (s) => `hu is ${s.hu}`),
 
-// inside render:    s.dlg()                  … the button that opens it is drawn there (the dialog appears in the middle of the screen)
-// inside an event:  s.dlg.open = false       … closes it
+// inside an event:  s.dlg.open = true        … opens it (the dialog appears in the middle of the screen)
+//                   s.dlg.open = false       … closes it
 // anywhere:         s.dlg.open               … true while it is open
+// render does not call s.dlg(): a dialog has no place on the page. A button of yours opens it:
+//                   uiButton({ onclick: () => { s.dlg.open = true; } }, 'Open')
 ```
+
+The name says which components render calls. A name that starts with `createUi` (`createUiTabs`) shows in
+a place on the page, so render calls it there, as it calls `uiButton`. A name that starts with `create`
+alone (`createDialog`, `createMenu`, `createToast`) has no place on the page, so render does not call it.
 
 ### A component that makes the UI from the data
 
-And "generating the UI automatically from the data" became **`createTweakPanel`**. Pass it an
+And "generating the UI automatically from the data" became **`createUiTweakPanel`**. Pass it an
 object, and it automatically grows an input field for a number or a string, a checkbox for a boolean,
 a color picker for a color string, and a collapsible folder for a nested object. It is the same idea
 as dat.GUI or Tweakpane, but **you can pass the state of ricdom as is**, so the values you adjust take
@@ -869,12 +875,12 @@ effect in the app directly. This is a component that starts with `create` too, s
 <div id="app"></div>
 <script>
 const { div } = ricdom.tags;
-const { createTheme, createTweakPanel } = ricdomUI;
+const { createTheme, createUiTweakPanel } = ricdomUI;
 
 ricdom.createApp('#app', {
   theme: createTheme({ palette: 'light' }),
   box: { size: 60, round: 8, color: '#ee7777', shadow: true },
-  tweak: createTweakPanel({
+  tweak: createUiTweakPanel({
     title: 'box',
     data: (s) => s.box,
     keys: { size: { type: 'range', min: 20, max: 120 }, round: { type: 'range', min: 0, max: 60 } },
@@ -919,7 +925,7 @@ writing elements that you have already seen: **`tags`** (chapter 1) and **`compo
 | Argument | Type | Description |
 |---|---|---|
 | `target` | string or element | Where to render. A string is passed to `document.querySelector()`. If it is not found, it waits once for `DOMContentLoaded`, and if it is still not there, it calls `console.error` and returns an app that does nothing (it does not throw) |
-| `state` | object | The data to track. It is tracked **shallowly** (the top level and one level down. For the second level and deeper, see chapter 15). Components that keep state (`createTabs` and so on) also go here, on the first level (chapter 13) |
+| `state` | object | The data to track. It is tracked **shallowly** (the top level and one level down. For the second level and deeper, see chapter 15). Components that keep state (`createUiTabs` and so on) also go here, on the first level (chapter 13) |
 | `render` | function `(s) => node` | The render function. `s` receives the state (the tracked version of it). Returns an element (what a tag function returns) / array / string / number / `null` |
 | `options.portalTo` | element | Where to draw the components that appear in front of the screen, such as a dialog or a menu. When left out, a place for them is prepared automatically inside `target` ([SPEC.md](SPEC.md) §7) |
 

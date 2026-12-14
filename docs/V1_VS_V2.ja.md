@@ -8,7 +8,7 @@ v2 は、書き方を少ない規則にそろえてきました。2.0.0-alpha.48
 
 1. **呼び方は 1 つ。** HTML のタグ、`ricdom/ui` の部品、自分で作った部品、状態を持つ部品は、どれも `f(props?, ...children)` と呼びます。props は省略できます。中身は引数で渡します。
 2. **state に代入すると、描き直す。** `s.count += 1`、`s.user.name = 'x'`、`s.items.push(x)`。追いかけるのは `s.x = …` と `s.x.y = …` までで、配列もオブジェクトと同じです (2.0.0-alpha.47 から。前は配列の中を追いかけませんでした)。もっと深い所 (`s.items[0].done`) は、新しいオブジェクトを代入します (`s.items[0] = { ...s.items[0], done: true }`)。
-3. **状態を持つ部品 (`create…`) は、state の 1 段目に置く。** `render` で呼ぶのは、`ui…` と同じく、画面のその場所に何かを出す部品だけです (`s.tabs()`、開くボタン `trigger` のあるダイアログ)。トースト・テーマ・`trigger` の無いダイアログやメニューは画面に場所が無いので、呼びません (2.0.0-alpha.48 から)。指定は、ふつうのオブジェクトのプロパティと同じように読み書きします (`s.dlg.open = true` で開き、`s.dlg.open` で読む)。部品が自分で変える値 (`open`・`value`・`size`・`openFolders`) は、変わると `onXChange(next, detail)` で知らせます。
+3. **部品の使い方は、名前でわかる。** `ui…` は render で呼ぶ関数。`create…` (ダイアログ・メニュー・ポップオーバー・トースト・テーマ) は state の 1 段目に置き、画面に場所が無いので render では呼ばない。`createUi…` (タブ・スプリッターなど) は state の 1 段目に置き、render の出したい場所で呼ぶ (`s.tabs()`) (2.0.0-alpha.48 から)。ダイアログ・メニュー・ポップオーバーは、自分のボタンから開く (`s.dlg.open = true`、`s.menu.openAt(ボタン)`)。指定は、ふつうのオブジェクトのプロパティと同じように読み書きします (`s.dlg.open = true` で開き、`s.dlg.open` で読む)。部品が自分で変える値 (`open`・`value`・`size`・`openFolders`) は、変わると `onXChange(next, detail)` で知らせます。
 4. **テーマも、状態を持つ部品。** state に `createTheme({ palette: 'light' })` を置き、`s.theme.palette = 'dark'` で変えます。そのアプリのマウント先と、ダイアログやメニューに当たります。
 
 ```js
@@ -21,7 +21,7 @@ createApp('#app', {
 }, (s) => uiRow(
   bindSelect(s.theme, 'palette', { options: ['light', 'dark'] }), // bind… は部品の指定にも使える
   uiButton({ onclick: () => { s.dlg.open = true; } }, '開く'),
-)); // dlg は trigger を持たないので、画面に場所が無い。render では呼ばない
+)); // dlg は create… の部品なので、画面に場所が無い。render では呼ばない
 ```
 
 v1 で覚える必要があったことと、v2 でそれに当たるもの:
@@ -89,12 +89,12 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 | page 部品 | `create_ui_page` (テーマ + CSS 注入 + portal の要 + `.ric-page` への bg/fg/font-size の塗り + `padding` / `overflow: hidden` / `box-sizing: border-box`) | **廃止** (役目は `createTheme` / CSS 1 枚 / アプリごとの portal に分けた)。テーマを当てた要素に **bg/fg/font-size だけ**を塗る。`padding` / `overflow` / `box-sizing` は塗らない (下記「page の補足」) |
 | panel (状態を持つ) | `create_ui_panel` (自分に theme/density/fontSize を当てる) | **廃止**。状態を持たない **`uiPanel`** (レイアウトだけ)。別のテーマの島がほしいときは、別のアプリとしてマウントし、その state に `createTheme` を置く |
 | a11y | 意図的に最小 (inline_menu に ARIA なし、dialog に focus trap なし) | **APG 準拠**: dialog = focus trap + `inert` + Esc で戻る、menu = 矢印キー、tabs = roving tabindex、splitter = 矢印キーで大きさを変える、toast = `aria-live` |
-| popup | `create_ui_popup` (label / icon / menu の形が混在、`open_at`) | **`createPopup` = メニュー専用** (`openAt` を継承) + **`createDropdown`** (中身を自由に入れるパネル)。開くボタンは、どちらも `trigger` に `uiButton(…)` をそのまま渡す (文字だけなら `trigger: 'ファイル'`)。ボタンの幅は内容の幅 (v1 は親の幅いっぱい)。広げたいときは `uiButton` に `style: { width: '100%' }` |
-| 外側クリック検知 | `watch_outside_click(el, handler)` | **廃止**。`document.addEventListener('pointerdown', (ev) => { if (!el.contains(ev.target)) handler(ev); })` と直接書く (`createPopup` / `createDropdown` は自分で閉じる)。再検討の条件: 2 つ以上のアプリから専用の関数の要望があったとき |
-| tabs | `ui_tabs` は**純関数** (`bind_tabs` で外から制御) | **`createTabs` は状態を持つ部品** (state の 1 段目に置く。v1 の `ui_tabs` をそのまま呼ぶコードは動かない)。`value` を渡さなければ部品が持つ。アプリの state に合わせるなら `value: (s) => s.tab` と `onValueChange`。全部の item に `children` が無ければパネルを描かない (セグメントコントロールとして使える)。`bind_tabs` に当たる物は要らない |
+| popup | `create_ui_popup` (label / icon / menu の形が混在、`open_at`) | **`createMenu` = メニュー専用** (`openAt` を継承) + **`createPopover`** (中身を自由に入れるパネル)。 どちらも画面に場所が無く、自分のボタンから `openAt(ボタン)` で開く (開くボタン `trigger` は alpha.48 で廃止。メニューのボタンには `aria-haspopup="menu"` と `aria-expanded` を自分で付ける) |
+| 外側クリック検知 | `watch_outside_click(el, handler)` | **廃止**。`document.addEventListener('pointerdown', (ev) => { if (!el.contains(ev.target)) handler(ev); })` と直接書く (`createMenu` / `createPopover` は自分で閉じる)。再検討の条件: 2 つ以上のアプリから専用の関数の要望があったとき |
+| tabs | `ui_tabs` は**純関数** (`bind_tabs` で外から制御) | **`createUiTabs` は状態を持つ部品** (state の 1 段目に置く。v1 の `ui_tabs` をそのまま呼ぶコードは動かない)。`value` を渡さなければ部品が持つ。アプリの state に合わせるなら `value: (s) => s.tab` と `onValueChange`。全部の item に `children` が無ければパネルを描かない (セグメントコントロールとして使える)。`bind_tabs` に当たる物は要らない |
 | layout の `gap` | `ui_row({gap})` | `uiRow` / `uiCol` / `uiGrid` の `gap` (数値は px) |
 | `focus_when` | 条件が立ち上がったら ref 先へフォーカス | **専用の部品は無い** (alpha.2〜47 の `createFocusWhen` は alpha.48 で廃止)。状態を変えるアクションの中で `app.renderNow(); app.refs.get('name')?.focus()`。ダイアログの中の欄は `autofocus: true` |
-| tweak パネル | `create_ui_tweak_panel` + `ui_tweak_row` + folder | **`createTweakPanel` 1 つ** (`data` / `keys` / `rows` の 3 段)。開いているフォルダは `openFolders` |
+| tweak パネル | `create_ui_tweak_panel` + `ui_tweak_row` + folder | **`createUiTweakPanel` 1 つ** (`data` / `keys` / `rows` の 3 段)。開いているフォルダは `openFolders` |
 | 排他制御 | モジュール単位の登録 (削除なし) | **アプリ単位**、片付けると解除 |
 | アニメの終わり待ち | `animationend` のみ | `animationend` / `transitionend` + **700ms のバックストップ** (CSS が無くても固まらない) |
 | アイコン | docs/icons/icons.json + ピッカー + `ricdom-icon` CLI | **`ricdom/icons`** の named export (使う物だけが入る) + `svgToDescriptor` + CLI。descriptor の形 `{ v?, s?, p }` は同じ |

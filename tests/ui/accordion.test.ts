@@ -1,8 +1,8 @@
-// createAccordion (設計書 §3.4 部品契約 + 付録 E a11y)
+// createUiAccordion (設計書 §3.4 部品契約 + 付録 E a11y)
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createAccordion } from '../../src/ui/accordion.js';
+import { createUiAccordion } from '../../src/ui/accordion.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
 const ITEMS = [
@@ -10,7 +10,7 @@ const ITEMS = [
   { key: 'b', label: 'タイトル B', children: [{ tag: 'span', children: ['本文 B'] }] },
 ];
 
-describe('createAccordion: 登録忘れの検知 (設計書 A)', () => {
+describe('createUiAccordion: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -18,18 +18,18 @@ describe('createAccordion: 登録忘れの検知 (設計書 A)', () => {
   afterEach(() => errorSpy.mockRestore());
 
   it('state に置いていない accordion を直接呼ぶと console.error を出し null を返す', () => {
-    const acc = createAccordion({ items: ITEMS });
+    const acc = createUiAccordion({ items: ITEMS });
     expect(acc()).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
   });
 });
 
-describe('createAccordion: 構造 / ARIA', () => {
+describe('createUiAccordion: 構造 / ARIA', () => {
   it('ヘッダは button+aria-expanded+aria-controls、パネルは role=region+aria-labelledby', async () => {
     const app = setupApp();
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
-    acc = place(handle, createAccordion({ items: ITEMS }));
+    acc = place(handle, createUiAccordion({ items: ITEMS }));
     await flush();
 
     expect(app.querySelector('.ric-accordion')!.getAttribute('data-ricdom-role')).toBe('accordion');
@@ -53,9 +53,9 @@ describe('createAccordion: 構造 / ARIA', () => {
 
   it('閉じたパネルは inert 属性を持ち、開くと外れる (フォーカス・a11y ツリーから除外)', async () => {
     const app = setupApp();
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
-    acc = place(handle, createAccordion({ items: ITEMS }));
+    acc = place(handle, createUiAccordion({ items: ITEMS }));
     await flush();
 
     const panel = () => app.querySelectorAll('.ric-accordion__body')[0] as HTMLElement;
@@ -77,10 +77,10 @@ describe('createAccordion: 構造 / ARIA', () => {
 
   it('label に VDOM 配列 (アイコン混在) を渡せる', async () => {
     const app = setupApp();
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const items = [{ key: 'x', label: [{ tag: 'b', children: ['★'] }, ' write_file'], children: ['本文'] }];
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
-    acc = place(handle, createAccordion({ items }));
+    acc = place(handle, createUiAccordion({ items }));
     await flush();
     const titleEl = app.querySelector('.ric-accordion__title')!;
     expect(titleEl.querySelector('b')!.textContent).toBe('★');
@@ -88,12 +88,12 @@ describe('createAccordion: 構造 / ARIA', () => {
   });
 });
 
-describe('createAccordion: 開閉 (multi:true 既定)', () => {
+describe('createUiAccordion: 開閉 (multi:true 既定)', () => {
   it('ヘッダクリックでトグルし、複数を同時に開ける', async () => {
     const app = setupApp();
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
-    acc = place(handle, createAccordion({ items: ITEMS }));
+    acc = place(handle, createUiAccordion({ items: ITEMS }));
     await flush();
     expect(acc!.value).toEqual([]); // 最初の描画で、何も開いていない状態に決まる
 
@@ -112,9 +112,9 @@ describe('createAccordion: 開閉 (multi:true 既定)', () => {
 
   it('再クリックで閉じる', async () => {
     const app = setupApp();
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
-    acc = place(handle, createAccordion({ items: ITEMS }));
+    acc = place(handle, createUiAccordion({ items: ITEMS }));
     await flush();
 
     const header = () => app.querySelector('.ric-accordion__header') as HTMLElement;
@@ -128,12 +128,12 @@ describe('createAccordion: 開閉 (multi:true 既定)', () => {
   });
 });
 
-describe('createAccordion: 排他モード (multi:false)', () => {
+describe('createUiAccordion: 排他モード (multi:false)', () => {
   it('1 つ開くと他が閉じる', async () => {
     const app = setupApp();
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
-    acc = place(handle, createAccordion({ items: ITEMS, multi: false }));
+    acc = place(handle, createUiAccordion({ items: ITEMS, multi: false }));
     await flush();
 
     const headers = () => Array.from(app.querySelectorAll('.ric-accordion__header')) as HTMLElement[];
@@ -149,12 +149,12 @@ describe('createAccordion: 排他モード (multi:false)', () => {
   });
 });
 
-describe('createAccordion: 最初の value', () => {
+describe('createUiAccordion: 最初の value', () => {
   it('作るときに value を渡すと、その項目が最初から開いている', async () => {
     const app = setupApp();
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
-    acc = place(handle, createAccordion({ items: ITEMS, value: ['b'] }));
+    acc = place(handle, createUiAccordion({ items: ITEMS, value: ['b'] }));
     await flush();
     expect(acc!.value).toEqual(['b']);
     expect(app.querySelectorAll('.ric-accordion__header')[0]!.getAttribute('aria-expanded')).toBe('false');
@@ -164,9 +164,9 @@ describe('createAccordion: 最初の value', () => {
   it('render の外で value を渡すと、開いている項目が変わり、onValueChange(next, { reason: "api" }) が来る', async () => {
     const app = setupApp();
     const calls: unknown[][] = [];
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
-    acc = place(handle, createAccordion({ items: ITEMS, onValueChange: (...a: unknown[]) => calls.push(a) }));
+    acc = place(handle, createUiAccordion({ items: ITEMS, onValueChange: (...a: unknown[]) => calls.push(a) }));
     await flush();
 
     acc({ value: ['a'] });
@@ -176,13 +176,13 @@ describe('createAccordion: 最初の value', () => {
   });
 });
 
-describe('createAccordion: 描くたびに value を渡す (アプリが状態を持つ)', () => {
+describe('createUiAccordion: 描くたびに value を渡す (アプリが状態を持つ)', () => {
   it('渡した value が表示を決め、押しても、アプリが value を変えるまで表示は変わらない', async () => {
     const app = setupApp();
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const state = { acc: ['a'] };
     const handle = createApp('#app', state, (s) => (acc ? acc({ value: s.acc, onValueChange: () => {} }) : null));
-    acc = place(handle, createAccordion({ items: ITEMS }));
+    acc = place(handle, createUiAccordion({ items: ITEMS }));
     await flush();
 
     const headers = () => Array.from(app.querySelectorAll('.ric-accordion__header')) as HTMLElement[];
@@ -198,7 +198,7 @@ describe('createAccordion: 描くたびに value を渡す (アプリが状態�
   it('ヘッダクリックで onValueChange(next, key) が来て、multi:true では今の value に key を足した配列になる', async () => {
     const app = setupApp();
     const calls: [string[], string][] = [];
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const state: { acc: string[] } = { acc: ['a'] };
     const handle = createApp('#app', state, (s) =>
       acc
@@ -208,7 +208,7 @@ describe('createAccordion: 描くたびに value を渡す (アプリが状態�
           })
         : null,
     );
-    acc = place(handle, createAccordion({ items: ITEMS }));
+    acc = place(handle, createUiAccordion({ items: ITEMS }));
     await flush();
 
     const headers = () => Array.from(app.querySelectorAll('.ric-accordion__header')) as HTMLElement[];
@@ -228,9 +228,9 @@ describe('createAccordion: 描くたびに value を渡す (アプリが状態�
   it('開いている項目を押すと、next からその key が抜ける', async () => {
     const app = setupApp();
     const calls: [string[], string][] = [];
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const handle = createApp('#app', { acc: ['a', 'b'] }, (s) => (acc ? acc({ value: s.acc, onValueChange: (next, d) => calls.push([next, d.key ?? d.reason]) }) : null));
-    acc = place(handle, createAccordion({ items: ITEMS }));
+    acc = place(handle, createUiAccordion({ items: ITEMS }));
     await flush();
 
     (app.querySelectorAll('.ric-accordion__header')[0] as HTMLElement).click();
@@ -241,7 +241,7 @@ describe('createAccordion: 描くたびに value を渡す (アプリが状態�
   it('multi:false の next は、押した項目の key だけになる', async () => {
     const app = setupApp();
     const calls: string[][] = [];
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const state = { acc: ['a'] };
     const handle = createApp('#app', state, (s) =>
       acc
@@ -252,7 +252,7 @@ describe('createAccordion: 描くたびに value を渡す (アプリが状態�
           })
         : null,
     );
-    acc = place(handle, createAccordion({ items: ITEMS }));
+    acc = place(handle, createUiAccordion({ items: ITEMS }));
     await flush();
 
     const headers = () => Array.from(app.querySelectorAll('.ric-accordion__header')) as HTMLElement[];
@@ -264,10 +264,10 @@ describe('createAccordion: 描くたびに value を渡す (アプリが状態�
 
   it('onValueChange 未指定なら何も起きない', async () => {
     const app = setupApp();
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const state: { acc: string[] } = { acc: [] };
     const handle = createApp('#app', state, (s) => (acc ? acc({ value: s.acc }) : null));
-    acc = place(handle, createAccordion({ items: ITEMS }));
+    acc = place(handle, createUiAccordion({ items: ITEMS }));
     await flush();
 
     const header = () => app.querySelectorAll('.ric-accordion__header')[0] as HTMLElement;
@@ -277,13 +277,13 @@ describe('createAccordion: 描くたびに value を渡す (アプリが状態�
   });
 });
 
-describe('createAccordion: 部品が開閉を持つときの onValueChange', () => {
+describe('createUiAccordion: 部品が開閉を持つときの onValueChange', () => {
   it('部品が状態を持つときも呼ばれ、表示も変わる', async () => {
     const app = setupApp();
     const calls: [string[], string][] = [];
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
-    acc = place(handle, createAccordion({ items: ITEMS, value: ['a'], onValueChange: (next, d) => calls.push([next, d.key ?? d.reason]) }));
+    acc = place(handle, createUiAccordion({ items: ITEMS, value: ['a'], onValueChange: (next, d) => calls.push([next, d.key ?? d.reason]) }));
     await flush();
     (app.querySelectorAll('.ric-accordion__header')[1] as HTMLElement).click();
     await flush();
@@ -292,12 +292,12 @@ describe('createAccordion: 部品が開閉を持つときの onValueChange', () 
   });
 });
 
-describe('createAccordion: dispose', () => {
+describe('createUiAccordion: dispose', () => {
   it('unmount 後は再度呼んでも描画されない', async () => {
     const app = setupApp();
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
-    acc = place(handle, createAccordion({ items: ITEMS }));
+    acc = place(handle, createUiAccordion({ items: ITEMS }));
     await flush();
     handle.unmount();
 

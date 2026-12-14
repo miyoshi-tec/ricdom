@@ -1,0 +1,289 @@
+// 実ブラウザ回帰テスト: createPopover の flip (viewport 下端付近で above になる、設計書 F)。
+// jsdom は getBoundingClientRect/window.innerHeight による実測フローを持たないため、
+// below/above の実測フリップはここでのみ検証できる。
+// 2.0.0-alpha.48 で開くボタン (trigger) を廃止し、createMenu と同じ openAt で開くようにした (設計書 §77)。
+// 開くボタンはアプリが書き、その onclick から s.pop.openAt(ev.currentTarget) で開く。ここでもその書き方で確かめる。
+
+import { describe, expect, it } from 'vitest';
+import { userEvent } from '@vitest/browser/context';
+import { createApp } from '../../src/app.js';
+import type { RicNode } from '../../src/types.js';
+import { uiButton } from '../../src/ui/button.js';
+import { createPopover } from '../../src/ui/popover.js';
+import { injectStyles } from '../../src/ui/injectStyles.js';
+import { flush, settled, setupApp, until } from '../_helpers/dom.js';
+
+injectStyles(document);
+
+const body = (): HTMLElement | null => document.querySelector('[data-ricdom-role="dropdown"]');
+
+// popover を state の 1 段目に置き、アプリが書く開くボタン (.opener) を描く。
+// layout は、開くボタンの周りに置くもの (ボタンを画面の下へ押し下げる、など)。省略するとボタンだけ
+const mountPopover = (pop: ReturnType<typeof createPopover>, label: string, layout: (opener: RicNode) => RicNode = (o) => o) => {
+  const app = setupApp();
+  const handle = createApp('#app', { pop }, (s) =>
+    layout(uiButton({ class: 'opener', 'aria-expanded': String(s.pop.open), onclick: (ev: MouseEvent) => s.pop.openAt(ev.currentTarget) }, label)),
+  );
+  const opener = app.querySelector('.opener') as HTMLElement;
+  return { app, handle, pop: handle.pop, opener };
+};
+
+describe('実ブラウザ: createPopover', () => {
+  it('viewport 上部のボタンから開くと below 方向に開く (通常ケース)', async () => {
+    const { app, opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), '選択肢');
+    await flush();
+
+    await userEvent.click(opener);
+    await flush(100); // rAF 実測フェーズ
+    expect(app.querySelector('.ric-dropdown__body')!.className).toContain('ric-popup__body--below');
+  });
+
+  it('viewport 下端付近のボタンから開くと above 方向に開く (flip)', async () => {
+    const { app, opener } = mountPopover(
+      createPopover(Array.from({ length: 12 }, (_, i) => ({ tag: 'div', children: [`項目 ${i}`] }))),
+      '選択肢',
+      (o) => [{ tag: 'div', style: { height: '92vh' } }, o], // ボタンを画面下端付近まで押し下げる
+    );
+    await flush();
+
+    await userEvent.click(opener);
+    await flush(100); // rAF 実測フェーズ
+
+    const b = app.querySelector('.ric-dropdown__body')!;
+    expect(b.className).toContain('ric-popup__body--above');
+    // above 方向では top ではなく bottom で位置決めしている (viewport をはみ出さない)
+    expect((b as HTMLElement).style.top).toBe('');
+    expect((b as HTMLElement).style.bottom).not.toBe('');
+  });
+
+  // 2.0.0-alpha.43: どのボタンでも同じ規則。CSS の最小幅 160px とボタンの幅の、広いほう
+  // (2.0.0-alpha.48 からは、openAt に渡した要素の幅)
+  for (const label of ['⚙', '本体の最小幅よりも幅の広い、長いラベルのボタンです']) it(`本体は開いたボタンより狭くならず、160px より狭くもならない (${label})`, async () => {
+    const { app, opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), label);
+    await flush();
+
+    const openerWidth = opener.getBoundingClientRect().width;
+    await userEvent.click(opener);
+    await flush(100);
+
+    const b = app.querySelector('.ric-dropdown__body') as HTMLElement;
+    expect(parseFloat(getComputedStyle(b).minWidth)).toBeCloseTo(Math.max(160, openerWidth), 0);
+    expect(openerWidth > 160, '前提: 片方は狭く、片方は広い').toBe(label !== '⚙');
+  });
+
+  // #14 (2.0.0-alpha.5): 実測 render (visibility:hidden) の間、本体は `left: rect.left` の
+  // ままだった — ボタンが viewport 右端に近いと、本体 (position:fixed, 幅未指定 =
+  // shrink-to-fit) の利用可能幅が `innerWidth - rect.left` に制限され、折り返し可能な
+  // 長文が本来より狭く折り返されて offsetWidth が過小に測られる。過小な幅で右端揃えの
+  // clamp をすると、本体は本来より狭いまま viewport 右端に余白なしで張り付いていた。
+  // 修正: 実測 render の間だけ本体を `left: margin (8px)` に仮置きし、実測時の利用可能幅を
+  // ほぼ viewport 全幅にする (popupPosition.ts の measuringLeft)。
+  it('viewport 右端に密着したボタンから開いても、実測幅が本来幅より狭くならない (2.0.0-alpha.5、#14 バグ修正)', async () => {
+    // 折り返し可能な単語区切りを含む長文 1 行。自然幅 (折り返しなしで収まる幅) は
+    // 160px (.ric-popup__body の min-width) より十分広いが、viewport 幅よりは十分狭い —
+    // 「本来幅が innerWidth − rect.left より広い」再現条件を単語区切りで作る。
+    const LONG_TEXT = 'Alpha bravo charlie delta echo';
+
+    const buildAndMeasure = async (openerStyle: { left?: string; right?: string }): Promise<{ width: number; right: number }> => {
+      const { app, opener } = mountPopover(createPopover({ tag: 'div', children: [LONG_TEXT] }), '選択肢');
+      await flush();
+      Object.assign(opener.style, { position: 'fixed', top: '50px' }, openerStyle);
+      opener.click();
+      await flush(100); // rAF 実測フェーズ + 再描画を待つ
+      const b = app.querySelector('.ric-dropdown__body') as HTMLElement;
+      // offsetWidth/rect は数値としてここで確定させる (次の buildAndMeasure が
+      // setupApp() で DOM を丸ごと差し替えるため、要素参照のまま後段で読むと
+      // detached 状態の offsetWidth=0 を拾ってしまう)。
+      return { width: b.offsetWidth, right: b.getBoundingClientRect().right };
+    };
+
+    // 本来幅の参照値: ボタンを viewport 左端近くに置く (利用可能幅が広く、
+    // 実測 render でも折り返されない = 本来の 1 行分の幅がそのまま測れる)。
+    const reference = await buildAndMeasure({ left: '8px' });
+    // 再現条件: ボタンを viewport 右端に密着させる (report の再現条件そのもの)。
+    const actual = await buildAndMeasure({ right: '8px' });
+
+    expect(Math.abs(actual.width - reference.width)).toBeLessThanOrEqual(2);
+    expect(actual.right).toBeLessThanOrEqual(window.innerWidth - 8 + 1);
+  });
+});
+
+// 2.0.0-alpha.48: popover にも openAt が付いた (それまでは自分の trigger でだけ開いた)。
+// アプリのボタンを渡すと、その下に開き、幅はそのボタンより狭くならず、同じボタンでもう一度押すと閉じて
+// フォーカスがそのボタンへ戻り、外側を押すと閉じる。
+describe('実ブラウザ: createPopover の openAt(ボタン) (2.0.0-alpha.48)', () => {
+  const WIDE_LABEL = '本体の最小幅 160px よりも幅の広い、長いラベルのボタン';
+
+  it('ボタンの下に開き、本体の最小幅はボタンの幅以上 (ボタンが 160px より広いとき)', async () => {
+    const { opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), WIDE_LABEL);
+    await flush();
+    const r = opener.getBoundingClientRect();
+    expect(r.width, '前提: ボタンは 160px より広い').toBeGreaterThan(160);
+
+    await userEvent.click(opener);
+    const b = await settled(body);
+    const br = b.getBoundingClientRect();
+    expect(b.className).toContain('ric-popup__body--below');
+    expect(br.top, 'ボタンの下端より下').toBeGreaterThanOrEqual(r.bottom);
+    expect(br.top - r.bottom, 'ボタンの直下 (間隔は小さい)').toBeLessThan(10);
+    expect(parseFloat(getComputedStyle(b).minWidth)).toBeGreaterThanOrEqual(r.width - 0.5);
+    expect(br.width).toBeGreaterThanOrEqual(r.width - 0.5);
+  });
+
+  it('同じボタンをもう一度押すと閉じ、フォーカスはそのボタンへ戻る。aria-expanded はアプリが s.pop.open から書く', async () => {
+    const { pop, opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), WIDE_LABEL);
+    await flush();
+    expect(opener.getAttribute('aria-expanded')).toBe('false');
+
+    await userEvent.click(opener);
+    await settled(body);
+    expect(pop.open).toBe(true);
+    expect(opener.getAttribute('aria-expanded')).toBe('true');
+
+    // ボタンの上の pointerdown は外側として数えない (数えると、pointerdown で閉じ → click で開き直す、になる)
+    await userEvent.click(opener);
+    await until(() => body() === null, '本体が消える');
+    expect(pop.open).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    expect(opener.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('外側を押すと閉じる', async () => {
+    const { pop, opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), WIDE_LABEL);
+    await flush();
+    const outside = document.createElement('button');
+    Object.assign(outside.style, { position: 'fixed', top: '450px', left: '10px' });
+    outside.textContent = '外側';
+    document.body.appendChild(outside);
+
+    await userEvent.click(opener);
+    await settled(body);
+    expect(pop.open).toBe(true);
+
+    await userEvent.click(outside);
+    await until(() => body() === null, '本体が消える');
+    expect(pop.open).toBe(false);
+  });
+
+  it('s.pop.open = true は開かない (開く場所が要るので openAt で開く。開発用のビルドで警告する)', async () => {
+    const { pop } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), WIDE_LABEL);
+    await flush();
+    const warns: string[] = [];
+    const original = console.warn;
+    console.warn = (...a: unknown[]) => {
+      warns.push(a.map(String).join(' '));
+    };
+    try {
+      pop.open = true;
+      await flush(100);
+    } finally {
+      console.warn = original;
+    }
+    expect(body()).toBeNull();
+    expect(pop.open).toBe(false);
+    expect(warns.some((w) => w.includes('createPopover() opens at a place'))).toBe(true);
+  });
+});
+
+// light dismiss (#A、2.0.0-alpha.12、パイロット第 10 号・App-F からの報告)。詳細は
+// uiMenu.test.ts の同名 describe のコメント参照 (userEvent.click が必須な理由 = pointerdown
+// を発火させるため)。
+describe('実ブラウザ: createPopover の light dismiss (2.0.0-alpha.12)', () => {
+  it('外側のボタンをクリックすると閉じ、かつそのクリックがボタンの onclick まで届く (修正前は閉じるだけでボタンは呼ばれなかった)', async () => {
+    const { pop, opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), '選択肢');
+    await flush();
+
+    const outsideBtn = document.createElement('button');
+    Object.assign(outsideBtn.style, { position: 'fixed', top: '450px', left: '10px' });
+    outsideBtn.textContent = '外側';
+    let clicked = 0;
+    outsideBtn.addEventListener('click', () => {
+      clicked++;
+    });
+    document.body.appendChild(outsideBtn);
+
+    await userEvent.click(opener);
+    await flush(100);
+    expect(pop.open).toBe(true);
+
+    await userEvent.click(outsideBtn);
+    await flush(350); // exit アニメーション終了を待つ
+
+    expect(pop.open).toBe(false);
+    expect(clicked).toBe(1); // 修正前: 0 (overlay がクリックを吸っていた)
+  });
+
+  it('本体内のチェックボックスを切り替えても閉じない (外側判定に巻き込まれない)', async () => {
+    const { app, pop, opener } = mountPopover(createPopover({ tag: 'input', type: 'checkbox', id: 'chk' }), '選択肢');
+    await flush();
+
+    await userEvent.click(opener);
+    await flush(100);
+    expect(pop.open).toBe(true);
+
+    const checkbox = app.querySelector('#chk') as HTMLInputElement;
+    await userEvent.click(checkbox);
+    await flush(100);
+
+    expect(checkbox.checked).toBe(true);
+    expect(pop.open).toBe(true); // 閉じていない (開いたまま)
+  });
+
+  it('開いたボタンを再クリックすると閉じてフォーカスが復帰する (外側の pointerdown の判定は openAt の要素の上を除くため、二重に close が走らない)', async () => {
+    const { pop, opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), '選択肢');
+    await flush();
+
+    await userEvent.click(opener);
+    await flush(100);
+    expect(pop.open).toBe(true);
+
+    await userEvent.click(opener); // 再クリック (同じ要素の openAt = 閉じる)
+    await flush(350); // exit アニメーション終了を待つ
+
+    expect(pop.open).toBe(false);
+    // 外側の pointerdown の経路 (close のみ、フォーカス復帰なし) が開いたボタンのクリックにも
+    // 反応してしまっていると、openAt 側の closeAndRestoreFocus() が isClosing ガードで
+    // 早期 return し、フォーカスが復帰しなくなる — この assert がその回帰を検知する。
+    expect(document.activeElement).toBe(opener);
+  });
+});
+
+// 2.0.0-alpha.36: サンプル 13 を書く過程で見つかった 2 件。
+describe('実ブラウザ: createPopover の close() とフォーカス (2.0.0-alpha.36)', () => {
+  // 本体の中のボタンから s.pop.open = false で閉じると、そのボタンは本体ごと DOM から消える。フォーカスを
+  // 戻さないと <body> に落ち、キーボードの利用者は位置を見失う (以前は Escape と開くボタンの
+  // toggle だけがフォーカスを戻していた)。
+  it('本体の中から open = false で閉じると、フォーカスが開いたボタンへ戻る', async () => {
+    let close = (): void => {};
+    const { handle, pop, opener } = mountPopover(createPopover({ tag: 'button', id: 'pick', onclick: () => close(), children: ['名前順'] }), '並び順');
+    close = () => {
+      pop.open = false;
+    };
+    await flush();
+
+    await userEvent.click(opener);
+    await settled(body);
+    await userEvent.click(document.getElementById('pick')!);
+    await until(() => body() === null, '本体が消える');
+    expect(document.activeElement, 'フォーカスは開いたボタンに戻る (body に落ちない)').toBe(opener);
+    handle.unmount();
+  });
+
+  it('フォーカスが本体の外にあるときの open = false は、フォーカスを動かさない', async () => {
+    const { handle, pop, opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), '並び順', (o) => ({
+      tag: 'div',
+      children: [o, { tag: 'input', id: 'elsewhere' }],
+    }));
+    await flush();
+
+    await userEvent.click(opener);
+    await settled(body);
+    const elsewhere = document.getElementById('elsewhere') as HTMLInputElement;
+    elsewhere.focus(); // プログラムからのフォーカス移動 (pointerdown を伴わないので、外側クリック扱いにはならない)
+    expect(body(), '前提: まだ開いている').not.toBeNull();
+    pop.open = false;
+    await until(() => body() === null, '本体が消える');
+    expect(document.activeElement, 'フォーカスは奪わない').toBe(elsewhere);
+    handle.unmount();
+  });
+});

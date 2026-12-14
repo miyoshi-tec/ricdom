@@ -16,20 +16,21 @@ injectStyles(document);
 describe('実ブラウザ: state に置いた部品', () => {
   it('state に置いた dialog が初回 render から開閉できる', async () => {
     const app = setupApp();
-    createApp('#app', { dlg: createDialog({ title: 't' }, '本文') }, (s) => [{ tag: 'button', onclick: () => { s.dlg({ open: true }); }, children: ['開く'] }, s.dlg()]);
+    // dialog は画面に場所が無いので render では呼ばない (2.0.0-alpha.48)。開くボタンはアプリが書く
+    createApp('#app', { dlg: createDialog({ title: 't' }, '本文') }, (s) => ({ tag: 'button', onclick: () => { s.dlg.open = true; }, children: ['開く'] }));
 
-    // await flush() 無しでも既にトリガーが実在する (登録が初回 render に間に合っている)。
-    const trigger = app.querySelector('button')!;
-    expect(trigger.textContent).toBe('開く');
+    // await flush() 無しでも既に開くボタンが実在する (初回 render は同期)。
+    const opener = app.querySelector('button')!;
+    expect(opener.textContent).toBe('開く');
 
-    await userEvent.click(trigger);
+    await userEvent.click(opener);
     await flush(300);
     expect(app.querySelector('[role="dialog"]')).not.toBeNull();
 
     await userEvent.keyboard('{Escape}');
     await flush(300);
     expect(app.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).toBe(opener);
   });
 
   it('portal 要素は 1 つだけ生成される (前倒し生成 + 通常経路の二重生成が起きない)', () => {

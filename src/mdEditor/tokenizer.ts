@@ -1,6 +1,6 @@
 // ricdom/md-editor — tokenizeMarkdown (純粋関数、DOM 非依存)
 //
-// createMdEditor (mdEditor.ts) の「テキストと同じ文字幅を保ったまま Markdown を色分けする」
+// createUiMdEditor (mdEditor.ts) の「テキストと同じ文字幅を保ったまま Markdown を色分けする」
 // ミラー <pre> を組み立てるための下請け。line-based (1 行ずつ分類する) の実用サブセットで、
 // uiMdPre (src/ui/mdPre.ts) のような RicNode 木への変換ではなく「元のテキストを 1 文字も
 // 変えずに、色分け区間だけを切り出す」ことが目的 — テキストエリア本体 (透明文字) の上に
@@ -155,7 +155,7 @@ const BLOCKQUOTE_RE = /^( {0,3}> ?)(.*)$/;
 
 /**
  * Markdown ソース全体を色分けトークン列へ変換する (純粋関数、DOM 非依存)。
- * `tokens.map(t => t.text).join('') === src` が常に成立する (createMdEditor のミラー <pre>
+ * `tokens.map(t => t.text).join('') === src` が常に成立する (createUiMdEditor のミラー <pre>
  * が textarea と 1 文字もずれないための不変条件)。
  */
 export const tokenizeMarkdown = (src: string): MdToken[] => {

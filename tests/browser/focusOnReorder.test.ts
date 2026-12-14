@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
-import { createPopup } from '../../src/ui/popup.js';
+import { createMenu } from '../../src/ui/menu.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, setupApp } from '../_helpers/dom.js';
@@ -179,51 +179,47 @@ describe('実ブラウザ: 描き直しで要素が移されても、フォー�
   });
 });
 
-// App-B の経路そのもの: 行の「…」メニュー (createPopup の openAt) で、行の並びを変える項目を選ぶ。
-// popup は項目の onclick の後に閉じて「…」へフォーカスを戻す。その後の描き直しで行が移る。
+// App-B の経路そのもの: 行の「…」メニュー (createMenu の openAt) で、行の並びを変える項目を選ぶ。
+// menu は項目の onclick の後に閉じて「…」へフォーカスを戻す。その後の描き直しで行が移る。
 describe('実ブラウザ: 行の「…」メニューで並びを変える項目を選んでも、「…」にフォーカスが残る (2.0.0-alpha.38)', () => {
   injectStyles(document);
 
   it('「先頭へ」を選ぶと、メニューが閉じ、行が先頭へ移り、フォーカスはその行の「…」にある', async () => {
     document.body.innerHTML = '<div id="host"><div id="app"></div></div>';
     applyTheme(document.getElementById('host')!, { palette: 'light' });
-    const menu = createPopup(); // state に置くと、最初の描画の前に登録される
+    // 項目は作るときに渡す (メニューは画面に場所が無いので render では呼ばない)。state に置くと、最初の描画の前に登録される
+    const menu = createMenu((s: { rows: string[]; row: string }) => ({
+      tag: 'button',
+      id: 'item-pin',
+      // ピン留め: その行を先頭へ移す
+      onclick: () => {
+        s.rows = [s.row, ...s.rows.filter((r) => r !== s.row)];
+      },
+      children: ['Pin to top'],
+    }));
     const handle = createApp(
       '#app',
       { rows: ['a', 'b', 'c', 'd'], row: '', menu },
-      (s) => [
-        {
-          tag: 'ul',
-          children: s.rows.map((name) => ({
-            tag: 'li',
-            key: name,
-            children: [
-              name,
-              {
-                tag: 'button',
-                id: `more-${name}`,
-                'aria-haspopup': 'menu',
-                onclick: (e: MouseEvent) => {
-                  s.row = name;
-                  menu.openAt(e.currentTarget as HTMLElement);
-                },
-                children: ['⋯'],
+      (s) => ({
+        tag: 'ul',
+        children: s.rows.map((name) => ({
+          tag: 'li',
+          key: name,
+          children: [
+            name,
+            {
+              tag: 'button',
+              id: `more-${name}`,
+              'aria-haspopup': 'menu',
+              onclick: (e: MouseEvent) => {
+                s.row = name;
+                s.menu.openAt(e.currentTarget);
               },
-            ],
-          })),
-        },
-        menu(
-          {
-            tag: 'button',
-            id: 'item-pin',
-            // ピン留め: その行を先頭へ移す
-            onclick: () => {
-              s.rows = [s.row, ...s.rows.filter((r) => r !== s.row)];
+              children: ['⋯'],
             },
-            children: ['Pin to top'],
-          },
-        ),
-      ],
+          ],
+        })),
+      }),
     );
     await flush();
     const more = document.getElementById('more-c')!;

@@ -1,24 +1,24 @@
-// 実ブラウザ回帰テスト: createCollapseBox の開閉で実 height が変わる (設計書 F)。
+// 実ブラウザ回帰テスト: createUiCollapseBox の開閉で実 height が変わる (設計書 F)。
 // jsdom は scrollHeight/transition を持たないため、実測 → transition → transitionend の
 // パイプラインはここでのみ検証できる。
 
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createCollapseBox } from '../../src/ui/collapseBox.js';
+import { createUiCollapseBox } from '../../src/ui/collapseBox.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, place, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
-describe('実ブラウザ: createCollapseBox', () => {
+describe('実ブラウザ: createUiCollapseBox', () => {
   it('開くと実 height (getBoundingClientRect) が content の自然サイズまで変化し、完了後は inline height が外れる', async () => {
     const app = setupApp();
-    let box: ReturnType<typeof createCollapseBox>;
+    let box: ReturnType<typeof createUiCollapseBox>;
     let visible = false;
     const handle = createApp('#app', {}, () =>
       box ? box({ duration: 50, open: visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
     );
-    box = place(handle, createCollapseBox());
+    box = place(handle, createUiCollapseBox());
     await flush();
     expect(app.querySelector('.ric-collapse-box')).toBeNull();
 
@@ -35,12 +35,12 @@ describe('実ブラウザ: createCollapseBox', () => {
 
   it('閉じると実 height が 0 に向けて変化し、完了後は DOM から消える', async () => {
     const app = setupApp();
-    let box: ReturnType<typeof createCollapseBox>;
+    let box: ReturnType<typeof createUiCollapseBox>;
     let visible = true;
     const handle = createApp('#app', {}, () =>
       box ? box({ duration: 50, open: visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
     );
-    box = place(handle, createCollapseBox());
+    box = place(handle, createUiCollapseBox());
     await flush();
     await flush(300); // open 完了まで待つ
     expect(app.querySelector('.ric-collapse-box')).not.toBeNull();
@@ -58,15 +58,15 @@ describe('実ブラウザ: createCollapseBox', () => {
 // 測った大きさが 0 なので `height: 0px → 0px` になり、transition が起きない = transitionend が
 // 来ない。「開いている途中」の状態が 700ms の保険のタイマーまで続き、その間は height: 0px が
 // 付いたままなので、**開いた直後に足した中身が見えない** (空のフォルダを開いてから値を足す操作)。
-describe('実ブラウザ: createCollapseBox を中身が空のまま開いても、後から足した中身がすぐ見える (2.0.0-alpha.36)', () => {
+describe('実ブラウザ: createUiCollapseBox を中身が空のまま開いても、後から足した中身がすぐ見える (2.0.0-alpha.36)', () => {
   const mount = async (direction: 'vertical' | 'horizontal' | 'both') => {
     const app = setupApp();
-    let box: ReturnType<typeof createCollapseBox>;
+    let box: ReturnType<typeof createUiCollapseBox>;
     const data = { visible: false, rows: [] as string[] };
     const handle = createApp('#app', {}, () =>
       box ? box({ direction, duration: 50, open: data.visible }, data.rows.map((r) => ({ tag: 'p', style: { margin: '0', height: '30px', width: '80px' }, children: [r] }))) : null,
     );
-    box = place(handle, createCollapseBox());
+    box = place(handle, createUiCollapseBox());
     await flush();
     return { app, handle, data };
   };
@@ -92,10 +92,10 @@ describe('実ブラウザ: createCollapseBox を中身が空のまま開いて�
 
   it('中身があるときの開くアニメーションは従来どおり (途中の高さを通る)', async () => {
     const app = setupApp();
-    let box: ReturnType<typeof createCollapseBox>;
+    let box: ReturnType<typeof createUiCollapseBox>;
     const data = { visible: false };
     const handle = createApp('#app', {}, () => (box ? box({ duration: 300, open: data.visible }, { tag: 'p', style: { margin: '0', height: '200px' }, children: ['x'] }) : null));
-    box = place(handle, createCollapseBox());
+    box = place(handle, createUiCollapseBox());
     await flush();
     data.visible = true;
     handle.renderNow();

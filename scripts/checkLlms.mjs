@@ -38,7 +38,7 @@ import * as ricdomMdEditor from 'ricdom/md-editor';
 const { ${exportsOf('src/index.ts').join(', ')} } = ricdom;
 const { ${exportsOf('src/ui/index.ts').join(', ')} } = ricdomUI;
 const { ${TAGS.replaceAll(' ', ', ')} } = tags;
-const { createMdEditor } = ricdomMdEditor;
+const { createUiMdEditor } = ricdomMdEditor;
 declare const s: any, app: any, it: any, rows: any[], save: () => void, id: any, node: any, window: any, globalThis: any;
 `;
 const files = snippets.map(({ lang, code, line }, i) => {

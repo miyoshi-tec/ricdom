@@ -1,5 +1,5 @@
 // 実ブラウザ smoke: IIFE 2 本 (ricdom.iife.min.js + ricdom-ui.iife.min.js) と
-// ricdom-ui.css を <link> で読み、ビルド不要のまま dialog/popup/toast/tooltip が
+// ricdom-ui.css を <link> で読み、ビルド不要のまま dialog/menu/toast/tooltip が
 // 動くことを確認する (設計書 G の examples/ui.html と同じ構成、設計書 F)。
 // dist は事前にビルドされている必要がある (package.json の pretest:browser)。
 
@@ -12,7 +12,8 @@ interface RicdomGlobal {
   createApp: (target: string | Element, state: object, render: (s: never) => unknown) => Record<string, unknown>;
 }
 interface RicdomUiGlobal {
-  createDialog: (props?: unknown, ...children: unknown[]) => (props?: unknown, ...children: unknown[]) => unknown;
+  // 指定はプロパティとしても読み書きできる (s.dlg.open = true)
+  createDialog: (props?: unknown, ...children: unknown[]) => ((props?: unknown, ...children: unknown[]) => unknown) & { open?: boolean };
   createToast: () => ((props?: unknown) => unknown) & { show: (msg: string, opts?: unknown) => void };
   applyTheme: (el: Element, opts: unknown) => void;
   injectStyles: (doc?: Document) => void;
@@ -52,17 +53,19 @@ describe('実ブラウザ smoke: ricdom + ricdom/ui の IIFE 2 本 + CSS <link>'
     expect(typeof ricdomUI!.createDialog).toBe('function');
 
     document.body.innerHTML = '<div id="app"></div>';
-    // 部品は state に置く (最初の描画の前に登録される)。作る・変える・描くは同じ形で呼ぶ
+    // 部品は state に置く (最初の描画の前に登録される)。dialog は画面に場所が無いので render では呼ばず
+    // (2.0.0-alpha.48)、開くボタンはアプリが書く
     type Dlg = ReturnType<RicdomUiGlobal['createDialog']>;
-    ricdom!.createApp('#app', { dlg: ricdomUI!.createDialog({ title: 'smoke' }, '本文') }, (s: { dlg: Dlg }) => [
-      { tag: 'button', onclick: () => { s.dlg({ open: true }); }, children: ['開く'] },
-      s.dlg(),
-    ]);
+    ricdom!.createApp('#app', { dlg: ricdomUI!.createDialog({ title: 'smoke' }, '本文') }, (s: { dlg: Dlg }) => ({
+      tag: 'button',
+      onclick: () => { s.dlg.open = true; },
+      children: ['開く'],
+    }));
 
-    const trigger = document.querySelector('#app button') as HTMLElement;
-    expect(trigger).not.toBeNull(); // 最初の描画 (createApp の中) で、もう出ている
+    const opener = document.querySelector('#app button') as HTMLElement;
+    expect(opener).not.toBeNull(); // 最初の描画 (createApp の中) で、もう出ている
     await flush(100);
-    await userEvent.click(trigger);
+    await userEvent.click(opener);
     await flush(300);
 
     const dialogEl = document.querySelector('[role="dialog"]');
@@ -117,12 +120,12 @@ describe('実ブラウザ smoke: ricdom + ricdom/ui の IIFE 2 本 + CSS <link>'
   // 独立した IIFE (dist/ricdom-md-editor.iife.min.js, globalName `ricdomMdEditor`) として
   // 配布されるため、`ricdom-ui.iife.min.js` を読んでいなくても単体で読み込める
   // (見た目は結局 ricdom-ui.css が要る — src/mdEditor/index.ts 参照)。
-  it('dist/ricdom-md-editor.iife.min.js を読み込むと globalThis.ricdomMdEditor.createMdEditor が使える', async () => {
+  it('dist/ricdom-md-editor.iife.min.js を読み込むと globalThis.ricdomMdEditor.createUiMdEditor が使える', async () => {
     const mdEditorCode = await commands.readFile('dist/ricdom-md-editor.iife.min.js');
     await loadScript(mdEditorCode);
 
-    const ricdomMdEditor = (window as unknown as { ricdomMdEditor?: { createMdEditor: () => unknown } }).ricdomMdEditor;
+    const ricdomMdEditor = (window as unknown as { ricdomMdEditor?: { createUiMdEditor: () => unknown } }).ricdomMdEditor;
     expect(ricdomMdEditor).toBeTruthy();
-    expect(typeof ricdomMdEditor!.createMdEditor).toBe('function');
+    expect(typeof ricdomMdEditor!.createUiMdEditor).toBe('function');
   });
 });

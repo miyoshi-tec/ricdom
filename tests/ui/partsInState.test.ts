@@ -3,8 +3,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
-import { createTabs } from '../../src/ui/tabs.js';
-import { createSplitter } from '../../src/ui/splitter.js';
+import { createUiTabs } from '../../src/ui/tabs.js';
+import { createUiSplitter } from '../../src/ui/splitter.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 
 const dialogEl = (): Element | null => document.querySelector('[role="dialog"]');
@@ -57,7 +57,7 @@ describe('state に置いた部品は、登録される', () => {
   it('キーを消すと破棄される。unmount でも破棄される', () => {
     setupApp();
     const a = createDialog();
-    const b = createTabs({ items: [] });
+    const b = createUiTabs({ items: [] });
     const disposeA = vi.spyOn(a, 'dispose');
     const disposeB = vi.spyOn(b, 'dispose');
     const app = createApp('#app', { a, b } as { a?: typeof a; b: typeof b }, () => ({ tag: 'div' }));
@@ -145,7 +145,7 @@ describe('部品の状態は、props で読み、部品を呼んで変える', (
   it('tabs の value と splitter の size・open も同じ形', () => {
     setupApp();
     const items = [{ key: 'a', label: 'A', children: 'body a' }, { key: 'b', label: 'B', children: 'body b' }];
-    const app = createApp('#app', { tabs: createTabs({ items, value: 'b' }), split: createSplitter({ side: 'side', size: 300 }, 'main') }, (s) => ({
+    const app = createApp('#app', { tabs: createUiTabs({ items, value: 'b' }), split: createUiSplitter({ side: 'side', size: 300 }, 'main') }, (s) => ({
       tag: 'div',
       children: [s.tabs(), s.split()],
     }));

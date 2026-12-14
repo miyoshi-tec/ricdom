@@ -26,7 +26,7 @@ here, see [SPEC.md](SPEC.md).
 4. [Wiring up inputs](#4-wiring-up-inputs)
 5. [Components that keep state](#5-components-that-keep-state)
 6. [Theme and CSS](#6-theme-and-css)
-7. [Dialog and popup](#7-dialog-and-popup)
+7. [Dialog, menu and popover](#7-dialog-menu-and-popover)
 8. [The tweak panel](#8-the-tweak-panel)
 9. [Islands: coexisting with a `<canvas>`](#9-islands-coexisting-with-a-canvas)
 10. [Markdown-colored textarea](#10-markdown-colored-textarea)
@@ -315,11 +315,22 @@ whenever you need custom logic in the handler instead of a straight assignment.
 Stateless components (everything in the previous chapter) are just functions you call.
 Components whose name starts with `create` are different: each one keeps settings and a
 state of its own (open or closed, the selected tab, a size), and some need somewhere to
-render into, like a dialog. `ricdom/ui` has eleven of them — `createDialog`, `createPopup`,
-`createDropdown`, `createTooltip`, `createTabs`, `createAccordion`, `createCollapseBox`,
-`createSplitter`, `createScrollPane`, `createTweakPanel`, `createToast` —
-and `ricdom/md-editor` adds `createMdEditor` (chapter 10). All of them are written by the
-same four rules. ([SPEC.md §6](SPEC.md#6-parts-and-the-component-contract) calls them *parts*
+render into, like a dialog. `ricdom/ui` has eleven of them — `createDialog`, `createMenu`,
+`createPopover`, `createUiTooltip`, `createUiTabs`, `createUiAccordion`, `createUiCollapseBox`,
+`createUiSplitter`, `createUiScrollPane`, `createUiTweakPanel`, `createToast` —
+plus `createTheme` (chapter 6), and `ricdom/md-editor` adds `createUiMdEditor` (chapter 10).
+All of them are written by the same four rules.
+
+The name says how `render` uses one:
+
+| Name | Where it goes | Called in `render`? |
+|---|---|---|
+| `ui…` | nowhere: it is a function | yes, where it shows |
+| `create…` (dialog, menu, popover, toast, theme) | the first level of the app's state | no: it has no place on the page |
+| `createUi…` (tabs, accordion, collapse box, splitter, scroll pane, tweak panel, tooltip, Markdown editor) | the first level of the app's state | yes, where it shows |
+
+A dialog, a menu and a popover have no button of their own: a button you write opens them
+(`s.dlg.open = true`, `s.menu.openAt(button)`). ([SPEC.md §6](SPEC.md#6-parts-and-the-component-contract) calls them *parts*
 and has the full contract.)
 
 ### Rule 1: put it on the first level of the app's state
@@ -340,15 +351,15 @@ other way to register one.
 
 A toast has no place on the page, so this `render` does not call `s.toast()` at all (the
 development build warns if it does): having it in the state and calling `s.toast.show()` is enough. Components
-that do draw something — a dialog with its button, a menu, tabs — are called inside `render`,
-as rule 2 shows.
+that show in a place on the page — the `createUi…` ones, such as tabs — are called inside
+`render`, as rule 2 shows.
 
-- **Adding one later** is an assignment: `app.menu = createPopup({ … }, …)`.
+- **Adding one later** is an assignment: `app.menu = createMenu({ … }, …)`.
 - **It is disposed** (its listeners are removed) when you assign another value to the key, when
   you `delete app.menu`, and when you call `app.unmount()`, which also removes from the page
   what the app drew.
 - **A number of components that is not known in advance** (one editor per open document) uses
-  computed keys: `app['editor-' + id] = createMdEditor({ … })`, and `delete app['editor-' + id]`
+  computed keys: `app['editor-' + id] = createUiMdEditor({ … })`, and `delete app['editor-' + id]`
   when the document closes.
 - **A component that is not on the first level logs one `console.error` and draws nothing.**
   That is the case for one made inside `render` (a new one at every draw, which could not keep
@@ -368,22 +379,27 @@ on where it is written:
 | | You write | What happens |
 |---|---|---|
 | Make | `createDialog(props, ...children)`, in the state | The component starts with these settings and this content. Props that are required are required here (the types say which) |
-| Draw | `s.dlg()`, inside `render`, where it shows on the page | Returns the node to put in the tree, from what the component holds. A component with no place on the page (a toast, the theme, a dialog or menu without `trigger`) is not called in `render` |
+| Draw | `s.tabs()`, inside `render`, where it shows on the page | Returns the node to put in the tree, from what the component holds. Only a `createUi…` component has a place on the page; a `create…` one is not called in `render` |
 | Change | `s.dlg.open = true`, or `s.dlg(props, ...children)`, outside `render` (an event handler, a timer, a `fetch` callback) | The two are the same. The given props are merged into the ones it holds. Children, if you give any, replace the old ones: an empty array or `null` empties it, writing none keeps them. For a list that can become empty, pass the array (`s.dlg(items)`), not a spread (`...items` of nothing is no argument). The component asks for a new draw |
 | Read | `s.dlg.open`, `s.tabs.value` | What it holds now |
 
 ```js
 import { createApp } from 'ricdom';
-import { createDialog, uiButton, uiRow, uiText } from 'ricdom/ui';
+import { createDialog, createUiTabs, uiButton, uiText } from 'ricdom/ui';
 
 createApp(
   '#app',
-  { dlg: createDialog({ title: 'About', trigger: 'About…' }, 'ricdom is a small UI library.') }, // make
-  (s) => uiRow(
-    s.dlg(),                                                                    // draw: the button that opens it
-    uiButton({ onclick: () => { s.dlg.open = true; } }, 'Open from code'),      // change
-    uiText(s.dlg.open ? 'The dialog is open' : 'The dialog is closed'),         // read
-  ),
+  {
+    dlg: createDialog({ title: 'About' }, 'ricdom is a small UI library.'),       // make
+    tabs: createUiTabs({ items: [                                               // make
+      { key: 'home', label: 'Home', children: (s) => [
+        uiButton({ onclick: () => { s.dlg.open = true; } }, 'About…'),          // change: opens the dialog
+        uiText(s.dlg.open ? 'The dialog is open' : 'The dialog is closed'),     // read
+      ] },
+      { key: 'help', label: 'Help', children: 'Nothing here yet.' },
+    ] }),
+  },
+  (s) => s.tabs(),                                                              // draw: the tabs show here
 );
 ```
 
@@ -424,11 +440,11 @@ createApp(
   {
     name: 'Rin',
     dlg: createDialog(
-      { title: (s) => `Edit ${s.name}`, trigger: uiButton('Edit') },   // a function: follows s.name
-      (s) => bindInput(s, 'name'),                                     // a function: this is how content reaches `s`
+      { title: (s) => `Edit ${s.name}` },        // a function: follows s.name
+      (s) => bindInput(s, 'name'),               // a function: this is how content reaches `s`
     ),
   },
-  (s) => s.dlg(),
+  (s) => uiButton({ onclick: () => { s.dlg.open = true; } }, 'Edit'),
 );
 ```
 
@@ -443,7 +459,7 @@ value into its own props and calls `onOpenChange(next, detail)` / `onValueChange
 `onSizeChange(next, detail)` if you gave one. `next` is the new value. `detail` is an object, the
 same for every component: `detail.reason` is `'user'`, or `'api'` when your code changed the prop
 outside `render` (`s.tabs({ value: 'b' })`). A dialog says what was used in place of `'user'`
-(`'trigger'`, `'close-button'`, `'escape'`, `'overlay'`); an accordion adds `detail.key`, a tweak
+(`'close-button'`, `'escape'`, `'overlay'`); an accordion adds `detail.key`, a tweak
 panel `detail.path`, for the item that was pressed.
 
 If your own state should decide, give the prop as a function and write the state in the
@@ -451,13 +467,13 @@ handler. The component then does not overwrite the prop; it only calls the handl
 
 ```js
 import { createApp } from 'ricdom';
-import { createTabs } from 'ricdom/ui';
+import { createUiTabs } from 'ricdom/ui';
 
 const app = createApp(
   '#app',
   {
     page: 'two',
-    tabs: createTabs({
+    tabs: createUiTabs({
       value: (s) => s.page,                              // the app's state decides
       onValueChange: (next) => { app.page = next; },     // the user picked a tab: write the state
       items: [
@@ -482,18 +498,17 @@ returns a part of it.)
 
 | Name | Meaning | Components |
 |---|---|---|
-| `open` (`true` / `false`) | shown or hidden | dialog, popup, dropdown, collapse box, splitter (its side area) |
+| `open` (`true` / `false`) | shown or hidden. A menu and a popover open at a place, so they open with `openAt(element or point)`; `open = false` closes them | dialog, menu, popover, collapse box, splitter (its side area) |
 | `value` | what is selected | tabs (one key), accordion (an array of the open keys) |
 | `size` | pixels | splitter |
 | `onOpenChange` / `onValueChange` / `onSizeChange` | called when it changes | as above. The tweak panel has `openFolders` (an array of paths) and `onOpenFoldersChange` |
 | `placement` | on which side | tooltip, splitter |
 | `variant` | the kind of look | `uiButton`, `uiText`, tabs, and the option of `toast.show(message, { variant })` |
-| `trigger` | the button that opens it | dialog, popup, dropdown |
 | `title`, `actions`, `side`, `content` | heading and footer buttons (dialog), side area (splitter), hint (tooltip) | |
 | `items: [{ key, label, children }]` | a list of sections | tabs, accordion |
 
 Attributes and DOM events keep their HTML names (`class`, `disabled`, `aria-label`, `onclick`).
-`createToast()` takes no arguments: the toast only has `show()`. `createMdEditor` uses `value` and
+`createToast()` takes no arguments: the toast only has `show()`. `createUiMdEditor` uses `value` and
 `oninput`, the names of a `<textarea>`.
 
 ### One component at several places
@@ -524,9 +539,13 @@ Each of these runs without an exception, so it helps to know them. The developme
   called** *(dev warning)*. `uiButton({ disabled: (s) => s.busy }, 'Save')` sets nothing. "A
   function is called at every draw" is a rule of the `create…` components only. In a tree, write
   the expression: `uiButton({ disabled: s.busy }, 'Save')`.
-- **`open` of a popup or a dropdown takes a value, not a function** *(dev warning, and a type
+- **`open` of a menu or a popover takes a value, not a function** *(dev warning, and a type
   error)*. A menu closes itself (a press outside, a scroll, `Escape`, selecting an item, another
   menu opening), so the component decides, and your app hears of it through `onOpenChange`.
+- **`s.menu.open = true` does not open a menu or a popover** *(dev warning)*. It opens at a
+  place: `s.menu.openAt(button)`.
+- **Calling a `create…` component in `render`** (`s.dlg()`, `s.toast()`) *(dev warning)*. It has
+  no place on the page; only `createUi…` components are called in `render`.
 - **A prop the component does not have, or a value of the wrong shape** (`value: 'a'` for an
   accordion, which takes an array of keys) *(dev warning)*. The same goes for an option that
   `toast.show()` does not have. The production build says nothing.
@@ -631,7 +650,7 @@ window.api.save(JSON.parse(JSON.stringify(app.notes)));    // or a plain copy
 ### Frosted glass over the desktop (Electron)
 
 `glass`/`glass-dark` (`2.0.0-alpha.18`) model Windows 11 Acrylic / iOS translucency:
-floating surfaces (dialog, popup, dropdown, toast, tooltip, panel, the tweak panel) get a
+floating surfaces (dialog, menu, popover, toast, tooltip, panel, the tweak panel) get a
 `backdrop-filter` blur via the `--ric-surface-blur` token, and controls (`uiInput` etc.)
 stay translucent (`rgba()` backgrounds) without the blur itself — see SPEC.md §8 for which
 surfaces get it and why controls don't.
@@ -669,7 +688,7 @@ carries — see SPEC.md §8).
 
 This override only clears the *page* background — `--ric-color-bg` is read solely by
 `[data-ricdom-theme]`, the paint rule on the themed element. Every
-floating/container surface (dialog, popup, toast, tooltip, dropdown, `uiPanel`, the tweak
+floating/container surface (dialog, menu, toast, tooltip, popover, `uiPanel`, the tweak
 panel) reads its own surface token instead (`--ric-color-control`, `--ric-popup-bg`,
 `--ric-panel-bg`, `--ric-tooltip-bg` — see SPEC.md §8), so those keep their own translucent
 `glass`/`glass-dark` background and stay visible over whatever desktop shows through. As of
@@ -812,11 +831,12 @@ themes, no app-side workarounds).
 
 ---
 
-## 7. Dialog and popup
+## 7. Dialog, menu and popover
 
 Accessibility (focus trap, `Escape` handling, ARIA roles) is the library's job, not yours
-— you just supply content. Give the dialog its `trigger`, the button that opens it, and draw
-`s.dlg()` where that button goes. The dialog itself appears in front of the page:
+— you just supply content. A dialog has no place on the page, so `render` does not call it
+(the development build warns if it does). A button of yours opens it with
+`s.dlg.open = true`, and the dialog itself appears in front of the page:
 
 ```js
 import { createApp } from 'ricdom';
@@ -828,7 +848,6 @@ createApp(
     dlg: createDialog(
       {
         title: 'Are you sure?',
-        trigger: uiButton('Delete item'),
         actions: (s) => [
           uiButton({ variant: 'primary', onclick: () => { /* ... */ s.dlg({ open: false }); } }, 'Delete'),
         ],
@@ -836,20 +855,16 @@ createApp(
       'This cannot be undone.',
     ),
   },
-  (s) => s.dlg(),
+  (s) => uiButton({ onclick: () => { s.dlg.open = true; } }, 'Delete item'),
 );
 ```
 
 `actions` is given as a function so that its button reaches the dialog through `s` (chapter 5,
-rule 3). `trigger` is an ordinary button, with any look and attributes you like; the dialog adds
-the click and the ARIA attributes. For a plain button, its text is enough: `trigger: 'Delete item'`.
-
-To open the dialog from your own code instead — a menu item, a keyboard shortcut, the answer
-of a `fetch` — leave `trigger` out and change `open`. Without `trigger` the dialog has no place
-on the page, so `render` does not call it (the development build warns if it does); it opens,
-follows the state and closes without the call. Its content functions run at every draw while it
-is closed too, so keep costly work out of them (compute it when its inputs change, and keep the
-result in the state).
+rule 3). The button that opens it is an ordinary button of yours; it needs no ARIA attribute.
+Anything else can open the dialog in the same way — a menu item, a keyboard shortcut, the answer
+of a `fetch`. The dialog opens, follows the state and closes without being called in `render`.
+Its content functions run at every draw while it is closed too, so keep costly work out of them
+(compute it when its inputs change, and keep the result in the state).
 
 ```js
 s.dlg.open = true;         // opens it (outside `render`); `false` closes it
@@ -868,7 +883,7 @@ createDialog(
   {
     title: 'Are you sure?',
     open: (s) => s.showDialog,
-    onOpenChange: (next, detail) => { app.showDialog = next; }, // detail.reason: 'close-button' | 'escape' | 'overlay' | 'trigger' | 'api'
+    onOpenChange: (next, detail) => { app.showDialog = next; }, // detail.reason: 'close-button' | 'escape' | 'overlay' | 'api'
   },
   'This cannot be undone.',
 )
@@ -891,50 +906,62 @@ field was never focused by the test), while a real user's mouse click on that sa
 does move focus away from the input first, un-blocking the write. Write the test the way a
 real click behaves: `resetBtn.focus(); resetBtn.click();`.
 
-`createPopup` is written in the same way, for a `role="menu"` dropdown menu with arrow-key
-navigation built in. Its children are the menu items:
+`createMenu` is a list of commands: a `role="menu"` menu with arrow-key navigation built in.
+Its children are the menu items. It has no place on the page either; it opens at a place you
+give: `s.menu.openAt(button)` opens it below that button (above it if there is no room), and the
+same button closes it again. The button is yours. A menu button says so to screen readers:
+give it `'aria-haspopup': 'menu'` and `'aria-expanded'`:
 
 ```js
 import { createApp } from 'ricdom';
-import { createPopup, uiButton } from 'ricdom/ui';
+import { createMenu, uiButton } from 'ricdom/ui';
 
 createApp(
   '#app',
   {
-    menu: createPopup(
-      { trigger: uiButton({ variant: 'ghost', 'aria-label': 'Actions' }, '⋯') },
+    menu: createMenu(
       uiButton({ onclick: () => { /* ... */ } }, 'Rename'),
       uiButton({ onclick: () => { /* ... */ } }, 'Delete'),
     ),
   },
-  (s) => s.menu(),
+  (s) => uiButton(
+    {
+      variant: 'ghost',
+      'aria-label': 'Actions',
+      'aria-haspopup': 'menu',
+      'aria-expanded': String(s.menu.open),
+      onclick: (e) => s.menu.openAt(e.currentTarget),
+    },
+    '⋯',
+  ),
 );
 ```
 
-`Escape`, focus trapping/restoration, and outside-click dismissal all work without any
-further code on your part. Selecting a menuitem also closes the menu by default (pass
-`closeOnSelect: false` for a checkbox-style menu that should stay open).
+`Escape`, focus trapping/restoration (the focus goes back to the button), and outside-click
+dismissal all work without any further code on your part. Selecting a menuitem also closes the
+menu by default (pass `closeOnSelect: false` for a checkbox-style menu that should stay open).
 
-`trigger` works as for the dialog: an ordinary button, or just its text (`trigger: 'File'`).
-`createDropdown`, for content that is not a menu, takes `trigger` in the same way. Both close
-by themselves, so their `open` takes a value only, not a function: `s.menu.open = false`
-closes the menu from your code, `s.menu.open` tells whether it is open, and
-`onOpenChange` tells you when that changes. A menu without a `trigger` opens where you say:
-`s.menu.openAt(event)` for a context menu, `s.menu.openAt(element)` for one "…" menu shared by
-every row of a list.
+`createPopover` is for content that is not a menu (checkboxes, a small form): a click inside
+does not close it, and it is never narrower than the button it opens from. It opens in the same
+way, with `openAt`; its button gets `'aria-expanded'` but not `'aria-haspopup': 'menu'`.
+Both close by themselves, so their `open` is read and closed only: `s.menu.open` tells whether
+it is open, `s.menu.open = false` closes it from your code, and `onOpenChange` tells you when that
+changes. Opening needs a place, so `s.menu.open = true` does nothing (the development build
+warns). `openAt` also takes a point: `s.menu.openAt(event)` for a context menu. One menu can
+serve every row of a list: each row's "…" button calls `s.menu.openAt(e.currentTarget)`.
 
-`createAccordion` keeps the keys of its open sections in `value` (`value: ['a']` opens section A
+`createUiAccordion` keeps the keys of its open sections in `value` (`value: ['a']` opens section A
 at first). Your code changes it like any other prop — for example, a "Close all" button that
 no header click could express on its own:
 
 ```js
 import { createApp } from 'ricdom';
-import { createAccordion, uiButton, uiCol } from 'ricdom/ui';
+import { createUiAccordion, uiButton, uiCol } from 'ricdom/ui';
 
 createApp(
   '#app',
   {
-    acc: createAccordion({
+    acc: createUiAccordion({
       value: ['a'],
       items: [
         { key: 'a', label: 'Section A', children: '...' },
@@ -959,17 +986,17 @@ for the tabs in chapter 5.
 
 For quickly exposing a set of parameters to adjust live — useful for prototyping visual
 effects, calibrating a simulation, or building an internal debug panel —
-`createTweakPanel` turns a plain data object into a full parameter panel automatically:
+`createUiTweakPanel` turns a plain data object into a full parameter panel automatically:
 
 ```js
 import { createApp } from 'ricdom';
-import { createTweakPanel } from 'ricdom/ui';
+import { createUiTweakPanel } from 'ricdom/ui';
 
 createApp(
   '#app',
   {
     params: { size: 10, color: '#ff0000', spin: true },
-    tweak: createTweakPanel({ title: 'Params', data: (s) => s.params }),
+    tweak: createUiTweakPanel({ title: 'Params', data: (s) => s.params }),
   },
   (s) => s.tweak(),
 );
@@ -993,10 +1020,10 @@ A folder can show a one-line `summary` in its header while it is closed (it disa
 folder opens, and is clipped with an ellipsis if it doesn't fit). The panel keeps the folders
 that are open in `openFolders`, an array of dot paths such as `'border'` or `'outer.inner'`, and
 calls `onOpenFoldersChange(next, detail)` when the user opens or closes one (`detail.path` is that folder). As for
-`createAccordion`, give `openFolders` as a function to keep it in your own state:
+`createUiAccordion`, give `openFolders` as a function to keep it in your own state:
 
 ```js
-createTweakPanel({
+createUiTweakPanel({
   data: (s) => s.params,
   keys: (s) => ({ border: { summary: `${s.params.border.width}px` } }),  // shown only while closed
   openFolders: (s) => s.folders,                                          // ['border']
@@ -1055,19 +1082,19 @@ to be found by inspection, not by running the app):
 ## 10. Markdown-colored textarea
 
 `ricdom/md-editor` is a separate, opt-in subpath — importing `ricdom/ui` alone never pulls
-it in. It gives you `createMdEditor`, which behaves exactly like `uiTextarea` (§4) but
+it in. It gives you `createUiMdEditor`, which behaves exactly like `uiTextarea` (§4) but
 colors the Markdown syntax as you type, VS Code-style:
 
 ```js
 import { createApp } from 'ricdom';
-import { createTweakPanel } from 'ricdom/ui'; // unrelated, just showing ricdom/ui still works
-import { createMdEditor } from 'ricdom/md-editor';
+import { createUiTweakPanel } from 'ricdom/ui'; // unrelated, just showing ricdom/ui still works
+import { createUiMdEditor } from 'ricdom/md-editor';
 
 const app = createApp(
   '#app',
   {
     body: '# Notes\n\nWrite **Markdown** here.',
-    md: createMdEditor({ value: (s) => s.body, oninput: (ev) => { app.body = ev.target.value; } }),
+    md: createUiMdEditor({ value: (s) => s.body, oninput: (ev) => { app.body = ev.target.value; } }),
   },
   (s) => s.md(),
 );
@@ -1094,7 +1121,7 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 <script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-md-editor.iife.min.js"></script>
 ```
 
-`ricdomMdEditor.createMdEditor` is then available as its own global — see
+`ricdomMdEditor.createUiMdEditor` is then available as its own global — see
 `examples/09-markdown.html` for a full working page. As everywhere, the `ricdom-ui.css`
 `<link>` goes **before your own stylesheet**.
 

@@ -1,56 +1,50 @@
-// ricdom/ui — createPopup (設計書 §3.4 部品契約 + §5/付録 E a11y)
+// ricdom/ui — createMenu (設計書 §3.4 部品契約 + §5/付録 E a11y)。2.0.0-alpha.47 までの名前は createPopup
+// (2.0.0-alpha.48 で、中身が命令の一覧であることを名前で表すよう改名し、開くボタン (trigger) を廃止。設計書 §77)
 //
 // v1 (ric_ui/popup/create_ui_popup.js) を「menu に絞った」形で再設計し、a11y を新規実装する。
 // v1 との相違点:
 //   - v1 は label/icon/chevron の 3 モードを持つ汎用ドロップダウン (旧 dropdown/menu 統合) だったが、
 //     設計書 E の記述 (aria-haspopup="menu" / role="menu" / menuitem 自動付与) に合わせて
 //     「トリガー + role=menu の本体」に絞ったメニュー部品として実装し直した
-//     (v1 の label/icon モード相当は `createDropdown` として別部品に分離、
+//     (v1 の label/icon モード相当は `createPopover` (旧 createDropdown) として別部品に分離、
 //     設計書 §13 で確定済みの方針)。
 //   - 矢印キー (↑↓) での項目間移動・Home/End・Esc でトリガーへ復帰を新規実装 (a11y、v1 未対応)。
 //   - 排他制御 (他の popup を閉じる) は
 //     `internal/exclusiveRegistry.ts` (host.app 単位、v1 の無制限成長するモジュール
-//     レベル `_popup_registry` の後継、B13 解消) を使って実装した。createDropdown と
+//     レベル `_popup_registry` の後継、B13 解消) を使って実装した。createPopover と
 //     同じレジストリを共有する (「popup 系」全体で 1 つ開いたら他を閉じる、v1 踏襲)。
 //   - 位置計算 (below/above flip・横 clamp) は `internal/popupPosition.ts` に切り出し、
-//     createDropdown / createTooltip と共有する (重複を作らない)。
+//     createPopover / createUiTooltip と共有する (重複を作らない)。
 //
 // 使い方:
-//   置く: createApp('#app', { menu: createPopup({ trigger: uiButton({ variant: 'ghost', 'aria-label': '操作' }, '⋯') }, uiButton({ onclick: … }, '削除')) }, …)
-//   描く: s.menu()  → 開く働きを足したボタン。   閉じる: s.menu.open = false
-//   任意の座標に開く: s.menu.openAt(event) / s.menu.openAt({ x, y })。trigger を渡さないメニューは、画面に場所が無いので
-//   render では呼ばない。中身は作るときに渡す (state に合わせるなら関数 (s) => 項目)
-// 描くたびの仕事 (子を今の値にする・リスナーの付け外し) は renderPortal で行う。render で呼ばれなくても動く
-// (2.0.0-alpha.48、設計書 §77)。
+//   置く: createApp('#app', { menu: createMenu(uiButton({ onclick: … }, '削除')) }, …)
+//   開く: アプリのボタンから s.menu.openAt(ev.currentTarget)。点に開く: s.menu.openAt(event) / s.menu.openAt({ x, y })
+//   閉じる: s.menu.open = false。画面に場所が無いので render では呼ばない。中身は作るときに渡す
+//   (state に合わせるなら関数 (s) => 項目)。開くボタンの aria-haspopup="menu" と aria-expanded はアプリが書く
+// 描くたびの仕事 (子を今の値にする・リスナーの付け外し) は renderPortal で行う (2.0.0-alpha.48、設計書 §77)。
 
 import type { ClassValue, RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, type Host } from './internal/component.js';
 import { bakedDevMode, isDevMode, mergeClass, UI_ROLE } from './internal/pureHelpers.js';
 import { registerExclusive, unregisterExclusive } from './internal/exclusiveRegistry.js';
-import { createFloatingMenu } from './internal/floatingMenu.js';
+import { createFloatingMenu, type OpenAtPoint } from './internal/floatingMenu.js';
 import { div } from './internal/tags.js';
-import { asTrigger } from './internal/trigger.js';
 
 /** 子はメニュー項目 (各要素に role="menuitem" が自動付与される) */
-export interface PopupProps {
+export interface MenuProps {
   /**
-   * 開いているか。true でトリガーの位置に開き、false で閉じる。値だけで、関数では渡せない (型でも弾く)。
-   * メニューは、外側を押す・スクロール・Escape・項目を選ぶ・他のメニューが開く、で自分から閉じる。開く場所
-   * (トリガーか `openAt` の点・要素) も部品が持つ。開閉を決めるのは部品で、アプリは `onOpenChange` で知る
-   * (HTML の popover と同じ分け方。設計書 §70.7)。
+   * 開いているか。読むと今の状態。false を渡すと閉じる。開くのは `openAt()` (開く場所が要るため。true を
+   * 渡すと開発用のビルドで警告し、何もしない)。値だけで、関数では渡せない (型でも弾く)。
+   * メニューは、外側を押す・スクロール・Escape・項目を選ぶ・他のメニューが開く、で自分から閉じる。
+   * 開閉を決めるのは部品で、アプリは `onOpenChange` で知る (HTML の popover と同じ分け方。設計書 §70.7)。
    */
   open?: boolean;
-  /** 開いた・閉じたときに呼ばれる。`detail.reason` は `'user'` (トリガー・Escape・外側を押す・項目を選ぶ、など)、アプリが `s.menu({ open })` で変えたときは `'api'` */
+  /** 開いた・閉じたときに呼ばれる。`detail.reason` は `'user'` (openAt・Escape・外側を押す・項目を選ぶ、など)、アプリが `s.menu.open = false` で閉じたときは `'api'` */
   onOpenChange?: (next: boolean, detail: { reason: 'user' | 'api' }) => void;
-  // trigger の省略 (openAt 専用のメニュー) は 2.0.0-alpha.27 で追加。
-  /** 開くボタン。`uiButton(…)` をそのまま渡す。ボタンを含まないもの (文字・アイコン) は、ふつうの
-   *  uiButton の中身になる。省略すると何も描かず、`openAt()` 専用のメニューになる — 行ごとの「…」
-   *  メニューを 1 つの部品で賄う使い方 (SPEC §10.3.1f)。 */
-  trigger?: RicNode | RicNode[];
   // 2.0.0-alpha.3 #10 で追加。
   /**
    * menuitem の活性化 (click。button 項目なら Enter/Space は native click として発火する)
-   * で自動的に閉じてトリガーへフォーカス復帰するか (APG menu button パターン、既定 true)。
+   * で自動的に閉じて開いた元へフォーカス復帰するか (APG menu button パターン、既定 true)。
    * チェック型メニュー (選択後も開いたままにしたい) 向けの opt-out。
    * `disabled: true` または `aria-disabled="true"` の項目には無関係に効かない (そもそも
    * 活性化とみなさない)。role を明示的に上書きした項目 (`role !== 'menuitem'`、例:
@@ -59,27 +53,21 @@ export interface PopupProps {
   closeOnSelect?: boolean;
 }
 
-export interface PopupPoint {
-  x?: number;
-  y?: number;
-  clientX?: number;
-  clientY?: number;
-  target?: EventTarget | null;
-}
+export type { OpenAtPoint };
 
-export interface PopupInstance extends Component<PopupProps, RicNode, 'open'> {
-  // 点に開く形は v1 v0.4.3 継承。要素を渡す形は 2.0.0-alpha.27 で追加。
+export interface MenuInstance extends Component<MenuProps, RicNode, 'open'> {
+  // 点に開く形は v1 v0.4.3 継承。要素を渡す形は 2.0.0-alpha.27 で追加。開く入口はこれだけ (2.0.0-alpha.48)。
   /**
-   * trigger ボタンを使わずに開く。
+   * 開く。
+   * - `openAt(element)`: その要素の下端の直下 (入らなければ上端の直上) に開く。アプリの開くボタンや、
+   *   行ごとの「…」ボタンを渡す。同じ要素で開いているときに再度呼ぶと閉じ、別の要素なら 1 回でそちらへ
+   *   開き直す。閉じたらその要素へフォーカスを戻す
    * - `openAt({ x, y })` / `openAt(mouseEvent)`: その点に開く (右クリックのコンテキストメニュー等)
-   * - `openAt(element)`: その要素の下端の直下 (入らなければ上端の直上) に、トリガーから開くときと
-   *   同じ規則で開く。行ごとの「…」ボタンを渡す使い方。同じ要素で開いている
-   *   ときに再度呼ぶと閉じ、別の要素なら 1 回でそちらへ開き直す。閉じたらその要素へフォーカスを戻す
    *
    * 型に `EventTarget | null` があるのは、`openAt(ev.currentTarget)` をそのまま書けるようにするため
    * (DOM の型では `currentTarget` は `EventTarget | null`)。要素でも点でもないものを渡すと、エラーを出して何もしない
    */
-  openAt(point: PopupPoint | Element | EventTarget | null): void;
+  openAt(point: OpenAtPoint | Element | EventTarget | null): void;
 }
 
 let nextPopupId = 0;
@@ -140,22 +128,20 @@ const wrapMenuItem = (node: RicNode, opts: WrapMenuItemOptions): RicNode => {
 };
 
 /**
- * `role="menu"` のドロップダウンメニューを作る。状態を持つため、state の 1 段目に置く。
- *   createApp('#app', { menu: createPopup({ trigger: uiButton('⋯') }, uiButton({ onclick: … }, '削除')) }, (s) => s.menu())
+ * `role="menu"` のメニュー (命令の一覧) を作る。状態を持つため、state の 1 段目に置く。画面に場所が無いので
+ * render では呼ばず、アプリのボタンから openAt で開く。
+ *   createApp('#app', { menu: createMenu(uiButton({ onclick: … }, '削除')) }, (s) => uiButton(
+ *     { 'aria-haspopup': 'menu', 'aria-expanded': String(s.menu.open), onclick: (ev) => s.menu.openAt(ev.currentTarget) }, '⋯'))
  */
-export const createPopup: (...args: CreateArgs<PopupProps, RicNode, 'open'>) => PopupInstance = (...args: unknown[]) => {
+export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => MenuInstance = (...args: unknown[]) => {
   const id = ++nextPopupId;
   const bodyMarker = `ricdom-popup-${id}`;
-  const guard: AttachGuard = createAttachGuard('createPopup', { topLayer: true, args });
+  const guard: AttachGuard = createAttachGuard('createMenu', { topLayer: true, args });
 
   let menuChildrenLast: RicNode[] = [];
   let closeOnSelectLast = true;
 
   const getBodyEl = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-ricdom-popup-id="${bodyMarker}"]`));
-  // 「トリガーの上の操作か」を判定するための参照。トリガーはこの部品自身の描画結果の一部で portal の
-  // 外にあるため、getBodyEl と同じ「マーカー属性を都度クエリする」方式にする — onclick の中で要素を
-  // 変数に保持する方式だと、openAt() 経由 (トリガーを押さずに開く) では一度も更新されず古くなる。
-  const getTriggerEl = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-ricdom-popup-trigger-id="${bodyMarker}"]`));
 
   const getMenuItems = (): HTMLElement[] => {
     const body = getBodyEl();
@@ -186,34 +172,21 @@ export const createPopup: (...args: CreateArgs<PopupProps, RicNode, 'open'>) => 
     }
   };
 
-  // 開閉の状態・外側の操作で閉じる処理・実測して置く処理は createDropdown と共有する
-  // (internal/floatingMenu.ts)。同じ排他の登録簿も共有し、「popup 系」全体で 1 つ開いたら他を閉じる。
-  // スクロールで閉じる判定の基準は既定のまま (本体を置く基準にした要素 = トリガーか openAt の要素。
-  // 点で開いたときは基準なし = ページのスクロールでだけ閉じる)。
-  const menu = createFloatingMenu({ host: () => guard.host, bodyEl: getBodyEl, triggerEl: getTriggerEl, onKey: handleMenuKey, onChange: (next, reason) => guard.props.onOpenChange?.(next, { reason }) });
+  // 開閉の状態・外側の操作で閉じる処理・実測して置く処理・openAt は createPopover と共有する
+  // (internal/floatingMenu.ts)。同じ排他の登録簿も共有し、「浮かぶ部品」全体で 1 つ開いたら他を閉じる。
+  // スクロールで閉じる判定の基準は、本体を置く基準にした要素 (openAt の要素。点で開いたときは基準なし =
+  // ページのスクロールでだけ閉じる)。
+  const menu = createFloatingMenu({ name: 'createMenu', host: () => guard.host, bodyEl: getBodyEl, onKey: handleMenuKey, onChange: (next, reason) => guard.props.onOpenChange?.(next, { reason }) });
 
   menu.bindOpen(guard.props);
 
-  const inst = guard.part<PopupInstance, PopupProps>(
-    (bakedDevMode ?? isDevMode()) && { trigger: 'node', closeOnSelect: 'boolean', open: 'boolean', onOpenChange: 'function', children: 'any' },
-    (props) => {
-      // trigger 省略 = openAt() 専用 (2.0.0-alpha.27)。画面に場所が無い
-      if (props.trigger === undefined) {
-        // 開発用のビルドだけ (式の形にすると、製品用のビルドで文ごと消える)
-        (bakedDevMode ?? isDevMode()) && guard.noPlace('give its items when you make it (a function (s) => items follows the state), and open it with s.key.openAt(…).');
-        return null;
-      }
-
-      return asTrigger(props.trigger, {
-        'data-ricdom-role': UI_ROLE.popupTrigger,
-        // getTriggerEl が問い合わせる安定セレクタ。getBodyEl の data-ricdom-popup-id と対になる
-        // (両方とも bodyMarker を共有する)。
-        'data-ricdom-popup-trigger-id': bodyMarker,
-        'aria-haspopup': 'menu',
-        'aria-expanded': menu.isOpen() ? 'true' : 'false',
-        // トリガー経路は基準要素として覚えない (getTriggerEl が「この上では閉じない」を担う)
-        onclick: (ev) => menu.toggleFrom(ev.currentTarget as HTMLElement),
-      });
+  const inst = guard.part<MenuInstance, MenuProps>(
+    (bakedDevMode ?? isDevMode()) && { closeOnSelect: 'boolean', open: 'boolean', onOpenChange: 'function', children: 'any' },
+    () => {
+      // 画面に場所が無い (開く場所は openAt で渡す)。render で呼ばれたら、開発用のビルドで知らせる
+      // (式の形にすると、製品用のビルドで文ごと消える)
+      (bakedDevMode ?? isDevMode()) && guard.noPlace('give its items when you make it (a function (s) => items follows the state), and open it with s.key.openAt(element) from your button.');
+      return null;
     },
   );
 
@@ -221,7 +194,7 @@ export const createPopup: (...args: CreateArgs<PopupProps, RicNode, 'open'>) => 
     const h = guard.ensure();
     if (!h) return null;
     // 描くたびの仕事。render の中で s.menu() が呼ばれたかどうかに関わらず、ここで行う
-    const [props, children] = guard.view(h) as [PopupProps, RicNode[]];
+    const [props, children] = guard.view(h) as [MenuProps, RicNode[]];
     menuChildrenLast = children;
     closeOnSelectLast = props.closeOnSelect ?? true;
     menu.syncListeners();
@@ -256,36 +229,7 @@ export const createPopup: (...args: CreateArgs<PopupProps, RicNode, 'open'>) => 
   };
 
 
-  inst.openAt = (point: PopupPoint | Element | EventTarget | null): void => {
-    // 要素の形 (2.0.0-alpha.27): 行ごとの「…」ボタン等を基準に、トリガーと同じ規則で開く。
-    // 閉じアニメーション中でも受け付ける — 別の行の「…」を押すと、pointerdown で閉じ始めた直後に
-    // この click が来るため、ここで弾くと 2 回押さないと開かない。
-    if (typeof Element !== 'undefined' && point instanceof Element) {
-      const el = point as HTMLElement;
-      if (menu.isOpen() && !menu.isClosing() && menu.anchorEl() === el) {
-        menu.closeAndRestoreFocus(); // 同じ要素でもう一度 = 閉じる (トリガーの toggle と同じ)
-        return;
-      }
-      // 基準要素として覚える: この要素の上の pointerdown では閉じない (閉じると、同じ「…」を
-      // もう一度押したとき pointerdown で閉じ → click で開き直す、になり閉じられない)
-      menu.openFromElement(el, { asAnchor: true });
-      return;
-    }
-    if (menu.isClosing()) return;
-    if (!point || typeof point !== 'object') {
-      console.error('ricdom: createPopup().openAt needs an element, or an object with { x, y } or { clientX, clientY }.');
-      return;
-    }
-    // ここに来るのは点の形だけ (要素は上で return 済み。`typeof Element` の確認を挟むので TS は絞り込めない)
-    const p = point as PopupPoint;
-    const x = p.x ?? p.clientX;
-    const y = p.y ?? p.clientY;
-    if (typeof x !== 'number' || typeof y !== 'number' || Number.isNaN(x) || Number.isNaN(y)) {
-      console.error('ricdom: createPopup().openAt: x and y (or clientX and clientY) must be numbers.');
-      return;
-    }
-    menu.openAtPoint(x, y, p.target instanceof HTMLElement ? p.target : typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null);
-  };
+  inst.openAt = menu.openAt;
 
   return guard.expose(inst);
 };

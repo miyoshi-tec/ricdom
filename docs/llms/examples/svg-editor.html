@@ -22,7 +22,7 @@
 <script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
-  const { createTheme, createTweakPanel, uiButton, uiCol, uiRow, uiText } = ricdomUI;
+  const { createTheme, createUiTweakPanel, uiButton, uiCol, uiRow, uiText } = ricdomUI;
   const { circle, div, rect, svg } = tags;
 
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -41,7 +41,7 @@
     undo: [],
     // The panel shows the selected shape, so its title and rows are functions of the state.
     // One row per attribute. `get` reads it, `set` replaces the shape.
-    panel: createTweakPanel({
+    panel: createUiTweakPanel({
       title: (s) => selectedOf(s).tag,
       keys: (s) => {
         const selected = selectedOf(s);

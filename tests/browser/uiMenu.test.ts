@@ -1,11 +1,14 @@
-// 実ブラウザ回帰テスト: createPopup の矢印キー移動と openAt 位置 (設計書 F、付録 E)。
+// 実ブラウザ回帰テスト: createMenu の矢印キー移動と openAt 位置 (設計書 F、付録 E)。
+// 2.0.0-alpha.48 で開くボタン (trigger) を廃止した (設計書 §77)。開くボタンはアプリが書き、
+// その onclick から s.menu.openAt(ev.currentTarget) で開く。ここでもその書き方で確かめる。
 
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
-import { createPopup } from '../../src/ui/popup.js';
+import { uiButton } from '../../src/ui/button.js';
+import { createMenu } from '../../src/ui/menu.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, place, setupApp, until } from '../_helpers/dom.js';
+import { flush, setupApp, until } from '../_helpers/dom.js';
 
 // CSS を読み込んでおく (`.ric-popup__body { position: fixed }` が無いと、
 // 位置計算で入れる top/left の inline style が効かない — position:static のままだと
@@ -19,24 +22,35 @@ injectStyles(document);
 const menuGone = (app: HTMLElement): Promise<void> =>
   until(() => app.querySelector('[role="menu"]') === null, 'メニューが DOM から消える');
 
-describe('実ブラウザ: createPopup', () => {
+// メニューを state の 1 段目に置き、アプリが書く開くボタン (.opener) を描く。
+// 開くボタンの aria-haspopup・aria-expanded はアプリが書く (部品はボタンを持たない)。
+const mountMenu = (...args: Parameters<typeof createMenu>) => {
+  const app = setupApp();
+  const handle = createApp('#app', { menu: createMenu(...args) }, (s) =>
+    uiButton(
+      {
+        class: 'opener',
+        'aria-haspopup': 'menu',
+        'aria-expanded': String(s.menu.open),
+        onclick: (ev: MouseEvent) => s.menu.openAt(ev.currentTarget),
+      },
+      '⋯',
+    ),
+  );
+  const opener = app.querySelector('.opener') as HTMLElement;
+  return { app, handle, menu: handle.menu, opener };
+};
+
+describe('実ブラウザ: createMenu', () => {
   it('矢印キー (↓↑) でメニュー項目間をループ移動する', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu
-        ? menu(
-          { trigger: ['⋯'] },
-          { tag: 'button', class: 'ric-button', children: ['A'] },
-          { tag: 'button', class: 'ric-button', children: ['B'] },
-          { tag: 'button', class: 'ric-button', children: ['C'] },
-        )
-        : null,
+    const { app, opener } = mountMenu(
+      { tag: 'button', class: 'ric-button', children: ['A'] },
+      { tag: 'button', class: 'ric-button', children: ['B'] },
+      { tag: 'button', class: 'ric-button', children: ['C'] },
     );
-    menu = place(handle, createPopup());
     await flush();
 
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(opener);
     await flush(100); // rAF 実測フェーズを待つ
 
     const items = app.querySelectorAll('[role="menuitem"]') as NodeListOf<HTMLElement>;
@@ -58,25 +72,17 @@ describe('実ブラウザ: createPopup', () => {
   // (その先の項目へ ↓ では行けない)。矢印・Home・End は、フォーカスできる項目だけを巡る。
   // aria-disabled="true" の項目はフォーカスを受けるので、従来どおり止まる (読み上げで存在が伝わる)。
   it('矢印キーは native の disabled な項目を飛ばし、aria-disabled の項目には止まる', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu
-        ? menu(
-          { trigger: ['⋯'] },
-          { tag: 'button', class: 'ric-button', disabled: true, children: ['先頭 (無効)'] },
-          { tag: 'button', class: 'ric-button', children: ['A'] },
-          { tag: 'button', class: 'ric-button', disabled: true, children: ['無効'] },
-          { tag: 'button', class: 'ric-button', 'aria-disabled': 'true', children: ['ソフト無効'] },
-          { tag: 'button', class: 'ric-button', children: ['B'] },
-          { tag: 'button', class: 'ric-button', disabled: true, children: ['末尾 (無効)'] },
-        )
-        : null,
+    const { app, handle, opener } = mountMenu(
+      { tag: 'button', class: 'ric-button', disabled: true, children: ['先頭 (無効)'] },
+      { tag: 'button', class: 'ric-button', children: ['A'] },
+      { tag: 'button', class: 'ric-button', disabled: true, children: ['無効'] },
+      { tag: 'button', class: 'ric-button', 'aria-disabled': 'true', children: ['ソフト無効'] },
+      { tag: 'button', class: 'ric-button', children: ['B'] },
+      { tag: 'button', class: 'ric-button', disabled: true, children: ['末尾 (無効)'] },
     );
-    menu = place(handle, createPopup());
     await flush();
 
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(opener);
     await flush(100);
 
     const items = app.querySelectorAll('[role="menuitem"]') as NodeListOf<HTMLElement>;
@@ -101,22 +107,14 @@ describe('実ブラウザ: createPopup', () => {
   });
 
   it('Home/End で先頭/末尾の項目へ移動する', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu
-        ? menu(
-          { trigger: ['⋯'] },
-          { tag: 'button', class: 'ric-button', children: ['A'] },
-          { tag: 'button', class: 'ric-button', children: ['B'] },
-          { tag: 'button', class: 'ric-button', children: ['C'] },
-        )
-        : null,
+    const { app, opener } = mountMenu(
+      { tag: 'button', class: 'ric-button', children: ['A'] },
+      { tag: 'button', class: 'ric-button', children: ['B'] },
+      { tag: 'button', class: 'ric-button', children: ['C'] },
     );
-    menu = place(handle, createPopup());
     await flush();
 
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(opener);
     await flush(100);
 
     const items = app.querySelectorAll('[role="menuitem"]') as NodeListOf<HTMLElement>;
@@ -127,45 +125,49 @@ describe('実ブラウザ: createPopup', () => {
     expect(document.activeElement).toBe(items[0]);
   });
 
-  it('Esc でトリガーへフォーカスが復帰する', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null));
-    menu = place(handle, createPopup());
+  it('Esc で開いたボタンへフォーカスが復帰する', async () => {
+    const { app, opener } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
     await flush();
 
-    const trigger = app.querySelector('button')!;
-    await userEvent.click(trigger);
+    await userEvent.click(opener);
     await flush(100);
     expect(app.querySelector('[role="menu"]')).not.toBeNull();
 
     await userEvent.keyboard('{Escape}');
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).toBe(opener);
   });
 
-  it('viewport 右端近くのトリガーから開いても、本体は画面外にはみ出ない (2.0.0-alpha.2、実機バグ修正)', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu
-        ? menu(
-          { trigger: ['⋯'] },
-          { tag: 'button', class: 'ric-button', children: ['項目 A'] },
-          { tag: 'button', class: 'ric-button', children: ['項目 B'] },
-          { tag: 'button', class: 'ric-button', children: ['非常に長いメニュー項目のラベル文字列'] },
-        )
-        : null,
+  // 開くボタンの aria-expanded はアプリが s.menu.open から書く (2.0.0-alpha.48 までは部品が自分のボタンに書いていた)。
+  // s.menu.open は開閉そのものなので、開く・閉じるに合わせて描き直される
+  it('アプリが s.menu.open から書いた aria-expanded は、開く・閉じるに合わせて変わる', async () => {
+    const { app, opener } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
+    await flush();
+    expect(opener.getAttribute('aria-haspopup')).toBe('menu');
+    expect(opener.getAttribute('aria-expanded')).toBe('false');
+
+    await userEvent.click(opener);
+    await flush(100);
+    expect(opener.getAttribute('aria-expanded')).toBe('true');
+
+    await userEvent.keyboard('{Escape}');
+    await menuGone(app);
+    expect(opener.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('viewport 右端近くのボタンから開いても、本体は画面外にはみ出ない (2.0.0-alpha.2、実機バグ修正)', async () => {
+    const { app, opener } = mountMenu(
+      { tag: 'button', class: 'ric-button', children: ['項目 A'] },
+      { tag: 'button', class: 'ric-button', children: ['項目 B'] },
+      { tag: 'button', class: 'ric-button', children: ['非常に長いメニュー項目のラベル文字列'] },
     );
-    menu = place(handle, createPopup());
     await flush();
 
-    // トリガーを viewport 右端 40px の位置に固定 (report の再現条件)。
-    const trigger = app.querySelector('button')! as HTMLElement;
-    trigger.style.position = 'fixed';
-    trigger.style.top = '50px';
-    trigger.style.left = `${window.innerWidth - 40}px`;
+    // 開くボタンを viewport 右端 40px の位置に固定 (report の再現条件)。
+    opener.style.position = 'fixed';
+    opener.style.top = '50px';
+    opener.style.left = `${window.innerWidth - 40}px`;
 
-    await userEvent.click(trigger);
+    await userEvent.click(opener);
     await flush(100); // rAF 実測フェーズを待つ
 
     const body = app.querySelector('[role="menu"]') as HTMLElement;
@@ -178,23 +180,19 @@ describe('実ブラウザ: createPopup', () => {
   // #14 (2.0.0-alpha.5): 上のテストは「画面外にはみ出さない」ことしか見ていなかったため、
   // 「本体が本来より狭く測られたまま右端に張り付く」(はみ出しはしないが右マージンが消える)
   // バグは検知できていなかった。ここでは offsetWidth 自体が本来幅と一致するかを見る
-  // (dropdown 側と同じ再現方法・同じ許容差)。
+  // (popover 側と同じ再現方法・同じ許容差)。
   const LONG_TEXT = 'Alpha bravo charlie delta echo';
 
-  it('トリガー経路: viewport 右端に密着したトリガーから開いても、実測幅が本来幅より狭くならない (2.0.0-alpha.5、#14 バグ修正)', async () => {
-    const buildAndMeasure = async (triggerStyle: { left?: string; right?: string }): Promise<{ width: number; right: number }> => {
-      const app = setupApp();
-      let menu: ReturnType<typeof createPopup>;
+  it('openAt(要素) 経路: viewport 右端に密着したボタンから開いても、実測幅が本来幅より狭くならない (2.0.0-alpha.5、#14 バグ修正)', async () => {
+    const buildAndMeasure = async (openerStyle: { left?: string; right?: string }): Promise<{ width: number; right: number }> => {
       // 項目は `.ric-button` ではなく plain な div にする — `.ric-button` は
       // `white-space: nowrap` を持つため、折り返し可能な長文での再現条件 (available
       // width が狭いと折り返されて過小に測られる) が成り立たない。`.ric-popup__item`
       // 自体には white-space 指定が無いので既定 (normal、折り返し可) のまま使える。
-      const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'div', children: [LONG_TEXT] }) : null));
-      menu = place(handle, createPopup());
+      const { app, opener } = mountMenu({ tag: 'div', children: [LONG_TEXT] });
       await flush();
-      const trigger = app.querySelector('button')!;
-      Object.assign(trigger.style, { position: 'fixed', top: '50px' }, triggerStyle);
-      trigger.click();
+      Object.assign(opener.style, { position: 'fixed', top: '50px' }, openerStyle);
+      opener.click();
       await flush(100); // rAF 実測フェーズ + 再描画を待つ
       const body = app.querySelector('[role="menu"]') as HTMLElement;
       return { width: body.offsetWidth, right: body.getBoundingClientRect().right };
@@ -207,16 +205,10 @@ describe('実ブラウザ: createPopup', () => {
     expect(actual.right).toBeLessThanOrEqual(window.innerWidth - 8 + 1);
   });
 
-  it('openAt 経路: viewport 右端近くの座標に開いても、実測幅が本来幅より狭くならない (2.0.0-alpha.5、#14 バグ修正)', async () => {
+  it('openAt({x,y}) 経路: viewport 右端近くの座標に開いても、実測幅が本来幅より狭くならない (2.0.0-alpha.5、#14 バグ修正)', async () => {
     const buildAndMeasure = async (x: number): Promise<{ width: number; right: number }> => {
-      const app = setupApp();
-      let menu: ReturnType<typeof createPopup>;
-      // 項目は `.ric-button` ではなく plain な div にする — `.ric-button` は
-      // `white-space: nowrap` を持つため、折り返し可能な長文での再現条件 (available
-      // width が狭いと折り返されて過小に測られる) が成り立たない。`.ric-popup__item`
-      // 自体には white-space 指定が無いので既定 (normal、折り返し可) のまま使える。
-      const handle = createApp('#app', {}, () => (menu ? menu({ trigger: ['⋯'] }, { tag: 'div', children: [LONG_TEXT] }) : null));
-      menu = place(handle, createPopup());
+      // 項目を plain な div にする理由は上のテストと同じ (折り返せる長文で再現条件を作る)
+      const { app, menu } = mountMenu({ tag: 'div', children: [LONG_TEXT] });
       await flush();
       menu.openAt({ x, y: 50 });
       await flush(100); // rAF 実測フェーズ + 再描画を待つ
@@ -235,24 +227,14 @@ describe('実ブラウザ: createPopup', () => {
   });
 
   it('アイコン+テキストの menu 項目は中心 y が一致する (2.0.0-alpha.2、.ric-popup__item の align-items 修正)', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu
-        ? menu(
-          { trigger: ['⋯'] },
-          {
-            tag: 'button',
-            class: 'ric-button',
-            children: [{ tag: 'span', id: 'icon-el', style: { display: 'inline-block', width: '20px', height: '20px', background: 'red' } }, { tag: 'span', id: 'text-el', children: ['項目'] }],
-          },
-        )
-        : null,
-    );
-    menu = place(handle, createPopup());
+    const { app, opener } = mountMenu({
+      tag: 'button',
+      class: 'ric-button',
+      children: [{ tag: 'span', id: 'icon-el', style: { display: 'inline-block', width: '20px', height: '20px', background: 'red' } }, { tag: 'span', id: 'text-el', children: ['項目'] }],
+    });
     await flush();
 
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(opener);
     await flush(100);
 
     const icon = app.querySelector('#icon-el')!.getBoundingClientRect();
@@ -263,9 +245,7 @@ describe('実ブラウザ: createPopup', () => {
   });
 
   it('openAt({x,y}) で座標付近に開く', async () => {
-    const app = setupApp();
-    const handle = createApp('#app', {}, () => ({ tag: 'div' }));
-    const menu = place(handle, createPopup());
+    const { app, menu } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
     menu.openAt({ x: 100, y: 100 });
     await flush();
     await flush(100); // rAF 実測フェーズ
@@ -280,18 +260,12 @@ describe('実ブラウザ: createPopup', () => {
   });
 });
 
-describe('実ブラウザ: createPopup のメニューが項目選択で閉じる (2.0.0-alpha.3、#10)', () => {
-  it('button 項目の click で閉じ、トリガーへフォーカスが復帰する (既定 closeOnSelect: true)', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['削除'] }) : null,
-    );
-    menu = place(handle, createPopup());
+describe('実ブラウザ: createMenu のメニューが項目選択で閉じる (2.0.0-alpha.3、#10)', () => {
+  it('button 項目の click で閉じ、開いたボタンへフォーカスが復帰する (既定 closeOnSelect: true)', async () => {
+    const { app, opener } = mountMenu({ tag: 'button', class: 'ric-button', children: ['削除'] });
     await flush();
 
-    const trigger = app.querySelector('button')!;
-    await userEvent.click(trigger);
+    await userEvent.click(opener);
     await flush(100);
     expect(app.querySelector('[role="menu"]')).not.toBeNull();
 
@@ -300,20 +274,14 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
     await menuGone(app); // 閉じるアニメーションが終わって、DOM から消えるまで待つ
 
     expect(app.querySelector('[role="menu"]')).toBeNull();
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).toBe(opener);
   });
 
   it('button 項目への Enter (native click) でも閉じる', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
-    );
-    menu = place(handle, createPopup());
+    const { app, opener } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
     await flush();
 
-    const trigger = app.querySelector('button')!;
-    await userEvent.click(trigger);
+    await userEvent.click(opener);
     await flush(100);
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
@@ -325,16 +293,10 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
   });
 
   it('button 項目への Space (native click) でも閉じる', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
-    );
-    menu = place(handle, createPopup());
+    const { app, opener } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
     await flush();
 
-    const trigger = app.querySelector('button')!;
-    await userEvent.click(trigger);
+    await userEvent.click(opener);
     await flush(100);
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
@@ -346,15 +308,10 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
   });
 
   it('closeOnSelect: false では項目を選択しても閉じない (チェック型メニュー用)', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], closeOnSelect: false }, { tag: 'button', class: 'ric-button', children: ['チェック'] }) : null,
-    );
-    menu = place(handle, createPopup());
+    const { app, opener } = mountMenu({ closeOnSelect: false }, { tag: 'button', class: 'ric-button', children: ['チェック'] });
     await flush();
 
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(opener);
     await flush(100);
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
@@ -365,21 +322,11 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
   });
 
   it('disabled な項目をクリックしても閉じない', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
     let clicked = false;
-    const handle = createApp('#app', {}, () =>
-      menu
-        ? menu(
-          { trigger: ['⋯'] },
-          { tag: 'button', class: 'ric-button', disabled: true, onclick: () => { clicked = true; }, children: ['無効'] },
-        )
-        : null,
-    );
-    menu = place(handle, createPopup());
+    const { app, opener } = mountMenu({ tag: 'button', class: 'ric-button', disabled: true, onclick: () => { clicked = true; }, children: ['無効'] });
     await flush();
 
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(opener);
     await flush(100);
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
@@ -392,28 +339,18 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
   });
 
   it('aria-disabled="true" な項目 (soft disabled) はクリックが発火しても閉じない', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
     let clicked = false;
-    const handle = createApp('#app', {}, () =>
-      menu
-        ? menu(
-          { trigger: ['⋯'] },
-          { tag: 'button', class: 'ric-button', 'aria-disabled': 'true', onclick: () => { clicked = true; }, children: ['ソフト無効'] },
-        )
-        : null,
-    );
-    menu = place(handle, createPopup());
+    const { app, opener } = mountMenu({ tag: 'button', class: 'ric-button', 'aria-disabled': 'true', onclick: () => { clicked = true; }, children: ['ソフト無効'] });
     await flush();
 
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(opener);
     await flush(100);
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     // userEvent.click (Playwright 経由) は aria-disabled="true" を「操作不能」とみなして
     // actionability チェックでタイムアウトする (native disabled と違い、ブラウザの
     // click() メソッド自体は aria-disabled を尊重しないため実際には発火できる操作) —
-    // ここで見たいのは「aria-disabled でも onclick は発火するが popup は閉じない」という
+    // ここで見たいのは「aria-disabled でも onclick は発火するが menu は閉じない」という
     // 部品の契約そのものなので、native の click() で直接発火させる。
     item.click();
     await flush(100);
@@ -423,42 +360,25 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
   });
 
   it('項目の onclick が stopPropagation() していても閉じる', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu
-        ? menu(
-          { trigger: ['⋯'] },
-          { tag: 'button', class: 'ric-button', onclick: (ev: MouseEvent) => ev.stopPropagation(), children: ['A'] },
-        )
-        : null,
-    );
-    menu = place(handle, createPopup());
+    const { app, opener } = mountMenu({ tag: 'button', class: 'ric-button', onclick: (ev: MouseEvent) => ev.stopPropagation(), children: ['A'] });
     await flush();
 
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(opener);
     await flush(100);
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     await userEvent.click(item);
     await menuGone(app); // 閉じるアニメーションが終わって、DOM から消えるまで待つ
 
-    // popup 側は「document 全体の click 監視」ではなく項目の onclick 呼び出しそのものを
+    // menu 側は「document 全体の click 監視」ではなく項目の onclick 呼び出しそのものを
     // 包んでいるため (wrapMenuItem)、consumer の stopPropagation() の影響を受けない。
     expect(app.querySelector('[role="menu"]')).toBeNull();
   });
 
-  it('openAt() 経路で開いたメニューでも、項目選択で閉じる', async () => {
-    const app = setupApp();
-    // openAt はトリガーボタンを経由しないが、renderPortal が参照する menuChildrenLast/
-    // closeOnSelectLast は通常の menu({...}) 呼び出し (render 内で毎回呼ぶ) で確定する —
-    // 右クリックのコンテキストメニュー等、見えないトリガーで menu({...}) を呼びつつ
-    // openAt() で座標指定して開く使い方を模す。
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
-    );
-    menu = place(handle, createPopup());
+  it('openAt({x,y}) 経路で開いたメニューでも、項目選択で閉じる', async () => {
+    // 右クリックのコンテキストメニューのように、ボタンを経由せず座標で開く使い方を模す。
+    // 項目は作るときに渡したもので、renderPortal が描くたびに今の値にする (render では呼ばない)
+    const { app, menu } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
     await flush();
 
     menu.openAt({ x: 100, y: 100 });
@@ -481,106 +401,113 @@ describe('実ブラウザ: createPopup のメニューが項目選択で閉じ�
 // 問題になっていた。ここでは userEvent.click (実マウスイベント列 = pointerdown を含む) を
 // 使う — `element.click()` (プログラム的呼び出し) は 'click' イベントのみで pointerdown を
 // 発火しないため、light dismiss の再現には userEvent 経由が必須。
-describe('実ブラウザ: createPopup の light dismiss (2.0.0-alpha.12)', () => {
-  it('外側のボタンをクリックすると閉じ、かつそのクリックがボタンの onclick まで届く (修正前は閉じるだけでボタンは呼ばれなかった)', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
-    );
-    menu = place(handle, createPopup());
-    await flush();
-
-    const outsideBtn = document.createElement('button');
-    Object.assign(outsideBtn.style, { position: 'fixed', top: '450px', left: '10px' });
-    outsideBtn.textContent = '外側';
+describe('実ブラウザ: createMenu の light dismiss (2.0.0-alpha.12)', () => {
+  const addOutsideButton = (): { el: HTMLButtonElement; clicks: () => number } => {
+    const el = document.createElement('button');
+    Object.assign(el.style, { position: 'fixed', top: '450px', left: '10px' });
+    el.textContent = '外側';
     let clicked = 0;
-    outsideBtn.addEventListener('click', () => {
+    el.addEventListener('click', () => {
       clicked++;
     });
-    document.body.appendChild(outsideBtn);
+    document.body.appendChild(el);
+    return { el, clicks: () => clicked };
+  };
 
-    await userEvent.click(app.querySelector('button')!);
+  it('外側のボタンをクリックすると閉じ、かつそのクリックがボタンの onclick まで届く (修正前は閉じるだけでボタンは呼ばれなかった)', async () => {
+    const { menu, opener } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
+    await flush();
+    const outside = addOutsideButton();
+
+    await userEvent.click(opener);
     await flush(100);
-    expect(menu!.open).toBe(true);
+    expect(menu.open).toBe(true);
 
-    await userEvent.click(outsideBtn);
+    await userEvent.click(outside.el);
     await flush(350); // exit アニメーション終了を待つ
 
-    expect(menu!.open).toBe(false);
-    expect(clicked).toBe(1); // 修正前: 0 (overlay がクリックを吸っていた)
+    expect(menu.open).toBe(false);
+    expect(outside.clicks()).toBe(1); // 修正前: 0 (overlay がクリックを吸っていた)
   });
 
   it('本体内 (menuitem ではない領域) をクリックしても閉じない (外側判定に巻き込まれない)', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'], closeOnSelect: false }, { tag: 'div', style: { padding: '20px' }, children: ['本文'] }) : null,
-    );
-    menu = place(handle, createPopup());
+    const { app, menu, opener } = mountMenu({ closeOnSelect: false }, { tag: 'div', style: { padding: '20px' }, children: ['本文'] });
     await flush();
 
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(opener);
     await flush(100);
-    expect(menu!.open).toBe(true);
+    expect(menu.open).toBe(true);
 
     const body = app.querySelector('[role="menu"]') as HTMLElement;
     await userEvent.click(body);
     await flush(100);
 
-    expect(menu!.open).toBe(true); // 閉じていない
+    expect(menu.open).toBe(true); // 閉じていない
   });
 
-  it('トリガーを再クリックすると閉じてフォーカスが復帰する (outside pointerdown 判定はトリガー上のクリックを除外するため、二重に close が走らない)', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
-    );
-    menu = place(handle, createPopup());
+  it('開いたボタンを再クリックすると閉じてフォーカスが復帰する (外側の pointerdown の判定は openAt の要素の上を除くため、二重に close が走らない)', async () => {
+    const { menu, opener } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
     await flush();
 
-    const trigger = app.querySelector('button')!;
-    await userEvent.click(trigger);
+    await userEvent.click(opener);
     await flush(100);
-    expect(menu!.open).toBe(true);
+    expect(menu.open).toBe(true);
 
-    await userEvent.click(trigger); // 再クリック (トグルで close)
+    await userEvent.click(opener); // 再クリック (同じ要素の openAt = 閉じる)
     await flush(350); // exit アニメーション終了を待つ
 
-    expect(menu!.open).toBe(false);
-    // outside-pointerdown 経路 (doClose のみ、フォーカス復帰なし) がトリガークリックにも
-    // 反応してしまっていると、toggle 側の closeAndRestoreFocus() が isClosing ガードで
-    // 早期 return し、フォーカスが復帰しなくなる — この assert がその回帰を検知する。
-    expect(document.activeElement).toBe(trigger);
+    expect(menu.open).toBe(false);
+    // 外側の pointerdown の経路 (close のみ、フォーカス復帰なし) が開いたボタンのクリックにも
+    // 反応してしまっていると、openAt 側の closeAndRestoreFocus() が isClosing ガードで
+    // 早期 return し (同じ要素でも開き直しになり)、フォーカスが復帰しなくなる — この assert がその回帰を検知する。
+    expect(document.activeElement).toBe(opener);
   });
 
-  it('openAt() で開いた popup も外側クリックで閉じる (トリガーボタンをクリックせずに開いた場合)', async () => {
-    const app = setupApp();
-    let menu: ReturnType<typeof createPopup>;
-    const handle = createApp('#app', {}, () =>
-      menu ? menu({ trigger: ['⋯'] }, { tag: 'button', class: 'ric-button', children: ['A'] }) : null,
-    );
-    menu = place(handle, createPopup());
+  it('openAt({x,y}) で開いたメニューも外側クリックで閉じる (ボタンを押さずに開いた場合)', async () => {
+    const { menu } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
     await flush();
 
     menu.openAt({ x: 100, y: 100 });
     await flush();
     await flush(100); // rAF 実測フェーズ
-    expect(menu!.open).toBe(true);
+    expect(menu.open).toBe(true);
 
-    const outsideBtn = document.createElement('button');
-    Object.assign(outsideBtn.style, { position: 'fixed', top: '450px', left: '10px' });
-    let clicked = 0;
-    outsideBtn.addEventListener('click', () => {
-      clicked++;
-    });
-    document.body.appendChild(outsideBtn);
-
-    await userEvent.click(outsideBtn);
+    const outside = addOutsideButton();
+    await userEvent.click(outside.el);
     await flush(350);
 
-    expect(menu!.open).toBe(false);
-    expect(clicked).toBe(1);
+    expect(menu.open).toBe(false);
+    expect(outside.clicks()).toBe(1);
+  });
+});
+
+// open は開閉そのもの。読むと今の状態、false で閉じる。true には開く場所が無いので、何もせず開発用のビルドで知らせる
+// (2.0.0-alpha.48。それまでは open = true で trigger の下に開いていた)
+describe('実ブラウザ: createMenu の open (2.0.0-alpha.48)', () => {
+  it('s.menu.open = false で閉じる。s.menu.open = true は何もせず警告する', async () => {
+    const { app, menu, opener } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
+    await flush();
+
+    const warns: string[] = [];
+    const original = console.warn;
+    console.warn = (...a: unknown[]) => {
+      warns.push(a.map(String).join(' '));
+    };
+    try {
+      menu.open = true;
+      await flush(100);
+    } finally {
+      console.warn = original;
+    }
+    expect(app.querySelector('[role="menu"]'), 'open = true では開かない').toBeNull();
+    expect(menu.open).toBe(false);
+    expect(warns.some((w) => w.includes('createMenu() opens at a place'))).toBe(true);
+
+    await userEvent.click(opener);
+    await flush(100);
+    expect(menu.open).toBe(true);
+    menu.open = false;
+    await menuGone(app);
+    expect(menu.open).toBe(false);
   });
 });

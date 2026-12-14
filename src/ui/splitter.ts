@@ -1,4 +1,4 @@
-// ricdom/ui — createSplitter (設計書 §3.4 部品契約 + 付録 E a11y)
+// ricdom/ui — createUiSplitter (設計書 §3.4 部品契約 + 付録 E a11y)
 //
 // v1 (ric_ui/composite/create_ui_splitter.js) の移植。v1 との相違点:
 //   - 状態を持つので、state の 1 段目に置く (設計書 §70)。
@@ -12,9 +12,9 @@
 //     2.0.0-alpha.43 で、置く側は `placement`、中身は `side`、メインの中身は子にした (設計書 §68)。
 //
 // 使い方:
-//   置く: createApp('#app', { split: createSplitter({ side: nav, size: 240, onSizeChange: (px) => save(px) }, 本文) }, …)
+//   置く: createApp('#app', { split: createUiSplitter({ side: nav, size: 240, onSizeChange: (px) => save(px) }, 本文) }, …)
 //   描く: s.split()   変える: s.split({ open: false })   読む: s.split.props.size
-//   アプリが値を持つ: createSplitter({ side: nav, open: (s) => s.nav, onOpenChange: (next) => { app.nav = next; } }, 本文)
+//   アプリが値を持つ: createUiSplitter({ side: nav, open: (s) => s.nav, onOpenChange: (next) => { app.nav = next; } }, 本文)
 
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type PropShapes } from './internal/component.js';
@@ -56,14 +56,14 @@ const KEY_STEP = 10;
 
 /**
  * ドラッグ/矢印キーでリサイズできる 2 分割パネルを作る。状態を持つため、state の 1 段目に置く。
- *   createApp('#app', { split: createSplitter({ side: nav, size: 240 }, 本文) }, (s) => s.split())
+ *   createApp('#app', { split: createUiSplitter({ side: nav, size: 240 }, 本文) }, (s) => s.split())
  */
-export const createSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => SplitterInstance = (...args: unknown[]) => {
+export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => SplitterInstance = (...args: unknown[]) => {
   const id = ++nextSplitterId;
   const sideRefName = `ricdom-splitter-${id}-side`;
   const dividerRefName = `ricdom-splitter-${id}-divider`;
 
-  const guard: AttachGuard = createAttachGuard('createSplitter', { args });
+  const guard: AttachGuard = createAttachGuard('createUiSplitter', { args });
   const openValue = createPartValue(guard, 'open', true);
   const sizeValue = createPartValue(guard, 'size', 240);
 

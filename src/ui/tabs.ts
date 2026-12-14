@@ -1,4 +1,4 @@
-// ricdom/ui — createTabs (設計書 §3.4 部品契約 + 付録 E a11y)
+// ricdom/ui — createUiTabs (設計書 §3.4 部品契約 + 付録 E a11y)
 //
 // v1 (ric_ui/composite/ui_tabs.js + bind_tabs.js) の移植。
 //
@@ -13,9 +13,9 @@
 //     最終報告に記載)。
 //
 // 使い方:
-//   置く: createApp('#app', { tabs: createTabs({ items: [{ key:'a', label:'A', children:[...] }, ...] }) }, …)
+//   置く: createApp('#app', { tabs: createUiTabs({ items: [{ key:'a', label:'A', children:[...] }, ...] }) }, …)
 //   描く: s.tabs()   変える: s.tabs({ value: 'b' })   読む: s.tabs.props.value
-//   アプリが値を持つ: createTabs({ items, value: (s) => s.tab, onValueChange: (next) => { app.tab = next; } })
+//   アプリが値を持つ: createUiTabs({ items, value: (s) => s.tab, onValueChange: (next) => { app.tab = next; } })
 
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now } from './internal/component.js';
@@ -48,11 +48,11 @@ let nextTabsId = 0;
 
 /**
  * タブ切り替えを作る。状態を持つため、state の 1 段目に置く。
- *   createApp('#app', { tabs: createTabs({ items: [{ key: 'a', label: 'A', children: [...] }] }) }, (s) => s.tabs())
+ *   createApp('#app', { tabs: createUiTabs({ items: [{ key: 'a', label: 'A', children: [...] }] }) }, (s) => s.tabs())
  */
-export const createTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (...args: unknown[]) => {
+export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (...args: unknown[]) => {
   const id = ++nextTabsId;
-  const guard: AttachGuard = createAttachGuard('createTabs', { args });
+  const guard: AttachGuard = createAttachGuard('createUiTabs', { args });
   const value = createPartValue<string>(guard, 'value'); // 既定は先頭の項目 (下で決める)
 
   const tablistMarker = `ricdom-tabs-${id}`;

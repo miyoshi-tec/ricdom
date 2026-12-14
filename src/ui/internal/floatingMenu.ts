@@ -1,17 +1,18 @@
-// ricdom/ui 内部 — createPopup と createDropdown が共有する「基準に合わせて開く浮遊面」の本体
+// ricdom/ui 内部 — createMenu と createPopover が共有する「基準に合わせて開く浮遊面」の本体
 // (2.0.0-alpha.34、設計書 §53 のリファクタリング。外から見た動作は変えていない)。
+// 2.0.0-alpha.48 で開くボタン (trigger) を廃止し (設計書 §77)、開く入口は openAt の 1 つになった。
 //
 // 2 つの部品は、位置の計算 (popupPosition.ts) と排他 (exclusiveRegistry.ts) は共有していたが、
 // 開閉の状態と後始末を同じ名前の関数 10 個でそれぞれ持っていた。alpha.12 (外側クリックで閉じる)
 // と alpha.28 (スクロールで閉じる、高さの制限) は、同じ変更を 2 か所に入れる必要があった。
 // ここに 1 つにまとめ、部品側には「何を描くか」と部品固有の操作 (popup の矢印キー、openAt の
-// 入口、dropdown のラベル幅) だけを残す。
+// 入口の名前、popover の幅) だけを残す。
 //
 // ここが持つもの:
 //   - 状態: 開いている / 閉じるアニメーション中 / 実測中、向き (下・上)、位置
 //   - 閉じ方: doClose (閉じアニメーション開始 → animationend か ANIMATION_FALLBACK_MS の
 //     早いほうで片付け)、Escape と項目の選択ではフォーカスを開いた元へ戻す
-//   - 外側の操作で閉じる: pointerdown (本体・トリガー・openAt の基準要素の上は除く)、
+//   - 外側の操作で閉じる: pointerdown (本体・openAt の基準要素の上は除く)、
 //     基準要素を含む領域かページの scroll
 //   - 開き方: まず非表示で仮置きして実測し、次のフレームで向きと位置を決め直す
 //     (横は基準に揃えて画面内へ、縦は入らなければ反転、どちらにも入らなければ高さを制限)
@@ -29,21 +30,15 @@ export interface FloatingMenuOptions {
   host: () => Host | null;
   /** portal に描いた本体の要素。 */
   bodyEl: () => HTMLElement | null;
-  /** 部品が描いたトリガーの要素 (トリガーを描いていなければ null)。この上の pointerdown では閉じない。 */
-  triggerEl: () => HTMLElement | null;
-  /**
-   * スクロールで閉じる判定の基準要素。省略時は「本体を置く基準にした要素」
-   * (openFromElement に渡した要素。点で開いたときは null = ページのスクロールでだけ閉じる)。
-   */
-  scrollAnchor?: () => HTMLElement | null;
-  /** Escape 以外のキー (popup の矢印・Home・End)。開いている間だけ呼ばれる。 */
+  /** 部品の名前 (警告とエラーの文に使う。'createMenu' など)。 */
+  name: string;
+  /** Escape 以外のキー (menu の矢印・Home・End)。開いている間だけ呼ばれる。 */
   onKey?: (ev: KeyboardEvent) => void;
-  /** トリガーから開くときの指定 (dropdown の幅など)。 */
-  fromTrigger?: OpenFromElementOptions;
+  /** openAt(element) で開くときの指定 (popover の幅)。 */
+  fromElement?: Pick<OpenFromElementOptions, 'minWidthFromElement'>;
   /**
-   * 開いた・閉じ始めたときに呼ばれる (部品の onOpenChange へ)。reason は 'user' (メニューが自分で開閉した)。
-   * props.open への代入で変えたときは呼ばない (部品の共通の仕組みが 'api' で知らせる)。例外は、描かれる前に
-   * 開くよう頼まれた分: 最初に描いたあとで開くので、そのときに 'api' で呼ぶ。
+   * 開いた・閉じ始めたときに呼ばれる (部品の onOpenChange へ)。reason は 'user' (openAt・外側・Escape・項目)。
+   * props.open への代入で閉じたときは呼ばない (部品の共通の仕組みが 'api' で知らせる)。
    */
   onChange?: (open: boolean, reason: 'user' | 'api') => void;
 }
@@ -52,10 +47,10 @@ export interface OpenFromElementOptions {
   /**
    * この要素を「基準要素」として覚える (popup の openAt(element))。基準要素の上の pointerdown では
    * 閉じない — 閉じると、同じ要素をもう一度押したとき pointerdown で閉じ → click で開き直す、
-   * になって閉じられない。部品自身のトリガーは triggerEl が同じ役を担うので false でよい。
+   * になって閉じられない。
    */
   asAnchor?: boolean;
-  /** 本体を基準要素の幅より狭くしない (dropdown)。 */
+  /** 本体を基準要素の幅より狭くしない (popover)。 */
   minWidthFromElement?: boolean;
 }
 
@@ -72,7 +67,7 @@ export interface FloatingMenu {
   exclusiveSelf: Exclusive;
   /** 閉じる (フォーカスは戻さない)。 */
   close(): void;
-  /** 閉じて、開いた元の要素へフォーカスを戻す (Escape・項目の選択・トリガーの toggle)。 */
+  /** 閉じて、開いた元の要素へフォーカスを戻す (Escape・項目の選択・同じ要素での openAt)。 */
   closeAndRestoreFocus(): void;
   /**
    * 部品の公開メソッド close() 用。フォーカスが本体の中にあれば、開いた元の要素へ戻してから閉じる。
@@ -83,16 +78,24 @@ export interface FloatingMenu {
   handleAnimEnd(): void;
   /** 毎 render 呼ぶ: 開いている間だけ document のリスナーを付ける。 */
   syncListeners(): void;
-  /** 要素の矩形を基準に開く (トリガー、または openAt(element))。 */
-  openFromElement(el: HTMLElement, opts?: OpenFromElementOptions): void;
-  /** トリガーのクリック: 開いていれば閉じてフォーカスを戻し、閉じていれば開く。閉じている途中は何もしない。 */
-  toggleFrom(el: HTMLElement, opts?: OpenFromElementOptions): void;
-  /** 点を基準に開く (openAt({ x, y }))。restoreFocusTo は閉じたときにフォーカスを戻す先。 */
-  openAtPoint(x: number, y: number, restoreFocusTo: HTMLElement | null): void;
+  /**
+   * 部品の公開メソッド openAt。要素ならその下 (入らなければ上) に、点 ({ x, y } / マウスのイベント) なら
+   * その点に開く。同じ要素で開いているときにもう一度呼ぶと閉じる。閉じたらその要素へフォーカスを戻す。
+   */
+  openAt(point: OpenAtPoint | Element | EventTarget | null): void;
   /** リスナーを外す (部品の dispose から)。 */
   dispose(): void;
-  /** props.open を、メニューの開閉そのものにする: 読むと今の状態、渡すと開く・閉じる。 */
+  /** props.open を、メニューの開閉そのものにする: 読むと今の状態、false を渡すと閉じる。true には開く場所が無い (警告)。 */
   bindOpen(props: Record<string, unknown>): void;
+}
+
+/** openAt に渡す点。`{ x, y }` か、マウスのイベント (`clientX` / `clientY` / `target`) をそのまま。 */
+export interface OpenAtPoint {
+  x?: number;
+  y?: number;
+  clientX?: number;
+  clientY?: number;
+  target?: EventTarget | null;
 }
 
 // 実測前に向きを仮決めするときの、本体の高さの見込み (px)
@@ -116,7 +119,6 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
 
   const notify = (): void => options.host()?.notify();
   const shown = (): boolean => isOpen && !isClosing;
-  let wantOpen = false;
   let viaProps = false;
 
   // 冪等 (isClosing を見る): 実際の animationend と ANIMATION_FALLBACK_MS のタイマーの両方から呼べる。
@@ -180,9 +182,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     if (!target) return;
     const body = options.bodyEl();
     if (body && body.contains(target)) return; // 本体の中では閉じない
-    const triggerEl = options.triggerEl();
-    if (triggerEl && triggerEl.contains(target)) return; // トリガーの上は toggle に任せる (二重に閉じない)
-    if (anchorEl && anchorEl.contains(target)) return; // openAt(element) の基準要素も同じ
+    if (anchorEl && anchorEl.contains(target)) return; // openAt(element) の基準要素の上は openAt に任せる (二重に閉じない)
     close();
   };
 
@@ -190,25 +190,11 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   // バブリングしないので document の capture で受ける。判定は popupPosition.ts の shouldCloseOnScroll。
   const handleScroll = (ev: Event): void => {
     if (!isOpen || isClosing) return;
-    const anchor = options.scrollAnchor ? options.scrollAnchor() : placedFrom;
-    if (shouldCloseOnScroll(ev.target, anchor, options.bodyEl())) close();
+    if (shouldCloseOnScroll(ev.target, placedFrom, options.bodyEl())) close();
   };
 
   const syncListeners = (): void => {
     if (typeof document === 'undefined') return;
-    // 作るときに open: true を渡された分。トリガーが描かれたあと (この描画の直後) に開く
-    if (wantOpen) {
-      wantOpen = false;
-      queueMicrotask(() => {
-        const el = options.triggerEl();
-        if (el && !shown()) {
-          viaProps = true;
-          openFromElement(el, options.fromTrigger);
-          viaProps = false;
-          options.onChange?.(true, 'api'); // 開いたのはアプリのコード (作るときの open: true、描く前の s.menu({ open: true }))
-        }
-      });
-    }
     if (isOpen && !keydownBound) {
       document.addEventListener('keydown', handleKeydown);
       keydownBound = true;
@@ -309,11 +295,6 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     );
   };
 
-  const toggleFrom = (el: HTMLElement, opts?: OpenFromElementOptions): void => {
-    if (isClosing) return;
-    if (isOpen) closeAndRestoreFocus();
-    else openFromElement(el, opts);
-  };
 
   // 点を基準に開く。基準要素を持たないので、前回の openAt(element) の値は残さない。
   const openAtPoint = (x: number, y: number, restoreFocusTo: HTMLElement | null): void => {
@@ -326,6 +307,37 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     );
   };
 
+  const openAt = (point: OpenAtPoint | Element | EventTarget | null): void => {
+    // 要素の形 (2.0.0-alpha.27): アプリのボタンや、行ごとの「…」ボタンを基準に開く。
+    // 閉じアニメーション中でも受け付ける — 別の行の「…」を押すと、pointerdown で閉じ始めた直後に
+    // この click が来るため、ここで弾くと 2 回押さないと開かない。
+    if (typeof Element !== 'undefined' && point instanceof Element) {
+      const el = point as HTMLElement;
+      if (isOpen && !isClosing && anchorEl === el) {
+        closeAndRestoreFocus(); // 同じ要素でもう一度 = 閉じる (ボタンの開く・閉じるの切り替え)
+        return;
+      }
+      // 基準要素として覚える: この要素の上の pointerdown では閉じない (閉じると、同じボタンを
+      // もう一度押したとき pointerdown で閉じ → click で開き直す、になり閉じられない)
+      openFromElement(el, { ...options.fromElement, asAnchor: true });
+      return;
+    }
+    if (isClosing) return;
+    if (!point || typeof point !== 'object') {
+      console.error(`ricdom: ${options.name}().openAt needs an element, or an object with { x, y } or { clientX, clientY }.`);
+      return;
+    }
+    const p = point as OpenAtPoint;
+    const x = p.x ?? p.clientX;
+    const y = p.y ?? p.clientY;
+    if (typeof x !== 'number' || typeof y !== 'number' || Number.isNaN(x) || Number.isNaN(y)) {
+      console.error(`ricdom: ${options.name}().openAt: x and y (or clientX and clientY) must be numbers.`);
+      return;
+    }
+    // 点で開いたときのフォーカスの戻り先: イベントの要素、無ければいまフォーカスのある要素
+    openAtPoint(x, y, p.target instanceof HTMLElement ? p.target : typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null);
+  };
+
   return {
     isOpen: () => isOpen,
     isClosing: () => isClosing,
@@ -334,13 +346,15 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
         enumerable: true,
         get: shown,
         set: (next: unknown) => {
-          if ((bakedDevMode ?? isDevMode()) && typeof next === 'function') console.warn('ricdom: open of a menu (createPopup / createDropdown) must be true or false, not a function (the component keeps whether it is open). To copy it into your state, use onOpenChange.');
-          const el = options.triggerEl();
+          if ((bakedDevMode ?? isDevMode()) && typeof next === 'function') console.warn(`ricdom: open of ${options.name}() must be true or false, not a function (the component keeps whether it is open). To copy it into your state, use onOpenChange.`);
+          // true には開く場所が無い (2.0.0-alpha.48 で trigger を廃止)。黙って何もしないのではなく知らせる
+          if (next === true) {
+            if ((bakedDevMode ?? isDevMode()) && !shown()) console.warn(`ricdom: ${options.name}() opens at a place: use s.key.openAt(element) or s.key.openAt({ x, y }). open = true does nothing.`);
+            return;
+          }
           viaProps = true; // 変えた側 (部品の共通の仕組み) が onOpenChange(next, { reason: 'api' }) を呼ぶ
-          if (next !== true) closeFromApi();
-          else if (el && !shown()) openFromElement(el, options.fromTrigger);
+          closeFromApi();
           viaProps = false;
-          wantOpen = next === true && !el; // まだ描かれていない: 最初に描いたあとで開く
         },
       });
     },
@@ -353,9 +367,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     closeFromApi,
     handleAnimEnd,
     syncListeners,
-    openFromElement,
-    toggleFrom,
-    openAtPoint,
+    openAt,
     dispose,
   };
 };

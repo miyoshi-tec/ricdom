@@ -1,12 +1,12 @@
 // ricdom/ui — popup 系の位置計算ヘルパー (設計書「共通」節)
 //
-// createPopup が自前に持っていた位置計算 (v1 の `_popup_utils.js` 相当:
+// createMenu が自前に持っていた位置計算 (v1 の `_popup_utils.js` 相当:
 // `_make_popup_dir` / `_pos_style` の後継) を、popup.ts / dropdown.ts / tooltip.ts の
 // 3 部品で共有できるようここに切り出す (「重複を作らない」指示への対応)。
 //
 // v1 の `_get_portal_cb` (containing block 探索、`.ric-page` の backdrop-filter を
 // 避けるための祖先探索) は移植しない — v2 には `.ric-page` 概念が無く、
-// createPopup も既に「viewport 基準 (window.innerWidth/innerHeight)」に簡略化して
+// createMenu も既に「viewport 基準 (window.innerWidth/innerHeight)」に簡略化して
 // portal を実装していた (v1 との既知の差異、CB 相当の概念が無いため)。dropdown も
 // 同じ簡略化を踏襲する (最終報告に記載)。
 //
@@ -111,7 +111,7 @@ export const clampLeft = (left: number, width: number | undefined, margin = 8): 
  *   3. それでも画面外にはみ出す (コンテンツが viewport 幅より広い) 場合のみ、
  *      最終手段として `clampLeft` で viewport 内に強制的に収める
  *
- * createPopup (トリガー経路) と createDropdown で共有する。openAt 系 (トリガー要素を
+ * createMenu (トリガー経路) と createPopover で共有する。openAt 系 (トリガー要素を
  * 持たない、`computePosAt` 相当) は元々 `clampLeft` だけで正しく動いていたため対象外。
  */
 export const computeAnchoredLeft = (rect: { left: number; right: number }, measuredWidth: number | undefined, margin = 8): number => {

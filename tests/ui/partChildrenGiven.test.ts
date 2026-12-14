@@ -7,7 +7,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createCollapseBox, createPopup } from '../../src/ui/index.js';
+import { createUiCollapseBox, createMenu } from '../../src/ui/index.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 import type { RicNode } from '../../src/types.js';
 
@@ -20,7 +20,7 @@ afterEach(() => {
 describe('描くときに渡す子', () => {
   it('配列で渡すと、空になったときに中身も空になる: s.box(items)', async () => {
     const el = setupApp();
-    const app = createApp(el, { items: ['a', 'b'], box: createCollapseBox({ open: true }) }, (s) => s.box(s.items.map(span)));
+    const app = createApp(el, { items: ['a', 'b'], box: createUiCollapseBox({ open: true }) }, (s) => s.box(s.items.map(span)));
     await flush();
     expect(el.textContent).toBe('ab');
     app.items = [];
@@ -33,7 +33,7 @@ describe('描くときに渡す子', () => {
 
   it('null を渡すと中身が空になる: s.box(cond ? x : null)', async () => {
     const el = setupApp();
-    const app = createApp(el, { show: true, box: createCollapseBox({ open: true }) }, (s) => s.box(s.show ? span('x') : null));
+    const app = createApp(el, { show: true, box: createUiCollapseBox({ open: true }) }, (s) => s.box(s.show ? span('x') : null));
     await flush();
     expect(el.textContent).toBe('x');
     app.show = false;
@@ -43,7 +43,7 @@ describe('描くときに渡す子', () => {
 
   it('子を書かなければ、前の子のまま: s.box()、s.box(props)、s.box(undefined)', async () => {
     const el = setupApp();
-    const app = createApp(el, { n: 0, box: createCollapseBox({ open: true }, span('made')) }, (s) =>
+    const app = createApp(el, { n: 0, box: createUiCollapseBox({ open: true }, span('made')) }, (s) =>
       s.n === 0 ? s.box() : s.n === 1 ? s.box({ open: true }) : s.box(undefined),
     );
     await flush();
@@ -58,7 +58,7 @@ describe('描くときに渡す子', () => {
 
   it('展開 (...items) で 0 個になると、子を書かなかったのと同じ (前の子のまま)。JavaScript では区別できない', async () => {
     const el = setupApp();
-    const app = createApp(el, { items: ['a'], box: createCollapseBox({ open: true }) }, (s) => s.box(...s.items.map(span)));
+    const app = createApp(el, { items: ['a'], box: createUiCollapseBox({ open: true }) }, (s) => s.box(...s.items.map(span)));
     await flush();
     expect(el.textContent).toBe('a');
     app.items = [];
@@ -68,7 +68,7 @@ describe('描くときに渡す子', () => {
 
   it('props の中の children も、渡した子: s.box({ children: [] })', async () => {
     const el = setupApp();
-    const app = createApp(el, { items: ['a'], box: createCollapseBox({ open: true }) }, (s) =>
+    const app = createApp(el, { items: ['a'], box: createUiCollapseBox({ open: true }) }, (s) =>
       s.box({ children: s.items.map(span) } as never),
     );
     await flush();
@@ -82,7 +82,7 @@ describe('描くときに渡す子', () => {
 describe('render の外で渡す子', () => {
   it('s.box.children = [] で中身が空になる', async () => {
     const el = setupApp();
-    const app = createApp(el, { box: createCollapseBox({ open: true }) }, (s) => s.box());
+    const app = createApp(el, { box: createUiCollapseBox({ open: true }) }, (s) => s.box());
     app.box.children = [span('x')];
     await flush();
     expect(el.textContent).toBe('x');
@@ -93,7 +93,7 @@ describe('render の外で渡す子', () => {
 
   it('s.box([]) と s.box({}, []) で中身が空になる。s.box({ open: true }) では子は変わらない', async () => {
     const el = setupApp();
-    const app = createApp(el, { box: createCollapseBox({ open: true }, span('x')) }, (s) => s.box());
+    const app = createApp(el, { box: createUiCollapseBox({ open: true }, span('x')) }, (s) => s.box());
     await flush();
     app.box({ open: true });
     await flush();
@@ -111,24 +111,23 @@ describe('render の外で渡す子', () => {
 
   it('作るときに空の配列を渡しても、ふつうに作れる', async () => {
     const el = setupApp();
-    createApp(el, { box: createCollapseBox({ open: true }, []) }, (s) => s.box());
+    createApp(el, { box: createUiCollapseBox({ open: true }, []) }, (s) => s.box());
     await flush();
     expect(el.textContent).toBe('');
   });
 });
 
-describe('ほかの部品でも同じ (popup)', () => {
-  it('開いた popup の中身を空の配列にすると、項目が 0 個になる', async () => {
+describe('ほかの部品でも同じ (menu)', () => {
+  it('開いた menu の中身を空の配列にすると、項目が 0 個になる', async () => {
     const el = setupApp();
-    const app = createApp(el, { items: ['a', 'b'], menu: createPopup() }, (s) => [
-      { tag: 'button', ref: 'anchor', children: ['…'] },
-      s.menu(s.items.map((t) => ({ tag: 'button', role: 'menuitem', key: t, children: [t] }))),
-    ]);
+    // menu は画面に場所が無いので render では呼ばない (2.0.0-alpha.48、設計書 §77)。中身は render の外で変える
+    const item = (t: string) => ({ tag: 'button', role: 'menuitem', key: t, children: [t] });
+    const app = createApp(el, { menu: createMenu(item('a'), item('b')) }, () => ({ tag: 'button', ref: 'anchor', children: ['…'] }));
     await flush();
     app.menu.openAt(app.refs.get('anchor') as Element);
     await flush();
     expect(document.querySelectorAll('[role="menuitem"]').length).toBe(2);
-    app.items = [];
+    app.menu([]);
     await flush();
     expect(document.querySelectorAll('[role="menuitem"]').length).toBe(0);
   });

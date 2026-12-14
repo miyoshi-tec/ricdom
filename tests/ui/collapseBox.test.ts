@@ -1,14 +1,14 @@
-// createCollapseBox (設計書 §3.4 部品契約)
+// createUiCollapseBox (設計書 §3.4 部品契約)
 // 実際に height/width が変化することの確認は jsdom がレイアウトを持たない
 // (scrollHeight が常に 0) ため tests/browser/uiCollapseBox.test.ts (実ブラウザ) で
 // 検証する。ここでは状態遷移・複数インスタンス独立性・登録忘れの検知・idFor/isAnimating を確認する。
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createCollapseBox } from '../../src/ui/collapseBox.js';
+import { createUiCollapseBox } from '../../src/ui/collapseBox.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
-describe('createCollapseBox: 登録忘れの検知 (設計書 A)', () => {
+describe('createUiCollapseBox: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -16,27 +16,27 @@ describe('createCollapseBox: 登録忘れの検知 (設計書 A)', () => {
   afterEach(() => errorSpy.mockRestore());
 
   it('state に置いていない box を直接呼ぶと console.error を出し null を返す', () => {
-    const box = createCollapseBox();
+    const box = createUiCollapseBox();
     expect(box({ open: true })).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
   });
 });
 
-describe('createCollapseBox: 基本の開閉', () => {
+describe('createUiCollapseBox: 基本の開閉', () => {
   it('open: false かつ未マウントなら null (DOM に何も現れない)', async () => {
     const app = setupApp();
-    let box: ReturnType<typeof createCollapseBox>;
+    let box: ReturnType<typeof createUiCollapseBox>;
     const handle = createApp('#app', {}, () => (box ? box({ open: false }, 'x') : null));
-    box = place(handle, createCollapseBox());
+    box = place(handle, createUiCollapseBox());
     await flush();
     expect(app.querySelector('.ric-collapse-box')).toBeNull();
   });
 
   it('open: true で mount し、entering クラス + data-ricdom-visible=true を持つ', async () => {
     const app = setupApp();
-    let box: ReturnType<typeof createCollapseBox>;
+    let box: ReturnType<typeof createUiCollapseBox>;
     const handle = createApp('#app', {}, () => (box ? box({ open: true }, { tag: 'span', children: ['本文'] }) : null));
-    box = place(handle, createCollapseBox());
+    box = place(handle, createUiCollapseBox());
     await flush();
 
     const el = app.querySelector('.ric-collapse-box') as HTMLElement;
@@ -50,9 +50,9 @@ describe('createCollapseBox: 基本の開閉', () => {
   it('entering 直後に open: false にすると、測定値も 0 (jsdom はレイアウト無し) なので即 closed になる (v1 の corner case 継承)', async () => {
     const app = setupApp();
     let open = true;
-    let box: ReturnType<typeof createCollapseBox>;
+    let box: ReturnType<typeof createUiCollapseBox>;
     const handle = createApp('#app', {}, () => (box ? box({ open }, 'x') : null));
-    box = place(handle, createCollapseBox());
+    box = place(handle, createUiCollapseBox());
     await flush();
     expect(app.querySelector('.ric-collapse-box')).not.toBeNull();
 
@@ -62,13 +62,13 @@ describe('createCollapseBox: 基本の開閉', () => {
   });
 });
 
-describe('createCollapseBox: 複数インスタンス (key)', () => {
+describe('createUiCollapseBox: 複数インスタンス (key)', () => {
   it('key ごとに独立した状態を持つ', async () => {
     // jsdom にはレイアウトが無く scrollHeight は常に 0。2.0.0-alpha.36 から、測った大きさが 0 の箱は
     // 「動かすものが無い」として開いている途中をすぐ終えるので、ここでは中身に高さがあることにする。
     const heightSpy = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(40);
     const app = setupApp();
-    let box: ReturnType<typeof createCollapseBox>;
+    let box: ReturnType<typeof createUiCollapseBox>;
     const open: Record<string, boolean> = { a: true, b: false };
     const handle = createApp('#app', {}, () =>
       box
@@ -78,7 +78,7 @@ describe('createCollapseBox: 複数インスタンス (key)', () => {
           ]
         : null,
     );
-    box = place(handle, createCollapseBox());
+    box = place(handle, createUiCollapseBox());
     await flush();
 
     expect(app.querySelector('#box-a')).not.toBeNull();
@@ -89,12 +89,12 @@ describe('createCollapseBox: 複数インスタンス (key)', () => {
   });
 });
 
-describe('createCollapseBox: idFor', () => {
+describe('createUiCollapseBox: idFor', () => {
   it('id 未指定時は key から安定した id を自動生成する', async () => {
     const app = setupApp();
-    let box: ReturnType<typeof createCollapseBox>;
+    let box: ReturnType<typeof createUiCollapseBox>;
     const handle = createApp('#app', {}, () => (box ? box({ key: 'row1', open: true }, 'x') : null));
-    box = place(handle, createCollapseBox());
+    box = place(handle, createUiCollapseBox());
     await flush();
 
     const el = app.querySelector('.ric-collapse-box') as HTMLElement;
@@ -104,20 +104,20 @@ describe('createCollapseBox: idFor', () => {
 
   it('id 指定時はそれを使う (consumer の aria-controls 連携用)', async () => {
     const app = setupApp();
-    let box: ReturnType<typeof createCollapseBox>;
+    let box: ReturnType<typeof createUiCollapseBox>;
     const handle = createApp('#app', {}, () => (box ? box({ open: true, id: 'custom-id' }, 'x') : null));
-    box = place(handle, createCollapseBox());
+    box = place(handle, createUiCollapseBox());
     await flush();
     expect((app.querySelector('.ric-collapse-box') as HTMLElement).id).toBe('custom-id');
   });
 });
 
-describe('createCollapseBox: dispose', () => {
+describe('createUiCollapseBox: dispose', () => {
   it('unmount で内部状態がクリアされ、再度呼んでも描画されない', async () => {
     const app = setupApp();
-    let box: ReturnType<typeof createCollapseBox>;
+    let box: ReturnType<typeof createUiCollapseBox>;
     const handle = createApp('#app', {}, () => (box ? box({ open: true }, 'x') : null));
-    box = place(handle, createCollapseBox());
+    box = place(handle, createUiCollapseBox());
     await flush();
     handle.unmount();
 

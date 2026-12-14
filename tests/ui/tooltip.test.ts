@@ -1,11 +1,11 @@
-// createTooltip (設計書 §3.4 部品契約 + §5/付録 E a11y)
+// createUiTooltip (設計書 §3.4 部品契約 + §5/付録 E a11y)
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createTooltip } from '../../src/ui/tooltip.js';
+import { createUiTooltip } from '../../src/ui/tooltip.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
-describe('createTooltip: 登録忘れの検知 (設計書 A)', () => {
+describe('createUiTooltip: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -13,19 +13,19 @@ describe('createTooltip: 登録忘れの検知 (設計書 A)', () => {
   afterEach(() => errorSpy.mockRestore());
 
   it('state に置いていない tooltip を直接呼ぶと console.error を出し null を返す', () => {
-    const tip = createTooltip({ content: 'x' }, 'y');
+    const tip = createUiTooltip({ content: 'x' }, 'y');
     expect(tip()).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
   });
 });
 
-describe('createTooltip: aria-describedby / 表示', () => {
+describe('createUiTooltip: aria-describedby / 表示', () => {
   // aria-describedby は、フォーカスを受ける子の要素に付く (2.0.0-alpha.36。以前は包む側の span)
   it('子の要素に aria-describedby が付き、対応する id を持つ tooltip 要素が hover で現れる', async () => {
     const app = setupApp();
-    let tip: ReturnType<typeof createTooltip>;
+    let tip: ReturnType<typeof createUiTooltip>;
     const handle = createApp('#app', {}, () => (tip ? tip() : null));
-    tip = place(handle, createTooltip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }));
+    tip = place(handle, createUiTooltip({ content: 'ヒント' }, { tag: 'button', children: ['?'] }));
     await flush();
 
     const trigger = app.querySelector('.ric-tooltip')!;
@@ -45,9 +45,9 @@ describe('createTooltip: aria-describedby / 表示', () => {
 
   it('mouseleave で消える', async () => {
     const app = setupApp();
-    let tip: ReturnType<typeof createTooltip>;
+    let tip: ReturnType<typeof createUiTooltip>;
     const handle = createApp('#app', {}, () => (tip ? tip('x') : null));
-    tip = place(handle, createTooltip({ content: 'ヒント' }));
+    tip = place(handle, createUiTooltip({ content: 'ヒント' }));
     await flush();
 
     const trigger = app.querySelector('.ric-tooltip')!;
@@ -68,9 +68,9 @@ describe('createTooltip: aria-describedby / 表示', () => {
   // 検証は tests/browser/uiTooltip.test.ts。
   it('中の要素の focusin で表示し、Esc で消える。focusout でも消える', async () => {
     const app = setupApp();
-    let tip: ReturnType<typeof createTooltip>;
+    let tip: ReturnType<typeof createUiTooltip>;
     const handle = createApp('#app', {}, () => (tip ? tip() : null));
-    tip = place(handle, createTooltip({ content: 'ヒント' }, { tag: 'button', children: ['x'] }));
+    tip = place(handle, createUiTooltip({ content: 'ヒント' }, { tag: 'button', children: ['x'] }));
     await flush();
 
     const button = app.querySelector('.ric-tooltip button')!;

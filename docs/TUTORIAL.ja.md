@@ -528,7 +528,7 @@ Append を押すと、開いている間は高さが伸びる方向にアニメ�
 
 ちなみに、HTML には `<details>` / `<summary>` という「まさしくアコーディオン」なタグがあります。JAVIS の記事を書いた当時は
 アニメーションできませんでしたが、今は `::details-content` に transition を掛けられるブラウザが増えてきました。ricdom では
-アコーディオンを部品 (`createAccordion`、キーボード操作と a11y つき) として用意しているので、実アプリではそちらを使ってください。
+アコーディオンを部品 (`createUiAccordion`、キーボード操作と a11y つき) として用意しているので、実アプリではそちらを使ってください。
 ここで見せたかったのは「state → style の計算 → CSS が勝手にアニメーションする」という役割分担です。
 
 ## 10. 応用: SVG でアニメーション
@@ -712,7 +712,7 @@ HTML のタグも、`ricdom/ui` の部品も、自作の部品も、どれも `f
 
 ボタンや入力欄のような部品は、呼ぶたびに要素を返すだけの関数です。これに対して、タブ・ダイアログ・メニューのような部品は、
 「いまどのタブが選ばれているか」「開いているか」を自分で覚えています。こういう部品は、名前が `create` で始まります
-(`createTabs` / `createDialog` / `createPopup` / `createToast` など)。
+(`createUiTabs` / `createDialog` / `createMenu` / `createToast` など)。
 
 書き方は、次の例に全部入っています。部品を **state に置き**、render の中で**描き**、イベントの中で**変えて**います。
 
@@ -720,12 +720,12 @@ HTML のタグも、`ricdom/ui` の部品も、自作の部品も、どれも `f
 <div id="app"></div>
 <script>
 const { button, div } = ricdom.tags;
-const { createTabs, createTheme } = ricdomUI;
+const { createUiTabs, createTheme } = ricdomUI;
 
 ricdom.createApp('#app', {
   theme: createTheme({ palette: 'light' }),
   hu: 111,
-  tabs: createTabs({
+  tabs: createUiTabs({
     items: [
       { key: 'a', label: 'A', children: '最初のページ' },
       { key: 'b', label: 'B', children: (s) => `hu: ${s.hu}` },
@@ -751,10 +751,10 @@ ricdom.createApp('#app', {
 
 規則は 4 つです。
 
-1. **state に置く。** `tabs: createTabs({ … })` のように、設定と中身を渡して作り、state の 1 段目に置きます。置くことが登録です。
+1. **state に置く。** `tabs: createUiTabs({ … })` のように、設定と中身を渡して作り、state の 1 段目に置きます。置くことが登録です。
    置いていない部品 (render の中で作った部品や、2 段目より深くに置いた部品) は、エラーを 1 回出して、何も描きません
-2. **指定は、オブジェクトのプロパティと同じように読み書きする。** 作るときは `createTabs(props)`、描くときは render の中で
-   `s.tabs()` です。render の外 (イベントの関数の中など) で `s.tabs.value = 'b'` と代入すると変わり、画面は部品が描き直します。
+2. **指定は、オブジェクトのプロパティと同じように読み書きする。** 作るときは `createUiTabs(props)`、描くときは render の中で
+   `s.tabs()` です (こう描くのは `createUi…` の部品だけです)。render の外 (イベントの関数の中など) で `s.tabs.value = 'b'` と代入すると変わり、画面は部品が描き直します。
    いまの指定は `s.tabs.value` で読めます。指定を渡して呼ぶ `s.tabs({ value: 'b' })` も、代入と同じです。ふつうのプロパティなので、
    `bindSelect(s.tabs, 'value', …)` も使えます
 3. **値は渡したときのまま、関数は描くたび。** `children: '最初のページ'` のように値で渡したものは、渡したときの内容のままです。
@@ -768,17 +768,23 @@ ricdom.createApp('#app', {
 `onOpenChange` / `onValueChange` / `onSizeChange` です。たとえばダイアログは、こう書きます。
 
 ```js
-// state に置く。trigger は開くボタン。本文は state を読むので、関数で渡す
-dlg: createDialog({ title: '確認', trigger: uiButton('開く') }, (s) => `hu は ${s.hu} です`),
+// state に置く。本文は state を読むので、関数で渡す
+dlg: createDialog({ title: '確認' }, (s) => `hu は ${s.hu} です`),
 
-// render の中:     s.dlg()                  … 開くボタンが、その場に描かれる (ダイアログは画面の中央に出る)
-// イベントの中:    s.dlg.open = false       … 閉じる
+// イベントの中:    s.dlg.open = true        … 開く (ダイアログは画面の中央に出る)
+//                  s.dlg.open = false       … 閉じる
 // どこからでも:    s.dlg.open               … 開いていれば true
+// render では s.dlg() を呼ばない。ダイアログには画面の場所が無い。自分のボタンから開く:
+//                  uiButton({ onclick: () => { s.dlg.open = true; } }, '開く')
 ```
+
+render で呼ぶ部品は、名前でわかります。名前が `createUi` で始まる部品 (`createUiTabs`) は画面の場所に出るので、`uiButton` と
+同じく render のその場所で呼びます。`create` だけで始まる部品 (`createDialog`・`createMenu`・`createToast`) は画面に場所が
+無いので、render では呼びません。
 
 ### データから UI を作る部品
 
-そして「data から UI を自動生成する」は、**`createTweakPanel`** になりました。オブジェクトを渡すと、数値と文字列には入力欄、真偽値には
+そして「data から UI を自動生成する」は、**`createUiTweakPanel`** になりました。オブジェクトを渡すと、数値と文字列には入力欄、真偽値には
 checkbox、色の文字列には色の選択、入れ子のオブジェクトには折りたたみフォルダが自動で生えます。dat.GUI や Tweakpane と同じ発想ですが、
 **ricdom の state をそのまま渡せる**ので、調整した値がそのままアプリに効きます。これも `create` で始まる部品なので、state に置きます。
 
@@ -786,12 +792,12 @@ checkbox、色の文字列には色の選択、入れ子のオブジェクトに
 <div id="app"></div>
 <script>
 const { div } = ricdom.tags;
-const { createTheme, createTweakPanel } = ricdomUI;
+const { createTheme, createUiTweakPanel } = ricdomUI;
 
 ricdom.createApp('#app', {
   theme: createTheme({ palette: 'light' }),
   box: { size: 60, round: 8, color: '#ee7777', shadow: true },
-  tweak: createTweakPanel({
+  tweak: createUiTweakPanel({
     title: 'box',
     data: (s) => s.box,
     keys: { size: { type: 'range', min: 20, max: 120 }, round: { type: 'range', min: 0, max: 60 } },
@@ -831,7 +837,7 @@ JAVIS の記事ではこのために SimpleValidator.js という別ライブラ
 | 引数 | 型 | 説明 |
 |---|---|---|
 | `target` | 文字列 or 要素 | 描画先。文字列なら `document.querySelector()` に渡される。見つからなければ `DOMContentLoaded` を 1 回待ち、それでも無ければ `console.error` して何もしない app を返す (例外は投げない) |
-| `state` | オブジェクト | 監視するデータ。**浅く**監視する (トップレベルと 1 段目まで。2 段目以降は 15 章)。状態を持つ部品 (`createTabs` など) も、ここの 1 段目に置く (13 章) |
+| `state` | オブジェクト | 監視するデータ。**浅く**監視する (トップレベルと 1 段目まで。2 段目以降は 15 章)。状態を持つ部品 (`createUiTabs` など) も、ここの 1 段目に置く (13 章) |
 | `render` | 関数 `(s) => node` | 描画関数。`s` に state (の監視版) が渡る。要素 (タグの関数の戻り値) / 配列 / 文字列 / 数値 / `null` を返す |
 | `options.portalTo` | 要素 | ダイアログやメニューのように、画面の手前に出す部品を描く先。省略すると、`target` の中に自動で用意される ([SPEC.md](SPEC.md) §7、英語) |
 

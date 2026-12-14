@@ -7,20 +7,20 @@
 //   5. 外した部品が、あとからアプリを描き直した        → 破棄した部品は、もう描き直しを頼まない
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createMdEditor } from '../../src/mdEditor/mdEditor.js';
+import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
 import type { RicNode } from '../../src/types.js';
 import {
-  createAccordion,
-  createCollapseBox,
+  createUiAccordion,
+  createUiCollapseBox,
   createDialog,
-  createDropdown,
-  createPopup,
-  createScrollPane,
-  createSplitter,
-  createTabs,
+  createPopover,
+  createMenu,
+  createUiScrollPane,
+  createUiSplitter,
+  createUiTabs,
   createToast,
-  createTooltip,
-  createTweakPanel,
+  createUiTooltip,
+  createUiTweakPanel,
 } from '../../src/ui/index.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 
@@ -28,20 +28,22 @@ type AnyPart = ((...a: unknown[]) => RicNode) & { props?: Record<string, unknown
 const btn = { tag: 'button', children: ['b'] } as RicNode;
 const items = [{ key: 'a', label: 'A', children: 'x' }, { key: 'b', label: 'B', children: 'y' }];
 
-// 部品ごとに: 作り方、描き方、「部品が自分で変わる」操作 (あれば)
+// 部品ごとに: 作り方、描き方、「部品が自分で変わる」操作 (あれば)。
+// 画面に場所の無い部品 (dialog・menu・popover・toast) は render で呼ばない (draw は null。2.0.0-alpha.48、設計書 §77)
+type OpensAt = { openAt: (p: { x: number; y: number }) => void };
 const PARTS: Record<string, { make: () => AnyPart; draw?: (p: AnyPart) => RicNode; poke?: (p: AnyPart, root: HTMLElement) => void }> = {
-  dialog: { make: () => createDialog({ title: 't', open: true }, 'body') as AnyPart },
-  popup: { make: () => createPopup({ trigger: 'P', open: true }, btn) as AnyPart },
-  dropdown: { make: () => createDropdown({ trigger: 'D', open: true }, 'panel') as AnyPart },
-  tooltip: { make: () => createTooltip({ content: 'hint' }, btn) as AnyPart, poke: (_p, root) => root.querySelector('.ric-tooltip')!.dispatchEvent(new Event('mouseenter')) },
+  dialog: { make: () => createDialog({ title: 't', open: true }, 'body') as AnyPart, draw: () => null },
+  menu: { make: () => createMenu(btn) as AnyPart, draw: () => null, poke: (p) => (p as unknown as OpensAt).openAt({ x: 1, y: 1 }) },
+  popover: { make: () => createPopover('panel') as AnyPart, draw: () => null, poke: (p) => (p as unknown as OpensAt).openAt({ x: 1, y: 1 }) },
+  tooltip: { make: () => createUiTooltip({ content: 'hint' }, btn) as AnyPart, poke: (_p, root) => root.querySelector('.ric-tooltip')!.dispatchEvent(new Event('mouseenter')) },
   toast: { make: () => createToast() as unknown as AnyPart, draw: () => null, poke: (p) => (p as unknown as { show: (m: string) => void }).show('saved') },
-  tabs: { make: () => createTabs({ items }) as AnyPart, poke: (_p, root) => (root.querySelectorAll('[role="tab"]')[1] as HTMLElement).click() },
-  accordion: { make: () => createAccordion({ items }) as AnyPart, poke: (_p, root) => (root.querySelector('.ric-accordion__header') as HTMLElement).click() },
-  collapseBox: { make: () => createCollapseBox({ open: true }, 'box') as AnyPart },
-  splitter: { make: () => createSplitter({ side: 'S' }, 'M') as AnyPart, poke: (_p, root) => root.querySelector('.ric-splitter__divider')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) },
-  scrollPane: { make: () => createScrollPane({}, 'long') as AnyPart },
-  tweakPanel: { make: () => createTweakPanel({ data: { n: 1, f: { m: 2 } } }) as AnyPart },
-  mdEditor: { make: () => createMdEditor({ value: '# a', oninput: () => {} }) as AnyPart },
+  tabs: { make: () => createUiTabs({ items }) as AnyPart, poke: (_p, root) => (root.querySelectorAll('[role="tab"]')[1] as HTMLElement).click() },
+  accordion: { make: () => createUiAccordion({ items }) as AnyPart, poke: (_p, root) => (root.querySelector('.ric-accordion__header') as HTMLElement).click() },
+  collapseBox: { make: () => createUiCollapseBox({ open: true }, 'box') as AnyPart },
+  splitter: { make: () => createUiSplitter({ side: 'S' }, 'M') as AnyPart, poke: (_p, root) => root.querySelector('.ric-splitter__divider')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) },
+  scrollPane: { make: () => createUiScrollPane({}, 'long') as AnyPart },
+  tweakPanel: { make: () => createUiTweakPanel({ data: { n: 1, f: { m: 2 } } }) as AnyPart },
+  mdEditor: { make: () => createUiMdEditor({ value: '# a', oninput: () => {} }) as AnyPart },
 };
 const names = Object.keys(PARTS);
 
@@ -82,10 +84,9 @@ describe('全部品: 登録・通知・破棄', () => {
   });
 
   it.each(names)('%s: 登録していないと、エラーを出して何も描かない (黙って動かない、にはならない)', (name) => {
-    const { make, draw } = PARTS[name]!;
-    const part = make();
+    const part = PARTS[name]!.make();
     if (name === 'toast') (part as unknown as { show: (m: string) => void }).show('x');
-    else expect((draw ?? ((p) => p()))(part)).toBeNull();
+    else expect(part()).toBeNull();
     expect(errorSpy).toHaveBeenCalled();
   });
 
@@ -95,9 +96,9 @@ describe('全部品: 登録・通知・破棄', () => {
     const app = createApp('#app', { part: make() }, (s) => ({ tag: 'div', children: [(draw ?? ((p) => p()))(s.part)] }));
     await flush();
     expect(errorSpy).not.toHaveBeenCalled();
-    // 画面の外へ出す部品 (最初から開いているもの) は、アプリの portal に出ている
-    if (['dialog', 'popup', 'dropdown'].includes(name)) expect(document.body.textContent).toMatch(/body|b|panel/);
-    if (!['toast', 'dialog'].includes(name)) expect(root.firstElementChild!.childElementCount).toBeGreaterThan(0);
+    // 画面の外へ出す部品で最初から開いているもの (dialog) は、render で呼ばなくてもアプリの portal に出ている
+    if (name === 'dialog') expect(document.body.textContent).toContain('body');
+    if (!['toast', 'dialog', 'menu', 'popover'].includes(name)) expect(root.firstElementChild!.childElementCount).toBeGreaterThan(0);
     app.unmount();
   });
 

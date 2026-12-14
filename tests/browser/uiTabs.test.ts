@@ -1,9 +1,9 @@
-// 実ブラウザ回帰テスト: createTabs の矢印キー移動で実フォーカスが動く (付録 E: roving tabindex)。
+// 実ブラウザ回帰テスト: createUiTabs の矢印キー移動で実フォーカスが動く (付録 E: roving tabindex)。
 
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
-import { createTabs } from '../../src/ui/tabs.js';
+import { createUiTabs } from '../../src/ui/tabs.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
@@ -16,12 +16,12 @@ const ITEMS = [
   { key: 'c', label: 'C', children: ['content-c'] },
 ];
 
-describe('実ブラウザ: createTabs', () => {
+describe('実ブラウザ: createUiTabs', () => {
   it('ArrowRight/ArrowLeft で実フォーカスが隣のタブへ移動する (ループする)', async () => {
     const app = setupApp();
-    let tabs: ReturnType<typeof createTabs>;
+    let tabs: ReturnType<typeof createUiTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-    tabs = place(handle, createTabs({ items: ITEMS }));
+    tabs = place(handle, createUiTabs({ items: ITEMS }));
     await flush();
 
     const tabEls = () => Array.from(app.querySelectorAll('[role="tab"]')) as HTMLElement[];
@@ -47,9 +47,9 @@ describe('実ブラウザ: createTabs', () => {
 
   it('Home/End で実フォーカスが先頭/末尾のタブへ移動する', async () => {
     const app = setupApp();
-    let tabs: ReturnType<typeof createTabs>;
+    let tabs: ReturnType<typeof createUiTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-    tabs = place(handle, createTabs({ items: ITEMS }));
+    tabs = place(handle, createUiTabs({ items: ITEMS }));
     await flush();
 
     const tabEls = () => Array.from(app.querySelectorAll('[role="tab"]')) as HTMLElement[];
@@ -67,7 +67,7 @@ describe('実ブラウザ: createTabs', () => {
 
 // SPEC §10.3.1b に書いた「帯の中のタブの寄せ方」が実際に効くことを固定する (2.0.0-alpha.32、
 // App-O の問い合わせ: 外側の要素に justify-content を書いても効かない)。
-describe('実ブラウザ: createTabs の帯の中のタブを中央に寄せる (アプリの CSS 1 行)', () => {
+describe('実ブラウザ: createUiTabs の帯の中のタブを中央に寄せる (アプリの CSS 1 行)', () => {
   const gaps = (app: HTMLElement): { left: number; right: number; bar: number } => {
     const bar = app.querySelector('.ric-tabs__bar')!.getBoundingClientRect();
     const tabsEls = Array.from(app.querySelectorAll('[role="tab"]')).map((el) => el.getBoundingClientRect());
@@ -82,9 +82,9 @@ describe('実ブラウザ: createTabs の帯の中のタブを中央に寄せる
     it(`${variant}: 既定は左寄せ、\`${css}\` で中央`, async () => {
       const app = setupApp();
       app.style.width = '600px';
-      let tabs: ReturnType<typeof createTabs>;
+      let tabs: ReturnType<typeof createUiTabs>;
       const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-      tabs = place(handle, createTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], variant }));
+      tabs = place(handle, createUiTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], variant }));
       await flush();
 
       const before = gaps(app);
@@ -113,16 +113,16 @@ describe('実ブラウザ: createTabs の帯の中のタブを中央に寄せる
 // 2.0.0-alpha.36: サンプル 15 (AI チャット) を書く過程で見つかった。タブの帯は折り返さないので、
 // タブが多い・幅が狭いと親からはみ出す。ダイアログ (overflow: hidden) の中では切れて押せなくなる
 // (幅 640px のダイアログで 8 個目のタブが切れ、420px の画面では 5 個が切れた)。
-describe('実ブラウザ: createTabs のタブは、入りきらないとき折り返す (2.0.0-alpha.36)', () => {
+describe('実ブラウザ: createUiTabs のタブは、入りきらないとき折り返す (2.0.0-alpha.36)', () => {
   const ITEMS = ['Demo (no server)', 'LM Studio', 'Ollama', 'OpenAI', 'Claude', 'Gemini', 'Grok', 'Other'].map((label, i) => ({ key: `k${i}`, label }));
 
   for (const variant of ['pill', 'default'] as const) {
     it(`variant: '${variant}' — 幅 300px の箱の中で、どのタブも箱からはみ出さない`, async () => {
       document.body.innerHTML = '<div id="box" style="width:300px;overflow:hidden"><div id="app"></div></div>';
       applyTheme(document.getElementById('box')!, { palette: 'light' });
-      let tabs: ReturnType<typeof createTabs>;
+      let tabs: ReturnType<typeof createUiTabs>;
       const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-      tabs = place(handle, createTabs({ items: ITEMS, ...(variant === 'pill' ? { variant: 'pill' as const } : {}) }));
+      tabs = place(handle, createUiTabs({ items: ITEMS, ...(variant === 'pill' ? { variant: 'pill' as const } : {}) }));
       handle.renderNow();
       const box = document.getElementById('box')!.getBoundingClientRect();
       const list = Array.from(document.querySelectorAll('[role="tab"]')) as HTMLElement[];
@@ -141,9 +141,9 @@ describe('実ブラウザ: createTabs のタブは、入りきらないとき折
   it('入りきるときは 1 行のまま (見た目は変わらない)', async () => {
     document.body.innerHTML = '<div id="box" style="width:900px"><div id="app"></div></div>';
     applyTheme(document.getElementById('box')!, { palette: 'light' });
-    let tabs: ReturnType<typeof createTabs>;
+    let tabs: ReturnType<typeof createUiTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
-    tabs = place(handle, createTabs({ items: ITEMS, variant: 'pill' }));
+    tabs = place(handle, createUiTabs({ items: ITEMS, variant: 'pill' }));
     handle.renderNow();
     const list = Array.from(document.querySelectorAll('[role="tab"]')) as HTMLElement[];
     expect(new Set(list.map((tab) => Math.round(tab.getBoundingClientRect().top))).size).toBe(1);

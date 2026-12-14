@@ -7,9 +7,12 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
-import { createDialog } from '../src/ui/dialog.js';
+import { createUiTabs } from '../src/ui/tabs.js';
 import { flush, setupApp } from './_helpers/dom.js';
 import type { Host, RicNode } from '../src/types.js';
+
+// その場所に出る部品 (createUi…) の例。タブ 1 つ
+const ITEMS = [{ key: 'a', label: 'タブ', children: '中身' }];
 
 // 部品 = attach を持つ関数。登録の順番を見るための、何も描かない部品
 const fakePart = (extra: { attach?: (host: Host) => void; renderPortal?: () => RicNode } = {}) =>
@@ -19,25 +22,25 @@ describe('createApp: state に置いた部品の登録', () => {
   it('state に置いた部品 (ricdom/ui の Component) は、初回 render から描ける (プレースホルダ不要)', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const app = setupApp();
-    createApp('#app', { dlg: createDialog({ trigger: '開く', title: 't' }, '本文') }, (s) => s.dlg());
+    createApp('#app', { tabs: createUiTabs({ items: ITEMS }) }, (s) => s.tabs());
 
     // await flush() を挟まず、createApp() が返った直後の同期初回描画だけで
-    // トリガーボタンが出ている (= 登録が初回 render に間に合っている)。
-    const trigger = app.querySelector('button');
-    expect(trigger).not.toBeNull();
-    expect(trigger!.textContent).toBe('開く');
+    // タブが出ている (= 登録が初回 render に間に合っている)。
+    const tab = app.querySelector('[role="tab"]');
+    expect(tab).not.toBeNull();
+    expect(tab!.textContent).toBe('タブ');
     expect(errorSpy).not.toHaveBeenCalled();
     errorSpy.mockRestore();
   });
 
   it('アプリを作ったあとで state に置いた部品は、次の描画から出る (対比)', async () => {
     const app = setupApp();
-    const handle = createApp('#app', {} as { dlg?: ReturnType<typeof createDialog> }, (s) => (s.dlg ? s.dlg() : null));
-    handle.dlg = createDialog({ trigger: '開く', title: 't' }, '本文');
+    const handle = createApp('#app', {} as { tabs?: ReturnType<typeof createUiTabs> }, (s) => (s.tabs ? s.tabs() : null));
+    handle.tabs = createUiTabs({ items: ITEMS });
     // 初回 render は既に終わっている。代入は描き直しを頼むだけなので、部品が出るのは次の描画から。
-    expect(app.querySelector('button')).toBeNull();
+    expect(app.querySelector('[role="tab"]')).toBeNull();
     await flush();
-    expect(app.querySelector('button')!.textContent).toBe('開く');
+    expect(app.querySelector('[role="tab"]')!.textContent).toBe('タブ');
   });
 
   it('部品は app と portal が用意された後、初回 render の直前に 1 回だけ登録される', () => {
@@ -114,13 +117,13 @@ describe('createApp: state に置いた部品の登録', () => {
 
   it('部品を state に置いても、通常のリアクティビティ・再描画は変わらず動く', async () => {
     const app = setupApp();
-    const handle = createApp('#app', { n: 0, dlg: createDialog({ trigger: '開く' }) }, (s) => [{ tag: 'div', id: 'out', children: [String(s.n)] }, s.dlg()]);
+    const handle = createApp('#app', { n: 0, tabs: createUiTabs({ items: ITEMS }) }, (s) => [{ tag: 'div', id: 'out', children: [String(s.n)] }, s.tabs()]);
 
     expect(app.querySelector('#out')!.textContent).toBe('0');
     handle.n = 5;
     await flush();
     expect(app.querySelector('#out')!.textContent).toBe('5');
-    expect(app.querySelector('button')!.textContent).toBe('開く');
+    expect(app.querySelector('[role="tab"]')!.textContent).toBe('タブ');
   });
 
   it('attach を持たない関数・関数でないオブジェクトは、部品として扱わない', () => {

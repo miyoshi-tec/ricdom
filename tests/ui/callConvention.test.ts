@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectTypeOf } from 'expect-type';
 import { createApp } from '../../src/app.js';
 import * as ui from '../../src/ui/index.js';
-import { createMdEditor } from '../../src/mdEditor/index.js';
+import { createUiMdEditor } from '../../src/mdEditor/index.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 import type { RicNode } from '../../src/types.js';
 
@@ -46,11 +46,11 @@ describe('子を取る、状態を持つ部品', () => {
   afterEach(() => vi.restoreAllMocks());
   const cases: Record<string, { create: AnyFn; props: object; open?: (p: never) => void }> = {
     createDialog: { create: ui.createDialog as AnyFn, props: {}, open: (p: ui.DialogInstance) => { p({ open: true }); } },
-    createPopup: { create: ui.createPopup as AnyFn, props: {}, open: (p: ui.PopupInstance) => p.openAt({ x: 1, y: 1 }) },
-    createDropdown: { create: ui.createDropdown as AnyFn, props: { trigger: 'l' }, open: () => document.querySelector<HTMLElement>('[data-ricdom-role="dropdown-trigger"]')!.click() },
-    createTooltip: { create: ui.createTooltip as AnyFn, props: { content: 'c' } },
-    createCollapseBox: { create: ui.createCollapseBox as AnyFn, props: { open: true } },
-    createScrollPane: { create: ui.createScrollPane as AnyFn, props: {} },
+    createMenu: { create: ui.createMenu as AnyFn, props: {}, open: (p: ui.MenuInstance) => p.openAt({ x: 1, y: 1 }) },
+    createPopover: { create: ui.createPopover as AnyFn, props: {}, open: (p: ui.PopoverInstance) => p.openAt({ x: 1, y: 1 }) },
+    createUiTooltip: { create: ui.createUiTooltip as AnyFn, props: { content: 'c' } },
+    createUiCollapseBox: { create: ui.createUiCollapseBox as AnyFn, props: { open: true } },
+    createUiScrollPane: { create: ui.createUiScrollPane as AnyFn, props: {} },
   };
   const forms: Record<string, (p: AnyFn, props: object) => unknown> = {
     '子を引数で渡す': (p, props) => p(props, { tag: 'b', children: ['abc'] }),
@@ -122,59 +122,64 @@ describe('型テスト: 部品の props', () => {
       dlg({ title: 'T' }, 'body', uiButton('OK'));
       dlg('body');
       dlg();
-      // 作るときも同じ形。必須の指定 (tabs と accordion の items、dropdown の trigger) は、作るときに渡す
+      // 作るときも同じ形。必須の指定 (tabs と accordion の items) は、作るときに渡す
       ui.createDialog({ title: 'T', open: true }, 'body', uiButton('OK'));
       ui.createDialog('body');
-      ui.createTabs({ items: [] })();
-      ui.createTabs({ items: [] })({ value: 'a' });
-      ui.createAccordion({ items: [], value: ['a'] });
-      ui.createDropdown({ trigger: 'x' }, 'body');
+      ui.createUiTabs({ items: [] })();
+      ui.createUiTabs({ items: [] })({ value: 'a' });
+      ui.createUiAccordion({ items: [], value: ['a'] });
+      ui.createPopover('body');
       // on… 以外の指定と子は、関数でも渡せる (描くときに、アプリの state で呼ばれる)
       ui.createDialog({ title: (s) => String(s.title), open: (s) => !!s.shown }, (s) => String(s.body));
       dlg({ title: () => 'T' }, () => 'body');
       // @ts-expect-error -- on… は関数そのものが値。next は boolean
       ui.createDialog({ onOpenChange: (next: string) => next });
       // @ts-expect-error -- items は必須
-      ui.createTabs();
+      ui.createUiTabs();
       // @ts-expect-error -- items は必須
-      ui.createAccordion({ value: ['a'] });
-      // @ts-expect-error -- trigger は必須
-      ui.createDropdown();
+      ui.createUiAccordion({ value: ['a'] });
+      ui.createPopover(); // 中身は後から渡せる (2.0.0-alpha.47 までは trigger が必須だった)
+      // @ts-expect-error -- trigger は無い (2.0.0-alpha.48 で廃止。開くボタンはアプリが書く。設計書 §77)
+      ui.createPopover({ trigger: 'x' });
+      // @ts-expect-error -- trigger は無い
+      ui.createMenu({ trigger: 'x' });
+      // @ts-expect-error -- trigger は無い
+      ui.createDialog({ trigger: 'x' });
       // @ts-expect-error -- 打ち間違い
       ui.createDialog({ titel: 'T' }, 'body');
       // @ts-expect-error -- defaultOpen は無い (最初の値は open で渡す)
       ui.createDialog({ defaultOpen: true });
       // @ts-expect-error -- tabs の中身は items で渡す
-      ui.createTabs({ items: [] }, 'x');
-      // popup と dropdown の open は値だけ (開閉は部品が持つ。設計書 §70.7)
-      ui.createPopup({ open: true })({ open: false });
+      ui.createUiTabs({ items: [] }, 'x');
+      // menu と popover の open は値だけ (開閉は部品が持つ。設計書 §70.7)
+      ui.createMenu({ open: true })({ open: false });
       // @ts-expect-error -- 関数は渡せない
-      ui.createPopup({ open: () => true });
+      ui.createMenu({ open: () => true });
       // @ts-expect-error -- 関数は渡せない
-      ui.createDropdown({ trigger: 'x', open: (s) => !!s.on });
+      ui.createPopover({ open: (s) => !!s.on });
       // @ts-expect-error -- 変えるときも同じ
-      ui.createDropdown({ trigger: 'x' })({ open: () => true });
+      ui.createPopover()({ open: () => true });
       // 指定は、プロパティに代入しても変えられる (dlg({ open: true }) と同じ)
       dlg.open = true;
       // @ts-expect-error -- open() は無い
       dlg.open();
       // tooltip と collapseBox も同じ形
-      ui.createTooltip({ content: 'c' }, 'x').content;
-      ui.createCollapseBox({ open: true }, 'x').isAnimating();
+      ui.createUiTooltip({ content: 'c' }, 'x').content;
+      ui.createUiCollapseBox({ open: true }, 'x').isAnimating();
       // @ts-expect-error -- toast は引数を取らない
       ui.createToast({ duration: 1 });
-      ui.createScrollPane()({ class: 'x' }, ['a']);
+      ui.createUiScrollPane()({ class: 'x' }, ['a']);
       ui.createToast()();
-      ui.createTooltip({ content: 'c' })({ content: 'd' }, 'x');
-      createMdEditor()({ value: '', rows: 3 });
+      ui.createUiTooltip({ content: 'c' })({ content: 'd' }, 'x');
+      createUiMdEditor()({ value: '', rows: 3 });
       // @ts-expect-error -- value は文字列だけ (数値は表示されない)
-      createMdEditor()({ value: 3 });
+      createUiMdEditor()({ value: 3 });
       // @ts-expect-error -- 打ち間違い
       dlg({ titel: 'T' }, 'body');
-      ui.createTooltip('x'); // content は、作るときには省ける (描くときに渡せばよい)
-      ui.createTooltip();
+      ui.createUiTooltip('x'); // content は、作るときには省ける (描くときに渡せばよい)
+      ui.createUiTooltip();
       // @ts-expect-error -- tabs の中身は items で渡す
-      ui.createTabs({ items: [] })({ items: [] }, 'x');
+      ui.createUiTabs({ items: [] })({ items: [] }, 'x');
     };
     expect(check).toBeTypeOf('function');
   });

@@ -1,6 +1,8 @@
 // 実ブラウザ回帰テスト: createDialog の focus trap (設計書 F、付録 E)。
 // jsdom はレイアウト・visibility を持たず offsetParent/フォーカス許可判定が
 // 実ブラウザと異なるため、Tab 循環・Esc 復帰の「実フォーカス移動」はここで確認する。
+// dialog は画面に場所が無いので render では呼ばない (2.0.0-alpha.48、設計書 §77)。指定と本文は作るときに渡し、
+// 開くボタンはアプリが書く (uiButton({ onclick: () => { s.dlg.open = true; } }, '開く'))。
 
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
@@ -8,6 +10,7 @@ import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { uiButton } from '../../src/ui/button.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
+import type { RicNode } from '../../src/types.js';
 import { dialogClosed, dialogOpened, flush, pastDialogBackstop, place, setupApp } from '../_helpers/dom.js';
 
 // CSS を読み込んでおく (実 CSS アニメーションの animationend で焦点移動・
@@ -15,23 +18,22 @@ import { dialogClosed, dialogOpened, flush, pastDialogBackstop, place, setupApp 
 // 本来の経路を検証するため)。
 injectStyles(document);
 
+// dialog を state の 1 段目に置き、アプリが書く開くボタン (#open) を描く。before は、ボタンの前に描くもの
+const mountDialog = (dlg: ReturnType<typeof createDialog>, before: RicNode[] = []) => {
+  const app = setupApp();
+  const handle = createApp('#app', { dlg }, (s) => [
+    ...before,
+    uiButton({ id: 'open', onclick: () => { s.dlg.open = true; } }, '開く'),
+  ]);
+  return { app, handle, dlg: handle.dlg, opener: app.querySelector('#open') as HTMLElement };
+};
+
 describe('実ブラウザ: createDialog の focus trap', () => {
   it('開くと本文内の最初の focusable 要素にフォーカスが移る (App-E #4、2.0.0-alpha.9: ✕ より本文を優先)', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () =>
-      dlg
-        ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg(
-          { title: 't' },
-          uiButton('最初'),
-          uiButton('次'),
-        )]
-        : null,
-    );
-    dlg = place(handle, createDialog());
+    const { app, opener } = mountDialog(createDialog({ title: 't' }, uiButton('最初'), uiButton('次')));
     await flush();
 
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(opener);
     // エントランスアニメーション終了 (onanimationend) を待つ
     await dialogOpened();
 
@@ -43,21 +45,10 @@ describe('実ブラウザ: createDialog の focus trap', () => {
   });
 
   it('Tab / Shift+Tab がダイアログ内でループする (focus trap)', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () =>
-      dlg
-        ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg(
-          { title: 't' },
-          uiButton('A'),
-          uiButton('B'),
-        )]
-        : null,
-    );
-    dlg = place(handle, createDialog());
+    const { app, opener } = mountDialog(createDialog({ title: 't' }, uiButton('A'), uiButton('B')));
     await flush();
 
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(opener);
     await dialogOpened();
 
     const closeBtn = app.querySelector('.ric-dialog__close') as HTMLElement;
@@ -81,15 +72,11 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     expect(document.activeElement).toBe(itemA);
   });
 
-  it('Esc で閉じ、起動元 (trigger ボタン) へフォーカスが復帰する', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, uiButton('x'))] : null));
-    dlg = place(handle, createDialog());
+  it('Esc で閉じ、起動元 (アプリの開くボタン) へフォーカスが復帰する', async () => {
+    const { app, opener } = mountDialog(createDialog({ title: 't' }, uiButton('x')));
     await flush();
 
-    const trigger = app.querySelector('button')!;
-    await userEvent.click(trigger);
+    await userEvent.click(opener);
     await dialogOpened();
     expect(app.querySelector('[role="dialog"]')).not.toBeNull();
 
@@ -97,20 +84,14 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     await dialogClosed(); // exit アニメーション終了を待つ
 
     expect(app.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).toBe(opener);
   });
 
   it('returnFocus: false で開くと、閉じてもフォーカスが復帰しない (パイロット移行の報告 #4)', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => [
-      { tag: 'input', id: 'unrelated' },
-      dlg ? dlg({ title: 't' }, '本文') : null,
-    ]);
-    dlg = place(handle, createDialog());
+    const { app, dlg } = mountDialog(createDialog({ title: 't' }, '本文'), [{ tag: 'input', id: 'unrelated' }]);
     await flush();
 
-    // フォーカス不可能なラベル (span) 相当のトリガーから開くケースの再現: 開く直前に
+    // フォーカス不可能なラベル (span) 相当の要素から開くケースの再現: 開く直前に
     // 「たまたまフォーカスされていた無関係な要素」(数値入力等) がある状態で (dlg({ open: true })) する。
     const unrelated = app.querySelector('#unrelated') as HTMLInputElement;
     unrelated.focus();
@@ -131,14 +112,10 @@ describe('実ブラウザ: createDialog の focus trap', () => {
   });
 
   it('returnFocus: Element を指定すると、その要素へ復帰する', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => [
+    const { app, dlg } = mountDialog(createDialog({ title: 't' }, '本文'), [
       { tag: 'input', id: 'unrelated' },
       { tag: 'button', id: 'explicit-target', children: ['target'] },
-      dlg ? dlg({ title: 't' }, '本文') : null,
     ]);
-    dlg = place(handle, createDialog());
     await flush();
 
     const unrelated = app.querySelector('#unrelated') as HTMLInputElement;
@@ -155,14 +132,10 @@ describe('実ブラウザ: createDialog の focus trap', () => {
   });
 
   it('returnFocus に渡した要素は、次に閉じるときに 1 回使って忘れる', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => [
+    const { app, dlg } = mountDialog(createDialog({ title: 't' }, '本文'), [
       { tag: 'input', id: 'unrelated' },
       { tag: 'button', id: 'explicit-target', children: ['target'] },
-      dlg ? dlg() : null,
     ]);
-    dlg = place(handle, createDialog({ title: 't' }, '本文'));
     await flush();
 
     const unrelated = app.querySelector('#unrelated') as HTMLInputElement;
@@ -188,13 +161,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
   });
 
   it('returnFocus: false は、閉じたあとも残る (次に開いたときも復帰しない)', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => [
-      { tag: 'input', id: 'unrelated' },
-      dlg ? dlg() : null,
-    ]);
-    dlg = place(handle, createDialog({ title: 't', returnFocus: false }, '本文'));
+    const { app, dlg } = mountDialog(createDialog({ title: 't', returnFocus: false }, '本文'), [{ tag: 'input', id: 'unrelated' }]);
     await flush();
 
     const unrelated = app.querySelector('#unrelated') as HTMLInputElement;
@@ -211,13 +178,11 @@ describe('実ブラウザ: createDialog の focus trap', () => {
 
   it('returnFocus に渡した要素が文書から外れていたら無視して、開く直前にフォーカスのあった要素へ戻る', async () => {
     const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', { row: true }, (s) => [
+    const handle = createApp('#app', { row: true, dlg: createDialog({ title: 't' }, '本文') }, (s) => [
       { tag: 'input', id: 'unrelated' },
       s.row ? { tag: 'button', id: 'row-button', children: ['行のボタン'] } : null,
-      dlg ? dlg() : null,
     ]);
-    dlg = place(handle, createDialog({ title: 't' }, '本文'));
+    const dlg = handle.dlg;
     await flush();
 
     const unrelated = app.querySelector('#unrelated') as HTMLInputElement;
@@ -237,13 +202,11 @@ describe('実ブラウザ: createDialog の focus trap', () => {
 
   it('returnFocus に渡した要素が、開いている間に文書から外れたら、開く直前にフォーカスのあった要素へ戻る', async () => {
     const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', { row: true }, (s) => [
+    const handle = createApp('#app', { row: true, dlg: createDialog({ title: 't' }, '本文') }, (s) => [
       { tag: 'input', id: 'unrelated' },
       s.row ? { tag: 'button', id: 'row-button', children: ['行のボタン'] } : null,
-      dlg ? dlg() : null,
     ]);
-    dlg = place(handle, createDialog({ title: 't' }, '本文'));
+    const dlg = handle.dlg;
     await flush();
 
     const unrelated = app.querySelector('#unrelated') as HTMLInputElement;
@@ -261,10 +224,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
   });
 
   it('開いたあとで渡した returnFocus も、閉じるときに使う', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => [{ tag: 'input', id: 'unrelated' }, { tag: 'button', id: 'target', children: ['戻り先'] }, dlg ? dlg() : null]);
-    dlg = place(handle, createDialog({ title: 't' }, '本文'));
+    const { app, dlg } = mountDialog(createDialog({ title: 't' }, '本文'), [{ tag: 'input', id: 'unrelated' }, { tag: 'button', id: 'target', children: ['戻り先'] }]);
     await flush();
 
     (app.querySelector('#unrelated') as HTMLInputElement).focus();
@@ -275,13 +235,21 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     expect(document.activeElement).toBe(app.querySelector('#target'));
   });
 
-  it('trigger を渡すと、そのボタンで開き、閉じるとフォーカスがそのボタンへ戻る', async () => {
+  // 2.0.0-alpha.47 までは trigger を渡すと部品が開くボタンを描いた。alpha.48 で廃止し、開くボタンはアプリが書く
+  // (設計書 §77)。閉じたときのフォーカスは、開く直前にフォーカスのあった要素 = 押したボタンへ戻る。
+  // 開いたことは onOpenChange に 'api' で届く (アプリのコードが s.dlg.open = true で開いたので)
+  it('アプリのボタンで s.dlg.open = true にして開き、閉じるとフォーカスがそのボタンへ戻る', async () => {
+    const reasons: string[] = [];
     const app = setupApp();
-    const handle = createApp('#app', { dlg: createDialog({ trigger: uiButton({ id: 'opener' }, '開く'), title: 't' }, uiButton('中のボタン')) }, (s) => s.dlg());
+    const handle = createApp(
+      '#app',
+      { dlg: createDialog({ title: 't', onOpenChange: (next, { reason }) => { reasons.push(`${next}:${reason}`); } }, uiButton('中のボタン')) },
+      (s) => uiButton({ id: 'opener', 'aria-haspopup': 'dialog', 'aria-expanded': String(s.dlg.open), onclick: () => { s.dlg.open = true; } }, '開く'),
+    );
 
-    // 部品は state に置いたので、最初の描画でもうボタンが出ている
+    // 部品は画面に何も描かない。ボタンはアプリが描いたものだけ
+    expect(app.querySelectorAll('button').length).toBe(1);
     const opener = app.querySelector('#opener') as HTMLButtonElement;
-    expect(opener.getAttribute('aria-haspopup')).toBe('dialog');
     expect(opener.getAttribute('aria-expanded')).toBe('false');
 
     await userEvent.click(opener);
@@ -295,16 +263,14 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     expect(handle.dlg.open).toBe(false);
     expect(document.activeElement).toBe(opener);
     expect(opener.getAttribute('aria-expanded')).toBe('false');
+    expect(reasons).toEqual(['true:api', 'false:escape']);
   });
 
   it('controlled mode: returnFocus: false を props に渡すと復帰しない', async () => {
     const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const state = createApp('#app', { show: false }, (s) => [
-      { tag: 'input', id: 'unrelated' },
-      dlg ? dlg({ title: 't', open: s.show, returnFocus: false, onOpenChange: (next) => { s.show = next; } }, '本文') : null,
-    ]);
-    dlg = place(state, createDialog());
+    const state = createApp('#app', { show: false }, () => [{ tag: 'input', id: 'unrelated' }]);
+    // アプリが値を持つ: open は関数で渡し、描くたびに今の state で決まる (render では呼ばない)
+    place(state, createDialog({ title: 't', open: (s: { show: boolean }) => s.show, returnFocus: false, onOpenChange: (next) => { state.show = next; } }, '本文'));
     await flush();
 
     const unrelated = app.querySelector('#unrelated') as HTMLInputElement;
@@ -321,13 +287,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
   });
 
   it('既定 (returnFocus 省略) は従来どおり開く直前の activeElement へ復帰する', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => [
-      { tag: 'input', id: 'unrelated' },
-      dlg ? dlg({ title: 't' }, '本文') : null,
-    ]);
-    dlg = place(handle, createDialog());
+    const { app, dlg } = mountDialog(createDialog({ title: 't' }, '本文'), [{ tag: 'input', id: 'unrelated' }]);
     await flush();
 
     const unrelated = app.querySelector('#unrelated') as HTMLInputElement;
@@ -341,24 +301,19 @@ describe('実ブラウザ: createDialog の focus trap', () => {
   });
 
   it('[autofocus] を持つ要素があれば、DOM 順で先に来る close ボタンより優先してフォーカスする (#12、700ms バックストップより後で確認)', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () =>
-      dlg
-        ? [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg(
-          { title: 't' },
-          // DOM 順は [close (header), 先頭, autofocus 対象, 末尾] — autofocus 属性が
-          // 無ければ close が最初の focusable として勝つはずの配置。
-          uiButton('先頭'),
-          { tag: 'textarea', autofocus: true },
-          uiButton('末尾'),
-        )]
-        : null,
+    const { app, opener } = mountDialog(
+      createDialog(
+        { title: 't' },
+        // DOM 順は [close (header), 先頭, autofocus 対象, 末尾] — autofocus 属性が
+        // 無ければ close が最初の focusable として勝つはずの配置。
+        uiButton('先頭'),
+        { tag: 'textarea', autofocus: true },
+        uiButton('末尾'),
+      ),
     );
-    dlg = place(handle, createDialog());
     await flush();
 
-    await userEvent.click(app.querySelector('button')!);
+    await userEvent.click(opener);
     await dialogOpened();
     await pastDialogBackstop(); // 700ms バックストップより後で確認
 
@@ -367,24 +322,14 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     expect(document.activeElement).toBe(textarea);
   });
 
-  it('背景 (トリガーボタン側) が inert になる', async () => {
-    const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', { count: 0 }, (s) =>
-      dlg
-        ? [
-            { tag: 'button', id: 'outside', children: [String(s.count)] },
-            [{ tag: 'button', onclick: () => (dlg!({ open: true })), children: ['開く'] }, dlg({ title: 't' }, '本文')],
-          ]
-        : null,
-    );
-    dlg = place(handle, createDialog());
+  it('背景 (開くボタン側) が inert になる', async () => {
+    const { app, opener } = mountDialog(createDialog({ title: 't' }, '本文'), [{ tag: 'button', id: 'outside', children: ['0'] }]);
     await flush();
 
     const outside = app.querySelector('#outside') as HTMLElement;
     expect(outside.inert).toBe(false);
 
-    await userEvent.click(app.querySelectorAll('button')[1]!); // trigger は 2 番目
+    await userEvent.click(opener);
     await dialogOpened();
     expect(outside.inert).toBe(true);
 

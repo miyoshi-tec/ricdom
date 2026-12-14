@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
-import { createPopup } from '../../src/ui/popup.js';
+import { createMenu } from '../../src/ui/menu.js';
 import { uiButton } from '../../src/ui/button.js';
 import { uiInput } from '../../src/ui/input.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
@@ -53,13 +53,13 @@ describe('実ブラウザ: render で呼ばない dialog', () => {
   });
 });
 
-describe('実ブラウザ: render で呼ばない popup (openAt で開く)', () => {
+describe('実ブラウザ: render で呼ばない menu (openAt で開く)', () => {
   it('行の「…」から開き、項目を選ぶと閉じて、元のボタンへフォーカスが戻る', async () => {
     const root = setupApp();
     const picked: string[] = [];
     createApp(
       '#app',
-      { menu: createPopup(uiButton({ onclick: () => { picked.push('del'); } }, '削除')) },
+      { menu: createMenu(uiButton({ onclick: () => { picked.push('del'); } }, '削除')) },
       (s) => uiButton({ id: 'more', onclick: (ev: MouseEvent) => s.menu.openAt(ev.currentTarget) }, '…'),
     );
     await flush();

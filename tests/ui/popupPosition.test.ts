@@ -1,4 +1,4 @@
-// internal/popupPosition.ts (createPopup/createDropdown/createTooltip 共有の位置計算)
+// internal/popupPosition.ts (createMenu/createPopover/createUiTooltip 共有の位置計算)
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { clampLeft, computeAnchoredLeft, computeFlipDir, computeFlipDirAt, measuringLeft, posToStyle } from '../../src/ui/internal/popupPosition.js';
@@ -53,7 +53,7 @@ describe('clampLeft', () => {
   });
 });
 
-describe('computeAnchoredLeft (2.0.0-alpha.2、createPopup トリガー経路の横方向 clamp)', () => {
+describe('computeAnchoredLeft (2.0.0-alpha.2、createMenu トリガー経路の横方向 clamp)', () => {
   const originalWidth = window.innerWidth;
   afterEach(() => {
     Object.defineProperty(window, 'innerWidth', { value: originalWidth, configurable: true });

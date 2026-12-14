@@ -1,11 +1,11 @@
-// 実ブラウザ回帰テスト: createAccordion の controlled モード (2.0.0-alpha.7)。
+// 実ブラウザ回帰テスト: createUiAccordion の controlled モード (2.0.0-alpha.7)。
 // jsdom でも動く内容だが、実ブラウザで aria-expanded / inert の反映を一度も確認していなかった
-// ため (createTabs 同様、controlled 系は実ブラウザ回帰の対象に含める規約)。
+// ため (createUiTabs 同様、controlled 系は実ブラウザ回帰の対象に含める規約)。
 
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
-import { createAccordion } from '../../src/ui/accordion.js';
+import { createUiAccordion } from '../../src/ui/accordion.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
@@ -16,11 +16,11 @@ const ITEMS = [
   { key: 'b', label: 'B', children: ['content-b'] },
 ];
 
-describe('実ブラウザ: createAccordion (アプリが value を持つ)', () => {
+describe('実ブラウザ: createUiAccordion (アプリが value を持つ)', () => {
   it('アプリの state の value を書き換えると aria-expanded と inert に反映される', async () => {
     const app = setupApp();
     // value を関数で渡す: 描くたびにアプリの state から読まれる。利用者の操作は onValueChange に届くだけ
-    const acc = createAccordion({
+    const acc = createUiAccordion({
       items: ITEMS,
       value: (s: { open: string[] }) => s.open,
       onValueChange: (next) => {
@@ -61,10 +61,10 @@ describe('実ブラウザ: createAccordion (アプリが value を持つ)', () =
 // (閉じアニメーション用) が UA の `[hidden] { display: none }` に勝つため `hidden` 属性には
 // a11y 上の効果が無く、中の input が Tab でフォーカスされ AX ツリーにも残っていた。
 // alpha.23 から `inert` で除外する。
-describe('実ブラウザ: createAccordion の閉じたパネルは inert (フォーカス・AX ツリーから除外)', () => {
+describe('実ブラウザ: createUiAccordion の閉じたパネルは inert (フォーカス・AX ツリーから除外)', () => {
   const mount = async () => {
     const app = setupApp();
-    let acc: ReturnType<typeof createAccordion>;
+    let acc: ReturnType<typeof createUiAccordion>;
     const items = [
       {
         key: 'a',
@@ -76,7 +76,7 @@ describe('実ブラウザ: createAccordion の閉じたパネルは inert (フ�
       },
     ];
     const handle = createApp('#app', {}, () => (acc ? [acc(), { tag: 'button', id: 'after', children: ['after'] }] : null));
-    acc = place(handle, createAccordion({ items }));
+    acc = place(handle, createUiAccordion({ items }));
     await flush();
     return { app };
   };

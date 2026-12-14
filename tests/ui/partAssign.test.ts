@@ -7,12 +7,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { bindSelect } from '../../src/ui/bind.js';
 import { createDialog, type DialogInstance } from '../../src/ui/dialog.js';
-import { createPopup } from '../../src/ui/popup.js';
-import { createTabs } from '../../src/ui/tabs.js';
+import { createMenu } from '../../src/ui/menu.js';
+import { createUiTabs } from '../../src/ui/tabs.js';
 import { createToast } from '../../src/ui/toast.js';
-import { createMdEditor } from '../../src/mdEditor/mdEditor.js';
+import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
 import * as ui from '../../src/ui/index.js';
-const { createAccordion, createCollapseBox, createDropdown, createScrollPane, createSplitter, createTheme, createTooltip, createTweakPanel } = ui;
+const { createUiAccordion, createUiCollapseBox, createPopover, createUiScrollPane, createUiSplitter, createTheme, createUiTooltip, createUiTweakPanel } = ui;
 import { flush, setupApp } from '../_helpers/dom.js';
 
 const dialogEl = (): Element | null => document.querySelector('[role="dialog"]');
@@ -29,7 +29,7 @@ describe('読む', () => {
   });
 
   it('渡していない指定は undefined。in と Object.keys と { ...part } は、持っている指定だけ', () => {
-    const tabs = createTabs({ items: [{ key: 'a', label: 'A' }], value: 'a' });
+    const tabs = createUiTabs({ items: [{ key: 'a', label: 'A' }], value: 'a' });
     expect(tabs.variant).toBeUndefined();
     expect('value' in tabs).toBe(true);
     expect('variant' in tabs).toBe(false);
@@ -40,7 +40,7 @@ describe('読む', () => {
   it('関数で渡した指定は、読むとアプリの state で呼んだ値になる (render が見る値と同じ)。on… は関数のまま', () => {
     setupApp();
     const onValueChange = vi.fn();
-    const app = createApp('#app', { pick: 'b', tabs: createTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], value: (s: { pick: string }) => s.pick, onValueChange }) }, (s) => s.tabs());
+    const app = createApp('#app', { pick: 'b', tabs: createUiTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], value: (s: { pick: string }) => s.pick, onValueChange }) }, (s) => s.tabs());
     expect(app.tabs.value).toBe('b');
     expect({ ...app.tabs }.value).toBe('b');
     expect(app.tabs.onValueChange).toBe(onValueChange);
@@ -51,11 +51,11 @@ describe('読む', () => {
   it('関数がもともと持つ name・length は見せない (指定の name と取り違えない)', () => {
     expect(createDialog({ title: '題' }).name).toBeUndefined();
     expect(createDialog({ title: '題' }).length).toBeUndefined();
-    expect(createMdEditor({ name: 'body' }).name).toBe('body');
+    expect(createUiMdEditor({ name: 'body' }).name).toBe('body');
   });
 
   it('メソッドは、メソッドのまま読める', () => {
-    expect(typeof createPopup().openAt).toBe('function');
+    expect(typeof createMenu().openAt).toBe('function');
     expect(typeof createToast().show).toBe('function');
   });
 });
@@ -78,7 +78,7 @@ describe('変える', () => {
 
   it('render の中で読んだ指定は、代入のあとの描画で新しい値になる', () => {
     setupApp();
-    const app = createApp('#app', { tabs: createTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], value: 'a' }) }, (s) => ({
+    const app = createApp('#app', { tabs: createUiTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], value: 'a' }) }, (s) => ({
       tag: 'div',
       children: [s.tabs(), { tag: 'p', id: 'now', children: [String(s.tabs.value)] }],
     }));
@@ -106,7 +106,7 @@ describe('変える', () => {
 
   it('bind… が部品にもそのまま使える: bindSelect(s.tabs, "value", …)', () => {
     setupApp();
-    const app = createApp('#app', { tabs: createTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], value: 'a' }) }, (s) =>
+    const app = createApp('#app', { tabs: createUiTabs({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], value: 'a' }) }, (s) =>
       bindSelect(s.tabs, 'value', { options: ['a', 'b'] }),
     );
     const select = document.querySelector('select')!;
@@ -137,11 +137,11 @@ describe('間違いを知らせる', () => {
 
   it('メソッドへの代入は、エラーを出して何も変えない', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const popup = createPopup();
-    const openAt = popup.openAt;
-    (popup as unknown as Record<string, unknown>).openAt = 1;
-    expect(popup.openAt).toBe(openAt);
-    expect(String(error.mock.calls[0]![0])).toContain('openAt of createPopup is a method');
+    const menu = createMenu();
+    const openAt = menu.openAt;
+    (menu as unknown as Record<string, unknown>).openAt = 1;
+    expect(menu.openAt).toBe(openAt);
+    expect(String(error.mock.calls[0]![0])).toContain('openAt of createMenu is a method');
   });
 });
 
@@ -152,26 +152,26 @@ describe('スナップショット: { ...part }・Object.keys', () => {
   // [名前, 作る関数, 渡した指定, 部品が自分で変える値 (既定の値)]
   const items = [{ key: 'a', label: 'A', children: 'x' }];
   const PARTS: [string, (p: any) => object, Record<string, unknown>, Record<string, unknown>][] = [
-    ['createAccordion', createAccordion, { items }, { value: [] }],
+    ['createUiAccordion', createUiAccordion, { items }, { value: [] }],
     // 開閉のボタンを持たず、アプリが変える (onOpenChange が無い)。open は渡したときだけ並ぶ
-    ['createCollapseBox', createCollapseBox, {}, {}],
+    ['createUiCollapseBox', createUiCollapseBox, {}, {}],
     ['createDialog', createDialog, {}, { open: false }],
-    ['createDropdown', createDropdown, { trigger: 't' }, { open: false }],
-    ['createPopup', createPopup, {}, { open: false }],
-    ['createSplitter', createSplitter, {}, { open: true, size: 240 }],
-    ['createTabs', createTabs, { items }, { value: 'a' }],
+    ['createPopover', createPopover, {}, { open: false }],
+    ['createMenu', createMenu, {}, { open: false }],
+    ['createUiSplitter', createUiSplitter, {}, { open: true, size: 240 }],
+    ['createUiTabs', createUiTabs, { items }, { value: 'a' }],
     // 利用者の操作では変わらない (onXChange が無い)。palette などは渡したときだけ並ぶ (描くときの既定は light など)
     ['createTheme', createTheme, {}, {}],
-    ['createTweakPanel', createTweakPanel, { data: {} }, { openFolders: [] }],
-    // 自分で変える値を持たない部品。createMdEditor の value は textarea の属性で、文字を変えるのは利用者とアプリ (oninput)
-    ['createMdEditor', createMdEditor, {}, {}],
-    ['createScrollPane', createScrollPane, {}, {}],
+    ['createUiTweakPanel', createUiTweakPanel, { data: {} }, { openFolders: [] }],
+    // 自分で変える値を持たない部品。createUiMdEditor の value は textarea の属性で、文字を変えるのは利用者とアプリ (oninput)
+    ['createUiMdEditor', createUiMdEditor, {}, {}],
+    ['createUiScrollPane', createUiScrollPane, {}, {}],
     ['createToast', () => createToast(), {}, {}],
-    ['createTooltip', createTooltip, {}, {}],
+    ['createUiTooltip', createUiTooltip, {}, {}],
   ];
 
   it('前提: 全部の部品を並べている', () => {
-    expect(PARTS.map(([n]) => n).sort()).toEqual(Object.keys({ ...ui, createMdEditor }).filter((n) => /^create[A-Z]/.test(n)).sort());
+    expect(PARTS.map(([n]) => n).sort()).toEqual(Object.keys({ ...ui, createUiMdEditor }).filter((n) => /^create[A-Z]/.test(n)).sort());
   });
 
   it.each(PARTS)('%s: 並ぶのは、渡した指定と、自分で変える値 (既定の値で) だけ', (_name, make, given, values) => {
@@ -185,7 +185,7 @@ describe('スナップショット: { ...part }・Object.keys', () => {
   });
 
   it("渡していない指定は並ばず、'' を渡せば '' で並ぶ。delete で渡していない状態に戻る", () => {
-    const md = createMdEditor();
+    const md = createUiMdEditor();
     expect('value' in md).toBe(false);
     md.value = '';
     expect({ ...md }).toEqual({ value: '' });
@@ -197,7 +197,7 @@ describe('スナップショット: { ...part }・Object.keys', () => {
     setupApp();
     const items = [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }];
     const onValueChange = vi.fn();
-    const app = createApp('#app', { pick: 'b', tabs: createTabs({ items, value: (s: { pick: string }) => s.pick, onValueChange }, ) }, (s) => s.tabs());
+    const app = createApp('#app', { pick: 'b', tabs: createUiTabs({ items, value: (s: { pick: string }) => s.pick, onValueChange }, ) }, (s) => s.tabs());
     const snap = { ...app.tabs };
     expect(Object.keys(snap).sort()).toEqual(['items', 'onValueChange', 'value']);
     expect(snap.value).toBe('b');
@@ -205,7 +205,7 @@ describe('スナップショット: { ...part }・Object.keys', () => {
     expect(JSON.parse(JSON.stringify({ ...app.tabs }))).toEqual({ items, value: 'b' }); // on… は JSON に入らない (ふつうのオブジェクトと同じ)
     expect(JSON.parse(JSON.stringify(app))).toEqual({ pick: 'b' }); // 部品は JSON.stringify(app) から抜ける (§70.6)
     // 浅いコピー: 配列は部品が持っているものそのもの (製品用のビルドで確かめる値。開発用は 2 段目の配列を警告用に包む)
-    expect(createTabs({ items }).items).toBe(items);
+    expect(createUiTabs({ items }).items).toBe(items);
     app.pick = 'a';
     expect(snap.value).toBe('b'); // スナップショットは、取った時点の値
     expect({ ...app.tabs }.value).toBe('a');
@@ -218,7 +218,7 @@ describe('写しは浅いコピー', () => {
     setupApp();
     const onValueChange = vi.fn();
     let draws = 0;
-    const app = createApp('#app', { acc: createAccordion({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], value: ['a'], onValueChange }) }, (s) => {
+    const app = createApp('#app', { acc: createUiAccordion({ items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], value: ['a'], onValueChange }) }, (s) => {
       draws++;
       return s.acc();
     });

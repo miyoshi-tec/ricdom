@@ -1,4 +1,4 @@
-// ricdom/ui — createCollapseBox (設計書 §3.4 部品契約 + 付録 E a11y)
+// ricdom/ui — createUiCollapseBox (設計書 §3.4 部品契約 + 付録 E a11y)
 //
 // v1 (ric_ui/composite/create_ui_collapse_box.js) の移植。子要素を「アニメーションしながら
 // 現れる/消える」コンテナの汎用 primitive。**複数 instance 対応** (v1 v0.3.11〜継承):
@@ -21,10 +21,10 @@
 //     (未指定なら自動生成) を要素に付与し、`inst.idFor(key)` で取得できるようにする —
 //     consumer は自分の trigger に `aria-expanded={open}` +
 //     `aria-controls={box.idFor(key)}` を付ければ APG の disclosure パターンを満たせる
-//     (createAccordion のように専用の trigger を持つ部品とはここが異なる、最終報告に記載)。
+//     (createUiAccordion のように専用の trigger を持つ部品とはここが異なる、最終報告に記載)。
 //
 // 使い方:
-//   置く: createApp('#app', { box: createCollapseBox({ open: false }, ...中身) }, …)
+//   置く: createApp('#app', { box: createUiCollapseBox({ open: false }, ...中身) }, …)
 //   描く: s.box()   変える: s.box({ open: true })
 //   複数 (1 つの部品を行ごとに使う、sparse animation): 描くときに key と open と中身を毎回渡す
 //     ul(sorted.map((f) => animating.has(f.path)
@@ -79,12 +79,12 @@ let nextFactoryId = 0;
 
 /**
  * 開閉をアニメーションするコンテナ primitive を作る (複数 instance は `key` で区別)。
- *   createApp('#app', { box: createCollapseBox({ open: false }, ...中身) }, (s) => s.box())
+ *   createApp('#app', { box: createUiCollapseBox({ open: false }, ...中身) }, (s) => s.box())
  */
-export const createCollapseBox: (...args: CreateArgs<CollapseBoxProps, RicNode>) => CollapseBoxInstance = (...args: unknown[]) => {
+export const createUiCollapseBox: (...args: CreateArgs<CollapseBoxProps, RicNode>) => CollapseBoxInstance = (...args: unknown[]) => {
   const fid = ++nextFactoryId;
 
-  const guard: AttachGuard = createAttachGuard('createCollapseBox', { args });
+  const guard: AttachGuard = createAttachGuard('createUiCollapseBox', { args });
 
   // key → state。closing 完了 / corner case の即 closed で entry を delete する (GC、v1 継承)。
   const states = new Map<string, BoxState>();

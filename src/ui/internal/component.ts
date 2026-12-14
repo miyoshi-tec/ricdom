@@ -21,7 +21,7 @@ export type Lazy<T> = T | ((s: any) => T);
 // `onXChange(next, detail)` の 2 番目の引数は、どの部品でも同じ形のオブジェクト (設計書 §70.13)。
 // - `reason`: 何が変えたか。'api' = アプリのコードが `s.x({ … })` で変えた。'user' = 利用者の操作。
 //   dialog は開き方・閉じ方が何通りもあるので、'user' の代わりに、使ったものの名前が入る
-//   ('trigger' / 'close-button' / 'escape' / 'overlay')。
+//   ('close-button' / 'escape' / 'overlay')。
 // - どの項目かは、名前の付いた欄で渡す (accordion の `key`、tweakPanel の `path`)。利用者の操作のときだけ入る。
 // 型は、各部品の props にそのまま書く (名前の付いた型を作らない。エディタで中身がそのまま見える)。
 /** 部品に渡す指定。`on…` 以外は、関数でも渡せる。V は、値でしか渡せない指定の名前 (popup と dropdown の `open`) */

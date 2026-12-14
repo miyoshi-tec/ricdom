@@ -1,24 +1,26 @@
 // onXChange(next, detail): 2 番目の引数は、どの部品でも同じ形のオブジェクト (設計書 §70.13)。
 //   detail.reason  何が変えたか。アプリのコード (s.x({ … })) なら 'api'。利用者の操作なら 'user'。
-//                  dialog は閉じ方・開き方が何通りもあるので、'user' の代わりに使ったものの名前
-//                  ('trigger' / 'close-button' / 'escape' / 'overlay')
+//                  dialog は閉じ方が何通りもあるので、'user' の代わりに使ったものの名前
+//                  ('close-button' / 'escape' / 'overlay')。開くのはアプリのコード (s.dlg.open = true) なので 'api'
+//                  (2.0.0-alpha.47 までの 'trigger' は、trigger の廃止で無くなった。設計書 §77)
 //   detail.key     accordion: 押された項目の key (利用者の操作のときだけ)
 //   detail.path    tweakPanel: 押されたフォルダの path (利用者の操作のときだけ)
 // 前は 2 番目の引数が文字列で、部品ごとに意味が違った (dialog は理由、accordion は key、tweakPanel は path、
 // アプリが変えたときは 'api')。key が 'api' の項目は、アプリが変えたときと区別できなかった。
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createAccordion } from '../../src/ui/accordion.js';
+import { createUiAccordion } from '../../src/ui/accordion.js';
+import { uiButton } from '../../src/ui/button.js';
 import { createDialog } from '../../src/ui/dialog.js';
-import { createDropdown } from '../../src/ui/dropdown.js';
-import { createPopup } from '../../src/ui/popup.js';
-import { createSplitter } from '../../src/ui/splitter.js';
-import { createTabs } from '../../src/ui/tabs.js';
-import { createTweakPanel } from '../../src/ui/tweakPanel.js';
+import { createPopover } from '../../src/ui/popover.js';
+import { createMenu } from '../../src/ui/menu.js';
+import { createUiSplitter } from '../../src/ui/splitter.js';
+import { createUiTabs } from '../../src/ui/tabs.js';
+import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
 import { dialogOpened, flush, setupApp } from '../_helpers/dom.js';
 
 // 後片付け: 作ったアプリは、テストの終わりに unmount する。
-// 閉じる途中の dialog / popup は、700ms 後のタイマー (ANIMATION_FALLBACK_MS) で描き直しを頼む。
+// 閉じる途中の dialog / menu は、700ms 後のタイマー (ANIMATION_FALLBACK_MS) で描き直しを頼む。
 // テストがそれより先に終わると、jsdom が片付いたあとでタイマーが動き、
 // 「requestAnimationFrame is not defined」が後から出る (2026-12-11 の CI。テストは全部通っていた)。
 // unmount すれば部品は host を手放すので、あとから動くタイマーは何も頼まない。
@@ -43,7 +45,7 @@ const key = (el: Element | Document, k: string): void => {
 };
 
 describe("アプリのコードが変えたとき: どの部品でも detail は { reason: 'api' }", () => {
-  it('dialog / popup / dropdown / tabs / accordion / splitter / tweakPanel', async () => {
+  it('dialog / menu / popover / tabs / accordion / splitter / tweakPanel', async () => {
     setupApp();
     const seen: unknown[][] = [];
     const on = (name: string) => (...a: unknown[]) => seen.push([name, ...a]);
@@ -52,20 +54,25 @@ describe("アプリのコードが変えたとき: どの部品でも detail は
       {
         params: { f: { x: 1 } },
         dlg: createDialog({ onOpenChange: on('dlg') }, 'b'),
-        menu: createPopup({ trigger: 'M', onOpenChange: on('menu') }, 'i'),
-        dd: createDropdown({ trigger: 'D', onOpenChange: on('dd') }, 'b'),
-        tabs: createTabs({ items: ITEMS, onValueChange: on('tabs') }),
-        acc: createAccordion({ items: ITEMS, onValueChange: on('acc') }),
-        split: createSplitter({ side: 's', onSizeChange: on('size'), onOpenChange: on('split') }, 'm'),
-        panel: createTweakPanel({ data: (s) => s.params, onOpenFoldersChange: on('panel') }),
+        menu: createMenu({ onOpenChange: on('menu') }, 'i'),
+        pop: createPopover({ onOpenChange: on('pop') }, 'b'),
+        tabs: createUiTabs({ items: ITEMS, onValueChange: on('tabs') }),
+        acc: createUiAccordion({ items: ITEMS, onValueChange: on('acc') }),
+        split: createUiSplitter({ side: 's', onSizeChange: on('size'), onOpenChange: on('split') }, 'm'),
+        panel: createUiTweakPanel({ data: (s) => s.params, onOpenFoldersChange: on('panel') }),
       },
-      (s) => [s.dlg(), s.menu(), s.dd(), s.tabs(), s.acc(), s.split(), s.panel()],
+      // dialog・menu・popover は画面に場所が無いので render では呼ばない (2.0.0-alpha.48)
+      (s) => [s.tabs(), s.acc(), s.split(), s.panel()],
     );
     await flush();
     app.dlg({ open: true });
-    app.menu({ open: true });
+    // menu と popover は開く場所が要るので、openAt で開く (openAt は利用者の操作と同じ扱いで 'user')。
+    // アプリのコードで閉じる (open = false) と 'api'
+    app.menu.openAt({ x: 1, y: 1 });
     await flush();
-    app.dd({ open: true });
+    app.menu({ open: false });
+    app.pop.openAt({ x: 1, y: 1 });
+    app.pop.open = false;
     app.tabs({ value: 'api' });
     app.acc({ value: ['a'] });
     app.split({ size: 300 });
@@ -73,9 +80,10 @@ describe("アプリのコードが変えたとき: どの部品でも detail は
     app.panel({ openFolders: ['f'] });
     expect(seen).toEqual([
       ['dlg', true, { reason: 'api' }],
-      ['menu', true, { reason: 'api' }],
-      ['menu', false, { reason: 'user' }], // dropdown が開いたので、メニューが自分から閉じた (開くのは 1 つだけ)
-      ['dd', true, { reason: 'api' }],
+      ['menu', true, { reason: 'user' }],
+      ['menu', false, { reason: 'api' }],
+      ['pop', true, { reason: 'user' }],
+      ['pop', false, { reason: 'api' }],
       ['tabs', 'api', { reason: 'api' }],
       ['acc', ['a'], { reason: 'api' }],
       ['size', 300, { reason: 'api' }],
@@ -89,7 +97,7 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
   it("tabs: { reason: 'user' }", async () => {
     const root = setupApp();
     const onValueChange = vi.fn();
-    mount('#app', { tabs: createTabs({ items: ITEMS, onValueChange }) }, (s) => s.tabs());
+    mount('#app', { tabs: createUiTabs({ items: ITEMS, onValueChange }) }, (s) => s.tabs());
     await flush();
     press(root.querySelectorAll('[role="tab"]')[1]);
     expect(onValueChange.mock.calls).toEqual([['api', { reason: 'user' }]]);
@@ -98,7 +106,7 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
   it("accordion: { reason: 'user', key }。key が 'api' の項目も、アプリが変えたときと区別できる", async () => {
     const root = setupApp();
     const onValueChange = vi.fn();
-    const app = mount('#app', { acc: createAccordion({ items: ITEMS, multi: true, onValueChange }) }, (s) => s.acc());
+    const app = mount('#app', { acc: createUiAccordion({ items: ITEMS, multi: true, onValueChange }) }, (s) => s.acc());
     await flush();
     press(root.querySelectorAll('.ric-accordion__header')[1]); // key が 'api' の項目
     app.acc({ value: [] });
@@ -111,7 +119,7 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
   it("tweakPanel: { reason: 'user', path }", async () => {
     const root = setupApp();
     const onOpenFoldersChange = vi.fn();
-    mount('#app', { params: { f: { x: 1 } }, panel: createTweakPanel({ data: (s) => s.params, onOpenFoldersChange }) }, (s) => s.panel());
+    mount('#app', { params: { f: { x: 1 } }, panel: createUiTweakPanel({ data: (s) => s.params, onOpenFoldersChange }) }, (s) => s.panel());
     await flush();
     press(root.querySelector('.ric-tweak-folder__header'));
     expect(onOpenFoldersChange.mock.calls).toEqual([[['f'], { reason: 'user', path: 'f' }]]);
@@ -120,18 +128,18 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
   it("splitter: 矢印キーで大きさを変える → { reason: 'user' }", async () => {
     const root = setupApp();
     const onSizeChange = vi.fn();
-    mount('#app', { split: createSplitter({ side: 's', size: 200, onSizeChange }, 'm') }, (s) => s.split());
+    mount('#app', { split: createUiSplitter({ side: 's', size: 200, onSizeChange }, 'm') }, (s) => s.split());
     await flush();
     key(root.querySelector('[role="separator"]')!, 'ArrowRight');
     expect(onSizeChange.mock.calls).toEqual([[210, { reason: 'user' }]]);
   });
 
-  it("popup: トリガーで開く・Escape で閉じる → { reason: 'user' }", async () => {
+  it("menu: アプリの開くボタンから openAt で開く・Escape で閉じる → { reason: 'user' }", async () => {
     const root = setupApp();
     const onOpenChange = vi.fn();
-    mount('#app', { menu: createPopup({ trigger: 'M', onOpenChange }, 'item') }, (s) => s.menu());
+    mount('#app', { menu: createMenu({ onOpenChange }, 'item') }, (s) => uiButton({ class: 'opener', onclick: (ev: MouseEvent) => s.menu.openAt(ev.currentTarget) }, 'M'));
     await flush();
-    press(root.querySelector('[data-ricdom-role="popup-trigger"]'));
+    press(root.querySelector('.opener'));
     await flush();
     key(document, 'Escape');
     expect(onOpenChange.mock.calls).toEqual([
@@ -140,26 +148,28 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
     ]);
   });
 
-  it("popup: open: true で作ると、最初に描いたあとで開く。アプリのコードが開いたので { reason: 'api' }", async () => {
+  it('menu: open: true で作っても開かない (開く場所が無い)。onOpenChange も来ない', async () => {
     setupApp();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const onOpenChange = vi.fn();
-    mount('#app', { menu: createPopup({ trigger: 'M', open: true, onOpenChange }, 'item') }, (s) => s.menu());
+    const app = mount('#app', { menu: createMenu({ open: true, onOpenChange }, 'item') }, () => null);
     await flush();
-    expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'api' }]]);
+    expect(app.menu.open).toBe(false);
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });
 
 describe('dialog: reason は、使ったものの名前', () => {
-  it("trigger で開く → 'trigger'。Escape → 'escape'", async () => {
+  it("アプリのボタンで s.dlg.open = true → 'api'。Escape → 'escape'", async () => {
     const root = setupApp();
     const onOpenChange = vi.fn();
-    mount('#app', { dlg: createDialog({ trigger: 'Open', onOpenChange }, 'body') }, (s) => s.dlg());
+    mount('#app', { dlg: createDialog({ onOpenChange }, 'body') }, (s) => uiButton({ class: 'opener', onclick: () => { s.dlg.open = true; } }, 'Open'));
     await flush();
-    press(root.querySelector('[data-ricdom-role="dialog-trigger"]'));
+    press(root.querySelector('.opener'));
     await dialogOpened();
     key(document, 'Escape');
     expect(onOpenChange.mock.calls).toEqual([
-      [true, { reason: 'trigger' }],
+      [true, { reason: 'api' }],
       [false, { reason: 'escape' }],
     ]);
   });
@@ -167,7 +177,7 @@ describe('dialog: reason は、使ったものの名前', () => {
   it("幕 → 'overlay'。✕ → 'close-button'", async () => {
     setupApp();
     const onOpenChange = vi.fn();
-    const app = mount('#app', { dlg: createDialog({ open: true, onOpenChange }, 'body') }, (s) => s.dlg());
+    const app = mount('#app', { dlg: createDialog({ open: true, onOpenChange }, 'body') }, () => null);
     await dialogOpened();
     press(document.querySelector('.ric-dialog__overlay'));
     app.dlg({ open: true });
@@ -183,16 +193,16 @@ describe('dialog: reason は、使ったものの名前', () => {
 
 describe('tabs の value は、項目が配列なら、作った時から先頭の項目', () => {
   it('value を渡さなければ、props.value は先頭の項目の key', () => {
-    expect(createTabs({ items: ITEMS }).value).toBe('a');
+    expect(createUiTabs({ items: ITEMS }).value).toBe('a');
   });
 
   it('value を渡せば、それが残る', () => {
-    expect(createTabs({ items: ITEMS, value: 'api' }).value).toBe('api');
+    expect(createUiTabs({ items: ITEMS, value: 'api' }).value).toBe('api');
   });
 
   it('項目が関数のときは、state が無いと決められない。最初の描画で決まる', () => {
     setupApp();
-    const tabs = createTabs({ items: () => ITEMS });
+    const tabs = createUiTabs({ items: () => ITEMS });
     expect(tabs.value).toBeUndefined();
     mount('#app', { tabs }, (s) => s.tabs());
     expect(tabs.value).toBe('a');
@@ -200,7 +210,7 @@ describe('tabs の value は、項目が配列なら、作った時から先頭�
 
   it('項目が空のときは undefined のまま。あとで項目を渡すと、描いたときに決まる', () => {
     setupApp();
-    const tabs = createTabs({ items: [] });
+    const tabs = createUiTabs({ items: [] });
     expect(tabs.value).toBeUndefined();
     const app = mount('#app', { tabs }, (s) => s.tabs());
     app.tabs({ items: ITEMS });

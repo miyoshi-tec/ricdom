@@ -7,6 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { uiButton } from '../../src/ui/button.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
@@ -90,48 +91,40 @@ describe('createDialog: 部品が開閉を持つ', () => {
   });
 });
 
-describe('createDialog: trigger', () => {
-  it('trigger を渡さなければ、その場には何も描かない', async () => {
+describe('createDialog: 開くボタンはアプリが書く (2.0.0-alpha.48 で trigger を廃止、設計書 §77)', () => {
+  it('render で呼んでも、その場には何も描かない (画面に場所の無い部品)', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const app = setupApp();
     createApp('#app', { dlg: createDialog({ title: 't' }, '本文') }, (s) => ({ tag: 'div', id: 'here', children: [s.dlg()] }));
     await flush();
     expect(app.querySelector('#here')!.childNodes.length).toBe(0);
+    warnSpy.mockRestore();
   });
 
-  it('trigger のボタンをその場に描き、押すと開いて onOpenChange(true, { reason: "trigger" }) が来る', async () => {
+  it('アプリのボタンで s.dlg.open = true と書くと開く。アプリのコードが開いたので onOpenChange(true, { reason: "api" })', async () => {
     const app = setupApp();
     const calls: unknown[][] = [];
-    const clicked = vi.fn();
-    const trigger = { tag: 'button', id: 'opener', onclick: clicked, children: ['開く'] };
-    const handle = createApp('#app', { dlg: createDialog({ trigger, title: 't', onOpenChange: (...a: unknown[]) => calls.push(a) }, '本文') }, (s) => s.dlg());
+    const handle = createApp('#app', { dlg: createDialog({ title: 't', onOpenChange: (...a: unknown[]) => calls.push(a) }, '本文') }, (s) =>
+      uiButton({ id: 'opener', onclick: () => { s.dlg.open = true; } }, '開く'),
+    );
     await flush();
-
-    const btn = app.querySelector('#opener') as HTMLButtonElement;
-    expect(btn.textContent).toBe('開く');
-    expect(btn.getAttribute('data-ricdom-role')).toBe('dialog-trigger');
-    expect(btn.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(btn.getAttribute('aria-expanded')).toBe('false');
     expect(app.querySelector('[role="dialog"]')).toBeNull();
 
-    btn.click();
+    (app.querySelector('#opener') as HTMLButtonElement).click();
     await flush();
-    expect(clicked).toHaveBeenCalledTimes(1); // 利用者の onclick も呼ばれる
     expect(app.querySelector('[role="dialog"]')).not.toBeNull();
     expect(handle.dlg.open).toBe(true);
-    expect(calls).toEqual([[true, { reason: 'trigger' }]]);
-    expect((app.querySelector('#opener') as HTMLElement).getAttribute('aria-expanded')).toBe('true');
+    expect(calls).toEqual([[true, { reason: 'api' }]]);
   });
 
-  it('trigger が文字なら、ふつうのボタンの中身になる', async () => {
+  it('trigger を渡すと、知らない名前として知らせ、ボタンは描かない', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const app = setupApp();
-    createApp('#app', { dlg: createDialog({ trigger: '設定', title: 't' }, '本文') }, (s) => s.dlg());
+    createApp('#app', { dlg: createDialog({ trigger: '開く', title: 't' } as never, '本文') }, () => ({ tag: 'div', id: 'here' }));
     await flush();
-    const btn = app.querySelector('[data-ricdom-role="dialog-trigger"]') as HTMLButtonElement;
-    expect(btn.tagName).toBe('BUTTON');
-    expect(btn.textContent).toBe('設定');
-    btn.click();
-    await flush();
-    expect(app.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(warnSpy.mock.calls.map((c) => String(c[0]))).toContain('ricdom: createDialog has no prop "trigger". Available: title, actions, open, onOpenChange, width, returnFocus, children');
+    expect(app.querySelector('button')).toBeNull();
+    warnSpy.mockRestore();
   });
 });
 

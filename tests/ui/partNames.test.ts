@@ -31,7 +31,8 @@ for (const file of entries) {
   for (const [name, symbol] of exported) {
     if (!/^create[A-Z]/.test(name)) continue;
     const signature = checker.getTypeOfSymbolAtLocation(symbol, source).getCallSignatures()[0]!;
-    const base = name.slice('create'.length);
+    // 型の名前に Ui は付かない (createUiTabs の型は TabsProps / TabsInstance。2.0.0-alpha.48 の改名は関数の名前だけ)
+    const base = name.replace(/^create(Ui)?/, '');
     const all = members(`${base}Instance`);
     // XInstance の interface の中に書いた名前 (= メソッド)。指定の型から来た名前は含まない
     const written = new Map([...all].filter(([, p]) => (p.declarations ?? []).some((d) => ts.isInterfaceDeclaration(d.parent) && d.parent.name.text === `${base}Instance`)));
@@ -45,16 +46,16 @@ const STATES = ['open', 'value', 'size', 'openFolders'];
 // 値はあるが、通知が無いもの。
 //   collapseBox の open: 利用者の操作では変わらない (アプリが渡すだけ)
 //   mdEditor の value: <textarea> の value そのもの。入力は、textarea と同じ oninput で受ける
-const NO_NOTICE = ['createCollapseBox.open', 'createMdEditor.value'];
+const NO_NOTICE = ['createUiCollapseBox.open', 'createUiMdEditor.value'];
 
 describe('状態を持つ部品の名前の規則', () => {
   it('前提: 全部の部品を読めている', () => {
     expect(parts.map((p) => p.name).sort()).toEqual([
-      'createAccordion', 'createCollapseBox', 'createDialog', 'createDropdown', 'createMdEditor', 'createPopup',
-      'createScrollPane', 'createSplitter', 'createTabs', 'createTheme', 'createToast', 'createTooltip', 'createTweakPanel',
+      'createDialog', 'createMenu', 'createPopover', 'createTheme', 'createToast',
+      'createUiAccordion', 'createUiCollapseBox', 'createUiMdEditor', 'createUiScrollPane', 'createUiSplitter', 'createUiTabs', 'createUiTooltip', 'createUiTweakPanel',
     ]);
-    expect([...parts.find((p) => p.name === 'createSplitter')!.props.keys()]).toContain('onSizeChange');
-    expect([...parts.find((p) => p.name === 'createPopup')!.methods.keys()]).toContain('openAt');
+    expect([...parts.find((p) => p.name === 'createUiSplitter')!.props.keys()]).toContain('onSizeChange');
+    expect([...parts.find((p) => p.name === 'createMenu')!.methods.keys()]).toContain('openAt');
   });
 
   it.each(parts.map((p) => [p.name, p] as const))('%s', (name, { params, props, members, methods }) => {

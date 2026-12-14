@@ -6,15 +6,15 @@
 // 登録 (state に置く) は partsInState.test.ts、指定の検査は partProps.test.ts。
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createAccordion } from '../../src/ui/accordion.js';
-import { createCollapseBox } from '../../src/ui/collapseBox.js';
+import { createUiAccordion } from '../../src/ui/accordion.js';
+import { createUiCollapseBox } from '../../src/ui/collapseBox.js';
 import { createDialog } from '../../src/ui/dialog.js';
-import { createDropdown } from '../../src/ui/dropdown.js';
-import { createPopup } from '../../src/ui/popup.js';
-import { createScrollPane } from '../../src/ui/scrollPane.js';
-import { createSplitter } from '../../src/ui/splitter.js';
-import { createTabs } from '../../src/ui/tabs.js';
-import { createTooltip } from '../../src/ui/tooltip.js';
+import { createPopover } from '../../src/ui/popover.js';
+import { createMenu } from '../../src/ui/menu.js';
+import { createUiScrollPane } from '../../src/ui/scrollPane.js';
+import { createUiSplitter } from '../../src/ui/splitter.js';
+import { createUiTabs } from '../../src/ui/tabs.js';
+import { createUiTooltip } from '../../src/ui/tooltip.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 
 const title = (): string | undefined => document.querySelector('.ric-dialog__title')?.textContent ?? undefined;
@@ -37,16 +37,16 @@ describe('作る: createX(props?, ...children)', () => {
 
   it('props を省いて、子だけでも作れる', () => {
     const app = setupApp();
-    createApp('#app', { pane: createScrollPane('a', ['b', 'c']) }, (s) => s.pane());
+    createApp('#app', { pane: createUiScrollPane('a', ['b', 'c']) }, (s) => s.pane());
     expect(app.querySelector('.ric-scroll-pane')!.textContent).toBe('abc');
   });
 
   it('部品が持つ値 (open / value / size) は、渡さなければ既定に決まる (tabs の value は先頭の項目)', () => {
     setupApp();
     const dlg = createDialog();
-    const tabs = createTabs({ items: TABS });
-    const acc = createAccordion({ items: TABS });
-    const split = createSplitter();
+    const tabs = createUiTabs({ items: TABS });
+    const acc = createUiAccordion({ items: TABS });
+    const split = createUiSplitter();
     expect(dlg.open).toBe(false); // 作った時から読める (partsNoSilence.test.ts)
     expect(tabs.value).toBe('a'); // 項目が配列なら、作った時から先頭の項目 (changeDetail.test.ts)
     createApp('#app', { dlg, tabs, acc, split }, (s) => [s.dlg(), s.tabs(), s.acc(), s.split()]);
@@ -107,9 +107,9 @@ describe('変える: render の外で part(props?, ...children)', () => {
       '#app',
       {
         dlg: createDialog({ title: '題', onOpenChange: log('dlg.open') }, '本文'),
-        tabs: createTabs({ items: TABS, onValueChange: log('tabs.value') }),
-        acc: createAccordion({ items: TABS, onValueChange: log('acc.value') }),
-        split: createSplitter({ onSizeChange: log('split.size'), onOpenChange: log('split.open') }),
+        tabs: createUiTabs({ items: TABS, onValueChange: log('tabs.value') }),
+        acc: createUiAccordion({ items: TABS, onValueChange: log('acc.value') }),
+        split: createUiSplitter({ onSizeChange: log('split.size'), onOpenChange: log('split.open') }),
       },
       (s) => [s.dlg(), s.tabs(), s.acc(), s.split()],
     );
@@ -138,44 +138,54 @@ describe('変える: render の外で part(props?, ...children)', () => {
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   });
 
-  it('popup の open: true は trigger の位置に開き、false は閉じる。onOpenChange(next, { reason: "api" }) が 1 回ずつ来る', async () => {
+  it('menu の open: true は何もせず知らせる (開く場所が無い)。false は閉じて onOpenChange(false, { reason: "api" }) が来る', async () => {
     const app = setupApp();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const onOpenChange = vi.fn();
-    const handle = createApp('#app', { menu: createPopup({ trigger: 'メニュー', onOpenChange }, { tag: 'button', children: ['項目'] }) }, (s) => s.menu());
+    const handle = createApp('#app', { menu: createMenu({ onOpenChange }, { tag: 'button', children: ['項目'] }) }, () => null);
     expect(handle.menu.open).toBe(false);
 
     handle.menu({ open: true });
-    expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'api' }]]);
+    expect(warn.mock.calls.map((c) => String(c[0]))).toContain('ricdom: createMenu() opens at a place: use s.key.openAt(element) or s.key.openAt({ x, y }). open = true does nothing.');
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await flush();
+    expect(handle.menu.open).toBe(false);
+    expect(app.querySelector('[role="menu"]')).toBeNull();
+
+    handle.menu.openAt({ x: 10, y: 10 }); // 開くのは openAt (利用者の操作と同じ扱いで 'user')
     await flush();
     await flush();
-    expect(handle.menu.open).toBe(true);
     expect(app.querySelector('[role="menu"]')!.textContent).toBe('項目');
-    expect(app.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
 
     handle.menu({ open: false });
-    expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'api' }], [false, { reason: 'api' }]]);
+    expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'user' }], [false, { reason: 'api' }]]);
     expect(handle.menu.open).toBe(false); // 閉じ始めたら false
-    // jsdom ではアニメーションが走らないので、終わりの合図を直接呼ぶ (popup.test.ts と同じ)
+    // jsdom ではアニメーションが走らないので、終わりの合図を直接呼ぶ (menu.test.ts と同じ)
     (app.querySelector('.ric-popup__body') as unknown as { onanimationend: () => void }).onanimationend();
     await flush();
     expect(app.querySelector('[role="menu"]')).toBeNull();
-    expect(app.querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
   });
 });
 
-describe('popup と dropdown の open (開閉は部品が持つ)', () => {
+describe('menu と popover の open (開閉は部品が持つ)', () => {
   const cases = [
-    ['createPopup', createPopup, '[role="menu"]'],
-    ['createDropdown', createDropdown, '.ric-dropdown__body'],
+    ['createMenu', createMenu, '[role="menu"]'],
+    ['createPopover', createPopover, '.ric-dropdown__body'],
   ] as const;
+
+  // アプリが書く開くボタン (2.0.0-alpha.48 で trigger を廃止。設計書 §77)
+  const mount = (create: (typeof cases)[number][1], props: object, ...children: unknown[]) =>
+    createApp('#app', { menu: (create as (...a: unknown[]) => ReturnType<typeof createMenu>)(props, ...children) }, (s) =>
+      ({ tag: 'button', class: 'opener', 'aria-expanded': String(s.menu.open), onclick: (ev: MouseEvent) => s.menu.openAt(ev.currentTarget), children: ['メニュー'] }),
+    );
 
   it.each(cases)('%s: 利用者が開閉すると、onOpenChange(next, { reason: "user" }) が来る', async (_name, create, bodySelector) => {
     const app = setupApp();
     const onOpenChange = vi.fn();
-    createApp('#app', { menu: create({ trigger: 'メニュー', onOpenChange }, { tag: 'button', children: ['項目'] }) }, (s) => s.menu());
-    const trigger = app.querySelector('button')!;
+    mount(create, { onOpenChange }, { tag: 'button', children: ['項目'] });
+    const opener = app.querySelector('button.opener') as HTMLButtonElement;
 
-    trigger.click();
+    opener.click();
     await flush();
     expect(app.querySelector(bodySelector)).not.toBeNull();
     expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'user' }]]);
@@ -184,20 +194,32 @@ describe('popup と dropdown の open (開閉は部品が持つ)', () => {
     expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'user' }], [false, { reason: 'user' }]]);
   });
 
-  it.each(cases)('%s: 作るときに open: true を渡すと、最初の描画のすぐあとに開く', async (_name, create, bodySelector) => {
+  it.each(cases)('%s: 作るときに open: true を渡しても開かず、知らせる。openAt(ボタン) で開き、同じボタンでもう一度で閉じる', async (name, create, bodySelector) => {
     const app = setupApp();
-    const handle = createApp('#app', { menu: create({ trigger: 'メニュー', open: true }, { tag: 'button', children: ['項目'] }) }, (s) => s.menu());
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const handle = mount(create, { open: true }, { tag: 'button', children: ['項目'] });
+    await flush();
+    await flush();
+    expect(warn.mock.calls.map((c) => String(c[0]))).toContain(`ricdom: ${name}() opens at a place: use s.key.openAt(element) or s.key.openAt({ x, y }). open = true does nothing.`);
+    expect(handle.menu.open).toBe(false);
+    expect(app.querySelector(bodySelector)).toBeNull();
+
+    const opener = (): HTMLButtonElement => app.querySelector('button.opener') as HTMLButtonElement;
+    opener().click();
     await flush();
     await flush();
     expect(handle.menu.open).toBe(true);
     expect(app.querySelector(bodySelector)!.textContent).toBe('項目');
-    expect(app.querySelector('button')!.getAttribute('aria-expanded')).toBe('true');
+    expect(opener().getAttribute('aria-expanded')).toBe('true');
+
+    opener().click();
+    expect(handle.menu.open).toBe(false);
   });
 
   it.each(cases)('%s: open に関数は渡せない。開発用のビルドでは知らせて、開かない', async (_name, create, bodySelector) => {
     const app = setupApp();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const handle = createApp('#app', { on: true, menu: create({ trigger: 'メニュー', open: ((s: { on: boolean }) => s.on) as never }, '項目') }, (s) => s.menu());
+    const handle = createApp('#app', { on: true, menu: create({ open: ((s: { on: boolean }) => s.on) as never }, '項目') }, () => null);
     await flush();
     await flush();
     expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('must be true or false, not a function')).length).toBeGreaterThan(0);
@@ -210,7 +232,7 @@ describe('描く: render の中で part(props?, ...children)', () => {
   it('ノードを返すのは render の中だけ (外では null)', () => {
     setupApp();
     const got: unknown[] = [];
-    const app = createApp('#app', { tabs: createTabs({ items: TABS }) }, (s) => {
+    const app = createApp('#app', { tabs: createUiTabs({ items: TABS }) }, (s) => {
       const node = s.tabs();
       got.push(node);
       return node;
@@ -223,7 +245,7 @@ describe('描く: render の中で part(props?, ...children)', () => {
     setupApp();
     let draws = 0;
     const onValueChange = vi.fn();
-    const app = createApp('#app', { tab: 'a', tabs: createTabs({ items: TABS, onValueChange }) }, (s) => {
+    const app = createApp('#app', { tab: 'a', tabs: createUiTabs({ items: TABS, onValueChange }) }, (s) => {
       draws += 1;
       return s.tabs({ value: s.tab });
     });
@@ -303,7 +325,7 @@ describe('関数で渡した指定と子は、描くときにアプリの state 
   it('tabs と accordion の items の children も、関数で渡せる', async () => {
     const root = setupApp();
     const items = [{ key: 'a', label: 'A', children: (s: { n: number }) => `数 ${s.n}` }];
-    const app = createApp('#app', { n: 1, tabs: createTabs({ items }), acc: createAccordion({ items, value: ['a'] }) }, (s) => [s.tabs(), s.acc()]);
+    const app = createApp('#app', { n: 1, tabs: createUiTabs({ items }), acc: createUiAccordion({ items, value: ['a'] }) }, (s) => [s.tabs(), s.acc()]);
     expect(panel()).toBe('数 1');
     expect(root.querySelector('.ric-accordion__body')!.textContent).toBe('数 1');
     app.n = 2;
@@ -335,7 +357,7 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
   it('tabs: タブを押しても、アプリが state を変えるまで表示は変わらない', async () => {
     const root = setupApp();
     const onValueChange = vi.fn();
-    const tabs = createTabs({ items: TABS, value: (s: { tab: string }) => s.tab, onValueChange });
+    const tabs = createUiTabs({ items: TABS, value: (s: { tab: string }) => s.tab, onValueChange });
     const app = createApp('#app', { tab: 'a', tabs }, (s) => s.tabs());
 
     (root.querySelectorAll('[role="tab"]')[1] as HTMLElement).click();
@@ -352,7 +374,7 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
   it('splitter: 矢印キーでも size は書き換わらず、onSizeChange だけが来る', async () => {
     const root = setupApp();
     const onSizeChange = vi.fn();
-    const split = createSplitter({ size: (s: { w: number }) => s.w, onSizeChange });
+    const split = createUiSplitter({ size: (s: { w: number }) => s.w, onSizeChange });
     const app = createApp('#app', { w: 200, split }, (s) => s.split());
     const divider = (): HTMLElement => root.querySelector('.ric-splitter__divider')!;
 
@@ -370,7 +392,7 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
   it('render の外で値を渡すと、関数は渡した値に置き換わる (指定を重ねるので)', () => {
     setupApp();
     const onValueChange = vi.fn();
-    const tabs = createTabs({ items: TABS, value: (s: { tab: string }) => s.tab, onValueChange });
+    const tabs = createUiTabs({ items: TABS, value: (s: { tab: string }) => s.tab, onValueChange });
     const app = createApp('#app', { tab: 'a', tabs }, (s) => s.tabs());
     tabs({ value: 'b' });
     expect(tabs.value).toBe('b');
@@ -389,7 +411,7 @@ describe('知らない名前の指定', () => {
     const messages = (): string[] => warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('ricdom: ') && !m.includes('ricdom-ui.css') && !m.includes('has no place on the page'));
 
     const dlg = createDialog(loose({ titel: '題' }));
-    expect(messages()).toEqual(['ricdom: createDialog has no prop "titel". Available: trigger, title, actions, open, onOpenChange, width, returnFocus, children']);
+    expect(messages()).toEqual(['ricdom: createDialog has no prop "titel". Available: title, actions, open, onOpenChange, width, returnFocus, children']);
 
     const app = createApp('#app', { dlg }, (s) => s.dlg(loose({ onClose: () => {} })));
     app.dlg(loose({ defaultOpen: true }));
@@ -408,7 +430,7 @@ describe('1 つの部品を 1 回の描画で 2 か所に描く', () => {
 
   it('tooltip: 渡さなかった指定と子は、前の場所で渡したものになる', async () => {
     const root = setupApp();
-    const app = createApp('#app', { tip: createTooltip({ content: '' }) }, (s) => [
+    const app = createApp('#app', { tip: createUiTooltip({ content: '' }) }, (s) => [
       s.tip({ content: 'A の説明', placement: 'left' }, { tag: 'button', children: ['A'] }),
       s.tip({ content: 'B の説明' }), // placement も子も渡さない
     ]);
@@ -425,7 +447,7 @@ describe('1 つの部品を 1 回の描画で 2 か所に描く', () => {
 
   it('tooltip: 場所ごとに全部渡せば、それぞれの子と placement で描かれる', async () => {
     const root = setupApp();
-    createApp('#app', { tip: createTooltip({ content: '' }) }, (s) => [
+    createApp('#app', { tip: createUiTooltip({ content: '' }) }, (s) => [
       s.tip({ content: '説明', placement: 'left' }, { tag: 'button', children: ['A'] }),
       s.tip({ content: '説明', placement: 'right' }, { tag: 'button', children: ['B'] }),
     ]);
@@ -444,7 +466,7 @@ describe('1 つの部品を 1 回の描画で 2 か所に描く', () => {
 
   it('collapseBox: 渡さなかった open と子は、前の場所で渡したものになる', () => {
     const root = setupApp();
-    createApp('#app', { box: createCollapseBox() }, (s) => [
+    createApp('#app', { box: createUiCollapseBox() }, (s) => [
       s.box({ key: 'a', open: true }, 'A の中身'),
       s.box({ key: 'b' }), // open も子も渡さない
     ]);
@@ -456,7 +478,7 @@ describe('1 つの部品を 1 回の描画で 2 か所に描く', () => {
   it('collapseBox: 場所ごとに全部渡せば、key ごとに別々に開閉する', () => {
     const root = setupApp();
     const open = { a: true, b: false };
-    const app = createApp('#app', { box: createCollapseBox() }, (s) => [
+    const app = createApp('#app', { box: createUiCollapseBox() }, (s) => [
       s.box({ key: 'a', open: open.a, id: 'box-a' }, 'A の中身'),
       s.box({ key: 'b', open: open.b, id: 'box-b' }, 'B の中身'),
     ]);

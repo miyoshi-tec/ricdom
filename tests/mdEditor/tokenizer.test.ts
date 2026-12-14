@@ -1,7 +1,7 @@
 // tokenizeMarkdown (src/mdEditor/tokenizer.ts) の単体テスト。
 //
 // このテストが一番大事にしているのは「不変条件」: tokens.map(t=>t.text).join('') === src が
-// あらゆる入力で成立すること (createMdEditor のミラー <pre> が本物の textarea と 1 文字も
+// あらゆる入力で成立すること (createUiMdEditor のミラー <pre> が本物の textarea と 1 文字も
 // ずれないための前提)。分類 (見出し/フェンス/リンク 等) の正しさはその上に乗る副次的な確認。
 
 import { describe, expect, it } from 'vitest';
