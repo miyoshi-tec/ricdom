@@ -468,9 +468,9 @@
   // サーバーの種類ごとの、モデルの一覧と最後のリクエストの結果です。`messages` が会話で、
   // 1 件は { id, role: 'user' か 'assistant', text } です。
   //
-  // The last four entries are components that keep settings and state of their own. Such a
+  // The last three entries are components that keep settings and state of their own. Such a
   // component is put on the first level of the state, with its settings and its content; that is
-  // what connects it to the app. After that, s.x() draws it inside render, and its props are read
+  // what connects it to the app. After that, s.x() draws it inside render where it shows, and its props are read
   // and written like an object's anywhere else: s.x.open = true changes it, s.x.open reads it.
   // A value given to a component stays as it was when it was given. A function is called each
   // time the component is drawn, with the state. So whatever depends on the state, or on the
@@ -490,8 +490,7 @@
   //                view was already there (follow: 'bottom' is the default). The other settings
   //                become attributes of its <div>. role="log" tells screen readers that messages
   //                are added here, and aria-busy asks them to wait until the reply is complete.
-  //   focusWhen    Moves the focus at the moment a condition turns true (see the end of render).
-  // 最後の 4 つは、自分の設定と状態を持つ部品です。こういう部品は、設定と中身を渡して作り、state の 1 段目に
+  // 最後の 3 つは、自分の設定と状態を持つ部品です。こういう部品は、設定と中身を渡して作り、state の 1 段目に
   // 置きます。置くことで、部品がアプリにつながります。あとは、render の中の s.x() で描き、render の外の
   // 指定はオブジェクトと同じように読み書きします。s.x.open = true で変え、s.x.open で読みます。
   // 部品に渡した値は、渡した時点の内容のまま残ります。関数を渡すと、部品を描くたびに、state を引数にして
@@ -511,7 +510,6 @@
   //                あったときだけです (follow: 'bottom' が既定)。ほかの設定は、ペインの <div> の属性に
   //                なります。role="log" は、ここにメッセージが追加されていくことをスクリーンリーダーに
   //                伝え、aria-busy は、応答が終わるまで読み上げを待つように頼みます。
-  //   focusWhen    条件が true に変わった瞬間に、フォーカスを移します (render の最後を参照)。
   const state = {
     cfg: loadCfg(),
     models: {},
@@ -546,7 +544,6 @@
       },
       (s) => historyBody(s),
     ),
-    focusWhen: U.createFocusWhen(),
   };
 
   // Two values that are not drawn, so they stay outside the state: the number for the next
@@ -608,6 +605,14 @@
       aborter = null;
       if (!s.messages.at(-1).text) s.messages = s.messages.slice(0, -1);
       s.busy = false;
+      // The textarea was disabled during the reply, which took the focus away from it. Give it back,
+      // unless the user has put the focus somewhere else meanwhile. renderNow() enables the textarea
+      // now, so focus() works on it.
+      // 応答の間はテキストエリアが無効になり、フォーカスが外れていました。それを戻します。ただし、その間に
+      // 利用者がフォーカスをほかへ移していたら、そのままにします。renderNow() でテキストエリアをいま有効にするので、
+      // focus() が効きます。
+      s.renderNow();
+      if (document.activeElement === document.body || document.activeElement.disabled) s.refs.get('chatInput')?.focus();
     }
   };
 
@@ -874,14 +879,6 @@
             { ja: 'デモ以外では、このページは、入力した Endpoint へブラウザから直接リクエストを送ります。そのため、サーバーが別のオリジンからのリクエストを許可している (CORS) 必要があります。API キーはその Endpoint にだけ送り、メモリ上に持つだけで保存しません (ページを読み込み直すと消えます)。それ以外の設定は、このブラウザ (localStorage) に保存します。' },
           ),
         ),
-
-        // The textarea is disabled during a reply, which takes the focus away from it. focusWhen
-        // gives it back once, at the moment the condition turns true: when the reply ends.
-        // The second half of the condition keeps the page from taking the focus when it loads.
-        // 応答の間はテキストエリアが無効になり、フォーカスが外れます。focusWhen は、条件が true に変わった瞬間
-        // (応答が終わったとき) に 1 回だけ、フォーカスを戻します。
-        // 条件の後半は、ページを開いた直後にフォーカスを奪わないためのものです。
-        s.focusWhen('chatInput', !s.busy && s.messages.length > 0),
       ),
   );
 

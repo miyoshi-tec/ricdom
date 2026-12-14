@@ -119,8 +119,8 @@ describe('create…() への引数', () => {
     expect({ ...part }).toMatchObject(args[0] as object);
   });
 
-  // createToast と createFocusWhen は指定を持たない。渡した引数は使われないので、知らせる (2.0.0-alpha.43 から)
-  it.each([['createToast', ui.createToast], ['createFocusWhen', ui.createFocusWhen]] as [string, unknown][])('%s は引数を取らない: 渡したら知らせる', (name, create) => {
+  // createToast は指定を持たない。渡した引数は使われないので、知らせる (2.0.0-alpha.43 から)
+  it.each([['createToast', ui.createToast]] as [string, unknown][])('%s は引数を取らない: 渡したら知らせる', (name, create) => {
     (create as Loose)({ x: 1 });
     expect(messages().length).toBe(1);
     expect(messages()[0]).toContain(`${name}() takes no arguments`);

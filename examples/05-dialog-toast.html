@@ -21,14 +21,14 @@
 <!--
   05 Dialog and toast: a modal dialog that handles the keyboard for you, and short notifications.
   createDialog keeps the focus inside while it is open and gives it back when it closes.
-  createToast shows messages in a corner without taking the focus. createFocusWhen moves the focus
-  to one element at the moment a condition becomes true.
+  createToast shows messages in a corner without taking the focus. The last demo moves the focus
+  to a field that has just appeared, with the app's renderNow() and refs.
   No build step: two scripts (ricdom, then ricdom/ui) and one stylesheet.
 
   05 ダイアログとトースト: キーボード操作まで面倒を見るモーダルダイアログと、短い通知です。
   createDialog は、開いている間フォーカスを中に閉じ込め、閉じると元の場所へ返します。
-  createToast は、フォーカスを奪わずに画面の隅へメッセージを出します。createFocusWhen は、
-  条件が真になった瞬間に、指定した要素へフォーカスを移します。
+  createToast は、フォーカスを奪わずに画面の隅へメッセージを出します。最後の実演では、アプリの
+  renderNow() と refs で、いま現れた入力欄へフォーカスを移します。
   ビルド不要: <script> 2 本 (ricdom → ricdom/ui) と CSS 1 本で動きます。
 -->
 <div id="app"></div>
@@ -70,19 +70,19 @@
   const focusLine = (s) => U.uiText({ variant: 'muted' }, t`Keyboard focus is on: ${s.focusOn}`);
 
   // App state. The plain values come first: name / email / focusOn belong to demo 2, discardOpen / closedBy
-  // to demo 3, and the rest to the createFocusWhen demo at the bottom.
-  // After them come the dialogs, the toast and focusWhen. These components keep settings and state of their own
+  // to demo 3, and the rest to the focus demo at the bottom.
+  // After them come the dialogs and the toast. These components keep settings and state of their own
   // (a dialog: its title, its content, whether it is open; the toast: its queue of messages). Putting one on
-  // the first level of the state is what registers it with the app. Then render draws it with s.confirmDlg(),
+  // the first level of the state is what registers it with the app. Then render draws its button with s.confirmDlg(),
   // and your code changes it with s.confirmDlg.open = false.
   // What you give to createDialog: a value stays as it was when you gave it; a function is called every time
   // the dialog is drawn, with the app's state. So everything that reads the state is given as a function,
   // and on this page so is every text from t(), because the language can be switched while the page is open.
   // アプリの状態です。前半はふつうの値です。name / email / focusOn は実演 2、discardOpen / closedBy は実演 3、
-  // 残りはいちばん下の createFocusWhen の実演で使います。
-  // 後半は、ダイアログ・トースト・focusWhen です。これらの部品は、自分の設定と状態 (ダイアログなら見出し・中身・
+  // 残りはいちばん下のフォーカスの実演で使います。
+  // 後半は、ダイアログとトーストです。これらの部品は、自分の設定と状態 (ダイアログなら見出し・中身・
   // 開いているか、トーストなら待ち行列) を持ちます。state の 1 段目に置くと、アプリに登録されます。
-  // 描くときは render の中で s.confirmDlg()、コードから変えるときは s.confirmDlg.open = false と書きます。
+  // 開くボタンを描くときは render の中で s.confirmDlg()、コードから変えるときは s.confirmDlg.open = false と書きます。
   // createDialog に渡すもののうち、値は渡した時点の内容のまま残り、関数は描くたびにアプリの state を引数にして呼ばれます。
   // そのため、state を読むものは関数で渡します。このページでは t() の文字列もすべて関数で渡しています。
   // ページを開いたまま言語を切り替えられるためです。
@@ -197,10 +197,10 @@
       () => t('Your edits have not been saved.', { ja: '編集した内容は、まだ保存されていません。' }),
     ),
 
-    // Demo 5. A `trigger` that is only a text becomes an ordinary button. The textarea carries `ref: 'details'`,
-    // the name that focusWhen looks for (see focusWhenDemo below).
-    // 実演 5。`trigger` に文字だけを渡すと、ふつうのボタンになります。textarea には `ref: 'details'` を付けています。
-    // focusWhen が探す名前です (下の focusWhenDemo)。
+    // Demo 5. A `trigger` that is only a text becomes an ordinary button. A dialog starts on its first
+    // field; `autofocus` on the textarea makes it start there instead.
+    // 実演 5。`trigger` に文字だけを渡すと、ふつうのボタンになります。ダイアログは最初の入力欄から始まりますが、
+    // textarea に `autofocus` を付けると、そこから始まります。
     reportDlg: U.createDialog(
       {
         trigger: () => t('Report a problem…', { ja: '問題を報告…' }),
@@ -221,16 +221,15 @@
       },
       (s) => U.uiCol(
         U.bindInput(s, 'subject', { 'aria-label': t('Subject', { ja: '件名' }), placeholder: t('Subject', { ja: '件名' }) }),
-        U.bindTextarea(s, 'details', { ref: 'details', 'aria-label': t('What happened?', { ja: '何が起きましたか？' }), placeholder: t('What happened?', { ja: '何が起きましたか？' }) }),
+        U.bindTextarea(s, 'details', { autofocus: true, 'aria-label': t('What happened?', { ja: '何が起きましたか？' }), placeholder: t('What happened?', { ja: '何が起きましたか？' }) }),
       ),
     ),
 
-    // createToast() and createFocusWhen() take no settings. The toast has no place on the page, so render
-    // does not call it: s.toast.show(...) is all there is. s.focusWhen(...) is called in render.
-    // createToast() と createFocusWhen() には、渡す設定がありません。トーストは画面に場所が無いので、render では
-    // 呼びません。s.toast.show(...) を呼ぶだけです。s.focusWhen(...) は render の中で呼びます。
+    // createToast() takes no settings. The toast has no place on the page, so render does not call it:
+    // s.toast.show(...) is all there is.
+    // createToast() には、渡す設定がありません。トーストは画面に場所が無いので、render では呼びません。
+    // s.toast.show(...) を呼ぶだけです。
     toast: U.createToast(),
-    focusWhen: U.createFocusWhen(),
   };
 
   // One demo on this page: a heading, a sentence that says what to try, then the live components.
@@ -337,19 +336,17 @@
       ),
     );
 
-  // Demo 5. s.focusWhen(refName, condition), called in render, focuses the element that carries
-  // `ref: refName` once, at the moment the condition turns from false to true. Above: the input
-  // that appears when you rename. Below: a dialog would start on its first field, and focusWhen
-  // sends the focus to the second one instead. Its condition is s.reportDlg.open: what the dialog
-  // holds now. The dialog changes its own `open` when the user opens or closes it.
-  // 実演 5。s.focusWhen(ref の名前, 条件) を render の中で呼ぶと、条件が false から true に変わった瞬間に 1 回だけ、
-  // `ref: 名前` を付けた要素へフォーカスを移します。上は、名前の変更で現れる入力欄です。
-  // 下のダイアログは、そのままなら最初の入力欄から始まりますが、focusWhen で 2 番目の入力欄へ移しています。
-  // 条件は s.reportDlg.open で、ダイアログがいま持っている値です。利用者が開閉すると、
-  // ダイアログが自分の `open` を書き換えます。
-  const focusWhenDemo = (s) =>
+  // Demo 5. Moving the focus to a field that has just appeared. Above: "Rename" shows an input.
+  // The button's handler changes the state, draws at once with renderNow() so that the input
+  // exists, and focuses it through `refs`, which holds every element drawn with `ref: name`.
+  // Below: a dialog takes the focus itself when it opens; `autofocus` picks the field.
+  // 実演 5。いま現れた入力欄へ、フォーカスを移します。上は、「名前を変更」で現れる入力欄です。ボタンの処理で
+  // state を変え、renderNow() ですぐに描いて入力欄を作り、`refs` から取り出してフォーカスします。`refs` には、
+  // `ref: 名前` を付けて描いた要素が入っています。
+  // 下のダイアログは、開くと自分でフォーカスを中に入れます。どの欄から始めるかは `autofocus` で選びます。
+  const focusDemo = (s) =>
     demo(
-      'createFocusWhen',
+      t('Moving the focus', { ja: 'フォーカスを移す' }),
       t(
         'Press "Rename": the input appears with the focus already in it. "Report a problem…" opens a dialog with the focus in its second field.',
         { ja: '「名前を変更」を押すと、入力欄がフォーカスの入った状態で現れます。「問題を報告…」は、2 番目の入力欄にフォーカスが入った状態でダイアログを開きます。' },
@@ -363,11 +360,9 @@
         )
         : U.uiRow(
           U.uiText(s.fileName),
-          U.uiButton({ onclick: () => { s.editing = true; } }, t('Rename', { ja: '名前を変更' })),
+          U.uiButton({ onclick: () => { s.editing = true; s.renderNow(); s.refs.get('fileName')?.focus(); } }, t('Rename', { ja: '名前を変更' })),
         ),
-      s.focusWhen('fileName', s.editing),
       U.uiRow(s.reportDlg()),
-      s.focusWhen('details', s.reportDlg.open),
     );
 
   // createApp(target, state, render). The components in the state are registered here.
@@ -387,7 +382,7 @@
         U.uiSeparator(),
         toastDemo(s),
         U.uiSeparator(),
-        focusWhenDemo(s),
+        focusDemo(s),
       ),
   );
 

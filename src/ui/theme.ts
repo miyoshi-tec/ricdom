@@ -20,8 +20,8 @@
 //   - **無効な theme/density/fontSize 名を console.warn する** (2.0.0-alpha.7)。v1 は
 //     タイポ (例 `density: 'md'` — 正しくは comfortable/compact/tight) を黙って既定値に
 //     落としており、consumer が誤設定に気づかないまま動いていた実例がある。挙動 (既定値
-//     フォールバック) 自体は変えず、気づけるようにするだけ (`src/ui/focusWhen.ts` /
-//     `src/ui/focusWhen.ts` と同じ dev-only warn の慣例に揃える — `ricdom/ui` はコアへの
+//     フォールバック) 自体は変えず、気づけるようにするだけ (ほかの `ricdom/ui` の
+//     dev-only warn と同じ慣例に揃える — `ricdom/ui` はコアへの
 //     実行時依存ゼロなので、コアの `isDevMode` を import せず `internal/pureHelpers.ts` に
 //     複製されたものを使う)。
 
@@ -382,7 +382,7 @@ const FONT_SIZE_NAMES: readonly FontSizeName[] = ['sm', 'md', 'lg'];
 // 2.0.0-alpha.7 で追加。
 /**
  * 無効な theme/density/fontSize の文字列値を検知して console.warn する
- * (dev ビルドのみ — focusWhen と同じ慣例)。object (ThemeVars)
+ * (dev ビルドのみ — ほかの ricdom/ui の警告と同じ慣例)。object (ThemeVars)
  * や既知の名前、`undefined` (= 省略。既定値を使う正常系) は対象外。
  */
 const warnIfInvalidName = <T extends string>(kind: string, value: T | undefined, validNames: readonly T[], fallbackLabel: string): void => {

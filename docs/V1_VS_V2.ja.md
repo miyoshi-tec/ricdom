@@ -93,7 +93,7 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 | 外側クリック検知 | `watch_outside_click(el, handler)` | **廃止**。`document.addEventListener('pointerdown', (ev) => { if (!el.contains(ev.target)) handler(ev); })` と直接書く (`createPopup` / `createDropdown` は自分で閉じる)。再検討の条件: 2 つ以上のアプリから専用の関数の要望があったとき |
 | tabs | `ui_tabs` は**純関数** (`bind_tabs` で外から制御) | **`createTabs` は状態を持つ部品** (state の 1 段目に置く。v1 の `ui_tabs` をそのまま呼ぶコードは動かない)。`value` を渡さなければ部品が持つ。アプリの state に合わせるなら `value: (s) => s.tab` と `onValueChange`。全部の item に `children` が無ければパネルを描かない (セグメントコントロールとして使える)。`bind_tabs` に当たる物は要らない |
 | layout の `gap` | `ui_row({gap})` | `uiRow` / `uiCol` / `uiGrid` の `gap` (数値は px) |
-| `focus_when` | 条件が立ち上がったら ref 先へフォーカス | **`createFocusWhen`**。state の 1 段目に置き、render の中で `s.fw(refName, condition)` |
+| `focus_when` | 条件が立ち上がったら ref 先へフォーカス | **専用の部品は無い** (alpha.2〜47 の `createFocusWhen` は alpha.48 で廃止)。状態を変えるアクションの中で `app.renderNow(); app.refs.get('name')?.focus()`。ダイアログの中の欄は `autofocus: true` |
 | tweak パネル | `create_ui_tweak_panel` + `ui_tweak_row` + folder | **`createTweakPanel` 1 つ** (`data` / `keys` / `rows` の 3 段)。開いているフォルダは `openFolders` |
 | 排他制御 | モジュール単位の登録 (削除なし) | **アプリ単位**、片付けると解除 |
 | アニメの終わり待ち | `animationend` のみ | `animationend` / `transitionend` + **700ms のバックストップ** (CSS が無くても固まらない) |

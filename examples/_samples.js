@@ -46,8 +46,8 @@ window.RICDOM_SAMPLES = [
     file: '05-dialog-toast.html',
     title: { en: 'Dialog and toast', ja: 'ダイアログとトースト' },
     blurb: {
-      en: 'Components that keep state, placed in the app\'s state: a modal dialog that traps and returns the focus, toasts, and createFocusWhen.',
-      ja: '状態を持つ部品を、アプリの state に置く: フォーカスを閉じ込めて元に戻すモーダルダイアログ、トースト、createFocusWhen。',
+      en: 'Components that keep state, placed in the app\'s state: a modal dialog that traps and returns the focus, toasts, and moving the focus to a field that has just appeared.',
+      ja: '状態を持つ部品を、アプリの state に置く: フォーカスを閉じ込めて元に戻すモーダルダイアログ、トースト、いま現れた入力欄へのフォーカスの移動。',
     },
   },
   {

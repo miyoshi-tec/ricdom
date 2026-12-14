@@ -178,7 +178,7 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **追報 4 (alpha.4 取り込み) で第 2 号は完了**: 再現スクリプト 5→5→5→5→5、E2E 10/10、回避策ゼロ。初報 10 + 追報 5 = 15 件が同日中に公式 API で閉じた
 - ~~観察 (対応なし)~~ → **§23 で実バグ (#14) と判明**。DPI 150% の実機で右端密着トリガーの dropdown body の `right` が `innerWidth` を 0.33px 超えた件、統括は「`clampLeft` が右端も収めるので最終位置では起き得ない、実測フェーズの rect を拾ったのでは」と判断したが誤り。consumer が再計測後 (200ms / 600ms) の inline `left` / `offsetWidth` / 本来幅を取り直し、**測った幅そのものが位置依存で過小**になっていることを示した (§23)。教訓: 「式は正しい」で止めず、式に入る実測値の取り方まで疑う
 
-## 77. render で部品を呼ぶのは、画面のその場所に何かが出るときだけ (2026-12-14、2.0.0-alpha.48、初めて ricdom を使った AI の指摘)
+## 77. render で部品を呼ぶのは、画面のその場所に何かが出るときだけ。createFocusWhen は廃止 (2026-12-14、2.0.0-alpha.48、初めて ricdom を使った AI の指摘)
 
 - **指摘**: `createTheme`・`createToast` は render で呼ばないのに、`createDialog` は呼ぶ必要がある。名前から使い方を推論できず、個別の規則を覚える必要がある。依頼の決定事項は「`createDialog` も render で呼ばなくてよくする」。
 - **棚卸し (14 個)**: その場に出る部品 (tabs・accordion・splitter・collapseBox・scrollPane・tweakPanel・mdEditor・tooltip) を render で呼ぶのは、`uiTextarea` を書くのと同じで個別の規則ではない。ずれていたのは、画面の決まった場所に出ないのに呼ばないと動かない 2 つ (trigger の無い dialog と popup) と、画面に何も出ないのに render の中で位置の引数で呼ぶ `createFocusWhen`。
@@ -187,13 +187,19 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **消したもの**: 「開いているのに render が描いていない」警告 (alpha.45〜) と、そのための `AttachGuard.drawn`・`floatingMenu.pending()`。描かなくても壊れなくなったので要らない。開いたまま trigger を描くのをやめたメニューは、中身のまま開いていて、いつもの閉じ方で閉じる (テストで確認)。
 - **足したもの**: 画面に場所の無い部品 (trigger の無い dialog・popup、toast、theme) を render で呼ぶと、開発用のビルドで部品ごとに 1 回 `render calls a createX() component that has no place on the page` (依頼の「不要な呼び出しを警告できるか」)。呼んでも動きは今までどおり (渡した指定は重なる)。呼び出し側を `(bakedDevMode ?? isDevMode()) &&` の式にして、製品用のビルドから文ごと消す (最初は文が残って ui が +193 B だった)。
 - **互換**: 書き換えは要らない。今まで呼んでいたアプリには、開発用のビルドで警告が出る (移行の案内になる)。中身を render の中の呼び出しでだけ渡していたメニューは、作るときに渡す形に移す。
-- **大きさ**: コア 5,363 B (変わらず)。ui 27,429 → 27,486 (+57)。md-editor +1。減る見込みと書いた提案は外れた: 描くたびの仕事は移しただけで、`view` の共有と `renderPortal` の入口の分だけ増えた。
+- **大きさ**: コア 5,363 B (変わらず)。dialog・popup の変更だけで ui 27,429 → 27,486 (+57)。減る見込みと書いた提案は外れた: 描くたびの仕事は移しただけで、`view` の共有と `renderPortal` の入口の分だけ増えた。createFocusWhen の廃止を合わせて 27,343 (-86)。md-editor +1。
+- **速さ** (実ブラウザ、ダイアログ 10・メニュー・タブのアプリの描き直し 1 回): alpha.47 (呼ぶ) 31〜35 µs、alpha.48 で呼ばない 24〜29 µs、呼び続ける 35〜37 µs (関数の指定を 2 回計算する。警告が出る形)。
 - **テスト**: `tests/ui/partsNoPlace.test.ts` (12 件、直す前に 10 件失敗)、`tests/browser/dialogNotDrawn.test.ts` (3 件: 初期フォーカス・背景の inert・Esc・戻り先・閉じるアニメーションの間の中身・openAt のメニューの選択とフォーカスの戻り。直す前に 3 件失敗)。古い警告のテスト 6 件は消した。指定の検査のテスト 2 本は、場所の警告を数えないようにした。
-- **`createFocusWhen` は保留 (オーナーの判断待ち)**: 依頼は「形を変える前に、存在意義を見直す。廃止も選択肢」。調べたこと:
+- **`createFocusWhen` は廃止 (オーナー決定「createFocusWhenは廃止でお願いします」)**: 依頼は「形を変える前に、存在意義を見直す。廃止も選択肢」。調べたこと:
   - 導入: v1 の `focus_when` の後継。パイロット第 2 号 (App-D) の報告で alpha.2 に移植 (§21)。
   - 手元の v2 のアプリでの使用: 4 アプリ (App-E・App-D・App-P・App-C) とサンプル 05・14・15。条件は「チャットの入力欄が使えるようになった」(処理中が終わり、かつダイアログが閉じている、など複数の値から決まる) が 3 アプリ、アクションが立てる旗が 1 アプリ。
   - 代わりの書き方: ダイアログの中は `autofocus` (開いたときに部品が見る)。それ以外の `autofocus` は、あとから足した要素では効かない (Chromium で確認: フォーカスは body のまま)。アクションの中なら `app.renderNow(); app.refs.get('x')?.focus()` の 1 行。いくつもの値から決まる条件なら、前の値を `s.ignore` に置いて render の中で比べる 3 行 (`const ready = …; if (ready && !s.ignore.wasReady) s.nextRender().then(() => s.refs.get('chat')?.focus()); s.ignore.wasReady = ready;`、実ブラウザで確認: 立ち上がりで 1 回だけ移し、true が続く間は奪わない)。
   - 見立て: 既にある API の組み合わせで書ける。落とし穴は「立ち上がり」を忘れて毎回フォーカスを奪う書き方。
+  - **案内する形は 1 つ (canon)**: 条件を変えるアクションの中で `app.renderNow(); app.refs.get(名前)?.focus()`。ダイアログの中は `autofocus`。await のあとは「フォーカスが失われていたら」だけ (`activeElement` が body か disabled)。render の中で前の値と比べる書き方は文書に書かない (render でフォーカスすると毎回奪う、だけを事実として書く)。
+  - TypeScript では render の `s` の型に `renderNow`・`refs` が無い (実行時は同じ物)。文書の例は `app` で書く。
+  - サンプル: 05 は名前の変更をアクションで、報告ダイアログは `autofocus`。14 は `beginEdit` の中で (Undo/Redo の `restore` と同じ形)。15 は応答が終わった `finally` で、フォーカスが失われていたときだけ。実ブラウザで 3 つとも確認 (警告 0)。
+  - テスト: `tests/browser/focusAfterAction.test.ts` (部品が無いこと、アクションの形、ダイアログの autofocus、ダイアログの外の autofocus が効かないこと)。部品のテスト 2 本は削除。
+  - 再検討の条件: 条件を変えるアクションが無く、アクションの中では書けない用途の報告。
 - **再検討の条件 (dialog の振る舞い)**: 閉じている間も関数の中身を呼ぶ手間が問題になる数字の報告 (§73 の条件のまま)。
 
 ## 76. 部品の子: 子の引数を書いたら、空でも入れ替える (2026-12-12、2.0.0-alpha.47、App-B の alpha.46 移行の報告)

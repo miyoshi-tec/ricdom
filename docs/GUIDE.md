@@ -315,9 +315,9 @@ whenever you need custom logic in the handler instead of a straight assignment.
 Stateless components (everything in the previous chapter) are just functions you call.
 Components whose name starts with `create` are different: each one keeps settings and a
 state of its own (open or closed, the selected tab, a size), and some need somewhere to
-render into, like a dialog. `ricdom/ui` has twelve of them — `createDialog`, `createPopup`,
+render into, like a dialog. `ricdom/ui` has eleven of them — `createDialog`, `createPopup`,
 `createDropdown`, `createTooltip`, `createTabs`, `createAccordion`, `createCollapseBox`,
-`createSplitter`, `createScrollPane`, `createTweakPanel`, `createToast`, `createFocusWhen` —
+`createSplitter`, `createScrollPane`, `createTweakPanel`, `createToast` —
 and `ricdom/md-editor` adds `createMdEditor` (chapter 10). All of them are written by the
 same four rules. ([SPEC.md §6](SPEC.md#6-parts-and-the-component-contract) calls them *parts*
 and has the full contract.)
@@ -493,8 +493,7 @@ returns a part of it.)
 | `items: [{ key, label, children }]` | a list of sections | tabs, accordion |
 
 Attributes and DOM events keep their HTML names (`class`, `disabled`, `aria-label`, `onclick`).
-`createToast()` and `createFocusWhen()` take no arguments: the toast only has `show()`, and
-`s.focusWhen(refName, condition)` is called inside `render`. `createMdEditor` uses `value` and
+`createToast()` takes no arguments: the toast only has `show()`. `createMdEditor` uses `value` and
 `oninput`, the names of a `<textarea>`.
 
 ### One component at several places

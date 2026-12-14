@@ -108,9 +108,6 @@ export type { TabsProps, TabsInstance, TabItem, TabsVariant } from './tabs.js';
 export { createDropdown } from './dropdown.js';
 export type { DropdownProps, DropdownInstance } from './dropdown.js';
 
-export { createFocusWhen } from './focusWhen.js';
-export type { FocusWhenInstance } from './focusWhen.js';
-
 // ── パラメータ調整パネル ──
 export { createTweakPanel, inferTweakType } from './tweakPanel.js';
 export type { TweakPanelProps, TweakPanelInstance, TweakKeyOverride, TweakKeys, TweakRowType, TweakInferredType } from './tweakPanel.js';

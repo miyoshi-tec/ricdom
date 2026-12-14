@@ -12,7 +12,7 @@ import { createTabs } from '../../src/ui/tabs.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createMdEditor } from '../../src/mdEditor/mdEditor.js';
 import * as ui from '../../src/ui/index.js';
-const { createAccordion, createCollapseBox, createDropdown, createFocusWhen, createScrollPane, createSplitter, createTheme, createTooltip, createTweakPanel } = ui;
+const { createAccordion, createCollapseBox, createDropdown, createScrollPane, createSplitter, createTheme, createTooltip, createTweakPanel } = ui;
 import { flush, setupApp } from '../_helpers/dom.js';
 
 const dialogEl = (): Element | null => document.querySelector('[role="dialog"]');
@@ -164,7 +164,6 @@ describe('スナップショット: { ...part }・Object.keys', () => {
     ['createTheme', createTheme, {}, {}],
     ['createTweakPanel', createTweakPanel, { data: {} }, { openFolders: [] }],
     // 自分で変える値を持たない部品。createMdEditor の value は textarea の属性で、文字を変えるのは利用者とアプリ (oninput)
-    ['createFocusWhen', () => createFocusWhen(), {}, {}],
     ['createMdEditor', createMdEditor, {}, {}],
     ['createScrollPane', createScrollPane, {}, {}],
     ['createToast', () => createToast(), {}, {}],

@@ -14,7 +14,6 @@ import {
   createCollapseBox,
   createDialog,
   createDropdown,
-  createFocusWhen,
   createPopup,
   createScrollPane,
   createSplitter,
@@ -42,7 +41,6 @@ const PARTS: Record<string, { make: () => AnyPart; draw?: (p: AnyPart) => RicNod
   splitter: { make: () => createSplitter({ side: 'S' }, 'M') as AnyPart, poke: (_p, root) => root.querySelector('.ric-splitter__divider')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) },
   scrollPane: { make: () => createScrollPane({}, 'long') as AnyPart },
   tweakPanel: { make: () => createTweakPanel({ data: { n: 1, f: { m: 2 } } }) as AnyPart },
-  focusWhen: { make: () => createFocusWhen() as unknown as AnyPart, draw: (p) => p('nothing', false) },
   mdEditor: { make: () => createMdEditor({ value: '# a', oninput: () => {} }) as AnyPart },
 };
 const names = Object.keys(PARTS);
@@ -99,7 +97,7 @@ describe('全部品: 登録・通知・破棄', () => {
     expect(errorSpy).not.toHaveBeenCalled();
     // 画面の外へ出す部品 (最初から開いているもの) は、アプリの portal に出ている
     if (['dialog', 'popup', 'dropdown'].includes(name)) expect(document.body.textContent).toMatch(/body|b|panel/);
-    if (!['toast', 'focusWhen', 'dialog'].includes(name)) expect(root.firstElementChild!.childElementCount).toBeGreaterThan(0);
+    if (!['toast', 'dialog'].includes(name)) expect(root.firstElementChild!.childElementCount).toBeGreaterThan(0);
     app.unmount();
   });
 

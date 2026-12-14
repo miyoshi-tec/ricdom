@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.0.0-alpha.48] — `render` calls a component only where it shows on the page
+## [2.0.0-alpha.48] — `render` calls a component only where it shows on the page, and `createFocusWhen` is removed
 
 From a test in which an AI wrote an app with ricdom for the first time: `createTheme` and
 `createToast` are not called in `render`, but `createDialog` had to be, and nothing in the names
@@ -35,6 +35,27 @@ told why.
   when a dialog, popup or dropdown is not drawn. If `render` stops drawing the `trigger` of an open
   menu, the menu stays open with its content until it closes the usual way.
 
+### Removed
+
+- **`createFocusWhen`** (and its type `FocusWhenInstance`). Two things that already exist do what
+  it did, so ricdom no longer keeps a component for it. In the code that changes the state, draw
+  at once and focus the element through `refs`:
+
+  ```js
+  // until 2.0.0-alpha.47: fw: createFocusWhen() in the state, and in render
+  s.fw('title', s.editing);
+  // from 2.0.0-alpha.48: where s.editing becomes true
+  app.editing = true;
+  app.renderNow();
+  app.refs.get('title')?.focus();
+  ```
+
+  For a field inside a dialog, put `autofocus: true` on it: the dialog looks for it when it
+  opens. Outside a dialog, `autofocus` does nothing on an element drawn after the page has loaded.
+  After an `await` (the end of a reply), focus only if the focus was lost:
+  `if (document.activeElement === document.body || document.activeElement.disabled) …`.
+  Samples 05, 14 and 15 use these forms.
+
 ### Docs
 
 - `llms.txt` said that changes inside arrays do not draw. Since `2.0.0-alpha.47`, an array placed
@@ -42,8 +63,9 @@ told why.
 
 ### Size (gzip, min)
 
-Core unchanged (5,363 bytes). `ricdom/ui` 27,429 → 27,486 (the work of each draw of a dialog or
-popup moved, and the development warning), `ricdom/md-editor` 5,893 → 5,894.
+Core unchanged (5,363 bytes). `ricdom/ui` 27,429 → 27,343 (`createFocusWhen` removed; the work of
+each draw of a dialog or popup moved, and the development warning added), `ricdom/md-editor`
+5,893 → 5,894.
 
 ## [2.0.0-alpha.47] — arrays in the state are tracked like objects, and the splitter moves with a finger
 

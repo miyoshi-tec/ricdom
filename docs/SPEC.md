@@ -876,8 +876,8 @@ table above).
 `refs` collection runs *after* the portal has been patched for that render (not before),
 so a `ref` on an element returned from a part's `renderPortal()` (a dialog
 body input, say) is already present in `app.refs` by the time that render's `nextRender()`
-promise resolves — there is no "wait one extra render" step. This is what makes
-`createFocusWhen` (§10.3.2) usable on the very render a dialog opens.
+promise resolves — there is no "wait one extra render" step. So `app.renderNow()` followed by
+`app.refs.get(name)?.focus()` (§10.3.2) works on the very render a dialog opens.
 
 ---
 
@@ -886,7 +886,7 @@ promise resolves — there is no "wait one extra render" step. This is what make
 A **part** is what a `create…()` function returns: `createDialog`, `createPopup`,
 `createDropdown`, `createTooltip`, `createToast`, `createTabs`, `createAccordion`,
 `createCollapseBox`, `createSplitter`, `createScrollPane`, `createTweakPanel`,
-`createFocusWhen`, `createTheme` (`ricdom/ui`, §8, §10.3 and §10.6) and `createMdEditor`
+`createTheme` (`ricdom/ui`, §8, §10.3 and §10.6) and `createMdEditor`
 (`ricdom/md-editor`, §13). A part keeps something between renders — whether it is open, which
 tab is selected, a scroll position, a timer, the theme — and may draw into the portal (§7). All
 of them follow the same four rules (`2.0.0-alpha.45`), and their props are read and written like
@@ -1037,9 +1037,8 @@ of failing silently.
   `onValueChange` writes `s.tab`. Give `value: (s) => s.tab` (rule 3) when making the part
   instead, and keep draw-time props for a part drawn at several places (§10.3, tooltip and
   collapse box).
-- `createToast()` and `createFocusWhen()` hold no props: they take no arguments (the development
-  build warns if given any) and are used through `toast.show(…)` and `fw(refName, condition)`
-  (§10.3, §10.3.2).
+- `createToast()` holds no props: it takes no arguments (the development build warns if given
+  any) and is used through `toast.show(…)` (§10.3).
 - **One-time operations are methods**, and their arguments count for that call only:
   `toast.show(message, options)`, `popup.openAt(pointOrElement)`,
   `scrollPane.scrollToBottom()` / `scrollToTop()`. There are no methods that read or change a
@@ -1220,8 +1219,7 @@ The same word means the same thing in every part. A test reads the names off the
   array under another name: `value` of an accordion, `openFolders` of a tweak panel.
 - **There is no `defaultX`.** The first value is the `x` given to `create…()`.
 - **A part inside a part is passed as it is**: `trigger: uiButton({ variant: 'ghost' }, 'Menu')`.
-- `createTooltip`, `createScrollPane`, `createToast` and `createFocusWhen` hold no value an app
-  needs to read.
+- `createTooltip`, `createScrollPane` and `createToast` hold no value an app needs to read.
 
 ### FACT: the development build reports settings that would be ignored (`2.0.0-alpha.43`)
 
@@ -1234,7 +1232,7 @@ given when the part is made, changed (by a call or an assignment) or drawn:
   accepted wherever rule 3 allows one;
 - a child given to a part that takes none (tabs, accordion, tweak panel);
 - a function as `open` of a popup or dropdown;
-- an argument passed to `createToast()` or `createFocusWhen()`, and an option `toast.show()`
+- an argument passed to `createToast()`, and an option `toast.show()`
   does not have (`2.0.0-alpha.45`);
 - `render` calling a part that has no place on the page: a dialog or popup without `trigger`,
   `createToast`, `createTheme` (§6, rule 2, `2.0.0-alpha.48`. It replaces the warning, from
@@ -1770,7 +1768,7 @@ adds a warning; a typo'd name still renders with the same default it always did.
 option never warns. An option `applyTheme` does not have (`theme`, the name up to
 `2.0.0-alpha.45`) is reported with the names it has (`2.0.0-alpha.46`); on a `createTheme`, a
 wrong prop name is reported like on any part (§6). Like
-`createFocusWhen`'s "ref not found" warning,
+the other `ricdom/ui` warnings,
 this is dev-build only. "Dev build" for `ricdom/ui` follows the same
 per-distribution-format rule as the core (§3, "Dev-mode warning for untracked deep
 assignment"): `dist/ricdom-ui.iife.min.js` has `__RICDOM_DEV__` inlined to `false` and
@@ -2388,7 +2386,7 @@ When a dialog opens, it decides where to send focus in this order:
 
 1. **Already focused, do nothing.** If `document.activeElement` is already inside the
    dialog's root when the initial-focus step runs, it is left alone — this lets a
-   `createFocusWhen` call (or any other consumer code that focuses something during the
+   `focus()` from your code (or anything else that focuses something during the
    same open) win, instead of being overridden a moment later when the dialog's own
    entrance-animation/700ms-backstop timer fires. (If focus is on the dialog root element
    itself — the fallback target from a *previous* run of this same step, see 3 below — this
@@ -2597,47 +2595,43 @@ them in the wrong place:
   18px in the light theme), and the minimum width was 160px plus padding and border. If your CSS
   sets a `width`/`min-width`/`max-height` on these bodies, it now means the outer size.
 
-### 10.3.2 Stateful — `createFocusWhen`
+### 10.3.2 FACT: moving the focus (`createFocusWhen` removed in `2.0.0-alpha.48`)
 
-The `ricdom/ui` successor to v1's `focus_when`, for moving focus to a specific element on a
-condition's rising edge — a case `createDialog`'s own "focus the first focusable element on
-open" behavior doesn't cover (you want a *particular* field focused, or you want this
-outside of a dialog opening at all, e.g. once a streamed response finishes).
-
-```ts
-// in the state: { fw: createFocusWhen(), … }
-// inside render:
-s.fw(refName: string, condition: boolean): null
-```
+ricdom has no component for moving the focus. Two things that already exist do it:
 
 ```js
 const app = createApp(
   '#app',
-  { editing: false, title: 'Untitled', fw: createFocusWhen() },
-  (s) => {
-    s.fw('title', s.editing);
-    return s.editing
-      ? bindInput(s, 'title', { ref: 'title', onblur: () => { s.editing = false; } })
-      : uiButton({ onclick: () => { s.editing = true; } }, s.title);
-  },
+  { editing: false, title: 'Untitled' },
+  (s) => (s.editing
+    ? bindInput(s, 'title', { ref: 'title', onblur: () => { s.editing = false; } })
+    : uiButton({
+      onclick: () => {
+        app.editing = true;                 // 1. change the state
+        app.renderNow();                    // 2. draw now: the input exists after this line
+        app.refs.get('title')?.focus();     // 3. focus it
+      },
+    }, s.title)),
 );
 ```
 
-- Placed in the state like the other parts (§6); calling one that is not there logs the same
-  one-time `console.error` and does nothing.
-- It holds no props: `createFocusWhen()` takes no arguments, `{ ...s.fw }` is empty, and the
-  two arguments of the call are the ref name and the condition, not `(props, ...children)`.
-- Call it during `render`, once per `ref` you want to drive. It tracks each `refName`'s
-  previous `condition` independently, so one instance can drive multiple refs.
-- On the **false→true rising edge only**, once that render has committed (§5's portal-ref
-  FACT — this works even for a `ref` inside a portal that's appearing for the first time in
-  this same render), it calls `app.refs.get(refName)?.focus()`. `condition` staying `true`
-  across renders does not refocus; a false→false or true→false transition does nothing.
-- If `refName` doesn't resolve to a focusable element by the time the render commits, it
-  logs one `console.warn` (dev builds only — see §8's theme warning FACT for which
-  `ricdom/ui` build counts as "dev") and otherwise does nothing — it never throws.
-- Always returns `null` — it exists for its side effect, not to contribute to the render
-  tree.
+- **Focus in the code that changes the state**, after `app.renderNow()` (§4): it draws at once, and
+  `app.refs` (§5) holds every element drawn with `ref: name`, also inside the portal, by the time
+  it returns. `s` in a handler written inside `render` is the same object as `app`, so
+  `s.renderNow()` works in JavaScript; in TypeScript the type of `s` has only the state's keys, so
+  write `app`.
+- **A field inside a dialog: `autofocus: true`.** The dialog looks for it when it opens (§10.3.1c).
+- **`autofocus` does nothing on an element drawn after the page has loaded**, outside a dialog
+  (browsers apply it while the document loads). Measured in Chromium.
+- **Code that runs after an `await`** (the end of a fetch, of a streamed reply) may find that the
+  user has put the focus elsewhere meanwhile. Focus only if it was lost:
+  `if (document.activeElement === document.body || document.activeElement.disabled) app.refs.get('chat')?.focus();`
+  (an element that is disabled while it has the focus loses it).
+- Do not focus from inside `render`: `render` runs at every draw, so the focus would be taken at
+  every draw.
+- **Until `2.0.0-alpha.47`**: `createFocusWhen()` in the state, and `s.fw(refName, condition)` in
+  `render`, which focused when `condition` turned from false to true. To move to the form above,
+  put the focus where `condition` becomes true.
 
 ### 10.3.3 Stateful — layout/composite (2.0.0-alpha.3 docs addition)
 
@@ -2992,7 +2986,7 @@ notice comment when it holds at least one icon from Feather or Lucide, bundled o
 consumer touches is a real `<textarea>` with the exact same contract as `uiTextarea`
 (§10.1): every prop `uiTextarea` accepts, plus `ref`, `class`, `style`,
 `onkeydown`/`onpaste`/`ondrop`/`ondragover`, `spellcheck`, and `autoResize`, lands on that
-same `<textarea>` — `app.refs.get(ref)` resolves to it, `createFocusWhen` works unchanged,
+same `<textarea>` — `app.refs.get(ref)` resolves to it, `app.refs.get(ref)?.focus()` works unchanged,
 and the caret, IME composition, undo history, spellcheck, and screen-reader behavior are
 all the browser's native textarea behavior, untouched.
 

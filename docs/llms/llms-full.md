@@ -418,7 +418,7 @@ The same names in every component:
 | show Markdown, code or JSON | `uiMdPre`, `uiCodePre` |
 | edit Markdown | `createMdEditor` |
 | a panel of parameters from an object | `createTweakPanel` |
-| focus a field when something happens | `createFocusWhen` |
+| focus a field when something happens | no component: in the code that changes the state, `app.renderNow(); app.refs.get('name')?.focus()`. In a dialog, `autofocus: true` on the field |
 | tables, charts, boards, drawings, drag and drop, a date picker other than `<input type="date">` | your own elements with `tags`; there is no component |
 
 ## 8. Components (`ricdom/ui`)
@@ -896,12 +896,11 @@ createApp('#app', {
 }, (s) => div(s.panel()));
 ```
 
-**`createFocusWhen()`** → `s.fw(refName, condition)`: it takes no arguments. Call it in `render`; when `condition` changes from false to true, the element with that `ref` gets the focus after the draw. It returns `null`. Type `FocusWhenInstance`.
+**Moving the focus** (there is no component for it): in the code that changes the state, draw at once with `app.renderNow()`, then focus the element through `app.refs`, which holds every element drawn with `ref: name`. Do not focus inside `render`: it runs at every draw. In a dialog, put `autofocus: true` on the field instead; outside a dialog, `autofocus` does nothing on an element drawn after the page has loaded.
 
 ```js
-createApp('#app', { editing: false, title: '', fw: createFocusWhen() }, (s) => div(
-  s.fw('title', s.editing),
-  uiButton({ onclick: () => { s.editing = true; } }, 'Edit'),
+const app = createApp('#app', { editing: false, title: '' }, (s) => div(
+  uiButton({ onclick: () => { app.editing = true; app.renderNow(); app.refs.get('title')?.focus(); } }, 'Edit'),
   s.editing && bindInput(s, 'title', { ref: 'title' }),
 ));
 ```
@@ -1223,7 +1222,7 @@ await browser.close();
 | `…component is not registered with an app` | a `create…` component is not on the first level of the state, or was made inside `render` |
 | `render calls a …() component that has no place on the page` | `render` calls a dialog or menu without `trigger`, `createToast` or `createTheme`. Remove the call: give props and content when you make it, change them with `s.x.open = true` |
 | `one …() component is in two apps` | make one component per app |
-| `…() takes no arguments` | `createToast` and `createFocusWhen` take no arguments |
+| `…() takes no arguments` | `createToast` takes no arguments |
 | `open of a menu … must be true or false, not a function` | a function was given as `open` of a popup or dropdown |
 | components without styles | `ricdom-ui.css` is missing. Without colors only: there is no `createTheme` in the state |
 | `uiMdPre and uiCodePre highlight the syntax when window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |

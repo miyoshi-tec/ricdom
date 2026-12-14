@@ -8,7 +8,7 @@
 //   - a11y を新規実装: role="dialog" + aria-modal + aria-labelledby/describedby、
 //     開いたら最初の focusable にフォーカス、Tab/Shift+Tab の focus trap、Esc で閉じて
 //     起動元へフォーカス復帰、背景を inert (付録 E)。
-//   - 初期フォーカスは「既に dialog 内にフォーカスがある (createFocusWhen 等) なら
+//   - 初期フォーカスは「既に dialog 内にフォーカスがある (アプリが開いた直後に focus() した等) なら
 //     何もしない」→「[autofocus] があれば最優先」→「本文 (dialog-body) 内の最初の
 //     focusable」→「フッター (dialog-footer/actions) 内の最初の focusable」→
 //     「ヘッダの ✕ (close ボタン)」→「root」の順 (#12 で新設、App-E #4 で本文/フッター優先に
@@ -17,8 +17,8 @@
 //     ボタンであり、開いた直後にそこへフォーカスリングが付く/スクリーンリーダーが
 //     真っ先に「閉じる」を読み上げるのは、ダイアログの主目的 (本文の確認・入力・
 //     アクション選択) と噛み合わないという報告 (App-E #4、App-D でも同種の体験報告)。
-//     DialogProps.initialFocus は新設しない — autofocus 属性と createFocusWhen で
-//     表現できるため、canon 1 つの方針を維持する。
+//     DialogProps.initialFocus は新設しない — autofocus 属性で表現できるため、canon 1 つの
+//     方針を維持する (createFocusWhen は 2.0.0-alpha.48 で廃止、設計書 §77)。
 //
 // 使い方:
 //   置く: createApp('#app', { dlg: createDialog({ title }, (s) => 本文) }, …)   render では呼ばない (画面に場所が無い)
@@ -148,7 +148,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
   const focusFirstElement = (): void => {
     const root = getDialogRootEl();
     if (!root) return;
-    // 既に dialog 内にフォーカスがある (createFocusWhen や consumer が open 直後の
+    // 既に dialog 内にフォーカスがある (consumer が open 直後の
     // render で focus 済み) なら尊重して何もしない (#12)。`active === root` は root 自身
     // へのフォールバック focus 状態 (このメソッドが前回、focusables が空で root.focus() した
     // 結果) なので「dialog 内にフォーカスがある」とはみなさず、続けて最初の要素へ移す —
