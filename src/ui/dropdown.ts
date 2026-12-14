@@ -67,9 +67,8 @@ export const createDropdown: (...args: CreateArgs<DropdownProps, RicNode, 'open'
 
   menu.bindOpen(guard.props);
 
-  const inst = guard.part<DropdownInstance, DropdownProps>((bakedDevMode ?? isDevMode()) && { trigger: 'node', open: 'boolean', onOpenChange: 'function', children: 'any' }, (props, children) => {
-    bodyChildrenLast = children;
-    menu.syncListeners();
+  // その場に描くのは開くボタンだけ。中身と、リスナーの付け外しは renderPortal で行う (popup と同じ、2.0.0-alpha.48)
+  const inst = guard.part<DropdownInstance, DropdownProps>((bakedDevMode ?? isDevMode()) && { trigger: 'node', open: 'boolean', onOpenChange: 'function', children: 'any' }, (props) => {
     return asTrigger(props.trigger, {
       'data-ricdom-role': UI_ROLE.dropdownTrigger,
       // getTriggerEl が問い合わせる安定セレクタ (popup.ts と対称)。
@@ -81,12 +80,11 @@ export const createDropdown: (...args: CreateArgs<DropdownProps, RicNode, 'open'
   });
 
   inst.renderPortal = (): RicNode => {
-    if ((bakedDevMode ?? isDevMode()) && guard.host && guard.drawn !== null) {
-      // 開いているのに、この回の render で描かれていない (AttachGuard.drawn)。宣言を含まない形で書く (min から消えるように)
-      if ((menu.isOpen() || menu.pending()) && !guard.drawn) console.warn('ricdom: a createDropdown component is open, but render does not draw it. Call s.key() in render while it is open and while it is closed (do not write s.shown ? s.key() : null).');
-      guard.drawn = (menu.isOpen() || menu.pending()) && !guard.drawn ? null : false;
-    }
-    if (!guard.host || !menu.isOpen()) return null;
+    const h = guard.ensure();
+    if (!h) return null;
+    bodyChildrenLast = guard.view(h)[1];
+    menu.syncListeners();
+    if (!menu.isOpen()) return null;
     return [
       // overlay は視覚・role 用に残すが pointer-events: none (cssTemplates.ts) で onclick は持たない。
       // 外側クリックで閉じる処理は floatingMenu.ts が document で受ける (2.0.0-alpha.12)。

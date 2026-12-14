@@ -17,8 +17,11 @@
 //
 // 使い方:
 //   置く: createApp('#app', { menu: createPopup({ trigger: uiButton({ variant: 'ghost', 'aria-label': '操作' }, '⋯') }, uiButton({ onclick: … }, '削除')) }, …)
-//   描く: s.menu()  → 開く働きを足したボタン。   閉じる: s.menu({ open: false })
-//   任意の座標に開く: s.menu.openAt(event) / s.menu.openAt({ x, y })
+//   描く: s.menu()  → 開く働きを足したボタン。   閉じる: s.menu.open = false
+//   任意の座標に開く: s.menu.openAt(event) / s.menu.openAt({ x, y })。trigger を渡さないメニューは、画面に場所が無いので
+//   render では呼ばない。中身は作るときに渡す (state に合わせるなら関数 (s) => 項目)
+// 描くたびの仕事 (子を今の値にする・リスナーの付け外し) は renderPortal で行う。render で呼ばれなくても動く
+// (2.0.0-alpha.48、設計書 §77)。
 
 import type { ClassValue, RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, type Host } from './internal/component.js';
@@ -193,13 +196,13 @@ export const createPopup: (...args: CreateArgs<PopupProps, RicNode, 'open'>) => 
 
   const inst = guard.part<PopupInstance, PopupProps>(
     (bakedDevMode ?? isDevMode()) && { trigger: 'node', closeOnSelect: 'boolean', open: 'boolean', onOpenChange: 'function', children: 'any' },
-    (props, children) => {
-      menuChildrenLast = children;
-      closeOnSelectLast = props.closeOnSelect ?? true;
-      menu.syncListeners();
-
-      // trigger 省略 = openAt() 専用 (2.0.0-alpha.27)
-      if (props.trigger === undefined) return null;
+    (props) => {
+      // trigger 省略 = openAt() 専用 (2.0.0-alpha.27)。画面に場所が無い
+      if (props.trigger === undefined) {
+        // 開発用のビルドだけ (式の形にすると、製品用のビルドで文ごと消える)
+        (bakedDevMode ?? isDevMode()) && guard.noPlace('give its items when you make it (a function (s) => items follows the state), and open it with s.key.openAt(…).');
+        return null;
+      }
 
       return asTrigger(props.trigger, {
         'data-ricdom-role': UI_ROLE.popupTrigger,
@@ -215,12 +218,14 @@ export const createPopup: (...args: CreateArgs<PopupProps, RicNode, 'open'>) => 
   );
 
   inst.renderPortal = (): RicNode => {
-    if ((bakedDevMode ?? isDevMode()) && guard.host && guard.drawn !== null) {
-      // 開いているのに、この回の render で描かれていない (AttachGuard.drawn)。宣言を含まない形で書く (min から消えるように)
-      if ((menu.isOpen() || menu.pending()) && !guard.drawn) console.warn('ricdom: a createPopup component is open, but render does not draw it. Call s.key() in render while it is open and while it is closed (do not write s.shown ? s.key() : null).');
-      guard.drawn = (menu.isOpen() || menu.pending()) && !guard.drawn ? null : false;
-    }
-    if (!guard.host || !menu.isOpen()) return null;
+    const h = guard.ensure();
+    if (!h) return null;
+    // 描くたびの仕事。render の中で s.menu() が呼ばれたかどうかに関わらず、ここで行う
+    const [props, children] = guard.view(h) as [PopupProps, RicNode[]];
+    menuChildrenLast = children;
+    closeOnSelectLast = props.closeOnSelect ?? true;
+    menu.syncListeners();
+    if (!menu.isOpen()) return null;
     return [
       // overlay は視覚・role (popup-overlay) 用に残すが pointer-events: none にして onclick は
       // 持たない (CSS 側、cssTemplates.ts)。外側クリックで閉じる処理と下の要素へのクリックの透過は

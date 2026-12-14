@@ -64,8 +64,6 @@ export interface FloatingMenu {
   isClosing(): boolean;
   /** 本体のクラスに付ける向き。 */
   dir(): FloatingDir;
-  /** 開くよう頼まれたが、まだ描かれていないので待っている (開発用の「render does not draw it」の警告が読む) */
-  pending(): boolean;
   /** 本体の inline style (位置・高さの制限。実測中は visibility: hidden)。 */
   bodyStyle(): Record<string, string>;
   /** openAt(element) で覚えた基準要素 (閉じ終わると null)。 */
@@ -347,7 +345,6 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
       });
     },
     dir: () => dir,
-    pending: () => wantOpen,
     bodyStyle: () => ({ ...posToStyle(pos), ...(isMeasuring ? { visibility: 'hidden' } : {}) }),
     anchorEl: () => anchorEl,
     exclusiveSelf,

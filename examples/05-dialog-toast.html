@@ -225,10 +225,10 @@
       ),
     ),
 
-    // createToast() and createFocusWhen() take no settings. The toast does not have to be drawn:
-    // s.toast.show(...) is all there is. s.focusWhen(...) is called in render.
-    // createToast() と createFocusWhen() には、渡す設定がありません。トーストは描かなくてよく、
-    // s.toast.show(...) を呼ぶだけです。s.focusWhen(...) は render の中で呼びます。
+    // createToast() and createFocusWhen() take no settings. The toast has no place on the page, so render
+    // does not call it: s.toast.show(...) is all there is. s.focusWhen(...) is called in render.
+    // createToast() と createFocusWhen() には、渡す設定がありません。トーストは画面に場所が無いので、render では
+    // 呼びません。s.toast.show(...) を呼ぶだけです。s.focusWhen(...) は render の中で呼びます。
     toast: U.createToast(),
     focusWhen: U.createFocusWhen(),
   };
@@ -263,12 +263,12 @@
   // open, Tab and Shift+Tab go round inside it (✕, the fields, the footer buttons) and the rest of the page
   // cannot be reached. When it closes, focus goes back to the element that had it when the dialog opened;
   // `returnFocus` names that element explicitly. It is given together with open: true and used for that one close.
-  // This dialog has no `trigger`, so drawing it puts nothing here: s.formDlg() may stand anywhere in render.
+  // This dialog has no `trigger`, so it has no place on the page, and render does not call it (like the toast).
   // 実演 2。自分のボタンから、s.formDlg.open = true でコードから開きます。開いている間、Tab と Shift+Tab は
   // ダイアログの中 (✕・入力欄・フッターのボタン) を巡回し、ページの残りの部分には届きません。
   // 閉じると、開いたときにフォーカスのあった要素へ戻ります。`returnFocus` を渡すと、戻り先の要素を明示できます。
   // open: true と一緒に渡し、その 1 回の閉じるときにだけ使われます。
-  // このダイアログには `trigger` が無いので、描いてもこの場所には何も出ません。s.formDlg() は render のどこに書いても構いません。
+  // このダイアログには `trigger` が無いので、画面に場所がありません。render では呼びません (トーストと同じ)。
   const keyboardDemo = (s) =>
     demo(
       t('Keyboard: the focus stays inside', { ja: 'キーボード: フォーカスは中に閉じ込められる' }),
@@ -286,7 +286,6 @@
         t('Edit profile…', { ja: 'プロフィールを編集…' }),
       ),
       focusLine(s),
-      s.formDlg(),
     );
 
   // Demo 3. The button only writes the state: s.discardOpen = true opens the dialog, because its `open`
@@ -302,7 +301,6 @@
       ),
       U.uiButton({ 'aria-haspopup': 'dialog', onclick: () => { s.discardOpen = true; } }, t('Close the editor…', { ja: 'エディタを閉じる…' })),
       U.uiText({ variant: 'muted' }, t`Closed by: ${s.closedBy}`),
-      s.discardDlg(),
     );
 
   // Demo 4. s.toast.show(message, { variant, duration }) adds a notification from anywhere in your code.

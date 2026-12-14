@@ -4,11 +4,11 @@
 
 ## いちばん大きな違い: 覚える規則が少ない
 
-v2 は、書き方を少ない規則にそろえてきました。2.0.0-alpha.47 の時点で、人も AI も、覚える規則は次の 4 つです。
+v2 は、書き方を少ない規則にそろえてきました。2.0.0-alpha.48 の時点で、人も AI も、覚える規則は次の 4 つです。
 
 1. **呼び方は 1 つ。** HTML のタグ、`ricdom/ui` の部品、自分で作った部品、状態を持つ部品は、どれも `f(props?, ...children)` と呼びます。props は省略できます。中身は引数で渡します。
 2. **state に代入すると、描き直す。** `s.count += 1`、`s.user.name = 'x'`、`s.items.push(x)`。追いかけるのは `s.x = …` と `s.x.y = …` までで、配列もオブジェクトと同じです (2.0.0-alpha.47 から。前は配列の中を追いかけませんでした)。もっと深い所 (`s.items[0].done`) は、新しいオブジェクトを代入します (`s.items[0] = { ...s.items[0], done: true }`)。
-3. **状態を持つ部品 (`create…`) は、state の 1 段目に置く。** 描くのは `render` の中の `s.dlg()` です。指定は、ふつうのオブジェクトのプロパティと同じように読み書きします (`s.dlg.open = true` で開き、`s.dlg.open` で読む)。部品が自分で変える値 (`open`・`value`・`size`・`openFolders`) は、変わると `onXChange(next, detail)` で知らせます。
+3. **状態を持つ部品 (`create…`) は、state の 1 段目に置く。** `render` で呼ぶのは、`ui…` と同じく、画面のその場所に何かを出す部品だけです (`s.tabs()`、開くボタン `trigger` のあるダイアログ)。トースト・テーマ・`trigger` の無いダイアログやメニューは画面に場所が無いので、呼びません (2.0.0-alpha.48 から)。指定は、ふつうのオブジェクトのプロパティと同じように読み書きします (`s.dlg.open = true` で開き、`s.dlg.open` で読む)。部品が自分で変える値 (`open`・`value`・`size`・`openFolders`) は、変わると `onXChange(next, detail)` で知らせます。
 4. **テーマも、状態を持つ部品。** state に `createTheme({ palette: 'light' })` を置き、`s.theme.palette = 'dark'` で変えます。そのアプリのマウント先と、ダイアログやメニューに当たります。
 
 ```js
@@ -21,8 +21,7 @@ createApp('#app', {
 }, (s) => uiRow(
   bindSelect(s.theme, 'palette', { options: ['light', 'dark'] }), // bind… は部品の指定にも使える
   uiButton({ onclick: () => { s.dlg.open = true; } }, '開く'),
-  s.dlg(),
-));
+)); // dlg は trigger を持たないので、画面に場所が無い。render では呼ばない
 ```
 
 v1 で覚える必要があったことと、v2 でそれに当たるもの:

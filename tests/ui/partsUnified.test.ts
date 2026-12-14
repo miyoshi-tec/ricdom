@@ -385,7 +385,8 @@ describe('知らない名前の指定', () => {
     setupApp();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const loose = (p: object): never => p as never;
-    const messages = (): string[] => warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('ricdom: ') && !m.includes('ricdom-ui.css'));
+    // 「画面に場所が無いので render で呼ばない」(設計書 §77) は partsNoPlace で見る。ここは指定の検査だけ
+    const messages = (): string[] => warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('ricdom: ') && !m.includes('ricdom-ui.css') && !m.includes('has no place on the page'));
 
     const dlg = createDialog(loose({ titel: '題' }));
     expect(messages()).toEqual(['ricdom: createDialog has no prop "titel". Available: trigger, title, actions, open, onOpenChange, width, returnFocus, children']);

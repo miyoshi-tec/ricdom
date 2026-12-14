@@ -7,7 +7,7 @@
 // トースト表示に気づけなかった)。
 //
 // 使い方:
-//   置く: createApp('#app', { toast: createToast() }, …)   (描かなくてよい)
+//   置く: createApp('#app', { toast: createToast() }, …)   (画面に場所が無いので、render では呼ばない)
 //   どこからでも: s.toast.show('保存しました', { variant: 'success', duration: 3000 });
 //                 s.toast.show('エラー', { variant: 'error', duration: 0 }); // 0 = 自動消去なし
 
@@ -34,7 +34,7 @@ interface ToastItem {
 }
 
 export interface ToastInstance extends ComponentLifecycle {
-  /** 描かなくてよい (呼んでも何も描かない)。指定は持たない */
+  /** 画面に場所が無いので、render では呼ばない (呼ぶと、開発用のビルドが知らせる。何も描かない)。指定は持たない */
   (): RicNode;
   show: (msg: string, options?: ToastShowOptions) => void;
 }
@@ -67,6 +67,8 @@ export const createToast: () => ToastInstance = (...args: unknown[]) => {
 
   const inst = (() => {
     guard.ensure();
+    // 開発用のビルドだけ (式の形にすると、製品用のビルドで文ごと消える)
+    (bakedDevMode ?? isDevMode()) && guard.noPlace('show a message with s.key.show(text).');
     return null;
   }) as ToastInstance;
 

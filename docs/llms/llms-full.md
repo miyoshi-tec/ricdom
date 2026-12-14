@@ -15,7 +15,7 @@ This file is enough to write an app. You do not need the source code or other do
 2. Use only the public API described in this file. Do not guess other names, and do not use internals that you find in the source code. ricdom is not React, Vue or VanJS: there is no JSX, `h()`, `useState`, `ref()`, `van.state`, `className`, `onClick` or `htmlFor`.
 3. Everything is called the same way: `f(props?, ...children)`. Content goes in the arguments, not in a `children` prop.
 4. Change the screen only by assigning to state, through the `s` that `render` receives or the `app` that `createApp` returns. Assign a **new** array or object for anything below the second level (§4).
-5. Names that start with `create` (`createDialog`, `createToast`, …) keep settings and state of their own. Put each one on the first level of the state, with its settings and content: `{ dlg: createDialog({ title: 'Rename' }, …) }`. Draw it with `s.dlg()` in `render`. Its props are read and written like an object's: `s.dlg.open = true` in a handler, `s.dlg.open` to read (§6).
+5. Names that start with `create` (`createDialog`, `createToast`, …) keep settings and state of their own. Put each one on the first level of the state, with its settings and content: `{ dlg: createDialog({ title: 'Rename' }, …) }`. Call it in `render` only where it puts something on the page, as you would write a `ui…` function: `s.tabs()`, `s.split()`, or a dialog or menu that has a `trigger` button, where the button goes. A component with no place on the page is not called in `render`: a dialog or menu without `trigger`, `createToast`, `createTheme`. Its props are read and written like an object's: `s.dlg.open = true` in a handler, `s.dlg.open` to read (§6).
 6. For ordinary UI (buttons, forms, dialogs, tabs, menus, layout) use `ricdom/ui` and its theme before writing HTML and CSS of your own. Write your own elements for what is special to the app: a game board, a chart, a drawing.
 7. Give every item of a list that can change a stable, unique `key`.
 8. Event handlers are lowercase DOM names: `onclick`, `oninput`, `onchange`, `onkeydown`, `onpointerdown`.
@@ -323,8 +323,7 @@ createApp('#app', {
 }, (s) => uiRow(
   uiText(s.name),
   uiButton({ onclick: () => { s.rename.open = true; } }, 'Rename'),
-  s.rename(),
-));
+)); // the dialog has no `trigger`, so it has no place on the page: render does not call it
 ```
 
 - Later: `app.help = createDialog(…)`. Assigning another value to the key, `delete app.help` and `app.unmount()` dispose it.
@@ -336,7 +335,7 @@ createApp('#app', {
 | When | You write | What happens |
 |---|---|---|
 | make | `createDialog(props, ...children)` | required props must be given here |
-| draw, inside `render` | `s.rename()` | returns the node |
+| draw, inside `render`, where it shows on the page | `s.tabs()`; a dialog or menu only when it has a `trigger` | returns the node |
 | change, outside `render` (handlers, timers, after `await`) | `s.rename.open = true`, or `s.rename({ open: true })` | the same. Props you give are added to the ones it has; children (`s.rename.children = […]`), if you give any, replace the old ones, also an empty array or `null`; writing none (`s.rename()`) keeps them, and a spread of an empty array (`s.rename(...[])`) is none: pass a list as the array or a function; the app draws again |
 | read | `s.rename.open` | what it has now. A prop given as a function `(s) => …` reads as its value |
 
@@ -617,7 +616,7 @@ const app = createApp('#app', {
     },
     (s) => bindInput(s, 'name'),
   ),
-  // 2. Your state decides: it is open while s.editing is set
+  // 2. Your state decides: it is open while s.editing is set. No `trigger`: render does not call it
   edit: createDialog(
     { title: 'Edit', open: (s) => s.editing !== null, onOpenChange: (next) => { if (!next) app.editing = null; } },
     (s) => s.editing && bindInput(s.editing, 'title'),
@@ -625,16 +624,15 @@ const app = createApp('#app', {
 }, (s) => uiRow(
   s.rename(),
   uiButton({ onclick: () => { s.editing = { title: 'Draft' }; } }, 'Edit'),
-  s.edit(),
 ));
 // 3. From your own code, anywhere outside render
 app.rename({ open: true });
 ```
 
-Draw the dialog in every draw, also while it is closed: a dialog that is not drawn cannot open (the development build warns: `…is open, but render does not draw it`). While it is closed its content is not in the page, so inputs in it start fresh from the state each time. Its content functions are still called at every draw (rule 3): keep costly work out of them (compute it when its inputs change and keep the result in the state). Do not return `null` while it is closed (`(s) => (s.dlg.open ? … : null)`): the dialog would be empty during its closing animation. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
+A dialog without `trigger` has no place on the page: do not call it in `render` (the development build warns: `…has no place on the page`). Give its props and content when you make it; functions follow the state. While it is closed its content is not in the page, so inputs in it start fresh from the state each time. Its content functions are still called at every draw (rule 3): keep costly work out of them (compute it when its inputs change and keep the result in the state). Do not return `null` while it is closed (`(s) => (s.dlg.open ? … : null)`): the dialog would be empty during its closing animation. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
 
 :::type DialogProps
-trigger: the button that opens it: `uiButton(…)` with any props; a text alone also becomes a button. Without it, open the dialog with `s.dlg.open = true`
+trigger: the button that opens it: `uiButton(…)` with any props; a text alone also becomes a button. `s.dlg()` draws it where you call it. Without it, the dialog has no place on the page: open it with `s.dlg.open = true`, and do not call it in `render`
 title:
 actions: buttons at the bottom right
 open: default `false`
@@ -645,7 +643,7 @@ returnFocus: where the focus goes after closing. Default: the element that had i
 
 To focus a certain field when a dialog opens, give that field `autofocus: true`.
 
-**`createToast()`** → `s.toast.show(message, options?)`. It takes no arguments. One is enough for the whole app. It does not have to be drawn in `render`.
+**`createToast()`** → `s.toast.show(message, options?)`. It takes no arguments. One is enough for the whole app. It has no place on the page: do not call it in `render`.
 
 :::type ToastShowOptions
 variant [='default']:
@@ -714,8 +712,7 @@ createApp('#app', {
     file.name,
     uiButton({ variant: 'ghost', 'aria-label': `Actions for ${file.name}`, 'aria-haspopup': 'menu', onclick: (ev) => { s.target = file; s.menu.openAt(ev.currentTarget); } }, '⋯'),
   ))),
-  s.menu(),
-));
+)); // no `trigger`: the menu has no place on the page, render does not call it
 ```
 
 **`createDropdown(props, ...children)`**: any content that opens from a button. It stays open while you use the content.
@@ -955,7 +952,7 @@ fontSize [='md']: 12 / 14 / 16 px
 vars: CSS variables by name, over what the three above give: `{ '--ric-color-accent': '#be185d' }`
 :::
 
-- It is not drawn: do not call `s.theme()` in `render`. One per app.
+- It has no place on the page: do not call `s.theme()` in `render`. One per app.
 - It does not touch `document.body`. With `ricdom-ui.css` the app's element gets the theme's background, text color and font size; to fill the window, give it the height: `#app { min-height: 100vh }`. `body` needs a `margin: 0`.
 - `app.unmount()` and `delete app.theme` remove the theme and put back what the element had before.
 - Light palettes: `light`, `teal` (green, soft gradient), `aqua` (blue, very round), `glass` (frosted). Dark palettes: `dark`, `cyber` (neon, square), `glass-dark`. For business tools use `light` or `dark`, perhaps with your own accent color in `vars`.
@@ -1078,7 +1075,6 @@ const app: App<State> = createApp('#app', state, (s) => card(
   tags.input({ oninput: (ev) => { s.draft = (ev.currentTarget as HTMLInputElement).value; } }),
   tags.ul(s.items.map((item) => row(s, item))),
   dangerButton({ onclick: () => { s.confirm.open = true; } }, 'Clear'),
-  s.confirm(),
 ));
 app.items = [{ id: '1', title: 'First' }];
 ```
@@ -1225,7 +1221,7 @@ await browser.close();
 | `attribute "…" received a function` | a function was given to something that is not an event, for example `click:` instead of `onclick:`. A misspelled `onclik:` gives no message |
 | `… has no prop "…"` | a prop that the component does not have; the message lists the right ones |
 | `…component is not registered with an app` | a `create…` component is not on the first level of the state, or was made inside `render` |
-| `…component is open, but render does not draw it` | a dialog, popup or dropdown is open, but `render` does not call `s.x()`. Call it at every draw, not only while it is open |
+| `render calls a …() component that has no place on the page` | `render` calls a dialog or menu without `trigger`, `createToast` or `createTheme`. Remove the call: give props and content when you make it, change them with `s.x.open = true` |
 | `one …() component is in two apps` | make one component per app |
 | `…() takes no arguments` | `createToast` and `createFocusWhen` take no arguments |
 | `open of a menu … must be true or false, not a function` | a function was given as `open` of a popup or dropdown |

@@ -305,10 +305,10 @@
       s.pageMenu(),
     );
 
-  // Demo 3 on the page. A menu without `trigger` draws nothing where s.rowMenu() is called, but it is
-  // still called on every draw: that call is what brings the menu's items up to date.
-  // 実演 3 の表示です。trigger の無いメニューは、s.rowMenu() を呼んだ場所には何も描きません。それでも描くたびに呼びます。
-  // この呼び出しで、メニューの項目が今の内容になります。
+  // Demo 3 on the page. A menu without `trigger` has no place on the page, so render does not call it.
+  // Its items are the function given when it was made: it is called at every draw, with the state of now.
+  // 実演 3 の表示です。trigger の無いメニューは画面に場所が無いので、render では呼びません。
+  // 項目は、作るときに渡した関数です。描くたびに、今の state で呼ばれます。
   const rowMenuDemo = (s) =>
     demo(
       t('createPopup + openAt: a "⋯" menu on every row', { ja: 'createPopup + openAt: 行ごとの「⋯」メニュー' }),
@@ -316,7 +316,6 @@
         'Click "⋯" on a row, or right-click a row. Near the bottom of the window the menu opens upward. Scroll the list while the menu from a "⋯" button is open: it closes, so it can never point at the wrong row.',
         { ja: '行の「⋯」をクリックするか、行を右クリックしてください。ウィンドウの下端に近い行では、メニューは上に開きます。「⋯」から開いたメニューは、開いたまま一覧をスクロールすると閉じます。別の行を指したまま残ることはありません。' },
       ),
-      s.rowMenu(),
       div(
         { class: 'file-list wide' },
         FILES.map((file) => div(

@@ -11,7 +11,8 @@ let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => { warn = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
 afterEach(() => vi.restoreAllMocks());
 
-const messages = (): string[] => warn.mock.calls.map((c: unknown[]) => String(c[0])).filter((m: string) => m.startsWith('ricdom: ') && !m.includes('ricdom-ui.css'));
+// 「画面に場所が無いので render で呼ばない」(設計書 §77) は別のテスト (partsNoPlace) で見る。ここは指定の検査だけ
+const messages = (): string[] => warn.mock.calls.map((c: unknown[]) => String(c[0])).filter((m: string) => m.startsWith('ricdom: ') && !m.includes('ricdom-ui.css') && !m.includes('has no place on the page'));
 /** 部品を 1 つ描いて、出た警告を返す。指定は、渡す場面 (when) で渡す */
 type When = '作るとき' | '変えるとき' | '描くとき';
 const use = (when: When, create: unknown, ...args: unknown[]): string[] => {

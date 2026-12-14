@@ -27,7 +27,7 @@ English version: [README.md](README.md)
   そのあとで [最初に知っておく 2 つの規則](#最初に知っておく-2-つの規則)。
 - **AI にアプリを作らせる** → <https://miyoshi-tec.github.io/ricdom/llms-full.txt> と、作りたいアプリの説明を渡してください。
   全部の関数と部品、完成したサンプルが、この 1 ファイルに入っています (英語)。この URL はいつも最新の版です。
-  版を固定した文書は <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/llms-full.txt> にあります。
+  版を固定した文書は <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/llms-full.txt> にあります。
 - **RicDOM v1 のアプリを移行する** → v2 は v1 とソース互換ではありません。v1 と違う点は
   [ガイド](docs/GUIDE.md) (英語) の該当する章に書いてあり、変更の全部は [CHANGELOG.md](CHANGELOG.md) にあります。
 
@@ -42,7 +42,7 @@ English version: [README.md](README.md)
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Counter</title>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom.iife.min.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -61,10 +61,10 @@ English version: [README.md](README.md)
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hello</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-ui.css">
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { bindInput, createDialog, createTheme, uiButton, uiRow } = ricdomUI;
 
@@ -100,7 +100,7 @@ const { button, div, output } = tags;
 bundler なしで、ブラウザの ES モジュールとして読み込むこともできます。
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.47';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.48';
 ```
 
 **ricdom は alpha 版です。CDN の URL には、上のように版を全部書いてください。** `ricdom@2` のような
@@ -230,11 +230,12 @@ ricdom.createApp(
 );
 ```
 
-こういう部品は、作る・変える・描くを、同じ `f(props?, ...children)` の形で書きます。`createDialog({ title: 'Hello' }, 'Hi')` で作り、
-`render` の中の `s.dialog()` で描き、イベントの関数の中の `s.dialog.open = true` (または `s.dialog({ open: true })`) で変えます。
+こういう部品は、作る・変える・描くを、同じ `f(props?, ...children)` の形で書きます。`createDialog({ title: 'Hello', trigger: 'Greet' }, 'Hi')` で作り、
+`render` の中の `s.dialog()` で開くボタンを描き、イベントの関数の中の `s.dialog.open = true` (または `s.dialog({ open: true })`) で変えます。
 いま持っている指定は `s.dialog.open` で読めます。指定はふつうのオブジェクトと同じように読み書きできるので、
 `bindSelect(s.theme, 'palette', …)` のように `bind…` も部品に使えます。値で渡したものは渡したときのまま、関数 `(s) => …` で渡したものは描くたびに呼ばれるので、
-state を読む中身は関数で渡します。
+state を読む中身は関数で渡します。`render` で部品を呼ぶのは、`ui…` の関数と同じく、画面のその場所に何かを出すときだけです。
+トースト・テーマ・`trigger` の無いダイアログやメニューは画面に場所が無いので、`render` では呼びません。
 
 ## 詳しく知る
 

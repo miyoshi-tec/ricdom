@@ -40,7 +40,7 @@ One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom.iife.min.js"></script>
 <script>
   const { div } = ricdom.tags;
 
@@ -58,7 +58,7 @@ enabled. Ship `.iife.min.js`, which has that code removed. The same pair exists 
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
 (`import { createApp, tags } from 'ricdom'`). Native ES modules work without a bundler too, from
-`https://esm.sh/ricdom@2.0.0-alpha.47`.
+`https://esm.sh/ricdom@2.0.0-alpha.48`.
 
 For an app that has to work offline, or that should not depend on a CDN, keep your own copy
 of the files: see [Which way to load ricdom](#which-way-to-load-ricdom) below.
@@ -88,7 +88,7 @@ down, should carry its own copy.
 `node_modules/ricdom/dist/`:
 
 ```sh
-npm install --save-dev --save-exact ricdom@2.0.0-alpha.47
+npm install --save-dev --save-exact ricdom@2.0.0-alpha.48
 ```
 
 | File | What it is |
@@ -116,7 +116,7 @@ Then point `<script src>` and `<link href>` at your copies.
 
 **An Electron app without a bundler** can also skip the copy and point at the package
 directly (`<script src="../node_modules/ricdom/dist/ricdom.iife.min.js">`). In that case put
-ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.47`): packagers such as
+ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.48`): packagers such as
 electron-builder leave `devDependencies` out of the app.
 
 To run the sample pages in `examples/`, get the source and build it once: see the
@@ -271,9 +271,9 @@ warning is for.
 two-way case. Add the UI package:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-ui.iife.min.js"></script>
 ```
 
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
@@ -338,8 +338,8 @@ createApp(
 Putting the component there is what registers it with the app. There is no other step, and no
 other way to register one.
 
-A toast draws nothing at the place where you would call it, so this `render` does not call
-`s.toast()` at all: having it in the state and calling `s.toast.show()` is enough. Components
+A toast has no place on the page, so this `render` does not call `s.toast()` at all (the
+development build warns if it does): having it in the state and calling `s.toast.show()` is enough. Components
 that do draw something — a dialog with its button, a menu, tabs — are called inside `render`,
 as rule 2 shows.
 
@@ -368,7 +368,7 @@ on where it is written:
 | | You write | What happens |
 |---|---|---|
 | Make | `createDialog(props, ...children)`, in the state | The component starts with these settings and this content. Props that are required are required here (the types say which) |
-| Draw | `s.dlg()`, inside `render` | Returns the node to put in the tree, from what the component holds |
+| Draw | `s.dlg()`, inside `render`, where it shows on the page | Returns the node to put in the tree, from what the component holds. A component with no place on the page (a toast, the theme, a dialog or menu without `trigger`) is not called in `render` |
 | Change | `s.dlg.open = true`, or `s.dlg(props, ...children)`, outside `render` (an event handler, a timer, a `fetch` callback) | The two are the same. The given props are merged into the ones it holds. Children, if you give any, replace the old ones: an empty array or `null` empties it, writing none keeps them. For a list that can become empty, pass the array (`s.dlg(items)`), not a spread (`...items` of nothing is no argument). The component asks for a new draw |
 | Read | `s.dlg.open`, `s.tabs.value` | What it holds now |
 
@@ -378,11 +378,11 @@ import { createDialog, uiButton, uiRow, uiText } from 'ricdom/ui';
 
 createApp(
   '#app',
-  { dlg: createDialog({ title: 'About' }, 'ricdom is a small UI library.') },   // make
+  { dlg: createDialog({ title: 'About', trigger: 'About…' }, 'ricdom is a small UI library.') }, // make
   (s) => uiRow(
-    uiButton({ onclick: () => { s.dlg.open = true; } }, 'About…'),              // change
+    s.dlg(),                                                                    // draw: the button that opens it
+    uiButton({ onclick: () => { s.dlg.open = true; } }, 'Open from code'),      // change
     uiText(s.dlg.open ? 'The dialog is open' : 'The dialog is closed'),         // read
-    s.dlg(),                                                                    // draw
   ),
 );
 ```
@@ -401,7 +401,8 @@ it is the component's own array, so do not change it in place.
 
 Props given to the drawing call (`s.dlg({ … })` inside `render`) are merged first and then it
 draws. That is for a component drawn at several places (see "One component at several places"
-below); for everything else, give the settings when you make it and draw with `s.x()`.
+below); for everything else, give the settings when you make it and draw with `s.x()` where it
+shows on the page.
 
 One-time operations are methods, and their arguments belong to that one call:
 `s.toast.show(message, { variant, duration })`, `s.menu.openAt(pointOrElement)`,
@@ -845,10 +846,11 @@ rule 3). `trigger` is an ordinary button, with any look and attributes you like;
 the click and the ARIA attributes. For a plain button, its text is enough: `trigger: 'Delete item'`.
 
 To open the dialog from your own code instead — a menu item, a keyboard shortcut, the answer
-of a `fetch` — leave `trigger` out and change `open`. Still call `s.dlg()` in `render`, also
-while it is closed: it draws nothing at that place, and it is what lets the dialog appear.
-Its content functions run at every draw while it is closed too, so keep costly work out of them
-(compute it when its inputs change, and keep the result in the state).
+of a `fetch` — leave `trigger` out and change `open`. Without `trigger` the dialog has no place
+on the page, so `render` does not call it (the development build warns if it does); it opens,
+follows the state and closes without the call. Its content functions run at every draw while it
+is closed too, so keep costly work out of them (compute it when its inputs change, and keep the
+result in the state).
 
 ```js
 s.dlg.open = true;         // opens it (outside `render`); `false` closes it
@@ -1087,10 +1089,10 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 `ricdom/ui`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom-ui.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom-md-editor.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-md-editor.iife.min.js"></script>
 ```
 
 `ricdomMdEditor.createMdEditor` is then available as its own global — see

@@ -5,6 +5,46 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.48] — `render` calls a component only where it shows on the page
+
+From a test in which an AI wrote an app with ricdom for the first time: `createTheme` and
+`createToast` are not called in `render`, but `createDialog` had to be, and nothing in the names
+told why.
+
+### Changed
+
+- **`render` calls a `create…` component only where it puts something on the page**, as it writes
+  `uiButton(…)` where the button goes. Two rules now say how to use any of them: a `create…`
+  component keeps state of its own and goes on the first level of the state; `render` calls it
+  where it shows on the page. A dialog or popup without `trigger`, `createToast` and
+  `createTheme` have no place on the page and are not called. A dialog, popup or dropdown with
+  `trigger` is called where its button goes; tabs, splitters and the other in-place components
+  where they appear.
+- A dialog or popup without `trigger` now works without the call: it opens, closes (also its
+  closing animation), follows the state with its function props and children, takes the focus
+  and gives it back, and closes on Escape. Until `2.0.0-alpha.47` it had to be called at every
+  draw: a dialog that was not called did not open, a popup opened with `openAt()` showed an empty
+  body, and a dialog that stopped being called while open did not close.
+- **What to change in an app**: nothing has to change. Remove the calls of dialogs and menus
+  without `trigger` from `render` (and of `createToast` / `createTheme`, if any): the development
+  build now warns `render calls a createDialog() component that has no place on the page`. A
+  call still works as before; props and children given there are still merged. If a menu's items
+  were given only in that call (`s.menu((s) => items)` in `render`), give them when you make it:
+  `createPopup((s) => items)`.
+- The warning `…component is open, but render does not draw it` is gone: nothing breaks any more
+  when a dialog, popup or dropdown is not drawn. If `render` stops drawing the `trigger` of an open
+  menu, the menu stays open with its content until it closes the usual way.
+
+### Docs
+
+- `llms.txt` said that changes inside arrays do not draw. Since `2.0.0-alpha.47`, an array placed
+  directly in the state is tracked like an object (`s.items.push(x)`, `s.items[0] = x`).
+
+### Size (gzip, min)
+
+Core unchanged (5,363 bytes). `ricdom/ui` 27,429 → 27,486 (the work of each draw of a dialog or
+popup moved, and the development warning), `ricdom/md-editor` 5,893 → 5,894.
+
 ## [2.0.0-alpha.47] — arrays in the state are tracked like objects, and the splitter moves with a finger
 
 From the migration reports of App-K, App-L and App-B (all moved to `2.0.0-alpha.46` with no

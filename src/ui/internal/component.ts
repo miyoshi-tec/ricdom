@@ -83,11 +83,16 @@ export interface AttachGuard {
   /** host が無ければ (= 登録されていなければ) 初回だけ console.error して null を返す */
   ensure: () => Host | null;
   /**
-   * この回の render で描かれたか。dialog / popup / dropdown の renderPortal が、開発用のビルドで読む:
-   * 開いているのに描かれていなければ、1 回だけ知らせる (描いていない dialog は開いても何も出ず、開いたあとで
-   * 描くのをやめると閉じられない。popup は中身が空で出る)。読んだあと false に戻す。知らせたあとは null のまま。
+   * 今の指定と子を、アプリの state で今の値にする (関数で渡したものを呼ぶ。on… は呼ばない)。
+   * その場で描く関数 (part) と、浮かぶ層に描く renderPortal の両方が使う。浮かぶ部品 (dialog・popup・dropdown) は、
+   * 描くたびの仕事を renderPortal で行うので、render の中で呼ばれなくても動く (2.0.0-alpha.48、設計書 §77)
    */
-  drawn: boolean | null;
+  view: (h: Host) => [props: Record<string, unknown>, children: RicNode[]];
+  /**
+   * 画面に場所の無い部品が render の中で呼ばれたら、開発用のビルドで 1 回だけ知らせる (2.0.0-alpha.48、設計書 §77)。
+   * render で呼ぶのは、画面のその場所に何かが出る部品だけ (uiButton と同じ)。how は、代わりにどう書くか
+   */
+  noPlace: (how: string) => void;
   /**
    * 描く関数を、部品の本体にする。登録の確認・props と子の分け方・指定の検査・指定を持つことを
    * ここでまとめて行い、attach / dispose の既定も付ける。検査の表 (known) は開発用のビルドでだけ渡す。
@@ -186,12 +191,26 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
     if (gave) kids = children;
     return null;
   };
+  let toldNoPlace = false;
+  // 関数で渡された指定と子を、ここで呼ぶ (on… は呼ばない)
+  const view = (h: Host): [Record<string, unknown>, RicNode[]] => {
+    const now = (v: unknown): unknown => (typeof v === 'function' ? v(h.app) : v);
+    const props: Record<string, unknown> = {};
+    for (const k in stored) props[k] = k.startsWith('on') ? stored[k] : now(stored[k]);
+    return [props, kids.map(now).flat(Infinity as 1).filter((c) => c != null && c !== false) as RicNode[]];
+  };
   const guard: AttachGuard = {
     get host() {
       return host;
     },
     props: stored,
-    drawn: false,
+    view,
+    noPlace: (how) => {
+      if ((bakedDevMode ?? isDevMode()) && host?.rendering && !toldNoPlace) {
+        toldNoPlace = true;
+        console.warn(`ricdom: render calls a ${componentName}() component that has no place on the page. Do not call it in render; ${how}`);
+      }
+    },
     attach: (h: Host) => {
       if (host && host.app !== h.app) console.error(`ricdom: one ${componentName}() component is in two apps. Make one for each app.`);
       host = h;
@@ -230,12 +249,8 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
         }
         take(props, children, gave);
         const h = guard.ensure()!; // 毎回の描画で、portal を最前面の層に上げ直す (topLayer の部品)
-        if (guard.drawn === false) guard.drawn = true;
-        // 関数で渡された指定と子は、ここで呼ぶ (on… は呼ばない)
-        const now = (v: unknown): unknown => (typeof v === 'function' ? v(h.app) : v);
-        const view: Record<string, unknown> = {};
-        for (const k in stored) view[k] = k.startsWith('on') ? stored[k] : now(stored[k]);
-        return render(view as P, kids.map(now).flat(Infinity as 1).filter((c) => c != null && c !== false) as RicNode[], h);
+        const [p, c] = view(h);
+        return render(p as P, c, h);
       }) as (...a: unknown[]) => unknown;
       const inst = ((...a: unknown[]) => {
         gave = gaveChildren(a);

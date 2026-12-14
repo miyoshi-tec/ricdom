@@ -20,11 +20,14 @@
 //     DialogProps.initialFocus は新設しない — autofocus 属性と createFocusWhen で
 //     表現できるため、canon 1 つの方針を維持する。
 //
-// 開くのは利用者のボタンから (2.0.0-alpha.43、設計書 §68。以前は部品が開くボタンも描けた):
-//   置く: createApp('#app', { dlg: createDialog({ trigger: '開く', title }, 本文) }, …)   描く: s.dlg()
-//   開く・閉じる: s.dlg({ open: true }) / s.dlg({ open: false })   読む: s.dlg.props.open
+// 使い方:
+//   置く: createApp('#app', { dlg: createDialog({ title }, (s) => 本文) }, …)   render では呼ばない (画面に場所が無い)
+//   開く・閉じる: s.dlg.open = true / false   読む: s.dlg.open
+//   開くボタンも部品に任せる: createDialog({ trigger: '開く', title }, 本文) → ボタンを出したい場所で s.dlg()
 //   アプリが値を持つ: createDialog({ title, open: (s) => s.show, onOpenChange: (next) => { app.show = next; } }, 本文)
-//   trigger を渡さなければ、その場には何も描かない (本体は portal に描く)。
+// 描くたびの仕事 (指定と子を今の値にする・開く/閉じるの始まり・Esc の登録) は renderPortal で行う。renderPortal は
+// アプリが描くたびに、登録された全部の部品について呼ばれるので、render の中で呼ばれなくても動く
+// (2.0.0-alpha.48、設計書 §77。それまではその場で描く関数でしていたので、描かないと開かなかった)。
 
 import type { RicNode } from '../types.js';
 import { asTrigger } from './internal/trigger.js';
@@ -274,31 +277,19 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     }
   };
 
+  // その場に描くのは、開くボタン (trigger) だけ。popup・dropdown と同じ。渡されていなければ画面に場所が無い
   const inst = guard.part<DialogInstance, DialogProps>(
     (bakedDevMode ?? isDevMode()) && { trigger: 'node', title: 'any', actions: 'array', open: 'boolean', onOpenChange: 'function', width: 'any', returnFocus: 'any', children: 'any' },
-    (props, children) => {
-      titleLast = props.title ?? '';
-      bodyChildrenLast = children;
-      actionsLast = props.actions ?? [];
-      widthLast = props.width;
-      returnFocusLast = props.returnFocus;
-
-      const open = openValue.read();
-      if (open && !entered) enter();
-      if (!open && entered) leave();
-
-      const shown = entered || isClosing;
-      if (typeof document !== 'undefined' && shown !== escBound) {
-        if (shown) document.addEventListener('keydown', handleKeydown);
-        else document.removeEventListener('keydown', handleKeydown);
-        escBound = shown;
+    (props) => {
+      if (props.trigger === undefined) {
+        // 開発用のビルドだけ (式の形にすると、製品用のビルドで文ごと消える)
+        (bakedDevMode ?? isDevMode()) && guard.noPlace('give its props and content when you make it, and open it with s.key.open = true.');
+        return null;
       }
-      // popup・dropdown と同じ trigger。渡されたボタンをその場に描き、押すと開く
-      if (props.trigger === undefined) return null;
       return asTrigger(props.trigger, {
         'data-ricdom-role': 'dialog-trigger',
         'aria-haspopup': 'dialog',
-        'aria-expanded': open ? 'true' : 'false',
+        'aria-expanded': openValue.get() ? 'true' : 'false',
         onclick: () => {
           if (!openValue.get()) openValue.change(true, { reason: 'trigger' });
         },
@@ -307,12 +298,27 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
   );
 
   inst.renderPortal = (): RicNode => {
-    if ((bakedDevMode ?? isDevMode()) && guard.host && guard.drawn !== null) {
-      // 開いているのに、この回の render で描かれていない (AttachGuard.drawn)。宣言を含まない形で書く (min から消えるように)
-      if ((openValue.get() || entered) && !guard.drawn) console.warn('ricdom: a createDialog component is open, but render does not draw it. Call s.key() in render while it is open and while it is closed (do not write s.shown ? s.key() : null).');
-      guard.drawn = (openValue.get() || entered) && !guard.drawn ? null : false;
+    const h = guard.ensure();
+    if (!h) return null;
+    // 描くたびの仕事。render の中で s.dlg() が呼ばれたかどうかに関わらず、ここで行う
+    const [props, children] = guard.view(h) as [DialogProps, RicNode[]];
+    titleLast = props.title ?? '';
+    bodyChildrenLast = children;
+    actionsLast = props.actions ?? [];
+    widthLast = props.width;
+    returnFocusLast = props.returnFocus;
+
+    const open = openValue.read();
+    if (open && !entered) enter();
+    if (!open && entered) leave();
+
+    const shown = entered || isClosing;
+    if (typeof document !== 'undefined' && shown !== escBound) {
+      if (shown) document.addEventListener('keydown', handleKeydown);
+      else document.removeEventListener('keydown', handleKeydown);
+      escBound = shown;
     }
-    if (!guard.host || !(entered || isClosing)) return null;
+    if (!shown) return null;
 
     return [
       div({

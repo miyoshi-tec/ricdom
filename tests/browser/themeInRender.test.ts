@@ -31,7 +31,8 @@ describe('テーマを state から決める: render の中で applyTheme を呼
     const error = vi.spyOn(console, 'error');
     const app = createApp('#app', { theme: 'light' as ThemeName, dlg: createDialog({ title: '題' }, '本文') }, (s) => {
       applyTheme(document.body, { palette: s.theme });
-      return [bindSelect(s, 'theme', { options: ['light', 'dark'], 'aria-label': 'theme' }), s.dlg()];
+      // dialog は開くボタンを持たないので、render では呼ばない (画面に場所が無い、2.0.0-alpha.48)
+      return [bindSelect(s, 'theme', { options: ['light', 'dark'], 'aria-label': 'theme' })];
     });
 
     // createApp は作った時に 1 回描くので、最初のテーマはもう当たっている

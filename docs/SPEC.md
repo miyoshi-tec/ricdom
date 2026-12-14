@@ -862,7 +862,7 @@ app.render = buildView(app);                      // sanctioned reassignment,
 ```
 
 Parts do not need this: they are in `state`, registered before the first render (above), and
-`render` reaches them through its argument (`s.dlg()`).
+`render` reaches them through its argument (`s.tabs()`).
 
 There is no separate "lenient mode" where omitting `render` (or passing a nullish value)
 skips the initial synchronous render — `createApp`'s render argument is required and
@@ -908,7 +908,7 @@ const app = createApp(
   },
   (s) => [
     uiButton({ onclick: () => { s.dlg.open = true; } }, 'Edit'),          // rule 2: change
-    s.dlg(),                                                              // rule 2: draw
+    // rule 2: draw. This dialog has no `trigger`, so it has no place on the page: render does not call it
   ],
 );
 app.dlg.open;                                                             // rule 2: read
@@ -973,7 +973,7 @@ of failing silently.
 |---|---|---|
 | make | `createDialog({ title: 'Confirm' }, 'Really?')` | The part starts with these props and children. Required props (`items` of tabs, `trigger` of a dropdown) are given here |
 | change | `s.dlg.open = true` or `s.dlg({ open: true })`, outside `render` | The two are the same. The props you give are merged into those the part has; children are replaced only if you give some (`s.dlg.children = [...]`). A render is requested. The call returns `null` |
-| draw | `s.dlg()`, inside `render` | Returns the node to place in the tree. Props and children given here are merged first, as in a change, without a call to `onXChange` and without an extra render |
+| draw | `s.tabs()`, inside `render`, where the part shows on the page | Returns the node to place in the tree. Props and children given here are merged first, as in a change, without a call to `onXChange` and without an extra render. A part with no place on the page is not called (below) |
 | read | `s.dlg.open` | The prop the part holds now |
 
 "Outside `render`" means an event handler, a timer, a promise, or module code after `createApp`
@@ -981,6 +981,18 @@ of failing silently.
 
 - **Props stay until you change them**, settings and state alike. A `title` given once is used by
   every later draw.
+- **`render` calls a part only where it puts something on the page** (`2.0.0-alpha.48`), as it
+  writes `uiButton(…)` where the button goes. A part with no place on the page is not called:
+  `createToast`, `createTheme`, and a dialog or popup without `trigger` (its body is drawn in the
+  portal, §7). Such a part works without the call: at every render the app asks each registered
+  part for its portal content (`renderPortal`), and that is where a dialog or popup calls its
+  function props and children, notices that it should open or start to close, and binds its keys.
+  The development build logs one `console.warn` per part when `render` calls one
+  (`render calls a createDialog() component that has no place on the page`); the call still works
+  as before (props given there are merged). A dialog, popup or dropdown with `trigger` is called
+  where its button goes. Until `2.0.0-alpha.47` a dialog or popup had to be called at every
+  render, also without `trigger`: a dialog that was not called did not open, a popup opened with
+  `openAt()` showed an empty body, and a dialog that stopped being called while open did not close.
 - **Children are replaced when you write a child argument, even an empty one** (`2.0.0-alpha.47`).
   `s.box(items)` with `items = []`, `s.box(null)`, `s.box({ children: [] })` and
   `s.box.children = []` leave the part empty. Writing none (`s.box()`, `s.box({ open: true })`)
@@ -1224,8 +1236,9 @@ given when the part is made, changed (by a call or an assignment) or drawn:
 - a function as `open` of a popup or dropdown;
 - an argument passed to `createToast()` or `createFocusWhen()`, and an option `toast.show()`
   does not have (`2.0.0-alpha.45`);
-- a dialog, popup or dropdown that is open in a render that did not draw it (§10.3,
-  `2.0.0-alpha.45`);
+- `render` calling a part that has no place on the page: a dialog or popup without `trigger`,
+  `createToast`, `createTheme` (§6, rule 2, `2.0.0-alpha.48`. It replaces the warning, from
+  `2.0.0-alpha.45`, about a dialog, popup or dropdown that was open in a render that did not draw it);
 - an option `createApp` does not have (§5, `2.0.0-alpha.45`);
 - a `value`, `checked` or event handler passed to `bind…()`, which sets these itself.
 
@@ -1887,7 +1900,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 ricdom is in alpha, so the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.47/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
@@ -2203,17 +2216,12 @@ completes even without `ricdom-ui.css` present, it just skips the animation.
 
 ### FACT: a part appears where `render` calls it (`2.0.0-alpha.45`)
 
-A dialog, popup, dropdown or tooltip shows up only if `render` calls the part (`s.dlg()`), also
-when the call returns nothing to place — a dialog without `trigger`, a popup opened with
-`openAt()` only. A dialog with `open: true` that `render` does not call stays invisible; a popup
-or dropdown given `open: true` waits for its first draw; a popup opened with `openAt()` without
-being drawn shows an empty body. Place the call anywhere in the tree — what is drawn in the
-portal does not depend on the position — and do not make it depend on whether the part is open
-(`s.show ? s.dlg() : null` is the mistake): the call is where a dialog notices that it should
-open, and that it should start to close. The development build logs one `console.warn` per part when a dialog, popup or
-dropdown is open in a render that did not call it; a closed part that is not drawn (it belongs
-to another screen) is fine. The one exception is the toast: `toast.show()` works without a call
-in `render` (below).
+`render` calls a dialog, popup or dropdown only where its `trigger` button goes (`s.menu()`), and a
+tooltip where its target is (§6, rule 2, `2.0.0-alpha.48`). A dialog or popup without `trigger`, and
+the toast, have no place on the page and are not called: they open, follow the state and close
+without the call. A popup or dropdown given `open: true` when it is made opens after the first draw
+of its trigger. If `render` stops drawing the trigger while the menu is open, the menu stays open
+with its content until it closes the usual way (a click outside, Escape, scrolling).
 
 ### FACT: `open` of `createPopup` and `createDropdown` takes a value only (`2.0.0-alpha.45`)
 
@@ -2291,9 +2299,10 @@ uiRow(
   that the chosen item has just opened. In `2.0.0-alpha.39` and earlier the closing menu still
   took them: the arrow keys, `Home` and `End` moved focus into the closing menu (and the caret in
   the input did not move), and `Escape` pulled focus back to the element that had opened it.
-- **The toast need not be called in `render`.** Placing it in the state (`toast: createToast()`)
-  is enough for `s.toast.show()`; the call form `s.toast()` exists only for symmetry with the
-  other parts and renders nothing.
+- **The toast is not called in `render`: it has no place on the page.** Placing it in the state
+  (`toast: createToast()`) is enough for `s.toast.show()`. The call form `s.toast()` exists only for
+  symmetry with the other parts and renders nothing; in `render`, the development build warns
+  (§6, rule 2).
 
 ### FACT: `createPopup`/`createDropdown` horizontal position rule
 
@@ -2510,9 +2519,8 @@ behavior rather than a modal backdrop.
 ### 10.3.1f Canon: a "⋯" menu on every row is one `createPopup()` opened with `openAt(element)` (`2.0.0-alpha.27`)
 
 A list whose rows each carry a "⋯" button does not make one popup per row. Place one
-`createPopup(…)` in the state **without `trigger`** (the call in render then draws nothing in
-place and returns `null`; it is still needed, §10.3), keep "which row" in state, and open it
-from the row's button:
+`createPopup(…)` in the state **without `trigger`** (it has no place on the page, so `render`
+does not call it, §6 rule 2), keep "which row" in state, and open it from the row's button:
 
 ```js
 const app = createApp(
@@ -2526,7 +2534,6 @@ const app = createApp(
     ]),
   },
   (s) => [
-    s.menu(),
     ...s.rows.map((row) => uiRow(
       { key: row.id },
       row.name,

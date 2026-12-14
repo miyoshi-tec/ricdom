@@ -38,8 +38,8 @@ llms.txt の原稿。書き出すのは scripts/build-llms.mjs (npm run build:ll
 - Load it from the CDN with the exact version, as above. Do not copy the library into the page.
 - HTML tags (`tags.div`), components (`uiButton`) and your own (`component(render)`) are all called as `f(props?, ...children)`. The props can be left out. Content is never a `children` prop.
 - Attribute and event names are those of HTML: `class`, `for`, `onclick`. `style` is an object.
-- An assignment to the state draws again: `s.count += 1`, `s.user.name = 'x'`. Deeper changes and changes inside arrays, `Map` and `Set` do not: assign a new array or object.
-- Components named `create…` (dialog, toast, tabs, menu, …) keep settings and state of their own. Put each one on the first level of the state: `{ dlg: createDialog({ title: 'Settings' }, 'Body') }`. Draw it with `s.dlg()` in `render`. Its props are read and written like an object's, anywhere else: `s.dlg.open = true`, `s.dlg.open`. A function `(s) => …` given as a prop or child is called at every draw.
+- An assignment to the state draws again: `s.count += 1`, `s.user.name = 'x'`, `s.items.push(x)`, `s.items[0] = x`. Deeper changes (`s.items[0].done = true`) and changes inside `Map` and `Set` do not: assign a new array or object.
+- Components named `create…` (dialog, toast, tabs, menu, …) keep settings and state of their own. Put each one on the first level of the state: `{ dlg: createDialog({ title: 'Settings' }, 'Body') }`. Call it in `render` only where it puts something on the page (`s.tabs()`; a dialog or menu only with a `trigger` button). A dialog without `trigger`, a toast and the theme are not called. Its props are read and written like an object's, anywhere else: `s.dlg.open = true`, `s.dlg.open`. A function `(s) => …` given as a prop or child is called at every draw.
 - The theme is such a component: `theme: createTheme({ palette: 'light' })` in the state themes the app and its dialogs; `s.theme.palette = 'dark'` changes it.
 - Items of a list need a stable `key`.
 - ricdom is not React, Vue or VanJS, and RicDOM v1 (names with `_`) is a different library.
