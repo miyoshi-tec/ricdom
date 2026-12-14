@@ -675,7 +675,7 @@ JAVIS の記事の末尾には「ライブラリ化テスト中」として、`u
 「data から view を自動生成する `create_ui(_d)`」が載っていました。あれが RicUI の、そして `ricdom/ui` の始まりです。
 
 8 章の HSLA で作った `control()` を思い出してください。**要素を返す関数**にまとめただけで、部品になりました。
-`ricdom/ui` の 29 部品も、根っこは同じです。
+`ricdom/ui` の 30 部品も、根っこは同じです。
 
 ```js
 // ricdom/ui の uiRange は、中身はほぼこれです (実物はテーマの CSS クラスと a11y 属性が付く)
@@ -870,8 +870,8 @@ JAVIS.js は `_Hz` (既定 144) で state を**ポーリング**していまし�
   開発ビルドでは、再描画につながらなかった深い代入を `console.warn` で教えてくれます
 - **`key`**: リストの並べ替えで DOM を使い回すためのキー。兄弟内で一意にします
 - **島 (island)**: `div({ island: true })` と書くと、その中は ricdom が触りません。`<canvas>` や外部ライブラリの置き場です
-- **UI 部品 `ricdom/ui`**: ボタン・入力・dialog・popup・toast・tooltip・dropdown・splitter・tabs・accordion・tweak パネル・
-  Markdown 表示など 29 部品。JAVIS の振り返りで「ありがたい」と書いたアコーディオン・タブ・プルダウン・スプリッターは全部あります。
+- **UI 部品 `ricdom/ui`**: ボタン・入力・dialog・menu・popover・toast・tooltip・splitter・tabs・accordion・tweak パネル・
+  Markdown 表示など 30 部品。JAVIS の振り返りで「ありがたい」と書いたアコーディオン・タブ・プルダウン・スプリッターは全部あります。
   CSS は 1 枚 (`ricdom-ui.css`。**自分の CSS より前に読み込みます**。後に読むと、同じ強さの自分の指定が黙って負けます)、
   テーマは 7 種 (曇りガラスの glass を含む)
 - **アクセシビリティ**: dialog の focus trap、menu の矢印キー、tabs の roving tabindex などは部品が面倒を見ます
@@ -888,7 +888,7 @@ JAVIS の記事の末尾に、2024 年の振り返りメモがありました。
 |---|---|
 | 知られていない | 変わらず。これはライブラリの出来ではなく発信の問題なので、この文書とサンプルを公開するところから |
 | JSAN 記法が独自で普及しにくい | 普通のオブジェクトを返す、普通の関数の呼び出しに。覚える独自の記法が無い。TypeScript の型も付く |
-| UI 部品が少ない、自作するしかない | `ricdom/ui` に 29 部品。社内 14 アプリで使われて穴を塞いだもの |
+| UI 部品が少ない、自作するしかない | `ricdom/ui` に 30 部品。社内 14 アプリで使われて穴を塞いだもの |
 | resize イベントが 1 テンポ遅れる | splitter / scrollPane は rAF で実測して追従。ポーリング (`_Hz`) そのものが無くなった |
 | `bind()` が外せない | `app.unmount()` |
 | ローカル CSS がほしい | CSS は 1 枚配布 + `--ric-*` の CSS 変数。テーマはアプリごとに state の `createTheme()` で当てる (同一ページに別テーマが共存できる) |

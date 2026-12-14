@@ -153,8 +153,8 @@ ricdom は、普通のオブジェクトでできた UI ツリー (オブジェ�
 - **`ricdom`** — コア: plain object のツリー → 実 DOM、タグの関数 (`tags`) と `component()`、浅い Proxy によるリアクティビティ、
   rAF + タイムアウトのバックストップを持つ描画スケジューラ、外部管理サブツリー用の島。
   コアバンドルは gzip で約 5.5KB。
-- **`ricdom/ui`** — 29 部品 (ボタン・入力・レイアウト・Markdown/コード表示・dialog・
-  popup・toast・tooltip・dropdown・splitter・tabs・accordion・dat.GUI 風パラメータ調整
+- **`ricdom/ui`** — 30 部品 (ボタン・入力・レイアウト・Markdown/コード表示・dialog・
+  menu・popover・toast・tooltip・splitter・tabs・accordion・dat.GUI 風パラメータ調整
   パネル 他)。操作する部品は WAI-ARIA APG のパターン (focus trap・roving tabindex・
   キーボード操作) に沿って作り、その動きを実ブラウザのテストで確かめている。CSS は 1 ファイル
   (`ricdom-ui.css`) として配布される。テーマは 7 種 (Electron の透明ウィンドウ向けの

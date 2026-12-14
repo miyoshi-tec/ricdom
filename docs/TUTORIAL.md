@@ -744,7 +744,7 @@ At the end of the JAVIS article, under "testing it as a library", there were `ui
 was the beginning of RicUI, and of `ricdom/ui`.
 
 Remember the `control()` we made for HSLA in chapter 8. Just by gathering it into
-**a function that returns an element**, it became a component. The 29 components of `ricdom/ui` are
+**a function that returns an element**, it became a component. The 30 components of `ricdom/ui` are
 the same at the root, and you call them in the same way as a tag: `uiButton({ variant: 'primary' }, 'OK')`.
 
 ```js
@@ -964,8 +964,8 @@ this.
   a re-render
 - **`key`**: a key for reusing the DOM when a list is reordered. Make it unique among siblings
 - **Islands**: write `div({ island: true })` and ricdom does not touch the inside. It is the place for `<canvas>` or external libraries
-- **UI components `ricdom/ui`**: 29 components, such as buttons, inputs, dialog, popup, toast,
-  tooltip, dropdown, splitter, tabs, accordion, the tweak panel, and Markdown display. The
+- **UI components `ricdom/ui`**: 30 components, such as buttons, inputs, dialog, menu, popover,
+  toast, tooltip, splitter, tabs, accordion, the tweak panel, and Markdown display. The
   accordion, tabs, pull-down, and splitter that I wrote I would be "grateful for" in the JAVIS
   retrospective are all there. The CSS is one file (`ricdom-ui.css`; **load it before your own
   stylesheet** — loaded after it, your own rules of the same strength silently lose), and there
@@ -987,7 +987,7 @@ of each point in ricdom (v2).
 |---|---|
 | Not well known | Unchanged. This is a matter of getting the word out rather than of how good the library is, so I start by publishing this document and the samples |
 | The JSAN notation is its own invention and hard to spread | Ordinary function calls that return plain objects. There is no notation of its own to learn. TypeScript types apply, too |
-| Few UI components; you have no choice but to make your own | 29 components in `ricdom/ui`. Their holes were plugged by being used in 14 in-house apps |
+| Few UI components; you have no choice but to make your own | 30 components in `ricdom/ui`. Their holes were plugged by being used in 14 in-house apps |
 | The resize event lags one beat behind | splitter / scrollPane follow by measuring with rAF. The polling (`_Hz`) itself is gone |
 | `bind()` cannot be removed | `app.unmount()` |
 | I want local CSS | The CSS is distributed as one file + the `--ric-*` CSS variables. A theme belongs to an app, `createTheme()` in its state (different themes can coexist on the same page) |

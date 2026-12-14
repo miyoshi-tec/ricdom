@@ -83,7 +83,7 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 | 部品の操作 | 部品ごとのメソッドと props (`open()`・`close()`・`default_open` など) | **指定の読み書き**: `s.dlg.open = true`、`s.tabs.value = 'b'`、`s.dlg.open` で読む。部品を呼んで渡す (`s.dlg({ open: true })`) のも同じ。1 回きりの操作だけがメソッド (`s.toast.show(…)`・`s.menu.openAt(…)`)。指定の名前の書き間違いは開発用のビルドで警告 |
 | 部品の今の値 | 部品ごとに違う | 部品が自分で変える値 (`open`・`value`・`size`・`openFolders`) は作った時から既定の値で入っていて、変わると `onXChange(next, { reason })` で知らせる。`value: (s) => s.tab` と関数で渡すと、アプリの state が決める |
 | 状態を持たない部品 | `ui_button(...)` など | `uiButton(...)` など (純粋関数) |
-| portal (popup/dialog/toast/tooltip) | `create_ui_page` の render が出す (**page 必須**、`css_for` の島では不可) | **アプリごとの portal** (page 部品なし)。`portalTo` で好きな要素へ |
+| portal (popup・menu/dialog/toast/tooltip) | `create_ui_page` の render が出す (**page 必須**、`css_for` の島では不可) | **アプリごとの portal** (page 部品なし)。`portalTo` で好きな要素へ |
 | CSS 配布 | 使うクラスだけを集めて入れる (通らないマウントは**無装飾**)、`css_for` の 3 点セット | **1 枚の `ricdom-ui.css`** (`<link>` か `injectStyles()`)。無装飾になる場所が無い |
 | テーマ | `create_ui_page({theme})` / `make_css_vars` / `create_theme` / `export_theme` | **state に置く部品 `createTheme({ palette, density, fontSize, vars })`** (alpha.46)。アプリのマウント先と、そのダイアログ・メニュー・トースト・ツールチップに当たる (`portalTo` の中も)。`document.body` には触らないので、1 ページに別のテーマのアプリが並べられる。外すと、マウント先は当てる前の状態に戻る。アプリの外の要素には `applyTheme(el, { palette, … })`。`export_theme` に当たる物は無い (選択は state にあり、`{ ...s.theme }` で取れる)。変数名 `--ric-*` は継続。**density の有効値は v1/v2 とも `comfortable` / `compact` / `tight`** の 3 つだけ (`spacious` などは v1 でも黙って既定値になっていた。v2 は警告する)。`glass` / `glass-dark` (フロストガラス) は v2 だけ |
 | page 部品 | `create_ui_page` (テーマ + CSS 注入 + portal の要 + `.ric-page` への bg/fg/font-size の塗り + `padding` / `overflow: hidden` / `box-sizing: border-box`) | **廃止** (役目は `createTheme` / CSS 1 枚 / アプリごとの portal に分けた)。テーマを当てた要素に **bg/fg/font-size だけ**を塗る。`padding` / `overflow` / `box-sizing` は塗らない (下記「page の補足」) |
@@ -108,7 +108,7 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 | `ui_xxx(...)` の呼び出し | `uiXxx(props, ...children)` に。中身は引数で渡す |
 | `s.x = create_ui_x()` → `s.x = createX(props, ...children)` | 置き場所は同じ。部品のメソッド (`open()` など) は、指定の代入 (`s.x.open = true`) に書き換える (手作業) |
 | `create_ui_page` の除去 → state に `createTheme(…)` + CSS `<link>` | 手作業 (単純)。`.ric-page` の padding / overflow / box-sizing は自分の CSS で補う (下記) |
-| portal 系 (popup/dialog/toast/tooltip) の props | 手作業 (API が変わった) |
+| portal 系 (popup・menu/dialog/toast/tooltip) の props | 手作業 (API が変わった) |
 | アイコンの descriptor | そのまま |
 
 ## 移行の落とし穴 (パイロット移行のフィードバックより)

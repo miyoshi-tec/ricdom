@@ -698,7 +698,7 @@ App-D, #16).
 
 The OS-level window material (`backgroundMaterial`/`vibrancy`/`transparent`) supplies the
 blur of the *desktop* behind your whole window; `--ric-surface-blur` adds a second,
-per-surface blur on top of that for dialogs/popups/etc., the same way it would over any
+per-surface blur on top of that for dialogs/menus/etc., the same way it would over any
 other background. Performance note: `backdrop-filter` is not applied to controls
 specifically because its cost scales with the number of elements using it — a handful of
 floating surfaces is fine, hundreds of inputs would not be.
@@ -783,7 +783,7 @@ so this scrim is now for extra headroom or a specific known wallpaper, not a bas
 
 ### Give containers with no background of their own a surface
 
-`ricdom/ui` controls (`uiPanel`, dialogs, popups, …) all read a surface token
+`ricdom/ui` controls (`uiPanel`, dialogs, menus, …) all read a surface token
 (`--ric-panel-bg`, `--ric-popup-bg`, …, see SPEC.md §8) precisely so the Electron
 transparent-window recipe above doesn't hollow them out. But plain layout containers you
 build yourself — a header bar, a footer, a status bar — have no background of their own

@@ -207,13 +207,13 @@
   requestAnimationFrame(frame);
 
   // ── 3. portalTo ──────────────────────────────────────────────────────────────────────────────
-  // Dialogs, popups and toasts are not drawn where you call them: each app draws them into one
+  // Dialogs, menus and toasts are not drawn where they are made: each app draws them into one
   // extra element, its "portal". By default the portal is created inside the app's own element.
   // `portalTo` names another element to use instead; here it sits directly under <body>, outside
   // every app. The app adds a container of its own inside that element and draws there, so the
   // element may hold other content, and several apps may share it. The app's theme is applied to
   // that container too, so the dialog keeps the app's theme in both places.
-  // ダイアログ・ポップアップ・トーストは、呼び出した場所には描かれません。アプリごとに 1 つある
+  // ダイアログ・メニュー・トーストは、作った場所には描かれません。アプリごとに 1 つある
   // 「ポータル」という要素にまとめて描かれます。既定ではポータルはアプリ自身の要素の中に作られます。
   // `portalTo` で別の要素を指定できます。ここでは、どのアプリの外側にもある <body> の直下の要素を指定しています。
   // アプリはその要素の中に自分専用の入れ物を足して、そこへ描きます。そのため、その要素にほかの内容があっても、

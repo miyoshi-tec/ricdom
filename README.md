@@ -156,8 +156,8 @@ is published under the `alpha` tag — see [Quick start](#quick-start).)
   `component()`, shallow-Proxy reactivity, a
   render scheduler with an rAF+timeout backstop, islands for externally-managed subtrees.
   The core bundle is about 5.5KB gzipped.
-- **`ricdom/ui`** — 29 components (buttons, inputs, layout, markdown/code display, dialog,
-  popup, toast, tooltip, dropdown, splitter, tabs, accordion, a dat.GUI-style tweak panel,
+- **`ricdom/ui`** — 30 components (buttons, inputs, layout, markdown/code display, dialog,
+  menu, popover, toast, tooltip, splitter, tabs, accordion, a dat.GUI-style tweak panel,
   and more). The interactive ones follow the WAI-ARIA APG patterns (focus trap, roving
   tabindex, keyboard navigation), and that behavior is tested in a real browser. The styles
   are distributed as one CSS file (`ricdom-ui.css`). 7 themes, incl. frosted glass for transparent Electron windows.
