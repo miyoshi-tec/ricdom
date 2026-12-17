@@ -107,7 +107,7 @@ window.RICDOM_SAMPLES = [
     },
   },
   {
-    file: '13-popup-dropdown-tooltip.html',
+    file: '13-menu-popover-tooltip.html',
     title: { en: 'Menu, popover, tooltip, collapse box', ja: 'メニュー・ポップオーバー・ツールチップ・折りたたみ' },
     blurb: {
       en: 'Menus (on every row and on right-click too), popover panels, tooltips and a collapsing box.',

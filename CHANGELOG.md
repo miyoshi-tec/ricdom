@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.49] — a handler given to `bind…` is called after the value is stored
+
+From a request by an AI writing a sudoku game: run its own code on a change without leaving
+`bind…`, and without a new API.
+
+### Changed
+
+- **A handler of the same name given to `bind…` is called after the new value is in the state.**
+  `oninput` for `bindInput`, `bindTextarea`, `bindRange` and `bindColor`; `onchange` for
+  `bindCheckbox`, `bindSelect` and `bindRadiobutton`. Until `2.0.0-alpha.48` it was ignored, and
+  the development build warned `"oninput" given to bindInput is not used`. **A handler that an app
+  still passes starts to run.**
+
+  ```js
+  bindSelect(s, 'lang', { options: ['en', 'ja'], onchange: () => { localStorage.setItem('lang', s.lang); } })
+  ```
+
+  The handler cannot stop the value from being stored; to check or convert a value first, use the
+  `ui…` function with `value` and a handler, as before. A state change in the handler joins the
+  same redraw. The types accept the handler now; `value` (`checked` for `bindCheckbox`) is still a
+  type error, and the development build still warns when it is given.
+- Sample 13 is now `examples/13-menu-popover-tooltip.html` (it was `13-popup-dropdown-tooltip.html`,
+  the names before `2.0.0-alpha.48`). The old address on the site is gone.
+
+### Documentation
+
+- SPEC, the guide, the tutorials, the READMEs and the AI document were checked against the code
+  and against each other: the first and second level of the state are named the same way
+  everywhere, two warnings that the production build also prints are listed, and the sizes and
+  counts are measured again.
+
 ## [2.0.0-alpha.48] — The name of a component says how to use it; `trigger` and `createFocusWhen` are removed
 
 From a test in which an AI wrote an app with ricdom for the first time: `createTheme` and

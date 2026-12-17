@@ -529,16 +529,20 @@ uiCol(
 );
 ```
 
-`bind…` sets `value` and its own `oninput` / `onchange`; **a handler of the same name that you pass is ignored**. All other props go through (`id`, `ref`, `onkeydown`). `bindInput` always writes a string, also for `type: 'number'`; convert it when you use it.
+`bind…` reads `value` (`checked`) from the state and stores the new value on `oninput` (`onchange` for `bindCheckbox`, `bindSelect`, `bindRadiobutton`). **A handler of the same name that you pass is called after that, with the state already new.** All other props go through (`id`, `ref`, `onkeydown`). A `value` or `checked` you pass is not used. `bindInput` always writes a string, also for `type: 'number'`; convert it when you use it.
 
-To do something more on a change, and for anything else (an item of an array, checks, conversion), use the `ui…` function with `value` and a handler:
+To do something more on a change, pass the handler:
 
 ```js
-uiSelect({
-  value: s.lang,
+bindSelect(s, 'lang', {
   options: ['en', 'ja'],
-  onchange: (ev) => { s.lang = ev.target.value; localStorage.setItem('lang', s.lang); },
+  onchange: () => { localStorage.setItem('lang', s.lang); },
 });
+```
+
+The handler cannot stop the value from being stored. For anything else (an item of an array, checks, conversion), use the `ui…` function with `value` and a handler:
+
+```js
 uiInput({
   type: 'number',
   value: it.price,
@@ -1165,7 +1169,6 @@ label({ htmlFor: 'a' }, 'A')                         label({ for: 'a' }, 'A')
 const [n, setN] = useState(0)                        createApp('#app', { n: 0 }, render)
 uiInput({ value: s.name })                           bindInput(s, 'name')               // a value needs a handler
 bindInput(s.items[0], 'title')                       uiInput({ value, oninput })        // too deep to be tracked
-bindSelect(s, 'lang', { onchange: f })               uiSelect({ value: s.lang, onchange: f })    // bind ignores your onchange
 uiProgress({ value: 40 })                            uiProgress({ value: 0.4 })
 document.querySelector('#n').textContent = s.n       output(s.n)                        // let render do it
 el.innerHTML = '<b>' + name + '</b>'                 strong(name)

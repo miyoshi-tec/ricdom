@@ -40,7 +40,7 @@ One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom.iife.min.js"></script>
 <script>
   const { div } = ricdom.tags;
 
@@ -58,7 +58,7 @@ enabled. Ship `.iife.min.js`, which has that code removed. The same pair exists 
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
 (`import { createApp, tags } from 'ricdom'`). Native ES modules work without a bundler too, from
-`https://esm.sh/ricdom@2.0.0-alpha.48`.
+`https://esm.sh/ricdom@2.0.0-alpha.49`.
 
 For an app that has to work offline, or that should not depend on a CDN, keep your own copy
 of the files: see [Which way to load ricdom](#which-way-to-load-ricdom) below.
@@ -88,7 +88,7 @@ down, should carry its own copy.
 `node_modules/ricdom/dist/`:
 
 ```sh
-npm install --save-dev --save-exact ricdom@2.0.0-alpha.48
+npm install --save-dev --save-exact ricdom@2.0.0-alpha.49
 ```
 
 | File | What it is |
@@ -116,7 +116,7 @@ Then point `<script src>` and `<link href>` at your copies.
 
 **An Electron app without a bundler** can also skip the copy and point at the package
 directly (`<script src="../node_modules/ricdom/dist/ricdom.iife.min.js">`). In that case put
-ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.48`): packagers such as
+ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.49`): packagers such as
 electron-builder leave `devDependencies` out of the app.
 
 To run the sample pages in `examples/`, get the source and build it once: see the
@@ -274,9 +274,9 @@ warning is for.
 two-way case. Add the UI package:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom-ui.iife.min.js"></script>
 ```
 
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
@@ -307,9 +307,22 @@ uiInput({
 });
 ```
 
-`bindTextarea`, `bindCheckbox`, `bindSelect`, and `bindRange` follow the same pattern for
-their respective controls (`bindCheckbox(s, 'agree', 'I agree')` takes its label as a child). Reach for the plain `uiInput`/`uiCheckbox`/… functions directly
-whenever you need custom logic in the handler instead of a straight assignment.
+`bindTextarea`, `bindCheckbox`, `bindSelect`, `bindRange`, `bindRadiobutton` and `bindColor`
+follow the same pattern for their respective controls (`bindCheckbox(s, 'agree', 'I agree')`
+takes its label as a child).
+
+To do more on a change, pass the handler of the same name. It is called after the new value is
+in the state (`oninput`; `onchange` for `bindCheckbox`, `bindSelect` and `bindRadiobutton`):
+
+```js
+bindSelect(s, 'lang', {
+  options: ['en', 'ja'],
+  onchange: () => { localStorage.setItem('lang', s.lang); },
+});
+```
+
+Reach for the plain `uiInput`/`uiCheckbox`/… functions when the value must not go into the
+state as it is: a check, a conversion, or an item of an array.
 
 ---
 
@@ -1117,10 +1130,10 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 `ricdom/ui`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-ui.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-md-editor.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom-md-editor.iife.min.js"></script>
 ```
 
 `ricdomMdEditor.createUiMdEditor` is then available as its own global — see

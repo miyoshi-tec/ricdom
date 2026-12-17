@@ -8,8 +8,10 @@
 // v1 との差異 (最終報告 §14 候補): v1 の bind_textarea だけ `...options` を value/oninput の
 // **後**に展開しており、options で value/oninput を上書きできてしまう歪みがあった
 // (bind_input/bind_checkbox/bind_range/bind_select は options の後に計算値を置いていた)。
-// v2 では 7 関数とも「options を先に展開 → 計算済みの value/onchange/oninput を後に置いて
+// v2 では 7 関数とも「options を先に展開 → state から読んだ value (checkbox は checked) を後に置いて
 // 上書き不可にする」で統一する (rest スプレッド契約 A15 と同じ考え方を bind* にも適用)。
+// options に同じ名前のイベントの関数 (oninput / onchange) を渡すと、bind が値を state に入れたあとで
+// それを呼ぶ (2.0.0-alpha.49、設計書 §78)。alpha.48 までは捨てて警告していた。
 //
 // v1 の bind_color / bind_radiobutton は当初対象外だった (設計書指定の 5 関数のみ移植)が、
 // v1→v2 パリティ一括監査 (docs/V1_PARITY_AUDIT.ja.md 表 #1) で「振り分け漏れ」と判定され、
@@ -34,36 +36,44 @@ import { uiTextarea, type UiTextareaProps } from './textarea.js';
  */
 type KeyOfType<S, T> = { [K in keyof S]-?: Exclude<S[K], undefined> extends T ? K : never }[keyof S];
 
-// 値とその通知は bind が受け持つので、渡しても使わない。型では書けないが、JavaScript では書けて無言で消えていた
+// 値は bind が state から読むので、渡しても使わない。型では書けないが、JavaScript では書けて無言で消えていた
 // (2.0.0-alpha.43、設計書 §68)。名前ごとに 1 回だけ知らせる。
 const toldBind = /* @__PURE__ */ new Set<string>();
-const checkBind: (name: string, part: string, options: object, event: string) => void = /* @__PURE__ */ (() => {
+const checkBind: (name: string, options: object) => void = /* @__PURE__ */ (() => {
   if (typeof __RICDOM_DEV__ === 'boolean' && !__RICDOM_DEV__) return () => {};
-  return (name, part, options, event) => {
+  return (name, options) => {
     if (!isDevMode()) return;
-    for (const key of ['value', 'checked', event]) {
+    for (const key of ['value', 'checked']) {
       if (!(key in options) || toldBind.has(name + key)) continue;
       toldBind.add(name + key);
-      console.warn(`ricdom: "${key}" given to ${name} is not used. To handle the change yourself, use ${part} with ${part === 'uiCheckbox' ? 'checked' : 'value'} and ${event}.`);
+      console.warn(`ricdom: "${key}" given to ${name} is not used. ${name} reads it from the state.`);
     }
   };
 })();
 
-const setKey = <S extends object, K extends keyof S>(s: S, key: K, value: S[K]): void => {
-  s[key] = value;
-};
+// イベントの関数を作る: 値を state に入れ、そのあとで、渡された同じ名前の関数を呼ぶ。
+// 渡された関数が呼ばれた時点で、s[key] は新しい値になっている。再描画は予約されるだけなので、
+// 渡された関数の中で state を変えても、描くのはそのあとの 1 回にまとまる。
+const onEvent =
+  <S extends object, K extends keyof S>(s: S, key: K, read: (target: HTMLInputElement) => unknown, own?: ((ev: Event) => void) | null) =>
+  (ev: Event): void => {
+    s[key] = read(ev.target as HTMLInputElement) as S[K];
+    own?.(ev);
+  };
+const readValue = (t: HTMLInputElement): string => t.value;
 
 /**
  * uiInput を state と双方向バインドする。
  *   bindInput(s, 'name', { placeholder: '名前を入力…' })
  *   bindInput(s, 'age',  { type: 'number' })
+ *   bindInput(s, 'q',    { oninput: () => search(s.q) })  // 渡した oninput は、state に入れたあとで呼ぶ
  */
-export const bindInput = <S extends object, K extends KeyOfType<S, string>>(s: S, key: K, options: Omit<UiInputProps, 'value' | 'oninput'> = {}): RicNode => {
-  checkBind('bindInput', 'uiInput', options, 'oninput');
+export const bindInput = <S extends object, K extends KeyOfType<S, string>>(s: S, key: K, options: Omit<UiInputProps, 'value'> = {}): RicNode => {
+  checkBind('bindInput', options);
   return uiInput({
     ...options,
     value: (s[key] as unknown as string) ?? '',
-    oninput: (ev: Event) => setKey(s, key, (ev.target as HTMLInputElement).value as S[K]),
+    oninput: onEvent(s, key, readValue, options.oninput),
   });
 };
 
@@ -78,17 +88,17 @@ export const bindInput = <S extends object, K extends KeyOfType<S, string>>(s: S
 export const bindTextarea = <S extends object, K extends KeyOfType<S, string>>(
   s: S,
   key: K,
-  options: Omit<UiTextareaProps, 'value' | 'oninput'> = {},
+  options: Omit<UiTextareaProps, 'value'> = {},
 ): RicNode => {
-  checkBind('bindTextarea', 'uiTextarea', options, 'oninput');
+  checkBind('bindTextarea', options);
   return uiTextarea({
     ...options,
     value: (s[key] as unknown as string) ?? '',
-    oninput: (ev: Event) => setKey(s, key, (ev.target as HTMLTextAreaElement).value as S[K]),
+    oninput: onEvent(s, key, readValue, options.oninput),
   });
 };
 
-type BindCheckboxOptions = Omit<UiCheckboxProps, 'checked' | 'onchange'>;
+type BindCheckboxOptions = Omit<UiCheckboxProps, 'checked'>;
 
 /**
  * uiCheckbox を state と双方向バインドする。
@@ -97,8 +107,8 @@ type BindCheckboxOptions = Omit<UiCheckboxProps, 'checked' | 'onchange'>;
  */
 export const bindCheckbox = (<S extends object, K extends KeyOfType<S, boolean>>(s: S, key: K, ...args: RicNode[]): RicNode =>
   component<BindCheckboxOptions>((options, children) => {
-    checkBind('bindCheckbox', 'uiCheckbox', options, 'onchange');
-    return uiCheckbox({ ...options, checked: !!s[key], onchange: (ev: Event) => setKey(s, key, (ev.target as HTMLInputElement).checked as S[K]) }, children);
+    checkBind('bindCheckbox', options);
+    return uiCheckbox({ ...options, checked: !!s[key], onchange: onEvent(s, key, (t) => t.checked, options.onchange) }, children);
   })(...args)) as {
   // s と key の後ろは uiCheckbox と同じ (props?, ...children)
   <S extends object, K extends KeyOfType<S, boolean>>(s: S, key: K, ...children: RicNode[]): RicNode;
@@ -109,12 +119,12 @@ export const bindCheckbox = (<S extends object, K extends KeyOfType<S, boolean>>
  * uiSelect を state と双方向バインドする。
  *   bindSelect(s, 'role', { options: ['viewer', 'editor', 'admin'] })
  */
-export const bindSelect = <S extends object, K extends KeyOfType<S, string>>(s: S, key: K, options: Omit<UiSelectProps, 'value' | 'onchange'> = {}): RicNode => {
-  checkBind('bindSelect', 'uiSelect', options, 'onchange');
+export const bindSelect = <S extends object, K extends KeyOfType<S, string>>(s: S, key: K, options: Omit<UiSelectProps, 'value'> = {}): RicNode => {
+  checkBind('bindSelect', options);
   return uiSelect({
     ...options,
     value: (s[key] as unknown as string) ?? '',
-    onchange: (ev: Event) => setKey(s, key, (ev.target as HTMLSelectElement).value as S[K]),
+    onchange: onEvent(s, key, readValue, options.onchange),
   });
 };
 
@@ -122,12 +132,12 @@ export const bindSelect = <S extends object, K extends KeyOfType<S, string>>(s: 
  * uiRange を state と双方向バインドする。
  *   bindRange(s, 'volume', { min: 0, max: 100, step: 1 })
  */
-export const bindRange = <S extends object, K extends KeyOfType<S, number>>(s: S, key: K, options: Omit<UiRangeProps, 'value' | 'oninput'> = {}): RicNode => {
-  checkBind('bindRange', 'uiRange', options, 'oninput');
+export const bindRange = <S extends object, K extends KeyOfType<S, number>>(s: S, key: K, options: Omit<UiRangeProps, 'value'> = {}): RicNode => {
+  checkBind('bindRange', options);
   return uiRange({
     ...options,
     value: (s[key] as unknown as number) ?? options.min ?? 0,
-    oninput: (ev: Event) => setKey(s, key, (parseFloat((ev.target as HTMLInputElement).value) || 0) as S[K]),
+    oninput: onEvent(s, key, (t) => parseFloat(t.value) || 0, options.oninput),
   });
 };
 
@@ -145,14 +155,14 @@ export const bindRange = <S extends object, K extends KeyOfType<S, number>>(s: S
 export const bindRadiobutton = <S extends object, K extends KeyOfType<S, string>>(
   s: S,
   key: K,
-  options: Omit<UiRadiobuttonProps, 'value' | 'onchange' | 'name'> & { name?: string } = {},
+  options: Omit<UiRadiobuttonProps, 'value' | 'name'> & { name?: string } = {},
 ): RicNode => {
-  checkBind('bindRadiobutton', 'uiRadiobutton', options, 'onchange');
+  checkBind('bindRadiobutton', options);
   return uiRadiobutton({
     name: String(key),
     ...options,
     value: (s[key] as unknown as string) ?? '',
-    onchange: (ev: Event) => setKey(s, key, (ev.target as HTMLInputElement).value as S[K]),
+    onchange: onEvent(s, key, readValue, options.onchange),
   });
 };
 
@@ -165,11 +175,11 @@ export const bindRadiobutton = <S extends object, K extends KeyOfType<S, string>
  * alpha モードは state 値が rgba(...) 形式か否かで uiColor が自動判定するため、
  * 呼び出し側で明示するオプションはない。
  */
-export const bindColor = <S extends object, K extends KeyOfType<S, string>>(s: S, key: K, options: Omit<UiColorProps, 'value' | 'oninput'> = {}): RicNode => {
-  checkBind('bindColor', 'uiColor', options, 'oninput');
+export const bindColor = <S extends object, K extends KeyOfType<S, string>>(s: S, key: K, options: Omit<UiColorProps, 'value'> = {}): RicNode => {
+  checkBind('bindColor', options);
   return uiColor({
     ...options,
     value: (s[key] as unknown as string) ?? '#000000',
-    oninput: (ev: Event) => setKey(s, key, (ev.target as HTMLInputElement).value as S[K]),
+    oninput: onEvent(s, key, readValue, options.oninput),
   });
 };

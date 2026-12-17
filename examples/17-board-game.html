@@ -303,20 +303,11 @@
       U.uiRow(
         { class: 'wrap' },
         U.uiButton({ disabled: s.busy, onclick: newGame }, t('New game', { ja: '最初から' })),
-        // Not bindCheckbox: besides storing the value, this change may let the computer move at once.
-        // A bind… function only stores the value; for anything more, use the ui… function with a handler.
-        // bindCheckbox ではありません。値を入れるだけでなく、すぐにコンピュータが打つことがあるためです。
-        // bind… の関数は値を入れるだけです。それ以上のことをするときは、ui… の関数に処理を渡します。
-        U.uiCheckbox(
-          {
-            checked: s.auto,
-            onchange: (ev) => {
-              s.auto = ev.target.checked;
-              computerMoves();
-            },
-          },
-          t('The computer plays light', { ja: 'コンピュータが白を持つ' }),
-        ),
+        // bindCheckbox stores the value in s.auto, then calls the onchange given here: the computer
+        // may move at once.
+        // bindCheckbox は値を s.auto に入れてから、ここで渡した onchange を呼びます。すぐにコンピュータが
+        // 打つことがあります。
+        U.bindCheckbox(s, 'auto', { onchange: computerMoves }, t('The computer plays light', { ja: 'コンピュータが白を持つ' })),
       ),
     );
   });

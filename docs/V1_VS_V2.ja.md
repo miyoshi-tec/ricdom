@@ -1,4 +1,4 @@
-# RicDOM v1 と ricdom v2 の違い (2.0.0-alpha.48 時点)
+# RicDOM v1 と ricdom v2 の違い (2.0.0-alpha.49 時点)
 
 > v1 = [miyoshi-tec/RicDOM-v1](https://github.com/miyoshi-tec/RicDOM-v1) (v0.4.6、保守モード)、v2 = このリポジトリ (2.0.0-alpha)。v1 から移る人のための移行ガイドです。v2 の詳しい仕様は [SPEC.md](SPEC.md) (英語) にあります。
 

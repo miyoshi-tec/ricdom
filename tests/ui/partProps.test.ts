@@ -146,11 +146,11 @@ describe('create…() への引数', () => {
 describe('bind… に渡しても使わない指定', () => {
   it('名前ごとに 1 回だけ知らせる', () => {
     const s = { name: '', agree: false };
-    for (let i = 0; i < 2; i++) (ui.bindInput as Loose)(s, 'name', { oninput: () => {} });
-    (ui.bindCheckbox as Loose)(s, 'agree', { onchange: () => {} }, '同意');
+    for (let i = 0; i < 2; i++) (ui.bindInput as Loose)(s, 'name', { value: 'x', oninput: () => {} });
+    (ui.bindCheckbox as Loose)(s, 'agree', { checked: true, onchange: () => {} }, '同意');
     expect(messages()).toEqual([
-      'ricdom: "oninput" given to bindInput is not used. To handle the change yourself, use uiInput with value and oninput.',
-      'ricdom: "onchange" given to bindCheckbox is not used. To handle the change yourself, use uiCheckbox with checked and onchange.',
+      'ricdom: "value" given to bindInput is not used. bindInput reads it from the state.',
+      'ricdom: "checked" given to bindCheckbox is not used. bindCheckbox reads it from the state.',
     ]);
   });
 });

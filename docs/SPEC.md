@@ -1255,7 +1255,8 @@ given when the part is made, changed (by a call or an assignment) or drawn:
   `createPopover`, `createToast`, `createTheme` (§6, rule 2, `2.0.0-alpha.48`. It replaces the warning, from
   `2.0.0-alpha.45`, about a dialog, popup or dropdown that was open in a render that did not draw it);
 - an option `createApp` does not have (§5, `2.0.0-alpha.45`);
-- a `value`, `checked` or event handler passed to `bind…()`, which sets these itself.
+- a `value` or `checked` passed to `bind…()`, which reads these from the state (until
+  `2.0.0-alpha.48` also an event handler of the same name; it is now called, §10.3).
 
 Components that pass extra props on to an element (§10.5), `createUiScrollPane` and `createUiMdEditor` cannot tell an
 unknown name from an attribute and do not report it. A prop whose value is `undefined` is not reported.
@@ -1917,7 +1918,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 ricdom is in alpha, so the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
@@ -1975,9 +1976,16 @@ the accessibility contract, which is FACT that is easy to miss by reading types 
 
 `bindInput`/`bindTextarea`/`bindCheckbox`/`bindSelect`/`bindRange`/`bindRadiobutton`/`bindColor`
 are two-way-binding sugar: `bindInput(s, 'name', props)` is exactly
-`uiInput({ ...props, value: s.name, oninput: (ev) => { s.name = ev.target.value; } })`
-— `props` is applied *before* the computed `value`/`on*` so it can never accidentally
-override the binding.
+`uiInput({ ...props, value: s.name, oninput: (ev) => { s.name = ev.target.value; props.oninput?.(ev); } })`
+— `props` is applied *before* the computed `value` and handler, so it can never override the
+binding. A handler of the same name in `props` is called after the new value is in the state
+(`2.0.0-alpha.49`; until then it was ignored with a warning): `oninput` for `bindInput`,
+`bindTextarea`, `bindRange` and `bindColor`, `onchange` for `bindCheckbox`, `bindSelect` and
+`bindRadiobutton`. It gets the same argument as the `ui…` function's handler (for `bindRange` on
+a wheel step and `bindColor` in rgba mode, `{ target: { value } }`). It cannot stop the value from
+being stored; to check or convert a value first, use the `ui…` function. A state change in that
+handler joins the same scheduled redraw. If it changes the same key again, the state holds what
+the handler wrote, but a focused field keeps showing what was typed (FACT: the editing guard).
 
 ### FACT: `uiTextarea` `autoResize` sizes the field with CSS (`2.0.0-alpha.36`)
 
