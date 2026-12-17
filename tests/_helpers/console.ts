@@ -29,8 +29,8 @@ export type CapturedConsole = {
  *
  * ```ts
  * const warn = captureConsole('warn');
- * app.user.name = 'x';
- * expect(warn.said('was not followed by a redraw')).toBe(true);
+ * createApp('#app', state, render, { portalto: el });
+ * expect(warn.said('createApp has no option "portalto"')).toBe(true);
  * warn.restore();
  * ```
  */

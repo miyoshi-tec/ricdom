@@ -5,12 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.0.0-alpha.49] — a handler given to `bind…` is called after the value is stored
+## [2.0.0-alpha.49] — what you assign is stored as it is, the same in both builds; `bind…` calls your handler
+
+### Changed
+
+- **The development and the production build behave the same.** Until `2.0.0-alpha.48` the
+  development build returned what is below the first level of the state (`s.users[0]`,
+  `s.user.address`) wrapped in a second Proxy, to warn about an assignment there that no render
+  followed. So `s.users.indexOf(obj)` was `-1` there and `1` in the production build, and so were
+  `===`, a `Set` or `Map` key and `structuredClone(s.users[0])`. That Proxy and its warning
+  (`…was not followed by a redraw in the same task`) are removed. An assignment below the second
+  level is plain JavaScript that does not reach ricdom, in both builds, as the one rule says.
+- **What you assign is stored as it is.** The development build unwrapped every assigned value, at
+  every depth, back to the original objects (47 ms for an array of 100,000 objects), and the
+  production build did so only for a Proxy assigned directly. Now neither does: `s.hist.push(s.cur)`
+  stores the Proxy of `cur`, the same as `s.hist = [...s.hist, s.cur]` (the production build stored
+  `cur` itself for the first one since `2.0.0-alpha.47`). **An app that stores `s.x` and later hands
+  the data to `structuredClone`, `postMessage`, IndexedDB or Electron IPC gets a `DataCloneError`
+  in both builds**: store a copy (`{ ...s.cur }`) or the original (`state.cur`) instead. A write
+  through a stored Proxy schedules a render (until `unmount()`). SPEC §3 has the facts, including
+  what a spread copy and a JSON round trip keep and lose.
+- Sizes (gzip): `ricdom.iife.min.js` 5,359 → 5,319 B, `ricdom.iife.js` 9,693 → 8,500 B.
 
 From a request by an AI writing a sudoku game: run its own code on a change without leaving
 `bind…`, and without a new API.
-
-### Changed
 
 - **A handler of the same name given to `bind…` is called after the new value is in the state.**
   `oninput` for `bindInput`, `bindTextarea`, `bindRange` and `bindColor`; `onchange` for
@@ -28,6 +46,12 @@ From a request by an AI writing a sudoku game: run its own code on a change with
   type error, and the development build still warns when it is given.
 - Sample 13 is now `examples/13-menu-popover-tooltip.html` (it was `13-popup-dropdown-tooltip.html`,
   the names before `2.0.0-alpha.48`). The old address on the site is gone.
+
+### Fixed
+
+- Sample 14 (the JSON editor) kept `s.json` itself, the Proxy, in its Undo history, and assigned it
+  back when an edit changed nothing; after that, the data could not be handed to `structuredClone`.
+  It now keeps the original object and assigns only a new document.
 
 ### Documentation
 

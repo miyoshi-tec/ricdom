@@ -63,7 +63,7 @@ Start from this page. Order: the stylesheet, then your CSS; `ricdom.iife.min.js`
 
 | File under `{{cdn}}/` | Global | Contents |
 |---|---|---|
-| `ricdom.iife.min.js` | `ricdom` | the core, 5.4 KB gzipped. Enough by itself if you write all elements and CSS yourself |
+| `ricdom.iife.min.js` | `ricdom` | the core, 5.3 KB gzipped. Enough by itself if you write all elements and CSS yourself |
 | `ricdom-ui.iife.min.js` | `ricdomUI` | components and themes, 27 KB gzipped |
 | `ricdom-ui.css` | | the styles of all components, 5.5 KB gzipped |
 | `ricdom-md-editor.iife.min.js` | `ricdomMdEditor` | optional Markdown textarea (§8.6) |
@@ -210,7 +210,8 @@ Object.assign(s, { page: 'home', error: null });                                
 - Compute derived values inside `render`; do not store them. There is no `computed`, `watch` or `effect`. Do side effects (saving, fetching) in the event handler that changes the state.
 - Never assign to state inside `render`: every draw would schedule the next one.
 - Values that nothing on the screen shows (a timer id, the drag in progress) belong in a local variable, not in the state.
-- To hand data from the state to `structuredClone`, `postMessage`, IndexedDB or Electron IPC, read it from the object you passed to `createApp` (`const state = {…}; createApp('#app', state, …); save(state.items)`) or copy it with `JSON.parse(JSON.stringify(s.items))`. What you read through `s` can be a Proxy, in the development build always, and these APIs refuse a Proxy.
+- `s.x` is a Proxy when `x` is an object or an array placed directly in the state; anything deeper is the object you put there (`s.items.indexOf(obj)`, `===` work). What you assign is stored as it is: `s.hist.push(s.cur)` and `s.hist = [...s.hist, s.cur]` both store the Proxy. To store a plain object, store a copy: `s.hist = [...s.hist, { ...s.cur }]`.
+- To hand data to `structuredClone`, `postMessage` (a Worker), IndexedDB or Electron IPC, pass the object you passed to `createApp` (`const state = {…}; createApp('#app', state, …); save(state.items)`). These refuse a Proxy at any depth, so this works only if you never stored `s.x` itself (above). A spread copy is shallow and keeps a Proxy stored inside. `JSON.parse(JSON.stringify(x))` always gives plain data, but only for JSON data: `Date`, `Map`, `Set`, typed arrays, `undefined` change or vanish, `BigInt` and circular references throw.
 
 ### Async
 
@@ -1187,7 +1188,7 @@ Also wrong:
 Do not report that an app works because the code looks right. Open it, and check in this order:
 
 1. **Loaded**: no failed request in the network panel; `ricdom.version` and `ricdomUI.version` both give `{{version}}`.
-2. **Started**: `document.querySelector('#app').children.length > 0`, and no error in the console. Write and test with the files without `.min`: only they print the `ricdom:` warnings (a change that is not tracked, a prop that does not exist). Switch to the `.min` files when the console shows no `ricdom:` message.
+2. **Started**: `document.querySelector('#app').children.length > 0`, and no error in the console. Write and test with the files without `.min`: only they print the `ricdom:` warnings (a prop that does not exist, two siblings with the same key). Switch to the `.min` files when the console shows no `ricdom:` message.
 3. **State → screen, events**: click and type, and look at the text that should change.
 4. **Focus**: type several letters into each field. If the focus is lost after one letter, the field is built again: give it a stable `key`.
 5. **Theme**: after switching, the app's element (`#app`) has `data-ricdom-theme` with the new name, and all text is readable. The theme is applied at the next draw, like every change: wait for the attribute to change, or call `app.renderNow()` first.
@@ -1221,7 +1222,6 @@ await browser.close();
 |---|---|
 | `ricdom is not defined`, `ricdomUI is not defined` | a script did not load, or your script runs before it. Check the URL, the version and the order |
 | `target "…" was not found` | no element matches the selector: the `id` is missing |
-| `…was not followed by a redraw in the same task` | a change that is not tracked (§4). Assign a new array or object |
 | `two siblings have the same key` | two siblings have the same `key` |
 | `a node has no tag` | an object that is not a node was used as a child, for example props after the first argument |
 | `.map(li) also passes the index and the array…` | write `.map((x) => li(x))` |

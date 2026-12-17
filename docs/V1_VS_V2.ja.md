@@ -50,7 +50,7 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 | 配布 | docs/ の min.js を手でコピー、npm 未公開 | **npm + jsDelivr** (`<script>` 1 行 / `import` 1 行)、サブパス `ricdom` / `ricdom/ui` / `ricdom/ui.css` / `ricdom/icons` / `ricdom/md-editor` |
 | LZ 自己展開版 | あり (CSP で unsafe-eval 必要) | 本体には含めない (独立したツール `ricdom-lz` として継続) |
 | ライセンス | PolyForm Noncommercial + Internal Use (v0.4.0〜) | **MIT** |
-| コアの大きさ | 10.5KB min | 13.2KB min / **5.4KB gzip** |
+| コアの大きさ | 10.5KB min | 13.1KB min / **5.3KB gzip** |
 | docs | 日本語のみ | **英語が主** (SPEC と GUIDE は英語のみ、README と TUTORIAL は英・日) + AI 向けの `llms.txt` / `llms-full.txt` (型から生成) |
 | テスト | node:test + jsdom (1,023 件) | **Vitest 約 1,200 件 + Playwright の実ブラウザ約 300 件**、GitHub Actions CI |
 
@@ -61,7 +61,7 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 | 生成 | `create_RicDOM(target, { …state, render })` | **`createApp(target, state, render, { portalTo? })`** (render を分けたので、`s` の型が state から決まる) |
 | target が見つからないとき | 20 秒ポーリング | **`DOMContentLoaded` を 1 回待つ**。それでも無ければ console.error と NOOP |
 | 複数インスタンスの state 共有 | あり (同じ state を渡すと共有) | **データだけ** (同じオブジェクトを渡すと値は共有されるが、再描画されるのは代入したアプリだけ) |
-| リアクティビティ | 浅い Proxy (1 段目と 2 段目)、深い代入は無警告 | 浅い Proxy (同じ) + **開発用のビルドで深い代入を console.warn** |
+| リアクティビティ | 浅い Proxy (1 段目と 2 段目)、深い代入は無警告 | 浅い Proxy (同じ)。深い代入も無警告 (alpha.11〜48 は開発用のビルドで警告していたが、alpha.49 で廃止)。代入した物がそのまま入る |
 | 元の state の直接変更 | 反応しない | 反応しない (SPEC に FACT として明記) |
 | diff 対象外の島 | `ctx` を省略した要素 | **`island: true`** の明示フラグ (子の省略は空要素) |
 | `{}` ノード | 不可視 | **`tag` は型の上で必須** (実行時に無ければ console.error + 不可視) |

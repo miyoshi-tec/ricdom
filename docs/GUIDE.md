@@ -53,7 +53,7 @@ serves the files of the npm package). The version is written out in full on purp
 is in alpha, and a range such as `ricdom@2` does not match a pre-release.
 
 While developing, load `ricdom.iife.js` instead (the same URL without `.min`) — the unminified
-build with dev-mode warnings (deep-assignment misses, duplicate keys, invalid theme names)
+build with dev-mode warnings (a prop that does not exist, duplicate keys, invalid theme names)
 enabled. Ship `.iife.min.js`, which has that code removed. The same pair exists for `ricdom-ui`.
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
@@ -246,10 +246,10 @@ app.items[0].done = true;       // ❌ not tracked (third level)
 ```
 
 An array follows the same rule as an object since `2.0.0-alpha.47`; before that, nothing inside
-an array was tracked. Elements read through the state compare equal to each other, so `indexOf`
-and `===` work among them. Comparing with an object you kept outside the state works only in the
-production build: in the development build an object read through the state is a wrapper (the one
-that reports deep assignments), so `app.items.indexOf(obj)` is `-1` there.
+an array was tracked. Elements read through the state are the objects you put there, so `indexOf`,
+`includes` and `===` work with them, in both builds. Nothing reports an assignment on the third
+level: it is plain JavaScript that does not reach ricdom (`2.0.0-alpha.49`; until then the
+development build warned, and returned the elements wrapped).
 
 To update something on the third level or deeper, shallow-copy the level that changed:
 
@@ -648,19 +648,31 @@ If you skipped the `<link rel="stylesheet">` in chapter 4 (e.g. a pure `<script>
 page), call `ricdomUI.injectStyles()` once instead — it inserts the same stylesheet at
 runtime and is safe to call more than once.
 
-### Electron: sending state over IPC
+### Electron, Web Workers, IndexedDB: handing data over
 
-`ipcRenderer.invoke('save', s.notes)` fails (`An object could not be cloned`): an object or array you read
-through the state is a Proxy, and IPC cannot copy one.
-Read from the object you passed to `createApp` instead, or send a plain copy. Both work in both builds
-([SPEC.md §3](SPEC.md#3-reactivity) has the details):
+`ipcRenderer.invoke('save', s.notes)` fails (`An object could not be cloned`), and so do
+`postMessage` to a Worker and IndexedDB: an object or array placed directly in the state, read as
+`s.notes`, is a Proxy, and these copy data in a way that refuses a Proxy.
+Hand over the object you passed to `createApp`:
 
 ```js
 const state = { notes: [] };
 const app = createApp('#app', state, render);
-window.api.save(state.notes);                              // the original object: never a Proxy
-window.api.save(JSON.parse(JSON.stringify(app.notes)));    // or a plain copy
+window.api.save(state.notes);                              // the original object
 ```
+
+That works as long as no Proxy was stored inside it, and ricdom stores what you assign as it is.
+So do not store `s.x` itself anywhere; store a copy or the original:
+
+```js
+app.history = [...app.history, app.current];          // stores the Proxy of current
+app.history = [...app.history, { ...app.current }];   // stores a plain copy
+```
+
+A spread copy is shallow: a Proxy stored inside is copied as it is. `JSON.parse(JSON.stringify(x))`
+always gives plain data, but only JSON data survives it (a `Date` becomes a string, a `Map` or a
+typed array loses its contents or type, a `BigInt` or a circular reference throws).
+[SPEC.md §3](SPEC.md#3-reactivity), "handing data outside the app", has the details.
 
 ### Frosted glass over the desktop (Electron)
 

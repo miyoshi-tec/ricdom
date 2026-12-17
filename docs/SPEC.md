@@ -232,8 +232,8 @@ uiButton({ disabled: s.busy }, 'Save')          // write the value: render runs 
 the props and children of the `create…()` parts, not for plain elements, tag functions or the
 stateless `ui…` functions, which are called anew on every render anyway.
 
-In a dev build (`isDevMode()`/`bakedDevMode`; §3, "Dev-mode warning for untracked deep
-assignment"), this fires
+In a dev build (`isDevMode()`/`bakedDevMode`; §3, "Which build prints the development
+warnings"), this fires
 `console.warn` once per key (deduped across renders, not per element) naming the
 offending key; the warning — and the `Set` tracking which keys have already warned — is
 dead-code-eliminated from production builds via the same `bakedDevMode ?? isDevMode()`
@@ -464,17 +464,14 @@ s.grid[1][1] = 0          // NOT tracked → a board as an array of rows is two 
 Every method that changes an array in place (`push`, `pop`, `shift`, `unshift`, `splice`, `sort`,
 `reverse`, `fill`, `copyWithin`) and assigning `length` are tracked on an array placed directly in
 the state, because they assign through the same Proxy. Reading (`map`, `filter`, `indexOf`, `for…of`,
-`JSON.stringify` …) is not a change. In the production build the elements themselves are not wrapped:
-`s.users[0]` is the object you put there, so `indexOf`,
-`includes` and `===` work with it. In the development build an element that is an object or an
-array comes back wrapped for the warning (below): with `obj` the object you put there,
-`s.users.indexOf(obj)` is `-1` and `s.users[0] === obj` is `false`, while two reads through `s`
-give the same wrapper (`s.users.indexOf(s.users[0])` is `0`).
+`JSON.stringify` …) is not a change. The elements themselves are not wrapped: `s.users[0]` is the
+object you put there, so `indexOf`, `includes`, `===`, a `Set` or `Map` key and `structuredClone`
+work with it, in both builds (`2.0.0-alpha.49`; the FACT below).
 
 Changed in `2.0.0-alpha.47`: until `2.0.0-alpha.46` an array placed directly in the state was the one
 exception, and nothing inside it was tracked (`s.list.push(x)` and `s.list[0] = x` rendered
-nothing). An app whose development build showed no warning renders the same as before: such code always
-assigned something tracked afterwards (below). Two things changed for it. Reading a large array placed
+nothing). Code written for that rule renders the same as before: it assigned something tracked
+after changing an array (the canon below). Two things changed for it. Reading a large array placed
 directly in the state goes through the Proxy (about 70 ns more per element in Chromium, about 7 ms
 for 100,000 elements read once per render). And `structuredClone(s.list)` throws in the
 production build as well (the FACT below). Put a large array that the screen does not change in place under `ignore`, or one
@@ -513,149 +510,95 @@ Up to `2.0.0-alpha.45` most messages were in Japanese, and three prefixes were i
 `RicDOM UI:`, `ricdom:`). The command line tool `ricdom-icon` and the errors thrown by
 `svgToDescriptor` (prefix `svgToDescriptor:`) are in English too.
 
-### Dev-mode warning for untracked deep assignment
+### FACT: what you read and what you store (`2.0.0-alpha.49`)
 
-In a non-production build, reading a nested object through the reactive state returns it
-wrapped in a second, read-only-style Proxy that detects any `set`/`deleteProperty` reached
-through it, then still performs the assignment (so dev and production observe the same
-final data — dev additionally may warn, later, once it is clear the assignment was never
-picked up by a render).
+Two rules, the same in the development and the production build:
 
-**The warning is deferred to the end of the task, not fired at the moment of assignment
-(2.0.0-alpha.11, changed from firing immediately).** v1's own documented pattern for a deep
-update is to write into the nested object in place and *then* trigger the render that will
-pick it up, by touching something tracked afterward:
+1. **`s.x` is ricdom's Proxy when `x` is an object, an array or a part placed directly in the
+   state**: it is how `s.x.y = …` is noticed. Two reads give the same Proxy (`s.x === s.x`), and it
+   is not the object you put there (`s.x !== state.x`). Everything below the first level is the
+   object you put there.
+2. **What you assign is stored as it is.** ricdom does not replace a value you assign. A value read
+   as `s.x` and put somewhere else is the Proxy there too:
 
 ```js
-app.pages[0].page.width = 1;   // deep write — not tracked by itself
-app.pages = [...app.pages];    // trigger — the render this schedules re-reads the whole
-                                // state tree, so the deep write above reaches the screen
-                                // through it regardless of whether it was itself "tracked"
+s.hist.push(s.cur);                  // s.hist[0] is the Proxy of cur
+s.hist = [...s.hist, s.cur];         // the same
+s.box = { inner: s.cur };            // the same, one level further in
+s.hist = [...s.hist, { ...s.cur }];  // a copy: a plain object, no Proxy
 ```
 
-Warning at the moment of the first line fires on every single instance of this
-canon-compliant pattern — which is what 2.0.0-alpha.10 and earlier did, surfaced by a pilot
-whose codebase had several dozen call sites in this exact shape, firing hundreds of runtime
-warnings and drowning out the one case the warning exists to catch: a deep assignment that
-truly never gets picked up because nothing tracked is ever touched afterward.
+A write through such a stored Proxy is tracked like `s.cur.y = …`, at any depth (`s.hist[0].y = 1`
+schedules a render). It keeps doing so after `cur` has left the state, until `unmount()`: that
+render draws from the current state, so the screen stays right and the render is wasted. A write
+through the plain object (`state.cur.y = 1`, or an element read below the first level) is not
+tracked.
 
-The fix: a deep `set`/`deleteProperty`/array-mutating-method call no longer calls
-`console.warn` immediately. It records the path in a small per-`createApp` pending set and
-schedules one `queueMicrotask` flush. Anything that means "the render will pick this up" —
-a tracked top-level or one-level-deep assignment (i.e. anything that calls `notify`), an
-explicit synchronous `renderNow()`, or a part asking for a render through `host.notify()`
-(§6; `2.0.0-alpha.45` — a tweak panel that has just written a value inside a folder, §10.6) —
-clears the entire pending set before that microtask runs. Only entries still pending when
-the microtask actually runs (meaning nothing in the same task ever triggered a render)
-produce a `console.warn`, one per distinct path (repeated assignments to the same path within the task collapse into a single warning).
+The same holds for a library. A library that writes into the object it is given (a chart that
+marks its data, a physics engine that moves its bodies) schedules a render on every write when it
+is given `s.x`, and one that writes while `render` runs makes the renders follow each other without
+end. Give it the plain object (next FACT).
 
-**FACT — the clear is unconditional: any top-level trigger in the same task discards the
-whole pending set, regardless of path.** The pending set holds paths, but what clears it does
-not consult them — *any* tracked top-level assignment, *any* one-level-deep assignment,
-`renderNow()`, or a part's `host.notify()`, no matter which key it touches, discards every pending entry. This is correct
-rather than a loophole: a render re-reads the entire state tree regardless of what triggered
-it, so even an unrelated top-level write still carries the deep change to the screen. This is
-what a consumer pattern like `mutate(() => { app.pages[0].page.width = 1; }); app.render_tick++`
-(bumping an unrelated tracked counter purely to trigger a render after a batch of deep writes)
-relies on — `render_tick` has nothing to do with `pages`, and the warning still stays silent.
+Changed in `2.0.0-alpha.49`: until then the development build returned what is below the first
+level wrapped in a second Proxy, to warn about an assignment there that no render followed
+(`…was not followed by a redraw in the same task`), and it unwrapped every assigned value, at every
+depth, back to the original objects. `s.users.indexOf(obj)`, `s.users[0] === obj` and
+`structuredClone(s.users[0])` therefore gave different results in the two builds, and an assignment
+in the development build took time in proportion to its size (47 ms for an array of 100,000
+objects). The production build replaced a Proxy by its original only when the Proxy itself was
+assigned (from `2.0.0-alpha.47`: `s.hist.push(s.cur)` stored `cur`, `[...s.hist, s.cur]` stored the
+Proxy). All of this is gone. An assignment below the first level is plain JavaScript that does not
+reach ricdom; the rule is the one at the top of this section.
 
-**FACT — an `await` between the deep write and the trigger defeats this.**
-`queueMicrotask` callbacks run as soon as the current task finishes, which is before the
-continuation after an `await` runs:
+### FACT: handing data outside the app
 
-```js
-app.pages[0].page.width = 1;
-await something();             // the pending flush already ran here — too late
-app.pages = [...app.pages];    // this trigger no longer has anything to clear; the
-                                // warning already fired
-```
+`structuredClone()`, `postMessage()` (a Web Worker, another window), IndexedDB, `history.pushState()`
+and Electron's IPC (`ipcRenderer.invoke`, functions exposed with `contextBridge`) copy data with the
+structured clone algorithm, which refuses a Proxy at any depth with a `DataCloneError` ("An object
+could not be cloned").
 
-This still warns, and that is intentional rather than a gap in the deferral: state left
-half-updated across an `await` is a real staleness window in its own right (a render
-triggered by something else between the two lines above would see the old value), and the
-warning is incidentally also catching that.
+| What you hand over | Can be cloned |
+|---|---|
+| `s.x` (an object, array or part placed directly in the state) | no: it is the Proxy |
+| a value read below the first level (`s.list[0]`, `s.note.meta`) | yes, unless a Proxy was stored inside it |
+| a spread copy (`{ ...s.note }`, `[...s.list]`) | the copy itself is plain, but a spread is shallow: a Proxy stored inside is copied as it is |
+| the object you passed to `createApp` (`state.list`) | yes, unless a Proxy was stored inside it |
+| `JSON.parse(JSON.stringify(x))` | yes, with Proxies or not, but it is right for JSON data only (below) |
 
-Arrays follow the same rule as objects:
+A Proxy gets into the data in one way only: a value read as `s.x` is stored somewhere (rule 2
+above). So the rule for data that leaves the app is a rule for storing: **do not store `s.x`
+itself; store a copy, or the original (`state.x`)**. Then the object you passed to `createApp`, and
+every part of it, can be handed over as it is. Sample 14 (the JSON editor) keeps its Undo history
+this way.
 
-- **Tracking (render scheduling)**: an array placed directly in the state is tracked like an
-  object placed there (`2.0.0-alpha.47`, above). An array two or more levels in
-  (`s.grid[1]`, `s.note.tags`) is not tracked, like an object at that depth.
-- **Dev warning**: what is not tracked is wrapped for the warning, arrays included
-  (`2.0.0-alpha.11`). Before `2.0.0-alpha.11` the code path that wraps nested objects for the
-  warning skipped arrays entirely, so an assignment reached through an array element
-  (`s.pages[0].page.width = 1`, `s.items[i].x = 1`) was invisible to the warning. Reading
-  such an array in dev returns a read-only-style Proxy of it (`Array.isArray()` still reports `true`,
-  since it's a Proxy *of* the array): element assignment (`arr[0] = x`), `length` assignment,
-  and `deleteProperty` warn like the object case; the nine mutating methods
-  (`push`/`pop`/`shift`/`unshift`/`splice`/`sort`/`reverse`/`fill`/`copyWithin`) warn once per
-  call (not once per element moved internally — the call runs directly against the
-  underlying array, bypassing the Proxy's own `set` trap, specifically so `sort()` doesn't
-  produce one warning per swap); every non-mutating read (`map`/`filter`/`slice`/`forEach`/
-  `find`/`includes`/`indexOf`/`join`/`concat`/`flat`/`entries`/`keys`/`values`/`for...of`/
-  `JSON.stringify`/`length` reads) stays silent. It returns the same values as production, except
-  that an object or an array among them comes back wrapped as well: `indexOf(obj)` is `-1`,
-  `includes(obj)` is `false` and `find(…) === obj` is `false` for an object `obj` that was not
-  read through `s`.
-  Production (`.iife.min.js`, `__RICDOM_DEV__` baked `false`) has no such wrapper: what is two
-  or more levels in is the plain, unwrapped value. From `2.0.0-alpha.11` to `2.0.0-alpha.46` an
-  array placed directly in the state was wrapped for the warning only, and the warning said
-  `changing an array in place is not tracked`.
+A JSON round trip is right only for JSON data: objects and arrays of strings, finite numbers,
+booleans and `null`. Anything else changes or fails, also inside a plain object or array: a `Date`
+becomes a string; a `Map` and a `Set` become `{}`, and a typed array (`Float64Array`, …) a plain
+object; `undefined` and functions are dropped (in an array they become `null`); `NaN` and `Infinity`
+become `null`; a `BigInt` and a circular reference throw a `TypeError`; two references to one object
+become two separate copies. For such data, keep Proxies out of it as above and hand over the
+original.
 
-**FACT — a value read through the state cannot be structured-cloned; the object you passed to
-`createApp` always can.** `structuredClone()`, `postMessage()`, IndexedDB and Electron's IPC
-(`ipcRenderer.invoke`, functions exposed with `contextBridge`) refuse a Proxy with a `DataCloneError`
-("An object could not be cloned").
+The handle itself is a Proxy as well: `structuredClone(app)` throws, with or without parts in the
+state. `JSON.stringify(app)` works and leaves the parts out (§6, "saving the state").
 
-| Read through `s` / `app` | development build | production build |
-|---|---|---|
-| an object or array directly in the state (`s.note`, `s.list`) | throws | throws (it is the Proxy that tracks `s.note.title = …` and `s.list[0] = …`) |
-| anything deeper (`s.list[0]`, `s.note.meta`) | throws (the Proxy behind the warning above) | works |
-| a copy made with a spread (`{ ...s.note }`, `[...s.list]`) | throws as soon as it contains an object or array | works |
+### Which build prints the development warnings
 
-So code that saves `s.list[0]` or `s.note.meta` over IPC works with `.min.js` and fails with the
-development build, and code that saves `s.list` fails with both (since `2.0.0-alpha.47`; until
-`2.0.0-alpha.46` it worked with `.min.js`). Two ways work in both builds:
-
-- read from the original object: `const state = { … }; const app = createApp('#app', state, …);` and then
-  `save(state.list)`. That object never contains a Proxy (next paragraph) and always has the current data;
-- or make a plain copy: `JSON.parse(JSON.stringify(s.list))` (this loses `Date`, `Map`, `Set` and `undefined`).
-
-The handle itself is a Proxy as well: `structuredClone(app)` throws in both builds, with or without
-parts in the state. `JSON.stringify(app)` works and leaves the parts out (§6, "saving the state").
-
-Corrected in `2.0.0-alpha.43`: this paragraph said that a spread was enough and that every such call succeeds
-in production. Both were wrong, as the table shows (measured in Chromium).
-
-**Invariant — the raw state object never contains a Proxy, in dev or production, no matter
-how many times the canon spread pattern above runs.** A value read from state is wrapped in
-dev (unchanged from the FACT above), but writing that same value back into state — directly,
-or nested inside a fresh object/array built with a spread (`app.pages = [...app.pages]`,
-`{ ...app.pages[0], nodes: [...app.pages[0].nodes] }`) — always unwraps it back to the
-identical raw value before it is stored, recursively. dev and production therefore always hold the same underlying data; only
-what a *read* returns differs between them. This closes a 2.0.0-alpha.11 regression
-(2.0.0-alpha.13, found by a pilot's differential experiment): reading an array through its
-dev-mode wrapper and spreading it (the canon pattern itself) fed the wrapper Proxies for its
-elements back into a fresh array, which was then stored as-is — after enough repeated spreads
-this left the raw state object holding nested Proxies, at which point `structuredClone()` on
-the *raw* object (not a value read from it) also started throwing, and further reads
-downstream re-wrapped an already-wrapped Proxy instead of the original value. Neither of
-those is possible now: writing a value that turns out to be (or to contain) a proxy the
-library itself produced always substitutes the original raw value it was wrapping instead,
-so the array-replacement canon never leaves anything but plain data behind in `state`.
-
-Which build counts as "dev" depends on the distribution format (2.0.0-alpha.10, fixing a
-gap found while auditing the shipped `.iife.min.js`):
+The development build prints warnings (a prop that does not exist, two siblings with the same key,
+…); the production build prints none of them and does not contain their code (except the two in
+the FACT above). Which build counts as the development build depends on the distribution format
+(`2.0.0-alpha.10`, fixing a gap found while auditing the shipped `.iife.min.js`):
 
 - **`dist/ricdom.iife.min.js`** (the production `<script src>` build) has a build-time
-  constant `__RICDOM_DEV__` statically inlined to `false`, which removes this entire code
-  path by dead-code elimination — it costs nothing in the shipped bundle. Before
+  constant `__RICDOM_DEV__` statically inlined to `false`, which removes the warnings by
+  dead-code elimination — they cost nothing in the shipped bundle. Before
   2.0.0-alpha.10, only `process.env.NODE_ENV` was inlined, but the surrounding
   `typeof process === 'undefined'` guards were not — so in a plain browser with no
   `process` global (the primary target of a `<script src>` build), those guards stayed true
   at runtime and the warning code shipped active in "production" despite the intent.
 - **`dist/ricdom.iife.js`** (the dev `<script src>` build, alongside the minified one) has
-  `__RICDOM_DEV__` inlined to `true`, so the warning is always active — this is the build to
-  use locally when you want to see these warnings from a no-bundler `<script>` tag.
+  `__RICDOM_DEV__` inlined to `true`, so the warnings are always active — this is the build to
+  use locally when you want to see them from a no-bundler `<script>` tag.
 - **ESM/CJS** (the `import`/`require` entry points) do not inline `__RICDOM_DEV__`; they
   defer to whatever `process.env.NODE_ENV` your bundler (Vite, webpack, etc.) substitutes,
   matching the convention used by React and other major libraries.
@@ -664,25 +607,15 @@ gap found while auditing the shipped `.iife.min.js`):
   global, so it falls back to dev mode (warnings on) — the library treats "can't tell" as
   dev mode rather than silently hiding the problem.
 
-### FACT: dev mode costs a Proxy trap per nested read; production costs nothing
-
-In dev mode every nested read through the reactive handle (`app.items[i].field`,
-`app.map[key].score`, …) goes through the deep-warning Proxy's `get` trap plus a `WeakMap`
-lookup. On a hot loop this is measurable: 40,000 nested reads took ~24ms on the dev IIFE vs
-~9.5ms on the production IIFE in a jsdom measurement, and a pilot app (a scanner sorting 800
-records every 60s) saw 1–1.8s long tasks when it was unknowingly running the pre-alpha.10
-`.iife.min.js` in dev mode (see the paragraph above). Production builds have none of this
-code, so: **measure performance against `.iife.min.js`, never against `.iife.js`**, and if a
-no-bundler ESM deployment is performance-sensitive, bundle it with `NODE_ENV=production`
-instead. A dev-only optimization (e.g. not wrapping reads that happen during `render`) is
-deliberately not attempted until a consumer reports the dev build itself becoming unusable.
+Reading and assigning cost the same in both builds (`2.0.0-alpha.49`). Until then every read below
+the first level went through a second Proxy in the development build (40,000 such reads took about
+24 ms with `.iife.js` and 9.5 ms with `.iife.min.js` in jsdom).
 
 ### `ignore`
 
 A property literally named `ignore` (`s.ignore = {...}`) is never wrapped, never
 tracked, and mutating anything under it never schedules a render. The name counts one level
-down as well: `s.x.ignore = …` and `delete s.x.ignore` schedule no render, and the development
-build does not warn about a change under `s.x.ignore`. Use it for large caches
+down as well: `s.x.ignore = …` and `delete s.x.ignore` schedule no render. Use it for large caches
 or non-reactive scratch space that lives alongside reactive state.
 
 ### FACT: mutating the original `state` object does nothing
@@ -1788,8 +1721,8 @@ option never warns. An option `applyTheme` does not have (`theme`, the name up t
 wrong prop name is reported like on any part (§6). Like
 the other `ricdom/ui` warnings (all but the two that print in every build, §3),
 this is dev-build only. "Dev build" for `ricdom/ui` follows the same
-per-distribution-format rule as the core (§3, "Dev-mode warning for untracked deep
-assignment"): `dist/ricdom-ui.iife.min.js` has `__RICDOM_DEV__` inlined to `false` and
+per-distribution-format rule as the core (§3, "Which build prints the development
+warnings"): `dist/ricdom-ui.iife.min.js` has `__RICDOM_DEV__` inlined to `false` and
 all three warnings are removed by dead-code elimination (2.0.0-alpha.10 — before that, the
 `ui` production IIFE shipped them live in a plain browser with no `process` global, for the
 same reason as the core bug), `dist/ricdom-ui.iife.js` always warns, ESM/CJS defer to the

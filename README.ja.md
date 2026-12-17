@@ -143,7 +143,7 @@ npm run build
 | Preact + htm | タグ付きテンプレート | VDOM 差分 (+Signals) | ~4KB | 可 | あり | npm/CDN |
 | Solid.js | JSX | signal (VDOM なし) | ~7.6KB | **不可** | 型定義を同梱 (TS 製) | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM 差分、手動 redraw | ~8.8KB | 可 | 同梱 | npm/CDN |
-| **ricdom** | **普通のオブジェクトを返す関数呼び出し (`tags.div(...)`)** | **Proxy (浅い + dev 警告)** | **~5.4KB (コア)** | 可 | 型定義を同梱 (TS 製) | npm/jsDelivr (alpha) |
+| **ricdom** | **普通のオブジェクトを返す関数呼び出し (`tags.div(...)`)** | **Proxy (浅い)** | **~5.3KB (コア)** | 可 | 型定義を同梱 (TS 製) | npm/jsDelivr (alpha) |
 
 ricdom は、普通のオブジェクトでできた UI ツリー (オブジェクトそのものを書く・保存する・読み込むこともできる)、
 代入するだけで変わる state、利用側のビルド不要、の 3 つを合わせたものです。(ricdom は alpha 版です。npm では `alpha` タグで
@@ -153,7 +153,7 @@ ricdom は、普通のオブジェクトでできた UI ツリー (オブジェ�
 
 - **`ricdom`** — コア: plain object のツリー → 実 DOM、タグの関数 (`tags`) と `component()`、浅い Proxy によるリアクティビティ、
   rAF + タイムアウトのバックストップを持つ描画スケジューラ、外部管理サブツリー用の島。
-  コアバンドルは gzip で約 5.4KB。
+  コアバンドルは gzip で約 5.3KB。
 - **`ricdom/ui`** — 30 部品 (ボタン・入力・レイアウト・Markdown/コード表示・dialog・
   menu・popover・toast・tooltip・splitter・tabs・accordion・dat.GUI 風パラメータ調整
   パネル 他)。操作する部品は WAI-ARIA APG のパターン (focus trap・roving tabindex・

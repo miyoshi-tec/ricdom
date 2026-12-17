@@ -1,27 +1,21 @@
-// RicDOM 2 — リアクティビティ (浅い Proxy + dev の深い代入警告)
+// RicDOM 2 — リアクティビティ (浅い Proxy)
 //
-// 設計書 §3.3 の案 A (確定): 浅い Proxy (v1 と同じ) + 深い代入を dev で
-// 検知して警告する。
+// 設計書 §3.3 の浅い Proxy (v1 と同じ)。追跡する深さ (用語は「1 段目 = s.x、2 段目 = s.x.y」):
+//   - s.x = v                 … 追跡する (根の Proxy の set)
+//   - s.x.y = v               … 追跡する (1 段目の値を、読むときに追跡の Proxy で包む。その set)
+//   - s.list[i] = v / s.list.push(v)
+//                             … 追跡する (1 段目の配列も 1 段目のオブジェクトと同じ。2.0.0-alpha.47、設計書 §75)
+//   - s.x.y.z = v             … 追跡しない。2 段目の値は包まずに、入れた物そのものを返すので、その先への代入は
+//                               ricdom を通らない、ただの JavaScript の代入になる
 //
-// 追跡される深さ (v1 継承、用語は設計書の「1段目」に合わせる):
-//   - state.x = v                     … 追跡される (トップレベル代入)
-//   - state.obj.prop = v              … 追跡される (obj は 1 段目のオブジェクト。
-//                                        obj 自体が set トラップ付き子 Proxy でラップされる
-//                                        ため、その子 Proxy への代入は捕まる)
-//   - state.obj.nested.prop = v       … 追跡されない (nested は 2 段目。読み出し時に
-//                                        raw オブジェクトが返るため、その先の代入は
-//                                        どの Proxy も経由しない)
-//   - state.list[i] = v / state.list.push(v)
-//                                     … 追跡される (2.0.0-alpha.47、設計書 §75)。1 段目の
-//                                        配列は 1 段目のオブジェクトと同じに扱う。前は
-//                                        「配列の中は追跡しない」という例外があった。
-//                                        要素は包まない (読むと元の物が返る) ので、
-//                                        state.list[i].prop = v は追跡されない (2 段目)
+// 開発用と本番用は同じコード (2.0.0-alpha.49、設計書 §79)。alpha.48 までは、開発用のビルドだけが 2 段目の値を
+// 警告用の Proxy で包み (3 段目より深い所への代入が描き直されなかったら警告した)、代入した値を奥までたどって元の
+// 物に戻していた。そのため `s.items.indexOf(元の物)`・`===`・Set・structuredClone の結果が開発用と本番用で違い、
+// 代入した値をたどる分、開発用の代入はデータの量に比例して遅かった (10 万件の配列で 47 ms)。両方とも廃止した。
 //
-// 2 段目以降の未追跡代入は「気づけない」のが実害 (v1 の負債 B5)。dev ビルドでは
-// 2 段目以降の読み出しを read-only 相当の Proxy で包み、そこへの set を検知して
-// console.warn する (代入自体はブロックしない。production と挙動を分岐させないため。
-// 「気づかせる」ことが目的であり、「禁止する」ことが目的ではない)。
+// 格納の規則は「代入した物が、そのまま入る」。ricdom は代入された値を入れ替えない。`s.x` で読んだ 1 段目の値
+// (Proxy) を別の所に入れれば、そこには Proxy が入る (`s.hist.push(s.cur)` でも `[...s.hist, s.cur]` でも同じ)。
+// 入れた Proxy を通して書くと、`s.cur.y = …` と同じに追跡する。Proxy を入れたくなければ、写して入れる。
 //
 // dev/prod の切り替えは本来 `process.env.NODE_ENV` を都度読む設計だった (モジュール
 // 読み込み時に 1 回だけ判定してキャッシュすると、テストで dev/prod 両方を切り替えて
@@ -52,12 +46,12 @@
 // 左が非定数変数だと esbuild は畳み込まない — dom.ts 側で実際にこの順序違いで
 // 一度ハマった。定数は必ず左に置くこと)。そこで、ビルド時に焼き込まれる生の値を
 // トップレベル定数 `bakedDevMode` として先に確定させ (`typeof __RICDOM_DEV__` の
-// 判定はここで一度だけ)、呼び出し側 (このファイルの wrapChild get トラップ、
-// および dom.ts の重複 key 検知) は `isDevMode()` を直接呼ばず、必ず定数を左に
+// 判定はここで一度だけ)、呼び出し側 (app.ts・dom.ts・normalize.ts・tags.ts の
+// 開発用の警告) は `isDevMode()` を直接呼ばず、必ず定数を左に
 // 置いた `bakedDevMode ?? isDevMode()` の形で参照する。`.iife.min.js`
 // (`__RICDOM_DEV__: 'false'` → `bakedDevMode` が定数 `false`) では
 // `false ?? isDevMode()` が `false` に畳み込まれ、`isDevMode()` 呼び出しと
-// それに続く wrapDeepWarn/console.warn のコードごと dead-code elimination される。
+// それに続く console.warn のコードごと dead-code elimination される。
 // `.iife.js` (`__RICDOM_DEV__: 'true'`) では `true ?? isDevMode()` が `true` に
 // 畳み込まれ、警告コードが無条件に残る。ESM/CJS やバンドラを経由しない実行
 // (ts-node、bundler なしの生 ESM import 等) では `__RICDOM_DEV__` は未定義のままなので
@@ -85,251 +79,24 @@ export const isDevMode = (): boolean => {
 };
 
 // =====================================================================
-// 2 段目以降: read-only 相当の警告 Proxy (dev only)
+// 1 段目: 追跡の Proxy (v1 の _wrap_child 継承)
 // =====================================================================
-//
-// 2.0.0-alpha.47 からは、1 段目の配列は追跡される (設計書 §75)。この警告 Proxy で包むのは
-// 1 段目の配列・オブジェクトの中にある物 (2 段目) から先だけになった。下の alpha.11 の
-// 経緯は、1 段目の配列も警告 Proxy で包んでいたころのもの。
-//
-// 2.0.0-alpha.11 で判明した穴 (App-A の最小再現、統括確認済み、v2 の負債 B5 続き):
-// 配列は「再描画の追跡対象外」(isTrackableObject が除外、これは変更しない — 配列の
-// 差し替え `app.pages = [...app.pages]` が canon であることの帰結) だが、旧実装は
-// この関数自体も配列を素通しにしていたため、配列要素を経由した先はどの深さでも
-// dev 警告が出ないという別の穴になっていた (`app.arr[0].x = 2` 等)。list 状 state
-// (`pages[]`/`items[]`) は consumer が最も深い代入をやりがちな形で、警告の死角に
-// なっていた。対策: 配列も素通しせずこの警告 Proxy で包む。「追跡 (notify) の
-// 対象外」と「警告の対象外」は別の話であり、後者だけをここで解消する。
-//
-// 上記の対応を push する前に、パイロット第 9 号 (App-A) から設計指摘が届いた
-// (統括確認済み): v1 の canon (v1 docs 自身が推奨する書き方) は「深い場所をその場で
-// 書いてから、トップレベルへの代入 (`handle.pages = [...handle.pages]` や
-// `handle.render_tick++`) で発火する」——代入が先、発火が後——という順序であり、
-// 代入の瞬間に警告すると canon 準拠のコードでも必ず鳴ってしまう (App-A の
-// 実コードで静的に 29 箇所 + 実行時に数百件)。本当に発火を忘れた代入がそのノイズに
-// 埋もれてしまうため、代入の瞬間に console.warn するのをやめ、「同じタスクの終わりに
-// なっても発火 (notify) が起きなかった」ことが確定してから初めて警告する形に変更した:
-// 深い代入は即座には警告せず、path ごとに 1 件だけ pending に積み、
-// `queueMicrotask` で flush を 1 回だけ予約する。トップレベル代入・1 段目
-// オブジェクトへの代入 (= notify、下の createReactiveState の `notify` 参照) が
-// 同じタスク内で起きれば pending は丸ごと破棄される — render は state 全体を
-// 再読するため、その場で書いた深い変更もその発火で一緒に画面に反映されるからである。
-// 破棄されなかった pending だけが microtask の時点で初めて警告される (path ごとに
-// 1 回、同じ path への複数回の代入は 1 回にまとめる)。`await` を挟んで発火が
-// 別タスクになる場合はこの機構で捕まらず警告が出る — これは意図どおりで、await の
-// 間 UI が古いままになる stale window の実害の検出でもある (docs/SPEC.md §3 の FACT)。
-interface PendingWarnCtx {
-  // 発火忘れ疑惑の path (または `path.method()` のような呼び出し形) → 警告本文。
-  // 同じキーへの再代入は上書きし (dedup)、flush 時に path ごと 1 回だけ warn する。
-  readonly pending: Map<string, string>;
-  // 同じタスク内で queueMicrotask を二重予約しないためのフラグ。
-  flushScheduled: boolean;
-}
 
-// createReactiveState の呼び出し単位 (= 1 app インスタンス) につき 1 つの
-// PendingWarnCtx を持つ。renderNow() (src/app.ts の apiRenderNow) は reactiveState の
-// Proxy trap を一切経由せず直接描画するため、外部から pending を破棄する経路が要る —
-// rawState をキーに公開する (`isDevMode()` 単体と同じく、DCE 対象にならないことを
-// 許容した上での小さな公開 API として残す)。
-const pendingWarnByRawState = new WeakMap<object, PendingWarnCtx>();
-
-/**
- * renderNow() のように reactiveState の Proxy trap を経由しない同期描画の直前に呼ぶ。
- * その時点までに積まれていた pending (発火忘れ疑惑) を破棄する — 直後の描画で
- * state 全体が再読されるため、その場で書いた深い変更も含めて画面に反映される
- * (= 通常の notify で発火したのと同じ結果になる)。
- */
-export const clearPendingDeepWarnings = (rawState: object): void => {
-  pendingWarnByRawState.get(rawState)?.pending.clear();
-};
-
-const scheduleFlush = (ctx: PendingWarnCtx): void => {
-  if (ctx.flushScheduled) return;
-  ctx.flushScheduled = true;
-  queueMicrotask(() => {
-    ctx.flushScheduled = false;
-    if (ctx.pending.size === 0) return; // 同じタスク内で notify/renderNow が起きて破棄済み
-    for (const message of ctx.pending.values()) console.warn(message);
-    ctx.pending.clear();
-  });
-};
-
-const recordPendingWarning = (ctx: PendingWarnCtx, key: string, message: string): void => {
-  ctx.pending.set(key, message);
-  scheduleFlush(ctx);
-};
-
-const deepWarnProxies = new WeakMap<object, unknown>();
-
-// =====================================================================
-// alpha.13: alpha.11 の regression 修正 (パイロット第 9 号 App-A の差分実験で特定、
-// 統括再現済み)
-// =====================================================================
-//
-// alpha.11 で配列も下の wrapDeepWarn で包むようになった結果、canon の
-// `app.pages = [...app.pages]` が壊れていた。spread は各要素を配列 Proxy の get
-// トラップ経由で読むため、新しい配列の中身は生オブジェクトではなく wrapDeepWarn の
-// Proxy そのものになり、それがそのまま root の set で生 state に書き戻ってしまう
-// (App-A の再現: spread 前 `isProxy(state.pages[0]) === false` → spread後 `true`)。
-// 以後その要素を読むたびに「Proxy の Proxy」が作られ (`deepWarnProxies` は生オブジェクト
-// をキーにしたキャッシュのため、Proxy をキーにした別エントリが際限なく増える)、
-// 配列 mutating メソッドの `fn.apply(target, args)` の target も内側 Proxy になり、
-// 内部の要素代入がその Proxy の set トラップを踏んで pending が多重登録される
-// (`push()` 1 件で済むはずが `push()` + `nodes[0]` + `nodes.length` の 3 件)。
-// spread を重ねるほど生 state 自体に Proxy が深く紛れ込み、最終的に
-// `structuredClone(state)` が `DataCloneError` になる。
-//
-// 対策は 2 段構え (App-A の案 1 + 2、統括決定):
-//   1. wrap の冪等化 — wrapDeepWarn 自身、および下の wrapChild は、渡された値が
-//      既知の Proxy なら raw に正規化してからキャッシュを引く・Proxy を組み立てる。
-//      「mutating the original state object does nothing」(SPEC §3) の抜け道
-//      (consumer が生 rawState に直接 Proxy を代入する経路) にも効く防御的な措置。
-//   2. root Proxy / wrapChild / この wrapDeepWarn 自身の set トラップで、代入値を
-//      再帰的に unwrap してから格納する (下の unwrapDeep)。1 だけでは
-//      `{ ...app.pages[0], nodes: [...app.pages[0].nodes] }` のように入れ子で
-//      spread した場合、nested な Proxy が生 state に残ってしまうため。
-// production では「生 state に Proxy が入る経路」自体がそもそも存在しない
-// (wrapDeepWarn がまるごと dev 限定のため) — 2 は wrapChild/root の set にも
-// 手を入れる分だけ `bakedDevMode ?? isDevMode()` で明示的に dev 限定にする
-// (production は DCE、isDevMode 定義直前のコメントの規律のとおり)。
-//
-// Proxy → raw の対応表。wrapDeepWarn と wrapChild の両方がここに登録する (共有)。
+// Proxy → 元の物。1 段目の値を包む Proxy を作るたびに登録する。
+// 使い道は ricdom の中だけ: Proxy が入っている所 (`s.b = s.a` のあとの `b`) から読んだときに、同じ元の物には
+// 同じ Proxy を返すこと (Proxy の Proxy を作らない)、部品を別のキーへ移したときに同じ部品だと分かること。
+// 格納する値は入れ替えない (上の「代入した物が、そのまま入る」)。
 const rawByProxy = new WeakMap<object, object>();
 
-// value が既知の Proxy (wrapDeepWarn/wrapChild が過去に作ったもの) なら raw に正規化する。
-// 未知の値 (初めて見る生オブジェクト・他ライブラリの Proxy 等) はそのまま返す。
-// 関数も見る: state の 1 段目に置いた部品 (関数) は、読むと Proxy で返る。
-const toRaw = <T>(value: T): T => {
+/** ricdom が作った Proxy なら元の物を、それ以外はそのまま返す (ricdom の中で使う。公開しない)。 */
+export const toRaw = <T>(value: T): T => {
   if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return value;
   return (rawByProxy.get(value as object) as T | undefined) ?? value;
-};
-
-// 再帰 unwrap が踏み込んでよい対象かどうか (「plain object または配列」のみ)。
-// Date/Map/Set/DOM ノード・関数・consumer 側のクラスインスタンス等はここで false になり、
-// raw への正規化だけ済ませて中身には踏み込まない。
-const isPlainRecursable = (v: object): boolean => {
-  if (Array.isArray(v)) return true;
-  const proto = Object.getPrototypeOf(v);
-  return proto === Object.prototype || proto === null;
-};
-
-/**
- * 代入値を再帰的に unwrap する (dev 限定。呼び出し側で `bakedDevMode ?? isDevMode()` を
- * 満たしていることを前提にする — この関数自体は wrapDeepWarn 経由 (dev 専用) からも
- * 呼ばれるため、内部では改めて判定しない)。既知の Proxy はすべて raw に戻し、
- * plain object/配列は中身を再帰する (循環参照は `seen` で防ぐ)。変更が無かった枝は
- * そのまま同じ参照を返す (不要なコピーをしない — 入れ子 spread でも実際に Proxy を
- * 含んでいた枝だけが浅くコピーし直される)。
- */
-const unwrapDeep = (value: unknown, seen: WeakSet<object>): unknown => {
-  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return value;
-  const raw = toRaw(value as object);
-  if (!isPlainRecursable(raw)) return raw; // Date/Map/DOM ノード等はここで打ち切り、中身には踏み込まない
-  if (seen.has(raw)) return raw; // 循環参照: これ以上辿らず正規化済みの raw を返す
-  seen.add(raw);
-
-  const isArr = Array.isArray(raw);
-  const source = raw as Record<string, unknown>;
-  const keys = Object.keys(source);
-  const unwrapped = new Array<unknown>(keys.length);
-  let nestedChanged = false;
-  for (let i = 0; i < keys.length; i++) {
-    const original = source[keys[i]!];
-    const uv = unwrapDeep(original, seen);
-    unwrapped[i] = uv;
-    if (uv !== original) nestedChanged = true;
-  }
-  if (!nestedChanged) return raw; // トップが Proxy だっただけなら raw で正規化済み、コピーは不要
-  const copy: Record<string, unknown> | unknown[] = isArr ? [] : {};
-  for (let i = 0; i < keys.length; i++) (copy as Record<string, unknown>)[keys[i]!] = unwrapped[i];
-  return copy;
 };
 
 // Proxy で包んでよい object: 普通の object とクラスのインスタンス。Map / Set / Date / DOM 要素などは、メソッドが
 // Proxy 越しの this を受け付けず例外になる (`s.picked.has(id)` が TypeError、2.0.0-alpha.42 で修正) ので、包まない。
 const isPlainLike = (v: unknown): v is object => ({}).toString.call(v) === '[object Object]';
-
-// 呼び出すと配列の中身を書き換える mutating メソッド。個別に pending へ積み、1 回の
-// 呼び出しで pending 1 件だけにする (target = 生配列に対して直接 apply することで、
-// 内部の要素代入がこの Proxy の set トラップを経由せず、要素数分の多重登録を避ける)。
-const ARRAY_MUTATING_METHODS = ['push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copyWithin'];
-
-const wrapDeepWarn = <T extends object>(value: T, path: string, ctx: PendingWarnCtx): T => {
-  // alpha.13: 渡された value が既に (別の経路で作られた) 既知の Proxy なら、raw に
-  // 正規化してからキャッシュを引く・Proxy を組み立てる (冪等化、上のコメント参照)。
-  // これにより「Proxy の Proxy」が作られることも、target が raw 以外になることもない。
-  const raw = toRaw(value);
-  const cached = deepWarnProxies.get(raw);
-  if (cached) return cached as T;
-
-  const isArr = Array.isArray(raw);
-  const rootKey = path.split(/[.[]/)[0]; // 最初の区切り (`.` か `[`) の手前 = 1 段目の state key
-  // 配列要素は `path[i]`、オブジェクトのプロパティは `path.prop` で子パスを作る。
-  const childPath = (prop: string): string => (isArr && /^\d+$/.test(prop) ? `${path}[${prop}]` : `${path}.${prop}`);
-  const suggestion =
-    `Assign a new value at the top level, for example: app.${rootKey} = ${path[rootKey!.length] === '.' ? `{ ...app.${rootKey} }` : `[...app.${rootKey}]`}`;
-
-  const proxy = new Proxy(raw as Record<PropertyKey, unknown>, {
-    get(target, prop, receiver) {
-      if (isArr && typeof prop === 'string' && ARRAY_MUTATING_METHODS.includes(prop)) {
-        return (...args: unknown[]): unknown => {
-          const label = `${path}.${prop}()`;
-          recordPendingWarning(
-            ctx,
-            label,
-            `ricdom: "${label}" was not followed by a redraw in the same task` +
-              ' (only app.x = … and app.x.y = … are tracked).\n' +
-              suggestion,
-          );
-          // target (生配列) に直接適用する。receiver (この Proxy) 越しに呼ぶと
-          // メソッド内部の要素代入のたびに set トラップが発火し、要素数分の多重登録が
-          // 起きてしまう (例: sort で N 件) ため、意図的に target に対して行う。
-          const fn = Array.prototype[prop as keyof unknown[]] as (...a: unknown[]) => unknown;
-          return fn.apply(target, args);
-        };
-      }
-      const v = Reflect.get(target, prop, receiver);
-      if (typeof prop === 'string' && (Array.isArray(v) || isPlainLike(v))) {
-        return wrapDeepWarn(v as object, childPath(prop), ctx);
-      }
-      return v;
-    },
-    set(target, prop, value) {
-      const label = typeof prop === 'string' ? childPath(prop) : `${path}.${String(prop)}`;
-      recordPendingWarning(
-        ctx,
-        label,
-        `ricdom: the assignment to "${label}" was not followed by a redraw in the same task` +
-          ' (only app.x = … and app.x.y = … are tracked).\n' +
-          suggestion,
-      );
-      // production と同じ結果になるよう代入自体は実施する。alpha.13: 代入値も
-      // unwrapDeep で raw に正規化してから格納する — この wrapDeepWarn 自体が dev
-      // 専用 (呼び出し元がすべて `bakedDevMode ?? isDevMode()` 判定の内側) なので、
-      // ここで改めて判定する必要はない (isDevMode 定義直前のコメントの規律のとおり
-      // 呼び出し元で分岐済み)。
-      target[prop] = unwrapDeep(value, new WeakSet());
-      return true;
-    },
-    deleteProperty(target, prop) {
-      const label = typeof prop === 'string' ? childPath(prop) : `${path}.${String(prop)}`;
-      recordPendingWarning(
-        ctx,
-        label,
-        `ricdom: deleting "${label}" was not followed by a redraw in the same task.\n` + suggestion,
-      );
-      delete target[prop];
-      return true;
-    },
-  });
-  deepWarnProxies.set(raw, proxy);
-  rawByProxy.set(proxy, raw); // alpha.13: この Proxy → raw の対応も登録する (wrapChild とも共有)
-  return proxy as T;
-};
-
-// =====================================================================
-// 1 段目: 子オブジェクトの Proxy (v1 の _wrap_child 継承)
-// =====================================================================
 
 // 1 段目で追跡の Proxy (wrapChild) をかける物: 部品 (関数)、普通のオブジェクト、配列。
 // 配列は 2.0.0-alpha.47 から (設計書 §75)。配列も同じ set トラップで、要素への代入・
@@ -339,141 +106,52 @@ const isTrackableObject = (v: unknown): v is object => typeof v === 'function' |
 // `ignore` キーの扱いは v1 継承。
 /**
  * state オブジェクトを浅い Proxy でラップする。
- * トップレベル代入と、1 段目オブジェクトへの代入で notify (scheduleRender) を呼ぶ。
- * `ignore` キー配下は追跡しない (内部キャッシュ用)。
+ * トップレベル代入と、1 段目オブジェクトへの代入で scheduleRender を呼ぶ。
+ * `ignore` キー配下は追跡しない (内部キャッシュ用)。代入した値は、そのまま格納する。
  */
 export const createReactiveState = <S extends object>(rawState: S, scheduleRender: () => void): S => {
+  // 元の物 → その Proxy。同じ元の物には、いつも同じ Proxy を返す (`s.x === s.x`)。
   const childProxies = new WeakMap<object, unknown>();
 
-  // pending 警告基盤は dev でのみ構築する (production は一切のコードを含まない、
-  // `bakedDevMode ?? isDevMode()` を左に置く規律は isDevMode 定義直前のコメント参照)。
-  // production では pendingCtx は null のまま (`new Map()` すら生成されない)。
-  // 値を生成するための条件分岐は三項演算子ではなく if/else で書く — dom.ts の
-  // 重複 key 検知 (`if ((bakedDevMode ?? isDevMode()) && ...)`) と同じ「値を返さない
-  // 条件分岐」の形に揃えることで、esbuild の定数畳み込みが素直に効くことを
-  // isDevMode 定義直前のコメントの規律の範囲内で保証する (実測: 三項演算子の版でも
-  // 畳み込み自体は確認できたが、if/else の方が本ファイルの既存の書き方と一貫する)。
-  let pendingCtx: PendingWarnCtx | null = null;
-  if (bakedDevMode ?? isDevMode()) pendingCtx = { pending: new Map(), flushScheduled: false };
-  if (pendingCtx) pendingWarnByRawState.set(rawState, pendingCtx);
-
-  // トップレベル代入 (rootProxy の set) と 1 段目オブジェクトへの代入 (wrapChild の
-  // set) はどちらも「発火 (notify)」そのものなので、scheduleRender を呼ぶ前に
-  // pending を破棄する。v1 canon 「深く書いてからトップレベル/1段目を差し替えて
-  // 発火する」が無警告になるのはこの破棄のおかげ (render は state 全体を再読するため、
-  // その場で書いた深い変更もこの発火で一緒に画面へ反映される、wrapDeepWarn 定義直前の
-  // コメント参照)。production では `notify` は `scheduleRender` そのもの (追加の
-  // クロージャを一切生成しない) — 上と同じ理由で if/else を使う。
-  let notify: () => void = scheduleRender;
-  if (bakedDevMode ?? isDevMode()) {
-    notify = (): void => {
-      pendingCtx!.pending.clear();
-      scheduleRender();
-    };
-  }
-
-  const wrapChild = (val: object, key: string): unknown => {
-    // alpha.13: dev では、渡された val が既に (別の経路で作られた) 既知の Proxy なら
-    // raw に正規化してからキャッシュを引き・Proxy を組み立て、書き戻す値も unwrapDeep で
-    // 正規化する (wrapDeepWarn 定義直前のコメント参照)。この if ブロックを丸ごと
-    // production 用と分けて書く (共通化しない) のは、`let raw = val; if (dev) raw = ...`
-    // のような「値を返す条件分岐」を挟むと、esbuild が dev 判定を畳み込んで死んだ枝を
-    // 消してもその変数宣言自体は消してくれず (実測済み: `let p=l,c=n.get(p)` のような
-    // 余剰な代入が minify 後も残ってしまう)、コア gzip が数バイト増えてしまうため。
-    // if/else で丸ごと分けておけば、production の分岐は元の実装と一字一句同じになり、
-    // dead code elimination が分岐ごと丸ごと削除できる (pendingCtx/notify と同じ
-    // 「値を返す条件分岐は if/else」の規律の延長、isDevMode 定義直前のコメント参照)。
-    if (bakedDevMode ?? isDevMode()) {
-      const raw = (rawByProxy.get(val) as object | undefined) ?? val;
-      const cached = childProxies.get(raw);
-      if (cached) return cached;
-
-      const proxy = new Proxy(raw as Record<PropertyKey, unknown>, {
-        get(target, prop, receiver) {
-          const v = Reflect.get(target, prop, receiver);
-          // 2 段目のオブジェクトと配列に、警告 Proxy をかける (alpha.11、wrapDeepWarn 定義直前のコメント参照)。
-          // 関数は包まない (production と同じ値を返す。部品の指定 s.dlg.onOpenChange を読むと、渡した関数そのものになる。§72)。
-          // 1 段目が配列なら、要素の path は `list[0]` の形にする (警告の文に出る)。
-          if (prop !== 'ignore' && typeof prop === 'string' && (isPlainLike(v) || Array.isArray(v))) {
-            return wrapDeepWarn(v, Array.isArray(raw) && /^\d+$/.test(prop) ? `${key}[${prop}]` : `${key}.${prop}`, pendingCtx!);
-          }
-          return v;
-        },
-        set(target, prop, value) {
-          // 代入値も unwrapDeep で raw に正規化してから格納する (wrapDeepWarn 定義直前の
-          // コメント参照)。
-          // 部品 (attach を持つ関数) への代入 (`s.dlg.open = true`) も、ここではほかのオブジェクトと同じに扱う。
-          // 部品が自分で受け取る (指定の更新・知らない名前の警告は ricdom/ui の expose、設計書 §72)。
-          target[prop] = unwrapDeep(value, new WeakSet());
-          if (prop !== 'ignore') notify();
-          return true;
-        },
-        deleteProperty(target, prop) {
-          delete target[prop];
-          if (prop !== 'ignore') notify();
-          return true;
-        },
-      });
-      childProxies.set(raw, proxy);
-      rawByProxy.set(proxy, raw); // wrapDeepWarn と共有する Proxy → raw 対応表
-      return proxy;
-    }
-
-    const cached = childProxies.get(val);
+  const wrapChild = (val: object): unknown => {
+    // 1 段目に Proxy が入っていても (`s.b = s.a`)、元の物で引く。
+    const raw = toRaw(val);
+    const cached = childProxies.get(raw);
     if (cached) return cached;
 
-    const proxy = new Proxy(val as Record<PropertyKey, unknown>, {
-      get(target, prop, receiver) {
-        return Reflect.get(target, prop, receiver);
-      },
+    // get トラップは置かない (読むのは元の物の値そのもの。2 段目は包まない)。
+    const proxy = new Proxy(raw as Record<PropertyKey, unknown>, {
       set(target, prop, value) {
-        // 1 段目から読んだ値 (Proxy) を入れても、生 state には raw を入れる (根の set と同じ)。
-        // `s.history.push(s.current)` で、渡したオブジェクトに Proxy が入らないようにする (alpha.47)。
-        target[prop] = toRaw(value);
-        if (prop !== 'ignore') notify();
+        target[prop] = value;
+        if (prop !== 'ignore') scheduleRender();
         return true;
       },
       deleteProperty(target, prop) {
         delete target[prop];
-        if (prop !== 'ignore') notify();
+        if (prop !== 'ignore') scheduleRender();
         return true;
       },
     });
-    childProxies.set(val, proxy);
-    rawByProxy.set(proxy, val); // 1 段目への代入で raw に戻すため (下の set)
+    childProxies.set(raw, proxy);
+    rawByProxy.set(proxy, raw);
     return proxy;
   };
 
   const rootProxy = new Proxy(rawState as Record<PropertyKey, unknown>, {
     get(target, prop, receiver) {
       const v = Reflect.get(target, prop, receiver);
-      // 1 段目の部品・オブジェクト・配列は、追跡の子 Proxy (wrapChild) で返す。
-      // alpha.46 までは配列をここで素通しにし (dev では警告 Proxy で包み)、中の代入を
-      // 追跡しなかった。alpha.47 で配列もオブジェクトと同じ扱いにした (設計書 §75)。
+      // 1 段目の部品・オブジェクト・配列は、追跡の Proxy で返す。
       if (prop === 'ignore' || typeof prop !== 'string' || !isTrackableObject(v)) return v;
-      return wrapChild(v, prop);
+      return wrapChild(v);
     },
     set(target, prop, value) {
-      // alpha.13: トップレベル代入も dev では unwrapDeep で raw に正規化してから格納
-      // する (wrapDeepWarn 定義直前のコメント参照)。canon の `app.pages = [...app.pages]`
-      // がまさにこの経路 (spread が各要素を wrapDeepWarn の Proxy として読んでしまう) を
-      // 通るため、ここでの正規化が今回の regression 修正の要になる。代入文そのものを
-      // if/else で分けている (`let v = value; if (dev) v = ...` にしない) のは、
-      // wrapChild 定義直前のコメントと同じ理由 (値を返す条件分岐だと esbuild が dev 判定を
-      // 畳み込んでも変数宣言自体は残ってしまい、production の gzip が数バイト増える)。
-      if (bakedDevMode ?? isDevMode()) {
-        target[prop] = unwrapDeep(value, new WeakSet());
-      } else {
-        // 1 段目から読んだ値 (Proxy) を別のキーへ入れても、生 state には raw を入れる。
-        // 部品を別のキーへ移す (`app.b = app.a`) とき、同じ部品だと分かるようにするため。
-        target[prop] = toRaw(value);
-      }
-      if (prop !== 'ignore') notify();
+      target[prop] = value;
+      if (prop !== 'ignore') scheduleRender();
       return true;
     },
     deleteProperty(target, prop) {
       delete target[prop];
-      if (prop !== 'ignore') notify();
+      if (prop !== 'ignore') scheduleRender();
       return true;
     },
   });

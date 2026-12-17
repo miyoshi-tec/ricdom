@@ -370,11 +370,18 @@
   // それを取っておくだけで「元に戻す」ができます。
   // 取っておくのは、文書と、開いているフォルダの組です。フォルダは path で覚えているので、
   // その path が意味を持つのは、それを作ったときの文書の中だけだからです。
-  const snapshot = (s) => ({ json: s.json, expanded: s.expanded });
+  // A snapshot reads the object given to createApp (`state`), not `s`. What you read as s.json is
+  // ricdom's Proxy (it is how s.json.x = … is noticed), and ricdom stores what you assign as it is:
+  // a Proxy kept in the history would end up in the data, which then can no longer be given to
+  // structuredClone, IndexedDB or a Worker.
+  // snapshot は `s` ではなく、createApp に渡したオブジェクト (`state`) から読みます。s.json で読んだ物は
+  // ricdom の Proxy (s.json.x = … に気づくための物) で、ricdom は代入された物をそのまま入れます。履歴に
+  // Proxy を入れると、それがデータに混ざり、structuredClone・IndexedDB・Worker に渡せなくなります。
+  const snapshot = () => ({ json: state.json, expanded: state.expanded });
 
   // remember() is called just before a change that is final: `before` is what Undo will go back to.
   // remember() は、確定した変更の直前に呼びます。`before` が、「元に戻す」で戻る先です。
-  const remember = (s, before = snapshot(s)) => {
+  const remember = (s, before = snapshot()) => {
     s.undo = [...s.undo, before].slice(-HISTORY);
     s.redo = [];
   };
@@ -390,7 +397,7 @@
   const restore = (s, from, to) => {
     if (s[from].length === 0 || s.editing !== null || s.resetDlg.open) return;
     const back = s[from].at(-1);
-    s[to] = [...s[to], snapshot(s)];
+    s[to] = [...s[to], snapshot()];
     s[from] = s[from].slice(0, -1);
     s.json = back.json;
     s.expanded = back.expanded;
@@ -459,7 +466,11 @@
       s.expanded = movePaths(s.expanded, (p) => (startsWith(p, path) ? [...newPath, ...p.slice(path.length)] : p));
     }
     if (text !== null) json = setAt(json, newPath, value);
-    s.json = json;
+    // Assign only a new document. When nothing changed, `json` is still what s.json returned, the Proxy,
+    // and assigning it would store the Proxy itself in the state.
+    // 新しい文書のときだけ代入します。何も変えていなければ、`json` は s.json で読んだ物 (Proxy) のままで、
+    // それを代入すると state に Proxy そのものが入ります。
+    if (renamed || text !== null) s.json = json;
     s.editing = null;
     focusRow(s, newPath);
   };
@@ -516,7 +527,7 @@
   // ここで覚えます。編集に入るときは、`before` を編集に持たせます。OK がそれを覚え、キャンセルなら
   // 何も残りません。
   const addRow = (s, parentPath, initial) => {
-    const before = snapshot(s);
+    const before = snapshot();
     const parent = getAt(s.json, parentPath);
     const path = [...parentPath, Array.isArray(parent) ? parent.length : uniqueKey(parent)];
     s.json = setAt(s.json, path, initial);

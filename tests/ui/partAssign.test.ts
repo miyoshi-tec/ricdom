@@ -14,7 +14,7 @@ import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
 import * as ui from '../../src/ui/index.js';
 const { createUiAccordion, createUiCollapseBox, createPopover, createUiScrollPane, createUiSplitter, createTheme, createUiTooltip, createUiTweakPanel } = ui;
 import { captureConsole } from '../_helpers/console.js';
-import { flush, flushMicrotasks, setupApp } from '../_helpers/dom.js';
+import { flush, setupApp } from '../_helpers/dom.js';
 
 const dialogEl = (): Element | null => document.querySelector('[role="dialog"]');
 
@@ -222,8 +222,7 @@ describe('スナップショット: { ...part }・Object.keys', () => {
 
 // 写しは浅いコピー (設計書 §72.4): 写しのオブジェクト自体は新しいが、中の配列・オブジェクトは部品が持っているものそのもの
 describe('写しは浅いコピー', () => {
-  it('写しの中の配列は、部品の値と同じもの。その場で変えると部品の値も変わるが、描き直しも onValueChange も起きない (開発時は知らせる)', async () => {
-    const warn = captureConsole('warn');
+  it('写しの中の配列は、部品の値と同じもの。その場で変えると部品の値も変わるが、描き直しも onValueChange も起きない', async () => {
     setupApp();
     const onValueChange = vi.fn();
     let draws = 0;
@@ -237,9 +236,6 @@ describe('写しは浅いコピー', () => {
     expect(snap.value).toBe(app.acc.value); // 同じ配列
     const before = draws;
     snap.value!.push('b'); // その場で変える (state の配列と同じく、してはいけない書き方)
-    await flushMicrotasks();
-    expect(warn.messages().length).toBe(1);
-    expect(warn.said('"acc.value.push()" was not followed by a redraw')).toBe(true);
     await flush();
     expect(app.acc.value).toEqual(['a', 'b']); // 部品の値も変わった
     expect(draws).toBe(before); // 描き直されない
@@ -247,7 +243,6 @@ describe('写しは浅いコピー', () => {
     app.acc.value = [...app.acc.value!]; // 新しい配列を代入すれば、描き直しが起きる
     await flush();
     expect(draws).toBe(before + 1);
-    expect(warn.messages().length).toBe(1); // 警告は、その場で変えたときの 1 回だけ
     app.unmount();
   });
 

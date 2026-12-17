@@ -1,40 +1,20 @@
-// 実ブラウザ回帰テスト: dev IIFE (`dist/ricdom.iife.js`、2.0.0-alpha.10) は深い代入で
-// console.warn が出るが、production IIFE (`dist/ricdom.iife.min.js`) では出ない。
+// 実ブラウザ回帰テスト: dist の開発用 IIFE (`ricdom.iife.js`) と本番用 IIFE (`ricdom.iife.min.js`)。
 //
-// 2.0.0-alpha.10 で判明した穴 (統括確認済み、コア (src/reactivity.ts) 修正で対処):
-// `isDevMode()` は `typeof process === 'undefined' || typeof process.env === 'undefined'
-// || process.env.NODE_ENV !== 'production'` の OR 連鎖で、tsup の `define` は
-// `process.env.NODE_ENV` という「トークン」だけを `"production"` に置換していた
-// (`"production" !== "production"` に畳み込まれ `false` になる)。だが最初の 2 つの
-// `typeof` ガードは置換対象外のまま生きたコードとして残っていたため、`process`
-// グローバルが一切存在しない素のブラウザ (`<script>` タグ読み込み、bundler も
-// Electron の Node 統合も無い環境 — 主要な配布形態そのもの) では
-// `typeof process === 'undefined'` が常に true になり、`.iife.min.js` でも
-// isDevMode() が true を返し続けていた (警告コード自体も DCE されずバンドルに残存)。
+// 1. 開発用だけの警告が、`process` の無いブラウザでも開発用でだけ出ること (2.0.0-alpha.10 の穴):
+//    `isDevMode()` は `typeof process === 'undefined' || …` の OR 連鎖で、tsup の `define` は
+//    `process.env.NODE_ENV` だけを置き換えていた。`process` の無い素のブラウザ (`<script>` で読む、主な配布の形)
+//    では `.iife.min.js` でも開発用と判定され、警告のコードも残っていた。対策 (src/reactivity.ts の
+//    isDevMode 定義直前のコメント): ビルド時の定数 `__RICDOM_DEV__` を `bakedDevMode` に焼き込み、
+//    `.iife.min.js` では警告のコードごと消す。代表として、兄弟の key の重複の警告 (dom.ts) で確かめる。
+// 2. state から読んだ物と、state に入る物が、2 つのビルドで同じこと (2.0.0-alpha.49、設計書 §79)。
+//    alpha.48 までは開発用だけが 2 段目の値を警告用の Proxy で包んでいて、`indexOf`・`===`・structuredClone の
+//    結果が違った。
 //
-// 対策 (src/reactivity.ts): `__RICDOM_DEV__` というビルド時定数を導入し、
-// `bakedDevMode`（`typeof __RICDOM_DEV__ === 'boolean' ? __RICDOM_DEV__ : undefined`）
-// を経由することで `.iife.min.js` (`__RICDOM_DEV__: 'false'`) では警告コードが
-// dead-code elimination で完全に消え、`.iife.js` (`__RICDOM_DEV__: 'true'`) では
-// 常に警告が有効になる (tsup.config.ts 参照)。
-//
-// このテストは **`window.process` を注入しない** (real な `<script>` 1 行配布を
-// 素のまま模す — Playwright/chromium の実ブラウザには元々 `process` が無い)。
-// shim に頼っていた旧版は「NODE_ENV の baked/非-baked」という限定的な差異しか
-// 見ておらず、本来問題だった「`process` が無いブラウザで min が正しく無警告になるか」
-// を検証できていなかった。
-//
+// このテストは `window.process` を注入しない (Playwright/chromium の実ブラウザには元々 `process` が無い)。
 // dist は事前にビルドされている必要がある (package.json の `pretest:browser`)。
-//
-// 2.0.0-alpha.11 で契約変更 (パイロット第 9 号 App-A の push 前指摘、統括確認済み):
-// 深い代入の警告は代入した瞬間ではなく「同じタスクの終わりに再描画が発火しなかったと
-// 確定した時」(queueMicrotask 1 回) に遅延するようになった (src/reactivity.ts の
-// wrapDeepWarn 定義直前のコメント参照)。実ブラウザでもこの遅延が dev IIFE
-// (`.iife.js`) に正しく効いていること、および「深い代入 → 同じタスク内でトップレベル
-// を差し替えて発火」(v1 canon) が無警告になることを確認する。
 import { describe, expect, it, vi } from 'vitest';
 import { commands } from '@vitest/browser/context';
-import { flush, flushMicrotasks, setupApp } from '../_helpers/dom.js';
+import { flush, setupApp } from '../_helpers/dom.js';
 
 interface RicdomGlobal {
   createApp: (target: string | Element, state: object, render: (s: never) => unknown) => Record<string, unknown>;
@@ -46,143 +26,92 @@ const loadScript = (code: string): void => {
   document.head.appendChild(script);
 };
 
-describe('実ブラウザ (process 未定義): dev IIFE (.iife.js) は深い代入で warn する / production (.iife.min.js) は warn しない', () => {
-  it('window.process が存在しないこと (このテストの前提)', () => {
-    expect((window as unknown as { process?: unknown }).process).toBeUndefined();
-  });
+const loadCore = async (file: string): Promise<RicdomGlobal> => {
+  loadScript(await commands.readFile(file));
+  const ricdom = (window as unknown as { ricdom?: RicdomGlobal }).ricdom;
+  expect(ricdom).toBeTruthy();
+  return ricdom!;
+};
 
-  it('dist/ricdom.iife.js (dev、__RICDOM_DEV__=true 焼き込み) は深い代入 (2 段目) で console.warn する', async () => {
-    const code = await commands.readFile('dist/ricdom.iife.js');
-    loadScript(code);
+it('window.process が存在しないこと (このテストの前提)', () => {
+  expect((window as unknown as { process?: unknown }).process).toBeUndefined();
+});
 
-    const ricdom = (window as unknown as { ricdom?: RicdomGlobal }).ricdom;
-    expect(ricdom).toBeTruthy();
+describe('実ブラウザ (process 未定義): 開発用だけの警告は、開発用の IIFE でだけ出る', () => {
+  // 初回の描画は前と比べないので、key の重複は 2 回目の描画で知らせる (tests/keyReconciliation.test.ts)。
+  const sameKeys = (s: never): unknown => ({ tag: 'ul', children: [{ tag: 'li', key: 'a', children: [String((s as { n: number }).n)] }, { tag: 'li', key: 'a' }] });
 
+  it('dist/ricdom.iife.js (__RICDOM_DEV__=true) は、兄弟の key の重複を警告する', async () => {
+    const ricdom = await loadCore('dist/ricdom.iife.js');
     setupApp();
-    // obj.nested.prop への代入は 2 段目 (未追跡) — dev ビルドでは読み出し時に
-    // 警告用 Proxy で包まれ、set で console.warn する (src/reactivity.ts の wrapDeepWarn)。
-    const handle = ricdom!.createApp('#app', { obj: { nested: { prop: 1 } } }, () => ({ tag: 'div' })) as {
-      obj: { nested: { prop: number } };
-    };
-    await flush();
-
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    handle.obj.nested.prop = 2; // 2 段目への代入 (未追跡 = 再描画はトリガーされない)
-    expect(warnSpy).not.toHaveBeenCalled(); // 代入した瞬間はまだ警告しない (発火忘れと確定していない)
-    await flushMicrotasks(); // 同じタスクの終わりに発火が起きなかったと確定 → ここで初めて警告
-    expect(warnSpy).toHaveBeenCalled();
-    expect(warnSpy.mock.calls.some((call) => String(call[0]).includes('was not followed by a redraw'))).toBe(true);
+    const app = ricdom.createApp('#app', { n: 0 }, sameKeys) as { n: number };
+    app.n = 1; // 重複は 2 回目の描画 (前と比べるとき) に分かる
+    await flush();
+    expect(warnSpy.mock.calls.some((call) => String(call[0]).includes('two siblings have the same key'))).toBe(true);
     warnSpy.mockRestore();
   });
 
-  it('dist/ricdom.iife.min.js (production、__RICDOM_DEV__=false 焼き込み) は process が無くても同じ深い代入で console.warn しない', async () => {
-    const code = await commands.readFile('dist/ricdom.iife.min.js');
-    loadScript(code);
-
-    const ricdom = (window as unknown as { ricdom?: RicdomGlobal }).ricdom;
-    expect(ricdom).toBeTruthy();
-
+  it('dist/ricdom.iife.min.js (__RICDOM_DEV__=false) は、process が無くても警告しない', async () => {
+    const ricdom = await loadCore('dist/ricdom.iife.min.js');
     setupApp();
-    const handle = ricdom!.createApp('#app', { obj: { nested: { prop: 1 } } }, () => ({ tag: 'div' })) as {
-      obj: { nested: { prop: number } };
-    };
-    await flush();
-
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    handle.obj.nested.prop = 2;
-    await flushMicrotasks();
+    const app = ricdom.createApp('#app', { n: 0 }, sameKeys) as { n: number };
+    app.n = 1; // 重複は 2 回目の描画 (前と比べるとき) に分かる
+    await flush();
     expect(warnSpy).not.toHaveBeenCalled();
     warnSpy.mockRestore();
   });
 });
 
-// 2.0.0-alpha.11: 配列経由の深い代入も dev IIFE では警告する (App-A の最小再現、
-// src/reactivity.ts の wrapDeepWarn 定義直前のコメント参照)。list 状 state
-// (`pages[]`) の最も深い代入パターンを実ブラウザ (process 未定義) で確認する。
-interface RicdomAppGlobal {
-  createApp: (
-    target: string | Element,
-    state: object,
-    render: (s: never) => unknown,
-  ) => { pages: Array<{ page: { width: number } }> };
-}
+describe.each(['dist/ricdom.iife.js', 'dist/ricdom.iife.min.js'])('実ブラウザ: %s で、読んだ物と入る物', (file) => {
+  type Page = { page: { width: number } };
+  type Handle = { pages: Page[]; cur: { n: number }; hist: unknown[]; obj: { nested: { prop: number } } };
 
-describe('実ブラウザ (process 未定義): 配列経由の深い代入は dev IIFE で warn する / production では warn しない・配列は素通し', () => {
-  it('dist/ricdom.iife.js (dev) は app.pages[0].page.width = 1 だけで完結すると console.warn する (深い代入のみ → 1)', async () => {
-    const code = await commands.readFile('dist/ricdom.iife.js');
-    loadScript(code);
-
-    const ricdom = (window as unknown as { ricdom?: RicdomAppGlobal }).ricdom;
-    expect(ricdom).toBeTruthy();
-
+  const start = async (): Promise<{ handle: Handle; raw: { pages: Page[]; cur: { n: number }; hist: unknown[] }; renders: () => number }> => {
+    const ricdom = await loadCore(file);
     setupApp();
-    const handle = ricdom!.createApp('#app', { pages: [{ page: { width: 100 } }] }, () => ({ tag: 'div' }));
+    let count = 0;
+    const raw = { pages: [{ page: { width: 1 } }], cur: { n: 1 }, hist: [] as unknown[], obj: { nested: { prop: 1 } } };
+    const handle = ricdom.createApp('#app', raw, () => {
+      count++;
+      return { tag: 'div' };
+    }) as unknown as Handle;
     await flush();
+    return { handle, raw, renders: () => count };
+  };
 
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    handle.pages[0]!.page.width = 1;
-    expect(warnSpy).not.toHaveBeenCalled(); // 代入した瞬間はまだ警告しない
-    await flushMicrotasks();
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy.mock.calls[0]![0]).toContain('pages[0].page.width');
-    warnSpy.mockRestore();
-  });
-
-  it('dist/ricdom.iife.js (dev) は深く書いてから同じタスク内でトップレベルを差し替えると warn しない (深い代入 + spread → 0、v1 canon)', async () => {
-    const code = await commands.readFile('dist/ricdom.iife.js');
-    loadScript(code);
-
-    const ricdom = (window as unknown as { ricdom?: RicdomAppGlobal }).ricdom;
-    expect(ricdom).toBeTruthy();
-
-    setupApp();
-    const handle = ricdom!.createApp('#app', { pages: [{ page: { width: 100 } }] }, () => ({ tag: 'div' }));
-    await flush();
-
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    handle.pages[0]!.page.width = 1; // 深く書く (代入が先)
-    handle.pages = [...handle.pages]; // 同じタスク内でトップレベルを差し替えて発火 (発火が後)
-    await flushMicrotasks();
-    expect(warnSpy).not.toHaveBeenCalled();
-    warnSpy.mockRestore();
-  });
-
-  it('dist/ricdom.iife.js (dev) では state から読んだ配列は Proxy 化されており structuredClone が throw する (副作用の FACT)', async () => {
-    const code = await commands.readFile('dist/ricdom.iife.js');
-    loadScript(code);
-
-    const ricdom = (window as unknown as { ricdom?: { createApp: (t: string, s: object, r: () => unknown) => { arr: number[] } } })
-      .ricdom;
-    setupApp();
-    const handle = ricdom!.createApp('#app', { arr: [1, 2, 3] }, () => ({ tag: 'div' }));
-    await flush();
-
-    expect(() => structuredClone(handle.arr)).toThrow();
-  });
-
-  it('dist/ricdom.iife.min.js (production) は process が無くても app.pages[0].page.width = 1 で console.warn しない・要素は Proxy で包まれない', async () => {
-    const code = await commands.readFile('dist/ricdom.iife.min.js');
-    loadScript(code);
-
-    const ricdom = (window as unknown as { ricdom?: RicdomAppGlobal }).ricdom;
-    expect(ricdom).toBeTruthy();
-
-    setupApp();
-    const rawPages = [{ page: { width: 100 } }];
-    const handle = ricdom!.createApp('#app', { pages: rawPages }, () => ({ tag: 'div' }));
-    await flush();
-
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    handle.pages[0]!.page.width = 1; // 代入自体は行われる (production と同じ結果)
-    await flushMicrotasks();
-    expect(warnSpy).not.toHaveBeenCalled();
-    expect(handle.pages[0]!.page.width).toBe(1);
-    // 要素は Proxy で包まれないので structuredClone できる (dev との対比)。配列そのものは
-    // 1 段目の追跡の Proxy なので、本番用でも structuredClone できない (alpha.47、設計書 §75)。
+  it('2 段目より深い所は入れた物そのもの: indexOf・=== で見つかり、structuredClone できる', async () => {
+    const { handle, raw } = await start();
+    const first = raw.pages[0]!;
+    expect(handle.pages.indexOf(first)).toBe(0);
+    expect(handle.pages[0]).toBe(first);
+    expect(handle.pages[0]!.page).toBe(first.page);
     expect(() => structuredClone(handle.pages[0])).not.toThrow();
-    expect(() => structuredClone(handle.pages)).toThrow();
-    expect(() => structuredClone(rawPages)).not.toThrow();
+    expect(() => structuredClone(handle.pages)).toThrow(); // 1 段目の値そのものは追跡の Proxy
+  });
+
+  it('2 段目より深い所への代入は描き直さず、警告もしない', async () => {
+    const { handle, renders } = await start();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const before = renders();
+    handle.obj.nested.prop = 2;
+    handle.pages[0]!.page.width = 5;
+    await flush();
+    expect(renders()).toBe(before);
+    expect(warnSpy).not.toHaveBeenCalled();
     warnSpy.mockRestore();
+  });
+
+  it('push と spread で同じ物 (読んだ Proxy) が入り、写して入れれば Proxy は入らない', async () => {
+    const { handle, raw } = await start();
+    handle.hist.push(handle.cur);
+    handle.hist = [...handle.hist, handle.cur];
+    expect(raw.hist[0]).toBe(handle.cur);
+    expect(raw.hist[1]).toBe(handle.cur);
+    expect(() => structuredClone(raw)).toThrow();
+    handle.hist = [{ ...handle.cur }];
+    expect(() => structuredClone(raw)).not.toThrow();
   });
 });
 

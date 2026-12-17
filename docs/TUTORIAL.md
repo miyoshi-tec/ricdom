@@ -28,7 +28,7 @@ much easier. Even so, there was someone who felt it was "still far from comforta
 is me), and what came out of that feeling is JAVIS.js, and its third generation is ricdom.
 
 ricdom does not sell itself on being feature-rich. Quite the opposite: its selling point is being
-**simple and lightweight**. The core is about 5.4KB gzipped, and it asks for no build step on your
+**simple and lightweight**. The core is about 5.3KB gzipped, and it asks for no build step on your
 side. It runs with a single `<script>` tag.
 
 - **ricdom**: pronounced "rick-dom". It is short for **Real-time Control DOM**: a DOM that you
@@ -962,8 +962,7 @@ this.
   (`s.user = { ...s.user, address: { ...s.user.address, city: 'y' } }`). An array follows the same
   rule: `s.items.push(x)` and `s.items[i] = x` are tracked (chapter 12), `s.items[i].done = true` is
   not. This is why chapter 10 replaced the array after moving the points inside it (`p.x += …`).
-  In the development build, a `console.warn` tells you about a deep assignment that did not lead to
-  a re-render
+  An assignment that deep is plain JavaScript and does not reach ricdom, so nothing tells you about it
 - **`key`**: a key for reusing the DOM when a list is reordered. Make it unique among siblings
 - **Islands**: write `div({ island: true })` and ricdom does not touch the inside. It is the place for `<canvas>` or external libraries
 - **UI components `ricdom/ui`**: 30 components, such as buttons, inputs, dialog, menu, popover,
@@ -995,4 +994,4 @@ of each point in ricdom (v2).
 | I want local CSS | The CSS is distributed as one file + the `--ric-*` CSS variables. A theme belongs to an app, `createTheme()` in its state (different themes can coexist on the same page) |
 
 The advantages (light, easy to use, fast because it updates the DOM directly) are carried over as
-they are. The core is about 5.4KB gzipped.
+they are. The core is about 5.3KB gzipped.

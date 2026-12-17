@@ -4,7 +4,6 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { createReactiveState } from '../src/reactivity.js';
-import { captureConsole } from './_helpers/console.js';
 import { flushMicrotasks } from './_helpers/dom.js';
 
 describe('createReactiveState', () => {
@@ -24,18 +23,13 @@ describe('createReactiveState', () => {
     expect(state.user.name).toBe('b');
   });
 
-  it('2段目以降 (プロパティのプロパティ) への代入は notify されない (開発時は、描き直しが続かなかったことを知らせる)', async () => {
-    const warn = captureConsole('warn');
+  it('2段目以降 (プロパティのプロパティ) への代入は notify されない。ricdom を通らないので警告もしない (alpha.49、設計書 §79)', async () => {
     const notify = vi.fn();
     const state = createReactiveState({ user: { address: { city: 'Tokyo' } } }, notify);
-    state.user.address.city = 'Osaka'; // 代入自体は行われる (production と同じ結果)
+    state.user.address.city = 'Osaka'; // ただの JavaScript の代入
     expect(notify).not.toHaveBeenCalled();
     expect(state.user.address.city).toBe('Osaka');
-    // 警告は、同じタスクの終わり (queueMicrotask) に出る。詳しい条件は tests/devDeepAssignWarning.test.ts
-    await flushMicrotasks();
-    expect(warn.messages().length).toBe(1);
-    expect(warn.said('the assignment to "user.address.city" was not followed by a redraw')).toBe(true);
-    warn.restore();
+    await flushMicrotasks(); // 受け取っていない警告があれば tests/_helpers/setupUnit.ts が落とす
   });
 
   it('1 段目の配列は、1 段目のオブジェクトと同じに中の代入も追跡する (alpha.47、設計書 §75)', () => {
@@ -73,17 +67,6 @@ describe('createReactiveState', () => {
     const state = createReactiveState({ model: new Model() }, notify);
     state.model.n = 1;
     expect(notify).toHaveBeenCalledTimes(1);
-  });
-
-  it('深い代入の警告は、その state の形に合った書き方を勧める', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const state = createReactiveState({ user: { address: { city: 'a' } }, list: [{ n: 1 }] }, vi.fn());
-    state.user.address.city = 'b';
-    state.list[0]!.n = 2;
-    await Promise.resolve();
-    expect(warn.mock.calls.map((c) => String(c[0]).includes('app.user = { ...app.user }'))).toEqual([true, false]);
-    expect(String(warn.mock.calls[1]![0])).toContain('app.list = [...app.list]');
-    warn.mockRestore();
   });
 
   it('ignore 配下への代入は notify されない', () => {

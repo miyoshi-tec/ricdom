@@ -6,7 +6,7 @@
 //
 // 包むのは配列そのものだけで、要素は元の物のまま返す (`indexOf` や `===` が今までどおり
 // 使える)。2 段目より深い所 (`s.users[i].name = …`、2 次元の盤の `s.grid[r][c] = …`) は、
-// 今までどおり追跡しない。開発用のビルドは警告する。
+// 今までどおり追跡しない。開発用のビルドの警告は 2.0.0-alpha.49 で廃止した (設計書 §79)。
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createReactiveState } from '../src/reactivity.js';
@@ -77,36 +77,23 @@ describe.each(['production', 'development'])('1 段目の配列 (%s)', (env) => 
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
-  it('2 段目より深い所 (s.users[i].name、s.grid[r][c]) は追跡しない。開発用のビルドだけ警告する', async () => {
+  it('2 段目より深い所 (s.users[i].name、s.grid[r][c]) は追跡しない。警告もしない', async () => {
     const notify = vi.fn();
     const s = createReactiveState({ users: [{ name: 'a' }], grid: [[0, 0], [0, 0]] }, notify);
     s.users[0]!.name = 'z';
     s.grid[1]![1] = 5;
     expect(notify).not.toHaveBeenCalled();
     await flushMicrotasks();
-    const messages = warnSpy.mock.calls.map((c) => String(c[0]));
-    if (env === 'development') {
-      expect(messages.some((m) => m.includes('"users[0].name"'))).toBe(true);
-      expect(messages.some((m) => m.includes('"grid[1][1]"'))).toBe(true);
-    } else {
-      expect(messages).toEqual([]);
-    }
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 
-  it('2 段目の配列のメソッド (s.grid[0].push) は追跡しない。開発用のビルドの警告は、代入と同じ説明', async () => {
+  it('2 段目の配列のメソッド (s.grid[0].push) は追跡しない。警告もしない', async () => {
     const notify = vi.fn();
     const s = createReactiveState({ grid: [[0]] }, notify);
     s.grid[0]!.push(1);
     expect(notify).not.toHaveBeenCalled();
     await flushMicrotasks();
-    if (env === 'development') {
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-      const message = String(warnSpy.mock.calls[0]![0]);
-      expect(message).toContain('"grid[0].push()"');
-      expect(message).toContain('only app.x = … and app.x.y = … are tracked');
-    } else {
-      expect(warnSpy).not.toHaveBeenCalled();
-    }
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 
   it('ignore の下の配列は追跡しない', () => {
@@ -116,23 +103,31 @@ describe.each(['production', 'development'])('1 段目の配列 (%s)', (env) => 
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it('state から読んだ物を配列に入れる (s.history.push(s.current)) と、渡したオブジェクトには元の物が入る', () => {
+  it('state から読んだ物を配列に入れる (s.history.push(s.current)) と、読んだ物 (Proxy) が入る。写して入れれば元の形', () => {
+    // 2.0.0-alpha.47〜48 は元の物に入れ替えていた。alpha.49 から「代入した物が、そのまま入る」(設計書 §79)
     const raw = { current: { n: 1 }, history: [] as Array<{ n: number }> };
     const s = createReactiveState(raw, () => {});
     s.history.push(s.current);
     s.history[1] = s.current;
-    expect(raw.history[0]).toBe(raw.current);
-    expect(raw.history[1]).toBe(raw.current);
+    expect(raw.history[0]).toBe(s.current);
+    expect(raw.history[1]).toBe(s.current);
+    expect(() => structuredClone(raw)).toThrow();
+    s.history = [{ ...s.current }];
     expect(() => structuredClone(raw)).not.toThrow();
   });
 
-  it('同じ配列を入れ直す (s.values = s.values) と、渡したオブジェクトには元の配列が入る', () => {
+  it('同じ配列を入れ直す (s.values = s.values) と、読んだ物 (Proxy) が入る。読み出しと追跡は変わらない', () => {
+    const notify = vi.fn();
     const raw = { values: [1, 2] };
-    const original = raw.values;
-    const s = createReactiveState(raw, () => {});
-    s.values = s.values;
-    expect(raw.values).toBe(original);
-    expect(() => structuredClone(raw)).not.toThrow();
+    const s = createReactiveState(raw, notify);
+    const read = s.values;
+    s.values = read;
+    expect(raw.values).toBe(read);
+    expect(s.values).toBe(read); // 同じ元の物には、同じ Proxy を返す
+    notify.mockClear();
+    s.values.push(3);
+    expect(notify).toHaveBeenCalled();
+    expect(s.values).toEqual([1, 2, 3]);
   });
 });
 

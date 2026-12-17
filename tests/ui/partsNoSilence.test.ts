@@ -1,7 +1,7 @@
 // 文書とサンプルを新しい記法に書き直している間に見つけた 3 件 (設計書 §70.12)。
 // どれも「黙って違う動きをする」か「理由のない警告が出る」もの。
 //   1. 部品が自分で深い場所に書いて、描き直しも頼んだのに、「was not followed by a redraw」が出る
-//      (tweakPanel のフォルダの中の値。alpha.44 でも同じ)
+//      (tweakPanel のフォルダの中の値。alpha.44 でも同じ。この警告そのものは alpha.49 で廃止した)
 //   2. 部品が決める既定値 (dialog の open = false など) が、最初の描画まで props に無い
 //   3. (2.0.0-alpha.48 で変わった) 開いたのに render の中で描いていない dialog / popup (今の menu) / dropdown (今の popover) は、何も出ないか、空で出ていた。
 //      今は、画面に場所の無い部品は描かなくても動く (tests/ui/partsNoPlace.test.ts、設計書 §77)
@@ -21,8 +21,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe('部品が深い場所に書いて描き直しを頼んだとき、発火忘れの警告は出ない', () => {
-  it('tweakPanel のフォルダの中の値を変えても、警告が出ない (画面は変わる)', async () => {
+describe('部品が深い場所に書いて描き直しを頼んだとき', () => {
+  it('tweakPanel のフォルダの中の値を変えると、画面が変わり、警告は出ない', async () => {
     const root = setupApp();
     const app = createApp(
       '#app',
@@ -36,16 +36,10 @@ describe('部品が深い場所に書いて描き直しを頼んだとき、発�
     await flush();
     expect(app.params.border.on).toBe(false);
     expect(root.querySelector('output')!.textContent).toBe('{"top":1,"border":{"on":false}}');
-    expect(warn.matching('was not followed by a redraw')).toEqual([]);
+    expect(warn.messages()).toEqual([]);
   });
 
-  it('アプリが深い場所に書いただけのとき (描き直しを頼んでいない) は、今までどおり警告が出る', async () => {
-    setupApp();
-    const app = createApp('#app', { params: { border: { on: true } } }, (s) => String(s.params.border.on));
-    app.params.border.on = false;
-    await flushMicrotasks();
-    expect(warn.matching('was not followed by a redraw')).toHaveLength(1);
-  });
+  // アプリが深い場所に書いただけのときの警告は、2.0.0-alpha.49 で廃止した (設計書 §79)。
 });
 
 describe('部品が決める既定値は、作った時から props にある', () => {

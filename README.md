@@ -145,7 +145,7 @@ branch always holds the latest released alpha. To pin an exact version instead, 
 | Preact + htm | tagged templates | VDOM diff (+ Signals) | ~4KB | yes | yes | npm/CDN |
 | Solid.js | JSX | signals (no VDOM) | ~7.6KB | **no** | first-class | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM diff, manual redraw | ~8.8KB | yes | bundled | npm/CDN |
-| **ricdom** | **function calls (`tags.div(...)`) that return plain objects** | **Proxy (shallow + dev warnings)** | **~5.4KB (core)** | yes | first-class | npm/jsDelivr (alpha) |
+| **ricdom** | **function calls (`tags.div(...)`) that return plain objects** | **Proxy (shallow)** | **~5.3KB (core)** | yes | first-class | npm/jsDelivr (alpha) |
 
 What ricdom combines: a UI tree made of plain objects (you can also write, store or load the
 objects themselves), state you change by plain assignment, and no required build step. (ricdom is in alpha: on npm it
@@ -156,7 +156,7 @@ is published under the `alpha` tag — see [Quick start](#quick-start).)
 - **`ricdom`** — the core: plain-object tree → real DOM, the tag functions (`tags`) and
   `component()`, shallow-Proxy reactivity, a
   render scheduler with an rAF+timeout backstop, islands for externally-managed subtrees.
-  The core bundle is about 5.4KB gzipped.
+  The core bundle is about 5.3KB gzipped.
 - **`ricdom/ui`** — 30 components (buttons, inputs, layout, markdown/code display, dialog,
   menu, popover, toast, tooltip, splitter, tabs, accordion, a dat.GUI-style tweak panel,
   and more). The interactive ones follow the WAI-ARIA APG patterns (focus trap, roving

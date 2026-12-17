@@ -14,7 +14,7 @@
 import type { App, CreateAppOptions, Host, RenderFn, RicElementNode, RicNode, Part } from './types.js';
 import { buildDomNode, holdFocus, patchChildren } from './dom.js';
 import { createRenderScheduler } from './scheduler.js';
-import { bakedDevMode, clearPendingDeepWarnings, createReactiveState, isDevMode } from './reactivity.js';
+import { bakedDevMode, createReactiveState, isDevMode, toRaw } from './reactivity.js';
 
 // =====================================================================
 // NOOP App (設計書 §3.6、v1 の NOOP_PROXY を型付きで再定義)
@@ -355,16 +355,6 @@ const createResolvedApp = <S extends object>(
 
   const apiRenderNow = (): void => {
     if (isDestroyed) return;
-    // renderNow() は reactiveState の Proxy trap を経由せず直接描画するため、深い
-    // 代入の発火忘れ pending (src/reactivity.ts) が自動では破棄されない。この直後の
-    // doRender() が state 全体を再読むので、その場で書いた深い変更も反映される
-    // (= 通常の notify で発火したのと同じ結果) → pending を明示的に破棄する。
-    // dev ガードを掛けても (esbuild の DCE を実測で確認済み) この 1 行はモジュール
-    // 境界をまたぐ関数呼び出しのため折り畳まれず production からも消えない
-    // (isDevMode 定義直前のコメントの「関数境界を越えると DCE が止まる」と同種)。
-    // clearPendingDeepWarnings 自体が WeakMap.get の no-op で production でも
-    // 無害なため、isDevMode() 単体と同じ「小さな例外」として無条件に呼ぶ。
-    clearPendingDeepWarnings(state);
     cancelPending(); // 保留中の rAF/バックストップを解除し、二重描画を防ぐ (v1 踏襲)
     doRender();
   };
@@ -382,11 +372,7 @@ const createResolvedApp = <S extends object>(
   // 公開の口は無い: 登録の方法は「state の 1 段目に置く」の 1 つだけ。置かれていない部品は host を
   // 受け取れないので、部品側が「初回だけ console.error して何も描画しない」ことで知らせる。
   // 部品に渡す notify。部品が深い場所に書いてから呼ぶことがある (tweakPanel のフォルダの中の値)。
-  // 描き直しを頼んでいるので、深い代入の「発火忘れ」の保留は捨てる (renderNow と同じ扱い)。
-  const partNotify = (): void => {
-    clearPendingDeepWarnings(state);
-    scheduleRender();
-  };
+  const partNotify = scheduleRender;
   const register = (part: Part): void => {
     if (isDestroyed) return;
     if (registeredParts.has(part)) return; // 二重登録は no-op (べき等)
@@ -409,9 +395,11 @@ const createResolvedApp = <S extends object>(
   // state の 1 段目に置いた部品は、置いた時点で登録する。
   // 部品 = attach を持つ関数。キーへの代入で入れ替え、キーの削除で外す。
   // 破棄は、その部品を持つ最後のキーが無くなったときだけ (別のキーへ移しただけでは破棄しない)。
+  // 代入した物がそのまま入るので、キーに入っているのは app.a で読んだ Proxy のこともある (`app.b = app.a`)。
+  // 部品は元の物で覚え、元の物で比べる (src/reactivity.ts の toRaw)。
   const isPart = (v: unknown): v is Part => typeof v === 'function' && 'attach' in v;
   const dropPart = (part: unknown): void => {
-    if (isPart(part) && !Object.values(state).includes(part) && registeredParts.delete(part)) {
+    if (isPart(part) && !Object.values(state).map(toRaw).includes(part) && registeredParts.delete(part)) {
       pendingAttachParts.delete(part);
       part.dispose?.();
     }
@@ -471,9 +459,9 @@ const createResolvedApp = <S extends object>(
         console.error(`ricdom: "${String(prop)}" is a reserved name and cannot be assigned.`);
         return true;
       }
-      const before = (state as Record<PropertyKey, unknown>)[prop];
+      const before = toRaw((state as Record<PropertyKey, unknown>)[prop]);
       const done = Reflect.set(target, prop, value);
-      const after = (state as Record<PropertyKey, unknown>)[prop];
+      const after = toRaw((state as Record<PropertyKey, unknown>)[prop]);
       if (before !== after) {
         dropPart(before);
         if (isPart(after)) register(after);
@@ -482,7 +470,7 @@ const createResolvedApp = <S extends object>(
     },
     deleteProperty(target, prop) {
       if (RESERVED_KEYS.has(prop as string)) return true; // 予約キーの削除は無視する
-      const before = (state as Record<PropertyKey, unknown>)[prop];
+      const before = toRaw((state as Record<PropertyKey, unknown>)[prop]);
       const done = Reflect.deleteProperty(target, prop);
       dropPart(before);
       return done;
@@ -493,7 +481,7 @@ const createResolvedApp = <S extends object>(
   // ownPortal は通常 PORTAL_SENTINEL 経由で初回 doRender() の中で初めて portalEl が確定する
   // (attach() もそれ以降) が、初回 render から部品を描くには、その前に portal が要る。
   // 部品があるときだけ、ここで前倒しして 1 回だけ作る (無ければ、今までどおり初回 render で作る)。
-  const initialParts = Object.values(state).filter(isPart);
+  const initialParts = Object.values(state).map(toRaw).filter(isPart);
   if (initialParts.length) {
     if (ownPortal && portalEl === null) {
       targetEl.innerHTML = ''; // 初回 doRender() 側の「初回だけクリア」を前倒しする
