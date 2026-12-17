@@ -26,11 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   through a stored Proxy schedules a render (until `unmount()`). SPEC §3 has the facts, including
   what a spread copy and a JSON round trip keep and lose.
 - Sizes (gzip): `ricdom.iife.min.js` 5,359 → 5,319 B, `ricdom.iife.js` 9,693 → 8,500 B.
-
-From a request by an AI writing a sudoku game: run its own code on a change without leaving
-`bind…`, and without a new API.
-
-- **A handler of the same name given to `bind…` is called after the new value is in the state.**
+- **A handler of the same name given to `bind…` is called after the new value is in the state**
+  (from a request by an AI writing a sudoku game: run its own code on a change without leaving
+  `bind…`, and without a new API).
   `oninput` for `bindInput`, `bindTextarea`, `bindRange` and `bindColor`; `onchange` for
   `bindCheckbox`, `bindSelect` and `bindRadiobutton`. Until `2.0.0-alpha.48` it was ignored, and
   the development build warned `"oninput" given to bindInput is not used`. **A handler that an app
@@ -59,6 +57,8 @@ From a request by an AI writing a sudoku game: run its own code on a change with
   and against each other: the first and second level of the state are named the same way
   everywhere, two warnings that the production build also prints are listed, and the sizes and
   counts are measured again.
+- `THIRD_PARTY_NOTICES.md` now also says that the open and close arrow of the accordion and the
+  tweak panel in `ricdom/ui` has the same shape as Feather's `chevron-down`.
 
 ## [2.0.0-alpha.48] — The name of a component says how to use it; `trigger` and `createFocusWhen` are removed
 
