@@ -80,7 +80,7 @@ describe('target 未解決時: DOMContentLoaded を 1 回だけ待つ', () => {
     expect(errorSpy).toHaveBeenCalled();
     // NOOP: 任意のプロパティ読み書き・メソッド呼び出しが throw しない
     expect(() => {
-      const _ = (handle as unknown as Record<string, unknown>).anything;
+      void (handle as unknown as Record<string, unknown>).anything;
       (handle as unknown as Record<string, unknown>).anything = 1;
       handle.renderNow();
     }).not.toThrow();

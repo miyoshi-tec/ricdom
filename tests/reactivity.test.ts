@@ -4,6 +4,8 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { createReactiveState } from '../src/reactivity.js';
+import { captureConsole } from './_helpers/console.js';
+import { flushMicrotasks } from './_helpers/dom.js';
 
 describe('createReactiveState', () => {
   it('トップレベル代入で notify が呼ばれる', () => {
@@ -22,12 +24,18 @@ describe('createReactiveState', () => {
     expect(state.user.name).toBe('b');
   });
 
-  it('2段目以降 (プロパティのプロパティ) への代入は notify されない', () => {
+  it('2段目以降 (プロパティのプロパティ) への代入は notify されない (開発時は、描き直しが続かなかったことを知らせる)', async () => {
+    const warn = captureConsole('warn');
     const notify = vi.fn();
     const state = createReactiveState({ user: { address: { city: 'Tokyo' } } }, notify);
     state.user.address.city = 'Osaka'; // 代入自体は行われる (production と同じ結果)
     expect(notify).not.toHaveBeenCalled();
     expect(state.user.address.city).toBe('Osaka');
+    // 警告は、同じタスクの終わり (queueMicrotask) に出る。詳しい条件は tests/devDeepAssignWarning.test.ts
+    await flushMicrotasks();
+    expect(warn.messages().length).toBe(1);
+    expect(warn.said('the assignment to "user.address.city" was not followed by a redraw')).toBe(true);
+    warn.restore();
   });
 
   it('1 段目の配列は、1 段目のオブジェクトと同じに中の代入も追跡する (alpha.47、設計書 §75)', () => {

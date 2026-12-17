@@ -15,10 +15,10 @@ const pkgVersion = (JSON.parse(readFileSync(new URL('./package.json', import.met
 //
 //  - unit: jsdom 環境 (v1 踏襲: Node 単体では動かないライブラリのため)。tests/browser/ は
 //    実ブラウザ専用の DOM API・タイミング挙動 (badInput 等) に依存するため除外する。
-//  - browser: Playwright (chromium) provider で実ブラウザ上で実行する。v1 でブラウザ固有
-//    だった 3 件 (rAF 停止環境 / select value / 編集中ガード) + IIFE ビルド smoke を
-//    tests/browser/ に置く。dist の smoke テストがあるため、実行前にビルドが要る
-//    (package.json の `pretest:browser` で `npm run build` を回す)。
+//  - browser: Playwright (chromium) provider で実ブラウザ上で実行する。レイアウト・フォーカス・
+//    アニメーション・実際のキーやポインタの入力など、jsdom では確かめられないものを
+//    tests/browser/ に置く (部品ごとのテストと、IIFE ビルドの smoke)。dist の smoke テストが
+//    あるため、実行前にビルドが要る (package.json の `pretest:browser` で `npm run build` を回す)。
 // `test.projects` の各要素は独立した Vite config として解決されるため (ルート直下の
 // `define` が子 project に自動継承されなかった、実測で確認)、`define` は各 project 側
 // (test と同じ階層) に個別に書く。
@@ -32,9 +32,10 @@ export default defineConfig({
         test: {
           name: 'unit',
           environment: 'jsdom',
-          globals: true,
           include: ['tests/**/*.test.ts'],
           exclude: ['tests/browser/**'],
+          // 受け取っていない console.warn / console.error が出たテストを落とす、など (中身はファイルの先頭のコメント)
+          setupFiles: ['tests/_helpers/setupUnit.ts'],
         },
       },
       {
@@ -43,7 +44,6 @@ export default defineConfig({
         },
         test: {
           name: 'browser',
-          globals: true,
           include: ['tests/browser/**/*.test.ts'],
           browser: {
             enabled: true,

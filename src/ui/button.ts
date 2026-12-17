@@ -3,7 +3,7 @@
 // v1 (ric_ui/control/ui_button.js) の camelCase 移植。状態を持たないので、登録は
 // 不要 — props → RicNode の純粋関数 (設計書 §3.4)。
 //
-// rest スプレッド契約 (v1 A15 継承): onClick / id / data-* / aria-* / style 等の任意属性を
+// rest スプレッド契約 (v1 A15 継承): onclick / id / data-* / aria-* / style 等の任意属性を
 // 透過する。rest を先頭に展開してから計算済み tag/class/children で上書きするため、
 // rest から tag や class を渡しても基底クラスは保たれる
 // (rest を最後に置くと class: 'ric-button foo' が rest.class='foo' で上書きされてしまう)。

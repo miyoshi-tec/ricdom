@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createRenderScheduler } from '../src/scheduler.js';
 import { createApp } from '../src/app.js';
-import { flush, setupApp } from './_helpers/dom.js';
+import { setupApp } from './_helpers/dom.js';
 
 describe('createRenderScheduler (低レベル)', () => {
   let originalRaf: typeof requestAnimationFrame;

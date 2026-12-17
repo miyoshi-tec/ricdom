@@ -21,7 +21,7 @@ export type ToastVariant = 'default' | 'success' | 'error' | 'warning' | 'info';
 
 export interface ToastShowOptions {
   variant?: ToastVariant;
-  /** ミリ秒。0 で自動消去なし (Esc/✕ での手動クローズのみ)。既定 3000。 */
+  /** ミリ秒。0 で自動消去なし (✕ での手動クローズのみ)。既定 3000。 */
   duration?: number;
 }
 

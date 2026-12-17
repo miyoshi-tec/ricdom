@@ -5,8 +5,8 @@
 // 2 つの部品は、位置の計算 (popupPosition.ts) と排他 (exclusiveRegistry.ts) は共有していたが、
 // 開閉の状態と後始末を同じ名前の関数 10 個でそれぞれ持っていた。alpha.12 (外側クリックで閉じる)
 // と alpha.28 (スクロールで閉じる、高さの制限) は、同じ変更を 2 か所に入れる必要があった。
-// ここに 1 つにまとめ、部品側には「何を描くか」と部品固有の操作 (popup の矢印キー、openAt の
-// 入口の名前、popover の幅) だけを残す。
+// ここに 1 つにまとめ、部品側には「何を描くか」と部品固有の操作 (menu の矢印キー、popover の幅)
+// だけを残す。
 //
 // ここが持つもの:
 //   - 状態: 開いている / 閉じるアニメーション中 / 実測中、向き (下・上)、位置
@@ -23,9 +23,9 @@ import { bakedDevMode, isDevMode } from './pureHelpers.js';
 import { closeOthers, type Exclusive } from './exclusiveRegistry.js';
 import { clampLeft, computeAnchoredLeft, computeFlipDir, computeFlipDirAt, fitHeight, measuringLeft, type Pos, posToStyle, shouldCloseOnScroll } from './popupPosition.js';
 
-export type FloatingDir = 'below' | 'above';
+type FloatingDir = 'below' | 'above';
 
-export interface FloatingMenuOptions {
+interface FloatingMenuOptions {
   /** 登録先 (未登録なら null)。再描画の依頼と排他の単位に使う。 */
   host: () => Host | null;
   /** portal に描いた本体の要素。 */
@@ -35,45 +35,30 @@ export interface FloatingMenuOptions {
   /** Escape 以外のキー (menu の矢印・Home・End)。開いている間だけ呼ばれる。 */
   onKey?: (ev: KeyboardEvent) => void;
   /** openAt(element) で開くときの指定 (popover の幅)。 */
-  fromElement?: Pick<OpenFromElementOptions, 'minWidthFromElement'>;
+  fromElement?: OpenFromElementOptions;
   /**
    * 開いた・閉じ始めたときに呼ばれる (部品の onOpenChange へ)。reason は 'user' (openAt・外側・Escape・項目)。
    * props.open への代入で閉じたときは呼ばない (部品の共通の仕組みが 'api' で知らせる)。
    */
-  onChange?: (open: boolean, reason: 'user' | 'api') => void;
+  onChange?: (open: boolean, reason: 'user') => void;
 }
 
-export interface OpenFromElementOptions {
-  /**
-   * この要素を「基準要素」として覚える (popup の openAt(element))。基準要素の上の pointerdown では
-   * 閉じない — 閉じると、同じ要素をもう一度押したとき pointerdown で閉じ → click で開き直す、
-   * になって閉じられない。
-   */
-  asAnchor?: boolean;
+interface OpenFromElementOptions {
   /** 本体を基準要素の幅より狭くしない (popover)。 */
   minWidthFromElement?: boolean;
 }
 
-export interface FloatingMenu {
+interface FloatingMenu {
   isOpen(): boolean;
   isClosing(): boolean;
   /** 本体のクラスに付ける向き。 */
   dir(): FloatingDir;
   /** 本体の inline style (位置・高さの制限。実測中は visibility: hidden)。 */
   bodyStyle(): Record<string, string>;
-  /** openAt(element) で覚えた基準要素 (閉じ終わると null)。 */
-  anchorEl(): HTMLElement | null;
   /** 同じ app の中で「1 つ開いたら他を閉じる」ための自分自身。registerExclusive に渡す。 */
   exclusiveSelf: Exclusive;
-  /** 閉じる (フォーカスは戻さない)。 */
-  close(): void;
   /** 閉じて、開いた元の要素へフォーカスを戻す (Escape・項目の選択・同じ要素での openAt)。 */
   closeAndRestoreFocus(): void;
-  /**
-   * 部品の公開メソッド close() 用。フォーカスが本体の中にあれば、開いた元の要素へ戻してから閉じる。
-   * 本体の外にあれば、フォーカスには触らない。
-   */
-  closeFromApi(): void;
   /** 本体の onanimationend に渡す。閉じアニメーションの終わりで片付ける (冪等)。 */
   handleAnimEnd(): void;
   /** 毎 render 呼ぶ: 開いている間だけ document のリスナーを付ける。 */
@@ -112,10 +97,9 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   let keydownBound = false;
   let dismissBound = false;
   let restoreFocusEl: HTMLElement | null = null;
-  // openAt(element) の基準要素 (asAnchor)。閉じ終わったら null に戻す。
+  // openAt(element) の基準要素 = 本体をどの要素の矩形に合わせて置いたか (点で開いたときは null)。
+  // この要素の上の pointerdown では閉じない。スクロールで閉じる判定の基準にもなる。閉じ終わったら null に戻す。
   let anchorEl: HTMLElement | null = null;
-  // 本体をどの要素の矩形に合わせて置いたか (点で開いたときは null)。スクロールで閉じる判定の既定の基準。
-  let placedFrom: HTMLElement | null = null;
 
   const notify = (): void => options.host()?.notify();
   const shown = (): boolean => isOpen && !isClosing;
@@ -145,7 +129,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     if (restoreFocusEl && typeof restoreFocusEl.focus === 'function') restoreFocusEl.focus();
   };
 
-  // アプリから閉じるとき (`s.dd({ open: false })`): 本体の中のボタンから閉じる使い方では、
+  // アプリから閉じるとき (`s.menu.open = false`。下の bindOpen の set から呼ぶ): 本体の中のボタンから閉じる使い方では、
   // そのボタンが本体ごと DOM から消えるので、フォーカスを戻さないと <body> に落ちる。
   // フォーカスが本体の外にあるとき (タイマーや外のボタンから閉じた) は、利用者がいま居る場所から
   // フォーカスを奪わないよう、何もしない。
@@ -190,7 +174,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   // バブリングしないので document の capture で受ける。判定は popupPosition.ts の shouldCloseOnScroll。
   const handleScroll = (ev: Event): void => {
     if (!isOpen || isClosing) return;
-    if (shouldCloseOnScroll(ev.target, placedFrom, options.bodyEl())) close();
+    if (shouldCloseOnScroll(ev.target, anchorEl, options.bodyEl())) close();
   };
 
   const syncListeners = (): void => {
@@ -283,23 +267,20 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   };
 
   // 要素の矩形を基準に開く: 下端の直下に入らなければ上端の直上に反転し、横は要素に揃える。
-  const openFromElement = (el: HTMLElement, opts: OpenFromElementOptions = {}): void => {
-    anchorEl = opts.asAnchor ? el : null;
+  const openFromElement = (el: HTMLElement): void => {
+    anchorEl = el;
     restoreFocusEl = el;
-    placedFrom = el;
     const rect = el.getBoundingClientRect();
-    const minWidth = !!opts.minWidthFromElement;
+    const minWidth = !!options.fromElement?.minWidthFromElement;
     openMeasured(
       (height) => computeFlipDir(rect, height),
       (chosen, measuredW, measuredH) => posFromRect(rect, chosen, minWidth, measuredW, measuredH),
     );
   };
 
-
   // 点を基準に開く。基準要素を持たないので、前回の openAt(element) の値は残さない。
   const openAtPoint = (x: number, y: number, restoreFocusTo: HTMLElement | null): void => {
     anchorEl = null;
-    placedFrom = null;
     restoreFocusEl = restoreFocusTo;
     openMeasured(
       (height) => computeFlipDirAt(y, height),
@@ -319,7 +300,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
       }
       // 基準要素として覚える: この要素の上の pointerdown では閉じない (閉じると、同じボタンを
       // もう一度押したとき pointerdown で閉じ → click で開き直す、になり閉じられない)
-      openFromElement(el, { ...options.fromElement, asAnchor: true });
+      openFromElement(el);
       return;
     }
     if (isClosing) return;
@@ -360,11 +341,8 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     },
     dir: () => dir,
     bodyStyle: () => ({ ...posToStyle(pos), ...(isMeasuring ? { visibility: 'hidden' } : {}) }),
-    anchorEl: () => anchorEl,
     exclusiveSelf,
-    close,
     closeAndRestoreFocus,
-    closeFromApi,
     handleAnimEnd,
     syncListeners,
     openAt,

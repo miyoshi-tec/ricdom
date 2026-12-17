@@ -16,7 +16,7 @@
 //
 // 使い方:
 //   置く: createApp('#app', { acc: createUiAccordion({ value: ['a'], items: [{ key: 'a', label: 'A', children: … }] }) }, …)
-//   描く: s.acc()   変える: s.acc({ value: ['a', 'b'] })   読む: s.acc.props.value
+//   描く: s.acc()   変える: s.acc({ value: ['a', 'b'] })   読む: s.acc.value
 //   アプリが値を持つ: createUiAccordion({ items, value: (s) => s.sections, onValueChange: (next) => { app.sections = next; } })
 
 import type { RicNode } from '../types.js';
@@ -48,9 +48,7 @@ export interface AccordionProps {
   onValueChange?: (next: string[], detail: { reason: 'user' | 'api'; key?: string }) => void;
 }
 
-export interface AccordionInstance extends Component<AccordionProps> {
-  /** 指定した key のパネルが開いているか */
-}
+export interface AccordionInstance extends Component<AccordionProps> {}
 
 let nextAccordionId = 0;
 
@@ -120,7 +118,6 @@ export const createUiAccordion: (...args: CreateArgs<AccordionProps>) => Accordi
       }),
     );
   });
-
 
   return guard.expose(inst);
 };

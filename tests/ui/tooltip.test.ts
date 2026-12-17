@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiTooltip } from '../../src/ui/tooltip.js';
-import { flush, place, setupApp } from '../_helpers/dom.js';
+import { flush, place, pressKey, setupApp } from '../_helpers/dom.js';
 
 describe('createUiTooltip: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
@@ -78,7 +78,7 @@ describe('createUiTooltip: aria-describedby / 表示', () => {
     await flush();
     expect(app.querySelector('[role="tooltip"]')).not.toBeNull();
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    pressKey(document, 'Escape');
     await flush();
     expect(app.querySelector('[role="tooltip"]')).toBeNull();
 

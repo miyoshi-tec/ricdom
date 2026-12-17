@@ -633,7 +633,7 @@ describe('createUiTweakPanel: leaf row の安定フック (data-ricdom-role="twe
 
 describe('createUiTweakPanel: dispose', () => {
   it('unmount 後は再度呼んでも描画されない', async () => {
-    const app = setupApp();
+    setupApp();
     let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { a: 1 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));

@@ -16,13 +16,14 @@ import { createMenu } from '../../src/ui/menu.js';
 import { createUiTabs } from '../../src/ui/tabs.js';
 import { createTheme } from '../../src/ui/theme.js';
 import { createToast } from '../../src/ui/toast.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { captureConsole, type CapturedConsole } from '../_helpers/console.js';
+import { flush, pressKey, setupApp } from '../_helpers/dom.js';
 
-let warn: ReturnType<typeof vi.spyOn>;
-const warnings = (): string[] => warn.mock.calls.map((c) => String(c[0]));
-const noPlace = (): string[] => warnings().filter((w) => w.includes('has no place on the page'));
+let warn: CapturedConsole;
+const warnings = (): string[] => warn.messages();
+const noPlace = (): string[] => warn.matching('has no place on the page');
 beforeEach(() => {
-  warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  warn = captureConsole('warn');
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -60,7 +61,7 @@ describe('dialog は、render で呼ばなくても動く', () => {
     const app = createApp('#app', { dlg: createDialog({ title: 't', onOpenChange: (next: boolean, d: { reason: string }) => seen.push([next, d.reason]) }, 'body') }, () => 'page');
     app.dlg.open = true;
     await flush();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    pressKey(document, 'Escape');
     await flush();
     expect(app.dlg.open).toBe(false);
     expect(seen).toEqual([[true, 'api'], [false, 'escape']]);
@@ -238,18 +239,13 @@ describe('画面に場所の無い部品を render で呼ぶと、開発用の�
 
 describe('部品の名前 (2.0.0-alpha.48): その場所に出る部品は createUi…、場所の無い部品は create…', () => {
   const NOW = ['createMenu', 'createPopover', 'createUiTabs', 'createUiAccordion', 'createUiCollapseBox', 'createUiSplitter', 'createUiScrollPane', 'createUiTweakPanel', 'createUiTooltip', 'createDialog', 'createToast', 'createTheme'];
-  const GONE = ['createPopup', 'createDropdown', 'createTabs', 'createAccordion', 'createCollapseBox', 'createSplitter', 'createScrollPane', 'createTweakPanel', 'createTooltip'];
+  // 前の名前 (createPopup・createTabs など) を出していないことは tests/removedNames.test.ts が見る
 
   it.each(NOW)('ricdom/ui は %s を出す', (name) => {
     expect(typeof (uiEntry as Record<string, unknown>)[name]).toBe('function');
   });
 
-  it.each(GONE)('ricdom/ui は前の名前 %s を出さない', (name) => {
-    expect(name in uiEntry).toBe(false);
-  });
-
-  it('ricdom/md-editor は createUiMdEditor を出し、前の名前 createMdEditor は出さない', () => {
+  it('ricdom/md-editor は createUiMdEditor を出す', () => {
     expect(typeof mdEditorEntry.createUiMdEditor).toBe('function');
-    expect('createMdEditor' in mdEditorEntry).toBe(false);
   });
 });

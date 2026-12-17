@@ -13,17 +13,14 @@ import { createReactiveState } from '../src/reactivity.js';
 import { flushMicrotasks } from './_helpers/dom.js';
 
 describe.each(['production', 'development'])('1 段目の配列 (%s)', (env) => {
-  let originalNodeEnv: string | undefined;
   let warnSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    originalNodeEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = env;
+    vi.stubEnv('NODE_ENV', env); // テストのあとに tests/_helpers/setupUnit.ts が元に戻す
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    process.env.NODE_ENV = originalNodeEnv;
     warnSpy.mockRestore();
   });
 
@@ -140,15 +137,9 @@ describe.each(['production', 'development'])('1 段目の配列 (%s)', (env) => 
 });
 
 describe('1 段目の配列: 本番用のビルドの同一性と複製', () => {
-  let originalNodeEnv: string | undefined;
-
+  // テストのあとに tests/_helpers/setupUnit.ts が元に戻す
   beforeEach(() => {
-    originalNodeEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'production';
-  });
-
-  afterEach(() => {
-    process.env.NODE_ENV = originalNodeEnv;
+    vi.stubEnv('NODE_ENV', 'production');
   });
 
   it('要素は元の物のまま返す: push した物を indexOf で探せ、=== で比べられる', () => {

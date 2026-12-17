@@ -10,7 +10,7 @@
 // Playwright (devDependency) で各ページを開いて確認する:
 //   - 全ページ: console error / pageerror が 0 件
 //   - examples/*.html (アンダースコア始まり以外): `button[aria-haspopup]` を順にクリックして
-//     開いた popup/dropdown/dialog の本体 rect が viewport 内、Escape で閉じる
+//     開いた menu/dialog (ボタンに付いていれば popover も) の本体 rect が viewport 内、Escape で閉じる
 //   - サンプル (NN-*.html): #ricdom-nav にテーマ <select> (7 択) と言語 <select> (2 択)、
 //     Source ボタンでソースのダイアログが開く、言語/テーマの切替が反映される
 //   - _samples.js の一覧と NN-*.html が 1 対 1 で一致する
@@ -125,9 +125,11 @@ const checkNav = async (page, issues) => {
   return true;
 };
 
-// aria-haspopup の付いたボタン (サンプルではメニューを開くボタン) を順に押して、開いた本体の rect と Escape を確認する。
+// aria-haspopup の付いたボタン (サンプルではメニューを開くボタンと、05 のダイアログを開くボタン) を順に押して、
+// 開いた本体の rect と Escape を確認する。
 // 2.0.0-alpha.48 で開くボタン (trigger) を廃止し、ボタンはアプリが書く。サンプルはメニューのボタンに
-// aria-haspopup="menu" を付ける (ダイアログとポップオーバーのボタンには付けない。これらは tests/browser で確かめる)。
+// aria-haspopup="menu" を、05-dialog-toast.html のダイアログのボタンに aria-haspopup="dialog" を付ける
+// (ポップオーバーのボタンには付けないので、ここでは押さない。tests/browser で確かめる)。
 const checkPopups = async (page, issues) => {
   const openers = await page.locator('button[aria-haspopup]').all();
   const viewport = page.viewportSize() ?? { width: 1280, height: 720 };

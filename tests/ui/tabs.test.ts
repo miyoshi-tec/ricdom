@@ -147,7 +147,7 @@ describe('createUiTabs: 描くたびに value を渡す (アプリが状態を�
 
 describe('createUiTabs: dispose', () => {
   it('unmount 後は再度呼んでも描画されない', async () => {
-    const app = setupApp();
+    setupApp();
     let tabs: ReturnType<typeof createUiTabs>;
     const handle = createApp('#app', {}, () => (tabs ? tabs() : null));
     tabs = place(handle, createUiTabs({ items: ITEMS }));

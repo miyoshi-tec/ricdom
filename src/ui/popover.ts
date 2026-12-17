@@ -8,10 +8,10 @@
 // (Popover 系) として別部品に」)。
 //
 // createMenu との違い: 本体は `role="menu"`/`menuitem` を持つメニューではなく、
-// 汎用 Popover (`aria-haspopup="dialog"` + `aria-expanded` のみ。中身の意味論は
+// 汎用 Popover (本体に role は付けない。開くボタンの `aria-expanded` などはアプリが書く。中身の意味論は
 // consumer に委ねる — matches の listbox 的な役割は持たせない、設計書の指示)。
 // 位置計算 (below/above flip・横 clamp) は `internal/popupPosition.ts` を createMenu と
-// 共有する。排他制御 (1 つ開いたら popup 系全体で他を閉じる) も
+// 共有する。排他制御 (1 つ開いたら浮かぶ部品全体で他を閉じる) も
 // `internal/exclusiveRegistry.ts` を createMenu と共有する。
 //
 // v1 との相違点 (位置計算の簡略化):
@@ -61,8 +61,6 @@ export const createPopover: (...args: CreateArgs<PopoverProps, RicNode, 'open'>)
   const bodyMarker = `ricdom-dropdown-${id}`;
   const guard: AttachGuard = createAttachGuard('createPopover', { topLayer: true, args });
 
-  let bodyChildrenLast: RicNode | RicNode[] = [];
-
   const getBodyEl = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-ricdom-dropdown-id="${bodyMarker}"]`));
 
   // 開閉の状態・外側の操作で閉じる処理・実測して置く処理・openAt は createMenu と共有する
@@ -81,7 +79,7 @@ export const createPopover: (...args: CreateArgs<PopoverProps, RicNode, 'open'>)
   inst.renderPortal = (): RicNode => {
     const h = guard.ensure();
     if (!h) return null;
-    bodyChildrenLast = guard.view(h)[1];
+    const bodyChildren = guard.view(h)[1];
     menu.syncListeners();
     if (!menu.isOpen()) return null;
     return [
@@ -96,7 +94,7 @@ export const createPopover: (...args: CreateArgs<PopoverProps, RicNode, 'open'>)
           style: menu.bodyStyle(),
           onanimationend: menu.handleAnimEnd,
         },
-        bodyChildrenLast,
+        bodyChildren,
       ),
     ];
   };

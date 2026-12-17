@@ -294,7 +294,7 @@ describe('createUiAccordion: 部品が開閉を持つときの onValueChange', (
 
 describe('createUiAccordion: dispose', () => {
   it('unmount 後は再度呼んでも描画されない', async () => {
-    const app = setupApp();
+    setupApp();
     let acc: ReturnType<typeof createUiAccordion>;
     const handle = createApp('#app', {}, () => (acc ? acc() : null));
     acc = place(handle, createUiAccordion({ items: ITEMS }));

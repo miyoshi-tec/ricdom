@@ -28,7 +28,7 @@ describe('createUiMdEditor: 登録忘れの検知 (設計書 A)', () => {
 
 describe('createUiMdEditor: highlight:"none" は uiTextarea と見分けが付かない', () => {
   it('uiTextarea(rest) と deep-equal なノードを返す (ラッパーもミラーも無い)', async () => {
-    const app = setupApp();
+    setupApp();
     let md: ReturnType<typeof createUiMdEditor>;
     const props = { value: 'hello', placeholder: 'memo', class: 'extra', highlight: 'none' as const };
     let node: unknown; // 部品がノードを返すのは render の中だけ (外で呼ぶと、変えるだけで null)

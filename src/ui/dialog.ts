@@ -112,7 +112,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
   const guard: AttachGuard = createAttachGuard('createDialog', { topLayer: true, args });
   const openValue = createPartValue(guard, 'open', false);
 
-  // entered: 開く処理 (背景の inert・初期フォーカス) を済ませたか。openValue との差を render で見て、
+  // entered: 開く処理 (背景の inert・初期フォーカス) を済ませたか。openValue との差を renderPortal で見て、
   // 開く・閉じるの処理を始める。状態を部品が持つときも、アプリが持つときも、同じ 1 本の経路を通る。
   let entered = false;
   let isClosing = false;
@@ -120,10 +120,6 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
   let escBound = false;
   let inertedSiblings: Element[] = [];
   let openerEl: HTMLElement | null = null; // 開く直前にフォーカスのあった要素
-  let widthLast: number | string | undefined;
-  let titleLast = '';
-  let bodyChildrenLast: RicNode | RicNode[] = [];
-  let actionsLast: RicNode[] = [];
 
   const getDialogRootEl = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-ricdom-dialog-id="${dialogRoleAttr}"]`));
 
@@ -291,10 +287,9 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     if (!h) return null;
     // 描くたびの仕事。render の中で s.dlg() が呼ばれたかどうかに関わらず、ここで行う
     const [props, children] = guard.view(h) as [DialogProps, RicNode[]];
-    titleLast = props.title ?? '';
-    bodyChildrenLast = children;
-    actionsLast = props.actions ?? [];
-    widthLast = props.width;
+    const title = props.title ?? '';
+    const actions = props.actions ?? [];
+    const width = props.width;
     returnFocusLast = props.returnFocus;
 
     const open = openValue.read();
@@ -325,7 +320,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
           tabIndex: -1,
           'data-ricdom-role': UI_ROLE.dialog,
           'data-ricdom-dialog-id': dialogRoleAttr,
-          style: widthLast != null ? { width: `min(${typeof widthLast === 'number' ? `${widthLast}px` : widthLast}, 90vw)` } : {},
+          style: width != null ? { width: `min(${typeof width === 'number' ? `${width}px` : width}, 90vw)` } : {},
           onanimationend: (ev: AnimationEvent) => {
             if (isClosing) handleExitAnimationEnd();
             else handleEntranceAnimationEnd(ev);
@@ -333,11 +328,11 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
         },
         div(
           { class: 'ric-dialog__header', 'data-ricdom-role': UI_ROLE.dialogHeader },
-          span({ class: 'ric-dialog__title', id: titleId, 'data-ricdom-role': UI_ROLE.dialogTitle }, titleLast),
+          span({ class: 'ric-dialog__title', id: titleId, 'data-ricdom-role': UI_ROLE.dialogTitle }, title),
           button({ class: 'ric-dialog__close', 'data-ricdom-role': UI_ROLE.dialogClose, 'aria-label': 'Close', onclick: () => requestClose('close-button') }, '✕'),
         ),
-        div({ class: 'ric-dialog__body', id: bodyId, 'data-ricdom-role': UI_ROLE.dialogBody }, bodyChildrenLast),
-        actionsLast.length ? div({ class: 'ric-dialog__footer', 'data-ricdom-role': UI_ROLE.dialogFooter }, actionsLast) : null,
+        div({ class: 'ric-dialog__body', id: bodyId, 'data-ricdom-role': UI_ROLE.dialogBody }, children),
+        actions.length ? div({ class: 'ric-dialog__footer', 'data-ricdom-role': UI_ROLE.dialogFooter }, actions) : null,
       ),
     ];
   };
@@ -350,7 +345,6 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     setInert(false);
     guard.dispose();
   };
-
 
   return guard.expose(inst);
 };

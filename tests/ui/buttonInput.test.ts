@@ -5,8 +5,7 @@
 // 場合には起きない、テストの書き方に起因する型上の制約)。ここでは戻り値の形を
 // 直接言い表すシンプルなローカル型にキャストして回避する。
 
-import { describe, expect, it } from 'vitest';
-import { expectTypeOf } from 'expect-type';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { uiButton } from '../../src/ui/button.js';
 import { uiInput } from '../../src/ui/input.js';
 import type { UiInputProps } from '../../src/ui/input.js';

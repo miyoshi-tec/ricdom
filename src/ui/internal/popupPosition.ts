@@ -1,17 +1,18 @@
-// ricdom/ui — popup 系の位置計算ヘルパー (設計書「共通」節)
+// ricdom/ui — 浮かぶ部品の位置計算ヘルパー (設計書「共通」節)
 //
 // createMenu が自前に持っていた位置計算 (v1 の `_popup_utils.js` 相当:
-// `_make_popup_dir` / `_pos_style` の後継) を、popup.ts / dropdown.ts / tooltip.ts の
-// 3 部品で共有できるようここに切り出す (「重複を作らない」指示への対応)。
+// `_make_popup_dir` / `_pos_style` の後継) を、部品の間で共有できるようここに切り出す
+// (「重複を作らない」指示への対応)。使うのは、createMenu と createPopover が共有する本体
+// (internal/floatingMenu.ts) と、tooltip.ts (Pos と posToStyle だけ)。
 //
 // v1 の `_get_portal_cb` (containing block 探索、`.ric-page` の backdrop-filter を
 // 避けるための祖先探索) は移植しない — v2 には `.ric-page` 概念が無く、
 // createMenu も既に「viewport 基準 (window.innerWidth/innerHeight)」に簡略化して
-// portal を実装していた (v1 との既知の差異、CB 相当の概念が無いため)。dropdown も
+// portal を実装していた (v1 との既知の差異、CB 相当の概念が無いため)。createPopover も
 // 同じ簡略化を踏襲する (最終報告に記載)。
 //
 // v1 の `_get_expand_ref` (アイコンモードの「左右どちらに展開するか」を論理コンテナの
-// 中心で判定する) も同様の理由で移植しない。dropdown は代わりに `clampLeft` で
+// 中心で判定する) も同様の理由で移植しない。createPopover は代わりに `clampLeft` で
 // viewport 内に収める (below/above の flip と同じ「実測してからはみ出しを解消する」
 // 考え方、位置決めの厳密さより「壊れない」ことを優先する v1 の設計思想を継承)。
 
@@ -41,9 +42,9 @@ export const posToStyle = (pos: Pos): Record<string, string> => {
 };
 
 /**
- * スクロールで閉じるべきか (2.0.0-alpha.28、popup / dropdown で共有)。
+ * スクロールで閉じるべきか (2.0.0-alpha.28、createMenu / createPopover で共有)。
  *
- * 浮遊面は開いた瞬間の位置に `position: fixed` で留まるので、基準要素 (トリガーや openAt の要素) が
+ * 浮遊面は開いた瞬間の位置に `position: fixed` で留まるので、基準要素 (openAt に渡した要素) が
  * スクロールで動くと、見た目は別の要素に付いているのに中身は元の対象を指す。App-B の報告では、一覧の
  * 「…」メニューを開いたままホイールでスクロールすると別の行に付いて見え、「ごみ箱へ」で見た目と違う
  * ファイルが消えうる状態だった (wheel は pointerdown ではないので light dismiss も効かない)。
@@ -77,45 +78,42 @@ export const fitHeight = (dir: 'below' | 'above', edge: number, measuredH: numbe
 
 /**
  * below/above の判定 (v1 `_make_popup_dir` 継承)。
- * trigger の下に contentH px 収まるか。収まらなくても上より下のスペースが広ければ below のまま。
+ * 基準の要素 (rect) の下に contentH px 収まるか。収まらなくても上より下のスペースが広ければ below のまま。
  */
 export const computeFlipDir = (rect: DOMRect, contentH: number): 'below' | 'above' => {
   const spaceBelow = window.innerHeight - rect.bottom;
   return spaceBelow >= contentH || spaceBelow >= rect.top ? 'below' : 'above';
 };
 
-/** computeFlipDir の座標版 (v1 `_make_popup_dir_at` 継承)。trigger の rect が無い openAt 用。 */
+/** computeFlipDir の座標版 (v1 `_make_popup_dir_at` 継承)。要素の rect が無い、点で開く openAt 用。 */
 export const computeFlipDirAt = (y: number, contentH: number): 'below' | 'above' => {
   const spaceBelow = window.innerHeight - y;
   return spaceBelow >= contentH || spaceBelow >= y ? 'below' : 'above';
 };
 
 /** 横位置を viewport 内 ([margin, innerWidth - width - margin]) に収める。 */
-export const clampLeft = (left: number, width: number | undefined, margin = 8): number => {
-  if (width === undefined) return left;
+export const clampLeft = (left: number, width: number, margin = 8): number => {
   const maxLeft = Math.max(margin, window.innerWidth - width - margin);
   return Math.min(Math.max(left, margin), maxLeft);
 };
 
 /**
- * トリガー (rect) 基準の横位置計算 (2.0.0-alpha.2、パイロット第 2 号 (App-D) の
- * 実機バグ報告への対応)。`measuredWidth` が未実測 (undefined、初回描画) の間は
- * `rect.left` をそのまま返す (実測前は「とりあえずトリガー左端」で仮置きし、
- * measure 後の再描画で確定する — below/above の flip と同じ「実測してから直す」設計)。
+ * 基準の要素 (rect) に合わせた横位置計算 (2.0.0-alpha.2、パイロット第 2 号 (App-D) の
+ * 実機バグ報告への対応)。本体の幅を実測したあとに呼ぶ (実測前の仮置きは呼び出し側が
+ * `measuringLeft()` を使う — below/above の flip と同じ「実測してから直す」設計)。
  *
- * 実測後は 3 段階で決める:
+ * 3 段階で決める:
  *   1. rect.left から開いて viewport 内に収まるならそのまま (従来どおり)
- *   2. 収まらなければ「トリガーの右端に揃える」(`rect.right - measuredWidth`) —
- *      v1 の openAt 系 (`clampLeft` だけ) と違い、popup/dropdown のようにトリガー要素を
- *      持つ経路は「トリガーのすぐ下/上」という視覚的な連続性を保てるところまでは保つ
+ *   2. 収まらなければ「基準の要素の右端に揃える」(`rect.right - measuredWidth`) —
+ *      点で開く経路 (`clampLeft` だけ) と違い、基準の要素を持つ経路は
+ *      「要素のすぐ下/上」という視覚的な連続性を保てるところまでは保つ
  *   3. それでも画面外にはみ出す (コンテンツが viewport 幅より広い) 場合のみ、
  *      最終手段として `clampLeft` で viewport 内に強制的に収める
  *
- * createMenu (トリガー経路) と createPopover で共有する。openAt 系 (トリガー要素を
- * 持たない、`computePosAt` 相当) は元々 `clampLeft` だけで正しく動いていたため対象外。
+ * createMenu と createPopover の openAt(element) で共有する (internal/floatingMenu.ts)。
+ * 点で開く経路 (基準の要素を持たない openAt({ x, y })) は元々 `clampLeft` だけで正しく動いていたため対象外。
  */
-export const computeAnchoredLeft = (rect: { left: number; right: number }, measuredWidth: number | undefined, margin = 8): number => {
-  if (measuredWidth === undefined) return rect.left;
+export const computeAnchoredLeft = (rect: { left: number; right: number }, measuredWidth: number, margin = 8): number => {
   const overflowsRight = rect.left + measuredWidth > window.innerWidth - margin;
   const candidate = overflowsRight ? rect.right - measuredWidth : rect.left;
   return clampLeft(candidate, measuredWidth, margin);
@@ -134,11 +132,11 @@ export const computeAnchoredLeft = (rect: { left: number; right: number }, measu
  * `computeAnchoredLeft`/`clampLeft` の右端揃えをすると、本体は本来より狭いまま
  * viewport 右端に張り付き、右マージンが消える。
  *
- * 対策: 実測 render の間だけ `left: margin` (= 既定の viewport マージン、
- * `clampLeft`/`computeAnchoredLeft` の既定値と揃えた 8px) に置く。`visibility: hidden`
+ * 対策: 実測 render の間だけ `left: 8px` (= 既定の viewport マージン、
+ * `clampLeft`/`computeAnchoredLeft` の margin の既定値と揃える) に置く。`visibility: hidden`
  * なので実測中の見た目上の位置はどこでも問題ない — 本体は `right` を指定していない
  * (`position: fixed` + shrink-to-fit) ので、これで実測時に使える横幅は
- * `innerWidth - margin` (viewport 右端いっぱいまで、ほぼ viewport 全幅) になり、
+ * `innerWidth - 8` (viewport 右端いっぱいまで、ほぼ viewport 全幅) になり、
  * 「viewport に収まる最大幅」が正しく測れる。測定後の再描画では、この正しい幅を使って
  * `computeAnchoredLeft`/`clampLeft` が最終位置を決める (そちらのロジックは変更なし)。
  *
@@ -146,9 +144,9 @@ export const computeAnchoredLeft = (rect: { left: number; right: number }, measu
  * viewport よりコンテンツが広いケースで、最終的な折り返し幅 (clamp 後の利用可能幅で
  * 折り返した幅) と実測時の幅 (無制限に伸びた幅) が食い違ってしまうため。
  *
- * popup (トリガー経路・openAt 経路) と dropdown の 3 箇所で共有する (バラバラに
+ * 要素で開く経路と点で開く経路の 2 箇所 (internal/floatingMenu.ts) で共有する (バラバラに
  * 書かない)。上下方向 (below/above の flip) の実測ロジックはこの対象外 — 高さ側は
- * 実測 render 中も `position: fixed` の `top`/`bottom` がトリガー基準のまま計算されて
+ * 実測 render 中も `position: fixed` の `top`/`bottom` が基準 (要素か点) のまま計算されて
  * おり、横方向のような「利用可能幅が縮む」問題が構造的に起きないため変更不要。
  */
-export const measuringLeft = (margin = 8): number => margin;
+export const measuringLeft = (): number => 8;

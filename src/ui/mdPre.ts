@@ -142,7 +142,7 @@ const parseInline = (text: string, transformText: MdTransformText | undefined, t
   return nodes;
 };
 
-// hljs でハイライトを試みる (ui_code_pre と同じロジック)。lang 指定ありのときのみ hljs を呼ぶ。
+// hljs でハイライトを試みる (uiCodePre と同じロジック)。lang 指定ありのときのみ hljs を呼ぶ。
 const highlightFenceCode = (raw: string, lang: string | null): RicElementNode => {
   if (lang && typeof window !== 'undefined') {
     if (typeof window.hljs === 'undefined') {

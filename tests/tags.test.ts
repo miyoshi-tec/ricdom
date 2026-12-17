@@ -1,8 +1,8 @@
 // tags / component (2.0.0-alpha.42、設計書 §65): HTML のタグも、部品も、`f(props?, ...children)` で呼ぶ。
 // 返すのは従来と同じ plain object のノードなので、ここでは主に「どんな object になるか」を確かめる。
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, component, tags } from '../src/index.js';
+import { setupApp } from './_helpers/dom.js';
 
 const { div, span, ul, li, button, input } = tags;
 
@@ -122,7 +122,7 @@ describe('tags の Proxy: JavaScript 自身が使う名前はタグにしない'
 
 describe('描画', () => {
   it('関数で書いた木とオブジェクトで書いた木は、同じ DOM になり、差し替えても作り直さない', () => {
-    document.body.innerHTML = '<div id="app"></div>';
+    setupApp();
     const app = createApp('#app', { n: 0 }, (s) => (s.n === 0 ? div({ class: 'a' }, span('x'), s.n) : { tag: 'div', class: 'a', children: [{ tag: 'span', children: ['x'] }, s.n] }));
     const before = document.querySelector('span');
     app.n = 1;
@@ -133,7 +133,7 @@ describe('描画', () => {
   });
 
   it('svg の中のタグは SVG の名前空間になる', () => {
-    document.body.innerHTML = '<div id="app"></div>';
+    setupApp();
     const app = createApp('#app', {}, () => tags.svg({ viewBox: '0 0 10 10' }, tags.circle({ cx: 5, cy: 5, r: 4, fill: 'red' })));
     const circle = document.querySelector('circle')!;
     expect(circle.namespaceURI).toBe('http://www.w3.org/2000/svg');
@@ -142,7 +142,7 @@ describe('描画', () => {
   });
 
   it('オブジェクト記法でも、入れ子の配列は何段でも描く (alpha.41 までは 3 段目から無言で消えた)', () => {
-    document.body.innerHTML = '<div id="app"></div>';
+    setupApp();
     const app = createApp('#app', {}, () => ({ tag: 'div', class: 'n', children: ['a', ['b', ['c', ['d']]]] }));
     expect(document.querySelector('.n')!.textContent).toBe('abcd');
     app.unmount();

@@ -62,7 +62,7 @@ import { uiColor } from './color.js';
 import { button, div, fieldset, label as labelTag, legend, pre, span } from './internal/tags.js';
 
 // 開閉インジケータ (chevron-down)。閉=下向き、開=CSS で 180° 回転して上向き
-// (createUiAccordion.ts と同じ descriptor、v1 継承。形は Feather の chevron-down、THIRD_PARTY_NOTICES.md)。
+// (accordion.ts と同じ descriptor、v1 継承。形は Feather の chevron-down、THIRD_PARTY_NOTICES.md)。
 const CHEVRON_DOWN = { p: 'm6 9 6 6 6-6' };
 
 // ─────────────────────────────────────────────────────────────
@@ -103,7 +103,7 @@ export type TweakRowType = 'number' | 'range' | 'checkbox' | 'text' | 'select' |
 
 // leaf 行と folder で同じ形を共用するのは v1 と同じ設計。
 /** `keys` で 1 プロパティ (行 or folder) を部分上書きする指定。leaf 行用のフィールドと
- *  folder 用のフィールド (`open`/`keys`/`rows`) を同じ形に持たせ、データの形 (plain object か否か)
+ *  folder 用のフィールド (`summary`/`keys`/`rows`) を同じ形に持たせ、データの形 (plain object か否か)
  *  でどちらとして解釈するかが決まる。 */
 export interface TweakKeyOverride {
   /** 表示ラベル (省略時はプロパティ名) */
@@ -587,7 +587,6 @@ export const createUiTweakPanel: (...args: CreateArgs<TweakPanelProps>) => Tweak
       ...rows,
     );
   });
-
 
   return guard.expose(inst);
 };

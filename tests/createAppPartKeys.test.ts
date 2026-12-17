@@ -19,15 +19,13 @@ const makePart = (): Part & { (): null; attached: number; disposed: number } => 
   return part;
 };
 
-const originalNodeEnv = process.env.NODE_ENV;
 afterEach(() => {
   vi.restoreAllMocks();
-  process.env.NODE_ENV = originalNodeEnv;
 });
 
 describe.each(['production', 'development'])('1 つの部品が 2 つのキーにあるとき (%s)', (mode) => {
   beforeEach(() => {
-    process.env.NODE_ENV = mode;
+    vi.stubEnv('NODE_ENV', mode); // テストのあとに tests/_helpers/setupUnit.ts が元に戻す
   });
 
   it('別のキーへ移しても、破棄されない', () => {

@@ -3,6 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
+import { captureConsole, type CapturedConsole } from './_helpers/console.js';
 import { flush, setupApp } from './_helpers/dom.js';
 
 interface Item {
@@ -126,6 +127,15 @@ describe('key-based reconciliation', () => {
 // 兄弟内での key 重複 (#13、v1 から継承していたバグ)。修正前は重複 key を持つ子要素が
 // render のたびに増殖した (map.set の上書きで prev 側の DOM がリークする)。
 describe('兄弟内での key 重複 (#13)', () => {
+  // 重複 key を含む描き直しは、開発時に 1 回ずつ警告を出す (下の「dev 警告」の describe が本題)。
+  // ここは DOM の動きを見るテストだが、警告が出る回数も合わせて確かめる (受け取らないと、出力が流れるだけになる)
+  const DUPLICATE = 'ricdom: two siblings have the same key.';
+  let warn: CapturedConsole;
+  beforeEach(() => {
+    warn = captureConsole('warn');
+  });
+  afterEach(() => warn.restore());
+
   it('重複 key があっても子要素数は増殖しない (4 回 render しても一定)', async () => {
     const app = setupApp();
     const keys = ['a', 'b', 'b', 'b', 'c'];
@@ -147,6 +157,7 @@ describe('兄弟内での key 重複 (#13)', () => {
     expect(texts).toEqual(['a#0 r4', 'b#1 r4', 'b#2 r4', 'b#3 r4', 'c#4 r4']);
     // DOM 順が children の順と一致している (key='b' の 3 要素も含めて並び順が崩れない)
     expect(texts.map((t) => t!.split('#')[0])).toEqual(['a', 'b', 'b', 'b', 'c']);
+    expect(warn.messages()).toEqual([DUPLICATE, DUPLICATE, DUPLICATE, DUPLICATE]); // 描き直し 4 回ぶん
   });
 
   it('重複した key の DOM ノードは render 間で再利用される (同一参照)', async () => {
@@ -165,6 +176,7 @@ describe('兄弟内での key 重複 (#13)', () => {
 
     expect(after).toHaveLength(before.length);
     after.forEach((el, i) => expect(el).toBe(before[i]));
+    expect(warn.messages()).toEqual([DUPLICATE]);
   });
 
   it('重複が解消された次の render で余分な要素が消える', async () => {
@@ -185,6 +197,7 @@ describe('兄弟内での key 重複 (#13)', () => {
     await flush();
     expect(app.querySelectorAll('li')).toHaveLength(1);
     expect(app.querySelectorAll('li')[0]!.textContent).toBe('x1');
+    expect(warn.messages()).toEqual([]); // 描き直しのときには、もう重複していない
   });
 
   it('重複 key が number でも同じ挙動になる', async () => {
@@ -203,6 +216,7 @@ describe('兄弟内での key 重複 (#13)', () => {
     handle.n = 2;
     await flush();
     expect(app.querySelectorAll('li')).toHaveLength(4);
+    expect(warn.messages()).toEqual([DUPLICATE, DUPLICATE]);
   });
 
   // 統括からの指摘 (v1 対照検証): 重複 key の救済 (unkeyed 経路へのフォールスルー) は
@@ -236,6 +250,7 @@ describe('兄弟内での key 重複 (#13)', () => {
     expect(after[1]).toBe(liX); // X の DOM は再利用される (同一参照)
     expect(after[1]!.dataset.marker).toBe('kept-me');
     expect(after[0]!.textContent).toBe('B'); // B は新規ノード (X の DOM を奪っていない)
+    expect(warn.messages()).toEqual([]);
   });
 });
 
@@ -453,22 +468,18 @@ describe('同じ key でもタグが違えば、新しい要素を作る (2.0.0-
 });
 
 describe('兄弟内での key 重複の dev 警告 (#13)', () => {
-  let originalNodeEnv: string | undefined;
-  let warnSpy: ReturnType<typeof vi.spyOn>;
+  // NODE_ENV は vi.stubEnv で変える (テストのあとに tests/_helpers/setupUnit.ts が元に戻す)
+  let warn: CapturedConsole;
 
   beforeEach(() => {
-    originalNodeEnv = process.env.NODE_ENV;
-    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    warn = captureConsole('warn');
   });
 
-  afterEach(() => {
-    process.env.NODE_ENV = originalNodeEnv;
-    warnSpy.mockRestore();
-  });
+  afterEach(() => warn.restore());
 
   it('dev では重複 key を含む render のたびに console.warn が 1 回だけ出る (初回 mount は対象外)', async () => {
-    process.env.NODE_ENV = 'development';
-    const app = setupApp();
+    vi.stubEnv('NODE_ENV', 'development');
+    setupApp();
     const handle = createApp('#app', { n: 0 }, (s) => ({
       tag: 'ul',
       children: [
@@ -479,20 +490,20 @@ describe('兄弟内での key 重複の dev 警告 (#13)', () => {
     await flush();
     // 初回 mount は buildDomNode による新規構築のみで patchChildrenByKey を経由しない
     // (比較対象の prev が無いため)。よってこの時点では警告は出ない。
-    expect(warnSpy).not.toHaveBeenCalled();
+    expect(warn.messages()).toEqual([]);
 
     handle.n = 1;
     await flush();
-    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warn.messages()).toEqual(['ricdom: two siblings have the same key.']);
 
     handle.n = 2;
     await flush();
-    expect(warnSpy).toHaveBeenCalledTimes(2);
+    expect(warn.messages().length).toBe(2);
   });
 
   it('production (NODE_ENV=production) では警告が出ない', async () => {
-    process.env.NODE_ENV = 'production';
-    const app = setupApp();
+    vi.stubEnv('NODE_ENV', 'production');
+    setupApp();
     const handle = createApp('#app', { n: 0 }, (s) => ({
       tag: 'ul',
       children: [
@@ -504,12 +515,12 @@ describe('兄弟内での key 重複の dev 警告 (#13)', () => {
 
     handle.n = 1;
     await flush();
-    expect(warnSpy).not.toHaveBeenCalled();
+    expect(warn.messages()).toEqual([]);
   });
 
   it('重複の無い通常の key-based reconciliation では警告が出ない', async () => {
-    process.env.NODE_ENV = 'development';
-    const app = setupApp();
+    vi.stubEnv('NODE_ENV', 'development');
+    setupApp();
     const handle = createApp('#app', { n: 0 }, (s) => ({
       tag: 'ul',
       children: [
@@ -521,6 +532,6 @@ describe('兄弟内での key 重複の dev 警告 (#13)', () => {
 
     handle.n = 1;
     await flush();
-    expect(warnSpy).not.toHaveBeenCalled();
+    expect(warn.messages()).toEqual([]);
   });
 });

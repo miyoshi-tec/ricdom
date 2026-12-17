@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { uiCodePre } from '../../src/ui/codePre.js';
 import { uiMdPre } from '../../src/ui/mdPre.js';
 import { _resetHljsWarningForTest, warnHljsMissing } from '../../src/ui/internal/hljs.js';
+import { captureConsole } from '../_helpers/console.js';
 
 describe('warnHljsMissing: console 未対応環境の防御', () => {
   afterEach(() => {
@@ -42,13 +43,11 @@ describe('warnHljsMissing: console 未対応環境の防御', () => {
     warnHljsMissing();
     globalThis.console = original;
 
-    let called = false;
-    const warnSpy = (globalThis.console.warn = () => {
-      called = true;
-    });
+    const warn = captureConsole('warn');
     warnHljsMissing();
-    expect(called).toBe(true);
-    void warnSpy;
+    expect(warn.messages().length).toBe(1);
+    expect(warn.said('window.hljs (highlight.js)')).toBe(true);
+    warn.restore();
   });
 });
 

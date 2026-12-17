@@ -28,7 +28,7 @@ much easier. Even so, there was someone who felt it was "still far from comforta
 is me), and what came out of that feeling is JAVIS.js, and its third generation is ricdom.
 
 ricdom does not sell itself on being feature-rich. Quite the opposite: its selling point is being
-**simple and lightweight**. The core is about 5KB gzipped, and it asks for no build step on your
+**simple and lightweight**. The core is about 5.4KB gzipped, and it asks for no build step on your
 side. It runs with a single `<script>` tag.
 
 - **ricdom**: pronounced "rick-dom". It is short for **Real-time Control DOM**: a DOM that you
@@ -604,8 +604,8 @@ svg(
 ```
 
 The animation runs at 20fps with `setInterval()`, and after moving the points we
-**replace the array** with `app.points = [...app.points]`. What ricdom tracks is assignment at the
-top level and one level down, so it does not notice when you only move the points inside the array directly with
+**replace the array** with `app.points = [...app.points]`. What ricdom tracks is assignment on the
+first and second levels, so it does not notice when you only move the points inside the array directly with
 `p.x += ...`. When you have finished moving them, replace. This is the ricdom way (chapter 15).
 
 ```html live
@@ -748,7 +748,7 @@ Remember the `control()` we made for HSLA in chapter 8. Just by gathering it int
 the same at the root, and you call them in the same way as a tag: `uiButton({ variant: 'primary' }, 'OK')`.
 
 ```js
-// Inside, uiRange of ricdom/ui is pretty much this (the real one adds the CSS class of the theme and a11y attributes)
+// At the root, uiRange of ricdom/ui is a function like this (the real one adds a value display, wheel support and a11y attributes)
 const uiRange = ({ value, min = 0, max = 100, oninput }) =>
   input({ type: 'range', value, min, max, oninput, class: 'ric-range' });
 ```
@@ -917,7 +917,7 @@ For the details of how to make and use components, see §4–§8 of [GUIDE.md](G
 ## 14. API
 
 Here I explain the API of the ricdom core. I said "one", but to be exact it is
-**`createApp()`, the three methods and one property that its return value has**, and the two helpers for
+**`createApp()`, the three methods and three properties that its return value has**, and the two helpers for
 writing elements that you have already seen: **`tags`** (chapter 1) and **`component()`** (chapter 13).
 
 ### `createApp(target, state, render, options?)`
@@ -925,7 +925,7 @@ writing elements that you have already seen: **`tags`** (chapter 1) and **`compo
 | Argument | Type | Description |
 |---|---|---|
 | `target` | string or element | Where to render. A string is passed to `document.querySelector()`. If it is not found, it waits once for `DOMContentLoaded`, and if it is still not there, it calls `console.error` and returns an app that does nothing (it does not throw) |
-| `state` | object | The data to track. It is tracked **shallowly** (the top level and one level down. For the second level and deeper, see chapter 15). Components that keep state (`createUiTabs` and so on) also go here, on the first level (chapter 13) |
+| `state` | object | The data to track. It is tracked **shallowly** (the first and second levels. For the third level and deeper, see chapter 15). Components that keep state (`createUiTabs` and so on) also go here, on the first level (chapter 13) |
 | `render` | function `(s) => node` | The render function. `s` receives the state (the tracked version of it). Returns an element (what a tag function returns) / array / string / number / `null` |
 | `options.portalTo` | element | Where to draw the components that appear in front of the screen, such as a dialog or a menu. When left out, a place for them is prepared automatically inside `target` ([SPEC.md](SPEC.md) §7) |
 
@@ -940,6 +940,8 @@ Methods and properties of the return value `app`:
 | `app.renderNow()` | Renders synchronously right now, without waiting for the schedule |
 | `app.nextRender()` | A Promise that resolves once the scheduled render has finished. It does not resolve when nothing is scheduled (if you "just want to guarantee that it has been applied", use `renderNow()`) |
 | `app.unmount()` | Stops the tracking, disposes of the components, and removes what the app drew from the screen. This settles JAVIS's "`bind()` cannot be removed" |
+| `app.refs` | A `Map` for taking out, by name, the elements marked with `ref: 'name'` (chapter 11) |
+| `app.render` | The render function. Assign a function to replace it; it re-renders synchronously on the spot |
 | `app.ignore` | Data placed under this is not tracked (a place for things unrelated to the screen, such as caches) |
 
 ### Render timing
@@ -993,4 +995,4 @@ of each point in ricdom (v2).
 | I want local CSS | The CSS is distributed as one file + the `--ric-*` CSS variables. A theme belongs to an app, `createTheme()` in its state (different themes can coexist on the same page) |
 
 The advantages (light, easy to use, fast because it updates the DOM directly) are carried over as
-they are. The core is about 5KB gzipped.
+they are. The core is about 5.4KB gzipped.

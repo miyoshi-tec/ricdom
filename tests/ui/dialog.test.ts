@@ -5,46 +5,46 @@
 //   - 開閉を部品が持つ場合・アプリが持つ場合・ARIA 属性・onOpenChange(next, reason)
 //   - dispose() でイベント解除
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { uiButton } from '../../src/ui/button.js';
 import { createDialog } from '../../src/ui/dialog.js';
+import { captureConsole } from '../_helpers/console.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
 
-describe('createDialog: 登録忘れの検知 (設計書 A)', () => {
-  let errorSpy: ReturnType<typeof vi.spyOn>;
-  beforeEach(() => {
-    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
-  afterEach(() => errorSpy.mockRestore());
+// 「画面に場所の無い部品を render で呼んだ」という開発用の警告 (設計書 §77) の数
+const noPlaceWarnings = (messages: string[]): number => messages.filter((m) => m.startsWith('ricdom: render calls a createDialog() component that has no place on the page.')).length;
 
+describe('createDialog: 登録忘れの検知 (設計書 A)', () => {
   it('state に置いていない dialog を直接呼ぶと console.error を出し null を返す', () => {
+    const error = captureConsole('error');
     const dlg = createDialog();
     const result = dlg({ open: true, title: 'x' });
     expect(result).toBeNull();
-    expect(errorSpy).toHaveBeenCalled();
+    expect(error.messages().length).toBe(1);
+    expect(error.said('ricdom: a createDialog() component is not registered with an app. Nothing is drawn.')).toBe(true);
   });
 
   it('console.error はインスタンスごとに 1 回だけ (spam しない)', () => {
+    const error = captureConsole('error');
     const dlg = createDialog();
     dlg({ open: true });
     dlg({ open: true });
     dlg({ open: true });
-    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(error.messages().length).toBe(1);
   });
 });
 
 describe('createDialog: 部品が開閉を持つ', () => {
   it('render の外で dlg({ open: true }) と呼ぶと開き、role/aria 属性を持つ dialog が portal に現れる。ボタンは描かない', async () => {
     const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 'タイトル' }, '本文') : null));
-    dlg = place(handle, createDialog());
+    const handle = createApp('#app', {}, () => null);
+    const dlg = place(handle, createDialog({ title: 'タイトル' }, '本文'));
     await flush();
     expect(app.querySelector('button')).toBeNull();
     expect(app.querySelector('[role="dialog"]')).toBeNull(); // まだ閉じている
 
-    (dlg!({ open: true }));
+    dlg({ open: true });
     await flush();
 
     const dialogEl = app.querySelector('[role="dialog"]')!;
@@ -54,22 +54,21 @@ describe('createDialog: 部品が開閉を持つ', () => {
     expect(document.getElementById(labelledBy)!.textContent).toBe('タイトル');
     const describedBy = dialogEl.getAttribute('aria-describedby')!;
     expect(document.getElementById(describedBy)!.textContent).toBe('本文');
-    expect(dlg!.open).toBe(true);
+    expect(dlg.open).toBe(true);
     expect(dialogEl.getAttribute('data-ricdom-role')).toBe('dialog'); // portal ルートの安定セレクタ
   });
 
   it('render の外で dlg({ open: false }) と呼ぶと閉じ、Esc ハンドラも解除される', async () => {
     const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 't' }) : null));
-    dlg = place(handle, createDialog());
+    const handle = createApp('#app', {}, () => null);
+    const dlg = place(handle, createDialog({ title: 't' }));
     await flush();
 
-    (dlg!({ open: true }));
+    dlg({ open: true });
     await flush();
     expect(app.querySelector('[role="dialog"]')).not.toBeNull();
 
-    (dlg!({ open: false }));
+    dlg({ open: false });
     await flush();
     // jsdom は onanimationend プロパティハンドラを dispatchEvent(new Event(...)) では
     // 起動しない (onclick 等と違い CSS Animations イベントの IDL 配線が無いため)。
@@ -78,12 +77,12 @@ describe('createDialog: 部品が開閉を持つ', () => {
     (app.querySelector('.ric-dialog') as unknown as { onanimationend: (ev: Partial<AnimationEvent>) => void }).onanimationend({ animationName: 'ric-dlg-out' });
     await flush();
     expect(app.querySelector('[role="dialog"]')).toBeNull();
-    expect(dlg!.open).toBe(false);
+    expect(dlg.open).toBe(false);
   });
 
   it('作るときに渡した title と子が、そのまま描かれる', async () => {
     const app = setupApp();
-    const handle = createApp('#app', { dlg: createDialog({ title: '作るときの題', open: true }, '作るときの本文') }, (s) => s.dlg());
+    const handle = createApp('#app', { dlg: createDialog({ title: '作るときの題', open: true }, '作るときの本文') }, () => null);
     await flush();
     expect(app.querySelector('.ric-dialog__header')!.textContent).toContain('作るときの題');
     expect(app.querySelector('.ric-dialog__body')!.textContent).toBe('作るときの本文');
@@ -93,12 +92,13 @@ describe('createDialog: 部品が開閉を持つ', () => {
 
 describe('createDialog: 開くボタンはアプリが書く (2.0.0-alpha.48 で trigger を廃止、設計書 §77)', () => {
   it('render で呼んでも、その場には何も描かない (画面に場所の無い部品)', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole('warn');
     const app = setupApp();
     createApp('#app', { dlg: createDialog({ title: 't' }, '本文') }, (s) => ({ tag: 'div', id: 'here', children: [s.dlg()] }));
     await flush();
     expect(app.querySelector('#here')!.childNodes.length).toBe(0);
-    warnSpy.mockRestore();
+    expect(noPlaceWarnings(warn.messages())).toBe(1); // 呼ばなくてよい、と知らせる (詳しくは partsNoPlace.test.ts)
+    warn.restore();
   });
 
   it('アプリのボタンで s.dlg.open = true と書くと開く。アプリのコードが開いたので onOpenChange(true, { reason: "api" })', async () => {
@@ -117,25 +117,16 @@ describe('createDialog: 開くボタンはアプリが書く (2.0.0-alpha.48 で
     expect(calls).toEqual([[true, { reason: 'api' }]]);
   });
 
-  it('trigger を渡すと、知らない名前として知らせ、ボタンは描かない', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const app = setupApp();
-    createApp('#app', { dlg: createDialog({ trigger: '開く', title: 't' } as never, '本文') }, () => ({ tag: 'div', id: 'here' }));
-    await flush();
-    expect(warnSpy.mock.calls.map((c) => String(c[0]))).toContain('ricdom: createDialog has no prop "trigger". Available: title, actions, open, onOpenChange, width, returnFocus, children');
-    expect(app.querySelector('button')).toBeNull();
-    warnSpy.mockRestore();
-  });
+  // trigger を渡したとき (知らない名前として知らせ、何も描かない) は tests/ui/partsNoPlace.test.ts が dialog・menu・popover をまとめて見る
 });
 
 describe('createDialog: サブパーツの data-ricdom-role (2.0.0-alpha.2、§14 方針の拡張)', () => {
   it('overlay/header/body/footer/close にそれぞれの role が付く', async () => {
     const app = setupApp();
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 't', actions: [{ tag: 'button', children: ['OK'] }] }, '本文') : null));
-    dlg = place(handle, createDialog());
+    const handle = createApp('#app', {}, () => null);
+    const dlg = place(handle, createDialog({ title: 't', actions: [{ tag: 'button', children: ['OK'] }] }, '本文'));
     await flush();
-    (dlg({ open: true }));
+    dlg({ open: true });
     await flush();
 
     expect(app.querySelector('.ric-dialog__overlay')!.getAttribute('data-ricdom-role')).toBe('dialog-overlay');
@@ -146,8 +137,12 @@ describe('createDialog: サブパーツの data-ricdom-role (2.0.0-alpha.2、§1
   });
 });
 
+// 2.0.0-alpha.48 から、dialog は render で呼ばなくてよい部品 (アプリが状態を持つなら、作るときに open: (s) => s.show と
+// 関数で渡す。tests/ui/partsNoPlace.test.ts と partsUnified.test.ts)。render で呼んで指定を渡す書き方も動きは変わらず、
+// 開発用のビルドが「呼ばなくてよい」と 1 回知らせる。ここは、その書き方でしか起きない動き (描くたびに渡した値が勝つ) を見る
 describe('createDialog: 描くたびに open を渡す (アプリが状態を持つ)', () => {
   it('open で開閉し、onOpenChange に次の値と reason が渡る', async () => {
+    const warn = captureConsole('warn');
     const app = setupApp();
     const calls: [boolean, string][] = [];
     let dlg: ReturnType<typeof createDialog>;
@@ -173,9 +168,13 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
     app.querySelector('.ric-dialog__close')!.dispatchEvent(new Event('click', { bubbles: true }));
     await flush();
     expect(calls).toEqual([[false, 'close-button']]);
+    expect(warn.messages().length).toBe(1);
+    expect(noPlaceWarnings(warn.messages())).toBe(1);
+    warn.restore();
   });
 
   it('render の外で open を変えても、onOpenChange が来るだけで、次の描画で渡している値に戻る', async () => {
+    const warn = captureConsole('warn');
     const app = setupApp();
     const calls: [boolean, string][] = [];
     let dlg: ReturnType<typeof createDialog>;
@@ -198,21 +197,9 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
     expect(dlg!.open).toBe(true); // アプリが変えなければ閉じない
     expect(app.querySelector('[role="dialog"]')).not.toBeNull();
     expect(app.querySelector('.ric-dialog--out')).toBeNull(); // 閉じ始めてもいない
-  });
-
-  it('部品が開閉を持つときも onOpenChange が呼ばれる (開く・閉じるの両方)', async () => {
-    setupApp();
-    const calls: [boolean, string][] = [];
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', {}, () => (dlg ? dlg({ title: 't', onOpenChange: (next, d) => calls.push([next, d.reason]) }) : null));
-    dlg = place(handle, createDialog());
-    await flush();
-    (dlg!({ open: true }));
-    await flush();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    await flush();
-    expect(calls).toEqual([[true, 'api'], [false, 'escape']]);
-    expect(dlg!.open).toBe(false); // 閉じ始めたら false
+    expect(warn.messages().length).toBe(1);
+    expect(noPlaceWarnings(warn.messages())).toBe(1);
+    warn.restore();
   });
 });
 
@@ -223,24 +210,29 @@ describe('createDialog: 背景の inert (2.0.0-alpha.43)', () => {
 
   it('最初の描画から開いていても (作るときに open: true)、背景は inert になる', async () => {
     setupApp();
-    createApp('#app', { dlg: createDialog({ title: 't', open: true }) }, (s) => [page, s.dlg()]);
+    createApp('#app', { dlg: createDialog({ title: 't', open: true }) }, () => page);
     await flush(50);
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     expect(inert()).toBe(true);
   });
 
   it('最初の描画から開いていても (描くときに open: true)、背景は inert になる', async () => {
+    // render で呼んで open を渡す書き方 (動きは同じで、開発用のビルドが「呼ばなくてよい」と 1 回知らせる)
+    const warn = captureConsole('warn');
     setupApp();
     createApp('#app', { dlg: createDialog({ title: 't' }) }, (s) => [page, s.dlg({ open: true })]);
     await flush(50);
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     expect(inert()).toBe(true);
+    expect(warn.messages().length).toBe(1);
+    expect(noPlaceWarnings(warn.messages())).toBe(1);
+    warn.restore();
   });
 
   it('閉じている途中で開き直して閉じても、背景の inert が残らない', async () => {
     const app = setupApp();
     const dlg = createDialog({ title: 't' });
-    createApp('#app', { dlg }, (s) => [page, s.dlg()]);
+    createApp('#app', { dlg }, () => page);
     (dlg({ open: true }));
     await flush(50);
     expect(inert()).toBe(true);

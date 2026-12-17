@@ -13,7 +13,7 @@
 // アイコンを足したら、ここと THIRD_PARTY_NOTICES.md の表の両方に書く
 // (tests/icons/sources.test.ts が食い違いを検査する)。
 
-export type IconSource = 'feather' | 'lucide' | 'original';
+type IconSource = 'feather' | 'lucide' | 'original';
 
 /** 元のケバブケース名 (ICONS_BY_NAME のキー) → 由来。 */
 export const ICON_SOURCES: Readonly<Record<string, IconSource>> = {

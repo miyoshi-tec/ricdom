@@ -5,7 +5,7 @@
 // スクリプトは「_site/ を作る」ことだけを担当し、デプロイには一切触れない。
 //
 // _site/ の構成 (相対パスがそのまま効くようにする。examples は `../dist/`、site は `dist/` を参照):
-//   _site/index.html, tutorial.html, spec.html, icons.html, _site.css   ← site/**
+//   _site/index.html, guide.html, tutorial.html, spec.html, icons.html, _site.css   ← site/**
 //   _site/examples/**                                                   ← examples/**
 //   _site/docs/*.md                                                     ← docs/ のうち SITE_DOCS の 4 本だけ (サイトのページが fetch して描く)
 //   _site/dist/**                                                       ← dist/ のうちブラウザが直接読むもの
@@ -36,12 +36,9 @@ const exists = async (p) => {
 // SITE_DOCS も同じ並びにする。食い違えば test:examples が落ちる)。
 const SITE_DOCS = ['GUIDE.md', 'SPEC.md', 'TUTORIAL.ja.md', 'TUTORIAL.md'];
 
-// dist/ の中でブラウザから直接読むもの: IIFE 2 種 (dev / min)、CSS、アイコンの ESM (icons.js)、
-// それぞれの .map。型定義 (.d.ts) や CJS、CLI は配信しない。
-const isBrowserDistFile = (name) => {
-  const base = name.replace(/\.map$/, '');
-  return /\.iife(\.min)?\.js$/.test(base) || base.endsWith('.css') || base === 'icons.js';
-};
+// dist/ の中でブラウザから直接読むもの: IIFE 2 種 (dev / min)、CSS、アイコンの ESM (icons.js)。
+// 型定義 (.d.ts) や CJS、CLI は配信しない (.map は作っていない)。
+const isBrowserDistFile = (name) => /\.iife(\.min)?\.js$/.test(name) || name.endsWith('.css') || name === 'icons.js';
 
 const main = async () => {
   const distDir = join(repoRoot, 'dist');
@@ -54,7 +51,7 @@ const main = async () => {
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
 
-  // site/** → _site/ (ランディング・チュートリアル・仕様・アイコン)
+  // site/** → _site/ (ランディング・ガイド・チュートリアル・仕様・アイコン)
   const siteDir = join(repoRoot, 'site');
   if (await exists(siteDir)) await cp(siteDir, outDir, { recursive: true });
 

@@ -1,7 +1,7 @@
 // ricdom/ui — CSS テンプレート (設計書 §4)
 //
 // v1 (ric_ui/css_templates.js) から各部品の規則を移植する。ボタン/入力/dialog/
-// popup/toast/tooltip、状態を持たない部品 (control/layout/text) 一式 + ページ全体
+// menu/popover/toast/tooltip、状態を持たない部品 (control/layout/text) 一式 + ページ全体
 // スクロールバー既定スタイルを含む。v1 との相違点:
 //   - `.ric-page ` プレフィックスを廃止。v2 には `create_ui_page` に相当する「テーマ適用
 //     スコープ用コンポーネント」が無く、`applyTheme(el, ...)` は任意の要素に直接 CSS 変数を
@@ -11,8 +11,8 @@
 //     v2 に page 部品が無いため `[data-ricdom-theme]` (applyTheme が付与するマーカー属性) を
 //     スコープに使う方式に置き換えた (設計書 §13 で確定。SCROLLBAR_CSS 参照)。
 //   - v1 の create_ui_popup は label/icon/chevron の 3 モードを持つ汎用ドロップダウンだったが、
-//     v2 の createMenu は「トリガー + role=menu の本体」に絞ったメニュー部品として設計
-//     し直した (設計書 E の記述 — aria-haspopup="menu" / role="menu" / menuitem 自動付与)。
+//     v2 の createMenu は「role=menu の本体」に絞ったメニュー部品として設計
+//     し直した (開くボタンはアプリが書く。設計書 E の記述 — aria-haspopup="menu" / role="menu" / menuitem 自動付与)。
 //     CSS もそれに合わせて簡略化する。
 //   - v1 の ui_panel はテーマ上書き props (`{theme, density, font_size}`) を持ったが、v2 の
 //     uiPanel は持たない (設計書 §13)。disabled の見た目 (opacity) も JS 側の inline style
@@ -32,7 +32,7 @@ const py = 'var(--ric-pad-y)';
 const ch = 'var(--ric-control-h)';
 // フォールバック値付き: applyTheme が呼ばれる前 (または呼ばれない) でもアニメーションの
 // `animation`/`transition` 宣言自体は有効な値を持つようにする。--ric-duration/--ric-easing
-// が未定義のまま var() をフォールバック無しで使うと、ダイアログ/popup の open/close は
+// が未定義のまま var() をフォールバック無しで使うと、ダイアログ/メニューの open/close は
 // 「animationend の発火」に状態遷移の完了 (フォーカス移動・DOM 除去) を委ねているため、
 // アニメーション自体が発火しない = 状態遷移が永久に完了しない、という機能的なバグになる
 // (実ブラウザテストで発見・修正。ANIMATION_FALLBACK_MS の setTimeout backstop はこれの
@@ -47,14 +47,15 @@ const cf = 'var(--ric-code-fg)'; // コードブロック文字色
 const gm = 'var(--ric-gap-md)';
 const sbt = 'var(--ric-scrollbar-thumb)'; // スクロールバーつまみ色 (v1 v0.4.2〜)
 // --ric-scrollbar-thumb-hover はここでは使わない (2.0.0-alpha.21 で ::-webkit-scrollbar-thumb:hover
-// ルールを削除したため — SCROLLBAR_CSS 直前のコメント参照)。トークン自体は theme.ts の
-// 7 パレット全部に残す (exportTheme/exportSettings の往復対象、consumer が自前の
-// ::-webkit-scrollbar-thumb:hover ルールで使う余地を残すため)。
+// ルールを削除したため — SCROLLBAR_CSS 直前のコメント参照)。トークン自体は残す (theme.ts の
+// computeThemeVars がどのパレットにも入れる。consumer が自前の ::-webkit-scrollbar-thumb:hover
+// ルールで使う余地を残すため。当初は exportTheme/exportSettings の往復対象でもあった —
+// その 2 つは 2.0.0-alpha.46 で削除)。
 // --ric-popup-blur / --ric-panel-shadow は 7 テーマすべてが明示する値 (theme.ts、
 // 2.0.0-alpha.21 まではライト/ダーク/ティールに欠けており cyber/aqua/glass/glass-dark
 // だけが明示していた — App-B 報告 #6、テーマ切替で古いテーマの値が inline style に
-// 残留するバグの一因)。フォールバックはそれでも残す — consumer 自前の ThemeVars
-// (`--ric-theme` を持たないフルカスタムパレット) がこれらのキーを省略した場合に、
+// 残留するバグの一因)。フォールバックはそれでも残す — applyTheme / createTheme を通さず、
+// consumer が自分の CSS で `--ric-*` 変数を一部だけ定義した場合に、
 // var() がフォールバック無しで空になり宣言ごと無効になるのを防ぐため。
 // `--ric-popup-blur` (公開トークン) → 未指定なら `--ric-surface-blur` (2.0.0-alpha.18 新設、
 // glass/glass-dark 用) → それも未指定なら 'none' の 3 段フォールバック。既存 5 テーマは
@@ -62,8 +63,8 @@ const sbt = 'var(--ric-scrollbar-thumb)'; // スクロールバーつまみ色 (
 // 引き続き明示、他は両方とも 'none')。
 const bl = 'var(--ric-popup-blur, var(--ric-surface-blur, none))';
 const ps = 'var(--ric-panel-shadow, var(--ric-shadow))';
-// フローティング面 (dialog/toast/tooltip/dropdown/tweak) の backdrop-filter
-// (2.0.0-alpha.18)。popup/panel だけは上の `bl` (--ric-popup-blur 優先) を使う — 理由は
+// フローティング面 (dialog/toast/tooltip/popover/tweak) の backdrop-filter
+// (2.0.0-alpha.18)。menu/panel だけは上の `bl` (--ric-popup-blur 優先) を使う — 理由は
 // bl 自身のコメント参照。入力・ボタン・textarea・table・select には掛けない
 // (backdrop-filter はコストが要素数に比例するため、常に大量に存在しうるコントロール類には
 // 掛けない方針。SPEC §8 に FACT として明記)。
@@ -250,7 +251,7 @@ const INPUT_CSS = (): string => `
 // create_ui_dialog.js) が inline style で持っていた zIndex: 500/501 が引き継がれず
 // 落ちていた。結果、他の CSS クラス (.ric-splitter__divider の z-index:1 等) がモーダル
 // ダイアログを貫通して描画される実機バグになった (App-E 報告 #1、実機で全ダイアログに影響)。
-// v1 パリティで復活: overlay=500 / 本体=501。toast=600 > dialog=501 > popup/dropdown/
+// v1 パリティで復活: overlay=500 / 本体=501。toast=600 > dialog=501 > menu/popover/
 // tooltip=401 の序列は v1 のまま維持する (下の POPUP_CSS も参照)。
 // 「portal 要素自体に stacking context を持たせる (position:relative + z-index を portal
 // div に付ける)」案は不採用 — portalTo で app 専用 portal ではなく consumer 側の
@@ -306,9 +307,9 @@ const DIALOG_CSS = (): string => `
 }`;
 
 // z-index (App-E #1、2.0.0-alpha.9): dialog (上の DIALOG_CSS) と同じ理由で落ちていた分の
-// popup/dropdown 側。v1 (ric_ui/popup/_popup_utils.js の _pos_style) は overlay/本体とも
+// menu/popover 側。v1 (ric_ui/popup/_popup_utils.js の _pos_style) は overlay/本体とも
 // 401 固定 (「オーバーレイも本体も z:401 だが、DOM 順で本体が後方に置かれるため自然に
-// 前面になる」という v1 のコメントをそのまま踏襲)。dropdown 本体 (.ric-dropdown__body、
+// 前面になる」という v1 のコメントをそのまま踏襲)。popover の本体 (.ric-dropdown__body、
 // DROPDOWN_CSS 側) も createMenu/createPopover が同じ overlay クラスを共有するため、
 // そちらも 401 に揃える。
 // 下のテンプレートの「.ric-popup__overlay { position: fixed; inset: 0; z-index: 401; pointer-events: none; }」についてのメモ (配布する CSS に入れないよう、外に置く):
@@ -317,7 +318,7 @@ const DIALOG_CSS = (): string => `
 //   外側クリックを吸ってしまっていた (「1 回目のクリックは閉じるだけ」)。HTML の
 //   popover="auto" と同じ「外側の pointerdown で閉じつつ、そのクリックは下の要素に
 //   届く」挙動にするため pointer-events:none にする — role (popup-overlay) と見た目用の
-//   要素として残すのみで、閉じる判定は popup.ts/dropdown.ts 側の document pointerdown
+//   要素として残すのみで、閉じる判定は internal/floatingMenu.ts の document pointerdown
 //   監視 (handleOutsidePointerDown) が担う。
 const POPUP_CSS = (): string => `
 @keyframes ric-popup-in  { from { opacity:0; transform:scaleY(0.6); } to { opacity:1; transform:scaleY(1); } }
@@ -439,13 +440,13 @@ const TOOLTIP_CSS = (): string => `
 .ric-tooltip__popup--left   { transform: translateY(-50%); transform-origin: right center; animation: ric-tip-v ${da}; }`;
 
 // portal センチネル (`<div data-ricdom-role="portal">`) は createApp が target 直下に
-// 常に自動生成する (src/app.ts、コアの設計 §3.5、UI 層からは変更しない)。popup/dropdown/
+// 常に自動生成する (src/app.ts、コアの設計 §3.5、UI 層からは変更しない)。menu/popover/
 // tooltip/toast/dialog のような portal 系部品を一切使わない consumer では、この div は
 // 常に空 (幅 0・高さ 0) のまま残る。target 自体が無関係の理由で `display:flex; gap:...`
 // を持っていると、この空 div も flex item として数えられ、gap 1 個分の余白がレイアウトに
 // 混入する実機バグ (パイロット第 3 号 = App-H からの報告 #1、2.0.0-alpha.6)。
 // `:empty` (子ノードが 1 つも無い) で display:none にすることで、portal が実際に何かを
-// 描画するまでは flex/grid の計算から完全に除外される。中に子要素が入る (dialog/popup/
+// 描画するまでは flex/grid の計算から完全に除外される。中に子要素が入る (dialog/menu/
 // toast が開く) と `:empty` が外れて通常どおり表示される。
 // `display: contents` は採用しない — App-H (Electron) の SPEC §7 脚注どおり
 // portal の box 自体に `-webkit-app-region: no-drag` を当てる consumer がおり、
@@ -502,8 +503,8 @@ const PORTAL_CSS = (): string => `
 // 島 (子孫で再度 applyTheme された要素) が自分の bg で上書きするのは意図どおりだが、
 // それ以外の子孫まで一律に塗ると consumer 自身の要素の背景を勝手に上書きしてしまうため
 // (v1 も `.ric-page` 自身だけを塗っていた)。
-// `[data-ricdom-theme]` は属性の「有無」で一致する — ThemeVars 指定時に applyTheme が
-// 付与する空文字値 (`data-ricdom-theme=""`) にもマッチする。
+// `[data-ricdom-theme]` は属性の「有無」で一致する — 値 (applyTheme が書くテーマ名) が
+// 何であってもマッチする。
 //
 // **詳細度 (パイロット第 5〜7 号、App-I からの報告 #1、2.0.0-alpha.8 で修正)**:
 // alpha.3 時点では「属性セレクタ 1 つなので詳細度は低く、consumer は自分の CSS で
@@ -551,10 +552,10 @@ const THEME_PAINT_CSS = (): string => `
 // とおり) — Chromium 121 未満・Electron 28 未満・Safari 18.2 未満だけがネイティブの
 // (テーマ非追従の) スクロールバーにフォールバックする、という違いが新たに生じる
 // (それらの環境では `::-webkit-scrollbar*` が唯一効く経路だったため)。
-// `--ric-scrollbar-thumb-hover` トークンはこの CSS では使われなくなったが、7 パレット
-// 側からは削除しない (exportTheme/exportSettings の往復対象として残す — 標準の
+// `--ric-scrollbar-thumb-hover` トークンはこの CSS では使われなくなったが、テーマ側
+// (theme.ts の computeThemeVars) からは削除しない (標準の
 // `scrollbar-color` には hover 用の第 3 の色を指定する仕組みが無いため、ricdom-ui.css
-// 側で使う先が無くなっただけ)。consumer が独自に `::-webkit-scrollbar-thumb:hover` を
+// 側で使う先が無くなっただけ。当初は exportTheme/exportSettings の往復対象としても残した)。consumer が独自に `::-webkit-scrollbar-thumb:hover` を
 // 書きたい場合は、同じ要素で `scrollbar-width: auto; scrollbar-color: auto;` を明示して
 // 標準側を解除しない限り上記の Chromium 121+ の無視ルールにより効かない、という制約は
 // ricdom 固有の仕様ではなくプラットフォームの仕様 (docs/SPEC.md §8 に FACT として明記)。
@@ -1018,14 +1019,15 @@ const GRID_CSS = (): string => `
 // フローティング/コンテナ面は「表面 (surface)」トークン (`--ric-color-control` /
 // `--ric-popup-bg` / `--ric-panel-bg` 等) を読む、`--ric-color-bg` (ページ背景トークン) は
 // 絶対に読まない。理由: TUTORIAL.md §6 の Electron 透明ウィンドウ recipe は
-// `createTheme('glass', { '--ric-color-bg': 'transparent' })` で **ページ背景だけ** を
+// `createTheme({ palette: 'glass', vars: { '--ric-color-bg': 'transparent' } })` で **ページ背景だけ** を
 // 透明にする設計 (SPEC §8「--ric-color-bg: transparent works」FACT) — .ric-panel がこの
 // 原則を破って `${bg}` (= `--ric-color-bg`) を直接読んでいたため、その recipe を適用した
 // 瞬間にすべての panel の表面まで消えてしまっていた (glass-dark では ほぼ白に近い
 // `--ric-color-fg` の文字が背景ごと透けて読めなくなる実害)。`--ric-panel-bg` は 5 テーマで
 // `--ric-color-bg` と全く同じ値 (見た目は不変)、glass/glass-dark だけ独立した半透明値を持つ
 // (theme.ts の COLOR_VARS_GLASS/COLOR_VARS_GLASS_DARK 参照)。フォールバックの
-// `var(--ric-panel-bg, ${bg})` は `--ric-panel-bg` を持たない完全自前パレットのための保険。
+// `var(--ric-panel-bg, ${bg})` は、applyTheme / createTheme を通さずに consumer が自分の CSS で
+// 変数を定義し、`--ric-panel-bg` を持たない場合の保険。
 const PANEL_CSS = (): string => `
 .ric-panel {
   display: flex;
@@ -1344,13 +1346,13 @@ const TABS_CSS = (): string => `
   box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 }`;
 
-// createPopover の本体。開くボタンは利用者が渡すので (2.0.0-alpha.43)、トリガーの規則は持たない。
+// createPopover の本体。開くボタンはアプリが自分で書いて openAt で開くので (2.0.0-alpha.48)、開くボタンの規則は持たない。
 // 本体の開閉アニメ (@keyframes ric-popup-in/out) とオーバーレイ (.ric-popup__overlay) は
 // POPUP_CSS で既に定義済みのものをそのまま再利用する (buildStylesheet が両方を結合する
 // ため、同じスタイルシート内で参照できる。重複定義しない)。
 // 下のテンプレートの「box-sizing: border-box」についてのメモ (配布する CSS に入れないよう、外に置く):
 //   createPopover 新設時 (Phase 3b) からの欠落。.ric-popup__body は position:fixed を
-//   持つが、こちらは持たないまま inline の top/left/bottom (dropdown.ts の computePos)
+//   持つが、こちらは持たないまま inline の top/left/bottom (当時の dropdown.ts の computePos)
 //   を当てていたため static のまま無視され、本体が portal 内の通常フローに並んでいた —
 //   target が display:flex; flex-direction:column だとページ本体がその分押し込まれる
 //   実機バグ (#9)。alpha.3 で .ric-popup__body と揃えて修正。
@@ -1383,7 +1385,7 @@ const DROPDOWN_CSS = (): string => `
 // --ric-panel-bg を再利用する — tweak は見た目・役割とも panel と同種の「囲われた
 // コンテンツ面」であり、別トークンにする理由が無い)。
 // 下のテンプレートの「.ric-tweak-row--checkbox .ric-checkbox」についてのメモ (配布する CSS に入れないよう、外に置く):
-//   checkbox 行は ui_checkbox 内蔵ラベルを使うため __label を持たない。
+//   checkbox 行は uiCheckbox 内蔵ラベルを使うため __label を持たない。
 //   通常行とトーンを揃えるため、内部の .ric-checkbox にも同じ色・サイズを適用する。
 // 下のテンプレートの「.ric-tweak-row--radiobutton」についてのメモ (配布する CSS に入れないよう、外に置く):
 //   radiobutton 行は <fieldset> (a11y 上、複数選択肢のグループ化は <label> ではなく

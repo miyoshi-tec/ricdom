@@ -5,6 +5,9 @@
 します。ricdom のオリジナルは 8 個です。** Feather と Lucide の著作権表示と許諾文の全文は、
 このファイルの末尾にあります。
 
+`ricdom/ui` のアコーディオンと調整パネルの開閉の矢印も、Feather の `chevron-down` と同じ形です
+(同梱アイコンの `chevron-down` と同じ出典)。
+
 2.0.0-alpha.46 までのこのファイルは、「大半は ricdom のオリジナル」「Lucide 由来は `contrast`
 だけ」と書いていました。これは誤りでした (2026-12-12 に確かめて直しました)。v1
 (RicDOM/RicUI、`miyoshi-tec/RicDOM-v1`) から引き継いだ説明を、確かめずに使っていました。

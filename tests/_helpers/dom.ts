@@ -1,4 +1,6 @@
-// テスト共通ヘルパー。vitest の jsdom 環境 (vitest.config.ts) 上で動く前提。
+// テスト共通ヘルパー。jsdom の unit (tests/) と実ブラウザのテスト (tests/browser/) の両方から使う
+// (vitest.config.ts の 2 つの project)。実ブラウザでだけ意味を持つ待ち (フレーム・アニメーション) は、
+// jsdom では時間待ちか素通りになる。console の受け取りは ./console.ts、実ブラウザ専用は ./pointer.ts。
 import type { Host, RicNode } from '../../src/types.js';
 
 export const setupApp = (): HTMLDivElement => {
@@ -58,17 +60,6 @@ export const flush = async (ms = 30): Promise<void> => {
 export const flushMicrotasks = (): Promise<void> => new Promise((r) => queueMicrotask(r));
 
 /**
- * 浮遊面 (popup / dropdown / dialog …) が **最終状態** になるまで待って、その要素を返す。
- * 条件: 要素が現れている / 実測用の非表示 render (`visibility: hidden`) を抜けている /
- * 開閉アニメーションが終わっている。
- *
- * 位置や大きさを assert する前は、固定時間待ち (`flush(150)` など) ではなくこれを使う。
- * 固定時間待ちは遅い環境で早すぎて落ちるだけでなく、**速い環境でアニメーションの途中を測って
- * 偽の緑になる** (2.0.0-alpha.31: popup の下端が画面を 2px はみ出すバグを、`scaleY(0.6→1)` の
- * 途中 = 実寸より小さい瞬間を測っていたローカルのテストが見逃し、遅い CI だけが検出していた)。
- * 実ブラウザ専用 (jsdom には getAnimations が無いので、呼べば要素が現れた時点で返る)。
- */
-/**
  * 条件が成り立つまで待つ (16ms ごとに確かめる)。固定時間待ちの代わりに使う。
  * 成り立たなければ `what` を含むメッセージで throw する (= テストはそこで落ちる)。
  */
@@ -109,6 +100,17 @@ export const dialogClosed = (timeout = 3000): Promise<void> => until(() => dialo
  */
 export const pastDialogBackstop = (): Promise<void> => new Promise((r) => setTimeout(r, 750));
 
+/**
+ * 浮遊面 (popup / dropdown / dialog …) が **最終状態** になるまで待って、その要素を返す。
+ * 条件: 要素が現れている / 実測用の非表示 render (`visibility: hidden`) を抜けている /
+ * 開閉アニメーションが終わっている。
+ *
+ * 位置や大きさを assert する前は、固定時間待ち (`flush(150)` など) ではなくこれを使う。
+ * 固定時間待ちは遅い環境で早すぎて落ちるだけでなく、**速い環境でアニメーションの途中を測って
+ * 偽の緑になる** (2.0.0-alpha.31: popup の下端が画面を 2px はみ出すバグを、`scaleY(0.6→1)` の
+ * 途中 = 実寸より小さい瞬間を測っていたローカルのテストが見逃し、遅い CI だけが検出していた)。
+ * 実ブラウザ専用 (jsdom には getAnimations が無いので、呼べば要素が現れた時点で返る)。
+ */
 export const settled = async (get: () => HTMLElement | null, timeout = 3000): Promise<HTMLElement> => {
   const t0 = performance.now();
   for (;;) {
@@ -121,6 +123,15 @@ export const settled = async (get: () => HTMLElement | null, timeout = 3000): Pr
     if (performance.now() - t0 > timeout) throw new Error(`settled: ${timeout}ms 待っても最終状態にならなかった`);
     await new Promise((r) => setTimeout(r, 16));
   }
+};
+
+/**
+ * キーを 1 回押す (keydown を 1 つ送る)。本物のキー入力と同じく、祖先へ伝わる (bubbles)。
+ * Esc で閉じる部品 (dialog・menu・popover・tooltip) は document で聞いているので、`pressKey(document, 'Escape')` と書く。
+ * 修飾キーや cancelable が要るテストは、KeyboardEvent を自分で作る。実ブラウザのテストは userEvent.keyboard を使う。
+ */
+export const pressKey = (target: Element | Document, key: string): void => {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
 };
 
 // 部品を登録する方法は 1 つ: アプリの state の 1 段目に置く (createApp に渡す state に書くか、あとから代入する)。

@@ -70,13 +70,13 @@ describe('createTheme: アプリのマウント先に当てる', () => {
 
   it('自前の portal (dialog・toast の描き先) は、マウント先の中にある (テーマを受け継ぐ)', () => {
     const { a } = mount();
-    createApp('#a', { theme: createTheme({ palette: 'dark' }), dlg: createDialog({ title: '題', open: true }, '本文') }, (s) => s.dlg());
+    createApp('#a', { theme: createTheme({ palette: 'dark' }), dlg: createDialog({ title: '題', open: true }, '本文') }, () => 'x');
     expect(a.contains(document.querySelector('[role="dialog"]'))).toBe(true);
   });
 
   it('portalTo のときは、そのアプリの入れ物にも当てる。portalTo の要素そのものには当てない', () => {
     const { a, layer } = mount();
-    createApp('#a', { theme: createTheme({ palette: 'dark' }), dlg: createDialog({ title: '題', open: true }, '本文') }, (s) => s.dlg(), { portalTo: layer });
+    createApp('#a', { theme: createTheme({ palette: 'dark' }), dlg: createDialog({ title: '題', open: true }, '本文') }, () => 'x', { portalTo: layer });
     const box = document.querySelector('[role="dialog"]')!.closest('#layer > div')!;
     expect(scheme(a)).toBe('dark');
     expect(scheme(box)).toBe('dark');

@@ -58,7 +58,7 @@ describe('実ブラウザ (process 未定義): dev IIFE (.iife.js) は深い代�
     const ricdom = (window as unknown as { ricdom?: RicdomGlobal }).ricdom;
     expect(ricdom).toBeTruthy();
 
-    const app = setupApp();
+    setupApp();
     // obj.nested.prop への代入は 2 段目 (未追跡) — dev ビルドでは読み出し時に
     // 警告用 Proxy で包まれ、set で console.warn する (src/reactivity.ts の wrapDeepWarn)。
     const handle = ricdom!.createApp('#app', { obj: { nested: { prop: 1 } } }, () => ({ tag: 'div' })) as {
@@ -82,7 +82,7 @@ describe('実ブラウザ (process 未定義): dev IIFE (.iife.js) は深い代�
     const ricdom = (window as unknown as { ricdom?: RicdomGlobal }).ricdom;
     expect(ricdom).toBeTruthy();
 
-    const app = setupApp();
+    setupApp();
     const handle = ricdom!.createApp('#app', { obj: { nested: { prop: 1 } } }, () => ({ tag: 'div' })) as {
       obj: { nested: { prop: number } };
     };
@@ -115,7 +115,7 @@ describe('実ブラウザ (process 未定義): 配列経由の深い代入は de
     const ricdom = (window as unknown as { ricdom?: RicdomAppGlobal }).ricdom;
     expect(ricdom).toBeTruthy();
 
-    const app = setupApp();
+    setupApp();
     const handle = ricdom!.createApp('#app', { pages: [{ page: { width: 100 } }] }, () => ({ tag: 'div' }));
     await flush();
 
@@ -135,7 +135,7 @@ describe('実ブラウザ (process 未定義): 配列経由の深い代入は de
     const ricdom = (window as unknown as { ricdom?: RicdomAppGlobal }).ricdom;
     expect(ricdom).toBeTruthy();
 
-    const app = setupApp();
+    setupApp();
     const handle = ricdom!.createApp('#app', { pages: [{ page: { width: 100 } }] }, () => ({ tag: 'div' }));
     await flush();
 
@@ -153,7 +153,7 @@ describe('実ブラウザ (process 未定義): 配列経由の深い代入は de
 
     const ricdom = (window as unknown as { ricdom?: { createApp: (t: string, s: object, r: () => unknown) => { arr: number[] } } })
       .ricdom;
-    const app = setupApp();
+    setupApp();
     const handle = ricdom!.createApp('#app', { arr: [1, 2, 3] }, () => ({ tag: 'div' }));
     await flush();
 
@@ -167,7 +167,7 @@ describe('実ブラウザ (process 未定義): 配列経由の深い代入は de
     const ricdom = (window as unknown as { ricdom?: RicdomAppGlobal }).ricdom;
     expect(ricdom).toBeTruthy();
 
-    const app = setupApp();
+    setupApp();
     const rawPages = [{ page: { width: 100 } }];
     const handle = ricdom!.createApp('#app', { pages: rawPages }, () => ({ tag: 'div' }));
     await flush();

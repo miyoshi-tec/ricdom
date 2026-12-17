@@ -13,7 +13,8 @@ import { createToast } from '../../src/ui/toast.js';
 import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
 import * as ui from '../../src/ui/index.js';
 const { createUiAccordion, createUiCollapseBox, createPopover, createUiScrollPane, createUiSplitter, createTheme, createUiTooltip, createUiTweakPanel } = ui;
-import { flush, setupApp } from '../_helpers/dom.js';
+import { captureConsole } from '../_helpers/console.js';
+import { flush, flushMicrotasks, setupApp } from '../_helpers/dom.js';
 
 const dialogEl = (): Element | null => document.querySelector('[role="dialog"]');
 
@@ -64,7 +65,7 @@ describe('変える', () => {
   it('代入は、部品を呼んだときと同じ: 描き直し、値が変わったら onXChange に知らせる (reason は api)', () => {
     setupApp();
     const onOpenChange = vi.fn();
-    const app = createApp('#app', { dlg: createDialog({ title: '題', onOpenChange }, '本文') }, (s) => s.dlg());
+    const app = createApp('#app', { dlg: createDialog({ title: '題', onOpenChange }, '本文') }, () => null);
     app.dlg.open = true;
     app.renderNow();
     expect(dialogEl()?.textContent).toContain('本文');
@@ -89,7 +90,7 @@ describe('変える', () => {
 
   it('children に代入すると、子が入れ替わる', () => {
     setupApp();
-    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true }, '前') }, (s) => s.dlg());
+    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true }, '前') }, () => null);
     app.dlg.children = ['後'];
     app.renderNow();
     expect(dialogEl()?.textContent).toContain('後');
@@ -98,7 +99,7 @@ describe('変える', () => {
 
   it('delete で指定を消すと、既定の値に戻る', () => {
     setupApp();
-    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true, width: 300 }, '本文') }, (s) => s.dlg());
+    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true, width: 300 }, '本文') }, () => null);
     delete app.dlg.width;
     app.renderNow();
     expect('width' in app.dlg).toBe(false);
@@ -119,29 +120,35 @@ describe('変える', () => {
 });
 
 describe('間違いを知らせる', () => {
+  // 部品はアプリの state に置いておく (置いていない部品への代入は、それとは別に「not registered with an app」のエラーになる)
+  const placedDialog = (): Record<string, unknown> => {
+    setupApp();
+    return createApp('#app', { dlg: createDialog({ title: '題' }) }, () => null).dlg as unknown as Record<string, unknown>;
+  };
+
   it('無い名前への代入 (書き間違い) は、使える名前を添えて知らせる', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const dlg = createDialog({ title: '題' });
-    (dlg as unknown as Record<string, unknown>).opne = true;
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0]![0])).toContain('createDialog has no prop "opne". Available: ');
-    expect(String(warn.mock.calls[0]![0])).toContain('open');
+    const warn = captureConsole('warn');
+    placedDialog().opne = true;
+    expect(warn.messages().length).toBe(1);
+    expect(warn.messages()[0]).toContain('createDialog has no prop "opne". Available: ');
+    expect(warn.messages()[0]).toContain('open');
   });
 
   it('形の違う値の代入も知らせる', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const dlg = createDialog({ title: '題' });
-    (dlg as unknown as Record<string, unknown>).open = 'yes';
-    expect(String(warn.mock.calls[0]![0])).toContain('"open" of createDialog must be true or false.');
+    const warn = captureConsole('warn');
+    placedDialog().open = 'yes';
+    expect(warn.messages().length).toBe(1);
+    expect(warn.messages()[0]).toContain('"open" of createDialog must be true or false.');
   });
 
   it('メソッドへの代入は、エラーを出して何も変えない', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole('error');
     const menu = createMenu();
     const openAt = menu.openAt;
     (menu as unknown as Record<string, unknown>).openAt = 1;
     expect(menu.openAt).toBe(openAt);
-    expect(String(error.mock.calls[0]![0])).toContain('openAt of createMenu is a method');
+    expect(error.messages().length).toBe(1);
+    expect(error.messages()[0]).toContain('openAt of createMenu is a method');
   });
 });
 
@@ -185,7 +192,8 @@ describe('スナップショット: { ...part }・Object.keys', () => {
   });
 
   it("渡していない指定は並ばず、'' を渡せば '' で並ぶ。delete で渡していない状態に戻る", () => {
-    const md = createUiMdEditor();
+    setupApp();
+    const md = createApp('#app', { md: createUiMdEditor() }, (s) => s.md()).md;
     expect('value' in md).toBe(false);
     md.value = '';
     expect({ ...md }).toEqual({ value: '' });
@@ -214,7 +222,8 @@ describe('スナップショット: { ...part }・Object.keys', () => {
 
 // 写しは浅いコピー (設計書 §72.4): 写しのオブジェクト自体は新しいが、中の配列・オブジェクトは部品が持っているものそのもの
 describe('写しは浅いコピー', () => {
-  it('写しの中の配列は、部品の値と同じもの。その場で変えると部品の値も変わるが、描き直しも onValueChange も起きない', async () => {
+  it('写しの中の配列は、部品の値と同じもの。その場で変えると部品の値も変わるが、描き直しも onValueChange も起きない (開発時は知らせる)', async () => {
+    const warn = captureConsole('warn');
     setupApp();
     const onValueChange = vi.fn();
     let draws = 0;
@@ -228,6 +237,9 @@ describe('写しは浅いコピー', () => {
     expect(snap.value).toBe(app.acc.value); // 同じ配列
     const before = draws;
     snap.value!.push('b'); // その場で変える (state の配列と同じく、してはいけない書き方)
+    await flushMicrotasks();
+    expect(warn.messages().length).toBe(1);
+    expect(warn.said('"acc.value.push()" was not followed by a redraw')).toBe(true);
     await flush();
     expect(app.acc.value).toEqual(['a', 'b']); // 部品の値も変わった
     expect(draws).toBe(before); // 描き直されない
@@ -235,6 +247,7 @@ describe('写しは浅いコピー', () => {
     app.acc.value = [...app.acc.value!]; // 新しい配列を代入すれば、描き直しが起きる
     await flush();
     expect(draws).toBe(before + 1);
+    expect(warn.messages().length).toBe(1); // 警告は、その場で変えたときの 1 回だけ
     app.unmount();
   });
 
@@ -262,9 +275,9 @@ describe('Object.assign と、部品を呼ぶ一括の変更', () => {
         // 知らせの中で、ほかの指定がもう変わっているかを見る
         onOpenChange: (next: boolean) => { seen.push(`${next}:${app.dlg.title}`); },
       }),
-    }, (s) => {
+    }, () => {
       draws++;
-      return s.dlg();
+      return null;
     });
     return { app, seen, draws: () => draws };
   };

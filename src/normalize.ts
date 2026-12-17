@@ -19,7 +19,7 @@ import type { RicNode } from './types.js';
 
 // ハイフンケース → キャメルケース変換。CSS Custom Property (`--*`) はそのまま返す
 // (変換すると先頭 `--` が壊れて CSS variable として認識されなくなるため、v1 踏襈)。
-export const convertStyleKeyToCamel = (key: string): string => {
+const convertStyleKeyToCamel = (key: string): string => {
   if (key.startsWith('--')) return key;
   return key.replace(/-([a-z])/g, (_, char: string) => char.toUpperCase());
 };
@@ -56,7 +56,7 @@ export const normalizeStyle = (style: Record<string, string | number> | string |
 // class 正規化
 // =====================================================================
 
-export type ClassValueLike = string | string[] | Record<string, boolean> | undefined;
+type ClassValueLike = string | string[] | Record<string, boolean> | undefined;
 
 export const normalizeClass = (value: ClassValueLike): string[] => {
   if (!value) return [];
@@ -71,10 +71,10 @@ export const normalizeClass = (value: ClassValueLike): string[] => {
 // =====================================================================
 
 // null / undefined / false / 空配列は描画しない (v1 継承)。
-// v1 は「空オブジェクト」も不可視扱いだったが、v2 の型 (RicElementNode) では
-// `{}` は「tag 省略 = div、子なし」の正当な値であり、型上は「不可視」を表さない。
-// そのため v2 では空オブジェクトを不可視とは扱わない (v1 との意図的な差異)。
-export const isInvisibleValue = (val: unknown): boolean => {
+// v1 は「空オブジェクト」も不可視扱いだったが、v2 はここでは不可視としない (v1 との意図的な差異)。
+// `{}` は tag の無いノードなので、normalizeNode が console.error を出したうえで不可視ノードにする
+// (tag は必須。設計書 §12)。
+const isInvisibleValue = (val: unknown): boolean => {
   if (val === null || val === undefined || val === false) return true;
   if (Array.isArray(val) && val.length === 0) return true;
   return false;
@@ -84,12 +84,12 @@ export const isInvisibleValue = (val: unknown): boolean => {
 // 正規化済み内部表現
 // =====================================================================
 
-export interface NormalizedText {
+interface NormalizedText {
   kind: 'text';
   text: string;
 }
 
-export interface NormalizedInvisible {
+interface NormalizedInvisible {
   kind: 'invisible';
 }
 

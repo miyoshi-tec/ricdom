@@ -36,8 +36,8 @@ export const injectStyles = (doc: Document = document): void => {
 // 自己完結 HTML バンドル、v1 の LZ 自己展開ツールで生成) では、そのどちらにも
 // マッチしないため誤って「未読み込み」と警告していた。
 //
-// 「CSS テキストの内容で判定」が本質であり、コメント検索 (cssTemplates.ts の
-// `/*! ricdom-ui */` マーカー) より確実な方法として `document.styleSheets` を走査し、
+// 「CSS テキストの内容で判定」が本質であり、コメント検索 (当時 cssTemplates.ts が出力の先頭に
+// 置いていた `/*! ricdom-ui */` マーカー。2.0.0-alpha.40 で外した) より確実な方法として `document.styleSheets` を走査し、
 // ricdom の規則 (`.ric-button` セレクタを持つ CSSStyleRule) が実際に存在するかを見る
 // 方式を採用する。理由:
 //   - コメントは `<style>`/`<link>` どちらでも DOM/CSSOM からは読めない

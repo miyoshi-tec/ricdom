@@ -114,7 +114,7 @@ describe('createUiCollapseBox: idFor', () => {
 
 describe('createUiCollapseBox: dispose', () => {
   it('unmount で内部状態がクリアされ、再度呼んでも描画されない', async () => {
-    const app = setupApp();
+    setupApp();
     let box: ReturnType<typeof createUiCollapseBox>;
     const handle = createApp('#app', {}, () => (box ? box({ open: true }, 'x') : null));
     box = place(handle, createUiCollapseBox());

@@ -13,7 +13,7 @@
 // (src/dom.ts、`tag === 'select' && 'value' in attrs` の特別扱い) ため、部品側は素直に
 // value を渡すだけでよい (設計書「options、value/option 構築順はコアが解決済み」)。
 
-import type { AttrsOf, RicElementNode, RicNode } from '../types.js';
+import type { AttrsOf, RicNode } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 import { button, option, select } from './internal/tags.js';
 

@@ -63,9 +63,9 @@ Start from this page. Order: the stylesheet, then your CSS; `ricdom.iife.min.js`
 
 | File under `{{cdn}}/` | Global | Contents |
 |---|---|---|
-| `ricdom.iife.min.js` | `ricdom` | the core, 5 KB gzipped. Enough by itself if you write all elements and CSS yourself |
+| `ricdom.iife.min.js` | `ricdom` | the core, 5.4 KB gzipped. Enough by itself if you write all elements and CSS yourself |
 | `ricdom-ui.iife.min.js` | `ricdomUI` | components and themes, 27 KB gzipped |
-| `ricdom-ui.css` | | the styles of all components, 6 KB gzipped |
+| `ricdom-ui.css` | | the styles of all components, 5.5 KB gzipped |
 | `ricdom-md-editor.iife.min.js` | `ricdomMdEditor` | optional Markdown textarea (§8.6) |
 
 - While developing, load `ricdom.iife.js` and `ricdom-ui.iife.js` (without `.min`): the same code plus warnings about common mistakes. Every message starts with `ricdom: `; §13 lists them.

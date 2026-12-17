@@ -10,7 +10,7 @@ import { createApp } from '../../src/app.js';
 import type { RicNode } from '../../src/types.js';
 import { uiButton } from '../../src/ui/button.js';
 import { createMenu } from '../../src/ui/menu.js';
-import { flush, place, setupApp } from '../_helpers/dom.js';
+import { flush, place, pressKey, setupApp } from '../_helpers/dom.js';
 
 // アプリが書く開くボタン (文書の使い方と同じ形) と、項目を渡して作ったメニュー
 const mountMenu = async (...items: RicNode[]) => {
@@ -87,7 +87,7 @@ describe('createMenu: アプリの開くボタンから openAt で開く (2.0.0-
     opener().click();
     await opened();
     (app.querySelector('[role="menuitem"]') as HTMLElement).focus();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    pressKey(document, 'Escape');
     expect(menu.open).toBe(false);
     expect(document.activeElement).toBe(opener());
   });

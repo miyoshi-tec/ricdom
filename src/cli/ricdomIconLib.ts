@@ -24,7 +24,7 @@ import { ICONS_BY_NAME } from '../icons/index.js';
 import { svgToDescriptor } from '../icons/svgToDescriptor.js';
 import { ICON_SOURCES } from '../icons/sources.js';
 
-export const LUCIDE_SVG = (name: string): string => `https://cdn.jsdelivr.net/npm/lucide-static@latest/icons/${name}.svg`;
+const LUCIDE_SVG = (name: string): string => `https://cdn.jsdelivr.net/npm/lucide-static@latest/icons/${name}.svg`;
 export const LUCIDE_TAGS = 'https://cdn.jsdelivr.net/npm/lucide-static@latest/tags.json';
 
 // ※ この帰属ブロックと ICONS 整形は v1 (docs/icon_playground.html) と意図的に重複していた
@@ -108,7 +108,7 @@ export const fetchLucide = async (name: string): Promise<IconDescriptor> => {
   return svgToDescriptor(svg); // circle/rect/polygon も path 化される
 };
 
-export interface ResolveAllResult {
+interface ResolveAllResult {
   entries: [string, IconDescriptor][];
   /** Feather か Lucide に由来する名前 (同梱の由来付き + Lucide から取得したもの)。帰属ブロックの対象。 */
   attributed: string[];

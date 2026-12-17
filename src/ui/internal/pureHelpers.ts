@@ -69,8 +69,8 @@ export const mergeClass = (base: string, extra: ClassValue | undefined): string 
  * 'portal'/'styles' と値がぶつからないよう、部品名前空間として列挙する。
  *
  * 状態を持たない部品に加え、uiButton/uiInput と、状態を持つ部品 (splitter/scrollPane/
- * collapseBox/accordion/tabs/dropdown/popup) の内部マーカーもここに統合し、
- * 「全部品で一貫」させている (§14 追補。popup.ts の 'popup-item' 直書きもここに移動)。
+ * collapseBox/accordion/tabs/popover/menu) の内部マーカーもここに統合し、
+ * 「全部品で一貫」させている (§14 追補。menu.ts の 'popup-item' 直書きもここに移動)。
  */
 export const UI_ROLE = {
   button: 'button',
@@ -158,5 +158,3 @@ export const UI_ROLE = {
    *  コンテナ。`data-ricdom-tweak-key` (dot 連結のキー鎖) と対で付与する (§14 追補)。 */
   tweakRow: 'tweak-row',
 } as const;
-
-export type UiRole = (typeof UI_ROLE)[keyof typeof UI_ROLE];

@@ -5,16 +5,16 @@
 // v1 との相違点:
 //   - v1 は label/icon/chevron の 3 モードを持つ汎用ドロップダウン (旧 dropdown/menu 統合) だったが、
 //     設計書 E の記述 (aria-haspopup="menu" / role="menu" / menuitem 自動付与) に合わせて
-//     「トリガー + role=menu の本体」に絞ったメニュー部品として実装し直した
+//     「role=menu の本体」に絞ったメニュー部品として実装し直した (開くボタンはアプリが書く)
 //     (v1 の label/icon モード相当は `createPopover` (旧 createDropdown) として別部品に分離、
 //     設計書 §13 で確定済みの方針)。
-//   - 矢印キー (↑↓) での項目間移動・Home/End・Esc でトリガーへ復帰を新規実装 (a11y、v1 未対応)。
-//   - 排他制御 (他の popup を閉じる) は
+//   - 矢印キー (↑↓) での項目間移動・Home/End・Esc で開いた元の要素へフォーカスを戻す、を新規実装 (a11y、v1 未対応)。
+//   - 排他制御 (他のメニュー・ポップオーバーを閉じる) は
 //     `internal/exclusiveRegistry.ts` (host.app 単位、v1 の無制限成長するモジュール
 //     レベル `_popup_registry` の後継、B13 解消) を使って実装した。createPopover と
-//     同じレジストリを共有する (「popup 系」全体で 1 つ開いたら他を閉じる、v1 踏襲)。
+//     同じレジストリを共有する (「浮かぶ部品」全体で 1 つ開いたら他を閉じる、v1 踏襲)。
 //   - 位置計算 (below/above flip・横 clamp) は `internal/popupPosition.ts` に切り出し、
-//     createPopover / createUiTooltip と共有する (重複を作らない)。
+//     createPopover と共有する (重複を作らない。呼ぶのは internal/floatingMenu.ts)。
 //
 // 使い方:
 //   置く: createApp('#app', { menu: createMenu(uiButton({ onclick: … }, '削除')) }, …)
@@ -100,7 +100,7 @@ const wrapMenuItem = (node: RicNode, opts: WrapMenuItemOptions): RicNode => {
   // menuitem の活性化 (click) で閉じる (#10、APG menu button パターン)。項目の onclick を
   // 先に呼んでから閉じる — consumer の onclick が `ev.stopPropagation()` していても
   // (ドキュメント全体の Esc/外側クリック監視をバイパスする意図であっても) 確実に閉じる
-  // ため、popup 側は「項目の click イベント」ではなく「項目の onclick 呼び出しそのもの」を
+  // ため、メニュー側は「項目の click イベント」ではなく「項目の onclick 呼び出しそのもの」を
   // 包む。role が 'menuitem' 以外に明示上書きされている項目 (separator 等) は活性化の
   // 対象外として素通しする。
   const originalOnclick = el.onclick as ((ev: MouseEvent) => void) | undefined;
@@ -119,7 +119,7 @@ const wrapMenuItem = (node: RicNode, opts: WrapMenuItemOptions): RicNode => {
     role,
     tabIndex: -1,
     // getMenuItems() (矢印キー/Home/End のフォーカス移動) が問い合わせる安定セレクタ。
-    // これが無いと handleKeydown が常に items.length===0 で無反応になる (実ブラウザ
+    // これが無いと handleMenuKey が常に items.length===0 で無反応になる (実ブラウザ
     // テストで発見・修正)。
     'data-ricdom-role': UI_ROLE.popupItem,
     class: mergeClass('ric-popup__item', el.class as ClassValue | undefined),
@@ -137,9 +137,6 @@ export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => Me
   const id = ++nextPopupId;
   const bodyMarker = `ricdom-popup-${id}`;
   const guard: AttachGuard = createAttachGuard('createMenu', { topLayer: true, args });
-
-  let menuChildrenLast: RicNode[] = [];
-  let closeOnSelectLast = true;
 
   const getBodyEl = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-ricdom-popup-id="${bodyMarker}"]`));
 
@@ -195,8 +192,7 @@ export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => Me
     if (!h) return null;
     // 描くたびの仕事。render の中で s.menu() が呼ばれたかどうかに関わらず、ここで行う
     const [props, children] = guard.view(h) as [MenuProps, RicNode[]];
-    menuChildrenLast = children;
-    closeOnSelectLast = props.closeOnSelect ?? true;
+    const closeOnSelect = props.closeOnSelect ?? true;
     menu.syncListeners();
     if (!menu.isOpen()) return null;
     return [
@@ -213,7 +209,7 @@ export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => Me
           style: menu.bodyStyle(),
           onanimationend: menu.handleAnimEnd,
         },
-        menuChildrenLast.map((child) => wrapMenuItem(child, { closeOnSelect: closeOnSelectLast, close: menu.closeAndRestoreFocus })),
+        children.map((child) => wrapMenuItem(child, { closeOnSelect, close: menu.closeAndRestoreFocus })),
       ),
     ];
   };
@@ -227,7 +223,6 @@ export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => Me
     if (guard.host) unregisterExclusive(guard.host.app, menu.exclusiveSelf);
     guard.dispose();
   };
-
 
   inst.openAt = menu.openAt;
 

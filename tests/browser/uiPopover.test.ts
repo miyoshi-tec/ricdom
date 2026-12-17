@@ -11,6 +11,7 @@ import type { RicNode } from '../../src/types.js';
 import { uiButton } from '../../src/ui/button.js';
 import { createPopover } from '../../src/ui/popover.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
+import { captureConsole } from '../_helpers/console.js';
 import { flush, settled, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
@@ -168,20 +169,16 @@ describe('実ブラウザ: createPopover の openAt(ボタン) (2.0.0-alpha.48)'
   it('s.pop.open = true は開かない (開く場所が要るので openAt で開く。開発用のビルドで警告する)', async () => {
     const { pop } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), WIDE_LABEL);
     await flush();
-    const warns: string[] = [];
-    const original = console.warn;
-    console.warn = (...a: unknown[]) => {
-      warns.push(a.map(String).join(' '));
-    };
+    const warn = captureConsole('warn');
     try {
       pop.open = true;
       await flush(100);
     } finally {
-      console.warn = original;
+      warn.restore();
     }
     expect(body()).toBeNull();
     expect(pop.open).toBe(false);
-    expect(warns.some((w) => w.includes('createPopover() opens at a place'))).toBe(true);
+    expect(warn.said('createPopover() opens at a place')).toBe(true);
   });
 });
 

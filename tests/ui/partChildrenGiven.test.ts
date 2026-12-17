@@ -4,7 +4,6 @@
 // 前は、部品が受け取る前に子を平らにして見えない値を除いていたので、「子を渡さなかった」と「空の子を
 // 渡した」を区別できなかった。`s.box([])`、`s.box(null)`、`s.box.children = []` は、どれも黙って前の子を
 // 残していた (文書の「children, if you give any, replace the old ones」と合わない)。
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiCollapseBox, createMenu } from '../../src/ui/index.js';

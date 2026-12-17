@@ -68,14 +68,10 @@ const menuBackdropFilter = async (theme: ThemeName): Promise<string> => {
 const toastBackdropFilter = async (theme: ThemeName): Promise<string> => {
   const app = setupApp();
   applyTheme(app, { palette: theme });
-  let toast: ReturnType<typeof createToast>;
-  const handle = createApp('#app', {}, () => {
-    toast?.();
-    return { tag: 'div' };
-  });
-  toast = place(handle, createToast());
+  const handle = createApp('#app', {}, () => ({ tag: 'div' }));
+  const toast = place(handle, createToast());
   await flush();
-  toast!.show('保存しました');
+  toast.show('保存しました');
   await flush();
   return getComputedStyle(document.querySelector('.ric-toast__item')!).backdropFilter;
 };

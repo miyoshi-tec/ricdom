@@ -69,7 +69,7 @@ describe('createUiScrollPane: 構造', () => {
 
 describe('createUiScrollPane: scrollToBottom/scrollToTop', () => {
   it('呼び出しても例外を投げず、再描画を予約する', async () => {
-    const app = setupApp();
+    setupApp();
     let pane: ReturnType<typeof createUiScrollPane>;
     let renderCount = 0;
     const handle = createApp('#app', {}, () => {
@@ -168,7 +168,7 @@ describe('createUiScrollPane: rAF + 200ms バックストップの二重化 (App
 
 describe('createUiScrollPane: dispose', () => {
   it('unmount 後は再度呼んでも描画されない', async () => {
-    const app = setupApp();
+    setupApp();
     let pane: ReturnType<typeof createUiScrollPane>;
     const handle = createApp('#app', {}, () => (pane ? pane({}) : null));
     pane = place(handle, createUiScrollPane());

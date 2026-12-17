@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyTheme } from '../../src/ui/theme.js';
+import { captureConsole } from '../_helpers/console.js';
 
 const THEMES = ['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark'] as const;
 const DARK_LIKE = new Set(['dark', 'cyber', 'glass-dark']);
@@ -37,8 +38,12 @@ describe('applyTheme: 7 テーマの color-scheme が bg 明暗と整合する (
   });
 
   it('無効な要素を渡すと console.error して何もしない (throw しない)', () => {
+    const error = captureConsole('error');
     expect(() => applyTheme(null as unknown as Element)).not.toThrow();
     expect(() => applyTheme({} as Element)).not.toThrow();
+    const TOLD = 'ricdom: the first argument of applyTheme must be a DOM element.';
+    expect(error.messages()).toEqual([TOLD, TOLD]);
+    error.restore();
   });
 
   it('同じ要素に複数回 applyTheme しても正しく上書きされる (テーマ切替)', () => {

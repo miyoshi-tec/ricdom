@@ -90,7 +90,7 @@ describe('NOOP App: 任意アクセスが安全 (throw しない)', () => {
       refs: { get: (k: string) => unknown };
     };
     expect(() => {
-      const _ = app.foo;
+      void app.foo;
       app.bar = 1;
       app.renderNow();
       app.refs.get('x');

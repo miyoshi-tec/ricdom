@@ -5,7 +5,7 @@
 // injectStyles() (実行時注入) も同じ buildStylesheet() を使うため、
 // <link> 読み込みと実行時注入で内容が食い違うことは構造的に起きない。
 //
-// `npm run build` = `tsup && node scripts/build-css.mjs` (package.json)。
+// `npm run build` = `tsup && node scripts/strip-dist-comments.mjs && node scripts/build-css.mjs` (package.json)。
 // tsup が先に dist/ui.js (ricdom/ui サブパスの ESM ビルド) を生成している前提。
 //
 // ファイルの先頭には、JS と同じ 1 行のライセンス表記を置く (2.0.0-alpha.40、設計書 §61)。

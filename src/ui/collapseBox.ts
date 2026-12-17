@@ -12,7 +12,7 @@
 //     ターゲットなので、値が固定な CSS `@keyframes` では表現できない — `transition` が
 //     正しい選択)。ANIMATION_FALLBACK_MS の setTimeout backstop を追加で併設し、
 //     consumer が ricdom-ui.css を読み込み忘れる等で transition 自体が発火しない場合でも
-//     「開閉が完了しない」が起きない構造にする (dialog/popup/toast と同じ設計判断。
+//     「開閉が完了しない」が起きない構造にする (dialog/menu/popover/toast と同じ設計判断。
 //     設計書の「animationend + 700ms バックストップ」を文字通り animationend にしなかった
 //     判断は最終報告の §15 候補に記載)。
 //   - a11y (v1 未対応、今回の追加): collapseBox 自体には開閉ボタンが無い (v1 から

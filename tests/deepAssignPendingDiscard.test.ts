@@ -22,21 +22,18 @@ import { flushMicrotasks, setupApp } from './_helpers/dom.js';
 const mutate = (fn: () => void): void => fn();
 
 describe('深い代入の発火忘れ警告: App-A canon (代入が先・発火が後) は無警告', () => {
-  let originalNodeEnv: string | undefined;
   let warnSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    originalNodeEnv = process.env.NODE_ENV;
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    process.env.NODE_ENV = originalNodeEnv;
     warnSpy.mockRestore();
   });
 
   it('(a) 深く書いてから配列を丸ごと差し替えて発火 → 警告なし', async () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const app = createReactiveState({ pages: [{ page: { width: 100 } }] }, () => {});
     app.pages[0]!.page.width = 1;
     app.pages = [...app.pages];
@@ -45,7 +42,7 @@ describe('深い代入の発火忘れ警告: App-A canon (代入が先・発火�
   });
 
   it('(b) 配列 mutating メソッドのあと、無関係な別のトップレベルを ++ して発火 → 警告なし', async () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const app = createReactiveState<{ pages: Array<{ nodes: number[] }>; render_tick: number }>(
       { pages: [{ nodes: [] }], render_tick: 0 },
       () => {},
@@ -57,7 +54,7 @@ describe('深い代入の発火忘れ警告: App-A canon (代入が先・発火�
   });
 
   it('(c) 複数の深い書き込みをまとめてから配列を丸ごと差し替えて発火 → 警告なし', async () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const app = createReactiveState<{ pages: Array<{ x: number; y: number }> }>({ pages: [{ x: 0, y: 0 }] }, () => {});
     mutate(() => {
       app.pages[0]!.x = 1;
@@ -82,21 +79,18 @@ describe('深い代入の発火忘れ警告: App-A canon (代入が先・発火�
 });
 
 describe('深い代入の発火忘れ警告: 本当に発火を忘れた代入は警告する', () => {
-  let originalNodeEnv: string | undefined;
   let warnSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    originalNodeEnv = process.env.NODE_ENV;
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    process.env.NODE_ENV = originalNodeEnv;
     warnSpy.mockRestore();
   });
 
   it('深い代入だけで何も発火しなければ、path を含む警告が 1 回出る', async () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const app = createReactiveState({ pages: [{ page: { width: 100 } }] }, () => {});
     app.pages[0]!.page.width = 1;
     await flushMicrotasks();
@@ -105,7 +99,7 @@ describe('深い代入の発火忘れ警告: 本当に発火を忘れた代入�
   });
 
   it('同じ path への複数回の代入は 1 回にまとめる', async () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const app = createReactiveState({ pages: [{ page: { width: 100 } }] }, () => {});
     app.pages[0]!.page.width = 1;
     app.pages[0]!.page.width = 2;
@@ -115,7 +109,7 @@ describe('深い代入の発火忘れ警告: 本当に発火を忘れた代入�
   });
 
   it('異なる 2 つの path はそれぞれ警告し、合計 2 回になる', async () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const app = createReactiveState({ pages: [{ page: { width: 100 } }, { page: { width: 200 } }] }, () => {});
     app.pages[0]!.page.width = 1;
     app.pages[1]!.page.width = 2;
@@ -124,7 +118,7 @@ describe('深い代入の発火忘れ警告: 本当に発火を忘れた代入�
   });
 
   it('2 段目の配列の push だけで完結すると 1 回警告する (1 段目の配列は alpha.47 から追跡される)', async () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const app = createReactiveState<{ rows: number[][] }>({ rows: [[1]] }, () => {});
     app.rows[0]!.push(2);
     await flushMicrotasks();
@@ -133,21 +127,18 @@ describe('深い代入の発火忘れ警告: 本当に発火を忘れた代入�
 });
 
 describe('深い代入の発火忘れ警告: await をまたいで別タスクになると発火忘れとして警告する (FACT)', () => {
-  let originalNodeEnv: string | undefined;
   let warnSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    originalNodeEnv = process.env.NODE_ENV;
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    process.env.NODE_ENV = originalNodeEnv;
     warnSpy.mockRestore();
   });
 
   it('await を挟んでから発火しても、await 前の microtask flush で既に 1 回警告している', async () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const notify = vi.fn();
     const app = createReactiveState({ pages: [{ page: { width: 100 } }] }, notify);
     app.pages[0]!.page.width = 1;

@@ -1,4 +1,4 @@
-// 実ブラウザ: フォーカスを移す書き方 (2.0.0-alpha.48 で createFocusWhen を廃止、設計書 §77)。
+// 実ブラウザ: フォーカスを移す書き方 (2.0.0-alpha.48 で createFocusWhen を廃止、設計書 §77。名前が無いことは tests/removedNames.test.ts)。
 // 専用の部品は持たず、既にある API の組み合わせで書く。その 2 つの形が実際にフォーカスを移すことを、ここで固定する。
 //   1. 条件を変えるアクションの中で: app.x = …; app.renderNow(); app.refs.get('名前')?.focus();
 //   2. ダイアログの中の欄: autofocus を付ける (開いたときにダイアログが見る。§10.3.1c)
@@ -7,7 +7,6 @@
 
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
-import * as ui from '../../src/ui/index.js';
 import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { uiButton } from '../../src/ui/button.js';
@@ -18,10 +17,6 @@ import { dialogOpened, flush, setupApp } from '../_helpers/dom.js';
 injectStyles(document);
 
 describe('実ブラウザ: フォーカスを移す書き方', () => {
-  it('createFocusWhen は無い (2.0.0-alpha.48 で廃止)', () => {
-    expect('createFocusWhen' in ui).toBe(false);
-  });
-
   it('アクションの中で renderNow のあと refs の要素に focus() すると、いま描いた入力欄にフォーカスが入る', async () => {
     const root = setupApp();
     const app = createApp('#app', { editing: false }, (s) => (s.editing

@@ -1,8 +1,9 @@
 // uiCodePre (設計書 §3.4)
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { uiCodePre } from '../../src/ui/codePre.js';
-import { _resetHljsWarningForTest } from '../../src/ui/internal/hljs.js';
+import { _resetHljsWarningForTest, warnHljsMissing } from '../../src/ui/internal/hljs.js';
+import { captureConsole } from '../_helpers/console.js';
 
 interface TestCodeNode {
   tag: string;
@@ -18,6 +19,14 @@ interface TestPreNode {
   children: [TestCodeNode];
   [key: string]: unknown;
 }
+
+// highlight.js を読み込んでいないときの案内 (console.warn、1 回だけ) は、下の専用のテストで見る。
+// ほかのテストでは、始まる前に出し終えた状態にしておく (どのテストでも案内が流れるのを防ぐ。ほかの警告は隠さない)
+beforeEach(() => {
+  const warn = captureConsole('warn');
+  warnHljsMissing();
+  warn.restore();
+});
 
 afterEach(() => {
   _resetHljsWarningForTest();
@@ -75,12 +84,15 @@ describe('uiCodePre', () => {
   });
 
   it('hljs 未読込なら console.warn (初回のみ) してプレーン表示のまま', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    uiCodePre('x');
-    expect(warnSpy).toHaveBeenCalledTimes(1);
+    _resetHljsWarningForTest(); // まだ案内を出していない状態から始める
+    const warn = captureConsole('warn');
+    const node = uiCodePre('x') as unknown as TestPreNode;
+    expect(warn.messages().length).toBe(1);
+    expect(warn.said('ricdom: uiMdPre and uiCodePre highlight the syntax when window.hljs (highlight.js) is loaded.')).toBe(true);
+    expect(node.children[0].children).toEqual(['x']); // プレーン表示
     uiCodePre('y');
-    expect(warnSpy).toHaveBeenCalledTimes(1); // 2 回目は warn しない
-    warnSpy.mockRestore();
+    expect(warn.messages().length).toBe(1); // 2 回目は warn しない
+    warn.restore();
   });
 
   it('rest スプレッドで id/class 等を透過する (class は連結)', () => {

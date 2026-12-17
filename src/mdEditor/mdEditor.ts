@@ -28,7 +28,7 @@
 // (フォント計測・幅/高さ) を再同期 — ResizeObserver で textarea 自身のサイズ変化
 // (splitter ドラッグ・`resize:vertical` ハンドル) も追う。
 
-import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
+import type { ClassValue, RicElementNode, StyleValue } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from '../ui/internal/component.js';
 // `HljsLike`/`declare global { interface Window { hljs?: HljsLike } }` は uiMdPre/uiCodePre と
 // 共有する定義 (src/ui/internal/hljs.ts)。ここでは warnHljsMissing は使わない (hljs が無い

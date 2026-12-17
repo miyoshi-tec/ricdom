@@ -2,8 +2,11 @@
 //   作る:   createX(props?, ...children)   渡したものが、最初の指定と子になる
 //   変える: part(props?, ...children)      render の外で呼ぶ。指定を重ね、描き直しを頼む。null を返す
 //   描く:   part(props?, ...children)      render の中で呼ぶ。指定を重ねてから、ノードを返す
-//   読む:   part.props                     部品が今持っている指定
+//   読む:   part.title / { ...part }       部品が今持っている指定 (プロパティで読む。tests/ui/partAssign.test.ts)
 // 登録 (state に置く) は partsInState.test.ts、指定の検査は partProps.test.ts。
+// 描くのは、その場所に出る部品 (createUi…) だけ。dialog・menu・popover は画面に場所の無い部品で、render では呼ばない
+// (2.0.0-alpha.48、tests/ui/partsNoPlace.test.ts)。呼んで指定を渡す書き方も動くので、下の 2 つのテストだけがそれを見る
+// (「描くときに渡した指定と子は残る」「知らない名前の指定」。どちらも「render で呼ばなくてよい」の警告を確かめる)。
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiAccordion } from '../../src/ui/accordion.js';
@@ -15,7 +18,8 @@ import { createUiScrollPane } from '../../src/ui/scrollPane.js';
 import { createUiSplitter } from '../../src/ui/splitter.js';
 import { createUiTabs } from '../../src/ui/tabs.js';
 import { createUiTooltip } from '../../src/ui/tooltip.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { captureConsole } from '../_helpers/console.js';
+import { flush, pressKey, setupApp } from '../_helpers/dom.js';
 
 const title = (): string | undefined => document.querySelector('.ric-dialog__title')?.textContent ?? undefined;
 const body = (): string | undefined => document.querySelector('.ric-dialog__body')?.textContent ?? undefined;
@@ -29,7 +33,7 @@ describe('作る: createX(props?, ...children)', () => {
     setupApp();
     const dlg = createDialog({ title: '題', open: true }, '本文', { tag: 'b', children: ['太字'] });
     expect({ ...dlg }).toMatchObject({ title: '題', open: true }); // 描く前から読める
-    createApp('#app', { dlg }, (s) => s.dlg());
+    createApp('#app', { dlg }, () => null);
     expect(title()).toBe('題');
     expect(body()).toBe('本文太字');
     expect(document.querySelector('.ric-dialog__body b')!.textContent).toBe('太字');
@@ -49,7 +53,7 @@ describe('作る: createX(props?, ...children)', () => {
     const split = createUiSplitter();
     expect(dlg.open).toBe(false); // 作った時から読める (partsNoSilence.test.ts)
     expect(tabs.value).toBe('a'); // 項目が配列なら、作った時から先頭の項目 (changeDetail.test.ts)
-    createApp('#app', { dlg, tabs, acc, split }, (s) => [s.dlg(), s.tabs(), s.acc(), s.split()]);
+    createApp('#app', { dlg, tabs, acc, split }, (s) => [s.tabs(), s.acc(), s.split()]);
     expect(dlg.open).toBe(false);
     expect(tabs.value).toBe('a'); // 先頭の項目
     expect(acc.value).toEqual([]);
@@ -61,7 +65,7 @@ describe('作る: createX(props?, ...children)', () => {
 describe('変える: render の外で part(props?, ...children)', () => {
   it('渡した指定だけが変わり、渡さなかった指定と子はそのまま。戻り値は null', () => {
     setupApp();
-    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true, width: 300 }, '本文') }, (s) => s.dlg());
+    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true, width: 300 }, '本文') }, () => null);
     expect(app.dlg({ title: '新しい題' })).toBeNull();
     app.renderNow();
     expect(title()).toBe('新しい題');
@@ -71,7 +75,7 @@ describe('変える: render の外で part(props?, ...children)', () => {
 
   it('子を渡すと、前の子と入れ替わる (足されない)', () => {
     setupApp();
-    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true }, '前の本文', '前の本文 2') }, (s) => s.dlg());
+    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true }, '前の本文', '前の本文 2') }, () => null);
     expect(app.dlg('新しい本文')).toBeNull();
     app.renderNow();
     expect(body()).toBe('新しい本文');
@@ -86,9 +90,9 @@ describe('変える: render の外で part(props?, ...children)', () => {
   it('その場では描かず、描き直しを頼む', async () => {
     setupApp();
     let draws = 0;
-    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true }, '本文') }, (s) => {
+    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true }, '本文') }, () => {
       draws += 1;
-      return s.dlg();
+      return null;
     });
     const before = draws;
     app.dlg({ title: '新しい題' });
@@ -111,7 +115,7 @@ describe('変える: render の外で part(props?, ...children)', () => {
         acc: createUiAccordion({ items: TABS, onValueChange: log('acc.value') }),
         split: createUiSplitter({ onSizeChange: log('split.size'), onOpenChange: log('split.open') }),
       },
-      (s) => [s.dlg(), s.tabs(), s.acc(), s.split()],
+      (s) => [s.tabs(), s.acc(), s.split()],
     );
     app.dlg({ open: false }); // 今と同じ値
     app.tabs({ value: 'a' });
@@ -140,13 +144,13 @@ describe('変える: render の外で part(props?, ...children)', () => {
 
   it('menu の open: true は何もせず知らせる (開く場所が無い)。false は閉じて onOpenChange(false, { reason: "api" }) が来る', async () => {
     const app = setupApp();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole('warn');
     const onOpenChange = vi.fn();
     const handle = createApp('#app', { menu: createMenu({ onOpenChange }, { tag: 'button', children: ['項目'] }) }, () => null);
     expect(handle.menu.open).toBe(false);
 
     handle.menu({ open: true });
-    expect(warn.mock.calls.map((c) => String(c[0]))).toContain('ricdom: createMenu() opens at a place: use s.key.openAt(element) or s.key.openAt({ x, y }). open = true does nothing.');
+    expect(warn.messages()).toEqual(['ricdom: createMenu() opens at a place: use s.key.openAt(element) or s.key.openAt({ x, y }). open = true does nothing.']);
     expect(onOpenChange).not.toHaveBeenCalled();
     await flush();
     expect(handle.menu.open).toBe(false);
@@ -190,17 +194,17 @@ describe('menu と popover の open (開閉は部品が持つ)', () => {
     expect(app.querySelector(bodySelector)).not.toBeNull();
     expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'user' }]]);
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    pressKey(document, 'Escape');
     expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'user' }], [false, { reason: 'user' }]]);
   });
 
   it.each(cases)('%s: 作るときに open: true を渡しても開かず、知らせる。openAt(ボタン) で開き、同じボタンでもう一度で閉じる', async (name, create, bodySelector) => {
     const app = setupApp();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole('warn');
     const handle = mount(create, { open: true }, { tag: 'button', children: ['項目'] });
     await flush();
     await flush();
-    expect(warn.mock.calls.map((c) => String(c[0]))).toContain(`ricdom: ${name}() opens at a place: use s.key.openAt(element) or s.key.openAt({ x, y }). open = true does nothing.`);
+    expect(warn.messages()).toContain(`ricdom: ${name}() opens at a place: use s.key.openAt(element) or s.key.openAt({ x, y }). open = true does nothing.`);
     expect(handle.menu.open).toBe(false);
     expect(app.querySelector(bodySelector)).toBeNull();
 
@@ -218,11 +222,11 @@ describe('menu と popover の open (開閉は部品が持つ)', () => {
 
   it.each(cases)('%s: open に関数は渡せない。開発用のビルドでは知らせて、開かない', async (_name, create, bodySelector) => {
     const app = setupApp();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole('warn');
     const handle = createApp('#app', { on: true, menu: create({ open: ((s: { on: boolean }) => s.on) as never }, '項目') }, () => null);
     await flush();
     await flush();
-    expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('must be true or false, not a function')).length).toBeGreaterThan(0);
+    expect(warn.matching('must be true or false, not a function').length).toBeGreaterThan(0);
     expect(handle.menu.open).toBe(false);
     expect(app.querySelector(bodySelector)).toBeNull();
   });
@@ -260,6 +264,8 @@ describe('描く: render の中で part(props?, ...children)', () => {
   });
 
   it('描くときに渡した指定と子は残る (次に何も渡さずに描いても同じ)', () => {
+    // dialog は画面に場所の無い部品。render で呼んで指定を渡しても同じ受け取り方をし、開発用のビルドは「呼ばなくてよい」と 1 回知らせる
+    const warn = captureConsole('warn');
     setupApp();
     let first = true;
     const app = createApp('#app', { dlg: createDialog() }, (s) => (first ? s.dlg({ title: '題', open: true }, '本文') : s.dlg()));
@@ -268,6 +274,7 @@ describe('描く: render の中で part(props?, ...children)', () => {
     app.renderNow();
     expect(title()).toBe('題');
     expect(body()).toBe('本文');
+    expect(warn.messages()).toEqual([expect.stringContaining('ricdom: render calls a createDialog() component that has no place on the page.')]);
   });
 });
 
@@ -275,7 +282,7 @@ describe('関数で渡した指定と子は、描くときにアプリの state 
   it('関数の指定と子は、state の変化に付いていく', async () => {
     setupApp();
     const dlg = createDialog({ open: true, title: (s: { name: string }) => `題: ${s.name}` }, (s: { n: number }) => `数: ${s.n}`);
-    const app = createApp('#app', { name: 'A', n: 1, dlg }, (s) => s.dlg());
+    const app = createApp('#app', { name: 'A', n: 1, dlg }, () => null);
     expect(title()).toBe('題: A');
     expect(body()).toBe('数: 1');
 
@@ -294,7 +301,7 @@ describe('関数で渡した指定と子は、描くときにアプリの state 
     setupApp();
     const state = { n: 1 };
     const dlg = createDialog({ open: true, title: `題 ${state.n}` }, `値 ${state.n}`, (s: { n: number }) => ` / 関数 ${s.n}`);
-    const app = createApp('#app', { ...state, dlg }, (s) => s.dlg());
+    const app = createApp('#app', { ...state, dlg }, () => null);
     expect(body()).toBe('値 1 / 関数 1');
 
     app.n = 2;
@@ -306,7 +313,7 @@ describe('関数で渡した指定と子は、描くときにアプリの state 
   it('関数の子は、配列や null を返してもよい', () => {
     setupApp();
     const dlg = createDialog({ open: true }, (s: { rows: string[] }) => s.rows.map((r) => ({ tag: 'p', children: [r] })), () => null, () => false);
-    const app = createApp('#app', { rows: ['x', 'y'], dlg }, (s) => s.dlg());
+    const app = createApp('#app', { rows: ['x', 'y'], dlg }, () => null);
     expect(Array.from(document.querySelectorAll('.ric-dialog__body p')).map((p) => p.textContent)).toEqual(['x', 'y']);
     app.rows = ['z'];
     app.renderNow();
@@ -316,7 +323,7 @@ describe('関数で渡した指定と子は、描くときにアプリの state 
   it('on… の指定は呼ばれない (関数そのものが値)', () => {
     setupApp();
     const onOpenChange = vi.fn();
-    const app = createApp('#app', { dlg: createDialog({ title: '題', onOpenChange }, '本文') }, (s) => s.dlg());
+    const app = createApp('#app', { dlg: createDialog({ title: '題', onOpenChange }, '本文') }, () => null);
     app.renderNow();
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(app.dlg.onOpenChange).toBe(onOpenChange);
@@ -340,10 +347,10 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
     setupApp();
     const calls: unknown[][] = [];
     const dlg = createDialog({ title: '題', open: (s: { shown: boolean }) => s.shown, onOpenChange: (...a: unknown[]) => calls.push(a) }, '本文');
-    const app = createApp('#app', { shown: true, dlg }, (s) => s.dlg());
+    const app = createApp('#app', { shown: true, dlg }, () => null);
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    pressKey(document, 'Escape');
     await flush(300);
     expect(calls).toEqual([[false, { reason: 'escape' }]]);
     expect(dlg.open).toBe(true); // 関数のまま (読むと state の値)
@@ -405,20 +412,20 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
 describe('知らない名前の指定', () => {
   it('開発用のビルドでは、使える名前の一覧と一緒に知らせる (作るとき・変えるとき・描くとき)', () => {
     setupApp();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole('warn');
     const loose = (p: object): never => p as never;
-    // 「画面に場所が無いので render で呼ばない」(設計書 §77) は partsNoPlace で見る。ここは指定の検査だけ
-    const messages = (): string[] => warn.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('ricdom: ') && !m.includes('ricdom-ui.css') && !m.includes('has no place on the page'));
 
     const dlg = createDialog(loose({ titel: '題' }));
-    expect(messages()).toEqual(['ricdom: createDialog has no prop "titel". Available: title, actions, open, onOpenChange, width, returnFocus, children']);
+    expect(warn.messages()).toEqual(['ricdom: createDialog has no prop "titel". Available: title, actions, open, onOpenChange, width, returnFocus, children']);
 
+    // 描くとき: dialog を render で呼んで渡す。指定の検査は同じで、「render で呼ばなくてよい」(設計書 §77) も 1 回出る
     const app = createApp('#app', { dlg }, (s) => s.dlg(loose({ onClose: () => {} })));
     app.dlg(loose({ defaultOpen: true }));
     app.renderNow();
-    expect(messages().map((m) => m.slice(0, m.indexOf('. ')))).toEqual([
+    expect(warn.messages().map((m) => m.slice(0, m.indexOf('. ')))).toEqual([
       'ricdom: createDialog has no prop "titel"',
       'ricdom: createDialog has no prop "onClose"',
+      'ricdom: render calls a createDialog() component that has no place on the page',
       'ricdom: createDialog has no prop "defaultOpen"',
     ]);
   });

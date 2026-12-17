@@ -1,10 +1,10 @@
 // 部品の呼び方 (2.0.0-alpha.42、設計書 §65): どの部品も f(props?, ...children)。
-// @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { expectTypeOf } from 'expect-type';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import * as ui from '../../src/ui/index.js';
 import { createUiMdEditor } from '../../src/mdEditor/index.js';
+import { warnHljsMissing } from '../../src/ui/internal/hljs.js';
+import { captureConsole } from '../_helpers/console.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 import type { RicNode } from '../../src/types.js';
 
@@ -13,6 +13,14 @@ const { uiButton, uiCheckbox, uiCodePre, uiCol, uiGrid, uiMdPre, uiPanel, uiProg
 
 describe('子を取る、状態を持たない部品', () => {
   const parts = { uiButton, uiCheckbox, uiCodePre, uiCol, uiGrid, uiMdPre, uiPanel, uiProgress, uiRow, uiText } as unknown as Record<string, AnyFn>;
+
+  // uiCodePre は、highlight.js を読み込んでいないと案内を 1 回出す (tests/ui/codePre.test.ts が見る)。
+  // ここでは関係が無いので、始まる前に出し終えた状態にしておく
+  beforeEach(() => {
+    const warn = captureConsole('warn');
+    warnHljsMissing();
+    warn.restore();
+  });
 
   it.each(Object.keys(parts))('%s: props の省略・子の配列・props の中の children が、どれも同じ結果になる', (name) => {
     const f = parts[name]!;
@@ -44,6 +52,8 @@ describe('子を取る、状態を持たない部品', () => {
 
 describe('子を取る、状態を持つ部品', () => {
   afterEach(() => vi.restoreAllMocks());
+  // open のある 3 つ (dialog・menu・popover) は画面に場所の無い部品で、render では呼ばない (2.0.0-alpha.48、設計書 §77)。
+  // 残りの 3 つ (createUi…) は、render で呼んだ場所に出る
   const cases: Record<string, { create: AnyFn; props: object; open?: (p: never) => void }> = {
     createDialog: { create: ui.createDialog as AnyFn, props: {}, open: (p: ui.DialogInstance) => { p({ open: true }); } },
     createMenu: { create: ui.createMenu as AnyFn, props: {}, open: (p: ui.MenuInstance) => p.openAt({ x: 1, y: 1 }) },
@@ -58,20 +68,24 @@ describe('子を取る、状態を持つ部品', () => {
     'props の中の children': (p, props) => p({ ...props, children: [{ tag: 'b', children: ['abc'] }] }),
   };
   const pairs = (names: string[]) => names.flatMap((c) => Object.keys(forms).map((f) => [c, f] as const));
+  // 画面に場所の無い部品も、render で呼んで子を渡せば同じ受け取り方をする (動きは変わらない)。
+  // そのとき開発用のビルドは「render で呼ばなくてよい」と 1 回知らせる (tests/ui/partsNoPlace.test.ts)
   it.each(pairs(Object.keys(cases)))('%s: 描くときに %s', async (name, form) => {
+    const warn = captureConsole('warn');
     setupApp();
     const { create, props, open } = cases[name]!;
     const app = createApp('#app', { part: create() as AnyFn }, (s) => forms[form]!(s.part, props) as RicNode);
     open?.(app.part as never);
     await flush();
     expect(document.querySelector('#app b')?.textContent).toBe('abc');
+    expect(warn.messages()).toEqual(open ? [expect.stringContaining(`ricdom: render calls a ${name}() component that has no place on the page.`)] : []);
     app.unmount();
   });
 
   it.each(pairs(Object.keys(cases)))('%s: 作るときに %s', async (name, form) => {
     setupApp();
     const { create, props, open } = cases[name]!;
-    const app = createApp('#app', { part: forms[form]!(create, props) as AnyFn }, (s) => s.part() as RicNode);
+    const app = createApp('#app', { part: forms[form]!(create, props) as AnyFn }, (s) => (open ? null : (s.part() as RicNode)));
     open?.(app.part as never);
     await flush();
     expect(document.querySelector('#app b')?.textContent).toBe('abc');
@@ -81,7 +95,7 @@ describe('子を取る、状態を持つ部品', () => {
   it.each(pairs(Object.keys(cases)))('%s: render の外で変えるときに %s', async (name, form) => {
     setupApp();
     const { create, props, open } = cases[name]!;
-    const app = createApp('#app', { part: create(props, '前の子') as AnyFn }, (s) => s.part() as RicNode);
+    const app = createApp('#app', { part: create(props, '前の子') as AnyFn }, (s) => (open ? null : (s.part() as RicNode)));
     expect(forms[form]!(app.part, {})).toBeNull(); // render の外では、変えるだけで何も返さない
     open?.(app.part as never);
     await flush();

@@ -93,14 +93,10 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
   it('アプリの外にある z-index 最大の要素よりも、toast が前面に描かれる', async () => {
     document.body.innerHTML = '<div id="host"><div id="app"></div></div><div id="cover" style="position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,0.01)"></div>';
     applyTheme(document.getElementById('host')!, { palette: 'light' });
-    let toast: ReturnType<typeof createToast>;
-    const handle = createApp('#app', {}, () => {
-      toast?.();
-      return { tag: 'span', children: ['x'] };
-    });
-    toast = place(handle, createToast());
+    const handle = createApp('#app', {}, () => ({ tag: 'span', children: ['x'] }));
+    const toast = place(handle, createToast());
     await flush();
-    toast!.show('保存しました');
+    toast.show('保存しました');
     await flush();
     await waitAnim();
 
@@ -114,15 +110,11 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
   it('portal は 0×0 の箱なので、浮遊面が出ている間もアプリ本体のクリックを奪わない', async () => {
     document.body.innerHTML = '<div id="host"><div id="app"></div></div>';
     applyTheme(document.getElementById('host')!, { palette: 'light' });
-    let toast: ReturnType<typeof createToast>;
     let clicks = 0;
-    const handle = createApp('#app', {}, () => {
-      toast?.();
-      return { tag: 'button', id: 'btn', style: { margin: '200px' }, onclick: () => { clicks++; }, children: ['press'] };
-    });
-    toast = place(handle, createToast());
+    const handle = createApp('#app', {}, () => ({ tag: 'button', id: 'btn', style: { margin: '200px' }, onclick: () => { clicks++; }, children: ['press'] }));
+    const toast = place(handle, createToast());
     await flush();
-    toast!.show('表示中');
+    toast.show('表示中');
     await flush();
 
     const portal = document.querySelector('[data-ricdom-role="portal"]') as HTMLElement;
@@ -141,14 +133,10 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
     document.body.innerHTML = '<div id="host"><div id="app"></div></div>';
     const host = document.getElementById('host')!;
     applyTheme(host, { palette: 'dark' });
-    let toast: ReturnType<typeof createToast>;
-    const handle = createApp('#app', {}, () => {
-      toast?.();
-      return null;
-    });
-    toast = place(handle, createToast());
+    const handle = createApp('#app', {}, () => null);
+    const toast = place(handle, createToast());
     await flush();
-    toast!.show('x');
+    toast.show('x');
     await flush();
     const portal = document.querySelector('[data-ricdom-role="portal"]') as HTMLElement;
     expect(getComputedStyle(portal).color).toBe(getComputedStyle(host).color);
@@ -159,19 +147,15 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
   it('portalTo で渡した外部要素は top layer に上げない (配置は consumer の管理下のまま)', async () => {
     document.body.innerHTML = '<div id="app"></div><div id="mine"></div>';
     const mine = document.getElementById('mine')!;
-    let toast: ReturnType<typeof createToast>;
     const handle = createApp(
       '#app',
       {},
-      () => {
-        toast?.();
-        return null;
-      },
+      () => null,
       { portalTo: mine },
     );
-    toast = place(handle, createToast());
+    const toast = place(handle, createToast());
     await flush();
-    toast!.show('x');
+    toast.show('x');
     await flush();
     expect(mine.hasAttribute('popover')).toBe(false);
     handle.unmount();

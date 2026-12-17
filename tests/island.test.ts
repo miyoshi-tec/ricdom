@@ -16,7 +16,7 @@ describe('island: true', () => {
   });
 
   it('island 要素に外部から挿入した DOM は再描画後も保持される', async () => {
-    const app = setupApp();
+    setupApp();
     const handle = createApp('#app', { n: 0 }, (s) => ({
       tag: 'div',
       children: [String(s.n), { tag: 'div', ref: 'mount', island: true }],

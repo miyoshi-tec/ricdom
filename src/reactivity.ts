@@ -245,13 +245,13 @@ const unwrapDeep = (value: unknown, seen: WeakSet<object>): unknown => {
   return copy;
 };
 
-// 呼び出すと配列の中身を書き換える mutating メソッド。個別に pending へ積み、1 回の
-// 呼び出しで pending 1 件だけにする (target = 生配列に対して直接 apply することで、
-// 内部の要素代入がこの Proxy の set トラップを経由せず、要素数分の多重登録を避ける)。
 // Proxy で包んでよい object: 普通の object とクラスのインスタンス。Map / Set / Date / DOM 要素などは、メソッドが
 // Proxy 越しの this を受け付けず例外になる (`s.picked.has(id)` が TypeError、2.0.0-alpha.42 で修正) ので、包まない。
 const isPlainLike = (v: unknown): v is object => ({}).toString.call(v) === '[object Object]';
 
+// 呼び出すと配列の中身を書き換える mutating メソッド。個別に pending へ積み、1 回の
+// 呼び出しで pending 1 件だけにする (target = 生配列に対して直接 apply することで、
+// 内部の要素代入がこの Proxy の set トラップを経由せず、要素数分の多重登録を避ける)。
 const ARRAY_MUTATING_METHODS = ['push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copyWithin'];
 
 const wrapDeepWarn = <T extends object>(value: T, path: string, ctx: PendingWarnCtx): T => {

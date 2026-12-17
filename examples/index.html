@@ -21,7 +21,8 @@
 <!--
   Every sample is a single .html file with no build step of its own: each loads
   ../dist/ricdom.iife.min.js (and, where used, ../dist/ricdom-ui.iife.min.js + ../dist/ricdom-ui.css)
-  with plain <script>/<link> tags. Build ricdom once (`npm ci`, then `npm run build`) so that dist/
+  with plain <script>/<link> tags (sample 12 loads the development build, ../dist/ricdom.iife.js,
+  on purpose). Build ricdom once (`npm ci`, then `npm run build`) so that dist/
   exists; after that, any page opens straight from disk.
 
   This list is rendered from _samples.js, the same source the nav bar uses for previous/next.

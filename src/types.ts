@@ -210,7 +210,7 @@ export type RicNode = string | number | null | false | undefined | RicElementNod
 // 設計書 §3.4 (portal は §3.5)。
 /**
  * アプリが、state の 1 段目に置かれた部品に渡すホストコンテキスト。
- * `{ notify(): void; portal: Element; app: App }` 相当。
+ * `{ notify(): void; portal: Element; roots: readonly Element[]; app: App; rendering: boolean }` 相当。
  * portal は「この app に 1 つ」の portal 要素 (`createApp` の第 4 引数
  * `portalTo` を指定しなければ自動生成される)。
  */
@@ -224,12 +224,11 @@ export interface Host {
    * アプリ全体に効かせるもの (テーマ) は、ここに当てる。portalTo の要素そのものは含まない (ほかのアプリと共有しうる)。
    */
   roots: readonly Element[];
-  // state を props 経由で明示的に渡す設計は v1 踏襲。
   /**
    * この part を登録した app インスタンス。
    * `App<S>` の `S` は part 側からは未知なので `App<any>` で受ける (`Part`/`Component<P>`
-   * は特定の state 型に依存しない汎用部品契約であるため。state を読みたい場合は
-   * render 側で `dlg(props)` の props 経由で明示的に渡す)。
+   * は特定の state 型に依存しない汎用部品契約であるため。部品が state を読むのは、
+   * 関数で渡された指定 `(s) => …` を、この app を引数にして呼ぶとき)。
    */
   app: App<any>;
   /** render 関数を呼んでいる間だけ true。部品は、これで「描く」と「変える」を見分ける */
@@ -239,7 +238,7 @@ export interface Host {
 // 設計書 §3.4 / B1 の解消: v1 の `__notify` 暗黙注入と違い、置き場所を間違えようがない構造。
 /**
  * 部品の契約。attach を持つ関数を state の 1 段目に置くと、アプリが登録する (設計書 §70)。
- * 状態を持つ部品 (dialog/popup/toast/tooltip 等、`ricdom/ui` の `Component<P>` はこれを実装する)
+ * 状態を持つ部品 (dialog/menu/popover/toast/tooltip 等、`ricdom/ui` の `Component<P>` はこれを実装する)
  * はこのインターフェースを実装し、登録されて初めて `notify`/`portal` を受け取る。
  * **登録されていない部品は host が無いため、部品側が「初回だけ console.error して
  * 何も描画しない」ことで知らせる**。
@@ -247,7 +246,7 @@ export interface Host {
 export interface Part {
   /** 部品は関数 (描くとき・変えるときに呼ぶ)。関数でないものは、state に置いても登録されない */
   (...args: any[]): unknown;
-  /** 登録された瞬間に呼ばれる。host (notify/portal/app) を受け取る。 */
+  /** 登録された瞬間に呼ばれる。host (notify/portal/roots/app/rendering) を受け取る。 */
   attach: (host: Host) => void;
   /** キーが消えた・入れ替わった・アプリが外れたときに呼ばれる。 */
   dispose?: () => void;

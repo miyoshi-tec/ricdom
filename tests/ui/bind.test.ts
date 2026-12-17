@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { bindCheckbox, bindColor, bindInput, bindRadiobutton, bindRange, bindSelect, bindTextarea } from '../../src/ui/bind.js';
+import { captureConsole } from '../_helpers/console.js';
 
 interface TestNodeWithInput {
   value?: string;
@@ -27,11 +28,14 @@ describe('bindInput', () => {
     expect(s.name).toBe('tanaka');
   });
 
-  it('options (placeholder 等) を透過しつつ value/oninput は上書きできない', () => {
+  it('options (placeholder 等) を透過しつつ value/oninput は上書きできない (渡した value は使わないと知らせる)', () => {
+    const warn = captureConsole('warn');
     const s = { name: 'x' };
     const node = bindInput(s, 'name', { placeholder: 'p', value: 'HACK' } as { placeholder: string }) as unknown as TestNodeWithInput;
     expect(node.placeholder).toBe('p');
     expect(node.value).toBe('x'); // options.value を渡しても計算済みの value が勝つ
+    expect(warn.messages()).toEqual(['ricdom: "value" given to bindInput is not used. To handle the change yourself, use uiInput with value and oninput.']);
+    warn.restore();
   });
 
   it('s[key] が undefined のときは空文字にフォールバックする', () => {

@@ -31,7 +31,8 @@ and the [7 themes](https://miyoshi-tec.github.io/ricdom/examples/08-themes.html)
   <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/llms-full.txt>.
 - **Move an app from RicDOM v1** → v2 is not source-compatible with v1. The
   [guide](docs/GUIDE.md) notes what differs from v1 where it matters, and
-  [CHANGELOG.md](CHANGELOG.md) lists every change.
+  [CHANGELOG.md](CHANGELOG.md) lists every change. v1 and v2 side by side:
+  [docs/V1_VS_V2.ja.md](docs/V1_VS_V2.ja.md) (in Japanese).
 
 ## Quick start
 
@@ -144,7 +145,7 @@ branch always holds the latest released alpha. To pin an exact version instead, 
 | Preact + htm | tagged templates | VDOM diff (+ Signals) | ~4KB | yes | yes | npm/CDN |
 | Solid.js | JSX | signals (no VDOM) | ~7.6KB | **no** | first-class | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM diff, manual redraw | ~8.8KB | yes | bundled | npm/CDN |
-| **ricdom** | **function calls (`tags.div(...)`) that return plain objects** | **Proxy (shallow + dev warnings)** | **~5.5KB (core)** | yes | first-class | npm/jsDelivr (alpha) |
+| **ricdom** | **function calls (`tags.div(...)`) that return plain objects** | **Proxy (shallow + dev warnings)** | **~5.4KB (core)** | yes | first-class | npm/jsDelivr (alpha) |
 
 What ricdom combines: a UI tree made of plain objects (you can also write, store or load the
 objects themselves), state you change by plain assignment, and no required build step. (ricdom is in alpha: on npm it
@@ -155,7 +156,7 @@ is published under the `alpha` tag — see [Quick start](#quick-start).)
 - **`ricdom`** — the core: plain-object tree → real DOM, the tag functions (`tags`) and
   `component()`, shallow-Proxy reactivity, a
   render scheduler with an rAF+timeout backstop, islands for externally-managed subtrees.
-  The core bundle is about 5.5KB gzipped.
+  The core bundle is about 5.4KB gzipped.
 - **`ricdom/ui`** — 30 components (buttons, inputs, layout, markdown/code display, dialog,
   menu, popover, toast, tooltip, splitter, tabs, accordion, a dat.GUI-style tweak panel,
   and more). The interactive ones follow the WAI-ARIA APG patterns (focus trap, roving
@@ -176,7 +177,7 @@ is published under the `alpha` tag — see [Quick start](#quick-start).)
 
 `2.0.0-alpha` — the main features are in place and under active testing, but the API can
 still change before `2.0.0`: an alpha may rename or remove something. Pin an exact version;
-[CHANGELOG.md](CHANGELOG.md) lists what changed. From `2.0.0-alpha.40`, each alpha is
+[CHANGELOG.md](CHANGELOG.md) lists what changed. From `2.0.0-alpha.41`, each alpha is
 published to npm under the `alpha` tag and is also an annotated git tag (`v2.0.0-alpha.N`).
 
 This is the successor to [RicDOM v1](https://github.com/miyoshi-tec/RicDOM-v1) (now in
@@ -212,7 +213,7 @@ app.count = 1;              // tracked: re-renders
 app.user.name = 'Rin';      // tracked: one level into an object
 app.todos.push({ title: 'Tea', done: false });  // tracked: one level into an array
 app.user.address.city = 'Kyoto';   // NOT tracked: nothing re-renders
-app.todos[0].done = true;          // NOT tracked: two levels in
+app.todos[0].done = true;          // NOT tracked: the third level
 
 // To change something deeper, assign a copy of the parent:
 app.user = { ...app.user, address: { ...app.user.address, city: 'Kyoto' } };
@@ -253,7 +254,7 @@ popover, which opens below that button.
 - [GUIDE.md](docs/GUIDE.md) — task-oriented chapters: components, themes and CSS, Electron, moving from v1
 - [SPEC.md](docs/SPEC.md) — the full contract: diffing rules, reactivity, every
   component's props and ARIA behavior
-- [examples/](examples/) — 16 numbered sample pages. Build ricdom once ([From source](#from-source)); after that
+- [examples/](examples/) — 17 numbered sample pages. Build ricdom once ([From source](#from-source)); after that
   each page opens straight from your clone with no further build. On GitHub these links show
   the page source, not the running page — open `examples/index.html` from your clone.
 - [llms-full.txt](llms-full.txt) — everything an AI needs to write an app, in one file; [llms.txt](llms.txt) is the short entry

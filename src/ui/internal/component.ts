@@ -1,6 +1,6 @@
 // ricdom/ui — Component<P> 契約の内部ヘルパー (設計書 §3.4/A)
 //
-// 状態を持つ部品は、アプリの state の 1 段目に置かれて初めて host ({ notify, portal, app }) を
+// 状態を持つ部品は、アプリの state の 1 段目に置かれて初めて host ({ notify, portal, roots, app, rendering }) を
 // 受け取る。置かれていない部品を描くと「初回だけ console.error し、何も描画しない」。
 // 作る・変える・描くを同じ `f(props?, ...children)` で受ける仕組み (guard.part) も、ここの 1 か所。
 // 設計書 §70。
@@ -24,10 +24,10 @@ export type Lazy<T> = T | ((s: any) => T);
 //   ('close-button' / 'escape' / 'overlay')。
 // - どの項目かは、名前の付いた欄で渡す (accordion の `key`、tweakPanel の `path`)。利用者の操作のときだけ入る。
 // 型は、各部品の props にそのまま書く (名前の付いた型を作らない。エディタで中身がそのまま見える)。
-/** 部品に渡す指定。`on…` 以外は、関数でも渡せる。V は、値でしか渡せない指定の名前 (popup と dropdown の `open`) */
-export type Given<P, V extends keyof P = never> = { [K in keyof P]: K extends `on${string}` | V ? P[K] : Lazy<P[K]> };
+/** 部品に渡す指定。`on…` 以外は、関数でも渡せる。V は、値でしか渡せない指定の名前 (menu と popover の `open`) */
+type Given<P, V extends keyof P = never> = { [K in keyof P]: K extends `on${string}` | V ? P[K] : Lazy<P[K]> };
 /** 部品に渡す子。関数は描くときに呼ばれる */
-export type Kid<C> = Arg<C> | ((s: any) => Arg<C>);
+type Kid<C> = Arg<C> | ((s: any) => Arg<C>);
 
 /**
  * 状態を持つ部品の型。作る・変える・描くを、同じ `f(props?, ...children)` で書く。
@@ -52,7 +52,7 @@ export interface ComponentLifecycle {
   dispose(): void;
   /**
    * app の render サイクルごとに portal へ描画すべき内容を返す (コアの `Part.renderPortal`
-   * に当たる)。dialog/popup/toast/tooltip はこれを実装する。状態を持たず
+   * に当たる)。dialog/menu/popover/toast/tooltip/theme はこれを実装する。状態を持たず
    * portal も使わない部品 (uiButton 等) には無い。
    */
   renderPortal?(): RicNode;
@@ -62,7 +62,7 @@ export interface ComponentLifecycle {
  * onanimationend で完了させる処理 (close 後の DOM 除去・open 後の初期フォーカス等) の
  * フォールバック猶予 (ms)。
  *
- * dialog/popup/toast の状態遷移の「完了」を実 CSS アニメーションの animationend に
+ * dialog/menu/popover/toast の状態遷移の「完了」を実 CSS アニメーションの animationend に
  * 委ねている箇所は、consumer が `ricdom-ui.css` を読み込み忘れる (または CSS を独自に
  * 差し替えてアニメーションを持たない) と、対応するイベントが永久に発火せず処理が
  * 完了しない (dialog が閉じられない・toast が消えない 等) — 実ブラウザテストで発見した
@@ -70,7 +70,7 @@ export interface ComponentLifecycle {
  * (v1 FACT A6) を持つのと同じ考え方で、animationend を待つ全箇所に setTimeout の
  * バックストップを併設する。組み込みテーマの最大 duration (aqua の 600ms) より
  * 十分長く取り、実アニメーションを踏み台にしない。ハンドラ側は「2 回呼ばれても安全」
- * (べき等) であることが前提 (dialog/popup/toast 側で保証)。
+ * (べき等) であることが前提 (dialog/menu/popover/toast 側で保証)。
  */
 export const ANIMATION_FALLBACK_MS = 700;
 
@@ -84,7 +84,7 @@ export interface AttachGuard {
   ensure: () => Host | null;
   /**
    * 今の指定と子を、アプリの state で今の値にする (関数で渡したものを呼ぶ。on… は呼ばない)。
-   * その場で描く関数 (part) と、浮かぶ層に描く renderPortal の両方が使う。浮かぶ部品 (dialog・popup・dropdown) は、
+   * その場で描く関数 (part) と、浮かぶ層に描く renderPortal の両方が使う。浮かぶ部品 (dialog・menu・popover) は、
    * 描くたびの仕事を renderPortal で行うので、render の中で呼ばれなくても動く (2.0.0-alpha.48、設計書 §77)
    */
   view: (h: Host) => [props: Record<string, unknown>, children: RicNode[]];
@@ -115,7 +115,7 @@ export interface AttachGuard {
 // 表は `PropShapes<P>` で型と突き合わせるので、props を足して表に書き忘れると型エラーになる。
 
 /** 値の形。'any' は形を見ない */
-export type PropShape = 'any' | 'boolean' | 'string' | 'number' | 'function' | 'array' | 'node' | 'items';
+type PropShape = 'any' | 'boolean' | 'string' | 'number' | 'function' | 'array' | 'node' | 'items';
 /** 子を受け取る部品は children も書く */
 export type PropShapes<P> = { [K in keyof Required<P>]: PropShape } & { children?: 'any' };
 
@@ -151,9 +151,9 @@ export const checkProps: (name: string, props: object, known: Record<string, Pro
   };
 })();
 
-export interface AttachGuardOptions {
+interface AttachGuardOptions {
   /**
-   * portal に描画する浮遊部品 (dialog / popup / dropdown / toast / tooltip) は true。
+   * portal に描画する浮遊部品 (dialog / menu / popover / toast / tooltip) は true。
    * attach 時と毎 render (ensure) で、アプリ専用 portal を top layer に上げる
    * (internal/topLayer.ts、2.0.0-alpha.26)。
    */
@@ -232,7 +232,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
         warned = true;
         console.error(
           `ricdom: a ${componentName}() component is not registered with an app. Nothing is drawn.\n` +
-            `Put it on the first level of the state: createApp('#app', { part: ${componentName}() }, (s) => s.part({ ... }))\n` +
+            `Put it on the first level of the state: createApp('#app', { part: ${componentName}() }, render)\n` +
             '(a component made inside render, or placed deeper than the first level, is not registered)',
         );
       }
@@ -301,7 +301,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
           else guard.update({ [k]: v });
           return true;
         },
-        deleteProperty: (t, k) => {
+        deleteProperty: (_t, k) => {
           if (typeof k === 'string' && k in stored) {
             delete stored[k];
             guard.host?.notify();
@@ -310,7 +310,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
         },
         has: (t, k) => (typeof k === 'string' && k in stored) || Reflect.has(t, k),
         ownKeys: () => Object.keys(stored),
-        getOwnPropertyDescriptor: (t, k) => (typeof k === 'string' && k in stored ? { value: read(k), writable: true, enumerable: true, configurable: true } : undefined),
+        getOwnPropertyDescriptor: (_t, k) => (typeof k === 'string' && k in stored ? { value: read(k), writable: true, enumerable: true, configurable: true } : undefined),
       });
     },
   };
@@ -344,7 +344,7 @@ export interface PartValue<T> {
 
 export const createPartValue = <T>(guard: AttachGuard, name: string, initial?: T): PartValue<T> => {
   const p = guard.props;
-  // 既定値は、作った時から props にある (描く前に s.x.props.open を読んでも、既定が読める)
+  // 既定値は、作った時から props にある (描く前に s.x.open を読んでも、既定が読める)
   if (initial !== undefined) p[name] ??= initial;
   const get = (): T => (typeof p[name] === 'function' ? p[name](guard.host?.app) : p[name]) ?? (initial as T);
   return {

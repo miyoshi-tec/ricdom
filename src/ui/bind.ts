@@ -1,5 +1,5 @@
-// ricdom/ui — bindInput / bindTextarea / bindCheckbox / bindSelect / bindRange
-// (設計書 §3.4 純粋関数部品)
+// ricdom/ui — bindInput / bindTextarea / bindCheckbox / bindSelect / bindRange /
+// bindRadiobutton / bindColor (設計書 §3.4 純粋関数部品)
 //
 // v1 (ric_ui/control/bind_*.js) の camelCase 移植。ui_xxx を state と双方向バインドする
 // 便利関数 — 「state の一段目 Proxy にバインドする流儀」(コアの浅い Proxy、設計書 §3.3)。
@@ -8,7 +8,7 @@
 // v1 との差異 (最終報告 §14 候補): v1 の bind_textarea だけ `...options` を value/oninput の
 // **後**に展開しており、options で value/oninput を上書きできてしまう歪みがあった
 // (bind_input/bind_checkbox/bind_range/bind_select は options の後に計算値を置いていた)。
-// v2 では 5 関数とも「options を先に展開 → 計算済みの value/onchange/oninput を後に置いて
+// v2 では 7 関数とも「options を先に展開 → 計算済みの value/onchange/oninput を後に置いて
 // 上書き不可にする」で統一する (rest スプレッド契約 A15 と同じ考え方を bind* にも適用)。
 //
 // v1 の bind_color / bind_radiobutton は当初対象外だった (設計書指定の 5 関数のみ移植)が、

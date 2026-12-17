@@ -3,8 +3,7 @@
 // descriptor の path はテスト用に「手書き」しない (JSDoc の方針通り) — v1
 // docs/icons/ 由来の検証済み descriptor (Lucide 'check') をそのまま使う。
 
-import { describe, expect, it } from 'vitest';
-import { expectTypeOf } from 'expect-type';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { uiIcon } from '../../src/ui/icon.js';
 import type { IconDescriptor as UiIconDescriptor } from '../../src/ui/icon.js';
 import type { IconDescriptor } from '../../src/icons/types.js';

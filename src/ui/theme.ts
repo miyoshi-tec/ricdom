@@ -78,9 +78,10 @@ const COLOR_VARS_LIGHT: ThemeVars = {
   '--ric-panel-shadow': '0 4px 16px rgba(0,0,0,0.10)',
   '--ric-shadow': '0 4px 16px rgba(0,0,0,0.10)',
   '--ric-radius': '8px',
-  // フローティング面 (dialog/popup/toast/tooltip/panel 等) の backdrop-filter 用トークン
+  // フローティング面 (dialog/menu/popover/toast/tooltip/panel 等) の backdrop-filter 用トークン
   // (2.0.0-alpha.18、glass/glass-dark 新設に伴う追加)。glass 系以外は 'none' を明示して
-  // トークン集合を全テーマで揃える (exportTheme の往復・トークン網羅テストの対象にするため)。
+  // トークン集合を全テーマで揃える (トークン網羅テストの対象にするため。当初は exportTheme の
+  // 往復のためでもあった — その関数は 2.0.0-alpha.46 で削除)。
   '--ric-surface-blur': 'none',
   // ricdom/md-editor (opt-in サブパス) のトークン。VS Code の light テーマに寄せた配色。
   '--ric-md-heading': '#1f5fbf',
@@ -237,13 +238,13 @@ const COLOR_VARS_AQUA: ThemeVars = {
 // Electron アプリで見栄えがする UI」— `--ric-color-bg` に組み込みの壁紙風グラデーションを
 // 持たせているのはプレーンなブラウザでも単体で様になるようにするため (consumer は
 // Electron 側で `--ric-color-bg: transparent` に上書きする、docs/TUTORIAL.md §6 参照)。
-// 新設トークン `--ric-surface-blur` はフローティング面 (dialog/popup/dropdown/toast/
+// 新設トークン `--ric-surface-blur` はフローティング面 (dialog/menu/popover/toast/
 // tooltip/panel/tweak) にかける backdrop-filter の実体 (cssTemplates.ts)。
-// **`--ric-popup-blur` にも同じ値を "リテラルで" 重複代入する** (var() 経由にしない) —
-// exportTheme はインラインスタイルの生値をそのまま読み出すだけなので、var() 参照だと
-// ラウンドトリップ後に別要素へ当てたときに `--ric-surface-blur` 側が無いと解決できない
-// (2 つの独立したカスタムプロパティとして両方を持たせるのが正しい、既存の cyber/aqua が
-// --ric-popup-blur を独自に明示しているのと同じ形)。
+// **`--ric-popup-blur` にも同じ値を "リテラルで" 重複代入する** (var() 経由にしない)。
+// 当初の理由は exportTheme (2.0.0-alpha.46 で削除) の往復: インラインスタイルの生値を読み出して
+// 別要素へ当てたとき、var() 参照だと `--ric-surface-blur` 側が無いと解決できなかった。
+// 関数は無くなったが、値の持ち方はそのまま (2 つの独立したカスタムプロパティとして両方を持たせる。
+// 既存の cyber/aqua が --ric-popup-blur を独自に明示しているのと同じ形)。
 const COLOR_VARS_GLASS: ThemeVars = {
   '--ric-color-fg': '#111827',
   '--ric-color-fg-muted': '#4b5563',
@@ -333,10 +334,10 @@ const COLOR_VARS_GLASS_DARK: ThemeVars = {
 // `@media (prefers-reduced-transparency: reduce)` では上書きできない — 呼び出し時点で
 // 判定し、該当すればこのセットをベースのテーマ変数にマージしてから適用する
 // (下の `prefersReducedTransparency`/`applyTheme` 参照)。
-// **マージ順は「ベース → consumer の overrides → このセット」** (Object.assign を vars に
+// **マージ順は「ベース → consumer の vars → このセット」** (Object.assign を vars に
 // 対して後段で適用する、applyTheme 参照)。アクセシビリティ設定が最終的に勝つ必要がある
 // ため。ただし **このセットに `--ric-color-bg` は含めない** — Electron の透明ウィンドウ
-// recipe (`createTheme('glass', { '--ric-color-bg': 'transparent' })`、TUTORIAL.md §6) が
+// recipe (`createTheme({ palette: 'glass', vars: { '--ric-color-bg': 'transparent' } })`、TUTORIAL.md §6) が
 // consumer の意図した透明背景を保ったまま reduced-transparency に対応できるようにするため
 // (不透明化したいのはフローティング面の blur とコントロールの背景であって、consumer が
 // 明示的に選んだページ背景ではない)。
@@ -381,9 +382,9 @@ const FONT_SIZE_NAMES: readonly FontSizeName[] = ['sm', 'md', 'lg'];
 
 // 2.0.0-alpha.7 で追加。
 /**
- * 無効な theme/density/fontSize の文字列値を検知して console.warn する
- * (dev ビルドのみ — ほかの ricdom/ui の警告と同じ慣例)。object (ThemeVars)
- * や既知の名前、`undefined` (= 省略。既定値を使う正常系) は対象外。
+ * 無効な palette/density/fontSize の値を検知して console.warn する
+ * (dev ビルドのみ — ほかの ricdom/ui の警告と同じ慣例)。既知の名前と
+ * `undefined` (= 省略。既定値を使う正常系) は対象外で、それ以外の値はすべて知らせる。
  */
 const warnIfInvalidName = <T extends string>(kind: string, value: T | undefined, validNames: readonly T[], fallbackLabel: string): void => {
   if (value === undefined) return;
@@ -440,7 +441,7 @@ const resolveFontVars = (fontSize: FontSizeName | undefined): ThemeVars => {
 
 // v1 の make_css_vars 本体 (文字列化する直前の object 表現) に当たる。
 /**
- * theme/density/fontSize から実際に適用する CSS 変数一式 (object) を計算する。
+ * palette/density/fontSize/vars から実際に適用する CSS 変数一式 (object) を計算する。
  */
 const computeThemeVars = ({ palette, density, fontSize, vars: own }: ThemeProps): ThemeVars => {
   const color = resolveColorVars(palette);
@@ -462,7 +463,7 @@ const computeThemeVars = ({ palette, density, fontSize, vars: own }: ThemeProps)
 // スタイルを `.ric-page, .ric-page *` に適用していたが、v2 に page 部品が無いため、この属性を
 // CSS 側のスコープ用マーカーとして使う (cssTemplates.ts 参照)。el 自身に background/color を
 // 塗る規則は #11、2.0.0-alpha.3 (v1 の create_ui_page が `.ric-page` に塗っていたパリティ)。
-// 属性値は 2.0.0-alpha.19 まではキー ("") 固定だった (自前パレットで空文字列になるのはその名残)。
+// 属性値は 2.0.0-alpha.19 までは空文字列 ("") 固定だった。いまは解決したテーマ名が入る。
 /**
  * 要素にテーマ CSS 変数 (`--ric-*` + `color-scheme`) を inline style として当てる
  * (`:root` は使わない — 同一ページ内で複数要素が別テーマを持てる)。
@@ -475,13 +476,11 @@ const computeThemeVars = ({ palette, density, fontSize, vars: own }: ThemeProps)
  * ricdom-ui.css 側にある (この関数自体は CSS 変数を当てるだけで、実際に塗るのは CSS 側の
  * `[data-ricdom-theme]` 規則)。
  *
- * **属性値は解決したテーマ名**。`--ric-theme` マーカー変数 (各 COLOR_VARS_* が持つ、
- * CSS からは一切参照されないデータ専用トークン) の値をそのまま使う。`theme` を bundled 名の
- * 文字列で渡した場合はもちろん、`createTheme(base, overrides)` の戻り値 (base の
- * COLOR_VARS_* を spread しているので `--ric-theme` を自動的に引き継ぐ) を渡した場合も
- * 同じく解決される — consumer が完全な自前パレット (ThemeVars を直書き、`--ric-theme` を
- * 持たない) を渡した場合のみ、空文字列になる。CSS 側 (`[data-ricdom-theme]`) は属性の
- * 「有無」で一致するセレクタなので、値があっても THEME_PAINT_CSS/SCROLLBAR_CSS の挙動は
+ * **属性値は解決したテーマ名**。`--ric-theme` マーカー変数 (各パレットが持つ、
+ * CSS からは一切参照されないデータ専用トークン) の値をそのまま使う。つまり `palette` の名前で、
+ * 省略したとき・知らない名前のときは `'light'` (`vars` で `--ric-theme` を上書きしたときは、
+ * その値)。CSS 側 (`[data-ricdom-theme]`) は属性の
+ * 「有無」で一致するセレクタなので、値が何であっても THEME_PAINT_CSS/SCROLLBAR_CSS の挙動は
  * 変わらない — consumer は `[data-ricdom-theme="dark"]` のように値でも分岐できる
  * (SPEC §8 参照)。
  */
@@ -502,12 +501,11 @@ export const applyTheme = (el: Element, opts: ThemeProps = {}): void => {
   const resolvedThemeName = typeof vars['--ric-theme'] === 'string' ? vars['--ric-theme'] : '';
   // glass/glass-dark の prefers-reduced-transparency 上書きは「解決結果が glass/glass-dark
   // かどうか」で判定する (2.0.0-alpha.19 で `--ric-theme` マーカーをキーに変更)。
-  // 変更前は opts.theme が文字列リテラル 'glass'/'glass-dark' のときしか発動せず、
-  // `createTheme('glass', { '--ric-color-bg': 'transparent' })` の戻り値 (= TUTORIAL.md §6
-  // が案内する Electron 向け公式 recipe そのもの) を渡すと reduced-transparency 対応が
-  // 抜け落ちる実害があった (統括がアナウンス文書執筆中に発見)。`--ric-theme` はこの
-  // ThemeVars にも `createTheme` の spread で自動的に乗っているため、判定を「文字列か
-  // どうか」ではなく「解決したテーマ名が何か」に変えるだけで両方のケースを一律に拾える。
+  // 経緯: 変更前は opts.theme が文字列リテラル 'glass'/'glass-dark' のときしか発動せず、当時の
+  // `createTheme('glass', { '--ric-color-bg': 'transparent' })` の戻り値 (Electron 向けの
+  // recipe) を渡すと reduced-transparency 対応が抜け落ちる実害があった (統括がアナウンス文書
+  // 執筆中に発見)。いまの形 (`{ palette: 'glass', vars: { '--ric-color-bg': 'transparent' } }`) でも、
+  // `--ric-theme` は palette のパレットから来るので、vars で色を上書きしていても同じ判定で拾える。
   if ((resolvedThemeName === 'glass' || resolvedThemeName === 'glass-dark') && prefersReducedTransparency()) {
     Object.assign(vars, GLASS_REDUCED_TRANSPARENCY[resolvedThemeName]);
   }
@@ -517,7 +515,7 @@ export const applyTheme = (el: Element, opts: ThemeProps = {}): void => {
   // 切り替えたとき、前のテーマだけが持っていたキー (例: cyber の --ric-popup-bg) が新しい
   // テーマ (例: dark) の vars に含まれなければ、新規 setProperty では上書きされずに inline
   // style に残ってしまう (すべてのパレットがキー集合を揃えた 2.0.0-alpha.21 の今も、
-  // consumer 自前の ThemeVars や `--ric-my-extra` のような独自キーでは依然起こり得る)。
+  // `vars` に書いた `--ric-my-extra` のような独自キーでは依然起こり得る)。
   // そのため新しい vars に無い既存の `--ric-*` インラインプロパティを先に洗い出しておき、
   // 新しい値を設定したあとに削除する (先に消すと新テーマのキーまで誤って集めてしまう
   // 心配は無いが、setProperty 後に消すことで「新旧どちらの値だったか」の判定が終わった
@@ -529,13 +527,13 @@ export const applyTheme = (el: Element, opts: ThemeProps = {}): void => {
     if (key && key.startsWith('--ric-') && !(key in vars)) staleKeys.push(key);
   }
   // vars のキーは常に `--ric-*` か `color-scheme` のいずれか (COLOR_VARS_*/SIZE_VARS_*/
-  // FONT_VARS_* の定義・createTheme の overrides とも同じ形)。setProperty はどちらの
+  // FONT_VARS_* の定義・`vars` の指定とも同じ形)。setProperty はどちらの
   // 形にも使える (CSS カスタムプロパティ / 通常プロパティ)。`--ric-theme` もこの一括
   // ループで el.style に書かれる (CSS からは参照されないデータマーカーなので実害は無い)。
   for (const [key, val] of Object.entries(vars)) style.setProperty(key, val);
   for (const key of staleKeys) style.removeProperty(key);
   // 属性は、変わったときだけ書く。setAttribute は同じ値でも「書いた」ことになる (MutationObserver に届く)。
-  // テーマが state にあるときは render の中で毎回呼ぶので (設計書 §71.3)、同じ指定なら要素に何も書かない
+  // createTheme は描くたびに (renderPortal で) これを呼ぶので、同じ指定なら要素に何も書かない
   // ようにしておく (style.setProperty は、値が同じならブラウザが何もしない。Chromium で実測)。
   if (el.getAttribute('data-ricdom-theme') !== resolvedThemeName) el.setAttribute('data-ricdom-theme', resolvedThemeName);
 };

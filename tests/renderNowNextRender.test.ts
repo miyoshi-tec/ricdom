@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { flush, setupApp } from './_helpers/dom.js';
+import { setupApp } from './_helpers/dom.js';
 
 describe('renderNow()', () => {
   it('同期的に再描画する (rAF を待たない)', async () => {

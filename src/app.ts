@@ -378,7 +378,7 @@ const createResolvedApp = <S extends object>(
     return pendingPromise;
   };
 
-  // 部品の登録 (設計書 §70)。state の 1 段目に置かれた部品に、host ({ notify, portal, app }) を渡す。
+  // 部品の登録 (設計書 §70)。state の 1 段目に置かれた部品に、host ({ notify, portal, roots, app, rendering }) を渡す。
   // 公開の口は無い: 登録の方法は「state の 1 段目に置く」の 1 つだけ。置かれていない部品は host を
   // 受け取れないので、部品側が「初回だけ console.error して何も描画しない」ことで知らせる。
   // 部品に渡す notify。部品が深い場所に書いてから呼ぶことがある (tweakPanel のフォルダの中の値)。
@@ -387,29 +387,25 @@ const createResolvedApp = <S extends object>(
     clearPendingDeepWarnings(state);
     scheduleRender();
   };
-  const register = <T extends Part>(part: T): T => {
-    if (isDestroyed) return part;
-    if (registeredParts.has(part)) return part; // 二重登録は no-op (べき等)
+  const register = (part: Part): void => {
+    if (isDestroyed) return;
+    if (registeredParts.has(part)) return; // 二重登録は no-op (べき等)
     registeredParts.add(part);
     if (portalEl) {
-      // portalTo 指定時は最初から確定しているのでここに来る。自前 portal の場合も
-      // 初回 render 後 (通常は createApp() の戻り値を受け取った時点で既に完了している) なら。
+      // ふつうはここに来る: portalTo を指定したとき (最初から確定している)、最初の state に部品が
+      // あったとき (createApp の終わりで portal を前倒しで作る)、初回 render のあとで置いたとき。
       const host: Host = { notify: partNotify, portal: portalEl, roots, app: appHandle, get rendering() { return isRendering; } };
       part.attach?.(host);
       // 登録直後に renderPortal() の内容を portal へ反映する (part が自分から
       // host.notify() を呼ばなくても、置いた時点の内容は次の描画で拾われる)。
       scheduleRender();
     } else {
-      // 自前 portal がまだ実 DOM に解決していない (初回 render 前) 場合のみここに来る。
+      // 自前 portal がまだ実 DOM に解決していない (初回 render の途中) 場合のみここに来る。
       // 初回 render 直後 (flushPendingAttach) にまとめて attach する。
       pendingAttachParts.add(part);
     }
-    return part;
   };
 
-  // portal 要素の解決前 (初回 render 前) に置かれた部品を保留し、初回 render 後に
-  // まとめて attach する (createApp は生成時に同期初回描画するため、この配列は基本的に
-  // 「createApp 呼び出し直後に state に置かれた」ごく短い間しか使われない)。
   // state の 1 段目に置いた部品は、置いた時点で登録する。
   // 部品 = attach を持つ関数。キーへの代入で入れ替え、キーの削除で外す。
   // 破棄は、その部品を持つ最後のキーが無くなったときだけ (別のキーへ移しただけでは破棄しない)。
@@ -421,6 +417,9 @@ const createResolvedApp = <S extends object>(
     }
   };
 
+  // portal 要素の解決前に置かれた部品を保留し、初回 render 後にまとめて attach する。
+  // createApp は生成時に同期で初回描画し、最初の state にある部品は portal を前倒しで作ってから
+  // 登録するので、この Set に入るのは「初回の render の途中で state に置かれた部品」だけ。
   const pendingAttachParts = new Set<Part>();
   const flushPendingAttach = (): void => {
     if (pendingAttachParts.size === 0 || !portalEl) return;

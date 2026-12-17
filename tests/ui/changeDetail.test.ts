@@ -17,7 +17,7 @@ import { createMenu } from '../../src/ui/menu.js';
 import { createUiSplitter } from '../../src/ui/splitter.js';
 import { createUiTabs } from '../../src/ui/tabs.js';
 import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
-import { dialogOpened, flush, setupApp } from '../_helpers/dom.js';
+import { dialogOpened, flush, pressKey, setupApp } from '../_helpers/dom.js';
 
 // 後片付け: 作ったアプリは、テストの終わりに unmount する。
 // 閉じる途中の dialog / menu は、700ms 後のタイマー (ANIMATION_FALLBACK_MS) で描き直しを頼む。
@@ -39,9 +39,6 @@ const ITEMS = [{ key: 'a', label: 'A', children: 'body a' }, { key: 'api', label
 const press = (el: Element | null | undefined): void => {
   if (!el) throw new Error('押す要素が無い');
   (el as HTMLElement).click();
-};
-const key = (el: Element | Document, k: string): void => {
-  el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
 };
 
 describe("アプリのコードが変えたとき: どの部品でも detail は { reason: 'api' }", () => {
@@ -130,7 +127,7 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
     const onSizeChange = vi.fn();
     mount('#app', { split: createUiSplitter({ side: 's', size: 200, onSizeChange }, 'm') }, (s) => s.split());
     await flush();
-    key(root.querySelector('[role="separator"]')!, 'ArrowRight');
+    pressKey(root.querySelector('[role="separator"]')!, 'ArrowRight');
     expect(onSizeChange.mock.calls).toEqual([[210, { reason: 'user' }]]);
   });
 
@@ -141,7 +138,7 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
     await flush();
     press(root.querySelector('.opener'));
     await flush();
-    key(document, 'Escape');
+    pressKey(document, 'Escape');
     expect(onOpenChange.mock.calls).toEqual([
       [true, { reason: 'user' }],
       [false, { reason: 'user' }],
@@ -167,7 +164,7 @@ describe('dialog: reason は、使ったものの名前', () => {
     await flush();
     press(root.querySelector('.opener'));
     await dialogOpened();
-    key(document, 'Escape');
+    pressKey(document, 'Escape');
     expect(onOpenChange.mock.calls).toEqual([
       [true, { reason: 'api' }],
       [false, { reason: 'escape' }],

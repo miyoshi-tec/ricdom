@@ -1,14 +1,15 @@
 // 型テスト (設計書 §2 G2: 型でオブジェクトツリーの補完・検査が効く)。
-// expect-type の expectTypeOf は型レベルのアサーションで実行時は no-op。
+// vitest の expectTypeOf は型レベルのアサーションで実行時は no-op。
 // 「型エラーになるべき」ケースは `@ts-expect-error` で表現する (次の行が実際に型エラーに
 // ならないと `tsc --noEmit` 自体がこのディレクティブを "unused" として弾くため、
 // これ自体が生きた回帰テストになる)。
 
-import { describe, expect, it } from 'vitest';
-import { expectTypeOf } from 'expect-type';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { component, tags } from '../src/tags.js';
 import type { App, AttrsOf, RicElementNode, RicNode } from '../src/types.js';
+import { captureConsole } from './_helpers/console.js';
+import { setupApp } from './_helpers/dom.js';
 
 describe('型テスト: App<S>', () => {
   it('state のプロパティに型付きでアクセスできる', () => {
@@ -26,6 +27,7 @@ describe('型テスト: createApp(target, state, render) の 3 引数 (設計書
     // render を第 3 引数として独立させたことで、state に「render を同梱する」形の
     // 自己参照が無くなり、render コールバック内の `s` が `any` に落ちずに完全に型付く
     // ことを確認する。
+    setupApp(); // マウント先を用意する (無いと「target "#app" was not found」が出て、render も呼ばれない)
     createApp('#app', { count: 0 }, (s) => {
       expectTypeOf(s.count).toEqualTypeOf<number>();
       return { tag: 'div', children: [String(s.count)] };
@@ -34,6 +36,7 @@ describe('型テスト: createApp(target, state, render) の 3 引数 (設計書
   });
 
   it('render 内で state に存在しないプロパティへのアクセスは型エラーになる', () => {
+    setupApp();
     createApp('#app', { count: 0 }, (s) => {
       // @ts-expect-error -- `nope` は state に存在しないプロパティ
       const _bad = s.nope;
@@ -43,9 +46,15 @@ describe('型テスト: createApp(target, state, render) の 3 引数 (設計書
   });
 
   it('state に render を同梱する v1 形式のオーバーロードは存在しない (2 引数呼び出しは型エラー)', () => {
+    // 型を無視して呼ぶと、実行時はエラーで知らせて何も描かない
+    const root = setupApp();
+    const error = captureConsole('error');
     // @ts-expect-error -- render を state に同梱する 2 引数の呼び出しは canon から削除された
     createApp('#app', { count: 0, render: (s: { count: number }) => ({ tag: 'div', children: [s.count] }) });
-    expect(true).toBe(true);
+    expect(error.messages().length).toBe(1);
+    expect(error.said('ricdom: the third argument of createApp (render) must be a function.')).toBe(true);
+    expect(root.innerHTML).toBe('');
+    error.restore();
   });
 });
 

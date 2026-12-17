@@ -11,7 +11,7 @@
 //     (v1 の safe_notify 相当)。
 //   - DOM 要素の特定は v1 の `data-ric-sp` + querySelector と同じ考え方だが、
 //     `data-ricdom-role` (UI_ROLE.scrollPane、E2E/CSS の安定セレクタ) とは別に
-//     `data-ricdom-scroll-pane-id` (複数インスタンス識別用、popup.ts の bodyMarker と
+//     `data-ricdom-scroll-pane-id` (複数インスタンス識別用、menu.ts の bodyMarker と
 //     同じ二層構成) を持たせる。
 //
 // 使い方:

@@ -4,25 +4,38 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiMdEditor } from '../../src/mdEditor/index.js';
 import * as ui from '../../src/ui/index.js';
+import { captureConsole, type CapturedConsole } from '../_helpers/console.js';
 import { setupApp } from '../_helpers/dom.js';
 
 type Loose = (...args: unknown[]) => any;
-let warn: ReturnType<typeof vi.spyOn>;
-beforeEach(() => { warn = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+let warn: CapturedConsole;
+beforeEach(() => {
+  warn = captureConsole('warn');
+});
 afterEach(() => vi.restoreAllMocks());
 
-// 「画面に場所が無いので render で呼ばない」(設計書 §77) は別のテスト (partsNoPlace) で見る。ここは指定の検査だけ
-const messages = (): string[] => warn.mock.calls.map((c: unknown[]) => String(c[0])).filter((m: string) => m.startsWith('ricdom: ') && !m.includes('ricdom-ui.css') && !m.includes('has no place on the page'));
-/** 部品を 1 つ描いて、出た警告を返す。指定は、渡す場面 (when) で渡す */
+const messages = (): string[] => warn.messages();
+// 画面に場所の無い部品 (設計書 §77)。render では呼ばない。呼んで指定を渡しても同じ検査を通り、
+// 開発用のビルドが「render で呼ばなくてよい」と 1 回知らせる (その警告そのものは partsNoPlace.test.ts が見る)
+const NO_PLACE_PARTS = new Set<unknown>([ui.createDialog, ui.createMenu, ui.createPopover, ui.createToast, ui.createTheme]);
+const NO_PLACE = 'has no place on the page';
+/**
+ * 部品を 1 つ作って描き、その間に出た警告を返す。指定は、渡す場面 (when) で渡す。
+ * 画面に場所の無い部品を「描くとき」で使うと「render で呼ばなくてよい」の警告も 1 回出る。それはここで確かめて、返す中には入れない
+ */
 type When = '作るとき' | '変えるとき' | '描くとき';
 const use = (when: When, create: unknown, ...args: unknown[]): string[] => {
+  warn.clear();
   setupApp();
+  const noPlace = NO_PLACE_PARTS.has(create);
   const part = (create as Loose)(...(when === '作るとき' ? args : [])) as Loose;
-  const app = createApp('#app', { part }, (s) => (when === '描くとき' ? s.part(...args) : s.part()));
+  const app = createApp('#app', { part }, (s) => (when === '描くとき' ? s.part(...args) : noPlace ? null : s.part()));
   if (when === '変えるとき') for (let i = 0; i < 2; i++) app.part(...args);
   app.renderNow(); // 2 回描いても (2 回変えても)、同じことは 1 回しか言わない
   app.unmount();
-  return messages();
+  const got = messages();
+  expect(got.filter((m) => m.includes(NO_PLACE)).length).toBe(noPlace && when === '描くとき' ? 1 : 0);
+  return got.filter((m) => !m.includes(NO_PLACE));
 };
 const draw = (create: unknown, ...args: unknown[]): string[] => use('描くとき', create, ...args);
 const WHEN: When[] = ['作るとき', '変えるとき', '描くとき'];

@@ -12,18 +12,15 @@ import { uiButton } from '../src/ui/button.js';
 import { flush, setupApp } from './_helpers/dom.js';
 
 describe('dev: DOM プロパティに関数が渡ったときの警告', () => {
-  let originalNodeEnv: string | undefined;
   let warnSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    originalNodeEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     _resetFunctionAttrWarningsForTest();
   });
 
   afterEach(() => {
-    process.env.NODE_ENV = originalNodeEnv;
     warnSpy.mockRestore();
     _resetFunctionAttrWarningsForTest();
   });

@@ -234,21 +234,24 @@ and writing through `app`/`s`, this never comes up again.
 
 ### One more rule: shallow
 
-The reactive wrapper only tracks the state object's own top-level properties, plus one
-level into any object or array placed there:
+The reactive wrapper tracks two levels: the state object's own properties (the first level),
+and one level into any object or array placed there (the second level):
 
 ```js
-app.user = { name: 'x' };      // ✅ tracked (top level)
-app.user.name = 'y';            // ✅ tracked (one level in)
-app.items.push('y');            // ✅ tracked (one level into an array; also items[i] = …)
-app.user.address.city = 'z';    // ❌ not tracked (two levels in)
-app.items[0].done = true;       // ❌ not tracked (two levels in)
+app.user = { name: 'x' };      // ✅ tracked (first level)
+app.user.name = 'y';            // ✅ tracked (second level)
+app.items.push('y');            // ✅ tracked (second level, in an array; also items[i] = …)
+app.user.address.city = 'z';    // ❌ not tracked (third level)
+app.items[0].done = true;       // ❌ not tracked (third level)
 ```
 
 An array follows the same rule as an object since `2.0.0-alpha.47`; before that, nothing inside
-an array was tracked. The elements are the objects you put there (`indexOf` and `===` work).
+an array was tracked. Elements read through the state compare equal to each other, so `indexOf`
+and `===` work among them. Comparing with an object you kept outside the state works only in the
+production build: in the development build an object read through the state is a wrapper (the one
+that reports deep assignments), so `app.items.indexOf(obj)` is `-1` there.
 
-To update something nested two or more levels deep, shallow-copy the level that changed:
+To update something on the third level or deeper, shallow-copy the level that changed:
 
 ```js
 app.user = { ...app.user, address: { ...app.user.address, city: 'z' } };
@@ -415,7 +418,7 @@ you gave, and the values it changes by itself (those with an `onXChange`: `open`
 component has a default for it: give the props you want to read. The copy is shallow: an array in
 it is the component's own array, so do not change it in place.
 
-Props given to the drawing call (`s.dlg({ … })` inside `render`) are merged first and then it
+Props given to the drawing call (`s.tabs({ … })` inside `render`) are merged first and then it
 draws. That is for a component drawn at several places (see "One component at several places"
 below); for everything else, give the settings when you make it and draw with `s.x()` where it
 shows on the page.
@@ -577,8 +580,7 @@ const CONFIG = { title: 'Settings' };
 app.render = (s) => uiButton({ onclick: () => { s.toast.show('Saved!'); } }, CONFIG.title);
 ```
 
-Assigning to `app.render` re-renders synchronously right away, same as assigning to any
-other property on the handle — there's no lenient mode where a missing/placeholder render
+Assigning to `app.render` re-renders synchronously right away — there's no lenient mode where a missing/placeholder render
 function skips the first paint. This is the same underlying reason v1 code that assigned
 `handle.render = render` after building up its dependencies never hit the pitfall: the real
 render function simply wasn't called until you attached it.
@@ -635,8 +637,8 @@ runtime and is safe to call more than once.
 
 ### Electron: sending state over IPC
 
-`ipcRenderer.invoke('save', s.notes)` works with `ricdom.iife.min.js` and fails with the development build
-(`An object could not be cloned`): what you read through the state can be a Proxy, and IPC cannot copy one.
+`ipcRenderer.invoke('save', s.notes)` fails (`An object could not be cloned`): an object or array you read
+through the state is a Proxy, and IPC cannot copy one.
 Read from the object you passed to `createApp` instead, or send a plain copy. Both work in both builds
 ([SPEC.md §3](SPEC.md#3-reactivity) has the details):
 
@@ -1105,8 +1107,8 @@ It keeps a state of its own, so it goes in the app's state like the components o
 through `app`.
 
 The element you actually get in the DOM is a real `<textarea>` — `ref`, `onkeydown`,
-`autoResize`, everything from §4 still works unchanged, because a transparent copy of the
-textarea sits on top of a colored, invisible `<pre>` mirror behind it (see
+`autoResize`, everything from §4 still works unchanged, because the textarea itself sits
+on top with transparent text, and a colored `<pre>` mirror behind it shows the text (see
 [SPEC.md §13](SPEC.md#13-ricdommd-editor-opt-in-subpath) for the mechanism and every FACT).
 Pass `highlight: 'none'` to fall back to a plain, undecorated `uiTextarea` — useful for a
 "plain text mode" toggle.
@@ -1137,4 +1139,5 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
   (On GitHub that link shows the page sources, not the running pages.)
 - [CHANGELOG.md](../CHANGELOG.md) — what changed release to release, and the breaking
   changes from v1 if you're migrating an existing RicDOM v1 app.
+- [V1_VS_V2.ja.md](V1_VS_V2.ja.md) — RicDOM v1 and ricdom v2 side by side, for moving an app (in Japanese).
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — if you want to work on ricdom itself.

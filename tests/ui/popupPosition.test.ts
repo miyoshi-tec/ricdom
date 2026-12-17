@@ -40,10 +40,6 @@ describe('computeFlipDir / computeFlipDirAt', () => {
 describe('clampLeft', () => {
   const originalWidth = window.innerWidth;
 
-  it('width 未指定なら left をそのまま返す (未計測フェーズ)', () => {
-    expect(clampLeft(500, undefined)).toBe(500);
-  });
-
   it('viewport をはみ出す場合は [margin, innerWidth - width - margin] に収める', () => {
     Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true });
     expect(clampLeft(-50, 100)).toBe(8); // 左にはみ出し → margin
@@ -53,14 +49,10 @@ describe('clampLeft', () => {
   });
 });
 
-describe('computeAnchoredLeft (2.0.0-alpha.2、createMenu トリガー経路の横方向 clamp)', () => {
+describe('computeAnchoredLeft (2.0.0-alpha.2、openAt(要素) で開いたときの横方向 clamp)', () => {
   const originalWidth = window.innerWidth;
   afterEach(() => {
     Object.defineProperty(window, 'innerWidth', { value: originalWidth, configurable: true });
-  });
-
-  it('measuredWidth 未指定 (実測前) は rect.left をそのまま返す', () => {
-    expect(computeAnchoredLeft({ left: 300, right: 340 }, undefined)).toBe(300);
   });
 
   it('rect.left から開いて収まるならそのまま (従来どおり)', () => {
@@ -68,9 +60,9 @@ describe('computeAnchoredLeft (2.0.0-alpha.2、createMenu トリガー経路の�
     expect(computeAnchoredLeft({ left: 100, right: 140 }, 160)).toBe(100);
   });
 
-  it('viewport 右端付近のトリガーではみ出す場合、トリガーの右端に揃える', () => {
+  it('viewport 右端付近の要素から開いてはみ出す場合、その要素の右端に揃える', () => {
     Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true });
-    // トリガーが right=392 (viewport 右端 40px 以内相当) にあり、本体幅 160px だと
+    // 開いた元の要素が right=392 (viewport 右端 40px 以内相当) にあり、本体幅 160px だと
     // left=rect.left (352 とする) では 352+160=512 > 400 ではみ出す → rect.right - 160 に揃える
     const rect = { left: 352, right: 392 };
     expect(computeAnchoredLeft(rect, 160)).toBe(392 - 160);
@@ -87,9 +79,5 @@ describe('computeAnchoredLeft (2.0.0-alpha.2、createMenu トリガー経路の�
 describe('measuringLeft (2.0.0-alpha.5、#14 バグ修正: 実測 render 専用の仮 left 位置)', () => {
   it('既定 margin (8px) を返す', () => {
     expect(measuringLeft()).toBe(8);
-  });
-
-  it('margin を明示指定すればそれを返す (clampLeft/computeAnchoredLeft の margin と揃えられる)', () => {
-    expect(measuringLeft(16)).toBe(16);
   });
 });

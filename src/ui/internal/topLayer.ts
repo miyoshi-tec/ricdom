@@ -1,6 +1,6 @@
 // ricdom/ui — アプリ専用 portal を top layer に上げる (SPEC §7 FACT、設計書 §45、2.0.0-alpha.26)
 //
-// 浮遊部品 (dialog / popup / dropdown / toast / tooltip) は、どれもアプリ専用の portal 要素
+// 浮遊部品 (dialog / menu / popover / toast / tooltip) は、どれもアプリ専用の portal 要素
 // (`[data-ricdom-role="portal"]`、core の createApp が target の末尾に置く) に描画し、
 // 自分自身は `position: fixed` で画面に置く。ところが CSS 仕様上、祖先に transform /
 // filter / backdrop-filter / contain / will-change 等があると、子孫の `position: fixed` は
@@ -15,10 +15,10 @@
 // CSS 変数の継承、dialog の inert 化 (portal の兄弟を inert にする)、フォーカス順はそのまま。
 //
 // なぜネイティブ `<dialog>.showModal()` ではないか: モーダル中は dialog の外の要素が
-// すべて inert になる。dialog の中から開いた dropdown / popup は同じ portal の「dialog の外」
+// すべて inert になる。dialog の中から開いた popover / menu は同じ portal の「dialog の外」
 // に描画されるため、見えるのにクリックできなくなる。popover="manual" は top layer に入る
 // だけで inert も light dismiss も Escape も持たないので、既存の挙動 (自前の focus trap /
-// Escape / 外側クリック / z-index の序列 toast > dialog > popup) を一切変えずに済む。
+// Escape / 外側クリック / z-index の序列 toast > dialog > menu/popover) を一切変えずに済む。
 //
 // 上げる対象は「自前 portal」だけ (`data-ricdom-role="portal"` を持つ要素)。`portalTo` で
 // consumer が渡した外部要素は consumer の配置の管理下にあるので触らない — popover 属性を

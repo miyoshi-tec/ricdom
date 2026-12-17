@@ -9,19 +9,15 @@ import { flush, place, setupApp } from '../_helpers/dom.js';
 describe('実ブラウザ: createToast', () => {
   it('role="status" + aria-live="polite" の要素が現れ、フォーカスは奪わない', async () => {
     const app = setupApp();
-    let toast: ReturnType<typeof createToast>;
-    const handle = createApp('#app', {}, () => {
-      toast?.();
-      return { tag: 'button', id: 'btn', children: ['x'] };
-    });
-    toast = place(handle, createToast());
+    const handle = createApp('#app', {}, () => ({ tag: 'button', id: 'btn', children: ['x'] }));
+    const toast = place(handle, createToast());
     await flush();
 
     const btn = app.querySelector('#btn') as HTMLElement;
     await userEvent.click(btn);
     expect(document.activeElement).toBe(btn);
 
-    toast!.show('保存しました', { variant: 'success' });
+    toast.show('保存しました', { variant: 'success' });
     await flush();
 
     const status = document.querySelector('[role="status"]');
@@ -31,16 +27,12 @@ describe('実ブラウザ: createToast', () => {
   });
 
   it('variant: error は role="alert"', async () => {
-    const app = setupApp();
-    let toast: ReturnType<typeof createToast>;
-    const handle = createApp('#app', {}, () => {
-      toast?.();
-      return { tag: 'div' };
-    });
-    toast = place(handle, createToast());
+    setupApp();
+    const handle = createApp('#app', {}, () => ({ tag: 'div' }));
+    const toast = place(handle, createToast());
     await flush();
 
-    toast!.show('失敗', { variant: 'error' });
+    toast.show('失敗', { variant: 'error' });
     await flush();
 
     expect(document.querySelector('[role="alert"]')).not.toBeNull();

@@ -9,7 +9,7 @@
 // (~16ms) の描画タイミングを邪魔せず、かつ詰まったときの復旧が体感できる速さ」
 // として v1 で選定された値 (App-G kiosk consumer 報告)。
 
-export interface RenderScheduler {
+interface RenderScheduler {
   scheduleRender: () => void;
   // renderNow は v1 の render_now に当たる。
   /**
@@ -25,7 +25,7 @@ export const createRenderScheduler = (doRender: () => void): RenderScheduler => 
   let backstopId: ReturnType<typeof setTimeout> | null = null;
 
   const run = (): void => {
-    if (!renderScheduled) return; // 相方が処理済み、または外部で描画済み (render_now 等)
+    if (!renderScheduled) return; // 相方が処理済み、または外部で描画済み (renderNow 等)
     renderScheduled = false;
     rafId = null;
     if (backstopId !== null) {

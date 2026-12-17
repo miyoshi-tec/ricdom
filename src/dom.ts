@@ -17,7 +17,6 @@ import {
   type NormalizedElement,
   type NormalizedNode,
   isJsonEqual,
-  isInvisibleValue,
   normalizeChildren,
   normalizeNode,
 } from './normalize.js';
@@ -246,7 +245,7 @@ const applyAttributesToElement = (el: HTMLElement | SVGElement, normalized: Norm
 // DOM 構築
 // =====================================================================
 
-/** 正規化済み RicNode から DOM ノードを構築する (再帰)。inheritedNamespace: SVG コンテキスト継承用 */
+/** RicNode (正規化前。ここで normalizeNode する) から DOM ノードを構築する (再帰)。inheritedNamespace: SVG コンテキスト継承用 */
 export const buildDomNode = (raw: RicNode, inheritedNamespace: string | null = null): Node | null => {
   const normalized = normalizeNode(raw);
 
@@ -666,5 +665,3 @@ const patchChildrenByPosition = (
     parentEl.removeChild(parentEl.lastChild as ChildNode);
   }
 };
-
-export { isInvisibleValue };

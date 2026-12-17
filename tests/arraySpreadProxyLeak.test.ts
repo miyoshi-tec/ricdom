@@ -25,21 +25,18 @@ import { createReactiveState } from '../src/reactivity.js';
 import { flushMicrotasks } from './_helpers/dom.js';
 
 describe('alpha.13: 配列 spread が dev 警告 Proxy を生 state に混入させない', () => {
-  let originalNodeEnv: string | undefined;
   let warnSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    originalNodeEnv = process.env.NODE_ENV;
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
-    process.env.NODE_ENV = originalNodeEnv;
     warnSpy.mockRestore();
   });
 
   it('シナリオ A: push のみ (別タスク) → 警告 1 件', async () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const state = createReactiveState<{ pages: Array<{ nodes: unknown[] }> }>({ pages: [{ nodes: [] }] }, () => {});
     state.pages[0]!.nodes.push({});
     await flushMicrotasks();
@@ -48,7 +45,7 @@ describe('alpha.13: 配列 spread が dev 警告 Proxy を生 state に混入さ
   });
 
   it('シナリオ B: 深い代入 → spread 差し替え (同じタスク、無警告) → 別タスクで push → 警告 1 件 (修正前は 3 件)', async () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const state = createReactiveState<{ pages: Array<{ page: { width: number }; nodes: unknown[] }> }>(
       { pages: [{ page: { width: 100 }, nodes: [] }] },
       () => {},
@@ -67,7 +64,7 @@ describe('alpha.13: 配列 spread が dev 警告 Proxy を生 state に混入さ
   });
 
   it('spread 前後で isProxy(raw.pages[0]) は常に false (raw のまま)', () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     // `state` (rootProxy) 越しの読み取りは常に Proxy を返しうる (それ自体は仕様どおり)。
     // 検証したいのは「生 state (createReactiveState に渡した実オブジェクト) の中身に
     // Proxy が紛れ込んでいないか」なので、Proxy を経由しない `raw` を直接見る。
@@ -82,7 +79,7 @@ describe('alpha.13: 配列 spread が dev 警告 Proxy を生 state に混入さ
   });
 
   it('入れ子 spread ({ ...pages[0], nodes: [...pages[0].nodes] }) を代入しても raw に Proxy が残らない', async () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const raw = { pages: [{ page: { width: 1 }, nodes: [1, 2] as number[] }] };
     const state = createReactiveState(raw, () => {});
     state.pages[0]!.page.width = 2;
@@ -96,7 +93,7 @@ describe('alpha.13: 配列 spread が dev 警告 Proxy を生 state に混入さ
   });
 
   it('spread を 3 回繰り返しても structuredClone(raw state) は成功する (修正前は DataCloneError)', () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const raw = { pages: [{ page: { width: 1 }, nodes: [1, 2] as number[] }] };
     const state = createReactiveState(raw, () => {});
     for (let i = 0; i < 3; i++) {
@@ -107,7 +104,7 @@ describe('alpha.13: 配列 spread が dev 警告 Proxy を生 state に混入さ
   });
 
   it('wrapChild Proxy (app.user) を配列に代入しても raw は生オブジェクトになる', () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const raw: { user: { name: string }; list: Array<{ name: string }> } = { user: { name: 'a' }, list: [] };
     const state = createReactiveState(raw, () => {});
     const userProxy = state.user; // wrapChild の Proxy
@@ -120,7 +117,7 @@ describe('alpha.13: 配列 spread が dev 警告 Proxy を生 state に混入さ
   });
 
   it('raw キーでキャッシュが安定する: 同じ raw を指す限り同じ Proxy が返る (spread 前後含む)', () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const state = createReactiveState<{ pages: Array<{ x: number }> }>({ pages: [{ x: 1 }, { x: 2 }] }, () => {});
     const first = state.pages[0];
     expect(state.pages[0]).toBe(first); // 同一呼び出し内での同一性
@@ -130,7 +127,7 @@ describe('alpha.13: 配列 spread が dev 警告 Proxy を生 state に混入さ
   });
 
   it('代入値に Proxy を含まない場合は同じ参照が格納される (不要なコピーをしない)', () => {
-    process.env.NODE_ENV = 'development';
+    vi.stubEnv('NODE_ENV', 'development');
     const raw: { pages: unknown[] } = { pages: [{ x: 1 }] };
     const state = createReactiveState(raw, () => {});
     const freshArray = [{ x: 9 }]; // state を経由せず作った、Proxy を一切含まない配列
@@ -139,7 +136,7 @@ describe('alpha.13: 配列 spread が dev 警告 Proxy を生 state に混入さ
   });
 
   it('production (NODE_ENV=production) では unwrap コードが走らず、代入値の参照がそのまま保持される', () => {
-    process.env.NODE_ENV = 'production';
+    vi.stubEnv('NODE_ENV', 'production');
     const raw: { pages: unknown[] } = { pages: [] };
     const state = createReactiveState(raw, () => {});
     const value = [{ x: 1 }];

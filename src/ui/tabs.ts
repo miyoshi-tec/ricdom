@@ -14,7 +14,7 @@
 //
 // 使い方:
 //   置く: createApp('#app', { tabs: createUiTabs({ items: [{ key:'a', label:'A', children:[...] }, ...] }) }, …)
-//   描く: s.tabs()   変える: s.tabs({ value: 'b' })   読む: s.tabs.props.value
+//   描く: s.tabs()   変える: s.tabs({ value: 'b' })   読む: s.tabs.value
 //   アプリが値を持つ: createUiTabs({ items, value: (s) => s.tab, onValueChange: (next) => { app.tab = next; } })
 
 import type { RicNode } from '../types.js';
@@ -40,9 +40,7 @@ export interface TabsProps {
   variant?: TabsVariant;
 }
 
-export interface TabsInstance extends Component<TabsProps> {
-  /** 表示しているタブの key */
-}
+export interface TabsInstance extends Component<TabsProps> {}
 
 let nextTabsId = 0;
 
@@ -167,8 +165,7 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
     );
   });
 
-
-  // 既定の value (先頭の項目) は、項目が配列なら作った時に決める (s.tabs.props.value を、描く前から読める)。
+  // 既定の value (先頭の項目) は、項目が配列なら作った時に決める (s.tabs.value を、描く前から読める)。
   // 項目が関数のときは state が要るので、最初の描画で決まる (上の value.read)。
   if (Array.isArray(guard.props.items) && guard.props.items[0]) guard.props.value ??= guard.props.items[0].key;
   return guard.expose(inst);

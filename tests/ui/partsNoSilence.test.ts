@@ -12,12 +12,12 @@ import { createDialog } from '../../src/ui/dialog.js';
 import { createUiSplitter } from '../../src/ui/splitter.js';
 import { createUiTabs } from '../../src/ui/tabs.js';
 import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
+import { captureConsole, type CapturedConsole } from '../_helpers/console.js';
 import { flush, flushMicrotasks, setupApp } from '../_helpers/dom.js';
 
-let warn: ReturnType<typeof vi.spyOn>;
-const warnings = (): string[] => warn.mock.calls.map((c) => String(c[0]));
+let warn: CapturedConsole;
 beforeEach(() => {
-  warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  warn = captureConsole('warn');
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -36,7 +36,7 @@ describe('部品が深い場所に書いて描き直しを頼んだとき、発�
     await flush();
     expect(app.params.border.on).toBe(false);
     expect(root.querySelector('output')!.textContent).toBe('{"top":1,"border":{"on":false}}');
-    expect(warnings().filter((w) => w.includes('was not followed by a redraw'))).toEqual([]);
+    expect(warn.matching('was not followed by a redraw')).toEqual([]);
   });
 
   it('アプリが深い場所に書いただけのとき (描き直しを頼んでいない) は、今までどおり警告が出る', async () => {
@@ -44,7 +44,7 @@ describe('部品が深い場所に書いて描き直しを頼んだとき、発�
     const app = createApp('#app', { params: { border: { on: true } } }, (s) => String(s.params.border.on));
     app.params.border.on = false;
     await flushMicrotasks();
-    expect(warnings().filter((w) => w.includes('was not followed by a redraw'))).toHaveLength(1);
+    expect(warn.matching('was not followed by a redraw')).toHaveLength(1);
   });
 });
 

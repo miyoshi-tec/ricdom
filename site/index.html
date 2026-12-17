@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="dist/ricdom-ui.css">
 <link rel="stylesheet" href="_site.css">
 <link rel="stylesheet" href="examples/_fonts.css">
-<meta name="description" content="ricdom is a small JavaScript UI library: build the UI from plain functions and objects, assign to state, and the real DOM updates. No build step, about 5 KB gzipped, MIT licensed.">
+<meta name="description" content="ricdom is a small JavaScript UI library: build the UI from plain functions and objects, assign to state, and the real DOM updates. No build step, about 5.4 KB gzipped, MIT licensed.">
 <!-- Readers that do not run JavaScript get the .site-static block below. This line hides it for everyone else. -->
 <script>document.documentElement.classList.add('js');</script>
 </head>
@@ -28,7 +28,7 @@
 -->
 <div class="site-static">
   <h1>ricdom</h1>
-  <p>ricdom is a small JavaScript UI library for web pages and Electron apps. You build the UI from plain functions and objects and assign to state; the real DOM updates. There is no build step, the core is about 5 KB gzipped, and it is MIT licensed.</p>
+  <p>ricdom is a small JavaScript UI library for web pages and Electron apps. You build the UI from plain functions and objects and assign to state; the real DOM updates. There is no build step, the core is about 5.4 KB gzipped, and it is MIT licensed.</p>
   <p lang="ja">ricdom は、Web ページと Electron アプリのための小さな JavaScript の UI ライブラリです。UI を普通の関数とオブジェクトで組み立て、state に代入すると、実 DOM が更新されます。</p>
   <p>ricdom 2 is in alpha: the current release is <code>2.0.0-alpha.48</code>, and the API can still change before 2.0.0.</p>
   <h2>Get started</h2>
@@ -56,7 +56,7 @@
     <li><a href="docs/TUTORIAL.ja.md" lang="ja" hreflang="ja">チュートリアル (日本語、Markdown)</a></li>
     <li><a href="docs/GUIDE.md">Guide (English, Markdown)</a>: loading ricdom, components, themes, Electron, moving from v1</li>
     <li><a href="docs/SPEC.md">Specification (English, Markdown)</a>: every API and the rules of how it behaves</li>
-    <li><a href="examples/index.html">Examples</a>: 16 sample pages that run without a build step</li>
+    <li><a href="examples/index.html">Examples</a>: 17 sample pages that run without a build step</li>
     <li><a href="https://github.com/miyoshi-tec/ricdom">Source code and issues on GitHub</a></li>
     <li><a href="https://www.npmjs.com/package/ricdom">The package on npm</a></li>
     <li><a href="https://github.com/miyoshi-tec/ricdom/blob/main/CHANGELOG.md">Changelog</a></li>
@@ -98,7 +98,7 @@
     'Not sure which one to use?': 'どちらを使うか迷ったら:',
     'Which way to load ricdom (guide)': '読み込み方の選び方 (ガイド、英語)',
     'Examples': 'サンプル',
-    'Build-free demo pages, from Hello to themes': 'Hello からテーマまで、ビルド不要のデモ集',
+    'Build-free demo pages, from Hello to a board game': 'Hello からボードゲームまで、ビルド不要のデモ集',
     'Tutorial': 'チュートリアル',
     'From the first button to data binding': '最初のボタンからデータバインディングまで',
     'Guide': 'ガイド',
@@ -113,7 +113,7 @@
     'What changed in every release': '各リリースの変更点',
     'npm': 'npm',
     'npm install ricdom@alpha, or load the files from a CDN': 'npm install ricdom@alpha で入れるか、CDN からファイルを読み込みます',
-    'MIT licensed. Core is about 5 KB gzipped.': 'MIT ライセンス。コアは gzip で約 5 KB。',
+    'MIT licensed. Core is about 5.4 KB gzipped.': 'MIT ライセンス。コアは gzip で約 5.4 KB。',
     'Developed and maintained by Miyoshi Seisakusyo.': '開発と保守: 三好製作所 (Miyoshi Seisakusyo)。',
     'Contact:': '連絡先:',
   });
@@ -168,7 +168,7 @@
     ),
     ul(
       { class: 'site-links' },
-      link('examples/index.html', 'Examples', 'Build-free demo pages, from Hello to themes'),
+      link('examples/index.html', 'Examples', 'Build-free demo pages, from Hello to a board game'),
       link('tutorial.html', 'Tutorial', 'From the first button to data binding'),
       link('guide.html', 'Guide', 'Components, themes, Electron, moving from v1'),
       link('spec.html', 'Spec', 'Every API and the rules of how it behaves'),
@@ -179,7 +179,7 @@
     ),
     p(
       { class: 'site-footer' },
-      t('MIT licensed. Core is about 5 KB gzipped.'),
+      t('MIT licensed. Core is about 5.4 KB gzipped.'),
       ' ',
       t('Developed and maintained by Miyoshi Seisakusyo.'),
       ' ',

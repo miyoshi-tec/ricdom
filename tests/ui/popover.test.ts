@@ -10,7 +10,7 @@ import type { RicNode } from '../../src/types.js';
 import { uiButton } from '../../src/ui/button.js';
 import { createPopover } from '../../src/ui/popover.js';
 import { createMenu } from '../../src/ui/menu.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, pressKey, setupApp } from '../_helpers/dom.js';
 
 // アプリが書く開くボタン (文書の使い方と同じ形) と、中身を渡して作った popover
 const mountPopover = async (...content: RicNode[]) => {
@@ -105,7 +105,7 @@ describe('createPopover: 開閉 (openAt、2.0.0-alpha.48)', () => {
     const { app, pop, opener } = await mountPopover('中身');
     opener().click();
     await opened();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    pressKey(document, 'Escape');
     expect(pop.open).toBe(false); // 閉じ始めたら false (2.0.0-alpha.43)。本体はアニメーションの間だけ残る
     expect(document.activeElement).toBe(opener());
     expect(app.querySelector('.ric-dropdown__body')).not.toBeNull();

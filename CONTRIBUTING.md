@@ -20,14 +20,17 @@ Useful scripts:
 | Command | What it does |
 |---|---|
 | `npm run typecheck` | `tsc --noEmit` — type-check everything, including tests |
-| `npm test` | Unit tests (Vitest, jsdom) |
+| `npm test` | Unit tests (Vitest, jsdom). A test that prints a `console.warn` or `console.error` it did not capture fails (`tests/_helpers/setupUnit.ts`) |
 | `npm run test:browser` | Real-browser tests (Vitest browser mode, Playwright/Chromium) — runs `npm run build` first |
+| `npm run check:i18n` | Checks that every `t()` string of the docs site and the samples has a Japanese entry |
 | `npm run test:examples` | Builds the docs site and opens every page and sample in headless Chromium (see [Docs site](#docs-site)) |
+| `npm run check:llms` | Checks the documents for AI (`llms.txt`, `llms-full.txt`): they match their sources and every code example in them runs in headless Chromium |
 | `npm run build` | Produces `dist/` (ESM, CJS, IIFE, `.d.ts`, and `ricdom-ui.css`) |
 | `npm run check:package` | Checks what would be published to npm (files, entry points, version and tag) |
 
-Run `npm run typecheck`, `npm test`, `npm run test:browser`, `npm run test:examples`,
-`npm run build` and `npm run check:package` before opening a PR — CI runs all of them.
+Run `npm run typecheck`, `npm test`, `npm run test:browser`, `npm run check:i18n`,
+`npm run test:examples`, `npm run check:llms`, `npm run build` and `npm run check:package` before
+opening a PR — CI runs all of them.
 
 ## Code conventions
 
@@ -35,7 +38,7 @@ Run `npm run typecheck`, `npm test`, `npm run test:browser`, `npm run test:examp
   (`createDialog(props, ...children): DialogInstance`, not `class Dialog`). This keeps state private via
   closures instead of instance fields, and keeps every component's shape (what it exposes,
   what's internal) explicit at the return statement.
-- **CamelCase** for all identifiers (`createApp`, `uiButton`, `data-ricdom-role`) — no
+- **CamelCase** for all identifiers (`createApp`, `uiButton`, `onOpenChange`) — no
   snake_case, no exceptions.
 - **Comments explain *why*, not *when*.** A comment should tell the next reader what a
   piece of code does, what contract it's upholding, and — where it matters — why it's
@@ -46,8 +49,8 @@ Run `npm run typecheck`, `npm test`, `npm run test:browser`, `npm run test:examp
   behavior differs from ricdom v1 in a way that helps someone migrating, noting that
   correspondence (`// equivalent to v1's create_ui_dialog`) is useful and welcome.
   Comments are written in Japanese in this codebase (consistent with the rest of the
-  project's contribution history); code identifiers, JSDoc on public exports, and
-  user-facing docs are in English.
+  project's contribution history), and that includes the JSDoc on public exports; code
+  identifiers and user-facing docs are in English.
 - **Public exports carry JSDoc.** A short description plus a one-line usage example is
   expected on every exported function/type in `src/index.ts`, `src/ui/index.ts`, and
   `src/icons/index.ts`.
@@ -82,12 +85,12 @@ shows up under adversarial conditions is still a bug.
 
 ## Docs site
 
-The docs site (landing page, tutorial, spec, icon playground and the numbered samples in
+The docs site (landing page, tutorial, guide, spec, icon playground and the numbered samples in
 `examples/`) is plain HTML rendered by ricdom itself, with no build step of its own.
 
 - `npm run build:site` builds the library and assembles `_site/` (git-ignored) from `site/`,
   `examples/`, `docs/*.md` and the browser-facing files of `dist/`. Serve it with any static
-  server, for example `npx http-server _site`; the tutorial and spec fetch Markdown, which
+  server, for example `npx http-server _site`; the tutorial, guide and spec fetch Markdown, which
   browsers block under `file://`.
 - `npm run test:examples` rebuilds the site and smoke-tests every page in headless Chromium
   (no console errors, shared nav bar, both languages, live tutorial demos).
@@ -95,10 +98,13 @@ The docs site (landing page, tutorial, spec, icon playground and the numbered sa
   test fails if a file and its list entry do not match. Load `_i18n.js`, `_samples.js` and
   `_nav.js` after the dist bundles, as the existing samples do.
 - i18n is gettext-style: **the English string is the key** and there is no English dictionary.
-  Write `t('English text')` (or ``t`${n} items`` for placeholders) and add the Japanese text in
-  the same file with `ricdomI18n.addDict('ja', { 'English text': '日本語' })`.
-  `npm run check:i18n` fails when a `t()` key has no `ja` entry. Code and comments in samples
-  stay in English.
+  Write `t('English text')` (or ``t`${n} items`` for placeholders). Give the Japanese text at the
+  call, `t('English text', { ja: '日本語' })`, when the string is used once, or in the same file with
+  `ricdomI18n.addDict('ja', { 'English text': '日本語' })` when it is used several times.
+  `npm run check:i18n` fails when a `t()` key has neither.
+- Code in samples stays in English. Comments in the numbered samples are for the reader and are
+  written in English and Japanese; `npm run check:comments` (run by `npm run test:examples`)
+  fails when a comment block lacks either language.
 
 ## Commit messages
 

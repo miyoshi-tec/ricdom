@@ -8,6 +8,7 @@ import { createApp } from '../../src/app.js';
 import { uiButton } from '../../src/ui/button.js';
 import { createMenu } from '../../src/ui/menu.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
+import { captureConsole } from '../_helpers/console.js';
 import { flush, setupApp, until } from '../_helpers/dom.js';
 
 // CSS を読み込んでおく (`.ric-popup__body { position: fixed }` が無いと、
@@ -488,20 +489,16 @@ describe('実ブラウザ: createMenu の open (2.0.0-alpha.48)', () => {
     const { app, menu, opener } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
     await flush();
 
-    const warns: string[] = [];
-    const original = console.warn;
-    console.warn = (...a: unknown[]) => {
-      warns.push(a.map(String).join(' '));
-    };
+    const warn = captureConsole('warn');
     try {
       menu.open = true;
       await flush(100);
     } finally {
-      console.warn = original;
+      warn.restore();
     }
     expect(app.querySelector('[role="menu"]'), 'open = true では開かない').toBeNull();
     expect(menu.open).toBe(false);
-    expect(warns.some((w) => w.includes('createMenu() opens at a place'))).toBe(true);
+    expect(warn.said('createMenu() opens at a place')).toBe(true);
 
     await userEvent.click(opener);
     await flush(100);

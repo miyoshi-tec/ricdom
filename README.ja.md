@@ -30,6 +30,7 @@ English version: [README.md](README.md)
   版を固定した文書は <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.48/llms-full.txt> にあります。
 - **RicDOM v1 のアプリを移行する** → v2 は v1 とソース互換ではありません。v1 と違う点は
   [ガイド](docs/GUIDE.md) (英語) の該当する章に書いてあり、変更の全部は [CHANGELOG.md](CHANGELOG.md) にあります。
+  v1 と v2 を並べた比較は [docs/V1_VS_V2.ja.md](docs/V1_VS_V2.ja.md) にあります。
 
 ## Quick start
 
@@ -142,7 +143,7 @@ npm run build
 | Preact + htm | タグ付きテンプレート | VDOM 差分 (+Signals) | ~4KB | 可 | あり | npm/CDN |
 | Solid.js | JSX | signal (VDOM なし) | ~7.6KB | **不可** | 型定義を同梱 (TS 製) | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM 差分、手動 redraw | ~8.8KB | 可 | 同梱 | npm/CDN |
-| **ricdom** | **普通のオブジェクトを返す関数呼び出し (`tags.div(...)`)** | **Proxy (浅い + dev 警告)** | **~5.5KB (コア)** | 可 | 型定義を同梱 (TS 製) | npm/jsDelivr (alpha) |
+| **ricdom** | **普通のオブジェクトを返す関数呼び出し (`tags.div(...)`)** | **Proxy (浅い + dev 警告)** | **~5.4KB (コア)** | 可 | 型定義を同梱 (TS 製) | npm/jsDelivr (alpha) |
 
 ricdom は、普通のオブジェクトでできた UI ツリー (オブジェクトそのものを書く・保存する・読み込むこともできる)、
 代入するだけで変わる state、利用側のビルド不要、の 3 つを合わせたものです。(ricdom は alpha 版です。npm では `alpha` タグで
@@ -152,7 +153,7 @@ ricdom は、普通のオブジェクトでできた UI ツリー (オブジェ�
 
 - **`ricdom`** — コア: plain object のツリー → 実 DOM、タグの関数 (`tags`) と `component()`、浅い Proxy によるリアクティビティ、
   rAF + タイムアウトのバックストップを持つ描画スケジューラ、外部管理サブツリー用の島。
-  コアバンドルは gzip で約 5.5KB。
+  コアバンドルは gzip で約 5.4KB。
 - **`ricdom/ui`** — 30 部品 (ボタン・入力・レイアウト・Markdown/コード表示・dialog・
   menu・popover・toast・tooltip・splitter・tabs・accordion・dat.GUI 風パラメータ調整
   パネル 他)。操作する部品は WAI-ARIA APG のパターン (focus trap・roving tabindex・
@@ -174,7 +175,7 @@ ricdom は、普通のオブジェクトでできた UI ツリー (オブジェ�
 
 `2.0.0-alpha` — 主な機能は揃っていて、活発にテスト中です。ただし `2.0.0` までは API が変わることが
 あります (alpha で名前を変えたり削ったりすることがあります)。版を固定して使ってください。変更点は
-[CHANGELOG.md](CHANGELOG.md) にあります。`2.0.0-alpha.40` からは、alpha ごとに npm の `alpha` タグで
+[CHANGELOG.md](CHANGELOG.md) にあります。`2.0.0-alpha.41` からは、alpha ごとに npm の `alpha` タグで
 公開し、annotated tag (`v2.0.0-alpha.N`) も打っています。
 
 本パッケージは [RicDOM v1](https://github.com/miyoshi-tec/RicDOM-v1) (現在は保守モード)
@@ -207,7 +208,7 @@ app.count = 1;              // 追いかける: 再描画される
 app.user.name = 'Rin';      // 追いかける: オブジェクトの 1 段下まで
 app.todos.push({ title: 'Tea', done: false });  // 追いかける: 配列の 1 段下まで
 app.user.address.city = 'Kyoto';   // 追いかけない: 再描画されない
-app.todos[0].done = true;          // 追いかけない: 2 段下
+app.todos[0].done = true;          // 追いかけない: 3 段目
 
 // もっと深いところを変えるときは、親のコピーを代入する:
 app.user = { ...app.user, address: { ...app.user.address, city: 'Kyoto' } };

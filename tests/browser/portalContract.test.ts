@@ -150,12 +150,8 @@ const CASES: PortalCase[] = [
     hasAnchorTrigger: false,
     build: async () => {
       const app = makeFlexColumnTarget();
-      let toast: ReturnType<typeof createToast>;
-      const handle = createApp('#app', {}, () => {
-        toast?.();
-        return [{ tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] }];
-      });
-      toast = place(handle, createToast());
+      const handle = createApp('#app', {}, () => [{ tag: 'div', id: 'sibling', style: { height: '40px' }, children: ['sibling'] }]);
+      const toast = place(handle, createToast());
       await flush();
       return {
         app,

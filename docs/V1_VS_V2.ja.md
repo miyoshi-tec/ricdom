@@ -1,4 +1,4 @@
-# RicDOM v1 と ricdom v2 の違い (2.0.0-alpha.46 時点)
+# RicDOM v1 と ricdom v2 の違い (2.0.0-alpha.48 時点)
 
 > v1 = [miyoshi-tec/RicDOM-v1](https://github.com/miyoshi-tec/RicDOM-v1) (v0.4.6、保守モード)、v2 = このリポジトリ (2.0.0-alpha)。v1 から移る人のための移行ガイドです。v2 の詳しい仕様は [SPEC.md](SPEC.md) (英語) にあります。
 
@@ -51,8 +51,8 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 | LZ 自己展開版 | あり (CSP で unsafe-eval 必要) | 本体には含めない (独立したツール `ricdom-lz` として継続) |
 | ライセンス | PolyForm Noncommercial + Internal Use (v0.4.0〜) | **MIT** |
 | コアの大きさ | 10.5KB min | 13.2KB min / **5.4KB gzip** |
-| docs | 日本語のみ | **英語が正** (README は英・日、SPEC、GUIDE、TUTORIAL は英・日) + AI 向けの `llms.txt` / `llms-full.txt` (型から生成) |
-| テスト | node:test + jsdom (1,023 件) | **Vitest 約 1,160 件 + Playwright の実ブラウザ約 290 件**、GitHub Actions CI |
+| docs | 日本語のみ | **英語が主** (SPEC と GUIDE は英語のみ、README と TUTORIAL は英・日) + AI 向けの `llms.txt` / `llms-full.txt` (型から生成) |
+| テスト | node:test + jsdom (1,023 件) | **Vitest 約 1,200 件 + Playwright の実ブラウザ約 300 件**、GitHub Actions CI |
 
 ## コア API
 
@@ -60,8 +60,8 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 |---|---|---|
 | 生成 | `create_RicDOM(target, { …state, render })` | **`createApp(target, state, render, { portalTo? })`** (render を分けたので、`s` の型が state から決まる) |
 | target が見つからないとき | 20 秒ポーリング | **`DOMContentLoaded` を 1 回待つ**。それでも無ければ console.error と NOOP |
-| 複数インスタンスの state 共有 | あり (同じ state を渡すと共有) | **なし** (共有したければ同じオブジェクトを明示的に渡す) |
-| リアクティビティ | 浅い Proxy (トップ + 1 段)、深い代入は無警告 | 浅い Proxy (同じ) + **開発用のビルドで深い代入を console.warn** |
+| 複数インスタンスの state 共有 | あり (同じ state を渡すと共有) | **データだけ** (同じオブジェクトを渡すと値は共有されるが、再描画されるのは代入したアプリだけ) |
+| リアクティビティ | 浅い Proxy (1 段目と 2 段目)、深い代入は無警告 | 浅い Proxy (同じ) + **開発用のビルドで深い代入を console.warn** |
 | 元の state の直接変更 | 反応しない | 反応しない (SPEC に FACT として明記) |
 | diff 対象外の島 | `ctx` を省略した要素 | **`island: true`** の明示フラグ (子の省略は空要素) |
 | `{}` ノード | 不可視 | **`tag` は型の上で必須** (実行時に無ければ console.error + 不可視) |
@@ -72,14 +72,14 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 | スケジューラ | rAF + 200ms バックストップ (v0.3.36〜) | 同じ (継承) |
 | `render_now` / `next_render` | あり | **`renderNow()` / `nextRender()`** (契約は同じ) |
 | エラー時 | `NOOP_PROXY` (型は `any` 相当) | **型付きの NOOP App** |
-| 安定セレクタ | `data-ric-role` | **`data-ricdom-role`** (全部品 + portal ルート、`UI_ROLE` 列挙) |
+| 安定セレクタ | `data-ric-role` | **`data-ricdom-role`** (全部品 + portal ルート) |
 | 実行時の文 | 日本語 | **英語**、先頭は `ricdom: ` (alpha.46) |
 
 ## 部品・スタイル
 
 | 観点 | v1 | v2 |
 |---|---|---|
-| 状態を持つ部品 | `s.x = create_ui_x()` で `__notify` を**暗黙注入** (置く場所を誤ると黙って動かない) | **state の 1 段目に置く** (`{ dlg: createDialog({ title: '設定' }, '本文') }`)。置き場所は v1 と同じ。置いていない部品、2 段目より深い部品、render の中で作った部品は console.error で知らせ、何も描かない。キーに別の値を代入する・`delete`・`app.unmount()` で片付く |
+| 状態を持つ部品 | `s.x = create_ui_x()` で `__notify` を**暗黙注入** (置く場所を誤ると黙って動かない) | **state の 1 段目に置く** (`{ dlg: createDialog({ title: '設定' }, '本文') }`)。置き場所は v1 と同じ。置いていない部品、1 段目より深い部品、render の中で作った部品は console.error で知らせ、何も描かない。キーに別の値を代入する・`delete`・`app.unmount()` で片付く |
 | 部品の操作 | 部品ごとのメソッドと props (`open()`・`close()`・`default_open` など) | **指定の読み書き**: `s.dlg.open = true`、`s.tabs.value = 'b'`、`s.dlg.open` で読む。部品を呼んで渡す (`s.dlg({ open: true })`) のも同じ。1 回きりの操作だけがメソッド (`s.toast.show(…)`・`s.menu.openAt(…)`)。指定の名前の書き間違いは開発用のビルドで警告 |
 | 部品の今の値 | 部品ごとに違う | 部品が自分で変える値 (`open`・`value`・`size`・`openFolders`) は作った時から既定の値で入っていて、変わると `onXChange(next, { reason })` で知らせる。`value: (s) => s.tab` と関数で渡すと、アプリの state が決める |
 | 状態を持たない部品 | `ui_button(...)` など | `uiButton(...)` など (純粋関数) |
