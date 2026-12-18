@@ -1061,7 +1061,7 @@ const play = async (board) => {
 
 - The limit is needed: while the page is not shown (a tab in the background, a hidden preview pane) the browser runs no animation, and `finished` does not come until the page is shown again. And an animation that repeats (`infinite`) never finishes: keep it out of the element you wait for, or every wait lasts the whole limit.
 - When a keyed list changes its order, the elements that are moved in the DOM restart their CSS `@keyframes`. Place moving things with `transform` instead of changing their order.
-- Respect `@media (prefers-reduced-motion: reduce)` in your CSS. The components already do.
+- Respect `@media (prefers-reduced-motion: reduce)` in your CSS. Of the components, only the progress bar does so today: dialogs, menus, popovers, toasts, tooltips and accordions still move for `--ric-duration` (200ms). This rule stops them: `@media (prefers-reduced-motion: reduce) { [data-ricdom-theme] { --ric-duration: 0s !important; } }`. A collapse box takes its time from its own `duration` prop, not from the variable.
 
 ## 11. TypeScript
 

@@ -191,7 +191,7 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
   - テスト: 既存のテストで呼ぶ形を使っていた約 35 か所を分けた。呼ぶ形そのものの動きを見るテスト (`partsUnified` の「変える」、`callConvention`、`partAssign` の比較、`partChildrenGiven`、`partProps`) は残し、`allowCallToChange()` (tests/_helpers/console.ts) でこの知らせだけを受け取る。ほかは代入に直した。2.0.0 で削除するときは `allowCallToChange` と `CALL_TO_CHANGE` を使っている所を消す。
   - 読み直しで見つけた漏れ: SPEC に呼ぶ形の例が 6 か所、ソースのコメント (accordion・collapseBox・splitter・tabs) に 5 か所残っていた。collapseBox の 1 つは JSDoc で、型定義と llms-full.txt に出る。代入に直した。alpha.50 の読み直しは README・GUIDE・SPEC の「規則 2」だけを見ていた。**呼ぶ形を探すときは `\w+\(\{ ?(open|value|size|openFolders|palette)` で文書とソースの全体を引く**。
 - **2. 版の不一致の検出**。開発用の IIFE 2 本 (`ricdom.iife.js`・`ricdom-ui.iife.js`) の footer に 1 文。読み込まれたときに `globalThis.ricdom.version` と `globalThis.ricdomUI.version` を比べ、両方あって違えば `console.warn`。
-  - どちらを先に読んでも、あとから読んだほうが気づく。片方が本番用でも、開発用のほうが気づく (本番用も `version` は持っている)。2 本とも本番用なら気づかない (入れていない。本番用は 0 B)。
+  - 比べるのは、あとから読まれたファイル。開発用 2 本なら、どちらを先に読んでも気づく。片方だけが開発用のときは、開発用をあとに読んだ場合だけ気づく (本番用も `version` は持っている)。**気づかない組み合わせ**: 開発用 → 別の版の本番用の順と、本番用 2 本 (本番用には入れていない。0 B)。公開する .tgz と前の版の本物のファイルを組み合わせた確認で、最初の説明 (「片方が開発用なら気づく」) が誤りだと分かり、文書とテストを直した。先に読まれた開発用が待ってから比べる形 (`load` を待つなど) は、二重の知らせを防ぐ印が要り、仕組みが増えるので入れていない。**再検討の条件**: 開発用と本番用を混ぜて読んで版がずれた報告が出たとき。
   - ESM / CJS には入れない (1 つのパッケージから両方を読むので、ずれない)。
   - md-editor は `version` を持たないので比べない。**再検討の条件**: md-editor の版がずれて困ったという報告が出たとき (`version` を足すのは公開 API の追加になる)。
   - 大きさ (gzip): `ricdom.iife.js` 8,498 → 8,577 B、`ricdom-ui.iife.js` 36,373 → 36,459 B (1. の警告を含む)。
@@ -201,6 +201,7 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
   - **線引き**: 読者が写して書きはじめる例は開発用。サイト自身のページ (`site/*.html` の自分の `<script>`) とサンプル (`examples/*.html`) は、公開している物なので本番用のまま。これも同じ原則の適用 (公開時は本番用)。サンプルを開発用で動かして警告 0 件を見る検査は入れていない。**再検討の条件**: サンプルを写したアプリが、開発用に替えたら警告が出たという報告が出たとき。
   - 検査: `tests/docsDevBuild.test.ts` (例の `<script>` がすべて `.iife.js`、各文書に `ricdom.iife.min.js` の記述)。`scripts/checkLlms.mjs` は完成したページを 2 回動かす (書いたとおり = 開発用で警告 0 件、`.min` を足した形でも同じ操作が通る)。`scripts/examplesSmoke.mjs` のトップの検査も `.iife.js` に。
   - llms-full.txt の「Messages and causes」に、1. と 2. の文を足した。
+- **資料の誤りを 1 つ直した** (アニメーションの調査で見つかった): llms-full.txt の「`prefers-reduced-motion` は部品が守っている」は事実と違った。守るのは progress だけで、dialog・menu・popover・toast・tooltip・accordion は `--ric-duration` (200ms) のまま動き、collapseBox は自分の `duration` で動く。文を事実に直し、止める CSS の規則 1 つ (`[data-ricdom-theme] { --ric-duration: 0s !important }`) を載せた。Chromium で「動きを減らす」を入れて確かめた (規則なし 0.2s、規則あり 0s で、どれも閉じ終わる)。部品そのものを直すかは、アニメーションと CSS の再設計の判断 (オーナー待ち)。
 - **確かめていないこと**: チャットの AI のプレビュー欄が console の警告を見せるか (§80 と同じ)。開発用のファイルのまま公開されたページが増えるか (費用は §80 の事実 3: gzip でコア +3.3 KB、ui +9.7 KB、描画の時間は差が測れない)。
 
 ## 80. AI 4 件の評価 (2 回目) への対応: `palettes`、`closeLabel`、資料は代入を教える、llms.txt だけで書けるようにする (2026-12-18、2.0.0-alpha.50、オーナー決定「1〜5：採用。alpha.50に反映してください。」)

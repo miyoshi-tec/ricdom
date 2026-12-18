@@ -603,10 +603,11 @@ the FACT above). Which build counts as the development build depends on the dist
 - **Two files of different versions** (`2.0.0-alpha.51`): when `ricdom.iife.js` or
   `ricdom-ui.iife.js` is loaded, it compares `ricdom.version` with `ricdomUI.version` and, if
   both are there and differ, warns once: `ricdom: ricdom is 2.0.0-alpha.50 and ricdom/ui is
-  2.0.0-alpha.51. Load the same version of both files.` The file that is loaded second
-  notices, in either order, and also when the other file is a `.min` one. Two `.min` files do
-  not check (the code is not in them). The ESM/CJS builds do not check: both come from one
-  package. `ricdom-md-editor` has no `version` and is not compared.
+  2.0.0-alpha.51. Load the same version of both files.` The check runs in the file that is
+  loaded second. So two development files are reported in either order, and so is a development
+  file loaded after a `.min` file. Not reported: a `.min` file loaded after a development file,
+  and two `.min` files (the code is not in them). The ESM/CJS builds do not check: both come
+  from one package. `ricdom-md-editor` has no `version` and is not compared.
 - **ESM/CJS** (the `import`/`require` entry points) do not inline `__RICDOM_DEV__`; they
   defer to whatever `process.env.NODE_ENV` your bundler (Vite, webpack, etc.) substitutes,
   matching the convention used by React and other major libraries.

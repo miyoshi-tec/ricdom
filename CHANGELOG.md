@@ -21,9 +21,10 @@ outside `render` now sees one warning for each such component in the development
   ricdom: ricdom is 2.0.0-alpha.50 and ricdom/ui is 2.0.0-alpha.51. Load the same version of both files.
   ```
 
-  The file that is loaded second notices, in either order, and also when the other file is a
-  `.min` one. The check is one statement at the end of the two development files. The `.iife.min.js`
-  files do not have it. The ESM/CJS builds do not need it: both come
+  The check is one statement at the end of the two development files, and the file that is
+  loaded second runs it: two development files are reported in either order, and so is a
+  development file loaded after a `.min` file. The `.iife.min.js` files do not have the check,
+  so a `.min` file loaded after a development file, and two `.min` files, are not reported. The ESM/CJS builds do not need it: both come
   from one package. `ricdom-md-editor` has no `version` and is not compared.
 
 ### Changed
@@ -59,6 +60,12 @@ outside `render` now sees one warning for each such component in the development
 - `npm run check:llms` opens every complete page of `llms.txt` and `llms-full.txt` twice: as
   written (development build, no warning allowed) and with `.min` added (the form you publish).
 - `llms-full.txt` lists the two new messages under "Messages and causes".
+- `llms-full.txt` said that the components respect `prefers-reduced-motion`. Only the progress
+  bar does: dialogs, menus, popovers, toasts, tooltips and accordions still move for
+  `--ric-duration`, and a collapse box for its `duration` prop. The sentence now says so and
+  gives the one CSS rule that stops the first group (checked in Chromium with the setting on:
+  0.2s without the rule, 0s with it, and everything still closes). The components themselves
+  are not changed in this version.
 - The specification still showed the deprecated call in six places (`app.tabs({ value })`,
   `s.dlg({ open: true, returnFocus })`, `s.split({ size })`, `s.tweak({ openFolders })`, and the
   paragraph on several props at once). They now show the assignment.

@@ -3,8 +3,9 @@
 //
 // 版の違う 2 つを読むと、新しい版にだけある物が undefined になるなど、原因の分かりにくい壊れ方をする
 // (AI に書かせたページで、2 つの URL の版がずれていた例があった)。開発用の IIFE は、読み込まれたときに
-// もう片方の版を見て、違えば console.warn を 1 回出す。どちらを先に読んでも、あとから読んだほうが気づく。
-// 本番用の IIFE (.min.js) には入れない (バイト数を増やさない)。片方が開発用なら、そちらが知らせる。
+// もう片方の版を見て、違えば console.warn を 1 回出す。比べるのは、あとから読まれたファイル。
+// 開発用 2 本なら、どちらを先に読んでも気づく。本番用の IIFE (.min.js) には入れない (バイト数を増やさない) ので、
+// 片方だけが開発用のときは、開発用をあとに読んだ場合だけ気づく。
 //
 // dist は事前にビルドされている必要がある (package.json の `pretest:browser`)。
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -72,7 +73,7 @@ describe('開発用の IIFE: 版が違うと知らせる', () => {
     ]);
   });
 
-  it('片方だけが開発用でも、開発用のほうが知らせる (読む順はどちらでも)', async () => {
+  it('片方だけが開発用: 開発用をあとに読めば知らせる (ricdom・ricdom/ui のどちらが開発用でも)', async () => {
     loadScript(await read('dist/ricdom.iife.min.js', OLD));
     loadScript(await read('dist/ricdom-ui.iife.js'));
     expect(warn.messages()).toHaveLength(1);
@@ -81,6 +82,13 @@ describe('開発用の IIFE: 版が違うと知らせる', () => {
     loadScript(await read('dist/ricdom-ui.iife.min.js', OLD));
     loadScript(await read('dist/ricdom.iife.js'));
     expect(warn.messages()).toHaveLength(1);
+  });
+
+  it('片方だけが開発用: 開発用を先に、本番用をあとに読むと知らせない (あとから読んだ本番用には検査が無い)', async () => {
+    loadScript(await read('dist/ricdom.iife.js'));
+    loadScript(await read('dist/ricdom-ui.iife.min.js', OLD));
+    expect(globals.ricdomUI!.version).toBe(OLD);
+    expect(warn.messages()).toEqual([]);
   });
 
   it('同じ版なら知らせない。ricdom だけを読んだときも知らせない', async () => {
