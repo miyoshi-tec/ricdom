@@ -87,6 +87,27 @@ const SCENARIOS = {
     await settle(page);
     expect((await page.locator('li').innerText()) === 'Milk' && (await page.getByLabel('New item').inputValue()) === '', '項目が足されない');
   },
+  // llms.txt の 2 つ目の例 (state に置く部品: タブ、フォームのある dialog、行ごとのメニュー、テーマ)
+  Members: async (page) => {
+    await byRole(page, 'button', 'Actions for Ren').click();
+    await byRole(page, 'menuitem', 'Edit…').click();
+    await settle(page, 400);
+    await page.getByRole('dialog').getByLabel('Name').fill('Rei');
+    await page.getByRole('dialog').getByLabel('Active').check();
+    await byRole(page, 'button', 'Save').click();
+    await settle(page, 500);
+    expect((await page.getByRole('dialog').count()) === 0 && (await page.locator('li').nth(1).innerText()).startsWith('Rei'), '保存が一覧に出ない');
+    await byRole(page, 'button', 'Actions for Aoi').click();
+    await byRole(page, 'menuitem', 'Delete').click();
+    await settle(page);
+    expect((await page.locator('li').count()) === 1, '削除が効かない');
+    await byRole(page, 'tab', 'Active').click();
+    await settle(page);
+    expect((await page.locator('li').count()) === 1, 'タブの絞り込みが効かない');
+    await page.getByLabel('Theme').selectOption('dark');
+    await settle(page);
+    expect((await page.locator('#app').getAttribute('data-ricdom-theme')) === 'dark', 'テーマが変わらない');
+  },
   Starter: async (page) => {
     await page.getByLabel('Your name').fill('Rin');
     await settle(page);

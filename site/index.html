@@ -21,9 +21,10 @@
 <!--
   Plain HTML for readers that do not run JavaScript (AI tools that only fetch the HTML, search
   engines, text browsers): what ricdom is, the current version, the smallest example, and direct
-  links to the documents as Markdown. The app below shows the same things, and reads the example
-  in "Get started" from the <pre> here, so the code is written once.
-  The version appears three times in this block; tests/docsCdnVersion.test.ts fails when one of
+  links to the documents as Markdown. The app below shows the same things, and reads the two
+  examples in "Get started" from the <pre>s here, so the code is written once. The second example
+  is the first one of llms.txt (tests/docsCdnVersion.test.ts compares them).
+  The version appears six times in this block; tests/docsCdnVersion.test.ts fails when one of
   them is not the version in package.json.
 -->
 <div class="site-static">
@@ -46,6 +47,31 @@
     button({ onclick: () =&gt; { s.count -= 1; } }, '-'),
     output(s.count),
     button({ onclick: () =&gt; { s.count += 1; } }, '+'),
+  ));
+&lt;/script&gt;</code></pre>
+  <p>With the components and themes of <code>ricdom/ui</code>, load its style sheet and its script as well. The two globals are <code>ricdom</code> and <code>ricdomUI</code>. This page is a list that you add items to.</p>
+  <pre><code>&lt;!doctype html&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.css"&gt;
+&lt;style&gt;body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; }&lt;/style&gt;
+&lt;div id="app"&gt;&lt;/div&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.iife.min.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const { createApp, tags } = ricdom;
+  const { bindInput, createTheme, createToast, uiButton, uiPanel, uiRow } = ricdomUI;
+  const { li, ul } = tags;
+  createApp('#app', { text: '', items: [], toast: createToast(), theme: createTheme({ palette: 'light' }) }, (s) =&gt; uiPanel(
+    uiRow(
+      bindInput(s, 'text', { 'aria-label': 'New item' }),
+      uiButton({ variant: 'primary', onclick: () =&gt; {
+        s.items = [...s.items, { id: Date.now(), text: s.text }];
+        s.text = '';
+        s.toast.show('Added');
+      } }, 'Add'),
+    ),
+    ul(s.items.map((it) =&gt; li({ key: it.id }, it.text))),
   ));
 &lt;/script&gt;</code></pre>
   <p>With a bundler, install the package and import it: <code>npm install ricdom@alpha</code>, then <code>import { createApp } from 'ricdom'</code>.</p>
@@ -94,6 +120,8 @@
     'Get started': 'まず動かす',
     'Save this as an .html file and open it in a browser. Press + and 0 becomes 1. There is nothing to install and nothing to build.':
       'これを .html ファイルとして保存して、ブラウザで開きます。+ を押すと 0 が 1 になります。インストールもビルドも要りません。',
+    'With the components and themes of ricdom/ui, load its style sheet and its script as well. The two globals are ricdom and ricdomUI. This page is a list that you add items to.':
+      'ricdom/ui の部品とテーマを使うときは、そのスタイルシートとスクリプトも読み込みます。グローバルは ricdom と ricdomUI の 2 つです。このページは、項目を足していくリストです。',
     'With a bundler, install the package and import it.': 'バンドラーを使う場合は、パッケージを入れて import します。',
     'Not sure which one to use?': 'どちらを使うか迷ったら:',
     'Which way to load ricdom (guide)': '読み込み方の選び方 (ガイド、英語)',
@@ -120,7 +148,7 @@
 
   // The example shown under "Get started" is the <pre> of the static block above, so the page
   // carries one copy of it.
-  const QUICK_START = document.querySelector('.site-static pre').textContent;
+  const [QUICK_START, UI_START] = [...document.querySelectorAll('.site-static pre')].map((pre) => pre.textContent);
 
   const link = (href, label, sub) => li(a({ href }, strong(t(label)), small(t(sub))));
 
@@ -158,6 +186,8 @@
       h2(t('Get started')),
       p(t('Save this as an .html file and open it in a browser. Press + and 0 becomes 1. There is nothing to install and nothing to build.')),
       U.uiCodePre({ lang: 'html' }, QUICK_START),
+      p(t('With the components and themes of ricdom/ui, load its style sheet and its script as well. The two globals are ricdom and ricdomUI. This page is a list that you add items to.')),
+      U.uiCodePre({ lang: 'html' }, UI_START),
       p(t('With a bundler, install the package and import it.')),
       U.uiCodePre({ lang: 'sh' }, "npm install ricdom@alpha\n# then, in your code:  import { createApp } from 'ricdom';"),
       p(

@@ -68,6 +68,17 @@ describe('文書の CDN の URL', () => {
     }
   });
 
+  // 2026-12-18 の AI 4 件の評価 (設計書 §80): サイトのトップの HTML だけを読んだ AI が、ricdom/ui の
+  // グローバルを `ricdom.ui` と推測し、CSS も読み込まなかった (トップの例はコアだけだった)。
+  // トップの 2 つ目の例は llms.txt の最初の例と同じ物にして、二重に直さなくて済むようにする。
+  it('サイトのトップの 2 つ目の例 (ricdom/ui) は、llms.txt の最初の例と同じ', () => {
+    const pres = [...read('site/index.html').replace(/\r\n/g, '\n').matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)];
+    const unescaped = (pres[1]?.[1] ?? '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const first = /^```html\n(<!doctype[\s\S]*?)\n```$/m.exec(read('llms.txt').replace(/\r\n/g, '\n'))?.[1];
+    expect(first).toContain('ricdomUI');
+    expect(unescaped).toBe(first);
+  });
+
   // ricdom を入れていない場所で `npx ricdom-icon` と打つと、npm は `ricdom-icon` という名前の
   // 別のパッケージを探しに行く (ricdom のものではない)。パッケージを名指しする形を案内する。
   it('アイコンの CLI は、ricdom を入れていない場所で動く形 (npx --package=ricdom@alpha ricdom-icon) も案内する', () => {

@@ -6,6 +6,7 @@
 // 原本は docs/llms/ の 2 つの .md と examples/*.html。手で書くのは説明と例だけで、次の物は元から作る:
 //   {{version}} {{cdn}}         package.json の版と、その版の CDN の URL
 //   {{union ThemeName}}         型の選択肢 ('light' | 'dark' | …)
+//   {{names createUi}}          ricdom/ui が公開している、その頭の名前の一覧 (ui / bind / create / createUi)
 //   {{include examples/x.html}} ファイルの中身
 //   :::type UiButtonProps       部品の props やメソッドの一覧。名前・型・省略の可否は TypeScript の型から取る
 //   variant [='default']: 説明
@@ -120,6 +121,12 @@ const build = (file) =>
       documentedTypes.add(name);
       return declaredText(types.get(name));
     })
+    .replace(/\{\{names (\w+)\}\}/g, (_, prefix) => {
+      // create は createUi… を含めない (名前の頭で使い方が違う)
+      const found = [...values].filter(([name, entry]) => entry === 'ricdom/ui' && new RegExp(`^${prefix}(?!Ui)[A-Z]`).test(name)).map(([name]) => `\`${name}\``).sort();
+      if (!found.length) errors.push(`{{names ${prefix}}}: その頭の名前が ricdom/ui に無い`);
+      return found.join(', ');
+    })
     .replace('{{icons}}', () => ICON_SAMPLE.map((name) => `  ${name}: ${iconSource(name)},`).join('\n'))
     .replace('{{iconNames}}', () => [...values].filter(([name, entry]) => entry === 'ricdom/icons' && !/^(ICON|svg)/.test(name)).map(([name]) => `\`${name}\``).join(', '))
     .replaceAll('{{version}}', version)
@@ -139,7 +146,8 @@ for (const name of types.keys()) {
 }
 for (const [file, text] of Object.entries(outputs)) {
   // 原稿で「誤りの例」「旧版の名前」と断った場所は除いて調べる
-  const rest = read(`docs/llms/${file.replace('.txt', '.md')}`).replace(/^```\w+ wrong\n[\s\S]*?^```$/gm, '');
+  // {{names createUi}} の中の頭も、名前ではない
+  const rest = read(`docs/llms/${file.replace('.txt', '.md')}`).replace(/^```\w+ wrong\n[\s\S]*?^```$/gm, '').replace(/\{\{names \w+\}\}/g, '');
   // 名前の頭を「createUi…」のように … 付きで書いたもの (名前の決まりの説明) は、名前ではないので飛ばす
   for (const [name] of rest.matchAll(/\b(?:ui|create|bind)[A-Z]\w*\b(?!…)/g)) {
     if (!values.has(name) && name !== 'createElementNS') errors.push(`${file}: ${name} は公開していない`);

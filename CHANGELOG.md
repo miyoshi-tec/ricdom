@@ -34,6 +34,22 @@ no mistake in the API and saw no warning; what they reported is below. No app ha
 
 ### Documentation
 
+- **`llms.txt` alone is now enough for an ordinary app.** Two apps (a board game with settings, a
+  customer list with a form) were written from `llms.txt` of `2.0.0-alpha.49` and nothing else.
+  Both ran without a warning, but the customer list needed 13 guesses (form controls, the
+  dialog's buttons, the menu), and neither could offer the themes or a font size: the page named
+  only `'light'` and `'dark'`. `llms.txt` now has the names of all components, the options of
+  the theme (`palette`, `density`, `fontSize`), the `bind…` family with `options`, how a dialog,
+  a menu, a popover and tabs are used, what a child and an attribute value can be, and a second
+  complete app (tabs, a dialog with a form, one menu for all rows, the theme). The names and the
+  options are generated from the source, so they cannot differ from the library. It grew from
+  5.2 to 11.0 KB; `llms-full.txt` is still the document with every prop. The second app is run
+  in a browser by `npm run check:llms` like every complete page of the two documents.
+- **The top page of the site shows a `ricdom/ui` app in its static HTML** (the part that tools
+  read which do not run JavaScript): the style sheet, the two scripts and the two globals
+  `ricdom` and `ricdomUI`. It showed the core only, and one AI that read just that page guessed
+  `ricdom.ui` and loaded no CSS. The example is the first one of `llms.txt`; a test fails when
+  they differ.
 - **A component's props are changed by assignment**: `s.dlg.open = true`, `s.tabs.value = 'b'`,
   `s.split.size = 200`. The AI document, the guide, the tutorials and the samples no longer show
   the call with props outside `render` (`s.dlg({ open: true })`); two of the four reports asked
