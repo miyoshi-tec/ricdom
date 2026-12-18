@@ -17,7 +17,7 @@
 //   アプリが値を持つ: createUiSplitter({ side: nav, open: (s) => s.nav, onOpenChange: (next) => { app.nav = next; } }, 本文)
 
 import type { RicNode } from '../types.js';
-import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type PropShapes } from './internal/component.js';
+import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type PropShapes } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div } from './internal/tags.js';
 
@@ -73,6 +73,16 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
   let dragSize: number | null = null; // ドラッグ中の大きさ (終わるまで外には知らせない)
   let shownOpen: boolean | null = null; // 直近に描いた開閉 (変わったときだけアニメーションする)
   let isToggling = false;
+  let toggleTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // たたみ・開きの動きを終える (transition の指定と overflow: hidden を外す)。transitionend と、
+  // 時間切れの保険の両方から呼ぶ。時間が 0 の transition (`--ric-duration: 0s`) や、表示されて
+  // いない要素では transitionend が来ないので、保険が無いと「途中」のまま戻らない (alpha.51 まで)。
+  const endToggle = (): void => {
+    if (!isToggling) return;
+    isToggling = false;
+    guard.host?.notify();
+  };
 
   const isHorizontal = (): boolean => placement === 'left' || placement === 'right'; // サイドパネルが左右
   const isSideBefore = (): boolean => placement === 'left' || placement === 'top';
@@ -162,7 +172,12 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
     const currentSize = getSize();
 
     // 開閉が変わった描画から、幅のアニメーションを有効にする (最初の描画では動かさない)
-    if (shownOpen !== null && shownOpen === isCollapsed) isToggling = true;
+    if (shownOpen !== null && shownOpen === isCollapsed) {
+      isToggling = true;
+      // 前の動きの保険は捨てる (残すと、あとの動きを途中で打ち切る)
+      clearTimeout(toggleTimer);
+      toggleTimer = setTimeout(endToggle, ANIMATION_FALLBACK_MS);
+    }
     shownOpen = !isCollapsed;
 
     const sidePanel = div(
@@ -177,12 +192,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
           // isToggling 中だけ transition を効かせる (inline style フラグ管理、v1 継承)
           ...(isToggling ? { transition: 'flex-basis var(--ric-duration, 200ms) var(--ric-easing, ease)' } : {}),
         },
-        ontransitionend: isToggling
-          ? () => {
-              isToggling = false;
-              guard.host?.notify();
-            }
-          : undefined,
+        ontransitionend: isToggling ? endToggle : undefined,
       },
       sideChildren,
     );

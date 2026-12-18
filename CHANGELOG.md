@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.0.0-alpha.52] — a reorder of keyed elements no longer restarts their animations (not yet published)
+## [2.0.0-alpha.52] — a reorder of keyed elements no longer restarts their animations; a splitter ends its collapse with a duration of 0 (not yet published)
 
 No app has to change for this version.
 
@@ -24,8 +24,21 @@ No app has to change for this version.
     caret come back as they did (`2.0.0-alpha.38`).
   - Not measured: Firefox (its test browser does not start on the development machine), and a
     text composition (IME) in an element that is moved.
-- Sizes (gzip): `ricdom.iife.min.js` 5,318 → 5,342 B, `ricdom.iife.js` 8,577 → 8,608 B.
-  `ricdom-ui` has not changed.
+
+### Fixed
+
+- **A splitter that was collapsed with `--ric-duration: 0s` could not be scrolled afterwards.**
+  The side panel keeps `overflow: hidden` while it collapses or expands and waited for
+  `transitionend` to take it away. A transition of `0s` does not run, so the event never came:
+  after one collapse and one expand, content larger than the panel could not be scrolled. The
+  same happened with `transition: none` in the app's CSS. `llms-full.txt` of `2.0.0-alpha.51`
+  names this very rule for `prefers-reduced-motion`; an app with a splitter that added it should
+  update. The splitter now also ends after 700ms, like the dialog and the collapse box.
+
+### Sizes
+
+- gzip: `ricdom.iife.min.js` 5,318 → 5,342 B, `ricdom.iife.js` 8,577 → 8,608 B,
+  `ricdom-ui.iife.min.js` 26,740 → 26,763 B, `ricdom-ui.iife.js` 36,459 → 36,499 B.
 
 ## [2.0.0-alpha.51] — the development build reports the deprecated call and two files of different versions; the examples load the development build
 

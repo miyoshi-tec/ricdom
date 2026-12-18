@@ -2673,6 +2673,19 @@ size the user sets by dragging or with the arrow keys is already inside the limi
 stored and reported. To learn the size that is shown, use what `onSizeChange` reports for the
 user's changes, or clamp the value you give yourself.
 
+### FACT: how a splitter ends its collapse animation (`2.0.0-alpha.52`)
+
+While the side panel collapses or expands, it has `overflow: hidden` and an inline `transition`
+on `flex-basis` (`--ric-duration`, `--ric-easing`). Both are taken away when `transitionend`
+arrives, or 700ms after the change if it does not arrive (the same safety timer as the dialog
+and the collapse box). It does not arrive when the duration is `0s` (the browser runs no
+transition), when the app's CSS sets `transition: none`, or when the splitter is not shown.
+
+Up to `2.0.0-alpha.51` there was no timer. With `--ric-duration: 0s` — the rule that
+`llms-full.txt` of `2.0.0-alpha.51` names for `prefers-reduced-motion` — a side panel that was
+collapsed and expanded once kept `overflow: hidden`, and content larger than the panel could no
+longer be scrolled. From `2.0.0-alpha.52` it can be scrolled again 700ms after the change.
+
 ### FACT: `createUiScrollPane` stops following as soon as the user scrolls away (`2.0.0-alpha.36`)
 
 "Following" means: when a render adds content and the pane was at its `follow` edge, the pane is

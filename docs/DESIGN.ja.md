@@ -178,6 +178,18 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **追報 4 (alpha.4 取り込み) で第 2 号は完了**: 再現スクリプト 5→5→5→5→5、E2E 10/10、回避策ゼロ。初報 10 + 追報 5 = 15 件が同日中に公式 API で閉じた
 - ~~観察 (対応なし)~~ → **§23 で実バグ (#14) と判明**。DPI 150% の実機で右端密着トリガーの dropdown body の `right` が `innerWidth` を 0.33px 超えた件、統括は「`clampLeft` が右端も収めるので最終位置では起き得ない、実測フェーズの rect を拾ったのでは」と判断したが誤り。consumer が再計測後 (200ms / 600ms) の inline `left` / `offsetWidth` / 本来幅を取り直し、**測った幅そのものが位置依存で過小**になっていることを示した (§23)。教訓: 「式は正しい」で止めず、式に入る実測値の取り方まで疑う
 
+## 83. splitter のたたみに、時間切れの保険を入れる (2026-12-18、2.0.0-alpha.52、不具合の修正)
+
+アニメーションの統一設計の調査 (v1 フォルダの `_response_to_animation_unified.md` §2.3) で見つかった不具合。統括が失敗するテストで再現してから直した。
+
+- **事実**: `--ric-duration: 0s` で splitter をたたんで開くと、サイドパネルに `overflow: hidden` と行内の `transition` が残り、枠より大きい中身をスクロールできなくなる。時間 0 の transition はブラウザが走らせず、`transitionend` が来ない。splitter だけ、終わりを `transitionend` だけで待っていた (dialog・menu・popover・toast・collapseBox には §13 の保険 `ANIMATION_FALLBACK_MS` がある)。アプリの CSS の `transition: none` や、表示されていない splitter でも同じことが起きる。
+- **なぜ急ぐか**: alpha.51 の `llms-full.txt` が、「動きを減らす」設定に合わせる規則として `--ric-duration: 0s !important` を案内している (§81 で、資料の誤りを直したときに載せた)。この規則を入れた splitter のあるアプリが壊れる。載せたとき、dialog・toast・menu・tooltip・accordion は確かめたが、splitter と collapseBox は確かめていなかった。**教訓: 「全部の部品に効く」規則を資料に載せるときは、動きを持つ部品を全部並べて確かめる** (一覧は上の文書の §2.1)。
+- **直し方**: ほかの部品と同じ保険を足した (最小の変更)。開閉が変わった描画でタイマーを張り、`transitionend` と保険のどちらが先でも 1 回だけ終える。前の動きの保険は、次の開閉で捨てる (捨てないと、あとの動きを途中で打ち切る。テストで確かめた)。
+- **残る事実**: 時間 0 のとき、スクロールできるようになるまで 700ms かかる。上の文書の「決まり 2」(終わりを要素自身の動きに聞く) を採れば 0ms になるが、部品 6 つの待ち方を変える話で、オーナーの判断待ち。
+- **費用**: `ricdom-ui.iife.min.js` gzip 26,740 → 26,763 B (+23 B)。
+- テスト: `tests/browser/uiSplitter.test.ts` に 3 件 (時間 0 / ふつうの時間は transitionend で終える / 前の保険があとの動きを打ち切らない)。
+- 直していないこと (同じ調査で分かった不ぞろい。統一設計の判断と一緒に決める): たたんだ側に `inert` が付かない、子の transition の終わりを自分の終わりと取り違える、collapseBox が変数を見ない。
+
 ## 82. key 付きの並べ替えは、ブラウザにあれば `moveBefore` で移す (2026-12-18、2.0.0-alpha.52、オーナー「moveBeforeの検討…を進めてください。専用APIの追加は不要です。」)
 
 アニメーションの調査 (v1 フォルダの `_response_to_animation_design.md`) で出た事実: key 付きの並べ替えで DOM の中を移された要素は、`@keyframes` が 0 秒に戻り、transition が打ち切られる。`insertBefore` で移すと、要素が一度 DOM から外れた扱いになるため。`Element.moveBefore()` は外さずに移す。
