@@ -173,7 +173,7 @@ describe('スナップショット: { ...part }・Object.keys', () => {
     // 自分で変える値を持たない部品。createUiMdEditor の value は textarea の属性で、文字を変えるのは利用者とアプリ (oninput)
     ['createUiMdEditor', createUiMdEditor, {}, {}],
     ['createUiScrollPane', createUiScrollPane, {}, {}],
-    ['createToast', () => createToast(), {}, {}],
+    ['createToast', createToast, {}, {}],
     ['createUiTooltip', createUiTooltip, {}, {}],
   ];
 

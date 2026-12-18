@@ -129,18 +129,13 @@ describe('create…() への引数', () => {
     ['createUiMdEditor', createUiMdEditor, [{ value: '' }]],
     ['createUiTooltip', ui.createUiTooltip, [{ content: 'c' }, 'x']],
     ['createUiCollapseBox', ui.createUiCollapseBox, [{ open: true }, 'x']],
+    ['createToast', ui.createToast, [{ closeLabel: '閉じる' }]], // 2.0.0-alpha.49 までは指定を持たず、引数を渡すと知らせていた
   ] as [string, unknown, unknown[]][])('%s: 最初の指定と子になる。何も知らせない', (_name, create, args) => {
     const part = (create as Loose)(...args);
     expect(messages()).toEqual([]);
     expect({ ...part }).toMatchObject(args[0] as object);
   });
 
-  // createToast は指定を持たない。渡した引数は使われないので、知らせる (2.0.0-alpha.43 から)
-  it.each([['createToast', ui.createToast]] as [string, unknown][])('%s は引数を取らない: 渡したら知らせる', (name, create) => {
-    (create as Loose)({ x: 1 });
-    expect(messages().length).toBe(1);
-    expect(messages()[0]).toContain(`${name}() takes no arguments`);
-  });
 });
 
 describe('bind… に渡しても使わない指定', () => {

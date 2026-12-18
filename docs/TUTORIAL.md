@@ -150,7 +150,7 @@ Now, let's look at some actual code.
 First, load ricdom. It takes one `<script>` tag. Your page needs no build.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
 ```
 
 (This loads the file from jsDelivr, a CDN that serves the files of the npm package. There is
@@ -817,9 +817,9 @@ lines. `createTheme()` is the theme, which decides the colors and sizes of the c
 component too, and placed in the state, it themes the app.
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.iife.min.js"></script>
 ```
 
 There are four rules.
@@ -831,8 +831,7 @@ There are four rules.
 2. **Its settings are read and written like those of an object.** You make it with `createUiTabs(props)`
    and draw it with `s.tabs()` inside render (only a `createUi…` component is drawn this way). Outside render (inside an event function, for example),
    `s.tabs.value = 'b'` changes it, and the component redraws the screen. `s.tabs.value` reads what it
-   holds now. Calling it with settings, `s.tabs({ value: 'b' })`, is the same as assigning them. Because
-   they are ordinary properties, `bindSelect(s.tabs, 'value', …)` works too
+   holds now. Because they are ordinary properties, `bindSelect(s.tabs, 'value', …)` works too
 3. **A value stays as you gave it; a function is called at every draw.** Something given as a value,
    like `children: 'The first page'`, stays as it was when you gave it. Something given as a function,
    like `children: (s) => …`, is called every time the component is drawn, with the state of the app as

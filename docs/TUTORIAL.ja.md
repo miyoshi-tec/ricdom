@@ -129,7 +129,7 @@ ricdom が扱うのは、このオブジェクトです。このオブジェク�
 まず、ricdom を読み込みます。`<script>` 1 本です。あなたのページにビルドは要りません。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
 ```
 
 (jsDelivr という CDN から読み込んでいます。npm のパッケージの中のファイルを、そのまま配っているサービスです。
@@ -744,9 +744,9 @@ ricdom.createApp('#app', {
 テーマです。これも部品で、state に置くと、そのアプリにテーマが当たります。
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.49/dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.iife.min.js"></script>
 ```
 
 規則は 4 つです。
@@ -755,7 +755,7 @@ ricdom.createApp('#app', {
    置いていない部品 (render の中で作った部品や、1 段目より深くに置いた部品) は、エラーを 1 回出して、何も描きません
 2. **指定は、オブジェクトのプロパティと同じように読み書きする。** 作るときは `createUiTabs(props)`、描くときは render の中で
    `s.tabs()` です (こう描くのは `createUi…` の部品だけです)。render の外 (イベントの関数の中など) で `s.tabs.value = 'b'` と代入すると変わり、画面は部品が描き直します。
-   いまの指定は `s.tabs.value` で読めます。指定を渡して呼ぶ `s.tabs({ value: 'b' })` も、代入と同じです。ふつうのプロパティなので、
+   いまの指定は `s.tabs.value` で読めます。ふつうのプロパティなので、
    `bindSelect(s.tabs, 'value', …)` も使えます
 3. **値は渡したときのまま、関数は描くたび。** `children: '最初のページ'` のように値で渡したものは、渡したときの内容のままです。
    `children: (s) => …` のように関数で渡すと、描くたびに、アプリの state を引数にして呼ばれます。ですから、**state を読む中身は

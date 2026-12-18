@@ -160,8 +160,6 @@ interface AttachGuardOptions {
   topLayer?: boolean;
   /** `createX(...)` に渡された引数。最初の指定と子になる */
   args?: unknown[];
-  /** 指定を持たない部品 (toast) に渡された引数。あれば知らせる */
-  noArgs?: unknown[];
 }
 
 /**
@@ -171,11 +169,10 @@ interface AttachGuardOptions {
 export const createAttachGuard = (componentName: string, options: AttachGuardOptions = {}): AttachGuard => {
   let host: Host | null = null;
   let warned = false;
-  const { topLayer = false, args, noArgs } = options;
-  if ((bakedDevMode ?? isDevMode()) && noArgs?.length) console.warn(`ricdom: ${componentName}() takes no arguments.`);
+  const { topLayer = false, args } = options;
   const stored: Record<string, any> = {};
   let kids: unknown[] = [];
-  // 指定の検査の表 (開発用のビルドでだけ入る)。part() が受け取る。指定を持たない部品 (toast) は空の表
+  // 指定の検査の表 (開発用のビルドでだけ入る)。part() が受け取る
   let known: Record<string, PropShape> | false = (bakedDevMode ?? isDevMode()) && {};
   const told = new Set<string>();
   const check = (props: Record<string, unknown>, children: unknown[]): void => {

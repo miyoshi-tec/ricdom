@@ -255,11 +255,11 @@
   // Demo 2. A button of your own opens the dialog from code: s.formDlg.open = true. While the dialog is
   // open, Tab and Shift+Tab go round inside it (✕, the fields, the footer buttons) and the rest of the page
   // cannot be reached. When it closes, focus goes back to the element that had it when the dialog opened;
-  // `returnFocus` names that element explicitly. It is given together with open: true and used for that one close.
+  // `returnFocus` names that element explicitly. It is assigned just before open = true and used for that one close.
   // 実演 2。自分のボタンから、s.formDlg.open = true でコードから開きます。開いている間、Tab と Shift+Tab は
   // ダイアログの中 (✕・入力欄・フッターのボタン) を巡回し、ページの残りの部分には届きません。
   // 閉じると、開いたときにフォーカスのあった要素へ戻ります。`returnFocus` を渡すと、戻り先の要素を明示できます。
-  // open: true と一緒に渡し、その 1 回の閉じるときにだけ使われます。
+  // open = true の直前に代入し、その 1 回の閉じるときにだけ使われます。
   const keyboardDemo = (s) =>
     demo(
       t('Keyboard: the focus stays inside', { ja: 'キーボード: フォーカスは中に閉じ込められる' }),
@@ -269,7 +269,10 @@
       ),
       U.uiButton(
         {
-          onclick: (e) => { s.formDlg({ open: true, returnFocus: e.currentTarget }); },
+          onclick: (e) => {
+            s.formDlg.returnFocus = e.currentTarget;
+            s.formDlg.open = true;
+          },
         },
         t('Edit profile…', { ja: 'プロフィールを編集…' }),
       ),

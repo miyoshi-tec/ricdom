@@ -84,7 +84,7 @@ export { createMenu } from './menu.js';
 export type { MenuProps, MenuInstance, OpenAtPoint } from './menu.js';
 
 export { createToast } from './toast.js';
-export type { ToastInstance, ToastShowOptions, ToastVariant } from './toast.js';
+export type { ToastInstance, ToastProps, ToastShowOptions, ToastVariant } from './toast.js';
 
 export { createUiTooltip } from './tooltip.js';
 export type { TooltipProps, TooltipInstance, TooltipPlacement } from './tooltip.js';

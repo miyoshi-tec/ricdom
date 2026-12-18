@@ -180,7 +180,7 @@ describe('型テスト: 部品の props', () => {
       // tooltip と collapseBox も同じ形
       ui.createUiTooltip({ content: 'c' }, 'x').content;
       ui.createUiCollapseBox({ open: true }, 'x').isAnimating();
-      // @ts-expect-error -- toast は引数を取らない
+      // @ts-expect-error -- duration は show に渡す (toast の指定は closeLabel だけ)
       ui.createToast({ duration: 1 });
       ui.createUiScrollPane()({ class: 'x' }, ['a']);
       ui.createToast()();

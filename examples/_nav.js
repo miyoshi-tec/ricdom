@@ -170,7 +170,7 @@
             title: function () { return t('Page source'); },
             width: 'min(900px, 94vw)',
             actions: function (s) {
-              return [U.uiButton({ onclick: function () { s.dlg({ open: false }); } }, t('Close'))];
+              return [U.uiButton({ onclick: function () { s.dlg.open = false; } }, t('Close'))];
             },
           },
           // uiCodePre colours the page's HTML with window.hljs (loaded by every page; the
@@ -198,10 +198,9 @@
           ? U.uiButton(
             {
               size: 'sm',
-              // The source is fetched first, then the dialog is opened: s.dlg({ open: true }) outside
-              // render changes the dialog.
+              // The source is fetched first, then the dialog is opened by assigning to its `open`.
               onclick: function () {
-                loadSource().then(function (text) { s.source = text; s.dlg({ open: true }); });
+                loadSource().then(function (text) { s.source = text; s.dlg.open = true; });
               },
             },
             t('Source'),

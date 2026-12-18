@@ -337,17 +337,19 @@ createApp('#app', {
 |---|---|---|
 | make | `createDialog(props, ...children)` | required props must be given here |
 | draw, inside `render`, where it shows on the page | `s.tabs()`: `createUi…` components only | returns the node |
-| change, outside `render` (handlers, timers, after `await`) | `s.rename.open = true`, or `s.rename({ open: true })` | the same. Props you give are added to the ones it has; children (`s.rename.children = […]`), if you give any, replace the old ones, also an empty array or `null`; writing none (`s.rename()`) keeps them, and a spread of an empty array (`s.rename(...[])`) is none: pass a list as the array or a function; the app draws again |
+| change, outside `render` (handlers, timers, after `await`) | `s.rename.open = true` | the app draws again. The children are changed the same way: `s.rename.children = […]` replaces them, also with an empty array |
 | read | `s.rename.open` | what it has now. A prop given as a function `(s) => …` reads as its value |
 
 - `bind…` helpers work on components: `bindSelect(s.tabs, 'value', { options: ['list', 'chart'] })`.
 - A wrong prop name (`s.rename.opne = true`) is reported in the development build. Methods (`s.toast.show`) cannot be assigned.
 - `{ ...s.rename }` is a copy of the props: the ones you gave, and the values the component changes by itself (those with an `onXChange`: `open`, `value`, `size`, `openFolders`), which are there from the start. A prop you did not give is `undefined`, even if the component has a default: give the props you read (`createTheme({ palette: 'light' })`). Not the children, not the methods. A shallow copy: assigning to it changes nothing, but an array in it is the component's own array; do not change it in place (`push`), assign a new one.
-- Several props at once: `s.rename({ open: true, title: 'x' })` and `Object.assign(s.rename, { open: true, title: 'x' })` both draw once and call `onOpenChange` once. The call stores all props before `onOpenChange`; `Object.assign` assigns one after the other.
+- Several props: assign one after the other, `s.rename.title = 'x'; s.rename.open = true;`. They make one draw. `onOpenChange` is called at the assignment of `open`, so assign the prop that has an `onXChange` last.
 
 **3. A value stays as it was when you gave it. A function is called at every draw, whether or not the component shows the result.** Every prop except the `on…` handlers, and every child, can be a function `(s) => …`; it gets the app's state. Content that shows state must be a function. In the example above, `bindInput(s, 'name')` without `(s) =>` would not even have an `s`; and `title: 'Rename ' + state.name` would keep the first name forever, while `title: (s) => 'Rename ' + s.name` follows it.
 
-**4. When the user changes something, the component changes its own prop and calls `onXChange(next, detail)`.** `x` is `open`, `value` or `size`. `detail` is an object, the same for every component: `detail.reason` is `'user'`, or `'api'` when your code changed it (rule 2). A dialog says what was used in place of `'user'` (`'close-button'`, `'escape'`, `'overlay'`); an accordion adds `detail.key`, a tweak panel `detail.path`. To let your state decide instead, give the prop as a function and write the state in the handler; then the component never changes it by itself:
+**4. When the user changes something, the component changes its own prop and calls `onXChange(next, detail)`.** `x` is `open`, `value` or `size`. `detail` is an object, the same for every component: `detail.reason` is `'user'`, or `'api'` when your code changed it (rule 2). A dialog says what was used in place of `'user'` (`'close-button'`, `'escape'`, `'overlay'`); an accordion adds `detail.key`, a tweak panel `detail.path`.
+
+The component holds the value, and you read it where you need it: `s.tabs.value === 'chart'` in `render`, `app.split.size` when you save. Your state needs no copy of it, and no handler to keep a copy up to date: `createUiTabs({ value: 'list', items })` is all. Only when your state must decide (the same value is also changed from other places), give the prop as a function and write the state in the handler; then the component never changes it by itself:
 
 ```js
 const app = createApp('#app', {
@@ -539,6 +541,7 @@ bindSelect(s, 'lang', {
   options: ['en', 'ja'],
   onchange: () => { localStorage.setItem('lang', s.lang); },
 });
+bindCheckbox(s, 'hints', { onchange: save }, 'Show hints'); // props, then the label: f(props?, ...children) as everywhere
 ```
 
 The handler cannot stop the value from being stored. For anything else (an item of an array, checks, conversion), use the `ui…` function with `value` and a handler:
@@ -629,7 +632,7 @@ const app = createApp('#app', {
   uiButton({ onclick: () => { s.editing = { title: 'Draft' }; } }, 'Edit'),
 ));
 // 3. From your own code, anywhere outside render
-app.rename({ open: true });
+app.rename.open = true;
 ```
 
 A dialog has no place on the page: do not call it in `render` (the development build warns: `…has no place on the page`). Give its props and content when you make it; functions follow the state. While it is closed its content is not in the page, so inputs in it start fresh from the state each time. Its content functions are still called at every draw (rule 3): keep costly work out of them (compute it when its inputs change and keep the result in the state). Do not return `null` while it is closed (`(s) => (s.dlg.open ? … : null)`): the dialog would be empty during its closing animation. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
@@ -641,11 +644,16 @@ open: default `false`
 onOpenChange: `detail.reason` says what was used: `'close-button'`, `'escape'`, `'overlay'`, or `'api'` when your code changed `open`
 width: number in px or a CSS length. Default `min(360px, 90vw)`
 returnFocus: where the focus goes after closing. Default: the element that had it before. An element is used for the next closing only and then forgotten; `false` (do not move the focus) stays
+closeLabel: what a screen reader says for the ✕ button. Default `'Close'`; in an app in another language give it in that language (`'閉じる'`)
 :::
 
 To focus a certain field when a dialog opens, give that field `autofocus: true`.
 
-**`createToast()`** → `s.toast.show(message, options?)`. It takes no arguments. One is enough for the whole app. It has no place on the page: do not call it in `render`.
+**`createToast(props?)`** → `s.toast.show(message, options?)`. One is enough for the whole app. It has no place on the page: do not call it in `render`.
+
+:::type ToastProps
+closeLabel: what a screen reader says for the ✕ button of each message. Default `'Close'`; in an app in another language give it in that language (`createToast({ closeLabel: '閉じる' })`)
+:::
 
 :::type ToastShowOptions
 variant [='default']:
@@ -841,8 +849,8 @@ onOpenChange:
 const app = createApp('#app', {
   split: createUiSplitter({ side: uiText('Files'), size: 200, onSizeChange: (px) => localStorage.setItem('side', String(px)) }, uiText('Content')),
 }, (s) => div({ style: { height: '100vh' } }, s.split()));
-app.split({ size: Number(localStorage.getItem('side')) || 200 }); // set it later, for example a saved size
-app.split({ open: false });                                       // fold the side area
+app.split.size = Number(localStorage.getItem('side')) || 200; // set it later, for example a saved size
+app.split.open = false;                                       // fold the side area
 ```
 
 **`createUiScrollPane(props?, ...children)`**: a scrolling area that stays at the end when content is added, until the user scrolls away. Give it a height.
@@ -1000,7 +1008,7 @@ There is no variable for "danger" or "success"; choose a color that is readable 
 
 ### Keyboard and accessibility
 
-The components bring roles, focus handling and keys with them. You add: a label for every field (`uiText({ variant: 'label', for: 'id' }, …)` or `aria-label`), `aria-label` on icon-only buttons, real `button` elements for everything clickable, `role="alert"` for error messages, and `alt` for images. For shortcuts use `window.addEventListener('keydown', …)` once, outside `render`.
+The components bring roles, focus handling and keys with them. You add: a label for every field (`uiText({ variant: 'label', for: 'id' }, …)` or `aria-label`), `aria-label` on icon-only buttons, real `button` elements for everything clickable, `role="alert"` for error messages, and `alt` for images. In an app that is not in English, also `closeLabel` for each dialog and for the toast (their ✕ is announced as "Close"). For shortcuts use `window.addEventListener('keydown', …)` once, outside `render`.
 
 ## 10. SVG and animation
 
@@ -1036,9 +1044,10 @@ ricdom has no animation API. Choose one way:
 - To go on after the transitions have ended (the next turn of a board game, the computer's move), do not repeat the CSS durations in a timer. Draw, then wait for the animations that the browser is running:
 
 ```js
-const settled = (element) => {
+const settled = (element, limit = 2000) => {
   app.renderNow(); // the new classes are in the page now, so the transitions have started
-  return Promise.allSettled(element.getAnimations({ subtree: true }).map((a) => a.finished));
+  const ended = Promise.allSettled(element.getAnimations({ subtree: true }).map((a) => a.finished));
+  return Promise.race([ended, new Promise((go) => setTimeout(go, limit))]); // never wait without a limit, see below
 };
 const play = async (board) => {
   app.board = board; // the squares stay; only their classes change
@@ -1048,6 +1057,7 @@ const play = async (board) => {
 };
 ```
 
+- The limit is needed: while the page is not shown (a tab in the background, a hidden preview pane) the browser runs no animation, and `finished` does not come until the page is shown again. And an animation that repeats (`infinite`) never finishes: keep it out of the element you wait for, or every wait lasts the whole limit.
 - When a keyed list changes its order, the elements that are moved in the DOM restart their CSS `@keyframes`. Place moving things with `transform` instead of changing their order.
 - Respect `@media (prefers-reduced-motion: reduce)` in your CSS. The components already do.
 
@@ -1231,7 +1241,6 @@ await browser.close();
 | `render calls a …() component that has no place on the page` | `render` calls a `create…` component (dialog, menu, popover, toast, theme). Remove the call: give props and content when you make it; open a dialog with `s.x.open = true`, a menu or popover with `s.x.openAt(button)` |
 | `…() opens at a place: use s.key.openAt(…)` | `open = true` was given to a menu or popover. Open it with `s.x.openAt(e.currentTarget)` |
 | `one …() component is in two apps` | make one component per app |
-| `…() takes no arguments` | `createToast` takes no arguments |
 | `open of …() must be true or false, not a function` | a function was given as `open` of a menu or popover |
 | components without styles | `ricdom-ui.css` is missing. Without colors only: there is no `createTheme` in the state |
 | `uiMdPre and uiCodePre highlight the syntax when window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |

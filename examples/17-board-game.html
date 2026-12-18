@@ -193,15 +193,20 @@
   // `getAnimations()` then lists every running CSS transition below the board, and each has a
   // `finished` promise. The durations are written in one place only: the CSS.
   // (`allSettled`, because a transition that is cut short rejects its promise.)
+  // The wait has a limit: while the page is not shown (a tab in the background) the browser runs no
+  // animation and `finished` does not come; and an animation that repeats forever never finishes.
   // 石が回り終わるまで待ちます。
   // `app.renderNow()` は、その場で描きます。これで新しい class がページに入り、transition が始まります。
   // `getAnimations()` は、盤面の中で動いている CSS の transition を全部返し、それぞれが `finished` という
   // Promise を持っています。時間を書く場所は、CSS の 1 か所だけです。
   // (`allSettled` を使うのは、途中で打ち切られた transition の Promise が失敗になるためです。)
+  // 待つ時間には上限を付けます。ページが表示されていない間 (裏のタブなど) は、ブラウザがアニメーションを
+  // 進めないので `finished` が来ません。無限に繰り返すアニメーションも、終わりが来ません。
   const stonesHaveStopped = () => {
     app.renderNow();
     const running = app.refs.get('board').getAnimations({ subtree: true });
-    return Promise.allSettled(running.map((animation) => animation.finished));
+    const ended = Promise.allSettled(running.map((animation) => animation.finished));
+    return Promise.race([ended, new Promise((go) => setTimeout(go, 2000))]);
   };
 
   const computerMoves = () => {

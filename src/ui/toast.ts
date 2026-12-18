@@ -8,11 +8,12 @@
 //
 // 使い方:
 //   置く: createApp('#app', { toast: createToast() }, …)   (画面に場所が無いので、render では呼ばない)
+//         日本語のアプリなら createToast({ closeLabel: '閉じる' }) (✕ の読み上げ名。2.0.0-alpha.50)
 //   どこからでも: s.toast.show('保存しました', { variant: 'success', duration: 3000 });
 //                 s.toast.show('エラー', { variant: 'error', duration: 0 }); // 0 = 自動消去なし
 
 import type { RicNode } from '../types.js';
-import { ANIMATION_FALLBACK_MS, type AttachGuard, type ComponentLifecycle, createAttachGuard } from './internal/component.js';
+import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
@@ -33,9 +34,13 @@ interface ToastItem {
   entering: boolean;
 }
 
-export interface ToastInstance extends ComponentLifecycle {
-  /** 画面に場所が無いので、render では呼ばない (呼ぶと、開発用のビルドが知らせる。何も描かない)。指定は持たない */
-  (): RicNode;
+export interface ToastProps {
+  /** ✕ ボタンの読み上げ名 (aria-label)。既定は `'Close'`。アプリの言語で渡す (`'閉じる'`) */
+  closeLabel?: string;
+}
+
+/** 画面に場所が無いので、render では呼ばない (呼ぶと、開発用のビルドが知らせる。何も描かない) */
+export interface ToastInstance extends Component<ToastProps> {
   show: (msg: string, options?: ToastShowOptions) => void;
 }
 
@@ -43,8 +48,8 @@ export interface ToastInstance extends ComponentLifecycle {
  * トースト通知キューを作る。状態を持つため、state の 1 段目に置く。
  *   createApp('#app', { toast: createToast() }, …);  app.toast.show('保存しました', { variant: 'success' });
  */
-export const createToast: () => ToastInstance = (...args: unknown[]) => {
-  const guard: AttachGuard = createAttachGuard('createToast', { topLayer: true, noArgs: args });
+export const createToast: (...args: CreateArgs<ToastProps>) => ToastInstance = (...args: unknown[]) => {
+  const guard: AttachGuard = createAttachGuard('createToast', { topLayer: true, args });
   const items: ToastItem[] = [];
   let nextId = 0;
 
@@ -65,15 +70,15 @@ export const createToast: () => ToastInstance = (...args: unknown[]) => {
     if (typeof setTimeout !== 'undefined') setTimeout(() => remove(item.id), ANIMATION_FALLBACK_MS);
   };
 
-  const inst = (() => {
-    guard.ensure();
+  const inst = guard.part<ToastInstance, ToastProps>((bakedDevMode ?? isDevMode()) && { closeLabel: 'string' }, () => {
     // 開発用のビルドだけ (式の形にすると、製品用のビルドで文ごと消える)
     (bakedDevMode ?? isDevMode()) && guard.noPlace('show a message with s.key.show(text).');
     return null;
-  }) as ToastInstance;
+  });
 
   inst.renderPortal = (): RicNode => {
     if (!guard.host || items.length === 0) return null;
+    const closeLabel = (guard.view(guard.host)[0] as ToastProps).closeLabel ?? 'Close';
     return div(
       { class: 'ric-toast__container', 'data-ricdom-role': UI_ROLE.toast },
       items.map((item) => div(
@@ -85,12 +90,11 @@ export const createToast: () => ToastInstance = (...args: unknown[]) => {
           onanimationend: item.closing ? () => remove(item.id) : item.entering ? () => { item.entering = false; } : undefined,
         },
         span({ class: 'ric-toast__msg', 'data-ricdom-role': UI_ROLE.toastMsg }, item.msg),
-        button({ class: 'ric-toast__close', 'data-ricdom-role': UI_ROLE.toastClose, 'aria-label': 'Close', onclick: () => beginClose(item) }, '✕'),
+        button({ class: 'ric-toast__close', 'data-ricdom-role': UI_ROLE.toastClose, 'aria-label': closeLabel, onclick: () => beginClose(item) }, '✕'),
       )),
     );
   };
 
-  inst.attach = guard.attach;
   inst.dispose = (): void => {
     items.length = 0;
     guard.dispose();

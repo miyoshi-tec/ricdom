@@ -60,6 +60,8 @@ export interface DialogProps {
    * 渡した要素が文書から外れていたら、省略したときと同じ。
    */
   returnFocus?: false | Element;
+  /** ✕ ボタンの読み上げ名 (aria-label)。既定は `'Close'`。アプリの言語で渡す (`'閉じる'`) */
+  closeLabel?: string;
 }
 
 export interface DialogInstance extends Component<DialogProps, RicNode> {
@@ -274,7 +276,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
 
   // 画面に場所が無い (本体は portal に出る)。render で呼ばれたら、開発用のビルドで知らせる
   const inst = guard.part<DialogInstance, DialogProps>(
-    (bakedDevMode ?? isDevMode()) && { title: 'any', actions: 'array', open: 'boolean', onOpenChange: 'function', width: 'any', returnFocus: 'any', children: 'any' },
+    (bakedDevMode ?? isDevMode()) && { title: 'any', actions: 'array', open: 'boolean', onOpenChange: 'function', width: 'any', returnFocus: 'any', closeLabel: 'string', children: 'any' },
     () => {
       // 式の形にすると、製品用のビルドで文ごと消える
       (bakedDevMode ?? isDevMode()) && guard.noPlace('give its props and content when you make it, and open it with s.key.open = true from your button.');
@@ -329,7 +331,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
         div(
           { class: 'ric-dialog__header', 'data-ricdom-role': UI_ROLE.dialogHeader },
           span({ class: 'ric-dialog__title', id: titleId, 'data-ricdom-role': UI_ROLE.dialogTitle }, title),
-          button({ class: 'ric-dialog__close', 'data-ricdom-role': UI_ROLE.dialogClose, 'aria-label': 'Close', onclick: () => requestClose('close-button') }, '✕'),
+          button({ class: 'ric-dialog__close', 'data-ricdom-role': UI_ROLE.dialogClose, 'aria-label': props.closeLabel ?? 'Close', onclick: () => requestClose('close-button') }, '✕'),
         ),
         div({ class: 'ric-dialog__body', id: bodyId, 'data-ricdom-role': UI_ROLE.dialogBody }, children),
         actions.length ? div({ class: 'ric-dialog__footer', 'data-ricdom-role': UI_ROLE.dialogFooter }, actions) : null,

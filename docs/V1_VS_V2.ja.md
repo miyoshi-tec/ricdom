@@ -80,7 +80,7 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 | 観点 | v1 | v2 |
 |---|---|---|
 | 状態を持つ部品 | `s.x = create_ui_x()` で `__notify` を**暗黙注入** (置く場所を誤ると黙って動かない) | **state の 1 段目に置く** (`{ dlg: createDialog({ title: '設定' }, '本文') }`)。置き場所は v1 と同じ。置いていない部品、1 段目より深い部品、render の中で作った部品は console.error で知らせ、何も描かない。キーに別の値を代入する・`delete`・`app.unmount()` で片付く |
-| 部品の操作 | 部品ごとのメソッドと props (`open()`・`close()`・`default_open` など) | **指定の読み書き**: `s.dlg.open = true`、`s.tabs.value = 'b'`、`s.dlg.open` で読む。部品を呼んで渡す (`s.dlg({ open: true })`) のも同じ。1 回きりの操作だけがメソッド (`s.toast.show(…)`・`s.menu.openAt(…)`)。指定の名前の書き間違いは開発用のビルドで警告 |
+| 部品の操作 | 部品ごとのメソッドと props (`open()`・`close()`・`default_open` など) | **指定の読み書き**: `s.dlg.open = true`、`s.tabs.value = 'b'`、`s.dlg.open` で読む。1 回きりの操作だけがメソッド (`s.toast.show(…)`・`s.menu.openAt(…)`)。指定の名前の書き間違いは開発用のビルドで警告 |
 | 部品の今の値 | 部品ごとに違う | 部品が自分で変える値 (`open`・`value`・`size`・`openFolders`) は作った時から既定の値で入っていて、変わると `onXChange(next, { reason })` で知らせる。`value: (s) => s.tab` と関数で渡すと、アプリの state が決める |
 | 状態を持たない部品 | `ui_button(...)` など | `uiButton(...)` など (純粋関数) |
 | portal (popup・menu/dialog/toast/tooltip) | `create_ui_page` の render が出す (**page 必須**、`css_for` の島では不可) | **アプリごとの portal** (page 部品なし)。`portalTo` で好きな要素へ |

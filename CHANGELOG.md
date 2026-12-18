@@ -5,6 +5,52 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.50] — `closeLabel` for the ✕ of a dialog and a toast; the documents teach assignment
+
+From a second test in which four AIs wrote a Reversi game with `2.0.0-alpha.49`. Three of them made
+no mistake in the API and saw no warning; what they reported is below. No app has to change.
+
+### Added
+
+- **`closeLabel` of `createDialog` and `createToast`**: what a screen reader says for the ✕ button.
+  It was fixed to `'Close'`, also in an app in another language; these two were the only English
+  texts in `ricdom/ui` that an app could not change. The default is still `'Close'`.
+
+  ```js
+  createApp('#app', {
+    settings: createDialog({ title: '設定', closeLabel: '閉じる' }, …),
+    toast: createToast({ closeLabel: '閉じる' }),
+  }, render);
+  ```
+
+### Changed
+
+- **`createToast(props?)` takes props like every other component.** Until `2.0.0-alpha.49` it was
+  the one component without props: `createToast()` took no arguments, and the development build
+  warned `createToast() takes no arguments`. Its one prop, `closeLabel`, is read and assigned like
+  any prop (`s.toast.closeLabel`). An unknown prop is reported as for the other components
+  (`createToast has no prop "…"`). The type `ToastProps` is exported.
+- Sizes (gzip): `ricdom-ui.iife.min.js` 26,748 → 26,745 B, `ricdom.iife.min.js` 5,319 → 5,318 B.
+
+### Documentation
+
+- **A component's props are changed by assignment**: `s.dlg.open = true`, `s.tabs.value = 'b'`,
+  `s.split.size = 200`. The AI document, the guide, the tutorials and the samples no longer show
+  the call with props outside `render` (`s.dlg({ open: true })`); two of the four reports asked
+  for one way instead of three. The call still works in this version. For several props, assign
+  one after the other and the one that has an `onXChange` last:
+  `s.dlg.returnFocus = el; s.dlg.open = true;`.
+- **Waiting for the end of the transitions needs a limit** (the AI document §10 and sample 17).
+  The example waited for `finished` of every animation and never returned in two cases, both
+  reproduced in a browser: while the page is not shown (a tab in the background, a hidden preview
+  pane) the browser runs no animation, and an animation that repeats (`infinite`) never finishes.
+  The example now stops waiting after 2 seconds.
+- What a component holds is read from the component (`s.tabs.value` in `render`): the state needs
+  no copy of it and no handler that keeps the copy up to date. The function prop with
+  `onValueChange` is only for a value that the state must decide.
+- `bindCheckbox(s, 'hints', { onchange: save }, 'Show hints')`: an example with props and a label
+  (one report had to guess the order).
+
 ## [2.0.0-alpha.49] — what you assign is stored as it is, the same in both builds; `bind…` calls your handler
 
 ### Changed

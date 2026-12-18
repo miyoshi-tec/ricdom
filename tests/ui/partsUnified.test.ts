@@ -416,7 +416,7 @@ describe('知らない名前の指定', () => {
     const loose = (p: object): never => p as never;
 
     const dlg = createDialog(loose({ titel: '題' }));
-    expect(warn.messages()).toEqual(['ricdom: createDialog has no prop "titel". Available: title, actions, open, onOpenChange, width, returnFocus, children']);
+    expect(warn.messages()).toEqual(['ricdom: createDialog has no prop "titel". Available: title, actions, open, onOpenChange, width, returnFocus, closeLabel, children']);
 
     // 描くとき: dialog を render で呼んで渡す。指定の検査は同じで、「render で呼ばなくてよい」(設計書 §77) も 1 回出る
     const app = createApp('#app', { dlg }, (s) => s.dlg(loose({ onClose: () => {} })));

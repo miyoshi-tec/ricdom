@@ -2,7 +2,7 @@
 // 状態を持つ部品の名前の規則。公開している型そのものを読んで確かめるので、
 // 部品や props を足したときに規則から外れていれば、ここで落ちる。
 //   - 作る・変える・描くが同じ形: createX(props?, ...children) は引数を取る
-//     (createToast だけは、指定を持たないので引数を取らない。createFocusWhen は 2.0.0-alpha.48 で廃止)
+//     (createToast も 2.0.0-alpha.50 から指定 closeLabel を持つ。createFocusWhen は 2.0.0-alpha.48 で廃止)
 //   - 指定は、部品のプロパティとして読み書きできる (part.open = true)。だから、メソッドと指定は同じ名前にしない (§72)
 //   - 部品が持つ値 x の通知は onXChange(next, …)。x があれば onXChange もある (逆も)。
 //     defaultX は無い (最初の値は createX に x で渡す)
@@ -41,7 +41,6 @@ for (const file of entries) {
 }
 const typeText = (p: ts.Symbol): string => (p.declarations![0] as ts.PropertySignature).type!.getText().replace(/\s+/g, ' ');
 
-const NO_ARGS = ['createToast']; // 指定を持たない部品
 const STATES = ['open', 'value', 'size', 'openFolders'];
 // 値はあるが、通知が無いもの。
 //   collapseBox の open: 利用者の操作では変わらない (アプリが渡すだけ)
@@ -59,8 +58,7 @@ describe('状態を持つ部品の名前の規則', () => {
   });
 
   it.each(parts.map((p) => [p.name, p] as const))('%s', (name, { params, props, members, methods }) => {
-    if (NO_ARGS.includes(name)) expect(params, 'create…() は引数を取らない').toBe(0);
-    else expect(params, 'create…(props?, ...children) は引数を取る').toBeGreaterThan(0);
+    expect(params, 'create…(props?, ...children) は引数を取る').toBeGreaterThan(0);
     expect(members.has('props'), 'props の入れ物は無い (指定は部品のプロパティ)').toBe(false);
     for (const prop of props.keys()) {
       expect(members.has(prop), `${prop} を部品のプロパティとして読める`).toBe(true);
