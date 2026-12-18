@@ -297,8 +297,9 @@ the resets above:
 - a browser without `moveBefore`;
 - a node that contains the element with keyboard focus. In Chromium 140, `moveBefore` on such a
   node keeps the focus but loses the caret of an `input`/`textarea`: typing does nothing until
-  the selection is set again. So that one node goes the old way, and focus and caret come back
-  as described in the next FACT.
+  the selection is set again (Chromium 156 keeps the caret; the versions in between were not
+  measured). So that one node goes the old way, and focus and caret come back as described in
+  the next FACT.
 
 Not measured: `moveBefore` in Firefox, and a text composition (IME) in a node that is moved.
 

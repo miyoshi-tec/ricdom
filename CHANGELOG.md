@@ -20,8 +20,8 @@ No app has to change for this version.
   - A browser without `moveBefore` moves elements as before.
   - The element that contains the keyboard focus is also moved as before, in every browser. In
     Chromium 140, `moveBefore` on it keeps the focus but loses the caret of an `input`: typing
-    does nothing until the selection is set again. Focus and caret come back as they did
-    (`2.0.0-alpha.38`).
+    does nothing until the selection is set again (Chromium 156 keeps the caret). Focus and
+    caret come back as they did (`2.0.0-alpha.38`).
   - Not measured: Firefox (its test browser does not start on the development machine), and a
     text composition (IME) in an element that is moved.
 - Sizes (gzip): `ricdom.iife.min.js` 5,318 → 5,342 B, `ricdom.iife.js` 8,577 → 8,608 B.
