@@ -459,6 +459,9 @@ interface PrevEntry {
   d: ChildNode | undefined;
 }
 
+// Element.moveBefore() (Chrome 133・Firefox 144 から)。TypeScript の lib.dom にまだ無いので、ここで足す。
+type MovableParent = Element & { moveBefore?: Element['insertBefore'] };
+
 const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], parentEl: Element): void => {
   const prevDoms = Array.from(parentEl.childNodes);
   // 値を null にできる Map にしておくことで、next 側の走査で「この key はこの pass で
@@ -563,7 +566,16 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
       // 行が全部 1 つずつ前へ移される (2.0.0-alpha.44)。
       cursor = targetDom.nextSibling;
     } else {
-      parentEl.insertBefore(targetDom, cursor);
+      // いまある要素を移すときは、ブラウザにあれば moveBefore で移す (2.0.0-alpha.52)。insertBefore で
+      // 移した要素は一度 DOM から外れた扱いになり、走っている @keyframes は 0 秒に戻り、transition は
+      // 打ち切られ、スクロール位置は 0 に戻る。moveBefore は要素の状態を保ったまま移す。
+      //  - 新しく作った要素 (まだ親が無い) に moveBefore を使うと例外になるので、親を見て分ける。
+      //  - フォーカスのある要素を含む要素は、従来どおり insertBefore で移す (フォーカスは app.ts が
+      //    戻す)。Chromium 140 の moveBefore は、フォーカスのある入力欄ごと移すと、フォーカスは残る
+      //    のにカーソルが消え、文字を打っても入らなくなる (選択を入れ直すまで)。
+      //  - moveBefore の無いブラウザ (2026-12 時点の Safari) でも、従来どおり insertBefore。
+      if (targetDom.parentNode === parentEl && (parentEl as MovableParent).moveBefore && !targetDom.contains(heldFocus)) (parentEl as MovableParent).moveBefore!(targetDom, cursor);
+      else parentEl.insertBefore(targetDom, cursor);
     }
 
     if (entry) {

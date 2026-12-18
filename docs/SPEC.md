@@ -280,13 +280,29 @@ the whole sibling list is reconciled by key:
   in order: unmatched next entries are built fresh and inserted at the correct position, and a
   reused node is moved only if it is not already there.
 
-#### FACT: which elements a render takes out of the document (`2.0.0-alpha.44`)
+#### FACT: which elements a render takes out of the document (`2.0.0-alpha.44`, `2.0.0-alpha.52`)
 
 Moving a DOM node (`insertBefore`) takes it out of the document for a moment. The element stays
 the same object, but the browser resets what depends on being connected: the scroll position of
 the element and of everything in it goes back to 0, focus is dropped (ricdom puts it back, see
-the next FACT), a text composition (IME) in progress is committed, an `<iframe>` reloads and a
-CSS animation restarts. So it matters which nodes a render moves:
+the next FACT), a text composition (IME) in progress is committed, an `<iframe>` reloads, a CSS
+animation restarts and a CSS transition in progress jumps to its end.
+
+Since `2.0.0-alpha.52` a reused node is moved with `Element.moveBefore()` where the browser has
+it (Chrome 133, Firefox 144; not Safari as of 2026-12). That call moves the node without taking
+it out: measured in Chromium 140, the scroll position stays, an `<iframe>` does not reload, and
+CSS animations and transitions continue. Two cases are still moved with `insertBefore`, with
+the resets above:
+
+- a browser without `moveBefore`;
+- a node that contains the element with keyboard focus. In Chromium 140, `moveBefore` on such a
+  node keeps the focus but loses the caret of an `input`/`textarea`: typing does nothing until
+  the selection is set again. So that one node goes the old way, and focus and caret come back
+  as described in the next FACT.
+
+Not measured: `moveBefore` in Firefox, and a text composition (IME) in a node that is moved.
+
+So it matters which nodes a render moves:
 
 | Change in the sibling list | Nodes that are moved |
 |---|---|
@@ -336,8 +352,9 @@ focuses that element again (`focus({ preventScroll: true })`) when all of these 
 The text selection inside an `input`/`textarea` survives, because the element keeps it. The
 editing guard (§2.4) treats the remembered element as focused during the patch, so text the
 user is typing in a moved row is not overwritten by state. What is **not** kept is what the
-browser resets on a move regardless of focus: an `<iframe>` reloads and a CSS animation
-restarts. The events of the move also still happen: in Chromium the element gets `blur` /
+browser resets on a move regardless of focus: in the moved node an `<iframe>` reloads and a CSS
+animation restarts (the node with focus is moved with `insertBefore` in every browser, see the
+FACT above). The events of the move also still happen: in Chromium the element gets `blur` /
 `focusout` when it is moved (preceded by `change`, if it is an input with text typed since it
 got focus) and then `focus` / `focusin` when focus is put back. Handlers that act on `blur` or
 `change` (for example "commit on blur") run when their row is reordered.
@@ -1870,7 +1887,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 ricdom is in alpha, so the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.52/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:

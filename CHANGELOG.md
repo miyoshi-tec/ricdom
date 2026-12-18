@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.52] — a reorder of keyed elements no longer restarts their animations (not yet published)
+
+No app has to change for this version.
+
+### Changed
+
+- **Keyed elements that a render moves keep their state in browsers that have
+  `Element.moveBefore()`** (Chrome and Edge 133, Firefox 144; not Safari as of 2026-12). Until
+  now a moved element was taken out of the document for a moment (`insertBefore`): its CSS
+  animation restarted, a transition in progress jumped to its end, its scroll position went back
+  to 0 and an `<iframe>` in it reloaded. With `moveBefore` these continue (measured in
+  Chromium 140). Which elements a render moves has not changed.
+  - A browser without `moveBefore` moves elements as before.
+  - The element that contains the keyboard focus is also moved as before, in every browser. In
+    Chromium 140, `moveBefore` on it keeps the focus but loses the caret of an `input`: typing
+    does nothing until the selection is set again. Focus and caret come back as they did
+    (`2.0.0-alpha.38`).
+  - Not measured: Firefox (its test browser does not start on the development machine), and a
+    text composition (IME) in an element that is moved.
+- Sizes (gzip): `ricdom.iife.min.js` 5,318 → 5,342 B, `ricdom.iife.js` 8,577 → 8,608 B.
+  `ricdom-ui` has not changed.
+
 ## [2.0.0-alpha.51] — the development build reports the deprecated call and two files of different versions; the examples load the development build
 
 No app has to change for this version. An app that still changes a component by calling it

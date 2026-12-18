@@ -178,6 +178,23 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **追報 4 (alpha.4 取り込み) で第 2 号は完了**: 再現スクリプト 5→5→5→5→5、E2E 10/10、回避策ゼロ。初報 10 + 追報 5 = 15 件が同日中に公式 API で閉じた
 - ~~観察 (対応なし)~~ → **§23 で実バグ (#14) と判明**。DPI 150% の実機で右端密着トリガーの dropdown body の `right` が `innerWidth` を 0.33px 超えた件、統括は「`clampLeft` が右端も収めるので最終位置では起き得ない、実測フェーズの rect を拾ったのでは」と判断したが誤り。consumer が再計測後 (200ms / 600ms) の inline `left` / `offsetWidth` / 本来幅を取り直し、**測った幅そのものが位置依存で過小**になっていることを示した (§23)。教訓: 「式は正しい」で止めず、式に入る実測値の取り方まで疑う
 
+## 82. key 付きの並べ替えは、ブラウザにあれば `moveBefore` で移す (2026-12-18、2.0.0-alpha.52、オーナー「moveBeforeの検討…を進めてください。専用APIの追加は不要です。」)
+
+アニメーションの調査 (v1 フォルダの `_response_to_animation_design.md`) で出た事実: key 付きの並べ替えで DOM の中を移された要素は、`@keyframes` が 0 秒に戻り、transition が打ち切られる。`insertBefore` で移すと、要素が一度 DOM から外れた扱いになるため。`Element.moveBefore()` は外さずに移す。
+
+- **入れた場所**: `src/dom.ts` の `patchChildrenByKey` の、使い回す要素を置く 1 行。API は増えない。どの要素を移すか (§ alpha.44 の決まり) は変えていない。
+- **実測 (Chromium 140、`_drafts/movebefore/raw*.cjs` と `tests/browser/reorderKeepsMotion.test.ts`)**: 移された要素の `@keyframes` は続きから走る、transition は途中の値から続く、スクロール位置が残る、`<iframe>` が読み直されない (`insertBefore` では読み直しが 1 回、中の状態も消える)。
+- **例外を 1 つ入れた: フォーカスのある要素を含む要素は、従来どおり `insertBefore` で移す**。実測で、Chromium 140 の `moveBefore` は、フォーカスのある入力欄ごと移すと、`document.activeElement` も `:focus` もそのままなのに、選択位置が `[0, 0]` になり、キーを打っても `keydown` だけが届いて文字が入らない (`setSelectionRange` を入れ直すと直る。`focus()` だけでは直らない)。利用者には「フォーカスの輪はあるのに打てない」と見える。既存のテスト (`focusOnReorder.test.ts` の 2 件) がこれで落ちて分かった。
+  - 選んだ形: 移す前に `heldFocus` (描き直しの前にフォーカスがあった要素、§57 で入れた物) を含むかを見る。含むなら今までの道 (`insertBefore` → app.ts がフォーカスを戻す → カーソルは要素が覚えている) をそのまま通る。alpha.38 からの動きとテストが、この要素については 1 つも変わらない。
+  - 見送った形: `moveBefore` のあとで選択位置を入れ直す。保存と復元のコードが要り (見積もり +40〜60 B)、contenteditable と IME の扱いが別に要る。
+  - 残る事実: フォーカスのある行だけは、並べ替えで動きがやり直しになる (今までと同じ)。SPEC に書いた。
+- **新しく作った要素には使わない**。親の無い要素を `moveBefore` に渡すと例外になるので、`targetDom.parentNode === parentEl` を見る。使い回す要素は必ず `parentEl.childNodes` から取っているので、この条件で足りる。
+- **費用**: コア gzip 5,318 → 5,342 B (+24 B)。書き方を 2 通り計った (`(a || b).call(…)` の形は +4 B 大きかった)。
+- **TypeScript**: lib.dom (5.9.3) に `moveBefore` がまだ無いので、`dom.ts` の中だけで型を足した。
+- **確かめていないこと**: Firefox (Playwright の Firefox が開発機で起動しない。Windows の side-by-side のエラー)。Chromium 140 より新しい版でカーソルの件が直っているか。IME の変換中の要素を移したとき。
+- **再検討の条件**: Chromium のカーソルの件が直ったと確かめられたとき (`_drafts/movebefore/raw2.cjs` を新しい版で回す) → フォーカスの例外を外すかを検討する (外すと blur / change のイベントも出なくなり、「blur で確定」の処理が並べ替えで走らなくなる。動きが変わるので、利用アプリに知らせてから)。
+- ついでに分かったこと (未対応、オーナーに提案): `class` の配列の中の `false` は、実行時は取り除かれる (`filter(Boolean)`) が、型は `string[]` で通らず、SPEC にも書いていない。`children` は `cond && node` を受けるので、同じ書き方を `class` でも書きたくなる (アニメーションの調査のサンプルが実際にそう書いていた)。
+
 ## 81. 2.0.0-alpha.51: 呼んで変える書き方に開発用の警告、版の不一致の検出、資料の例を開発用のビルドに統一 (2026-12-18、オーナー承認「alpha.51の予定3項目も承認します。」)
 
 §80 で決まった 3 項目の実装の記録。どれも本番用のビルドの動きは変えない。
