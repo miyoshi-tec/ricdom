@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.0.0-alpha.52] — a reorder of keyed elements no longer restarts their animations; a splitter ends its collapse with a duration of 0; `class` arrays take `cond && 'name'` (not yet published)
+## [2.0.0-alpha.52] — keyed elements keep their animations when reordered; fixes for the splitter and for `class` arrays
 
 No app has to change for this version.
 
