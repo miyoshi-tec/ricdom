@@ -43,7 +43,10 @@ no mistake in the API and saw no warning; what they reported is below. No app ha
   a menu, a popover and tabs are used, what a child and an attribute value can be, and a second
   complete app (tabs, a dialog with a form, one menu for all rows, the theme). The names and the
   options are generated from the source, so they cannot differ from the library. It grew from
-  5.2 to 11.0 KB; `llms-full.txt` is still the document with every prop. The second app is run
+  5.2 to 11.3 KB; `llms-full.txt` is still the document with every prop. Written again from
+  the new page, the customer list used the tabs, the menu, the `bind…` controls and the theme
+  options of the library, and its guesses went from 13 to 8, none of them about how to call
+  something. The second app is run
   in a browser by `npm run check:llms` like every complete page of the two documents.
 - **The top page of the site shows a `ricdom/ui` app in its static HTML** (the part that tools
   read which do not run JavaScript): the style sheet, the two scripts and the two globals
