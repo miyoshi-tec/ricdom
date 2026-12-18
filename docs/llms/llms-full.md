@@ -957,7 +957,7 @@ The theme is a component: `createTheme(props?)` on the first level of the state 
 
 ```js
 createApp('#app', { theme: createTheme({ palette: 'light' }) }, (s) => uiPanel(
-  bindSelect(s.theme, 'palette', { options: ['light', 'dark'], 'aria-label': 'Theme' }),
+  bindSelect(s.theme, 'palette', { options: palettes, 'aria-label': 'Theme' }), // palettes: every name, from the library
   uiButton({ onclick: () => { s.theme.density = 'compact'; } }, 'Compact'),
 ));
 ```
@@ -969,6 +969,7 @@ fontSize [='md']: 12 / 14 / 16 px
 vars: CSS variables by name, over what the three above give: `{ '--ric-color-accent': '#be185d' }`
 :::
 
+- `palettes` (`ricdom/ui`, `ricdomUI.palettes`) is the list of the names that `palette` takes, in the order above. Offer the choice from it; do not copy the names into your app. To offer only some, filter it: `palettes.filter((name) => !name.startsWith('glass'))`.
 - It has no place on the page: do not call `s.theme()` in `render`. One per app.
 - It does not touch `document.body`. With `ricdom-ui.css` the app's element gets the theme's background, text color and font size; to fill the window, give it the height: `#app { min-height: 100vh }`. `body` needs a `margin: 0`.
 - `app.unmount()` and `delete app.theme` remove the theme and put back what the element had before.

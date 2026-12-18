@@ -375,10 +375,23 @@ const FONT_VARS_SM: ThemeVars = { '--ric-font-size': '12px' };
 const FONT_VARS_MD: ThemeVars = { '--ric-font-size': '14px' };
 const FONT_VARS_LG: ThemeVars = { '--ric-font-size': '16px' };
 
-// 有効な名前一覧 (無効値検知 + warn メッセージ組み立ての両方に使う、2.0.0-alpha.7)。
-const THEME_NAMES: readonly ThemeName[] = ['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark'];
-const DENSITY_NAMES: readonly DensityName[] = ['comfortable', 'compact', 'tight'];
-const FONT_SIZE_NAMES: readonly FontSizeName[] = ['sm', 'md', 'lg'];
+// 名前 → 変数の表。名前を書くのは、型 (ThemeName など) とこの表だけで、食い違えば型のエラーになる
+// (Record<ThemeName, …> は、名前の過不足を許さない)。公開する候補の一覧 (palettes) も、警告の文も、
+// 値の選択も、ここから作る。density と fontSize の一覧は公開していない (設計書 §80: CSS の設計の再検討まで保留)。
+const PALETTES: Record<ThemeName, ThemeVars> = {
+  light: COLOR_VARS_LIGHT,
+  dark: COLOR_VARS_DARK,
+  teal: COLOR_VARS_TEAL,
+  cyber: COLOR_VARS_CYBER,
+  aqua: COLOR_VARS_AQUA,
+  glass: COLOR_VARS_GLASS,
+  'glass-dark': COLOR_VARS_GLASS_DARK,
+};
+const DENSITIES: Record<DensityName, ThemeVars> = { comfortable: SIZE_VARS_COMFORTABLE, compact: SIZE_VARS_COMPACT, tight: SIZE_VARS_TIGHT };
+const FONT_SIZES: Record<FontSizeName, ThemeVars> = { sm: FONT_VARS_SM, md: FONT_VARS_MD, lg: FONT_VARS_LG };
+
+/** `palette` に渡せる名前の一覧。選択欄の候補に使う: `bindSelect(s.theme, 'palette', { options: palettes })` */
+export const palettes = /* @__PURE__ */ Object.keys(PALETTES) as readonly ThemeName[];
 
 // 2.0.0-alpha.7 で追加。
 /**
@@ -386,9 +399,13 @@ const FONT_SIZE_NAMES: readonly FontSizeName[] = ['sm', 'md', 'lg'];
  * (dev ビルドのみ — ほかの ricdom/ui の警告と同じ慣例)。既知の名前と
  * `undefined` (= 省略。既定値を使う正常系) は対象外で、それ以外の値はすべて知らせる。
  */
-const warnIfInvalidName = <T extends string>(kind: string, value: T | undefined, validNames: readonly T[], fallbackLabel: string): void => {
-  if (value === undefined) return;
-  if ((validNames as readonly string[]).includes(value)) return;
+const pick = <T extends string>(kind: string, table: Record<T, ThemeVars>, value: T | undefined, fallback: T): ThemeVars => {
+  if (value === undefined) return table[fallback];
+  if (Object.prototype.hasOwnProperty.call(table, value)) return table[value];
+  warnInvalidName(kind, value, Object.keys(table), fallback);
+  return table[fallback];
+};
+const warnInvalidName = (kind: string, value: string, validNames: string[], fallbackLabel: string): void => {
   // `!isDevMode()` ではなく `!(bakedDevMode ?? isDevMode())` (定数を `??` の左) にする理由は
   // internal/pureHelpers.ts の bakedDevMode 定義直前のコメント参照。production IIFE では
   // `!(false ?? …)` → `true` に畳み込まれて無条件 return になり、続く console.warn が
@@ -397,22 +414,7 @@ const warnIfInvalidName = <T extends string>(kind: string, value: T | undefined,
   console.warn(`ricdom: theme: ${kind} "${value}" is not valid (valid: ${validNames.join(' / ')}). The default ${fallbackLabel} is used.`);
 };
 
-const resolveColorVars = (theme: ThemeName | undefined): ThemeVars => {
-  warnIfInvalidName('palette', theme, THEME_NAMES, 'light');
-  return theme === 'dark'
-    ? COLOR_VARS_DARK
-    : theme === 'teal'
-      ? COLOR_VARS_TEAL
-      : theme === 'cyber'
-        ? COLOR_VARS_CYBER
-        : theme === 'aqua'
-          ? COLOR_VARS_AQUA
-          : theme === 'glass'
-            ? COLOR_VARS_GLASS
-            : theme === 'glass-dark'
-              ? COLOR_VARS_GLASS_DARK
-              : COLOR_VARS_LIGHT;
-};
+const resolveColorVars = (theme: ThemeName | undefined): ThemeVars => pick('palette', PALETTES, theme, 'light');
 
 // prefers-reduced-transparency の判定 (2.0.0-alpha.18)。matchMedia が無い環境 (jsdom 等) や
 // 例外を投げる環境では「reduce ではない」として扱う (判定不能なら透明のまま = 見た目が
@@ -429,15 +431,9 @@ const prefersReducedTransparency = (): boolean => {
   }
 };
 
-const resolveSizeVars = (density: DensityName | undefined): ThemeVars => {
-  warnIfInvalidName('density', density, DENSITY_NAMES, 'comfortable');
-  return density === 'tight' ? SIZE_VARS_TIGHT : density === 'compact' ? SIZE_VARS_COMPACT : SIZE_VARS_COMFORTABLE;
-};
+const resolveSizeVars = (density: DensityName | undefined): ThemeVars => pick('density', DENSITIES, density, 'comfortable');
 
-const resolveFontVars = (fontSize: FontSizeName | undefined): ThemeVars => {
-  warnIfInvalidName('fontSize', fontSize, FONT_SIZE_NAMES, 'md');
-  return fontSize === 'sm' ? FONT_VARS_SM : fontSize === 'lg' ? FONT_VARS_LG : FONT_VARS_MD;
-};
+const resolveFontVars = (fontSize: FontSizeName | undefined): ThemeVars => pick('fontSize', FONT_SIZES, fontSize, 'md');
 
 // v1 の make_css_vars 本体 (文字列化する直前の object 表現) に当たる。
 /**

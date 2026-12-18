@@ -32,7 +32,7 @@ export interface UiRadiobuttonOption extends AttrsOf<'label'> {
 export interface UiRadiobuttonProps extends AttrsOf<'div'> {
   name: string;
   value?: string;
-  options?: (string | UiRadiobuttonOption)[];
+  options?: readonly (string | UiRadiobuttonOption)[];
   disabled?: boolean;
 }
 

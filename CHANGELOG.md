@@ -5,13 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.0.0-alpha.50] — `closeLabel` for the ✕ of a dialog and a toast; the documents teach assignment
+## [2.0.0-alpha.50] — `palettes`, `closeLabel`; the documents teach assignment; `llms.txt` is enough for an ordinary app
 
 From a second test in which four AIs wrote a Reversi game with `2.0.0-alpha.49`. Three of them made
 no mistake in the API and saw no warning; what they reported is below. No app has to change.
 
 ### Added
 
+- **`palettes`** (`ricdom/ui`, `ricdomUI.palettes`): the names that the `palette` of a theme
+  takes, `['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark']`. In the test, every
+  AI that offered a choice of themes copied the seven names from the document by hand, and so
+  do four apps that use ricdom. The library knows the names, so it gives the list:
+
+  ```js
+  bindSelect(s.theme, 'palette', { options: palettes, 'aria-label': 'Theme' })
+  ```
+
+  The list, the names in the warning for an unknown `palette` and the choice of the colors now
+  come from one table in the source (the names were written in three places). There is no such
+  list for `density` and `fontSize` yet: how sizes are given is being reviewed.
 - **`closeLabel` of `createDialog` and `createToast`**: what a screen reader says for the ✕ button.
   It was fixed to `'Close'`, also in an app in another language; these two were the only English
   texts in `ricdom/ui` that an app could not change. The default is still `'Close'`.
@@ -30,7 +42,10 @@ no mistake in the API and saw no warning; what they reported is below. No app ha
   warned `createToast() takes no arguments`. Its one prop, `closeLabel`, is read and assigned like
   any prop (`s.toast.closeLabel`). An unknown prop is reported as for the other components
   (`createToast has no prop "…"`). The type `ToastProps` is exported.
-- Sizes (gzip): `ricdom-ui.iife.min.js` 26,748 → 26,745 B, `ricdom.iife.min.js` 5,319 → 5,318 B.
+- `options` of `uiSelect`, `uiRadiobutton`, `bindSelect` and `bindRadiobutton` accepts a read-only
+  array (the type was a mutable array, so `options: palettes` was a type error). Nothing changes
+  at run time.
+- Sizes (gzip): `ricdom-ui.iife.min.js` 26,748 → 26,744 B, `ricdom.iife.min.js` 5,319 → 5,318 B.
 
 ### Documentation
 
@@ -56,7 +71,8 @@ no mistake in the API and saw no warning; what they reported is below. No app ha
 - **A component's props are changed by assignment**: `s.dlg.open = true`, `s.tabs.value = 'b'`,
   `s.split.size = 200`. The AI document, the guide, the tutorials and the samples no longer show
   the call with props outside `render` (`s.dlg({ open: true })`); two of the four reports asked
-  for one way instead of three. The call still works in this version. For several props, assign
+  for one way instead of three. The call still works in this version; the next version will
+  warn about it in the development build, and `2.0.0` will remove it. For several props, assign
   one after the other and the one that has an `onXChange` last:
   `s.dlg.returnFocus = el; s.dlg.open = true;`.
 - **Waiting for the end of the transitions needs a limit** (the AI document §10 and sample 17).

@@ -97,9 +97,11 @@
     loader: {"p":"M12 3v3M12 18v3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M3 12h3M18 12h3M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"},
   };
 
-  // The values offered in the last section. `palette` has seven built-in names; five are listed here.
-  // 最後の節で選べる値です。`palette` の組み込みの名前は 7 つあり、ここではそのうち 5 つを並べています。
-  const PALETTES = ['light', 'dark', 'teal', 'cyber', 'aqua'];
+  // The values offered in the last section. The names of the palettes come from the library
+  // (ricdomUI.palettes), so this page does not copy them.
+  // 最後の節で選べる値です。palette の名前はライブラリが持っている一覧 (ricdomUI.palettes) を使うので、
+  // このページに写していません。
+  const PALETTES = U.palettes;
   const DENSITIES = ['comfortable', 'compact', 'tight'];
   const FONT_SIZES = ['sm', 'md', 'lg'];
 

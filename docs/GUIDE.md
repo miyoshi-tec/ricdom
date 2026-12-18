@@ -611,10 +611,10 @@ The theme is a component too. Put it in the state, and change it like any other 
 
 ```js
 import { createApp } from 'ricdom';
-import { bindSelect, createTheme, uiButton, uiRow } from 'ricdom/ui';
+import { bindSelect, createTheme, palettes, uiButton, uiRow } from 'ricdom/ui';
 
 createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable', fontSize: 'md' }) }, (s) => uiRow(
-  bindSelect(s.theme, 'palette', { options: ['light', 'dark', 'teal'], 'aria-label': 'Theme' }),
+  bindSelect(s.theme, 'palette', { options: palettes, 'aria-label': 'Theme' }), // the names of all palettes
   uiButton({ onclick: () => { s.theme.fontSize = 'lg'; } }, 'Larger text'),
 ));
 ```

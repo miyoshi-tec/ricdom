@@ -1382,13 +1382,19 @@ interface ThemeProps {
 }
 createTheme(props?: ThemeProps): ThemeInstance;      // a part: the theme of an app (§6)
 applyTheme(el: Element, opts?: ThemeProps): void;    // the same, on one element, once
+palettes: readonly ThemeName[];                      // the names that `palette` takes (`2.0.0-alpha.50`)
 ```
+
+`palettes` is `['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark']`, in this order.
+The list, the names in the warning for an unknown `palette`, and the choice of the colors come
+from one table in the source, so they cannot differ. There is no such list for `density` and
+`fontSize` in this version.
 
 A theme is a part (`2.0.0-alpha.46`). Placed in the state, it themes the app:
 
 ```js
 const app = createApp('#app', { theme: createTheme({ palette: 'light' }) }, (s) => [
-  bindSelect(s.theme, 'palette', { options: ['light', 'dark'] }),
+  bindSelect(s.theme, 'palette', { options: palettes }),
   uiButton({ onclick: () => { s.theme.palette = s.theme.palette === 'light' ? 'dark' : 'light'; } }, 'Switch'),
 ]);
 ```

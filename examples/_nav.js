@@ -16,7 +16,8 @@
 //     samples  show previous/next sample links from window.RICDOM_SAMPLES (default true)
 (function () {
   var THEME_KEY = 'ricdom-site.theme';
-  var THEMES = ['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark'];
+  // The names of the palettes come from the library (ricdom-ui is loaded before this file).
+  var THEMES = window.ricdomUI.palettes;
   // Flat approximations of each theme background, used only to avoid a white flash before the
   // first render (the real backgrounds are gradients painted by applyTheme).
   var FOUC = {

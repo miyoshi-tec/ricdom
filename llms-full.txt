@@ -568,14 +568,14 @@ uiInput({
 `UiRadiobuttonProps`:
 - `name: string` — must be different for every group on the page
 - `value?: string` — the chosen value
-- `options?: (string | UiRadiobuttonOption)[]` — strings, or `UiRadiobuttonOption` = `{ value, label? }`
+- `options?: readonly (string | UiRadiobuttonOption)[]` — strings, or `UiRadiobuttonOption` = `{ value, label? }`
 - `disabled?: boolean` (default `false`)
 - plus every attribute and event of `<div>`
 
 **`uiSelect(props?)`**: `value` is a string; `onchange: (ev) => … ev.target.value`.
 
 `UiSelectProps`:
-- `options?: (string | UiSelectOption)[]` — strings, or `UiSelectOption` = `{ value, label? }`
+- `options?: readonly (string | UiSelectOption)[]` — strings, or `UiSelectOption` = `{ value, label? }`
 - `placeholder?: string` — shown while `value` is `''`; cannot be chosen
 - plus every attribute and event of `<select>`
 
@@ -951,7 +951,7 @@ The theme is a component: `createTheme(props?)` on the first level of the state 
 
 ```js
 createApp('#app', { theme: createTheme({ palette: 'light' }) }, (s) => uiPanel(
-  bindSelect(s.theme, 'palette', { options: ['light', 'dark'], 'aria-label': 'Theme' }),
+  bindSelect(s.theme, 'palette', { options: palettes, 'aria-label': 'Theme' }), // palettes: every name, from the library
   uiButton({ onclick: () => { s.theme.density = 'compact'; } }, 'Compact'),
 ));
 ```
@@ -962,6 +962,7 @@ createApp('#app', { theme: createTheme({ palette: 'light' }) }, (s) => uiPanel(
 - `fontSize?: 'sm' | 'md' | 'lg'` (default `'md'`) — 12 / 14 / 16 px
 - `vars?: ThemeVars` — CSS variables by name, over what the three above give: `{ '--ric-color-accent': '#be185d' }`
 
+- `palettes` (`ricdom/ui`, `ricdomUI.palettes`) is the list of the names that `palette` takes, in the order above. Offer the choice from it; do not copy the names into your app. To offer only some, filter it: `palettes.filter((name) => !name.startsWith('glass'))`.
 - It has no place on the page: do not call `s.theme()` in `render`. One per app.
 - It does not touch `document.body`. With `ricdom-ui.css` the app's element gets the theme's background, text color and font size; to fill the window, give it the height: `#app { min-height: 100vh }`. `body` needs a `margin: 0`.
 - `app.unmount()` and `delete app.theme` remove the theme and put back what the element had before.
@@ -1347,7 +1348,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
-  const { bindCheckbox, bindSelect, createTheme, uiButton, uiCol, uiGrid, uiPanel, uiText } = ricdomUI;
+  const { bindCheckbox, bindSelect, createTheme, palettes, uiButton, uiCol, uiGrid, uiPanel, uiText } = ricdomUI;
   const { aside, div, main } = tags;
 
   const KEY = 'look';
@@ -1376,7 +1377,7 @@ Each one is a whole file. Save it as `.html` and open it.
   }, (s) => div(
     { class: 'page' },
     aside(uiPanel(
-      picker(s, 'Palette', 'palette', ['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark']),
+      picker(s, 'Palette', 'palette', palettes), // the names of all palettes, from the library
       picker(s, 'Density', 'density', ['comfortable', 'compact', 'tight']),
       picker(s, 'Font size', 'fontSize', ['sm', 'md', 'lg']),
       bindCheckbox(s, 'brand', 'Our accent color'),

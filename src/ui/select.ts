@@ -24,7 +24,7 @@ export interface UiSelectOption {
 
 /** `<select>` の属性とイベント + 次の props */
 export interface UiSelectProps extends AttrsOf<'select'> {
-  options?: (string | UiSelectOption)[];
+  options?: readonly (string | UiSelectOption)[];
   placeholder?: string;
 }
 

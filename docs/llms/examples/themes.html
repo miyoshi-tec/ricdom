@@ -19,7 +19,7 @@
 <script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
 <script>
   const { createApp, tags } = ricdom;
-  const { bindCheckbox, bindSelect, createTheme, uiButton, uiCol, uiGrid, uiPanel, uiText } = ricdomUI;
+  const { bindCheckbox, bindSelect, createTheme, palettes, uiButton, uiCol, uiGrid, uiPanel, uiText } = ricdomUI;
   const { aside, div, main } = tags;
 
   const KEY = 'look';
@@ -48,7 +48,7 @@
   }, (s) => div(
     { class: 'page' },
     aside(uiPanel(
-      picker(s, 'Palette', 'palette', ['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark']),
+      picker(s, 'Palette', 'palette', palettes), // the names of all palettes, from the library
       picker(s, 'Density', 'density', ['comfortable', 'compact', 'tight']),
       picker(s, 'Font size', 'fontSize', ['sm', 'md', 'lg']),
       bindCheckbox(s, 'brand', 'Our accent color'),
