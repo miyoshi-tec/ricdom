@@ -751,7 +751,7 @@ not an object, `render` not a function) or unresolvable target, it logs a descri
 `console.error` and returns an object that structurally satisfies `App<S>` — every
 property read returns itself, every method call is a no-op that returns itself, every
 property write succeeds silently. Calling code can chain `app.count`, `app.renderNow()`,
-`app.dlg({ open: true })` etc. against a NOOP app without adding a branch to check "did this actually
+`app.dlg.open = true` etc. against a NOOP app without adding a branch to check "did this actually
 work," matching the project's "never let a wiring mistake cascade into a crash of unrelated
 code" stance. The trade-off is explicit: prefer catching setup mistakes via `console.error`
 during development over hard failures in front of end users.
@@ -913,12 +913,12 @@ and parts of an unmounted app are in the same situation. There is exactly one wa
 register a part, so "I forgot to wire this up" surfaces immediately in the console instead
 of failing silently.
 
-### Rule 2: make, change, draw — the same `f(props?, ...children)`
+### Rule 2: make and draw by a call `f(props?, ...children)`, change by assignment
 
 | | You write | What happens |
 |---|---|---|
 | make | `createDialog({ title: 'Confirm' }, 'Really?')` | The part starts with these props and children. Required props (`items` of tabs) are given here |
-| change | `s.dlg.open = true`, outside `render` | The prop is stored and a render is requested. `s.dlg.children = [...]` replaces the children, also with an empty array. A call with props outside `render`, `s.dlg({ open: true })`, does the same and returns `null`; the documents teach the assignment since `2.0.0-alpha.50` |
+| change | `s.dlg.open = true`, outside `render` | The prop is stored and a render is requested. `s.dlg.children = [...]` replaces the children, also with an empty array. A call with props outside `render`, `s.dlg({ open: true })`, does the same and returns `null`. That call is deprecated since `2.0.0-alpha.50`: the next version warns in the development build, and `2.0.0` removes it |
 | draw | `s.tabs()`, inside `render`, where the part shows on the page | Returns the node to place in the tree. Props and children given here are merged first, as in a change, without a call to `onXChange` and without an extra render. A part with no place on the page is not called (below) |
 | read | `s.dlg.open` | The prop the part holds now |
 
@@ -1115,7 +1115,7 @@ it to have it checked) — or declare the state type:
 
 Handlers are not affected, because nothing in the type depends on what a handler returns:
 `onValueChange: (next) => { app.tab = next; }` and
-`onclick: () => app.dlg({ open: false })` compile as written. In JavaScript every form runs.
+`onclick: () => { app.dlg.open = false; }` compile as written. In JavaScript every form runs.
 
 ### The call convention of components
 
@@ -2344,7 +2344,7 @@ Pass `returnFocus` when you make the dialog, or with a call — together with th
   "The element" is the DOM node: among siblings without `key`, a node is reused by position
   (§2.3) and may by then show another item — give `key`s to rows whose buttons open dialogs.
 - "When the dialog opened" is the render that performs the opening — the one that follows
-  `s.dlg({ open: true })` (§4) — not the call itself. Reopening a dialog that is still closing
+  `s.dlg.open = true` (§4) — not the assignment itself. Reopening a dialog that is still closing
   keeps the element recorded for the first opening.
 - **An `Element` given as `returnFocus` is used for one closing and then forgotten**: it is
   deleted from the props (`'returnFocus' in s.dlg` is `false` afterwards), and the next

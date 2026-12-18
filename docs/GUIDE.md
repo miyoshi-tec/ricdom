@@ -387,16 +387,16 @@ that show in a place on the page — the `createUi…` ones, such as tabs — ar
   To save what a component holds (the user's theme, say), save a copy of its props:
   `JSON.stringify({ ...app.theme })`, and assign back what you want: `Object.assign(app.theme, saved)`.
 
-### Rule 2: making, changing and drawing are the same call
+### Rule 2: a component is made and drawn by a call, and changed by assignment
 
-Every component is called as `f(props?, ...children)`, like a tag. What the call does depends
-on where it is written:
+A component is made and drawn by a call, `f(props?, ...children)`, like a tag. It is changed and
+read like an object:
 
 | | You write | What happens |
 |---|---|---|
 | Make | `createDialog(props, ...children)`, in the state | The component starts with these settings and this content. Props that are required are required here (the types say which) |
 | Draw | `s.tabs()`, inside `render`, where it shows on the page | Returns the node to put in the tree, from what the component holds. Only a `createUi…` component has a place on the page; a `create…` one is not called in `render` |
-| Change | `s.dlg.open = true`, or `s.dlg(props, ...children)`, outside `render` (an event handler, a timer, a `fetch` callback) | The two are the same. The given props are merged into the ones it holds. Children, if you give any, replace the old ones: an empty array or `null` empties it, writing none keeps them. For a list that can become empty, pass the array (`s.dlg(items)`), not a spread (`...items` of nothing is no argument). The component asks for a new draw |
+| Change | `s.dlg.open = true`, outside `render` (an event handler, a timer, a `fetch` callback) | The prop is stored and the component asks for a new draw. Several props at once: `Object.assign(s.dlg, { title: 'About', open: true })`. `s.dlg.children = [...]` replaces the content, and an empty array empties it. Calling the component with props outside `render` (`s.dlg({ open: true })`) still does the same in this version and is deprecated: the next version warns in the development build, and `2.0.0` removes it |
 | Read | `s.dlg.open`, `s.tabs.value` | What it holds now |
 
 ```js

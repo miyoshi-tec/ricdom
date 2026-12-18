@@ -234,8 +234,8 @@ ricdom.createApp(
 );
 ```
 
-こういう部品は、作る・変える・描くを、同じ `f(props?, ...children)` の形で書きます。`createUiTabs({ items })` で作り、
-`render` の中の `s.tabs()` で描きます。イベントの関数の中では `s.dialog.open = true` (または `s.dialog({ open: true })`) で変えます。
+こういう部品は、作るときと描くときを、同じ `f(props?, ...children)` の形で書きます。`createUiTabs({ items })` で作り、
+`render` の中の `s.tabs()` で描きます。変えるときは代入です。イベントの関数の中で `s.dialog.open = true` と書きます。
 いま持っている指定は `s.dialog.open` で読めます。指定はふつうのオブジェクトと同じように読み書きできるので、
 `bindSelect(s.theme, 'palette', …)` のように `bind…` も部品に使えます。値で渡したものは渡したときのまま、関数 `(s) => …` で渡したものは描くたびに呼ばれるので、
 state を読む中身は関数で渡します。ダイアログ・メニュー・ポップオーバーは、自分のボタンから開きます。ダイアログは

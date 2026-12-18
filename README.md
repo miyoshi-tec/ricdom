@@ -239,9 +239,9 @@ ricdom.createApp(
 );
 ```
 
-Making, changing and drawing such a component are the same call, `f(props?, ...children)`:
-`createUiTabs({ items })` makes it and `s.tabs()` draws it inside `render`;
-`s.dialog.open = true` (or `s.dialog({ open: true })`) changes it from an event handler, and
+Making and drawing such a component are the same call, `f(props?, ...children)`:
+`createUiTabs({ items })` makes it and `s.tabs()` draws it inside `render`. Changing it is an
+assignment: `s.dialog.open = true` in an event handler, and
 `s.dialog.open` reads what it holds now — its props are read and written like those of an
 object, so `bindSelect(s.theme, 'palette', …)` works on a component too. A value you give stays as it was; a function `(s) => …` is called at every draw, so
 content that reads the state is given as a function. A dialog, a menu and a popover are opened
