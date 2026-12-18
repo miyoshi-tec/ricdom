@@ -41,8 +41,8 @@ This file is enough to write an app. You do not need the source code or other do
 </head>
 <body>
 <main id="app"></main>
-<script src="{{cdn}}/ricdom.iife.min.js"></script>
-<script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
+<script src="{{cdn}}/ricdom.iife.js"></script>
+<script src="{{cdn}}/ricdom-ui.iife.js"></script>
 <script>
   const { createApp, component, tags } = ricdom;
   const { createTheme, createToast, bindInput, uiButton, uiPanel, uiRow, uiText } = ricdomUI;
@@ -59,16 +59,17 @@ This file is enough to write an app. You do not need the source code or other do
 </html>
 ```
 
-Start from this page. Order: the stylesheet, then your CSS; `ricdom.iife.min.js`, then `ricdom-ui.iife.min.js`, then your script at the end of `<body>`.
+Start from this page. Order: the stylesheet, then your CSS; `ricdom.iife.js`, then `ricdom-ui.iife.js`, then your script at the end of `<body>`.
 
 | File under `{{cdn}}/` | Global | Contents |
 |---|---|---|
-| `ricdom.iife.min.js` | `ricdom` | the core, 5.3 KB gzipped. Enough by itself if you write all elements and CSS yourself |
-| `ricdom-ui.iife.min.js` | `ricdomUI` | components and themes, 27 KB gzipped |
+| `ricdom.iife.js` | `ricdom` | the core. Enough by itself if you write all elements and CSS yourself |
+| `ricdom-ui.iife.js` | `ricdomUI` | components and themes |
 | `ricdom-ui.css` | | the styles of all components, 5.5 KB gzipped |
-| `ricdom-md-editor.iife.min.js` | `ricdomMdEditor` | optional Markdown textarea (§8.6) |
+| `ricdom-md-editor.iife.js` | `ricdomMdEditor` | optional Markdown textarea (§8.6) |
 
-- While developing, load `ricdom.iife.js` and `ricdom-ui.iife.js` (without `.min`): the same code plus warnings about common mistakes. Every message starts with `ricdom: `; §13 lists them.
+- These files are the development build: the same behaviour as the production build, plus warnings in the console about common mistakes. Every message starts with `ricdom: `; §13 lists them. Write and test with these files until the console shows no `ricdom: ` message.
+- To publish, add `.min` to each script name: `ricdom.iife.min.js` (5.3 KB gzipped), `ricdom-ui.iife.min.js` (27 KB gzipped), `ricdom-md-editor.iife.min.js`. Nothing else changes. The `.min` files do not print the warnings.
 - Always write `ricdom@{{version}}` in the URL. During the alpha `ricdom@2` does not resolve, and `ricdom@latest` would change under your app.
 - `ricdom/icons` has no `<script>` build. Copy the icon data you need from §8.5.
 
@@ -1199,7 +1200,7 @@ Also wrong:
 Do not report that an app works because the code looks right. Open it, and check in this order:
 
 1. **Loaded**: no failed request in the network panel; `ricdom.version` and `ricdomUI.version` both give `{{version}}`.
-2. **Started**: `document.querySelector('#app').children.length > 0`, and no error in the console. Write and test with the files without `.min`: only they print the `ricdom:` warnings (a prop that does not exist, two siblings with the same key). Switch to the `.min` files when the console shows no `ricdom:` message.
+2. **Started**: `document.querySelector('#app').children.length > 0`, and no error or warning in the console. The files without `.min` (§2) print the `ricdom: ` warnings (a prop that does not exist, two siblings with the same key); the `.min` files do not. Switch to the `.min` files to publish, when the console shows no `ricdom: ` message.
 3. **State → screen, events**: click and type, and look at the text that should change.
 4. **Focus**: type several letters into each field. If the focus is lost after one letter, the field is built again: give it a stable `key`.
 5. **Theme**: after switching, the app's element (`#app`) has `data-ricdom-theme` with the new name, and all text is readable. The theme is applied at the next draw, like every change: wait for the attribute to change, or call `app.renderNow()` first.
@@ -1242,6 +1243,8 @@ await browser.close();
 | `render calls a …() component that has no place on the page` | `render` calls a `create…` component (dialog, menu, popover, toast, theme). Remove the call: give props and content when you make it; open a dialog with `s.x.open = true`, a menu or popover with `s.x.openAt(button)` |
 | `…() opens at a place: use s.key.openAt(…)` | `open = true` was given to a menu or popover. Open it with `s.x.openAt(e.currentTarget)` |
 | `one …() component is in two apps` | make one component per app |
+| `…component was called outside render to change it` | `s.dlg({ open: true })` in a handler: deprecated, `2.0.0` removes it. Assign: `s.dlg.open = true`, `Object.assign(s.dlg, { title, open: true })`, `s.dlg.children = […]` |
+| `ricdom is … and ricdom/ui is …. Load the same version of both files.` | the two `<script>` URLs have different versions. Write the same `ricdom@{{version}}` in both, and in the stylesheet URL |
 | `open of …() must be true or false, not a function` | a function was given as `open` of a menu or popover |
 | components without styles | `ricdom-ui.css` is missing. Without colors only: there is no `createTheme` in the state |
 | `uiMdPre and uiCodePre highlight the syntax when window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |

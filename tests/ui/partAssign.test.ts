@@ -3,7 +3,7 @@
 //   変える: s.dlg.open = true   (s.dlg({ open: true }) と同じ入口を通る)
 //   消す:   delete s.dlg.width
 // メソッド (openAt・show など) と、関数がもともと持つ name・length は、指定と取り違えない。
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { bindSelect } from '../../src/ui/bind.js';
 import { createDialog, type DialogInstance } from '../../src/ui/dialog.js';
@@ -13,7 +13,7 @@ import { createToast } from '../../src/ui/toast.js';
 import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
 import * as ui from '../../src/ui/index.js';
 const { createUiAccordion, createUiCollapseBox, createPopover, createUiScrollPane, createUiSplitter, createTheme, createUiTooltip, createUiTweakPanel } = ui;
-import { captureConsole } from '../_helpers/console.js';
+import { allowCallToChange, captureConsole } from '../_helpers/console.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 
 const dialogEl = (): Element | null => document.querySelector('[role="dialog"]');
@@ -73,7 +73,8 @@ describe('変える', () => {
     expect(onOpenChange).toHaveBeenCalledWith(true, { reason: 'api' });
     app.dlg.open = true; // 同じ値なら知らせない
     expect(onOpenChange).toHaveBeenCalledTimes(1);
-    app.dlg({ open: false }); // 呼んでも同じ
+    allowCallToChange();
+    app.dlg({ open: false }); // 呼んでも同じ (廃止予定の書き方)
     expect(onOpenChange).toHaveBeenLastCalledWith(false, { reason: 'api' });
   });
 
@@ -276,6 +277,8 @@ describe('Object.assign と、部品を呼ぶ一括の変更', () => {
     });
     return { app, seen, draws: () => draws };
   };
+
+  beforeEach(allowCallToChange); // 部品を呼ぶ書き方は廃止予定。2.0.0 で、この比較ごと消す
 
   it('どちらも、描き直しは次の描画の 1 回にまとまり、onOpenChange は 1 回', async () => {
     for (const change of [

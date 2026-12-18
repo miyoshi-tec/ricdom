@@ -9,6 +9,15 @@ import { defineConfig } from 'tsup';
 const pkgVersion = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string }).version;
 const versionDefine = { __RICDOM_VERSION__: JSON.stringify(pkgVersion) };
 
+// 版の不一致の検出 (2.0.0-alpha.51、設計書 §80): `<script>` で読む 2 つのファイル (ricdom と ricdom/ui) の版が
+// 違うと、新しい版にだけある物が undefined になるなど、原因の分かりにくい壊れ方をする。開発用の IIFE 2 本の
+// footer に、もう片方の版と比べる 1 文を付ける。どちらを先に読んでも、あとから読んだほうが気づく。
+// 本番用 (.iife.min.js) には付けない (バイト数を増やさない)。片方が開発用なら、そちらが知らせる。
+// ESM / CJS には付けない (npm の 1 つのパッケージから両方を読むので、版はずれない)。
+// md-editor は version を持たないので比べない (持たせるのは、ずれた報告が来たときに検討する)。
+const versionCheck =
+  '(function(c,u){c&&u&&c.version!==u.version&&console.warn("ricdom: ricdom is "+c.version+" and ricdom/ui is "+u.version+". Load the same version of both files.")})(globalThis.ricdom,globalThis.ricdomUI);';
+
 // 配布する JS の先頭に置く、1 行のライセンス表記 (2.0.0-alpha.40、設計書 §61)。
 //  - なぜ要るか: アプリの多くは、`<script>` 用のファイルだけを自分のフォルダにコピーして配る
 //    (alpha.39 への切り替えの報告 8 件のうち 7 件)。ファイルの中に表記が無いと、LICENSE を
@@ -138,7 +147,7 @@ export default defineConfig([
       ...versionDefine,
     },
     // production 版と同じ理由 (B) で、関数スコープ eval 耐性のため footer は dev 版にも付ける。
-    footer: { js: 'globalThis.ricdom=ricdom;' },
+    footer: { js: `globalThis.ricdom=ricdom;${versionCheck}` },
   },
   {
     // ricdom/ui サブパスの ESM/CJS + 型宣言。コアと同じく consumer 側の bundler が
@@ -197,7 +206,7 @@ export default defineConfig([
       __RICDOM_DEV__: 'true',
       ...versionDefine,
     },
-    footer: { js: 'globalThis.ricdomUI=ricdomUI;' },
+    footer: { js: `globalThis.ricdomUI=ricdomUI;${versionCheck}` },
   },
   {
     // ricdom/md-editor サブパスの ESM/CJS + 型宣言 (opt-in、App-C パイロット第 5 号

@@ -62,19 +62,19 @@ describe("アプリのコードが変えたとき: どの部品でも detail は
       (s) => [s.tabs(), s.acc(), s.split(), s.panel()],
     );
     await flush();
-    app.dlg({ open: true });
+    app.dlg.open = true;
     // menu と popover は開く場所が要るので、openAt で開く (openAt は利用者の操作と同じ扱いで 'user')。
     // アプリのコードで閉じる (open = false) と 'api'
     app.menu.openAt({ x: 1, y: 1 });
     await flush();
-    app.menu({ open: false });
+    app.menu.open = false;
     app.pop.openAt({ x: 1, y: 1 });
     app.pop.open = false;
-    app.tabs({ value: 'api' });
-    app.acc({ value: ['a'] });
-    app.split({ size: 300 });
-    app.split({ open: false });
-    app.panel({ openFolders: ['f'] });
+    app.tabs.value = 'api';
+    app.acc.value = ['a'];
+    app.split.size = 300;
+    app.split.open = false;
+    app.panel.openFolders = ['f'];
     expect(seen).toEqual([
       ['dlg', true, { reason: 'api' }],
       ['menu', true, { reason: 'user' }],
@@ -106,7 +106,7 @@ describe("利用者の操作のとき: reason は 'user'。どの項目かは、
     const app = mount('#app', { acc: createUiAccordion({ items: ITEMS, multi: true, onValueChange }) }, (s) => s.acc());
     await flush();
     press(root.querySelectorAll('.ric-accordion__header')[1]); // key が 'api' の項目
-    app.acc({ value: [] });
+    app.acc.value = [];
     expect(onValueChange.mock.calls).toEqual([
       [['api'], { reason: 'user', key: 'api' }],
       [[], { reason: 'api' }],
@@ -177,7 +177,7 @@ describe('dialog: reason は、使ったものの名前', () => {
     const app = mount('#app', { dlg: createDialog({ open: true, onOpenChange }, 'body') }, () => null);
     await dialogOpened();
     press(document.querySelector('.ric-dialog__overlay'));
-    app.dlg({ open: true });
+    app.dlg.open = true;
     await dialogOpened();
     press(document.querySelector('.ric-dialog__close'));
     expect(onOpenChange.mock.calls).toEqual([
@@ -210,7 +210,7 @@ describe('tabs の value は、項目が配列なら、作った時から先頭�
     const tabs = createUiTabs({ items: [] });
     expect(tabs.value).toBeUndefined();
     const app = mount('#app', { tabs }, (s) => s.tabs());
-    app.tabs({ items: ITEMS });
+    app.tabs.items = ITEMS;
     app.renderNow();
     expect(tabs.value).toBe('a');
   });

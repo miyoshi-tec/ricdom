@@ -598,7 +598,15 @@ the FACT above). Which build counts as the development build depends on the dist
   at runtime and the warning code shipped active in "production" despite the intent.
 - **`dist/ricdom.iife.js`** (the dev `<script src>` build, alongside the minified one) has
   `__RICDOM_DEV__` inlined to `true`, so the warnings are always active — this is the build to
-  use locally when you want to see them from a no-bundler `<script>` tag.
+  use while you write a page with `<script>` tags, and the one the examples in the documents
+  load (`2.0.0-alpha.51`). To publish, add `.min` to the file name; the behaviour is the same.
+- **Two files of different versions** (`2.0.0-alpha.51`): when `ricdom.iife.js` or
+  `ricdom-ui.iife.js` is loaded, it compares `ricdom.version` with `ricdomUI.version` and, if
+  both are there and differ, warns once: `ricdom: ricdom is 2.0.0-alpha.50 and ricdom/ui is
+  2.0.0-alpha.51. Load the same version of both files.` The file that is loaded second
+  notices, in either order, and also when the other file is a `.min` one. Two `.min` files do
+  not check (the code is not in them). The ESM/CJS builds do not check: both come from one
+  package. `ricdom-md-editor` has no `version` and is not compared.
 - **ESM/CJS** (the `import`/`require` entry points) do not inline `__RICDOM_DEV__`; they
   defer to whatever `process.env.NODE_ENV` your bundler (Vite, webpack, etc.) substitutes,
   matching the convention used by React and other major libraries.
@@ -918,7 +926,7 @@ of failing silently.
 | | You write | What happens |
 |---|---|---|
 | make | `createDialog({ title: 'Confirm' }, 'Really?')` | The part starts with these props and children. Required props (`items` of tabs) are given here |
-| change | `s.dlg.open = true`, outside `render` | The prop is stored and a render is requested. `s.dlg.children = [...]` replaces the children, also with an empty array. A call with props outside `render`, `s.dlg({ open: true })`, does the same and returns `null`. That call is deprecated since `2.0.0-alpha.50`: the next version warns in the development build, and `2.0.0` removes it |
+| change | `s.dlg.open = true`, outside `render` | The prop is stored and a render is requested. `s.dlg.children = [...]` replaces the children, also with an empty array. A call with props outside `render`, `s.dlg({ open: true })`, does the same and returns `null`. That call is deprecated since `2.0.0-alpha.50`: the development build warns once for each component since `2.0.0-alpha.51`, and `2.0.0` removes it |
 | draw | `s.tabs()`, inside `render`, where the part shows on the page | Returns the node to place in the tree. Props and children given here are merged first, as in a change, without a call to `onXChange` and without an extra render. A part with no place on the page is not called (below) |
 | read | `s.dlg.open` | The prop the part holds now |
 
@@ -974,14 +982,15 @@ of failing silently.
   different: `''` is a value that was given. Tabs whose `items` is a function need the state to
   know the first item, so their `value` is `undefined` until the first draw (the same when `items`
   is empty).
-- **Several props at once: a call, or `Object.assign`.** Outside `render`,
-  `s.dlg({ open: true, title: 'Saved' })` and `Object.assign(s.dlg, { open: true, title: 'Saved' })`
-  give the same result: one draw at the next frame (requests for a draw are merged, §4), and one
-  `onXChange` for each value that changed. The difference is when `onXChange` is called: the call
-  stores every prop first, then calls them; `Object.assign` assigns one prop after the other, so an
-  `onOpenChange` called for `open` still sees the old `title`. Inside `render` they differ
-  completely: the call draws the part, an assignment is a change that requests another draw — like
-  an assignment to the state in `render`, do not write it there.
+- **Several props at once: `Object.assign`.** Outside `render`,
+  `Object.assign(s.dlg, { title: 'Saved', open: true })` gives one draw at the next frame
+  (requests for a draw are merged, §4), and one `onXChange` for each value that changed. It
+  assigns one prop after the other, so an `onOpenChange` called for `open` sees the props that
+  are written before `open` (here `title`) and not the ones after it. The deprecated call
+  (`s.dlg({ open: true, title: 'Saved' })`) stores every prop first, then calls the handlers;
+  that is the only difference. Inside `render`, a call draws the part and an assignment is a
+  change that requests another draw — like an assignment to the state in `render`, do not write
+  it there.
 - **A value given at every draw is applied at every draw.** `s.tabs({ value: s.tab })` in `render`
   puts `s.tab` back on each render, so a click on another tab shows nothing unless
   `onValueChange` writes `s.tab`. Give `value: (s) => s.tab` (rule 3) when making the part
@@ -1083,8 +1092,8 @@ or reacting to it.
   backdrop, confirm on `Escape`), so it names the way in place of `'user'`. A menu closes itself
   in many ways that an app does not tell apart, and reports `'user'` for all of them — also
   when it closes because another menu opened.
-- **A change by your code calls the same handler**: `app.tabs.value = 'about'` and
-  `app.tabs({ value: 'about' })` call `onValueChange('about', { reason: 'api' })`. This happens for a change outside `render` whose
+- **A change by your code calls the same handler**: `app.tabs.value = 'about'` calls
+  `onValueChange('about', { reason: 'api' })`. This happens for a change outside `render` whose
   new value differs from the old one by `!==` (an array with the same content is a different
   value) and is not a function. A menu or popover does not open from `open: true` (it opens at a
   place, with `openAt()`, which reports `(true, { reason: 'user' })`).
@@ -1186,6 +1195,10 @@ given when the part is made, changed (by a call or an assignment) or drawn:
 - `render` calling a part that has no place on the page: `createDialog`, `createMenu`,
   `createPopover`, `createToast`, `createTheme` (§6, rule 2, `2.0.0-alpha.48`. It replaces the warning, from
   `2.0.0-alpha.45`, about a dialog, popup or dropdown that was open in a render that did not draw it);
+- a part that is changed by calling it outside `render` (`s.dlg({ open: true })`), once for
+  each part, with the assignment to write instead (`2.0.0-alpha.51`; the call is deprecated,
+  §6 rule 2). A call without props or children changes nothing and is not reported; a part that
+  is not registered with an app gets the "not registered" error instead;
 - an option `createApp` does not have (§5, `2.0.0-alpha.45`);
 - a `value` or `checked` passed to `bind…()`, which reads these from the state (until
   `2.0.0-alpha.48` also an event handler of the same name; it is now called, §10.3).
@@ -1856,7 +1869,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 ricdom is in alpha, so the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
@@ -2324,8 +2337,8 @@ click handler, say), "whatever happened to be focused right before that click" c
 unrelated element (e.g. a number input the user was last typing into) — restoring focus
 there can surface as spurious `focusin` events to app-level focus listeners.
 
-Pass `returnFocus` when you make the dialog, or with a call — together with the opening,
-`s.dlg({ open: true, returnFocus: el })`, or while it is open.
+Pass `returnFocus` when you make the dialog, or assign it — together with the opening,
+`Object.assign(s.dlg, { returnFocus: el, open: true })`, or while it is open.
 
 `returnFocus` accepts:
 - omitted (default): APG behavior, restore focus to the pre-open `activeElement`.
@@ -2635,7 +2648,7 @@ treatment as the rest of this table.
 ### FACT: `size` of a splitter is the value as given (`2.0.0-alpha.45`)
 
 The splitter keeps the size inside `minSize`…`maxSize` when it draws, not when it stores:
-after `s.split({ size: 10 })` with `minSize: 60`, the panel is 60px wide, `aria-valuenow` is
+after `s.split.size = 10` with `minSize: 60`, the panel is 60px wide, `aria-valuenow` is
 `60`, and `s.split.size` is still `10` (`onSizeChange(10, { reason: 'api' })` gets the same value). A
 size the user sets by dragging or with the arrow keys is already inside the limits when it is
 stored and reported. To learn the size that is shown, use what `onSizeChange` reports for the
@@ -2837,7 +2850,7 @@ tweak: createUiTweakPanel({
 }),
 ```
 
-From outside: `s.tweak({ openFolders: [] })` closes every folder, `s.tweak.openFolders`
+From outside: `s.tweak.openFolders = []` closes every folder, `s.tweak.openFolders`
 reads the array.
 
 #### FACT: every folder carries `data-ricdom-tweak-key` (2.0.0-alpha.23)

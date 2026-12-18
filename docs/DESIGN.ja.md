@@ -178,6 +178,31 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **追報 4 (alpha.4 取り込み) で第 2 号は完了**: 再現スクリプト 5→5→5→5→5、E2E 10/10、回避策ゼロ。初報 10 + 追報 5 = 15 件が同日中に公式 API で閉じた
 - ~~観察 (対応なし)~~ → **§23 で実バグ (#14) と判明**。DPI 150% の実機で右端密着トリガーの dropdown body の `right` が `innerWidth` を 0.33px 超えた件、統括は「`clampLeft` が右端も収めるので最終位置では起き得ない、実測フェーズの rect を拾ったのでは」と判断したが誤り。consumer が再計測後 (200ms / 600ms) の inline `left` / `offsetWidth` / 本来幅を取り直し、**測った幅そのものが位置依存で過小**になっていることを示した (§23)。教訓: 「式は正しい」で止めず、式に入る実測値の取り方まで疑う
 
+## 81. 2.0.0-alpha.51: 呼んで変える書き方に開発用の警告、版の不一致の検出、資料の例を開発用のビルドに統一 (2026-12-18、オーナー承認「alpha.51の予定3項目も承認します。」)
+
+§80 で決まった 3 項目の実装の記録。どれも本番用のビルドの動きは変えない。
+
+- **1. 呼んで変える書き方 (`s.dlg({ open: true })`) に、開発用の警告** (2.0.0-alpha.50 で廃止予定にした。2.0.0 で削除)。
+  - 入れた場所は `src/ui/internal/component.ts` の `guard.part` の「render の外で呼ばれた」分岐の 1 か所。部品ごとに 1 回。
+  - 文は書き直し方を名指しする: 指定が 1 つなら `s.key.open = …`、2 つ以上なら `Object.assign(s.key, { title: …, open: … })`、子なら `s.key.children = […]`。値は出さない (オブジェクトや関数が来るため)。
+  - 知らせないもの: 作るとき、render の中で描くとき (指定を渡しても)、render の外で何も渡さずに呼んだとき (変える物が無い)。
+  - **アプリに置いていない部品では出さない**。host が無いと、render の中か外か分からない (render の中で作った部品を、その場で呼んだ場合も同じ分岐に来る)。そちらは今までどおり「not registered」のエラーが出る。誤った案内を出さないほうを選んだ。
+  - 本番用に残さないための事実 (実測): 開発用の `if` の中で `const` を宣言すると、esbuild は `if (false) { … }` を消さずに残した (`ricdom-ui.iife.min.js` が gzip +170 B)。宣言をやめ、「知らせた」の印は指定の検査と同じ `told` に入れた (変数を足すと +4 B 残る)。結果は 26,744 → 26,740 B。
+  - テスト: 既存のテストで呼ぶ形を使っていた約 35 か所を分けた。呼ぶ形そのものの動きを見るテスト (`partsUnified` の「変える」、`callConvention`、`partAssign` の比較、`partChildrenGiven`、`partProps`) は残し、`allowCallToChange()` (tests/_helpers/console.ts) でこの知らせだけを受け取る。ほかは代入に直した。2.0.0 で削除するときは `allowCallToChange` と `CALL_TO_CHANGE` を使っている所を消す。
+  - 読み直しで見つけた漏れ: SPEC に呼ぶ形の例が 6 か所、ソースのコメント (accordion・collapseBox・splitter・tabs) に 5 か所残っていた。collapseBox の 1 つは JSDoc で、型定義と llms-full.txt に出る。代入に直した。alpha.50 の読み直しは README・GUIDE・SPEC の「規則 2」だけを見ていた。**呼ぶ形を探すときは `\w+\(\{ ?(open|value|size|openFolders|palette)` で文書とソースの全体を引く**。
+- **2. 版の不一致の検出**。開発用の IIFE 2 本 (`ricdom.iife.js`・`ricdom-ui.iife.js`) の footer に 1 文。読み込まれたときに `globalThis.ricdom.version` と `globalThis.ricdomUI.version` を比べ、両方あって違えば `console.warn`。
+  - どちらを先に読んでも、あとから読んだほうが気づく。片方が本番用でも、開発用のほうが気づく (本番用も `version` は持っている)。2 本とも本番用なら気づかない (入れていない。本番用は 0 B)。
+  - ESM / CJS には入れない (1 つのパッケージから両方を読むので、ずれない)。
+  - md-editor は `version` を持たないので比べない。**再検討の条件**: md-editor の版がずれて困ったという報告が出たとき (`version` を足すのは公開 API の追加になる)。
+  - 大きさ (gzip): `ricdom.iife.js` 8,498 → 8,577 B、`ricdom-ui.iife.js` 36,373 → 36,459 B (1. の警告を含む)。
+  - テストは実ブラウザ (`tests/browser/versionMismatch.test.ts`)。dist のファイルの版の文字列を書き換えて、別の版の代わりにする。
+- **3. 資料の例を開発用のビルドに統一** (オーナー「AI向け資料だけでなく、人間向けREADMEも含めて統一してください。開発時は開発用、公開時は本番用という原則を共通にします。」)。
+  - 直した文書: README (英・日)、GUIDE、TUTORIAL (英・日)、サイトのトップ (静的な入口と、それを読んで描く部分)、`docs/llms/llms.md`・`llms-full.md` と `docs/llms/examples/*.html` (→ llms.txt・llms-full.txt)。例の `<script>` は `.iife.js`、各文書に 1 回「公開するときはファイル名に `.min` を足す。動きは同じ」。
+  - **線引き**: 読者が写して書きはじめる例は開発用。サイト自身のページ (`site/*.html` の自分の `<script>`) とサンプル (`examples/*.html`) は、公開している物なので本番用のまま。これも同じ原則の適用 (公開時は本番用)。サンプルを開発用で動かして警告 0 件を見る検査は入れていない。**再検討の条件**: サンプルを写したアプリが、開発用に替えたら警告が出たという報告が出たとき。
+  - 検査: `tests/docsDevBuild.test.ts` (例の `<script>` がすべて `.iife.js`、各文書に `ricdom.iife.min.js` の記述)。`scripts/checkLlms.mjs` は完成したページを 2 回動かす (書いたとおり = 開発用で警告 0 件、`.min` を足した形でも同じ操作が通る)。`scripts/examplesSmoke.mjs` のトップの検査も `.iife.js` に。
+  - llms-full.txt の「Messages and causes」に、1. と 2. の文を足した。
+- **確かめていないこと**: チャットの AI のプレビュー欄が console の警告を見せるか (§80 と同じ)。開発用のファイルのまま公開されたページが増えるか (費用は §80 の事実 3: gzip でコア +3.3 KB、ui +9.7 KB、描画の時間は差が測れない)。
+
 ## 80. AI 4 件の評価 (2 回目) への対応: `palettes`、`closeLabel`、資料は代入を教える、llms.txt だけで書けるようにする (2026-12-18、2.0.0-alpha.50、オーナー決定「1〜5：採用。alpha.50に反映してください。」)
 
 - **きっかけ**: オーナーが 4 つの AI (Grok、Gemini、ChatGPT、Claude) に alpha.49 でリバーシを書かせた。3 件は API の間違い 0・開発用の警告 0。Gemini だけ、サイトのトップの HTML しか読めず、`window.ricdom.ui` と推測して ricdom/ui も CSS も読み込まなかった。

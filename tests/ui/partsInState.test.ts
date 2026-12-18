@@ -1,5 +1,5 @@
 // 状態を持つ部品を state の 1 段目に置けば登録される。
-// 部品の状態は、部品のプロパティで読み (s.dialog.open)、代入するか部品を呼んで変える: s.dialog.open = true / s.dialog({ open: true })。
+// 部品の状態は、部品のプロパティで読み (s.dialog.open)、代入して変える: s.dialog.open = true。
 // dialog は画面に場所の無い部品なので、render では呼ばない (2.0.0-alpha.48、tests/ui/partsNoPlace.test.ts)。
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
@@ -36,7 +36,7 @@ describe('state に置いた部品は、登録される', () => {
     const app = createApp('#app', { dialog: first }, () => ({ tag: 'div' }));
     app.dialog = createDialog({ title: '後' }, '後の本文');
     expect(dispose).toHaveBeenCalledTimes(1);
-    app.dialog({ open: true });
+    app.dialog.open = true;
     app.renderNow();
     expect(dialogEl()?.textContent).toContain('後の本文');
   });
@@ -106,8 +106,8 @@ describe('置き場所の誤りは、黙って動かないのではなく、エ�
   });
 });
 
-describe('部品の状態は、プロパティで読み、部品を呼ぶか代入して変える', () => {
-  it('s.dialog({ open: true }) で開き、部品が自分で閉じたときも s.dialog.open に出て、描き直す', async () => {
+describe('部品の状態は、プロパティで読み、代入して変える', () => {
+  it('s.dialog.open = true で開き、部品が自分で閉じたときも s.dialog.open に出て、描き直す', async () => {
     setupApp();
     let draws = 0;
     const app = createApp('#app', { dialog: createDialog({ title: '題' }, '本文') }, (s) => {
@@ -115,7 +115,7 @@ describe('部品の状態は、プロパティで読み、部品を呼ぶか代�
       return { tag: 'div', children: [{ tag: 'span', id: 'label', children: [s.dialog.open ? '開' : '閉'] }] };
     });
     expect(app.dialog.open).toBe(false);
-    app.dialog({ open: true });
+    app.dialog.open = true;
     app.renderNow();
     expect(dialogEl()).not.toBeNull();
     expect(document.getElementById('label')!.textContent).toBe('開');
@@ -138,15 +138,15 @@ describe('部品の状態は、プロパティで読み、部品を呼ぶか代�
     app.renderNow();
     expect(app.tabs.value).toBe('b');
     expect(document.querySelector('[role="tabpanel"]')!.textContent).toBe('body b');
-    app.tabs({ value: 'a' });
+    app.tabs.value = 'a';
     app.renderNow();
     expect(app.tabs.value).toBe('a');
     expect(document.querySelector('[role="tabpanel"]')!.textContent).toBe('body a');
 
     expect(app.split.size).toBe(300);
     expect(app.split.open).toBe(true); // 渡していない値は、最初の描画で既定に決まる
-    app.split({ size: 200 });
-    app.split({ open: false });
+    app.split.size = 200;
+    app.split.open = false;
     app.renderNow();
     expect(app.split.size).toBe(200);
     expect(app.split.open).toBe(false);

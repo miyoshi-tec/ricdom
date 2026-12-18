@@ -3,7 +3,9 @@
 //
 //   1. コードの断片 (```js と ```ts) を、いまのソースの型で検査する。```js wrong は誤りの例なので飛ばす
 //   2. ```html のうち、<!doctype で始まる完成したページを、実ブラウザで開いて操作する。CDN の URL は、
-//      手元の dist/ に差し替える (公開前の版は CDN に無いため)。それ以外の外部への要求は失敗にする
+//      手元の dist/ に差し替える (公開前の版は CDN に無いため)。それ以外の外部への要求は失敗にする。
+//      ページは開発用のファイル (.iife.js) を読み込む (2.0.0-alpha.51、設計書 §80)。書いたとおりに動かして
+//      警告が 0 件であることと、公開するときの形 (.iife.min.js に替えた形) でも同じ操作が通ることを見る
 //   3. CDN の URL が指すファイルと、リポジトリの中を指すリンクの先が、実際にある
 //   --online を付けると、外のリンクも含めて、すべての URL が 200 を返すか確かめる (公開した後に使う)
 
@@ -235,33 +237,39 @@ const seen = new Set();
 for (const html of pages) {
   const title = /<title>(.*?)<\/title>/.exec(html)?.[1] ?? '(題名なし)';
   seen.add(title);
-  const context = await browser.newContext({ viewport: { width: 1000, height: 800 } });
-  const page = await context.newPage();
-  const problems = [];
-  page.on('pageerror', (e) => problems.push(`例外: ${e.message}`));
-  // 開発用の警告が出る書き方も誤りとする (読み込むファイルを、警告の出る .iife.js に差し替える)
-  page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('window.hljs')) problems.push(`console: ${m.text()}`); });
-  await page.route('**/*', (route) => {
-    const url = route.request().url();
-    if (url === 'http://llms.test/') return route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' });
-    if (url === 'http://llms.test/favicon.ico') return route.fulfill({ status: 204 });
-    const file = url.startsWith(CDN) && url.slice(CDN.length);
-    if (file && existsSync(file)) return route.fulfill({ body: readFileSync(file.replace('.iife.min.js', '.iife.js')), contentType: MIME[file.split('.').pop()] });
-    problems.push(`読めない URL: ${url}`);
-    return route.abort();
-  });
-  try {
-    await page.goto('http://llms.test/');
-    if (!SCENARIOS[title]) throw new Error('操作の手順が SCENARIOS に無い');
-    await SCENARIOS[title](page);
-    await page.setViewportSize({ width: 360, height: 700 });
-    await settle(page);
-    expect(await noOverflow(page), '幅 360px で横にはみ出す');
-  } catch (e) {
-    problems.push(e.message.split('\n')[0]);
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((src) => src.startsWith(CDN));
+  if (!scripts.length || scripts.some((src) => !src.endsWith('.iife.js'))) errors.push(`ページ「${title}」: 例は開発用のファイル (.iife.js) を読み込む: ${scripts.join(', ')}`);
+  // '開発用' は書いたとおり。'本番用' は、公開するときの形 (ファイル名に .min を足した形)
+  for (const build of ['開発用', '本番用']) {
+    const context = await browser.newContext({ viewport: { width: 1000, height: 800 } });
+    const page = await context.newPage();
+    const problems = [];
+    page.on('pageerror', (e) => problems.push(`例外: ${e.message}`));
+    // 開発用の警告が出る書き方も誤りとする
+    page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('window.hljs')) problems.push(`console: ${m.text()}`); });
+    await page.route('**/*', (route) => {
+      const url = route.request().url();
+      if (url === 'http://llms.test/') return route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' });
+      if (url === 'http://llms.test/favicon.ico') return route.fulfill({ status: 204 });
+      const written = url.startsWith(CDN) && url.slice(CDN.length);
+      const file = written && build === '本番用' ? written.replace('.iife.js', '.iife.min.js') : written;
+      if (file && existsSync(file)) return route.fulfill({ body: readFileSync(file), contentType: MIME[file.split('.').pop()] });
+      problems.push(`読めない URL: ${url}`);
+      return route.abort();
+    });
+    try {
+      await page.goto('http://llms.test/');
+      if (!SCENARIOS[title]) throw new Error('操作の手順が SCENARIOS に無い');
+      await SCENARIOS[title](page);
+      await page.setViewportSize({ width: 360, height: 700 });
+      await settle(page);
+      expect(await noOverflow(page), '幅 360px で横にはみ出す');
+    } catch (e) {
+      problems.push(e.message.split('\n')[0]);
+    }
+    errors.push(...problems.map((p) => `ページ「${title}」(${build}): ${p}`));
+    await context.close();
   }
-  errors.push(...problems.map((p) => `ページ「${title}」: ${p}`));
-  await context.close();
 }
 await browser.close();
 for (const title of Object.keys(SCENARIOS)) if (!seen.has(title)) errors.push(`SCENARIOS の「${title}」が、文書に無い`);
@@ -287,4 +295,4 @@ if (errors.length) {
   console.error(`[check-llms] ${errors.length} 件:\n  ${errors.join('\n  ')}`);
   process.exit(1);
 }
-console.log(`[check-llms] OK: 断片 ${snippets.length} 個を型検査、ページ ${pages.length} 枚を実ブラウザで操作、URL ${urls.size} 個`);
+console.log(`[check-llms] OK: 断片 ${snippets.length} 個を型検査、ページ ${pages.length} 枚を実ブラウザで操作 (開発用と本番用)、URL ${urls.size} 個`);

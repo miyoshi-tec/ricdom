@@ -5,6 +5,64 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.51] — the development build reports the deprecated call and two files of different versions; the examples load the development build
+
+No app has to change for this version. An app that still changes a component by calling it
+outside `render` now sees one warning for each such component in the development build.
+
+### Added
+
+- **The development build tells you when `ricdom` and `ricdom/ui` are of different versions.**
+  Two `<script>` tags with different versions in their URLs fail in ways that are hard to read
+  (something that only the newer file has is `undefined`). `ricdom.iife.js` and
+  `ricdom-ui.iife.js` now compare `ricdom.version` with `ricdomUI.version` when they load:
+
+  ```
+  ricdom: ricdom is 2.0.0-alpha.50 and ricdom/ui is 2.0.0-alpha.51. Load the same version of both files.
+  ```
+
+  The file that is loaded second notices, in either order, and also when the other file is a
+  `.min` one. The check is one statement at the end of the two development files. The `.iife.min.js`
+  files do not have it. The ESM/CJS builds do not need it: both come
+  from one package. `ricdom-md-editor` has no `version` and is not compared.
+
+### Changed
+
+- **The development build warns when a component is changed by calling it outside `render`**
+  (deprecated in `2.0.0-alpha.50`), once for each component, and names the assignment to write:
+
+  ```
+  ricdom: a createDialog() component was called outside render to change it. This form is deprecated and 2.0.0 removes it. Assign instead: s.key.open = …
+  ```
+
+  For several props it names `Object.assign(s.key, { title: …, open: … })`, for children
+  `s.key.children = […]`. The call still does what it did; `2.0.0` removes it. Not reported:
+  making a component, drawing one in `render` (with or without props), and a call outside
+  `render` that passes nothing. A component that is not registered with an app gets the
+  "not registered" error as before, not this warning.
+- Sizes (gzip): `ricdom-ui.iife.min.js` 26,744 → 26,740 B, `ricdom.iife.min.js` 5,318 B (no
+  change). Development files: `ricdom.iife.js` 8,498 → 8,577 B, `ricdom-ui.iife.js`
+  36,373 → 36,459 B.
+
+### Documentation
+
+- **Every example loads the development build** (`ricdom.iife.js`, `ricdom-ui.iife.js`), and each
+  document says once that you add `.min` to the file names when you publish. One principle for
+  all documents, for people and for AI tools: develop with the development build, publish the
+  production build. This covers the README (English and Japanese), the guide, the tutorial
+  (English and Japanese), the top page of the site, `llms.txt` and `llms-full.txt`. Why: the six
+  pages that AIs wrote in the tests all loaded only the `.min` files, because the examples did;
+  of 19 pages with a planted mistake, the production build reported 7 and the development build
+  13. Both builds behave the same (`2.0.0-alpha.49`), so the file name is the only thing to
+  change. The pages of the site itself and the sample pages in `examples/` are published pages
+  and keep loading the `.min` files.
+- `npm run check:llms` opens every complete page of `llms.txt` and `llms-full.txt` twice: as
+  written (development build, no warning allowed) and with `.min` added (the form you publish).
+- `llms-full.txt` lists the two new messages under "Messages and causes".
+- The specification still showed the deprecated call in six places (`app.tabs({ value })`,
+  `s.dlg({ open: true, returnFocus })`, `s.split({ size })`, `s.tweak({ openFolders })`, and the
+  paragraph on several props at once). They now show the assignment.
+
 ## [2.0.0-alpha.50] — `palettes`, `closeLabel`; the documents teach assignment; `llms.txt` is enough for an ordinary app
 
 From a second test in which four AIs wrote a Reversi game with `2.0.0-alpha.49`. Three of them made

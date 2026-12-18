@@ -25,7 +25,7 @@
 //
 // 使い方:
 //   置く: createApp('#app', { box: createUiCollapseBox({ open: false }, ...中身) }, …)
-//   描く: s.box()   変える: s.box({ open: true })
+//   描く: s.box()   変える: s.box.open = true
 //   複数 (1 つの部品を行ごとに使う、sparse animation): 描くときに key と open と中身を毎回渡す
 //     ul(sorted.map((f) => animating.has(f.path)
 //       ? s.box({ key: f.path, open: animating.get(f.path) }, row)
@@ -41,7 +41,7 @@ export type CollapseBoxDirection = 'vertical' | 'horizontal' | 'both';
 export interface CollapseBoxProps {
   /** 複数インスタンス識別用のキー (省略時 '_default') */
   key?: string;
-  /** 中身を見せるか (既定 false)。この部品は開くボタンを描かないので、アプリが変える: `s.box({ open: true })` */
+  /** 中身を見せるか (既定 false)。この部品は開くボタンを描かないので、アプリが変える: `s.box.open = true` */
   open?: boolean;
   /** 伸び縮みする向き (既定 'vertical') */
   direction?: CollapseBoxDirection;

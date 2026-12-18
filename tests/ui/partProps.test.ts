@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiMdEditor } from '../../src/mdEditor/index.js';
 import * as ui from '../../src/ui/index.js';
-import { captureConsole, type CapturedConsole } from '../_helpers/console.js';
+import { CALL_TO_CHANGE, captureConsole, type CapturedConsole } from '../_helpers/console.js';
 import { setupApp } from '../_helpers/dom.js';
 
 type Loose = (...args: unknown[]) => any;
@@ -35,7 +35,9 @@ const use = (when: When, create: unknown, ...args: unknown[]): string[] => {
   app.unmount();
   const got = messages();
   expect(got.filter((m) => m.includes(NO_PLACE)).length).toBe(noPlace && when === '描くとき' ? 1 : 0);
-  return got.filter((m) => !m.includes(NO_PLACE));
+  // 「変えるとき」は、廃止予定の書き方 (部品を呼ぶ) で渡している。その知らせも 1 回出る (callToChangeDeprecated.test.ts が見る)
+  expect(got.filter((m) => m.includes(CALL_TO_CHANGE)).length).toBe(when === '変えるとき' ? 1 : 0);
+  return got.filter((m) => !m.includes(NO_PLACE) && !m.includes(CALL_TO_CHANGE));
 };
 const draw = (create: unknown, ...args: unknown[]): string[] => use('描くとき', create, ...args);
 const WHEN: When[] = ['作るとき', '変えるとき', '描くとき'];

@@ -13,7 +13,7 @@
 //
 // 使い方:
 //   置く: createApp('#app', { split: createUiSplitter({ side: nav, size: 240, onSizeChange: (px) => save(px) }, 本文) }, …)
-//   描く: s.split()   変える: s.split({ open: false })   読む: s.split.size
+//   描く: s.split()   変える: s.split.open = false   読む: s.split.size
 //   アプリが値を持つ: createUiSplitter({ side: nav, open: (s) => s.nav, onOpenChange: (next) => { app.nav = next; } }, 本文)
 
 import type { RicNode } from '../types.js';

@@ -15,8 +15,8 @@ llms.txt の原稿。書き出すのは scripts/build-llms.mjs (npm run build:ll
 <link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
 <style>body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; }</style>
 <div id="app"></div>
-<script src="{{cdn}}/ricdom.iife.min.js"></script>
-<script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
+<script src="{{cdn}}/ricdom.iife.js"></script>
+<script src="{{cdn}}/ricdom-ui.iife.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { bindInput, createTheme, createToast, uiButton, uiPanel, uiRow } = ricdomUI;
@@ -35,7 +35,7 @@ llms.txt の原稿。書き出すのは scripts/build-llms.mjs (npm run build:ll
 </script>
 ```
 
-- Load it from the CDN with the exact version, as above; the globals are `ricdom` and `ricdomUI`. Do not copy the library into the page.
+- Load it from the CDN with the exact version, as above; the globals are `ricdom` and `ricdomUI`. Do not copy the library into the page. `ricdom.iife.js` and `ricdom-ui.iife.js` are the development build: the same behaviour, plus warnings in the console that start with `ricdom: `. Write and test until there is none. To publish, add `.min` to both names (`ricdom.iife.min.js`, `ricdom-ui.iife.min.js`); nothing else changes.
 - HTML tags (`tags.div`, `tags.button`, any tag), components (`uiButton`) and your own (`const card = component((props, children) => …)`) are all called as `f(props?, ...children)`. The props can be left out. Content is never a `children` prop. A child is a string, a number, a node, an array of children, or `null` / `undefined` / `false`, which show nothing: `s.busy && 'Saving…'`.
 - Attribute and event names are those of HTML, in lowercase: `class`, `for`, `onclick`. A handler gets the DOM event. `true` writes an attribute without a value and `false` removes it (`disabled: s.busy`); `value`, `checked` and `selected` are set as DOM properties; `aria-*` takes a string. `style` is an object, with the units written out: `{ marginTop: '8px' }`.
 - An assignment to the state draws again: `s.count += 1`, `s.user.name = 'x'`, `s.items.push(x)`, `s.items[0] = x`. Deeper changes (`s.items[0].done = true`) and changes inside `Map` and `Set` do not: assign a new array or object. Several assignments make one draw, in the next frame, and only what differs is changed in the page. `createApp` returns the same state, for code outside `render`: `const app = createApp(…); app.count += 1;`.
@@ -60,8 +60,8 @@ The second app uses the components that live in the state: tabs, a dialog with a
 <link rel="stylesheet" href="{{cdn}}/ricdom-ui.css">
 <style>body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; }</style>
 <div id="app"></div>
-<script src="{{cdn}}/ricdom.iife.min.js"></script>
-<script src="{{cdn}}/ricdom-ui.iife.min.js"></script>
+<script src="{{cdn}}/ricdom.iife.js"></script>
+<script src="{{cdn}}/ricdom-ui.iife.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { bindCheckbox, bindInput, bindSelect, createDialog, createMenu, createTheme, createUiTabs, palettes, uiButton, uiCol, uiPanel, uiRow, uiText } = ricdomUI;

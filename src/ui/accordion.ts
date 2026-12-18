@@ -9,14 +9,14 @@
 //     ネイティブ挙動でそのまま満たされる (v1 も元々 `<button>` を使っていたため無料)。
 //   - `label` に文字列だけでなくノード (アイコン混在等) を渡せる契約は v1 から継承。
 //   - 開いている項目は `value` (key の配列、tabs の `value` と同じ名前)。`onValueChange(next, { key })` に
-//     「次の状態の全体」を渡す。外から変えるときは、部品を呼ぶ: `s.acc({ value: [...] })` (設計書 §70)。
+//     「次の状態の全体」を渡す。外から変えるときは代入: `s.acc.value = [...]` (設計書 §70・§72)。
 //
 // アニメーション: `grid-template-rows: 0fr → 1fr` のトリックで auto 高さに対して
 // アニメーションする (scrollHeight 計測不要、v1 継承)。
 //
 // 使い方:
 //   置く: createApp('#app', { acc: createUiAccordion({ value: ['a'], items: [{ key: 'a', label: 'A', children: … }] }) }, …)
-//   描く: s.acc()   変える: s.acc({ value: ['a', 'b'] })   読む: s.acc.value
+//   描く: s.acc()   変える: s.acc.value = ['a', 'b']   読む: s.acc.value
 //   アプリが値を持つ: createUiAccordion({ items, value: (s) => s.sections, onValueChange: (next) => { app.sections = next; } })
 
 import type { RicNode } from '../types.js';

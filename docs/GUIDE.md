@@ -40,7 +40,7 @@ One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom.iife.js"></script>
 <script>
   const { div } = ricdom.tags;
 
@@ -52,13 +52,15 @@ Every `<script src>` and `<link href>` in this guide loads from that CDN (jsDeli
 serves the files of the npm package). The version is written out in full on purpose: ricdom
 is in alpha, and a range such as `ricdom@2` does not match a pre-release.
 
-While developing, load `ricdom.iife.js` instead (the same URL without `.min`) — the unminified
-build with dev-mode warnings (a prop that does not exist, duplicate keys, invalid theme names)
-enabled. Ship `.iife.min.js`, which has that code removed. The same pair exists for `ricdom-ui`.
+The examples in this guide load the **development build**, `ricdom.iife.js`: it behaves the same
+as the production build and also warns in the console about common mistakes (a prop that does
+not exist, duplicate keys, invalid theme names, two files of different versions). Every message
+starts with `ricdom: `. When you publish, load `ricdom.iife.min.js` (the same URL with `.min`),
+which has that code removed. The same pair exists for `ricdom-ui` and `ricdom-md-editor`.
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
 (`import { createApp, tags } from 'ricdom'`). Native ES modules work without a bundler too, from
-`https://esm.sh/ricdom@2.0.0-alpha.50`.
+`https://esm.sh/ricdom@2.0.0-alpha.51`.
 
 For an app that has to work offline, or that should not depend on a CDN, keep your own copy
 of the files: see [Which way to load ricdom](#which-way-to-load-ricdom) below.
@@ -88,14 +90,14 @@ down, should carry its own copy.
 `node_modules/ricdom/dist/`:
 
 ```sh
-npm install --save-dev --save-exact ricdom@2.0.0-alpha.50
+npm install --save-dev --save-exact ricdom@2.0.0-alpha.51
 ```
 
 | File | What it is |
 |---|---|
-| `ricdom.iife.min.js` | the core (`ricdom.iife.js` while developing) |
-| `ricdom-ui.iife.min.js` and `ricdom-ui.css` | the components (`ricdom-ui.iife.js` while developing) |
-| `ricdom-md-editor.iife.min.js` | the Markdown editor (§10) |
+| `ricdom.iife.js` | the core (`ricdom.iife.min.js` when you publish) |
+| `ricdom-ui.iife.js` and `ricdom-ui.css` | the components (`ricdom-ui.iife.min.js` when you publish) |
+| `ricdom-md-editor.iife.js` | the Markdown editor, §10 (`ricdom-md-editor.iife.min.js` when you publish) |
 
 Then point `<script src>` and `<link href>` at your copies.
 
@@ -115,8 +117,9 @@ Then point `<script src>` and `<link href>` at your copies.
   things, so move to a new version on purpose.
 
 **An Electron app without a bundler** can also skip the copy and point at the package
-directly (`<script src="../node_modules/ricdom/dist/ricdom.iife.min.js">`). In that case put
-ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.50`): packagers such as
+directly (`<script src="../node_modules/ricdom/dist/ricdom.iife.js">`, and `.iife.min.js` in the
+app you package). In that case put
+ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.51`): packagers such as
 electron-builder leave `devDependencies` out of the app.
 
 To run the sample pages in `examples/`, get the source and build it once: see the
@@ -274,9 +277,9 @@ warning is for.
 two-way case. Add the UI package:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-ui.iife.js"></script>
 ```
 
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
@@ -396,7 +399,7 @@ read like an object:
 |---|---|---|
 | Make | `createDialog(props, ...children)`, in the state | The component starts with these settings and this content. Props that are required are required here (the types say which) |
 | Draw | `s.tabs()`, inside `render`, where it shows on the page | Returns the node to put in the tree, from what the component holds. Only a `createUi…` component has a place on the page; a `create…` one is not called in `render` |
-| Change | `s.dlg.open = true`, outside `render` (an event handler, a timer, a `fetch` callback) | The prop is stored and the component asks for a new draw. Several props at once: `Object.assign(s.dlg, { title: 'About', open: true })`. `s.dlg.children = [...]` replaces the content, and an empty array empties it. Calling the component with props outside `render` (`s.dlg({ open: true })`) still does the same in this version and is deprecated: the next version warns in the development build, and `2.0.0` removes it |
+| Change | `s.dlg.open = true`, outside `render` (an event handler, a timer, a `fetch` callback) | The prop is stored and the component asks for a new draw. Several props at once: `Object.assign(s.dlg, { title: 'About', open: true })`. `s.dlg.children = [...]` replaces the content, and an empty array empties it. Calling the component with props outside `render` (`s.dlg({ open: true })`) still does the same and is deprecated: the development build warns once for each component (since `2.0.0-alpha.51`), and `2.0.0` removes it |
 | Read | `s.dlg.open`, `s.tabs.value` | What it holds now |
 
 ```js
@@ -1146,10 +1149,10 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 `ricdom/ui`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-md-editor.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-md-editor.iife.js"></script>
 ```
 
 `ricdomMdEditor.createUiMdEditor` is then available as its own global — see

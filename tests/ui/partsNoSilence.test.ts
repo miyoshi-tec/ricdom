@@ -79,9 +79,9 @@ describe('部品が決める既定値は、作った時から props にある', 
     setupApp();
     const seen: unknown[][] = [];
     const app = createApp('#app', { dlg: createDialog({ onOpenChange: (...a: unknown[]) => seen.push(a) }, 'x') }, (s) => s.dlg());
-    app.dlg({ open: false });
+    app.dlg.open = false;
     expect(seen).toEqual([]);
-    app.dlg({ open: true });
+    app.dlg.open = true;
     expect(seen).toEqual([[true, { reason: 'api' }]]);
   });
 });

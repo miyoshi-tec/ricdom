@@ -372,7 +372,7 @@ describe('createUiTweakPanel: folder 開閉', () => {
     const header = app.querySelector('.ric-tweak-folder__header') as HTMLElement;
     expect(header.getAttribute('aria-expanded')).toBe('false');
 
-    tweak({ openFolders: ['nested'] });
+    tweak.openFolders = ['nested'];
     await flush();
     expect(header.getAttribute('aria-expanded')).toBe('true');
     expect(calls).toEqual([[['nested'], { reason: 'api' }]]);

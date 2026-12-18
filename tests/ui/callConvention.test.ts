@@ -4,7 +4,7 @@ import { createApp } from '../../src/app.js';
 import * as ui from '../../src/ui/index.js';
 import { createUiMdEditor } from '../../src/mdEditor/index.js';
 import { warnHljsMissing } from '../../src/ui/internal/hljs.js';
-import { captureConsole } from '../_helpers/console.js';
+import { allowCallToChange, captureConsole } from '../_helpers/console.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 import type { RicNode } from '../../src/types.js';
 
@@ -55,7 +55,7 @@ describe('子を取る、状態を持つ部品', () => {
   // open のある 3 つ (dialog・menu・popover) は画面に場所の無い部品で、render では呼ばない (2.0.0-alpha.48、設計書 §77)。
   // 残りの 3 つ (createUi…) は、render で呼んだ場所に出る
   const cases: Record<string, { create: AnyFn; props: object; open?: (p: never) => void }> = {
-    createDialog: { create: ui.createDialog as AnyFn, props: {}, open: (p: ui.DialogInstance) => { p({ open: true }); } },
+    createDialog: { create: ui.createDialog as AnyFn, props: {}, open: (p: ui.DialogInstance) => { p.open = true; } },
     createMenu: { create: ui.createMenu as AnyFn, props: {}, open: (p: ui.MenuInstance) => p.openAt({ x: 1, y: 1 }) },
     createPopover: { create: ui.createPopover as AnyFn, props: {}, open: (p: ui.PopoverInstance) => p.openAt({ x: 1, y: 1 }) },
     createUiTooltip: { create: ui.createUiTooltip as AnyFn, props: { content: 'c' } },
@@ -92,7 +92,9 @@ describe('子を取る、状態を持つ部品', () => {
     app.unmount();
   });
 
+  // 廃止予定の書き方 (2.0.0 で削除)。それまでは、作るとき・描くときと同じ受け取り方をする
   it.each(pairs(Object.keys(cases)))('%s: render の外で変えるときに %s', async (name, form) => {
+    allowCallToChange();
     setupApp();
     const { create, props, open } = cases[name]!;
     const app = createApp('#app', { part: create(props, '前の子') as AnyFn }, (s) => (open ? null : (s.part() as RicNode)));

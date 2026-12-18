@@ -150,11 +150,13 @@ Now, let's look at some actual code.
 First, load ricdom. It takes one `<script>` tag. Your page needs no build.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom.iife.js"></script>
 ```
 
 (This loads the file from jsDelivr, a CDN that serves the files of the npm package. There is
-nothing to install. The version is written out in full on purpose: ricdom is in alpha, and a range
+nothing to install. `ricdom.iife.js` is the development build: it tells you about common mistakes
+in the browser's console. When you publish your page, change the name to `ricdom.iife.min.js`, a
+smaller file that behaves the same and has no warnings. The version is written out in full on purpose: ricdom is in alpha, and a range
 such as `ricdom@2` does not match a pre-release. This is the quickest way to try ricdom. For an app
 that has to work without a network connection, install the package from npm, copy the file from
 `node_modules/ricdom/dist/` into your app, and point `src` at your copy:
@@ -817,9 +819,9 @@ lines. `createTheme()` is the theme, which decides the colors and sizes of the c
 component too, and placed in the state, it themes the app.
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-ui.iife.js"></script>
 ```
 
 There are four rules.

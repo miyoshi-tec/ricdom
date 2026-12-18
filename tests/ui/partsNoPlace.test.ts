@@ -227,11 +227,11 @@ describe('画面に場所の無い部品を render で呼ぶと、開発用の�
     expect(noPlace().filter((w) => w.includes('createTheme'))).toHaveLength(1);
   });
 
-  it('render の外で呼ぶのは、指定を変えること (知らせない)', () => {
+  it('render の外で指定を変えるのは、描くことではない (知らせない)', () => {
     setupApp();
     const app = createApp('#app', { dlg: createDialog({ title: 't' }, 'body'), theme: createTheme({ palette: 'dark' }) }, () => 'page');
-    app.dlg({ title: 'u' });
-    app.theme({ palette: 'light' });
+    app.dlg.title = 'u';
+    app.theme.palette = 'light';
     expect(app.dlg.title).toBe('u');
     expect(noPlace()).toEqual([]);
   });

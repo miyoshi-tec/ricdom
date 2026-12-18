@@ -95,13 +95,13 @@ describe('createUiSplitter: 部品が開閉を持つ', () => {
     expect(app.querySelector('.ric-splitter__side')!.className).toContain('ric-splitter__side--collapsed');
   });
 
-  it('render の外で split({ open: false }) と呼んでも、同じように切り替わる', async () => {
+  it('render の外で split.open = false と書いても、同じように切り替わる', async () => {
     const app = setupApp();
     let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split({}) : null));
     split = place(handle, createUiSplitter());
     await flush();
-    split!({ open: false });
+    split!.open = false;
     await flush();
     expect(split!.open).toBe(false);
     expect(app.querySelector('.ric-splitter')!.className).toContain('ric-splitter--collapsed');
@@ -131,7 +131,7 @@ describe('createUiSplitter: 描くたびに open を渡す (アプリが状態�
     await flush();
     expect(calls).toEqual([false]);
     expect(split!.open).toBe(true);
-    split!({ open: false }); // render の外からの変更も onOpenChange に届く
+    split!.open = false; // render の外からの変更も onOpenChange に届く
     expect(calls).toEqual([false, false]);
     await flush();
     // アプリが open を変えない限り見た目は変わらない (次の描画で、渡した値に戻る)
@@ -231,7 +231,7 @@ describe('createUiSplitter: 大きさ', () => {
     const app = setupApp();
     const handle = createApp('#app', { split: createUiSplitter({ side: 'S' }, 'M') }, (s) => s.split());
     await flush();
-    handle.split({ size: 320 });
+    handle.split.size = 320;
     handle.renderNow();
     expect((app.querySelector('.ric-splitter__side') as HTMLElement).style.flexBasis).toBe('320px');
   });

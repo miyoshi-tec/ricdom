@@ -14,7 +14,7 @@
 //
 // 使い方:
 //   置く: createApp('#app', { tabs: createUiTabs({ items: [{ key:'a', label:'A', children:[...] }, ...] }) }, …)
-//   描く: s.tabs()   変える: s.tabs({ value: 'b' })   読む: s.tabs.value
+//   描く: s.tabs()   変える: s.tabs.value = 'b'   読む: s.tabs.value
 //   アプリが値を持つ: createUiTabs({ items, value: (s) => s.tab, onValueChange: (next) => { app.tab = next; } })
 
 import type { RicNode } from '../types.js';

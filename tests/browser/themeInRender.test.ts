@@ -46,7 +46,7 @@ describe('テーマを state から決める: render の中で applyTheme を呼
     expect(getComputedStyle(document.body).backgroundColor).not.toBe(lightBg);
 
     // dialog は portal (最前面の層) に出るが、色の変数は body から届く
-    app.dlg({ open: true });
+    app.dlg.open = true;
     const dlg = await dialogOpened();
     const bodyVar = getComputedStyle(document.body).getPropertyValue('--ric-color-bg');
     expect(bodyVar).not.toBe('');

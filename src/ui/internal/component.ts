@@ -239,8 +239,26 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
       known = table as Record<string, PropShape> | false;
       let gave = false; // 今の呼び出しで子の引数を書いたか (下の inst が、component() に渡す前に数える)
       const call = component<any, unknown>((props, children) => {
-        // render の外で呼ばれた = 変えるだけ。プロパティへの代入と同じ入口 (update) を通る
+        // render の外で呼ばれた = 変えるだけ。プロパティへの代入と同じ入口 (update) を通る。
+        // この書き方は廃止予定 (2.0.0-alpha.50)。開発用のビルドは、部品ごとに 1 回、代入での書き方を知らせる。
+        // 2.0.0 でこの分岐ごと削除する (設計書 §80)。何も渡さない呼び出しは、変える物が無いので知らせない。
+        // アプリに置いていない部品は、render の中か外か分からない。そちらは下の update が「置いていない」と知らせる
+        // この if の中では const / let を宣言しない: 宣言があると、本番用のビルドで esbuild が if (false) の中身を
+        // 消さずに残す (実測で ricdom-ui.iife.min.js が gzip +170 バイト)。宣言が無ければ、文ごと消える。
+        // 「知らせた」の印 '()' は、指定の検査と同じ told に入れる (指定の名前と重ならない文字列。変数や定数を増やすと本番用に残る)
         if (!guard.host?.rendering) {
+          if ((bakedDevMode ?? isDevMode()) && guard.host && !told.has('()') && (gave || Object.keys(props).length)) {
+            told.add('()');
+            console.warn(
+              `ricdom: a ${componentName}() component was called outside render to change it. This form is deprecated and 2.0.0 removes it. Assign instead: ${
+                Object.keys(props).length + (gave ? 1 : 0) > 1
+                  ? `Object.assign(s.key, { ${[...Object.keys(props).map((k) => `${k}: …`), ...(gave ? ['children: […]'] : [])].join(', ')} })`
+                  : gave
+                    ? 's.key.children = […]'
+                    : `s.key.${Object.keys(props)[0]} = …`
+              }`,
+            );
+          }
           guard.update(props, gave ? children : undefined);
           return null;
         }

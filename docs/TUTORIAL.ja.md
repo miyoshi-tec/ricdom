@@ -129,11 +129,12 @@ ricdom が扱うのは、このオブジェクトです。このオブジェク�
 まず、ricdom を読み込みます。`<script>` 1 本です。あなたのページにビルドは要りません。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom.iife.js"></script>
 ```
 
 (jsDelivr という CDN から読み込んでいます。npm のパッケージの中のファイルを、そのまま配っているサービスです。
-インストールは要りません。ricdom は alpha 版なので、URL には版を全部書いてください。`ricdom@2` のような書き方は、
+インストールは要りません。`ricdom.iife.js` は開発用のファイルで、よくある間違いをブラウザのコンソールに知らせます。
+ページを公開するときは、名前を `ricdom.iife.min.js` に変えます。動きは同じで、警告の無い、小さいファイルです。ricdom は alpha 版なので、URL には版を全部書いてください。`ricdom@2` のような書き方は、
 正式版より前の版には当たりません。これは、試すのにいちばん早い方法です。ネットワークなしで動かすアプリでは、
 npm からパッケージをインストールして、`node_modules/ricdom/dist/` のファイルをアプリの中にコピーし、
 `src` をそのコピーに向けます。選び方は、ガイドの [Which way to load ricdom](GUIDE.md#which-way-to-load-ricdom) (英語) にあります。)
@@ -744,9 +745,9 @@ ricdom.createApp('#app', {
 テーマです。これも部品で、state に置くと、そのアプリにテーマが当たります。
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.iife.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-ui.iife.js"></script>
 ```
 
 規則は 4 つです。

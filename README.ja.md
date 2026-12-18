@@ -27,7 +27,7 @@ English version: [README.md](README.md)
   そのあとで [最初に知っておく 2 つの規則](#最初に知っておく-2-つの規則)。
 - **AI にアプリを作らせる** → <https://miyoshi-tec.github.io/ricdom/llms-full.txt> と、作りたいアプリの説明を渡してください。
   全部の関数と部品、完成したサンプルが、この 1 ファイルに入っています (英語)。この URL はいつも最新の版です。
-  版を固定した文書は <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/llms-full.txt> にあります。
+  版を固定した文書は <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/llms-full.txt> にあります。
 - **RicDOM v1 のアプリを移行する** → v2 は v1 とソース互換ではありません。v1 と違う点は
   [ガイド](docs/GUIDE.md) (英語) の該当する章に書いてあり、変更の全部は [CHANGELOG.md](CHANGELOG.md) にあります。
   v1 と v2 を並べた比較は [docs/V1_VS_V2.ja.md](docs/V1_VS_V2.ja.md) にあります。
@@ -43,7 +43,7 @@ English version: [README.md](README.md)
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Counter</title>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom.iife.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -62,10 +62,10 @@ English version: [README.md](README.md)
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hello</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-ui.css">
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom.iife.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.50/dist/ricdom-ui.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.51/dist/ricdom-ui.iife.js"></script>
 <script>
   const { bindInput, createDialog, createTheme, uiButton, uiRow } = ricdomUI;
 
@@ -80,8 +80,9 @@ English version: [README.md](README.md)
 </script>
 ```
 
-開発中は、同じフォルダの `ricdom.iife.js` と `ricdom-ui.iife.js` (非 minify、dev 警告あり) を読み込み、配布には
-`.iife.min.js` を使います。
+2 つの例は、**開発用のファイル** (`ricdom.iife.js`・`ricdom-ui.iife.js`) を読み込んでいます。動きは本番用と同じで、
+よくある間違いをコンソールに知らせます (どの文も `ricdom: ` で始まります)。ページを公開するときは、2 つの
+ファイル名に `.min` を足します (`ricdom.iife.min.js`・`ricdom-ui.iife.min.js`)。警告のコードを除いた、小さいファイルです。
 
 bundler を使う場合は、パッケージをインストールして import します。
 
@@ -98,7 +99,7 @@ const { button, div, output } = tags;
 bundler なしで、ブラウザの ES モジュールとして読み込むこともできます。
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.50';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.51';
 ```
 
 **ricdom は alpha 版です。CDN の URL には、上のように版を全部書いてください。** `ricdom@2` のような

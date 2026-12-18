@@ -169,7 +169,7 @@ describe('createUiAccordion: 最初の value', () => {
     acc = place(handle, createUiAccordion({ items: ITEMS, onValueChange: (...a: unknown[]) => calls.push(a) }));
     await flush();
 
-    acc({ value: ['a'] });
+    acc.value = ['a'];
     await flush();
     expect(app.querySelectorAll('.ric-accordion__header')[0]!.getAttribute('aria-expanded')).toBe('true');
     expect(calls).toEqual([[['a'], { reason: 'api' }]]);

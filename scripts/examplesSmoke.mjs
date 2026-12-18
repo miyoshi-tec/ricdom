@@ -364,7 +364,8 @@ const checkLanding = async (browser, baseUrl) => {
   // 「まず動かす」: α 版であること、版を固定した例、npm の入れ方が、トップで読める。
   const version = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8')).version;
   const start = (await page.locator('.site-start').textContent().catch(() => '')) ?? '';
-  if (!start.includes(`cdn.jsdelivr.net/npm/ricdom@${version}/dist/ricdom.iife.min.js`)) issues.push(`「まず動かす」に、版 ${version} を固定した例がない`);
+  // 例は開発用のファイルを読み込む (2.0.0-alpha.51、tests/docsDevBuild.test.ts)
+  if (!start.includes(`cdn.jsdelivr.net/npm/ricdom@${version}/dist/ricdom.iife.js`)) issues.push(`「まず動かす」に、版 ${version} を固定した例がない`);
   if (!start.includes('npm install ricdom@alpha')) issues.push('「まず動かす」に npm install ricdom@alpha がない');
   const alpha = (await page.locator('.site-alpha').textContent().catch(() => '')) ?? '';
   if (!alpha.includes(version)) issues.push(`α 版の注意書きに、いまの版 ${version} がない`);
@@ -403,7 +404,7 @@ const checkStaticEntry = async (browser, baseUrl) => {
     }
     if (file === 'index.html') {
       const text = (await box.textContent()) ?? '';
-      if (!text.includes(`cdn.jsdelivr.net/npm/ricdom@${version}/dist/ricdom.iife.min.js`)) issues.push(`index.html: 静的な入口に、版 ${version} を固定した例がない`);
+      if (!text.includes(`cdn.jsdelivr.net/npm/ricdom@${version}/dist/ricdom.iife.js`)) issues.push(`index.html: 静的な入口に、版 ${version} を固定した例がない`);
       if (!text.includes('npm install ricdom@alpha')) issues.push('index.html: 静的な入口に npm install ricdom@alpha がない');
       if (!text.includes(version)) issues.push(`index.html: 静的な入口に、いまの版 ${version} がない`);
     }

@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiCollapseBox, createMenu } from '../../src/ui/index.js';
+import { allowCallToChange } from '../_helpers/console.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 import type { RicNode } from '../../src/types.js';
 
@@ -94,6 +95,7 @@ describe('render の外で渡す子', () => {
     const el = setupApp();
     const app = createApp(el, { box: createUiCollapseBox({ open: true }, span('x')) }, (s) => s.box());
     await flush();
+    allowCallToChange(); // 部品を呼んで変える書き方は廃止予定 (2.0.0 で削除)。それまでは、子の受け取り方は代入と同じ
     app.box({ open: true });
     await flush();
     expect(el.textContent).toBe('x');
@@ -126,7 +128,7 @@ describe('ほかの部品でも同じ (menu)', () => {
     app.menu.openAt(app.refs.get('anchor') as Element);
     await flush();
     expect(document.querySelectorAll('[role="menuitem"]').length).toBe(2);
-    app.menu([]);
+    app.menu.children = [];
     await flush();
     expect(document.querySelectorAll('[role="menuitem"]').length).toBe(0);
   });

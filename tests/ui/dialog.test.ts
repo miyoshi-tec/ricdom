@@ -28,15 +28,15 @@ describe('createDialog: 登録忘れの検知 (設計書 A)', () => {
   it('console.error はインスタンスごとに 1 回だけ (spam しない)', () => {
     const error = captureConsole('error');
     const dlg = createDialog();
-    dlg({ open: true });
-    dlg({ open: true });
-    dlg({ open: true });
+    dlg.open = true;
+    dlg.open = true;
+    dlg.open = true;
     expect(error.messages().length).toBe(1);
   });
 });
 
 describe('createDialog: 部品が開閉を持つ', () => {
-  it('render の外で dlg({ open: true }) と呼ぶと開き、role/aria 属性を持つ dialog が portal に現れる。ボタンは描かない', async () => {
+  it('render の外で dlg.open = true と書くと開き、role/aria 属性を持つ dialog が portal に現れる。ボタンは描かない', async () => {
     const app = setupApp();
     const handle = createApp('#app', {}, () => null);
     const dlg = place(handle, createDialog({ title: 'タイトル' }, '本文'));
@@ -44,7 +44,7 @@ describe('createDialog: 部品が開閉を持つ', () => {
     expect(app.querySelector('button')).toBeNull();
     expect(app.querySelector('[role="dialog"]')).toBeNull(); // まだ閉じている
 
-    dlg({ open: true });
+    dlg.open = true;
     await flush();
 
     const dialogEl = app.querySelector('[role="dialog"]')!;
@@ -58,17 +58,17 @@ describe('createDialog: 部品が開閉を持つ', () => {
     expect(dialogEl.getAttribute('data-ricdom-role')).toBe('dialog'); // portal ルートの安定セレクタ
   });
 
-  it('render の外で dlg({ open: false }) と呼ぶと閉じ、Esc ハンドラも解除される', async () => {
+  it('render の外で dlg.open = false と書くと閉じ、Esc ハンドラも解除される', async () => {
     const app = setupApp();
     const handle = createApp('#app', {}, () => null);
     const dlg = place(handle, createDialog({ title: 't' }));
     await flush();
 
-    dlg({ open: true });
+    dlg.open = true;
     await flush();
     expect(app.querySelector('[role="dialog"]')).not.toBeNull();
 
-    dlg({ open: false });
+    dlg.open = false;
     await flush();
     // jsdom は onanimationend プロパティハンドラを dispatchEvent(new Event(...)) では
     // 起動しない (onclick 等と違い CSS Animations イベントの IDL 配線が無いため)。
@@ -126,7 +126,7 @@ describe('createDialog: サブパーツの data-ricdom-role (2.0.0-alpha.2、§1
     const handle = createApp('#app', {}, () => null);
     const dlg = place(handle, createDialog({ title: 't', actions: [{ tag: 'button', children: ['OK'] }] }, '本文'));
     await flush();
-    dlg({ open: true });
+    dlg.open = true;
     await flush();
 
     expect(app.querySelector('.ric-dialog__overlay')!.getAttribute('data-ricdom-role')).toBe('dialog-overlay');
@@ -181,9 +181,9 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
     const handle = createApp('#app', { show: false }, (s) => (dlg ? dlg({ title: 't', open: s.show, onOpenChange: (next, d) => calls.push([next, d.reason]) }) : null));
     dlg = place(handle, createDialog());
     await flush();
-    dlg!({ open: false }); // 値が変わらないので何も起きない
+    dlg!.open = false; // 値が変わらないので何も起きない
     expect(calls).toEqual([]);
-    dlg!({ open: true });
+    dlg!.open = true;
     await flush();
     expect(calls).toEqual([[true, 'api']]);
     expect(dlg!.open).toBe(false); // アプリが変えなければ開かない
@@ -191,7 +191,7 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
     handle.show = true;
     await flush();
     expect(app.querySelector('[role="dialog"]')).not.toBeNull();
-    dlg!({ open: false });
+    dlg!.open = false;
     expect(calls[1]).toEqual([false, 'api']);
     await flush();
     expect(dlg!.open).toBe(true); // アプリが変えなければ閉じない
@@ -233,16 +233,16 @@ describe('createDialog: 背景の inert (2.0.0-alpha.43)', () => {
     const app = setupApp();
     const dlg = createDialog({ title: 't' });
     createApp('#app', { dlg }, () => page);
-    (dlg({ open: true }));
+    dlg.open = true;
     await flush(50);
     expect(inert()).toBe(true);
-    (dlg({ open: false }));
+    dlg.open = false;
     await flush();
-    (dlg({ open: true })); // アニメーションの途中
+    dlg.open = true; // アニメーションの途中
     await flush(50);
     expect(dlg.open).toBe(true);
     expect(inert()).toBe(true);
-    (dlg({ open: false }));
+    dlg.open = false;
     await flush();
     finish(app);
     await flush();

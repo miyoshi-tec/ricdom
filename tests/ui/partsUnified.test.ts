@@ -7,7 +7,7 @@
 // 描くのは、その場所に出る部品 (createUi…) だけ。dialog・menu・popover は画面に場所の無い部品で、render では呼ばない
 // (2.0.0-alpha.48、tests/ui/partsNoPlace.test.ts)。呼んで指定を渡す書き方も動くので、下の 2 つのテストだけがそれを見る
 // (「描くときに渡した指定と子は残る」「知らない名前の指定」。どちらも「render で呼ばなくてよい」の警告を確かめる)。
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiAccordion } from '../../src/ui/accordion.js';
 import { createUiCollapseBox } from '../../src/ui/collapseBox.js';
@@ -18,7 +18,7 @@ import { createUiScrollPane } from '../../src/ui/scrollPane.js';
 import { createUiSplitter } from '../../src/ui/splitter.js';
 import { createUiTabs } from '../../src/ui/tabs.js';
 import { createUiTooltip } from '../../src/ui/tooltip.js';
-import { captureConsole } from '../_helpers/console.js';
+import { allowCallToChange, captureConsole } from '../_helpers/console.js';
 import { flush, pressKey, setupApp } from '../_helpers/dom.js';
 
 const title = (): string | undefined => document.querySelector('.ric-dialog__title')?.textContent ?? undefined;
@@ -62,7 +62,11 @@ describe('作る: createX(props?, ...children)', () => {
   });
 });
 
+// 廃止予定の書き方 (2.0.0-alpha.50)。開発用のビルドは 1 回知らせる (callToChangeDeprecated.test.ts)。
+// 2.0.0 で削除するまで、動きは代入と同じ。代入での変更は partAssign.test.ts
 describe('変える: render の外で part(props?, ...children)', () => {
+  beforeEach(allowCallToChange);
+
   it('渡した指定だけが変わり、渡さなかった指定と子はそのまま。戻り値は null', () => {
     setupApp();
     const app = createApp('#app', { dlg: createDialog({ title: '題', open: true, width: 300 }, '本文') }, () => null);
@@ -149,7 +153,7 @@ describe('変える: render の外で part(props?, ...children)', () => {
     const handle = createApp('#app', { menu: createMenu({ onOpenChange }, { tag: 'button', children: ['項目'] }) }, () => null);
     expect(handle.menu.open).toBe(false);
 
-    handle.menu({ open: true });
+    handle.menu.open = true;
     expect(warn.messages()).toEqual(['ricdom: createMenu() opens at a place: use s.key.openAt(element) or s.key.openAt({ x, y }). open = true does nothing.']);
     expect(onOpenChange).not.toHaveBeenCalled();
     await flush();
@@ -161,7 +165,7 @@ describe('変える: render の外で part(props?, ...children)', () => {
     await flush();
     expect(app.querySelector('[role="menu"]')!.textContent).toBe('項目');
 
-    handle.menu({ open: false });
+    handle.menu.open = false;
     expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'user' }], [false, { reason: 'api' }]]);
     expect(handle.menu.open).toBe(false); // 閉じ始めたら false
     // jsdom ではアニメーションが走らないので、終わりの合図を直接呼ぶ (menu.test.ts と同じ)
@@ -401,7 +405,7 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
     const onValueChange = vi.fn();
     const tabs = createUiTabs({ items: TABS, value: (s: { tab: string }) => s.tab, onValueChange });
     const app = createApp('#app', { tab: 'a', tabs }, (s) => s.tabs());
-    tabs({ value: 'b' });
+    tabs.value = 'b';
     expect(tabs.value).toBe('b');
     expect(onValueChange.mock.calls).toEqual([['b', { reason: 'api' }]]);
     app.renderNow();
@@ -420,7 +424,7 @@ describe('知らない名前の指定', () => {
 
     // 描くとき: dialog を render で呼んで渡す。指定の検査は同じで、「render で呼ばなくてよい」(設計書 §77) も 1 回出る
     const app = createApp('#app', { dlg }, (s) => s.dlg(loose({ onClose: () => {} })));
-    app.dlg(loose({ defaultOpen: true }));
+    Object.assign(app.dlg, { defaultOpen: true });
     app.renderNow();
     expect(warn.messages().map((m) => m.slice(0, m.indexOf('. ')))).toEqual([
       'ricdom: createDialog has no prop "titel"',
