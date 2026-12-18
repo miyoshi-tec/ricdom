@@ -8,7 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [2.0.0-alpha.50] — `palettes`, `closeLabel`; the documents teach assignment; `llms.txt` is enough for an ordinary app
 
 From a second test in which four AIs wrote a Reversi game with `2.0.0-alpha.49`. Three of them made
-no mistake in the API and saw no warning; what they reported is below. No app has to change.
+no mistake in the API and saw no warning; what they reported is below. No app has to change for
+this version. An app that changes a component by calling it outside `render` should move to
+assignment before `2.0.0` (see "Deprecated").
 
 ### Added
 
@@ -47,6 +49,21 @@ no mistake in the API and saw no warning; what they reported is below. No app ha
   at run time.
 - Sizes (gzip): `ricdom-ui.iife.min.js` 26,748 → 26,744 B, `ricdom.iife.min.js` 5,319 → 5,318 B.
 
+### Deprecated
+
+- **Changing a component by calling it outside `render`**: `s.dlg({ open: true })`,
+  `app.split({ size: 200 })`, `app.theme({ palette: 'dark' })` in a handler, a timer or after
+  `await`. Write the assignment instead: `s.dlg.open = true`, `app.split.size = 200`,
+  `app.theme.palette = 'dark'`; for several props, `Object.assign(app.theme, { palette, density })`
+  or one assignment after the other. It still works in this version. The next version will warn
+  about it in the development build, and `2.0.0` will remove it. Two of the four reports asked
+  for one way to change a component instead of three.
+  - Not affected: making a component (`createDialog({ title })`), and drawing a `createUi…`
+    component in `render` with or without props (`s.tabs()`, `s.tip({ content: 'Help' }, button)`).
+  - The one difference: the call stored all props and then called the `onXChange` handlers;
+    assignments call each handler at its own assignment. It shows only when a handler reads
+    another prop of the same component. Assign the prop that has an `onXChange` last.
+
 ### Documentation
 
 - **`llms.txt` alone is now enough for an ordinary app.** Two apps (a board game with settings, a
@@ -71,10 +88,8 @@ no mistake in the API and saw no warning; what they reported is below. No app ha
 - **A component's props are changed by assignment**: `s.dlg.open = true`, `s.tabs.value = 'b'`,
   `s.split.size = 200`. The AI document, the guide, the tutorials and the samples no longer show
   the call with props outside `render` (`s.dlg({ open: true })`); two of the four reports asked
-  for one way instead of three. The call still works in this version; the next version will
-  warn about it in the development build, and `2.0.0` will remove it. For several props, assign
-  one after the other and the one that has an `onXChange` last:
-  `s.dlg.returnFocus = el; s.dlg.open = true;`.
+  for one way instead of three (see "Deprecated" above). For several props, assign one after
+  the other and the one that has an `onXChange` last: `s.dlg.returnFocus = el; s.dlg.open = true;`.
 - **Waiting for the end of the transitions needs a limit** (the AI document §10 and sample 17).
   The example waited for `finished` of every animation and never returned in two cases, both
   reproduced in a browser: while the page is not shown (a tab in the background, a hidden preview
