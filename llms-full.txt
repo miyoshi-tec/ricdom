@@ -113,7 +113,7 @@ ul(['x', 'y'].map((t) => li({ key: t }, t)));       // an array is one argument;
 
 | Prop | Value |
 |---|---|
-| `class` | `'a b'`, `['a', 'b']` or `{ active: s.on, big: false }`. Not `className` |
+| `class` | `'a b'`, `['card', s.open && 'open']` (`false`, `null` and `undefined` in the array are left out) or `{ active: s.on, big: false }`. Not `className` |
 | `style` | an object: `{ marginTop: '8px', '--size': 3 }`. Numbers get no `px`; write the unit. (A string works in JavaScript, but is a type error in TypeScript and slower) |
 | `onclick`, `oninput`, … | `(ev) => void`. Lowercase. A new function on every render is fine |
 | `key` | string or number; identity among siblings (§5) |

@@ -56,12 +56,12 @@ export const normalizeStyle = (style: Record<string, string | number> | string |
 // class 正規化
 // =====================================================================
 
-type ClassValueLike = string | string[] | Record<string, boolean> | undefined;
+type ClassValueLike = string | (string | false | null | undefined)[] | Record<string, boolean> | undefined;
 
 export const normalizeClass = (value: ClassValueLike): string[] => {
   if (!value) return [];
   if (typeof value === 'string') return value.split(/\s+/).filter(Boolean);
-  if (Array.isArray(value)) return value.filter(Boolean);
+  if (Array.isArray(value)) return value.filter(Boolean) as string[]; // false / null / undefined / 空文字を取り除く
   // Record<string, boolean>: 真な値のキーだけを採用する
   return Object.keys(value).filter((k) => value[k]);
 };

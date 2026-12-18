@@ -58,7 +58,7 @@ type RicNode = string | number | null | false | undefined | RicElementNode | Ric
 | Key | Type | Meaning |
 |---|---|---|
 | `id` | `string` | DOM `id` |
-| `class` | `string \| string[] \| Record<string, boolean>` | Concatenated / filtered into a class list |
+| `class` | `string \| (string \| false \| null \| undefined)[] \| Record<string, boolean>` | Concatenated / filtered into a class list. In an array, `false`, `null`, `undefined` and `''` are left out, so `['card', s.open && 'open']` works like `cond && node` in `children` (the type accepts this since `2.0.0-alpha.52`; the `ui…` components left out these values only from `2.0.0-alpha.52` on, before that they wrote a class named `false`) |
 | `style` | `Record<string, string \| number>` | Inline style. Write an object; see the FACT below for strings |
 | `children` | `RicNode \| RicNode[]` | Child nodes. v1 called this `ctx`; v2 always calls it `children` |
 | `island` | `true` (or omitted) | See [§2.5](#25-islands) |

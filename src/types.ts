@@ -13,8 +13,9 @@
 // =====================================================================
 
 // v1 は文字列/配列のみ。v2 は React 由来の Record<string,boolean> も足した。
-/** class の 3 形態 (文字列 / 配列 / 真偽値マップ `Record<string, boolean>`) */
-export type ClassValue = string | string[] | Record<string, boolean>;
+// 配列の中の false / null / undefined は取り除く (children の `cond && node` と同じ書き方、2.0.0-alpha.52)。
+/** class の 3 形態 (文字列 / 配列 / 真偽値マップ `Record<string, boolean>`)。配列の中の `false`・`null`・`undefined` は無視される (`['card', s.open && 'open']`) */
+export type ClassValue = string | (string | false | null | undefined)[] | Record<string, boolean>;
 
 // v1 の string/object/array 3 形態を 1 つに統一した (設計書 §3.1)。
 /** inline style の値。object 限定 */

@@ -54,11 +54,15 @@ export const isDevMode = (): boolean => {
   }
 };
 
-/** 基底 class (例: 'ric-input') に呼び出し側の class (string/配列/真偽値マップ) を連結する。 */
+/**
+ * 基底 class (例: 'ric-input') に呼び出し側の class (string/配列/真偽値マップ) を連結する。
+ * 配列の中の false / null / undefined は、コアの要素と同じく取り除く (2.0.0-alpha.52。それまでは
+ * `"false"` という class になっていた)。
+ */
 export const mergeClass = (base: string, extra: ClassValue | undefined): string => {
   if (!extra) return base;
   if (typeof extra === 'string') return `${base} ${extra}`;
-  if (Array.isArray(extra)) return [base, ...extra].join(' ');
+  if (Array.isArray(extra)) return [base, ...extra].filter(Boolean).join(' ');
   const truthy = Object.keys(extra).filter((k) => extra[k]);
   return [base, ...truthy].join(' ');
 };
