@@ -163,10 +163,11 @@ describe('実ブラウザ: createUiSplitter', () => {
     expect(sizes).toEqual([210, 200]);
   });
 
-  // 時間が 0 の transition は transitionend を出さない (ブラウザの事実)。たたみの終わりを transitionend だけで
-  // 待っていたので、`--ric-duration: 0s` (OS の「動きを減らす」に合わせる規則。2.0.0-alpha.51 の資料が案内して
-  // いる) では「たたみの途中」のまま戻らず、開いたあともサイドパネルが overflow: hidden のままで、中身を
-  // スクロールできなかった。ほかの部品と同じ時間切れの保険 (ANIMATION_FALLBACK_MS) で終える。
+  // 時間が 0 の transition は transitionend を出さない (ブラウザの事実)。alpha.51 までは、たたみの終わりを
+  // transitionend だけで待っていたので、`--ric-duration: 0s` では「たたみの途中」のまま戻らず、開いたあとも
+  // サイドパネルが overflow: hidden のままで、中身をスクロールできなかった (alpha.52 で保険のタイマーを足した)。
+  // 2.0.0-alpha.53 (設計書 §85) からは「途中」の状態そのものが無い: overflow はその描画の開閉だけで決まり、
+  // 動きは CSS の transition だけ。待ちもタイマーも無いので、時間 0 でも長い時間でも同じに戻る。
   const sideAfterToggles = async (setup: (app: HTMLElement) => void): Promise<HTMLElement> => {
     const app = setupApp();
     app.style.height = '400px';
@@ -185,12 +186,11 @@ describe('実ブラウザ: createUiSplitter', () => {
   it('時間 0 (--ric-duration: 0s) でも、たたんで開いたあと、サイドパネルはスクロールできる状態に戻る (2.0.0-alpha.52)', async () => {
     const side = await sideAfterToggles((app) => app.style.setProperty('--ric-duration', '0s'));
     expect(side.getBoundingClientRect().width).toBe(200);
-    await new Promise((r) => setTimeout(r, 900)); // 保険の 700ms より長く待つ
     expect(side.style.overflow).toBe('auto');
     expect(side.style.transition).toBe('');
   });
 
-  it('ふつうの時間 (200ms) では、transitionend で終える (保険の時間を待たない)', async () => {
+  it('ふつうの時間 (200ms) でも、開いた描画でスクロールできる状態に戻る (動きの終わりを待たない)', async () => {
     const side = await sideAfterToggles(() => {});
     await new Promise((r) => setTimeout(r, 400));
     expect(side.getBoundingClientRect().width).toBe(200);
@@ -198,7 +198,7 @@ describe('実ブラウザ: createUiSplitter', () => {
     expect(side.style.transition).toBe('');
   });
 
-  it('たたんで 0.6 秒後に開いても、前の保険のタイマーが、あとの動きを途中で打ち切らない', async () => {
+  it('たたんで 0.6 秒後に開いても、あとの動きは途中で打ち切られない (タイマーが無い)', async () => {
     const app = setupApp();
     app.style.height = '400px';
     app.style.setProperty('--ric-duration', '0.5s');
@@ -212,10 +212,9 @@ describe('実ブラウザ: createUiSplitter', () => {
     await new Promise((r) => setTimeout(r, 600)); // 1 回目の動き (0.5 秒) は終わっている
     split.open = true;
     handle.renderNow();
-    await new Promise((r) => setTimeout(r, 200)); // 1 回目の保険 (0.7 秒後) が来る時刻。2 回目は 0.2 秒目
+    await new Promise((r) => setTimeout(r, 200)); // alpha.52 の 1 回目の保険 (0.7 秒後) が来ていた時刻。2 回目は 0.2 秒目
     const mid = side.getBoundingClientRect().width;
     expect(mid).toBeGreaterThan(0);
     expect(mid).toBeLessThan(200); // まだ動いている (打ち切られると 200 に飛ぶ)
-    expect(side.style.transition).not.toBe('');
   });
 });

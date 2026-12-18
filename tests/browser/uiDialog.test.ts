@@ -11,11 +11,10 @@ import { createDialog } from '../../src/ui/dialog.js';
 import { uiButton } from '../../src/ui/button.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import type { RicNode } from '../../src/types.js';
-import { dialogClosed, dialogOpened, flush, pastDialogBackstop, place, setupApp } from '../_helpers/dom.js';
+import { dialogClosed, dialogOpened, flush, place, setupApp } from '../_helpers/dom.js';
 
-// CSS を読み込んでおく (実 CSS アニメーションの animationend で焦点移動・
-// クローズ処理が完了する。ANIMATION_FALLBACK_MS の backstop 経由ではなく
-// 本来の経路を検証するため)。
+// CSS を読み込んでおく (開閉の動きは CSS の transition。2.0.0-alpha.53 からフォーカスの移動と閉じる処理は
+// 開閉の描画で済み、動きの終わりを待たない。設計書 §85)。
 injectStyles(document);
 
 // dialog を state の 1 段目に置き、アプリが書く開くボタン (#open) を描く。before は、ボタンの前に描くもの
@@ -34,7 +33,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     await flush();
 
     await userEvent.click(opener);
-    // エントランスアニメーション終了 (onanimationend) を待つ
+    // 開ききるまで待つ (dialogOpened)
     await dialogOpened();
 
     // DOM 順で最初の focusable 要素はヘッダーの ✕ (close) ボタンだが、新順序 (本文 →
@@ -78,12 +77,12 @@ describe('実ブラウザ: createDialog の focus trap', () => {
 
     await userEvent.click(opener);
     await dialogOpened();
-    expect(app.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
 
     await userEvent.keyboard('{Escape}');
     await dialogClosed(); // exit アニメーション終了を待つ
 
-    expect(app.querySelector('[role="dialog"]')).toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).toBeNull();
     expect(document.activeElement).toBe(opener);
   });
 
@@ -99,12 +98,12 @@ describe('実ブラウザ: createDialog の focus trap', () => {
 
     dlg({ open: true, returnFocus: false });
     await dialogOpened();
-    expect(app.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
     expect(document.activeElement).not.toBe(unrelated); // 開いた時点でダイアログ内へ移動済み
 
     (dlg({ open: false }));
     await dialogClosed();
-    expect(app.querySelector('[role="dialog"]')).toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).toBeNull();
     // 復帰しない = 無関係な要素 (unrelated) へは絶対に戻らない。ダイアログの DOM が
     // 消えたことで activeElement は自然に <body> になる (明示的に .focus() されていない)。
     expect(document.activeElement).not.toBe(unrelated);
@@ -124,7 +123,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
 
     dlg({ open: true, returnFocus: target });
     await dialogOpened();
-    expect(app.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
 
     (dlg({ open: false }));
     await dialogClosed();
@@ -247,8 +246,8 @@ describe('実ブラウザ: createDialog の focus trap', () => {
       (s) => uiButton({ id: 'opener', 'aria-haspopup': 'dialog', 'aria-expanded': String(s.dlg.open), onclick: () => { s.dlg.open = true; } }, '開く'),
     );
 
-    // 部品は画面に何も描かない。ボタンはアプリが描いたものだけ
-    expect(app.querySelectorAll('button').length).toBe(1);
+    // 部品は画面に何も描かない。ボタンはアプリが描いたものだけ (閉じた dialog は portal に置かれ、画面の場所は取らない。設計書 §85)
+    expect(app.querySelectorAll('button:not([data-ricdom-role="portal"] *)').length).toBe(1);
     const opener = app.querySelector('#opener') as HTMLButtonElement;
     expect(opener.getAttribute('aria-expanded')).toBe('false');
 
@@ -278,11 +277,11 @@ describe('実ブラウザ: createDialog の focus trap', () => {
 
     state.show = true;
     await dialogOpened();
-    expect(app.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
 
     state.show = false;
     await dialogClosed();
-    expect(app.querySelector('[role="dialog"]')).toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).toBeNull();
     expect(document.activeElement).not.toBe(unrelated);
   });
 
@@ -300,7 +299,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     expect(document.activeElement).toBe(unrelated);
   });
 
-  it('[autofocus] を持つ要素があれば、DOM 順で先に来る close ボタンより優先してフォーカスする (#12、700ms バックストップより後で確認)', async () => {
+  it('[autofocus] を持つ要素があれば、DOM 順で先に来る close ボタンより優先してフォーカスする (#12、描画が一巡したあとで確認)', async () => {
     const { app, opener } = mountDialog(
       createDialog(
         { title: 't' },
@@ -315,7 +314,7 @@ describe('実ブラウザ: createDialog の focus trap', () => {
 
     await userEvent.click(opener);
     await dialogOpened();
-    await pastDialogBackstop(); // 700ms バックストップより後で確認
+    await flush(); // 描画が一巡したあとも、フォーカスは autofocus の要素のまま (あとから動かす処理は無い)
 
     const textarea = app.querySelector('textarea') as HTMLElement;
     expect(textarea.hasAttribute('autofocus')).toBe(true);

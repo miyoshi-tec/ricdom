@@ -143,7 +143,7 @@ describe('変える: render の外で part(props?, ...children)', () => {
     expect(seen.length).toBe(5);
     app.renderNow();
     expect(panel()).toBe('body b');
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
   });
 
   it('menu の open: true は何もせず知らせる (開く場所が無い)。false は閉じて onOpenChange(false, { reason: "api" }) が来る', async () => {
@@ -158,27 +158,25 @@ describe('変える: render の外で part(props?, ...children)', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
     await flush();
     expect(handle.menu.open).toBe(false);
-    expect(app.querySelector('[role="menu"]')).toBeNull();
+    expect(app.querySelector('[role="menu"]:not([inert])')).toBeNull();
 
     handle.menu.openAt({ x: 10, y: 10 }); // 開くのは openAt (利用者の操作と同じ扱いで 'user')
     await flush();
     await flush();
-    expect(app.querySelector('[role="menu"]')!.textContent).toBe('項目');
+    expect(app.querySelector('[role="menu"]:not([inert])')!.textContent).toBe('項目');
 
     handle.menu.open = false;
     expect(onOpenChange.mock.calls).toEqual([[true, { reason: 'user' }], [false, { reason: 'api' }]]);
-    expect(handle.menu.open).toBe(false); // 閉じ始めたら false
-    // jsdom ではアニメーションが走らないので、終わりの合図を直接呼ぶ (menu.test.ts と同じ)
-    (app.querySelector('.ric-popup__body') as unknown as { onanimationend: () => void }).onanimationend();
+    expect(handle.menu.open).toBe(false); // 閉じたら false (閉じる動きは待たない)
     await flush();
-    expect(app.querySelector('[role="menu"]')).toBeNull();
+    expect(app.querySelector('[role="menu"]:not([inert])')).toBeNull();
   });
 });
 
 describe('menu と popover の open (開閉は部品が持つ)', () => {
   const cases = [
-    ['createMenu', createMenu, '[role="menu"]'],
-    ['createPopover', createPopover, '.ric-dropdown__body'],
+    ['createMenu', createMenu, '[role="menu"]:not([inert])'],
+    ['createPopover', createPopover, '.ric-dropdown__body:not([inert])'],
   ] as const;
 
   // アプリが書く開くボタン (2.0.0-alpha.48 で trigger を廃止。設計書 §77)
@@ -352,17 +350,17 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
     const calls: unknown[][] = [];
     const dlg = createDialog({ title: '題', open: (s: { shown: boolean }) => s.shown, onOpenChange: (...a: unknown[]) => calls.push(a) }, '本文');
     const app = createApp('#app', { shown: true, dlg }, () => null);
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
 
     pressKey(document, 'Escape');
     await flush(300);
     expect(calls).toEqual([[false, { reason: 'escape' }]]);
     expect(dlg.open).toBe(true); // 関数のまま (読むと state の値)
-    expect(document.querySelector('.ric-dialog')!.className).not.toContain('ric-dialog--out'); // アプリが変えるまで、開いたまま
+    expect(document.querySelector('.ric-dialog')!.className).toContain('ric-dialog--open'); // アプリが変えるまで、開いたまま
 
-    app.shown = false; // アプリが state を変えると閉じ始める
+    app.shown = false; // アプリが state を変えると閉じる
     await flush(300);
-    expect(document.querySelector('.ric-dialog')!.className).toContain('ric-dialog--out');
+    expect(document.querySelector('.ric-dialog')!.className).not.toContain('ric-dialog--open');
   });
 
   it('tabs: タブを押しても、アプリが state を変えるまで表示は変わらない', async () => {
@@ -494,7 +492,9 @@ describe('1 つの部品を 1 回の描画で 2 か所に描く', () => {
       s.box({ key: 'b', open: open.b, id: 'box-b' }, 'B の中身'),
     ]);
     expect(root.querySelector('#box-a')!.textContent).toBe('A の中身');
-    expect(root.querySelector('#box-b')).toBeNull();
+    // 閉じた箱も文書に残り、inert (2.0.0-alpha.53、設計書 §85)
+    expect(root.querySelector('#box-b')!.hasAttribute('inert')).toBe(true);
+    expect(root.querySelector('#box-a')!.hasAttribute('inert')).toBe(false);
 
     open.b = true;
     app.renderNow();

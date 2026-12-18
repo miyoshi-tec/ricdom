@@ -133,7 +133,8 @@ const checkNav = async (page, issues) => {
 const checkPopups = async (page, issues) => {
   const openers = await page.locator('button[aria-haspopup]').all();
   const viewport = page.viewportSize() ?? { width: 1280, height: 720 };
-  const bodySelector = '[data-ricdom-role="popup"], [data-ricdom-role="dropdown"], [data-ricdom-role="dialog"]';
+  // 閉じた本体も文書に残る (inert、2.0.0-alpha.53) ので、開いているのは inert でない物
+  const bodySelector = ':is([data-ricdom-role="popup"], [data-ricdom-role="dropdown"], [data-ricdom-role="dialog"]):not([inert])';
   for (let i = 0; i < openers.length; i++) {
     await openers[i].click();
     await page.waitForTimeout(150); // rAF 実測フェーズ + アニメーション開始を待つ
@@ -150,6 +151,9 @@ const checkPopups = async (page, issues) => {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(350); // exit アニメーション終了を待つ
     if ((await body.count()) > 0) issues.push(`ボタン #${i} (${role}) が Escape で閉じなかった`);
+    else if ((await page.locator('[data-ricdom-role="popup"], [data-ricdom-role="dropdown"], [data-ricdom-role="dialog"]').evaluateAll((els) => els.filter((el) => el.getClientRects().length > 0).length)) > 0) {
+      issues.push(`ボタン #${i} (${role}) が閉じたあとも見えている`);
+    }
   }
   return openers.length;
 };
@@ -168,17 +172,17 @@ const checkExample = async (browser, baseUrl, file, isSample) => {
       // Source ボタン: ページ自身の HTML がダイアログに出る
       await nav.getByRole('button', { name: 'Source' }).click();
       // highlight.js は初回クリック時に cdnjs から読むので、ハイライト済みの <code> が出るまで待つ
-      await page.locator('[data-ricdom-role="dialog"] code.hljs').first().waitFor({ timeout: 10000 }).catch(() => {});
+      await page.locator('[data-ricdom-role="dialog"]:not([inert]) code.hljs').first().waitFor({ timeout: 10000 }).catch(() => {});
       await page.waitForTimeout(250); // 開くアニメーションが落ち着くのを待つ
-      const pre = page.locator('[data-ricdom-role="dialog"] pre');
+      const pre = page.locator('[data-ricdom-role="dialog"]:not([inert]) pre');
       const sourceLength = (await pre.count()) > 0 ? (await pre.first().textContent())?.length ?? 0 : 0;
       if (sourceLength < 200) issues.push(`Source ダイアログにページのソースが出ていない (長さ ${sourceLength})`);
       // 位置: ダイアログ本体が viewport 内、オーバーレイが viewport 全体を覆う。
       // 2026-10-09 まではナビバー (backdrop-filter = position:fixed の containing block になる) の中に
       // 描画され、top:50% がバーの高さ基準で解決されて上半分が画面外に出ていた (オーナー報告)。
       const geometry = await page.evaluate(() => {
-        const dlg = document.querySelector('[data-ricdom-role="dialog"]');
-        const ovl = document.querySelector('.ric-dialog__overlay');
+        const dlg = document.querySelector('[data-ricdom-role="dialog"]:not([inert])');
+        const ovl = document.querySelector('.ric-dialog__overlay--open');
         const r = (el) => (el ? el.getBoundingClientRect().toJSON() : null);
         return {
           dialog: r(dlg),

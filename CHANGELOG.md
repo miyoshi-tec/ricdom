@@ -5,6 +5,92 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.53] — closed components stay in the page and the browser runs their animations; reduced motion is built in
+
+An app may have to change in two places: an end-to-end test that checks that a closed dialog or
+menu has no element, and a `createUiCollapseBox` given `duration` or `easing` (see "Removed").
+
+### Changed
+
+- **Closed components stay in the page, and nothing waits for the end of an animation.** A
+  closed dialog, menu, popover or tooltip keeps its element: the render that closes it drops the
+  `--open` class (`ric-dialog--open`, `ric-dialog__overlay--open`, `ric-popup__body--open`,
+  `ric-popup__overlay--open`, `ric-tooltip__popup--open`), and a closed dialog, menu or popover
+  gets `inert` (no focus, no click, no key, not read out). The CSS animates the change
+  (`transition` with `display … allow-discrete`, and `@starting-style`) and hides the element
+  when the animation ends. The state and the page agree from the render that changes `open`;
+  the components no longer listen for `animationend` / `transitionend`, and the 700ms safety
+  timer (`ANIMATION_FALLBACK_MS`) is gone. Opening and closing work the same without
+  `ricdom-ui.css` or with `--ric-duration: 0s`.
+  - **End-to-end tests**: a test that waited for "no dialog element" after closing must look for
+    `[role="dialog"]:not([inert])`, or for the `--open` class (`.ric-dialog--open`,
+    `.ric-popup__body--open`), instead.
+  - (closed content: pending)
+- **A toast is taken out of the page when its own animations finish.** A closed toast
+  (`ric-toast__item--out`, `inert`) is removed when the element's finite running animations
+  (`getAnimations()`) have finished — at once when it has none. No timer. Infinite animations
+  and the animations of its children are not waited for. While the page is not shown (a
+  background tab, a hidden Electron window) the browser runs no animation, so a toast that
+  closes then is removed when the page is shown again. Its entrance is a `transition` from
+  `@starting-style`.
+- **Dialog focus.** The first focus is set right after the render that opens the dialog, not when
+  the entrance animation ends: up to `2.0.0-alpha.52` focus was nowhere in the dialog for 0.2 s
+  (0.6 s in the aqua theme). On closing, focus goes back only when it is inside the dialog or on
+  `document.body` (as the browser's own popover does): if your code moved focus elsewhere
+  before the dialog closed, it stays there.
+- **`createUiCollapseBox` works like the accordion**: a CSS grid row (column) from `0fr` to `1fr`
+  around a new inner element `.ric-collapse-box__inner`; nothing is measured. The time and the
+  easing are the theme's `--ric-duration` / `--ric-easing`. A closed box has `inert`, height
+  (width) 0 and, after the animation, `visibility: hidden`; its content stays in the page. An
+  open box has `.ric-collapse-box--open`; `direction: 'horizontal'` and `'both'` add
+  `.ric-collapse-box--horizontal` / `--both`. `data-ricdom-visible` is `'true'` / `'false'` as
+  `open` is.
+- **Splitter**: the `flex-basis` transition is always in the CSS (not during a drag), so a size
+  change by the arrow keys or by your code is animated too. The collapsed side panel has `inert`
+  and, after the animation, `visibility: hidden`. The FACT of `2.0.0-alpha.52` ("scrollable again
+  700ms after the change") no longer applies: an expanded panel can be scrolled from the render
+  that expands it, whatever the duration.
+- **A tooltip is always in the page** (hidden while not shown), so the element that
+  `aria-describedby` points to always exists.
+- **Reduced motion is built in.** `ricdom-ui.css` ends with
+  `@media (prefers-reduced-motion: reduce) { * { --ric-duration: 0s !important } }`: every
+  component, and an app's own CSS that uses `--ric-duration`, stops moving with the OS setting
+  on. Apps write nothing. The rule that `llms-full.txt` of `2.0.0-alpha.51` gave
+  (`[data-ricdom-theme] { --ric-duration: 0s !important }`) is no longer needed and does no harm.
+- `tests/browser/animationInterrupt.test.ts` (25 tests): opening and closing again and again,
+  long (2 s) and infinite animations, a theme change and an unmount in the middle of an
+  animation, and a duration of 0, for the dialog, menu, popover, toast, tooltip, collapse box,
+  accordion and splitter. Each ends by checking that the state, the page and the focus agree.
+
+### Removed
+
+- **`duration`, `easing` and `isAnimating()` of `createUiCollapseBox`.** For another time, set
+  `--ric-duration` (and `--ric-easing`) on an element around the box. A timer that an app wrote
+  to match the duration (to take content out after the box closed) is no longer needed: nothing
+  has to wait. The class `ric-collapse-box--closing` (and `--entering`) is gone; a test that
+  waited for it can check `.ric-collapse-box--open` or `[inert]` instead.
+- The CSS classes `ric-dialog--out`, `ric-dialog__overlay--out`, `ric-popup__body--out` and
+  `ric-toast__item--in`, and the `@keyframes` `ric-dlg-in` / `-out`, `ric-ovl-in` / `-out`,
+  `ric-popup-in` / `-out`, `ric-toast-in` / `-out` and `ric-tip-h` / `-v`.
+
+### Fixed
+
+- **An animation longer than 700ms was cut off.** With a theme or app CSS that set
+  `--ric-duration` above 0.7 s, the safety timer ended the closing of a dialog, menu, popover,
+  toast or collapse box before the animation ended.
+- **A collapse box with `--ric-duration: 0s` kept its height for up to 700ms** after it opened
+  or closed.
+- **A splitter with `--ric-duration: 0s` could be scrolled only 700ms after it expanded**
+  (`2.0.0-alpha.52`); now at once.
+- **`openAt({ x, y })` did nothing while a menu or popover was still closing.** There is no
+  closing state any more: it opens.
+
+### Sizes
+
+- gzip: `ricdom-ui.iife.min.js` 26,762 → 26,089 B (−673 B: the waiting code, the safety timer
+  and the collapse box measuring are gone), `ricdom-ui.css` 5,479 → 5,526 B, `ricdom.iife.min.js`
+  5,342 B (no change).
+
 ## [2.0.0-alpha.52] — keyed elements keep their animations when reordered; fixes for the splitter and for `class` arrays
 
 No app has to change for this version.

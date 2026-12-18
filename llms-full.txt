@@ -638,7 +638,7 @@ A dialog has no place on the page: do not call it in `render` (the development b
 - `open?: boolean` — default `false`
 - `onOpenChange?: (next: boolean, detail: { reason: 'close-button' | 'escape' | 'overlay' | 'api' }) => void` — `detail.reason` says what was used: `'close-button'`, `'escape'`, `'overlay'`, or `'api'` when your code changed `open`
 - `width?: number | string` — number in px or a CSS length. Default `min(360px, 90vw)`
-- `returnFocus?: false | Element` — where the focus goes after closing. Default: the element that had it before. An element is used for the next closing only and then forgotten; `false` (do not move the focus) stays
+- `returnFocus?: false | Element` — where the focus goes after closing. Default: the element that had it before. Focus is moved back only if it is in the dialog or on the page body when it closes. An element is used for the next closing only and then forgotten; `false` (do not move the focus) stays
 - `closeLabel?: string` — what a screen reader says for the ✕ button. Default `'Close'`; in an app in another language give it in that language (`'閉じる'`)
 
 To focus a certain field when a dialog opens, give that field `autofocus: true`.
@@ -806,18 +806,15 @@ app.tabs.value = 'chart';     // switches
 - `value?: string[]` — the keys of the open items, for example `['general']`
 - `onValueChange?: (next: string[], detail: { reason: 'user' | 'api'; key?: string }) => void` — `next` is the whole array; `detail.key` is the item that was clicked (absent when your code changed `value`)
 
-**`createUiCollapseBox(props?, ...children)`**: shows and hides its content with an animation. It has no button of its own: you write the button and change `open`.
+**`createUiCollapseBox(props?, ...children)`**: shows and hides its content with an animation. It has no button of its own: you write the button and change `open`. The time is the theme's `--ric-duration`; for another time, set `--ric-duration` on an element around it. A closed box keeps its content in the page, `inert` and hidden. Nothing waits for the animation: no timer is needed to match it.
 
 `CollapseBoxProps`:
 - `key?: string` — only if one box is drawn at several places: a different key at each place
 - `open?: boolean` (default `false`)
 - `direction?: 'vertical' | 'horizontal' | 'both'` (default `'vertical'`)
-- `duration?: number` (default `200`) — milliseconds
-- `easing?: string` (default `'ease'`)
 - `id?: string`
 
 `CollapseBoxInstance`:
-- `isAnimating(key?: string): boolean`
 - `idFor(key?: string): string` — the `id` of the box, for `aria-controls`
 
 ```js
@@ -910,7 +907,7 @@ createApp('#app', {
 }, (s) => div(s.panel()));
 ```
 
-**Moving the focus** (there is no component for it): in the code that changes the state, draw at once with `app.renderNow()`, then focus the element through `app.refs`, which holds every element drawn with `ref: name`. Do not focus inside `render`: it runs at every draw. In a dialog, put `autofocus: true` on the field instead; outside a dialog, `autofocus` does nothing on an element drawn after the page has loaded.
+**Moving the focus** (there is no component for it): in the code that changes the state, draw at once with `app.renderNow()`, then focus the element through `app.refs`, which holds every element drawn with `ref: name`. Do not focus inside `render`: it runs at every draw. In a dialog, put `autofocus: true` on the field instead; outside a dialog, do not rely on `autofocus` for an element drawn after the page has loaded (Chromium ignores it, Safari may honor it).
 
 ```js
 const app = createApp('#app', { editing: false, title: '' }, (s) => div(
@@ -1035,7 +1032,7 @@ ricdom has no animation API. Choose one way:
 2. **CSS `@keyframes`** for something that repeats or plays on appearance. A draw does not restart it. To play it again, change the element's `key`.
 3. **A `requestAnimationFrame` loop** that assigns to the state, for simulations and games. Add the elapsed time instead of counting frames, so that pausing and slow frames do no harm. Keep the frame id outside the state and cancel it when you stop. For hundreds of moving things use a `canvas` island.
 
-- An element that is removed from the tree disappears at once, without an exit animation. Keep it and animate with `createUiCollapseBox`, or keep it with a "leaving" class and remove it in `ontransitionend`.
+- An element that is removed from the tree disappears at once, without an exit animation. Keep it and hide it with CSS instead: wrap it in `createUiCollapseBox`, or give it a class that hides it with a `transition` (for `display: none` at the end, `transition: display … allow-discrete`). The components do the same: a closed dialog, menu, popover or tooltip stays in the page without its `--open` class, and a closed dialog, menu or popover is `inert`. In a test, look for `[role="dialog"]:not([inert])` or `.ric-dialog--open`, not for the element.
 - To go on after the transitions have ended (the next turn of a board game, the computer's move), do not repeat the CSS durations in a timer. Draw, then wait for the animations that the browser is running:
 
 ```js
@@ -1054,7 +1051,7 @@ const play = async (board) => {
 
 - The limit is needed: while the page is not shown (a tab in the background, a hidden preview pane) the browser runs no animation, and `finished` does not come until the page is shown again. And an animation that repeats (`infinite`) never finishes: keep it out of the element you wait for, or every wait lasts the whole limit.
 - When a keyed list changes its order, some elements are moved in the DOM. In Chrome, Edge and Firefox their CSS animations and transitions continue (since `2.0.0-alpha.52`). In Safari, and for the one element that contains the keyboard focus, they restart. Where that matters, place moving things with `transform` instead of changing their order.
-- Respect `@media (prefers-reduced-motion: reduce)` in your CSS. Of the components, only the progress bar does so today: dialogs, menus, popovers, toasts, tooltips and accordions still move for `--ric-duration` (200ms). This rule stops them: `@media (prefers-reduced-motion: reduce) { [data-ricdom-theme] { --ric-duration: 0s !important; } }`. With a splitter, use the rule from `2.0.0-alpha.52` on: before that, a side panel that was collapsed with a duration of `0s` could not be scrolled afterwards. A collapse box takes its time from its own `duration` prop, not from the variable.
+- `@media (prefers-reduced-motion: reduce)` is built in: `ricdom-ui.css` sets `--ric-duration` to `0s` everywhere under it, so the components open and close without moving. Write nothing for them. Use `var(--ric-duration)` for the times in your own CSS and your animations stop too; for others, add your own `@media (prefers-reduced-motion: reduce)` rule.
 
 ## 11. TypeScript
 

@@ -315,7 +315,7 @@
     undo: [],
     redo: [],
 
-    box: U.createUiCollapseBox({ duration: 180 }),
+    box: U.createUiCollapseBox(),
     resetDlg: U.createDialog(
       {
         title: () => t('Go back to the demo data?', { ja: 'デモデータに戻しますか？' }),
@@ -705,15 +705,15 @@
     // A single collapse box serves every folder. A collapse box may be drawn in several places; each
     // time, it is given what belongs to that place: its `key` (which tells the folders apart),
     // whether it is `open`, and its content. Because these are given at every draw, the state
-    // decides which folders are open. The setting they share (`duration`) was given once, when the
-    // box was made. The box animates opening and closing, and draws nothing while it is closed.
+    // decides which folders are open. The box animates opening and closing with the theme's
+    // `--ric-duration`; a closed box stays in the page, hidden, and cannot be reached with Tab.
     // 木のノード 1 つ分です。自分の行と、フォルダなら子の行を入れた折りたたみの箱を描きます (この関数は自分自身を呼びます)。
     // `key` が DOM 要素をこのノードに結び付けるので、上の行が増えたり減ったりしても、このノードは自分の要素
     // (入力中の入力欄を含みます) を保ちます。
     // 折りたたみの箱は 1 つで、すべてのフォルダをまかないます。折りたたみの箱は、1 つを何か所にも描けます。
     // 描くたびに、その場所のものを渡します。箱の `key` (フォルダを区別します)、`open` (開いているか)、中身です。
-    // 描くたびに渡すので、どのフォルダが開いているかは state が決めます。どの場所にも共通の設定 (`duration`) は、
-    // 箱を作るときに 1 回渡してあります。箱は開閉をアニメーションし、閉じている間は何も描きません。
+    // 描くたびに渡すので、どのフォルダが開いているかは state が決めます。箱はテーマの `--ric-duration` で開閉を
+    // アニメーションします。閉じた箱はページに残り、隠れていて、Tab でも入れません。
     // An empty folder gets one line that says so: an open folder then always has something to show.
     // 空のフォルダには、空であることを示す 1 行を入れます。開いたフォルダに、必ず何かが表示されるようにするためです。
     const node = (value, path, inArray) => {

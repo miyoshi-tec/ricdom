@@ -30,13 +30,9 @@ const g = 'var(--ric-gap)';
 const px = 'var(--ric-pad-x)';
 const py = 'var(--ric-pad-y)';
 const ch = 'var(--ric-control-h)';
-// フォールバック値付き: applyTheme が呼ばれる前 (または呼ばれない) でもアニメーションの
-// `animation`/`transition` 宣言自体は有効な値を持つようにする。--ric-duration/--ric-easing
-// が未定義のまま var() をフォールバック無しで使うと、ダイアログ/メニューの open/close は
-// 「animationend の発火」に状態遷移の完了 (フォーカス移動・DOM 除去) を委ねているため、
-// アニメーション自体が発火しない = 状態遷移が永久に完了しない、という機能的なバグになる
-// (実ブラウザテストで発見・修正。ANIMATION_FALLBACK_MS の setTimeout backstop はこれの
-// 保険であって、フォールバック無しの var() を許容する理由にはしない)。
+// フォールバック値付き: applyTheme が呼ばれる前 (または呼ばれない) でも `transition` の宣言が
+// 有効な値を持つようにする (フォールバックが無いと宣言ごと無効になり、動きが無くなる)。
+// 開閉の状態は動きの終わりを待たずに決まる (設計書 §85) ので、動きが無くても開閉は正しく動く。
 const dur = 'var(--ric-duration, 200ms)';
 const eas = 'var(--ric-easing, ease)';
 const sh = 'var(--ric-shadow)';
@@ -259,13 +255,13 @@ const INPUT_CSS = (): string => `
 // ricdom-ui.css の管理外なので stacking context を保証できない。個々の部品の
 // overlay/本体クラスに z-index を持たせる方式なら portal 先がどこであっても効く。
 const DIALOG_CSS = (): string => `
-@keyframes ric-dlg-in  { from { opacity:0; transform:translate(-50%,-50%) scale(.8); } to { opacity:1; transform:translate(-50%,-50%) scale(1); } }
-@keyframes ric-dlg-out { from { opacity:1; transform:translate(-50%,-50%) scale(1); } to { opacity:0; transform:translate(-50%,-50%) scale(.8); } }
-@keyframes ric-ovl-in  { from { opacity:0; } to { opacity:1; } }
-@keyframes ric-ovl-out { from { opacity:1; } to { opacity:0; } }
-
-.ric-dialog__overlay { position: fixed; inset: 0; z-index: 500; background: color-mix(in srgb, ${tb} 10%, transparent); animation: ric-ovl-in ${da}; }
-.ric-dialog__overlay--out { animation: ric-ovl-out ${da} forwards; pointer-events: none; }
+.ric-dialog__overlay {
+  position: fixed; inset: 0; z-index: 500;
+  background: color-mix(in srgb, ${tb} 10%, transparent);
+  display: none; opacity: 0;
+  transition: opacity ${da}, display ${da} allow-discrete;
+}
+.ric-dialog__overlay--open { display: block; opacity: 1; }
 .ric-dialog {
   box-sizing: border-box;
   position: fixed;
@@ -280,9 +276,15 @@ const DIALOG_CSS = (): string => `
   overflow: hidden;
   backdrop-filter: ${sbf};
   -webkit-backdrop-filter: ${sbf};
-  animation: ric-dlg-in ${da};
+  display: none; opacity: 0;
+  transform: translate(-50%,-50%) scale(.8);
+  transition: opacity ${da}, transform ${da}, display ${da} allow-discrete;
 }
-.ric-dialog--out { animation: ric-dlg-out ${da} forwards; pointer-events: none; }
+.ric-dialog--open { display: block; opacity: 1; transform: translate(-50%,-50%); }
+@starting-style {
+  .ric-dialog__overlay--open { opacity: 0; }
+  .ric-dialog--open { opacity: 0; transform: translate(-50%,-50%) scale(.8); }
+}
 .ric-dialog__header {
   display: flex; align-items: center; justify-content: space-between;
   padding: ${py} ${px};
@@ -321,10 +323,8 @@ const DIALOG_CSS = (): string => `
 //   要素として残すのみで、閉じる判定は internal/floatingMenu.ts の document pointerdown
 //   監視 (handleOutsidePointerDown) が担う。
 const POPUP_CSS = (): string => `
-@keyframes ric-popup-in  { from { opacity:0; transform:scaleY(0.6); } to { opacity:1; transform:scaleY(1); } }
-@keyframes ric-popup-out { from { opacity:1; transform:scaleY(1); }   to { opacity:0; transform:scaleY(0.6); } }
-
-.ric-popup__overlay { position: fixed; inset: 0; z-index: 401; pointer-events: none; }
+.ric-popup__overlay { position: fixed; inset: 0; z-index: 401; pointer-events: none; display: none; }
+.ric-popup__overlay--open { display: block; }
 
 .ric-popup__body {
   box-sizing: border-box;
@@ -343,11 +343,17 @@ const POPUP_CSS = (): string => `
   backdrop-filter: ${bl};
   -webkit-backdrop-filter: ${bl};
 }
-.ric-popup__body--below { transform-origin: top; animation: ric-popup-in ${da}; }
-.ric-popup__body--above { transform-origin: bottom; animation: ric-popup-in ${da}; }
-.ric-popup__body--out { pointer-events: none; }
-.ric-popup__body--out.ric-popup__body--below,
-.ric-popup__body--out.ric-popup__body--above { animation: ric-popup-out ${da} forwards; }
+.ric-popup__body, .ric-dropdown__body {
+  display: none; opacity: 0; transform: scaleY(.6);
+  transition: opacity ${da}, transform ${da}, display ${da} allow-discrete;
+}
+.ric-popup__body--open { display: flex; opacity: 1; transform: none; }
+.ric-dropdown__body.ric-popup__body--open { display: block; }
+@starting-style {
+  .ric-popup__body--open { opacity: 0; transform: scaleY(.6); }
+}
+.ric-popup__body--below { transform-origin: top; }
+.ric-popup__body--above { transform-origin: bottom; }
 
 .ric-popup__item {
   box-sizing: border-box;
@@ -365,9 +371,6 @@ const POPUP_CSS = (): string => `
 .ric-popup__sep { height: 1px; background: ${bd}; margin: 4px 0; }`;
 
 const TOAST_CSS = (): string => `
-@keyframes ric-toast-in  { from { opacity:0; transform:translateX(calc(100% + 20px)); } to { opacity:1; transform:translateX(0); } }
-@keyframes ric-toast-out { from { opacity:1; transform:translateX(0); } to { opacity:0; transform:translateX(calc(100% + 20px)); } }
-
 .ric-toast__container {
   position: fixed;
   bottom: 20px; right: 20px;
@@ -388,13 +391,16 @@ const TOAST_CSS = (): string => `
   backdrop-filter: ${sbf};
   -webkit-backdrop-filter: ${sbf};
   pointer-events: auto;
+  transition: opacity ${da}, transform ${da};
 }
-.ric-toast__item--in  { animation: ric-toast-in  ${da} both; }
+@starting-style {
+  .ric-toast__item { opacity: 0; transform: translateX(calc(100% + 20px)); }
+}
 .ric-toast__item--success { border-left: 3px solid #22c55e; }
 .ric-toast__item--error   { border-left: 3px solid #ef4444; }
 .ric-toast__item--warning { border-left: 3px solid #f59e0b; }
 .ric-toast__item--info    { border-left: 3px solid ${ac}; }
-.ric-toast__item--out { animation: ric-toast-out ${da} forwards; pointer-events: none; }
+.ric-toast__item--out { opacity: 0; transform: translateX(calc(100% + 20px)); }
 .ric-toast__msg { flex: 1; font-size: 1em; color: ${fg}; line-height: 1.4; }
 .ric-toast__close {
   padding: 0;
@@ -415,8 +421,6 @@ const TOAST_CSS = (): string => `
 // 折り返す (alpha.31 までは nowrap で、最大幅を超えた文字が枠の外にはみ出していた。v1 も同じ)。
 const TOOLTIP_CSS = (): string => `
 .ric-tooltip { display: inline-flex; }
-@keyframes ric-tip-h { from { opacity:0; transform:translateX(-50%) scale(0.85); } to { opacity:1; transform:translateX(-50%) scale(1); } }
-@keyframes ric-tip-v { from { opacity:0; transform:translateY(-50%) scale(0.85); } to { opacity:1; transform:translateY(-50%) scale(1); } }
 
 .ric-tooltip__popup {
   box-sizing: border-box;
@@ -433,11 +437,17 @@ const TOOLTIP_CSS = (): string => `
   z-index: 401;
   backdrop-filter: ${sbf};
   -webkit-backdrop-filter: ${sbf};
+  display: none; opacity: 0; scale: .85;
+  transition: opacity ${da}, scale ${da}, display ${da} allow-discrete;
 }
-.ric-tooltip__popup--top    { transform: translateX(-50%); transform-origin: center bottom; animation: ric-tip-h ${da}; }
-.ric-tooltip__popup--bottom { transform: translateX(-50%); transform-origin: center top; animation: ric-tip-h ${da}; }
-.ric-tooltip__popup--right  { transform: translateY(-50%); transform-origin: left center; animation: ric-tip-v ${da}; }
-.ric-tooltip__popup--left   { transform: translateY(-50%); transform-origin: right center; animation: ric-tip-v ${da}; }`;
+.ric-tooltip__popup--open { display: block; opacity: 1; scale: 1; }
+@starting-style {
+  .ric-tooltip__popup--open { opacity: 0; scale: .85; }
+}
+.ric-tooltip__popup--top    { transform: translateX(-50%); transform-origin: center bottom; }
+.ric-tooltip__popup--bottom { transform: translateX(-50%); transform-origin: center top; }
+.ric-tooltip__popup--right  { transform: translateY(-50%); transform-origin: left center; }
+.ric-tooltip__popup--left   { transform: translateY(-50%); transform-origin: right center; }`;
 
 // portal センチネル (`<div data-ricdom-role="portal">`) は createApp が target 直下に
 // 常に自動生成する (src/app.ts、コアの設計 §3.5、UI 層からは変更しない)。menu/popover/
@@ -1186,13 +1196,26 @@ const SCROLL_PANE_CSS = (): string => `
   scrollbar-width: thin;
 }`;
 
-// collapse-box は inline style の overflow/transition/width/height で動作するため
-// (createUiCollapseBox 参照)、CSS 側はセマンティクスとしての class 名だけ用意する。
-// consumer 側で .ric-collapse-box--entering/--closing を見て追加演出を載せたい場合に使う。
+// collapse-box は accordion と同じ grid の行 (列) の 0fr → 1fr で、中身の大きさを測らずに伸び縮みする
+// (2.0.0-alpha.53、設計書 §85)。閉じている間は visibility: hidden (動きのあいだは見える。visibility の
+// transition は、途中を「見える」として扱う)。中の要素は __inner の overflow: hidden で切る。
 const COLLAPSE_BOX_CSS = (): string => `
 .ric-collapse-box {
-  display: block;
-}`;
+  display: grid;
+  grid-template-rows: 0fr;
+  grid-template-columns: 1fr;
+  visibility: hidden;
+  transition: grid-template-rows ${da}, grid-template-columns ${da}, visibility ${da};
+}
+.ric-collapse-box--horizontal { grid-template-rows: 1fr; grid-template-columns: 0fr; }
+.ric-collapse-box--both { grid-template-columns: 0fr; }
+.ric-collapse-box--open { grid-template-rows: 1fr; grid-template-columns: 1fr; visibility: visible; }
+@starting-style {
+  .ric-collapse-box--open { grid-template-rows: 0fr; }
+  .ric-collapse-box--open.ric-collapse-box--horizontal { grid-template-rows: 1fr; grid-template-columns: 0fr; }
+  .ric-collapse-box--open.ric-collapse-box--both { grid-template-columns: 0fr; }
+}
+.ric-collapse-box__inner { min-height: 0; min-width: 0; overflow: hidden; }`;
 
 // 下のテンプレートの「.ric-splitter--horizontal > .ric-splitter__divider { cursor: col-resize; }」についてのメモ (配布する CSS に入れないよう、外に置く):
 //   variant クラスは直接の divider にのみ効かせる (子孫セレクタだと、外側 vertical
@@ -1202,7 +1225,9 @@ const SPLITTER_CSS = (): string => `
 .ric-splitter__side {
   flex-shrink: 0;
   overflow: hidden;
+  transition: flex-basis ${da}, visibility ${da};
 }
+.ric-splitter__side--collapsed { visibility: hidden; }
 .ric-splitter__main { flex: 1; overflow: auto; min-width: 0; min-height: 0; }
 .ric-splitter__divider {
   flex: 0 0 5px;
@@ -1589,6 +1614,15 @@ const MD_EDITOR_CSS = (): string => `
 .ric-md-hr { color: ${mdm}; }
 .ric-md-meta { color: ${mdmeta}; }`;
 
+// OS の「動きを減らす」(2.0.0-alpha.53、設計書 §85): 動きの時間を 0 にする規則 1 つ。部品の動きはすべて
+// --ric-duration を使うので、これだけで止まる。アプリが自分の動きに --ric-duration を使えば、その動きも止まる。
+// `*` に `!important` で書くのは、テーマが要素の style 属性に書いた値 (createTheme・applyTheme) にも勝つため。
+// 開閉の状態は動きの終わりを待たずに決まる (同 §85) ので、時間 0 でも state と DOM はそろう。
+const MOTION_CSS = (): string => `
+@media (prefers-reduced-motion: reduce) {
+  * { --ric-duration: 0s !important; }
+}`;
+
 // 配布する CSS にはコメントを入れない (2.0.0-alpha.40、設計書 §62)。このファイルのテンプレートの中に
 // CSS コメントを書くと、`ricdom-ui.css` と、CSS を含む配布用の .js のすべてに入る (minify しても
 // 文字列の中身は消えない)。メモは、テンプレートの外に TypeScript のコメントで書く。
@@ -1638,6 +1672,7 @@ export const buildStylesheet = (): string =>
     DROPDOWN_CSS,
     TWEAK_CSS,
     MD_EDITOR_CSS,
+    MOTION_CSS,
   ]
     .map((css) => css())
     .join('\n');

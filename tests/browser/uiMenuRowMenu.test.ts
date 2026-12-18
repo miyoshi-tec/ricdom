@@ -57,13 +57,15 @@ const mountRows = () => {
   return { handle, picked, menu: () => menu };
 };
 
-const menuRect = (): DOMRect | null => document.querySelector('[data-ricdom-role="popup"]')?.getBoundingClientRect() ?? null;
+// 開いているメニューの矩形 (閉じたメニューも文書に残り inert。2.0.0-alpha.53、設計書 §85)
+const menuRect = (): DOMRect | null => document.querySelector('[data-ricdom-role="popup"]:not([inert])')?.getBoundingClientRect() ?? null;
 
 describe('実ブラウザ: createMenu で行ごとの「…」メニュー (2.0.0-alpha.27)', () => {
   it('メニューは画面に何も描かない (ボタンは 3 行の「…」だけ)', async () => {
     const { handle } = mountRows();
     await flush();
-    expect(document.querySelectorAll('button').length).toBe(3); // 3 行の「…」だけ
+    // 3 行の「…」だけ (閉じたメニューの項目は portal に置かれ、画面の場所は取らない)
+    expect(document.querySelectorAll('button:not([data-ricdom-role="portal"] *)').length).toBe(3);
     handle.unmount();
   });
 

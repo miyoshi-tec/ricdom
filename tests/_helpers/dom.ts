@@ -68,13 +68,12 @@ export const until = async (cond: () => boolean, what = '条件', timeout = 3000
   }
 };
 
-const dialogEl = (): HTMLElement | null => document.querySelector('[role="dialog"]');
+// 開いている dialog (閉じた dialog も文書に残る。閉じた物は inert。2.0.0-alpha.53、設計書 §85)
+const dialogEl = (): HTMLElement | null => document.querySelector('[role="dialog"]:not([inert])');
 
 /**
- * ダイアログが **開ききる** まで待って、その要素を返す: 要素がある / 開くアニメーションが終わった /
- * 初期フォーカスがダイアログの中に入った (createDialog は `animationend` を合図にフォーカスを移す)。
- * `setTimeout(300)` で待つと、遅い環境ではアニメーションが終わる前に assert して落ちる
- * (背景が inert になった直後で、フォーカスは body にある。2026-11-14 の CI で実際に起きた)。
+ * ダイアログが **開ききる** まで待って、その要素を返す: 開いた要素がある / 開くアニメーションが終わった /
+ * 初期フォーカスがダイアログの中に入った (createDialog は開いた描画のすぐあとにフォーカスを移す)。
  */
 export const dialogOpened = async (timeout = 3000): Promise<HTMLElement> => {
   const el = await settled(dialogEl, timeout);
@@ -83,19 +82,26 @@ export const dialogOpened = async (timeout = 3000): Promise<HTMLElement> => {
 };
 
 /**
- * ダイアログが **閉じきる** まで待つ: 閉じるアニメーションが終わり、要素が DOM から消えるまで。
- * createDialog は「背景の inert 解除 → フォーカス復帰 → 再描画で要素を外す」の順に片付けるので、
- * 要素が消えた時点でフォーカスと inert も片付いている。
+ * 要素が **隠れきる** まで待つ: 無い、または閉じる動きが終わって `display: none` になった。
+ * 閉じた dialog・menu・popover・tooltip は文書に残り、閉じる動きのあとブラウザが隠す (設計書 §85)。
  */
-export const dialogClosed = (timeout = 3000): Promise<void> => until(() => dialogEl() === null, 'ダイアログが DOM から消える', timeout);
+export const hiddenAfterMotion = (get: () => Element | null, what = '要素が隠れる', timeout = 3000): Promise<void> =>
+  until(() => {
+    const el = get();
+    return !el || getComputedStyle(el).display === 'none';
+  }, what, timeout);
 
 /**
- * createDialog のバックストップ (`ANIMATION_FALLBACK_MS` = 700ms、animationend が来ないときの保険)
- * が発火し終わるまで待つ。「バックストップが後から発火してもフォーカスを奪わない」を確かめる
- * テスト用で、準備待ちではなく **時間そのものが検証対象**。必ず dialogOpened() の後に呼ぶ
- * (開いた時点から数えれば、遅い環境でも確実にタイマーより後になる)。
+ * ダイアログが **閉じきる** まで待つ: 開いた dialog が無くなり、閉じる動きが終わって隠れるまで。
+ * フォーカスの復帰と背景の inert の解除は、閉じた描画で済んでいる。
  */
-export const pastDialogBackstop = (): Promise<void> => new Promise((r) => setTimeout(r, 750));
+export const dialogClosed = async (timeout = 3000): Promise<void> => {
+  await until(() => dialogEl() === null, 'ダイアログが閉じる', timeout);
+  await hiddenAfterMotion(() => document.querySelector('[role="dialog"]'), 'ダイアログが隠れる', timeout);
+};
+
+/** いま開いている (inert でない) 要素。閉じた部品も文書に残るので、開いた物だけを探すときに使う */
+export const openOne = <T extends Element = HTMLElement>(selector: string): T | null => document.querySelector<T>(`${selector}:not([inert])`);
 
 /**
  * 浮遊面 (popup / dropdown / dialog …) が **最終状態** になるまで待って、その要素を返す。

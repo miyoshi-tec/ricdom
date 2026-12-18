@@ -81,18 +81,19 @@ export const createPopover: (...args: CreateArgs<PopoverProps, RicNode, 'open'>)
     if (!h) return null;
     const bodyChildren = guard.view(h)[1];
     menu.syncListeners();
-    if (!menu.isOpen()) return null;
+    const open = menu.isOpen();
+    // 閉じていても描く (2.0.0-alpha.53、設計書 §85)。閉じた本体は inert で、CSS が隠す (閉じる動きのあと display: none)
     return [
       // overlay は視覚・role 用に残すが pointer-events: none (cssTemplates.ts) で onclick は持たない。
       // 外側クリックで閉じる処理は floatingMenu.ts が document で受ける (2.0.0-alpha.12)。
-      div({ class: 'ric-popup__overlay', 'data-ricdom-role': UI_ROLE.popupOverlay }),
+      div({ class: `ric-popup__overlay${open ? ' ric-popup__overlay--open' : ''}`, 'data-ricdom-role': UI_ROLE.popupOverlay }),
       div(
         {
-          class: `ric-dropdown__body ric-popup__body--${menu.dir()}${menu.isClosing() ? ' ric-popup__body--out' : ''}`,
+          class: `ric-dropdown__body ric-popup__body--${menu.dir()}${open ? ' ric-popup__body--open' : ''}`,
+          inert: !open,
           'data-ricdom-role': UI_ROLE.dropdown,
           'data-ricdom-dropdown-id': bodyMarker,
           style: menu.bodyStyle(),
-          onanimationend: menu.handleAnimEnd,
         },
         bodyChildren,
       ),

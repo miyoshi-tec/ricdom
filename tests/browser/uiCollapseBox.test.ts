@@ -1,6 +1,8 @@
 // 実ブラウザ回帰テスト: createUiCollapseBox の開閉で実 height が変わる (設計書 F)。
-// jsdom は scrollHeight/transition を持たないため、実測 → transition → transitionend の
-// パイプラインはここでのみ検証できる。
+// jsdom はレイアウトと transition を持たないため、ここでのみ検証できる。
+// 2.0.0-alpha.53 (設計書 §85) から、伸び縮みは CSS の grid の行 (列) の 0fr → 1fr だけで、JS は中身を測らず、
+// 動きの終わりも待たない。閉じても中身は文書に残り、箱は inert。時間はテーマの --ric-duration
+// (部品の `duration` / `easing` / `isAnimating()` は廃止)。
 
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
@@ -10,47 +12,61 @@ import { flush, place, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
+// 有限の長さで動いている物が全部終わるまで待つ
+const motionDone = (): Promise<void> =>
+  until(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity), '動きが終わる');
+
 describe('実ブラウザ: createUiCollapseBox', () => {
-  it('開くと実 height (getBoundingClientRect) が content の自然サイズまで変化し、完了後は inline height が外れる', async () => {
+  it('開くと実 height (getBoundingClientRect) が content の自然サイズまで変化する。inline の height は使わない', async () => {
     const app = setupApp();
+    app.style.setProperty('--ric-duration', '50ms');
     let box: ReturnType<typeof createUiCollapseBox>;
     let visible = false;
     const handle = createApp('#app', {}, () =>
-      box ? box({ duration: 50, open: visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
+      box ? box({ open: visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
     );
     box = place(handle, createUiCollapseBox());
     await flush();
-    expect(app.querySelector('.ric-collapse-box')).toBeNull();
+    // 閉じていても箱は文書にある。高さ 0 で、操作できない
+    const el = app.querySelector('.ric-collapse-box') as HTMLElement;
+    expect(el).not.toBeNull();
+    expect(el.getBoundingClientRect().height).toBe(0);
+    expect(el.inert).toBe(true);
 
     visible = true;
     handle.renderNow();
-    await flush(300); // 実測 (rAF) + transition (50ms) 完了を待つ
+    await flush();
+    await motionDone();
 
-    const el = app.querySelector('.ric-collapse-box') as HTMLElement;
-    expect(el).not.toBeNull();
+    expect(app.querySelector('.ric-collapse-box')).toBe(el);
     expect(el.getBoundingClientRect().height).toBeGreaterThanOrEqual(119);
-    expect(el.className).not.toContain('--entering'); // transitionend で entering フラグが落ちている
-    expect(el.style.height).toBe(''); // 完了後は inline height が外れ natural サイズに戻る (VDOM が正)
+    expect(el.inert).toBe(false);
+    expect(el.style.height).toBe('');
   });
 
-  it('閉じると実 height が 0 に向けて変化し、完了後は DOM から消える', async () => {
+  it('閉じると実 height が 0 に向けて変化し、完了後は高さ 0 で隠れる (中身は文書に残る)', async () => {
     const app = setupApp();
+    app.style.setProperty('--ric-duration', '50ms');
     let box: ReturnType<typeof createUiCollapseBox>;
     let visible = true;
     const handle = createApp('#app', {}, () =>
-      box ? box({ duration: 50, open: visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
+      box ? box({ open: visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
     );
     box = place(handle, createUiCollapseBox());
     await flush();
-    await flush(300); // open 完了まで待つ
-    expect(app.querySelector('.ric-collapse-box')).not.toBeNull();
+    await motionDone(); // 開く動きが終わるのを待つ
+    const el = app.querySelector('.ric-collapse-box') as HTMLElement;
+    expect(el.getBoundingClientRect().height).toBeGreaterThanOrEqual(119);
 
     visible = false;
     handle.renderNow();
-    await flush(300); // 2 段クロージング + transition 完了を待つ
+    await flush();
+    await motionDone();
 
-    expect(app.querySelector('.ric-collapse-box')).toBeNull();
-    expect(box!.isAnimating()).toBe(false);
+    expect(el.getBoundingClientRect().height).toBe(0);
+    expect(el.inert).toBe(true);
+    expect(getComputedStyle(el).visibility).toBe('hidden');
+    expect(el.querySelector('p')!.textContent).toBe('content');
   });
 });
 
@@ -58,13 +74,15 @@ describe('実ブラウザ: createUiCollapseBox', () => {
 // 測った大きさが 0 なので `height: 0px → 0px` になり、transition が起きない = transitionend が
 // 来ない。「開いている途中」の状態が 700ms の保険のタイマーまで続き、その間は height: 0px が
 // 付いたままなので、**開いた直後に足した中身が見えない** (空のフォルダを開いてから値を足す操作)。
+// 2.0.0-alpha.53 からは中身を測らず「途中」の状態も無いが、回帰の見張りとして残す。
 describe('実ブラウザ: createUiCollapseBox を中身が空のまま開いても、後から足した中身がすぐ見える (2.0.0-alpha.36)', () => {
   const mount = async (direction: 'vertical' | 'horizontal' | 'both') => {
     const app = setupApp();
+    app.style.setProperty('--ric-duration', '50ms');
     let box: ReturnType<typeof createUiCollapseBox>;
     const data = { visible: false, rows: [] as string[] };
     const handle = createApp('#app', {}, () =>
-      box ? box({ direction, duration: 50, open: data.visible }, data.rows.map((r) => ({ tag: 'p', style: { margin: '0', height: '30px', width: '80px' }, children: [r] }))) : null,
+      box ? box({ direction, open: data.visible }, data.rows.map((r) => ({ tag: 'p', style: { margin: '0', height: '30px', width: '80px' }, children: [r] }))) : null,
     );
     box = place(handle, createUiCollapseBox());
     await flush();
@@ -72,7 +90,7 @@ describe('実ブラウザ: createUiCollapseBox を中身が空のまま開いて
   };
 
   for (const direction of ['vertical', 'horizontal', 'both'] as const) {
-    it(`direction: '${direction}' — 空で開いて 100ms 後に中身を足すと、700ms を待たずに見える`, async () => {
+    it(`direction: '${direction}' — 空で開いて 100ms 後に中身を足すと、すぐ見える`, async () => {
       const { app, handle, data } = await mount(direction);
       data.visible = true;
       handle.renderNow();
@@ -84,17 +102,17 @@ describe('実ブラウザ: createUiCollapseBox を中身が空のまま開いて
       data.rows = ['a', 'b'];
       handle.renderNow();
       await until(() => el.getBoundingClientRect().height >= 59 && el.getBoundingClientRect().width >= 79, '中身が見える大きさになる', 2000);
-      expect(performance.now() - t0, '保険のタイマー (700ms) を待っていない').toBeLessThan(300);
-      expect(el.className).not.toContain('--entering');
+      expect(performance.now() - t0, '時間切れを待っていない').toBeLessThan(300);
       handle.unmount();
     });
   }
 
-  it('中身があるときの開くアニメーションは従来どおり (途中の高さを通る)', async () => {
+  it('中身があるときの開くアニメーションは途中の高さを通る', async () => {
     const app = setupApp();
+    app.style.setProperty('--ric-duration', '300ms');
     let box: ReturnType<typeof createUiCollapseBox>;
     const data = { visible: false };
-    const handle = createApp('#app', {}, () => (box ? box({ duration: 300, open: data.visible }, { tag: 'p', style: { margin: '0', height: '200px' }, children: ['x'] }) : null));
+    const handle = createApp('#app', {}, () => (box ? box({ open: data.visible }, { tag: 'p', style: { margin: '0', height: '200px' }, children: ['x'] }) : null));
     box = place(handle, createUiCollapseBox());
     await flush();
     data.visible = true;

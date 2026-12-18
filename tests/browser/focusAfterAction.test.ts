@@ -40,7 +40,8 @@ describe('実ブラウザ: フォーカスを移す書き方', () => {
     expect(document.activeElement).toBe(dlg.querySelector('[aria-label="details"]'));
   });
 
-  it('ダイアログの外で、あとから描いた要素の autofocus は効かない (ブラウザの事実)', async () => {
+  // Chromium の事実。WebKit 26 では、文書で最初の autofocus なら効く (このテストを単独で走らせると落ちる。2.0.0-alpha.53 で確認)
+  it('ダイアログの外で、あとから描いた要素の autofocus は効かない (Chromium の事実)', async () => {
     const root = setupApp();
     const app = createApp('#app', { editing: false }, (s) => (s.editing
       ? uiInput({ 'aria-label': 'name', autofocus: true })

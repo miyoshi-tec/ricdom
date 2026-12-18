@@ -29,9 +29,15 @@
 // 描くたびの仕事 (指定と子を今の値にする・開く/閉じるの始まり・Esc の登録) は renderPortal で行う。renderPortal は
 // アプリが描くたびに、登録された全部の部品について呼ばれるので、render の中で呼ばれなくても動く
 // (2.0.0-alpha.48、設計書 §77。それまではその場で描く関数でしていたので、描かないと開かなかった)。
+//
+// 開閉と動き (2.0.0-alpha.53、設計書 §85): 閉じた dialog も文書に残し (inert)、隠すのはブラウザに任せる
+// (CSS の transition と display の allow-discrete)。開閉の処理 (背景の inert・初期フォーカス・戻り先・Esc) は、
+// state が変わった描画で済ませ、動きの終わりを待たない。動きの終わりを待つ処理と、時間切れの保険は無い。
+// ネイティブの <dialog>.showModal() は使わない: モーダルの dialog の外は操作できなくなり、dialog の中から開いた
+// menu (同じ portal の dialog の外に描く) が押せなくなる (topLayer.ts、Chromium と WebKit で確認)。
 
 import type { RicNode } from '../types.js';
-import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue } from './internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
@@ -98,7 +104,8 @@ const getFocusables = (root: Element): HTMLElement[] => {
 //   - `false`   … 戻さない (設定なので、閉じたあとも残る)
 //   - `Element` … その要素へ戻す。次に閉じるときに 1 回使って忘れる。文書から外れていたら使わない
 //   - 未指定     … 開く直前にフォーカスのあった要素へ戻す (APG どおり)
-// 決めるのは閉じるとき (handleExitAnimationEnd)。
+// 決めるのは閉じるとき (leave)。戻すのは、フォーカスが dialog の中か <body> にあるときだけ (ネイティブの
+// popover と同じ。閉じる前にアプリが別の場所へフォーカスを移していたら、それを奪わない)。
 
 /**
  * モーダルダイアログを作る。状態を持つため、state の 1 段目に置く。画面に場所が無いので render では呼ばない。
@@ -115,9 +122,8 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
   const openValue = createPartValue(guard, 'open', false);
 
   // entered: 開く処理 (背景の inert・初期フォーカス) を済ませたか。openValue との差を renderPortal で見て、
-  // 開く・閉じるの処理を始める。状態を部品が持つときも、アプリが持つときも、同じ 1 本の経路を通る。
+  // 開く・閉じるの処理をする。状態を部品が持つときも、アプリが持つときも、同じ 1 本の経路を通る。
   let entered = false;
-  let isClosing = false;
   let returnFocusLast: false | Element | undefined;
   let escBound = false;
   let inertedSiblings: Element[] = [];
@@ -185,61 +191,35 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     (closeEl ?? root).focus();
   };
 
-  // 実 CSS アニメーション (ric-dlg-in の animationend) を初期フォーカスの合図にするが、
-  // consumer が ricdom-ui.css を読み込み忘れている等でアニメーションが一切走らない
-  // 場合、animationend は永久に発火しない。ANIMATION_FALLBACK_MS 後のタイマーを
-  // 併設し、どちらか早い方でフォーカスする (「2 回呼ばれても安全」にするため
-  // hasFocusedThisOpen で 1 回だけに制限する。既にフォーカス済みなら遅れて発火した
-  // 方は何もしない — 例えばユーザーが既に Tab で移動した先を奪わないため)。
-  let hasFocusedThisOpen = false;
-  const focusFirstElementOnce = (): void => {
-    if (hasFocusedThisOpen) return;
-    hasFocusedThisOpen = true;
-    if (entered) focusFirstElement();
+  // 開く: 開く直前にフォーカスのあった要素を覚え、描き終わったら背景を inert にして、本文へフォーカスを移す。
+  // 「描き終わったら」は、この描画の DOM の反映のあと (renderPortal は描画の途中で呼ばれる)。開く動きは待たない:
+  // 開いた要素は最初のフレームから表示されている (display は allow-discrete で、開くときは始めに切り替わる)。
+  const enter = (): void => {
+    if (typeof document === 'undefined') return;
+    const active = document.activeElement as HTMLElement | null;
+    // フォーカスが dialog の中に残っていれば (閉じたときに戻す先が無かった)、その要素は戻り先にしない
+    if (!getDialogRootEl()?.contains(active)) openerEl = active;
+    entered = true;
+    queueMicrotask(() => {
+      if (!entered) return;
+      setInert(true);
+      focusFirstElement();
+    });
   };
-  const scheduleInitialFocus = (): void => {
-    hasFocusedThisOpen = false;
-    if (typeof setTimeout !== 'undefined') setTimeout(focusFirstElementOnce, ANIMATION_FALLBACK_MS);
-  };
-
-  const handleEntranceAnimationEnd = (ev: AnimationEvent): void => {
-    if (ev.animationName !== 'ric-dlg-in') return;
-    focusFirstElementOnce();
-  };
-
-  // handleExitAnimationEnd は「まだ closing 中なら片付ける」冪等な処理なので、実
-  // animationend と ANIMATION_FALLBACK_MS のフォールバックタイマーの両方から
-  // 安全に呼べる (どちらか早い方が実行され、後発は isClosing が既に false になっていて no-op)。
-  const handleExitAnimationEnd = (): void => {
-    if (!isClosing) return;
-    isClosing = false;
+  // 閉じる: その場で背景の inert を外し、フォーカスを戻す。閉じる動きのあいだ、dialog は inert で操作できない。
+  const leave = (): void => {
+    entered = false;
     setInert(false);
     // 戻り先は、閉じるときに決める: 渡された要素が文書にあればそこ、無ければ開く直前にフォーカスのあった要素。
     // (渡された要素が、開いている間に消えることがある。開いたあとで渡されることもある)
     const given = returnFocusLast;
     const target = given === false ? null : given?.isConnected ? (given as HTMLElement) : openerEl?.isConnected ? openerEl : null;
-    if (typeof target?.focus === 'function') target.focus();
+    const active = typeof document === 'undefined' ? null : document.activeElement;
+    const focusInside = !active || active === document.body || !!getDialogRootEl()?.contains(active);
+    if (focusInside && typeof target?.focus === 'function') target.focus();
     openerEl = null;
     // 戻り先に渡された要素は、この 1 回で使い切る (次に開くときまで残さない)。false と関数は残る
     if (typeof guard.props.returnFocus === 'object') delete guard.props.returnFocus;
-    guard.host?.notify();
-  };
-
-  const enter = (): void => {
-    // 閉じている途中で開き直したときは、フォーカスがまだ dialog の中にある。最初の戻り先を使い続ける
-    if (!isClosing) openerEl = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
-    entered = true;
-    isClosing = false;
-    // 描き終わってから: 最初の描画から開いているときは、この時点では背景の要素がまだ無い
-    queueMicrotask(() => {
-      if (entered) setInert(true);
-    });
-    scheduleInitialFocus();
-  };
-  const leave = (): void => {
-    entered = false;
-    isClosing = true;
-    if (typeof setTimeout !== 'undefined') setTimeout(handleExitAnimationEnd, ANIMATION_FALLBACK_MS);
   };
 
   const requestClose = (reason: DialogReason): void => {
@@ -298,23 +278,25 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     if (open && !entered) enter();
     if (!open && entered) leave();
 
-    const shown = entered || isClosing;
-    if (typeof document !== 'undefined' && shown !== escBound) {
-      if (shown) document.addEventListener('keydown', handleKeydown);
+    // Esc は開いている間だけ聞く (閉じる動きのあいだも聞かない)
+    if (typeof document !== 'undefined' && open !== escBound) {
+      if (open) document.addEventListener('keydown', handleKeydown);
       else document.removeEventListener('keydown', handleKeydown);
-      escBound = shown;
+      escBound = open;
     }
-    if (!shown) return null;
 
+    // 閉じていても描く。閉じた要素は inert (操作・フォーカス・読み上げの対象外) で、CSS が隠す
     return [
       div({
-        class: `ric-dialog__overlay${isClosing ? ' ric-dialog__overlay--out' : ''}`,
+        class: `ric-dialog__overlay${open ? ' ric-dialog__overlay--open' : ''}`,
         'data-ricdom-role': UI_ROLE.dialogOverlay,
+        inert: !open,
         onclick: () => requestClose('overlay'),
       }),
       div(
         {
-          class: `ric-dialog${isClosing ? ' ric-dialog--out' : ''}`,
+          class: `ric-dialog${open ? ' ric-dialog--open' : ''}`,
+          inert: !open,
           role: 'dialog',
           'aria-modal': 'true',
           'aria-labelledby': titleId,
@@ -323,10 +305,6 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
           'data-ricdom-role': UI_ROLE.dialog,
           'data-ricdom-dialog-id': dialogRoleAttr,
           style: width != null ? { width: `min(${typeof width === 'number' ? `${width}px` : width}, 90vw)` } : {},
-          onanimationend: (ev: AnimationEvent) => {
-            if (isClosing) handleExitAnimationEnd();
-            else handleEntranceAnimationEnd(ev);
-          },
         },
         div(
           { class: 'ric-dialog__header', 'data-ricdom-role': UI_ROLE.dialogHeader },

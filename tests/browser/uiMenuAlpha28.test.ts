@@ -24,7 +24,8 @@ injectStyles(document);
 
 const settle = (): Promise<void> => flush(150);
 const closed = (): Promise<void> => flush(400);
-const body = (): HTMLElement | null => document.querySelector('[data-ricdom-role="popup"], [data-ricdom-role="dropdown"]');
+// 開いている本体 (閉じた本体も文書に残り inert。2.0.0-alpha.53、設計書 §85)
+const body = (): HTMLElement | null => document.querySelector('[data-ricdom-role="popup"]:not([inert]), [data-ricdom-role="dropdown"]:not([inert])');
 
 // 高さ制限つきで開いた本体の最終状態: 外形 (枠線・padding 込み) が画面の上下端から 8px 以上
 // 内側にあり、中身はスクロールで届く。必ず settled() で最終状態を待ってから呼ぶこと

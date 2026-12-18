@@ -5,7 +5,8 @@ import { createApp } from '../../src/app.js';
 import { createUiTooltip } from '../../src/ui/tooltip.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 
-const hint = (): Element | null => document.querySelector('[role="tooltip"]');
+// 出ている tooltip (隠れた物も文書に残る。2.0.0-alpha.53、設計書 §85)
+const hint = (): Element | null => document.querySelector('.ric-tooltip__popup--open');
 
 describe('createUiTooltip: 1 つの部品を何か所にも描く', () => {
   const mount = () => {

@@ -165,13 +165,15 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
     );
   });
 
+  // 隠れていても描く (2.0.0-alpha.53、設計書 §85)。CSS が隠し、消える動きもブラウザが描く。
+  // 文書に残るので、aria-describedby の参照先がいつもある (隠れた要素の文も説明として読まれる)。
   inst.renderPortal = (): RicNode => {
     passDone = true;
-    if (!guard.host || !isOpen) return null;
+    if (!guard.host) return null;
     const content = sites[shownSite]?.content;
     return div(
       {
-        class: `ric-tooltip__popup ric-tooltip__popup--${dir}`,
+        class: `ric-tooltip__popup ric-tooltip__popup--${dir}${isOpen ? ' ric-tooltip__popup--open' : ''}`,
         id: tooltipId,
         role: 'tooltip',
         'data-ricdom-role': UI_ROLE.tooltip,

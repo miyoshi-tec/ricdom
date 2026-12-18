@@ -11,9 +11,14 @@
 //         日本語のアプリなら createToast({ closeLabel: '閉じる' }) (✕ の読み上げ名。2.0.0-alpha.50)
 //   どこからでも: s.toast.show('保存しました', { variant: 'success', duration: 3000 });
 //                 s.toast.show('エラー', { variant: 'error', duration: 0 }); // 0 = 自動消去なし
+//
+// 閉じた toast を文書から外す時 (2.0.0-alpha.53、設計書 §85): その要素自身の動き (getAnimations) が終わったとき。
+// 時刻は持たない (保険のタイマーも、animationend も使わない)。数えるのは、その要素自身の、長さが有限で動いている
+// 物だけ (子の動き・無限の動き・止めた動きは数えない)。終わったら、まだ閉じているかを見直してから外す。
+// 画面が描かれていない間 (裏のタブなど) はブラウザが動きを進めないので、表示されてから外れる。
 
 import type { RicNode } from '../types.js';
-import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
@@ -31,8 +36,11 @@ interface ToastItem {
   msg: string;
   variant: ToastVariant;
   closing: boolean;
-  entering: boolean;
+  /** 閉じる動きの終わりを待ち始めたか (待ちは 1 件につき 1 本) */
+  waiting: boolean;
 }
+
+let nextToastQueueId = 0;
 
 export interface ToastProps {
   /** ✕ ボタンの読み上げ名 (aria-label)。既定は `'Close'`。アプリの言語で渡す (`'閉じる'`) */
@@ -52,22 +60,33 @@ export const createToast: (...args: CreateArgs<ToastProps>) => ToastInstance = (
   const guard: AttachGuard = createAttachGuard('createToast', { topLayer: true, args });
   const items: ToastItem[] = [];
   let nextId = 0;
+  const queueId = ++nextToastQueueId;
+  const marker = (item: ToastItem): string => `${queueId}-${item.id}`;
 
-  // remove は「見つかれば消す」だけの冪等な処理 (2 回目は findIndex が -1 で no-op)。
-  // 実 animationend と ANIMATION_FALLBACK_MS のフォールバックタイマーの両方から
-  // 安全に呼べる。consumer が ricdom-ui.css を読み込み忘れている等でアニメーションが
-  // 走らない場合、animationend が永久に発火せず toast が消えないまま残るのを防ぐ。
-  const remove = (id: number): void => {
-    const idx = items.findIndex((x) => x.id === id);
-    if (idx >= 0) items.splice(idx, 1);
+  const remove = (item: ToastItem): void => {
+    const idx = items.indexOf(item);
+    if (idx < 0) return; // 片付け済み (unmount など)
+    items.splice(idx, 1);
     guard.host?.notify();
+  };
+
+  // 閉じる動きが終わるのを待って外す。描画で閉じた見た目 (--out) が付いたあとに呼ぶ。
+  const removeAfterMotion = (item: ToastItem): void => {
+    if (!items.includes(item)) return;
+    const el = guard.host?.portal.querySelector(`[data-ricdom-toast-id="${marker(item)}"]`);
+    const moving = (el?.getAnimations?.() ?? []).filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
+    if (moving.length === 0) {
+      remove(item);
+      return;
+    }
+    // 取り消された動き (開き直し・文書から外れた) も「終わった」として見直す
+    void Promise.allSettled(moving.map((a) => a.finished)).then(() => removeAfterMotion(item));
   };
 
   const beginClose = (item: ToastItem): void => {
     if (item.closing) return;
     item.closing = true;
     guard.host?.notify();
-    if (typeof setTimeout !== 'undefined') setTimeout(() => remove(item.id), ANIMATION_FALLBACK_MS);
   };
 
   const inst = guard.part<ToastInstance, ToastProps>((bakedDevMode ?? isDevMode()) && { closeLabel: 'string' }, () => {
@@ -79,15 +98,24 @@ export const createToast: (...args: CreateArgs<ToastProps>) => ToastInstance = (
   inst.renderPortal = (): RicNode => {
     if (!guard.host || items.length === 0) return null;
     const closeLabel = (guard.view(guard.host)[0] as ToastProps).closeLabel ?? 'Close';
+    for (const item of items) {
+      // 閉じた見た目を付けるこの描画の DOM の反映のあとで、動きを調べ始める
+      if (item.closing && !item.waiting) {
+        item.waiting = true;
+        queueMicrotask(() => removeAfterMotion(item));
+      }
+    }
     return div(
       { class: 'ric-toast__container', 'data-ricdom-role': UI_ROLE.toast },
       items.map((item) => div(
         {
-          class: `ric-toast__item${item.entering ? ' ric-toast__item--in' : ''}${item.variant !== 'default' ? ` ric-toast__item--${item.variant}` : ''}${item.closing ? ' ric-toast__item--out' : ''}`,
+          key: item.id,
+          class: `ric-toast__item${item.variant !== 'default' ? ` ric-toast__item--${item.variant}` : ''}${item.closing ? ' ric-toast__item--out' : ''}`,
+          inert: item.closing,
           role: item.variant === 'error' ? 'alert' : 'status',
           'aria-live': item.variant === 'error' ? 'assertive' : 'polite',
           'data-ricdom-role': UI_ROLE.toastItem,
-          onanimationend: item.closing ? () => remove(item.id) : item.entering ? () => { item.entering = false; } : undefined,
+          'data-ricdom-toast-id': marker(item),
         },
         span({ class: 'ric-toast__msg', 'data-ricdom-role': UI_ROLE.toastMsg }, item.msg),
         button({ class: 'ric-toast__close', 'data-ricdom-role': UI_ROLE.toastClose, 'aria-label': closeLabel, onclick: () => beginClose(item) }, '✕'),
@@ -110,7 +138,7 @@ export const createToast: (...args: CreateArgs<ToastProps>) => ToastInstance = (
         if (key !== 'variant' && key !== 'duration') console.warn(`ricdom: show of createToast has no option "${key}". Available: variant, duration`);
       });
     const { variant = 'default', duration = 3000 } = options;
-    const item: ToastItem = { id: nextId++, msg, variant, closing: false, entering: true };
+    const item: ToastItem = { id: nextId++, msg, variant, closing: false, waiting: false };
     items.push(item);
     host.notify();
     if (duration > 0) setTimeout(() => beginClose(item), duration);

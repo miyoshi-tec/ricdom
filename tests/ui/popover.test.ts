@@ -29,8 +29,6 @@ const opened = async (): Promise<void> => {
   await flush();
 };
 
-const finishClose = (app: HTMLElement): void => (app.querySelector('.ric-dropdown__body') as unknown as { onanimationend: () => void }).onanimationend();
-
 describe('createPopover: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
@@ -54,7 +52,7 @@ describe('createPopover: 開閉 (openAt、2.0.0-alpha.48)', () => {
     await opened();
 
     expect(opener().getAttribute('aria-expanded')).toBe('true');
-    const body = app.querySelector('.ric-dropdown__body');
+    const body = app.querySelector('.ric-dropdown__body:not([inert])');
     expect(body).not.toBeNull();
     expect(body!.textContent).toBe('中身');
     expect(body!.getAttribute('role')).toBeNull();
@@ -71,9 +69,8 @@ describe('createPopover: 開閉 (openAt、2.0.0-alpha.48)', () => {
     opener().click();
     expect(pop.open).toBe(false); // 閉じ始めたら false
     expect(document.activeElement).toBe(opener());
-    finishClose(app);
     await flush();
-    expect(app.querySelector('.ric-dropdown__body')).toBeNull();
+    expect(app.querySelector('.ric-dropdown__body:not([inert])')).toBeNull();
     expect(opener().getAttribute('aria-expanded')).toBe('false');
     // もう一度押すと、また開く
     opener().click();
@@ -85,7 +82,7 @@ describe('createPopover: 開閉 (openAt、2.0.0-alpha.48)', () => {
     pop.openAt({ x: 10, y: 20 });
     await opened();
     expect(pop.open).toBe(true);
-    expect(app.querySelector('.ric-dropdown__body')!.textContent).toBe('中身');
+    expect(app.querySelector('.ric-dropdown__body:not([inert])')!.textContent).toBe('中身');
   });
 
   it('s.pop.open = false で閉じる', async () => {
@@ -95,10 +92,9 @@ describe('createPopover: 開閉 (openAt、2.0.0-alpha.48)', () => {
     expect(pop.open).toBe(true);
 
     pop.open = false;
-    finishClose(app);
     await flush();
     expect(pop.open).toBe(false);
-    expect(app.querySelector('.ric-dropdown__body')).toBeNull();
+    expect(app.querySelector('.ric-dropdown__body:not([inert])')).toBeNull();
   });
 
   it('Esc で閉じ、開いたボタンへフォーカスを戻す', async () => {
@@ -108,11 +104,10 @@ describe('createPopover: 開閉 (openAt、2.0.0-alpha.48)', () => {
     pressKey(document, 'Escape');
     expect(pop.open).toBe(false); // 閉じ始めたら false (2.0.0-alpha.43)。本体はアニメーションの間だけ残る
     expect(document.activeElement).toBe(opener());
-    expect(app.querySelector('.ric-dropdown__body')).not.toBeNull();
-    finishClose(app);
+    expect(app.querySelector('.ric-dropdown__body:not([inert])')).not.toBeNull();
     await flush();
     expect(pop.open).toBe(false);
-    expect(app.querySelector('.ric-dropdown__body')).toBeNull();
+    expect(app.querySelector('.ric-dropdown__body:not([inert])')).toBeNull();
   });
 
   it('外側の pointerdown で閉じる。開いたボタンの上では閉じない', async () => {
@@ -152,7 +147,7 @@ describe('createPopover: 排他制御 (host.app 単位、menu と共有)', () =>
     expect(handle.pop.open).toBe(true);
     expect(handle.menu.open).toBe(false);
     await new Promise((r) => setTimeout(r, 750)); // アニメーションが無くても、時間で片付く
-    expect(app.querySelector('.ric-popup__body')).toBeNull();
+    expect(app.querySelector('.ric-popup__body:not([inert])')).toBeNull();
   });
 
   it('別 app の popover は互いに影響しない', async () => {

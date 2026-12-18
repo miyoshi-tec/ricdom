@@ -119,15 +119,15 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
     handle.renderNow();
 
     await userEvent.hover(app.querySelector('#short')!);
-    const short = await settled(() => document.querySelector('.ric-tooltip__popup'));
+    const short = await settled(() => document.querySelector('.ric-tooltip__popup--open'));
     const oneLine = short.getBoundingClientRect().height;
     expect(short.getBoundingClientRect().width, '短い文は中身の幅 (200px まで広がらない)').toBeLessThan(150);
     expect(short.scrollWidth).toBeLessThanOrEqual(short.clientWidth);
     await userEvent.unhover(app.querySelector('#short')!);
-    await until(() => document.querySelector('.ric-tooltip__popup') === null, '短いツールチップが消える');
+    await until(() => document.querySelector('.ric-tooltip__popup--open') === null, '短いツールチップが消える');
 
     await userEvent.hover(app.querySelector('#long')!);
-    const long = await settled(() => document.querySelector('.ric-tooltip__popup'));
+    const long = await settled(() => document.querySelector('.ric-tooltip__popup--open'));
     expect(long.getBoundingClientRect().width, '最大幅は外形で 200px').toBeLessThanOrEqual(200.5);
     expect(long.scrollWidth, '文字が枠の外にはみ出さない').toBeLessThanOrEqual(long.clientWidth);
     expect(long.getBoundingClientRect().height, '折り返して 2 行以上になる').toBeGreaterThan(oneLine * 1.5);
@@ -168,7 +168,7 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
 
     // tooltip: max-width 200px は外形
     await userEvent.hover(app.querySelector('#tip-target')!);
-    const popup = await settled(() => document.querySelector('.ric-tooltip__popup'));
+    const popup = await settled(() => document.querySelector('.ric-tooltip__popup--open'));
     expect(px(popup, 'padding-left'), '前提: padding がある').toBeGreaterThan(0);
     expect(popup.getBoundingClientRect().width).toBeLessThanOrEqual(200.5);
     await userEvent.unhover(app.querySelector('#tip-target')!);

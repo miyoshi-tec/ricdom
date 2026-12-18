@@ -41,13 +41,15 @@ describe('createDialog: 部品が開閉を持つ', () => {
     const handle = createApp('#app', {}, () => null);
     const dlg = place(handle, createDialog({ title: 'タイトル' }, '本文'));
     await flush();
-    expect(app.querySelector('button')).toBeNull();
-    expect(app.querySelector('[role="dialog"]')).toBeNull(); // まだ閉じている
+    // アプリの木 (portal の外) にボタンは無い。閉じた dialog は portal に inert で描かれている (2.0.0-alpha.53、設計書 §85)
+    expect(Array.from(app.querySelectorAll('button')).filter((b) => !b.closest('[data-ricdom-role="portal"]'))).toEqual([]);
+    expect(app.querySelector('[role="dialog"]:not([inert])')).toBeNull(); // まだ閉じている
+    expect(app.querySelector('[role="dialog"]')).not.toBeNull(); // 閉じていても文書にある
 
     dlg.open = true;
     await flush();
 
-    const dialogEl = app.querySelector('[role="dialog"]')!;
+    const dialogEl = app.querySelector('[role="dialog"]:not([inert])')!;
     expect(dialogEl).not.toBeNull();
     expect(dialogEl.getAttribute('aria-modal')).toBe('true');
     const labelledBy = dialogEl.getAttribute('aria-labelledby')!;
@@ -66,17 +68,14 @@ describe('createDialog: 部品が開閉を持つ', () => {
 
     dlg.open = true;
     await flush();
-    expect(app.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
 
     dlg.open = false;
     await flush();
-    // jsdom は onanimationend プロパティハンドラを dispatchEvent(new Event(...)) では
-    // 起動しない (onclick 等と違い CSS Animations イベントの IDL 配線が無いため)。
-    // 実ブラウザでは実アニメーション終了で自然に発火する (tests/browser/ で確認)。
-    // ここではハンドラ関数を直接呼び出して「アニメーション終了後の後片付け」を検証する。
-    (app.querySelector('.ric-dialog') as unknown as { onanimationend: (ev: Partial<AnimationEvent>) => void }).onanimationend({ animationName: 'ric-dlg-out' });
-    await flush();
-    expect(app.querySelector('[role="dialog"]')).toBeNull();
+    // 閉じる動きの終わりは待たない (2.0.0-alpha.53、設計書 §85): 閉じた描画で inert になり、Esc も聞かなくなる
+    expect(app.querySelector('[role="dialog"]:not([inert])')).toBeNull();
+    expect(dlg.open).toBe(false);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(dlg.open).toBe(false);
   });
 
@@ -108,11 +107,11 @@ describe('createDialog: 開くボタンはアプリが書く (2.0.0-alpha.48 で
       uiButton({ id: 'opener', onclick: () => { s.dlg.open = true; } }, '開く'),
     );
     await flush();
-    expect(app.querySelector('[role="dialog"]')).toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).toBeNull();
 
     (app.querySelector('#opener') as HTMLButtonElement).click();
     await flush();
-    expect(app.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
     expect(handle.dlg.open).toBe(true);
     expect(calls).toEqual([[true, { reason: 'api' }]]);
   });
@@ -162,7 +161,7 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
     dlg = place(handle, createDialog());
     await flush();
 
-    const dialogEl = app.querySelector('[role="dialog"]');
+    const dialogEl = app.querySelector('[role="dialog"]:not([inert])');
     expect(dialogEl).not.toBeNull();
 
     app.querySelector('.ric-dialog__close')!.dispatchEvent(new Event('click', { bubbles: true }));
@@ -187,16 +186,16 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
     await flush();
     expect(calls).toEqual([[true, 'api']]);
     expect(dlg!.open).toBe(false); // アプリが変えなければ開かない
-    expect(app.querySelector('[role="dialog"]')).toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).toBeNull();
     handle.show = true;
     await flush();
-    expect(app.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
     dlg!.open = false;
     expect(calls[1]).toEqual([false, 'api']);
     await flush();
     expect(dlg!.open).toBe(true); // アプリが変えなければ閉じない
-    expect(app.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(app.querySelector('.ric-dialog--out')).toBeNull(); // 閉じ始めてもいない
+    expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
+    expect(app.querySelector('.ric-dialog--open')).not.toBeNull(); // 閉じてもいない
     expect(warn.messages().length).toBe(1);
     expect(noPlaceWarnings(warn.messages())).toBe(1);
     warn.restore();
@@ -206,13 +205,12 @@ describe('createDialog: 描くたびに open を渡す (アプリが状態を持
 describe('createDialog: 背景の inert (2.0.0-alpha.43)', () => {
   const page = { tag: 'main', id: 'page', children: ['x'] };
   const inert = (): boolean => (document.querySelector('#page') as HTMLElement).inert;
-  const finish = (app: HTMLElement): void => (app.querySelector('.ric-dialog') as unknown as { onanimationend: (ev: Partial<AnimationEvent>) => void }).onanimationend({ animationName: 'ric-dlg-out' });
 
   it('最初の描画から開いていても (作るときに open: true)、背景は inert になる', async () => {
     setupApp();
     createApp('#app', { dlg: createDialog({ title: 't', open: true }) }, () => page);
     await flush(50);
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
     expect(inert()).toBe(true);
   });
 
@@ -222,15 +220,15 @@ describe('createDialog: 背景の inert (2.0.0-alpha.43)', () => {
     setupApp();
     createApp('#app', { dlg: createDialog({ title: 't' }) }, (s) => [page, s.dlg({ open: true })]);
     await flush(50);
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
     expect(inert()).toBe(true);
     expect(warn.messages().length).toBe(1);
     expect(noPlaceWarnings(warn.messages())).toBe(1);
     warn.restore();
   });
 
-  it('閉じている途中で開き直して閉じても、背景の inert が残らない', async () => {
-    const app = setupApp();
+  it('閉じてすぐ開き直して閉じても、背景の inert が残らない', async () => {
+    setupApp();
     const dlg = createDialog({ title: 't' });
     createApp('#app', { dlg }, () => page);
     dlg.open = true;
@@ -238,15 +236,13 @@ describe('createDialog: 背景の inert (2.0.0-alpha.43)', () => {
     expect(inert()).toBe(true);
     dlg.open = false;
     await flush();
-    dlg.open = true; // アニメーションの途中
+    dlg.open = true; // 閉じる動きの途中
     await flush(50);
     expect(dlg.open).toBe(true);
     expect(inert()).toBe(true);
     dlg.open = false;
     await flush();
-    finish(app);
-    await flush();
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.querySelector('[role="dialog"]:not([inert])')).toBeNull();
     expect(inert()).toBe(false);
   });
 });

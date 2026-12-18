@@ -229,7 +229,7 @@ describe('実ブラウザ: 行の「…」メニューで並びを変える項�
     await flush(400);
     expect(handle.rows).toEqual(['c', 'a', 'b', 'd']);
     expect(document.getElementById('more-c')).toBe(more);
-    expect(document.getElementById('item-pin')).toBeNull(); // メニューは閉じている
+    expect(document.getElementById('item-pin')!.closest('[inert]')).not.toBeNull(); // メニューは閉じている (閉じた本体は文書に残り inert。設計書 §85)
     expect(document.activeElement).toBe(more);
   });
 });

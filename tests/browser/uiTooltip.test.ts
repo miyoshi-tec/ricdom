@@ -19,13 +19,18 @@ import { createApp } from '../../src/app.js';
 import { createUiTooltip } from '../../src/ui/tooltip.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
-import { place, settled, setupApp, until } from '../_helpers/dom.js';
+import { hiddenAfterMotion, place, settled, setupApp, until } from '../_helpers/dom.js';
 import { parkPointer } from '../_helpers/pointer.js';
 
 injectStyles(document);
 
-const popup = (): HTMLElement | null => document.querySelector('[role="tooltip"]');
-const gone = (): Promise<void> => until(() => popup() === null, 'ツールチップが消える');
+// 出ているツールチップ。隠れたツールチップも文書に残り、出ている印 (--open) が無い (2.0.0-alpha.53、設計書 §85)
+const popup = (): HTMLElement | null => document.querySelector('[role="tooltip"].ric-tooltip__popup--open');
+// 隠れきる: 出ている印が外れ、消える動きのあと display: none
+const gone = async (): Promise<void> => {
+  await until(() => popup() === null, 'ツールチップが消える');
+  await hiddenAfterMotion(() => document.querySelector('[role="tooltip"]'), 'ツールチップが隠れる');
+};
 
 const mount = async (children: unknown = [{ tag: 'button', id: 'target', children: ['Save'] }]) => {
   const app = setupApp();

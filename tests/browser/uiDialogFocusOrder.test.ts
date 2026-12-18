@@ -8,9 +8,8 @@
 // フッター (dialog-footer/actions) の最初の focusable → ヘッダの ✕ → root」
 // (src/ui/dialog.ts の focusFirstElement 参照)。
 //
-// 700ms の ANIMATION_FALLBACK_MS バックストップより後で判定する (他 dialog テストと
-// 同じ 800ms 待ちの流儀、animationend 経路・バックストップ経路のどちらで先に
-// フォーカスが決まっても同じ結果になることの確認を兼ねる)。
+// 2.0.0-alpha.53 (設計書 §85) から、初期フォーカスは開いた描画のすぐあとに決まる (開く動きも時刻も待たない)。
+// 開いたあと描画が一巡してから判定し、あとからフォーカスを動かす処理が無いことの確認を兼ねる。
 
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
@@ -18,7 +17,7 @@ import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { uiButton } from '../../src/ui/button.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { dialogOpened, flush, pastDialogBackstop, setupApp } from '../_helpers/dom.js';
+import { dialogOpened, flush, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -31,7 +30,7 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
 
     await userEvent.click(app.querySelector('button')!);
     await dialogOpened();
-    await pastDialogBackstop();
+    await flush();
 
     const input = app.querySelector('#name') as HTMLElement;
     expect(document.activeElement).toBe(input);
@@ -54,7 +53,7 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
 
     await userEvent.click(app.querySelector('button')!);
     await dialogOpened();
-    await pastDialogBackstop();
+    await flush();
 
     const footerFirst = app.querySelector('.ric-dialog__footer button') as HTMLElement;
     expect(footerFirst.textContent).toBe('キャンセル');
@@ -69,7 +68,7 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
 
     await userEvent.click(app.querySelector('button')!);
     await dialogOpened();
-    await pastDialogBackstop();
+    await flush();
 
     const closeBtn = app.querySelector('.ric-dialog__close') as HTMLElement;
     expect(document.activeElement).toBe(closeBtn);
@@ -95,7 +94,7 @@ describe('実ブラウザ: createDialog の既定初期フォーカス順 (App-E
 
     await userEvent.click(app.querySelector('button')!);
     await dialogOpened();
-    await pastDialogBackstop();
+    await flush();
 
     const textarea = app.querySelector('textarea') as HTMLElement;
     expect(document.activeElement).toBe(textarea);

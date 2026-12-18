@@ -1366,17 +1366,24 @@ off-screen/background window used for pre-rendering), `document.visibilityState`
 `'hidden'` and Chromium stops firing `requestAnimationFrame` entirely — the same throttling
 a background browser tab gets. This is not unique to ricdom: the core scheduler's
 rAF-and-200ms-`setTimeout`-backstop double-up (§4) exists precisely because rAF can stop,
-and every `ricdom/ui` part that waits on an entrance/exit CSS `animationend` (dialog,
-menu, popover, toast, `createUiScrollPane`'s follow-scroll as of 2.0.0-alpha.9 — see §10)
-has the same 200ms-or-`ANIMATION_FALLBACK_MS`-backstop shape for the same reason. But in a
-hidden window, Chromium *also* clamps `setTimeout`/`setInterval` to fire no more than about
-once per second — so the backstop itself is throttled, not just rAF. The practical
-consequence: rendering and every animation-driven state transition (a dialog finishing its
-open/close, a toast auto-dismissing, `createUiScrollPane` catching up to newly-added
-content) can lag up to roughly 1 second behind in a hidden Electron window, instead of the
+and `createUiScrollPane`'s follow-scroll (2.0.0-alpha.9, §10) has the same
+rAF-or-200ms shape for the same reason. But in a hidden window, Chromium *also* clamps
+`setTimeout`/`setInterval` to fire no more than about once per second — so the backstop
+itself is throttled, not just rAF. The practical consequence: rendering (and with it a
+dialog, menu or popover opening or closing, which happens in the render that changes the
+state), a toast's auto-dismiss timer and `createUiScrollPane` catching up to newly-added
+content can lag up to roughly 1 second behind in a hidden Electron window, instead of the
 usual ~16ms (rAF) or 200ms (backstop) upper bound. This is confirmed unchanged from v1 (a
 pilot app ran the same scenario against v1 and v2 side by side and saw the same ~1s lag in
 both) — it is a Chromium/Electron platform behavior, not a ricdom regression.
+
+From `2.0.0-alpha.53` the parts do not wait for the end of an animation and have no safety
+timer of their own (§10.3); only the core scheduler's backstop remains. A toast is the one
+part that waits: a closed toast is taken out of the page when the element's own animations
+finish. A hidden window does not run animations, so a toast that closes there is taken out
+when the window is shown again. Up to `2.0.0-alpha.52` the dialog, menu, popover and toast
+waited for `animationend` with a 700ms `setTimeout` backstop (`ANIMATION_FALLBACK_MS`), which
+was clamped the same way.
 
 If your E2E tests drive a window that starts hidden, is backgrounded during the test, or
 runs against `nativeWindowOpen`/multiple `BrowserWindow`s where only one has focus, set
@@ -2202,11 +2209,25 @@ uiProgress(
 
 ### 10.3 Stateful — dialog / menu / toast / tooltip / popover
 
-All of these are parts: place them on the first level of the app's state (§6). A dialog, a menu, a popover and a toast animate their open/close transitions on real
-CSS (`animationend`) with a 700ms `setTimeout` fallback in case the CSS
-never loaded — a state transition (dialog closing, toast disappearing) always eventually
-completes even without `ricdom-ui.css` present, it just skips the animation. A tooltip waits for
-no animation: hiding it removes it in the next render.
+All of these are parts: place them on the first level of the app's state (§6). They do not wait
+for the end of an animation (`2.0.0-alpha.53`). A closed dialog, menu, popover or tooltip stays in
+the page: the render that closes it drops its `--open` class (`ric-dialog--open`,
+`ric-popup__body--open`, `ric-tooltip__popup--open`) and puts `inert` on the closed dialog, menu
+and popover, so they take no focus, no click and no key and are not read out. The CSS
+(`transition` with `display … allow-discrete`, and `@starting-style`) animates the change and
+hides the element when the animation ends. The state is settled in that render, so opening and
+closing work the same without `ricdom-ui.css` or with `--ric-duration: 0s`; only the animation is
+missing. A toast is the one part that waits: a closed toast (`ric-toast__item--out`, `inert`) is
+taken out of the page when the element's own finite running animations (`getAnimations()`)
+finish — at once when it has none. No part has a safety timer. A test looks for an open dialog with
+`[role="dialog"]:not([inert])` or `.ric-dialog--open`, not for the presence of the element. Up to
+`2.0.0-alpha.52` the parts waited for `animationend` (`transitionend` for the collapse box), with
+a 700ms `setTimeout` safety timer, and took a closed dialog, menu or popover out of the page.
+
+**Reduced motion is built in.** `ricdom-ui.css` ends with
+`@media (prefers-reduced-motion: reduce) { * { --ric-duration: 0s !important } }`: with the OS
+setting on, every part opens and closes without moving, and so does an app's own CSS that uses
+`--ric-duration`. The app writes nothing.
 
 | Component | ARIA / a11y contract |
 |---|---|
@@ -2269,8 +2290,9 @@ uiRow(
   that target would get `'bottom'` from the second render on, the value the last place gave in
   the render before. Give the same set of props, and the child, at every place.
 - **A collapse box at several places needs `key`** (§10.3.3): `s.box({ key: id, open: … }, …)`.
-  The box ties its running animation to the place across renders, and the order of the places
-  may change (a list is sorted, a row is removed), so the draw order cannot identify them.
+  The key gives each place its own `id` (`s.box.idFor(key)`, for `aria-controls`), and the order
+  of the places may change (a list is sorted, a row is removed), so the draw order cannot
+  identify them. Up to `2.0.0-alpha.52` the box also tied its running animation to the key.
 
 ### FACT: keyboard and focus behavior of the floating components (`2.0.0-alpha.36`)
 
@@ -2294,10 +2316,13 @@ uiRow(
   would otherwise be lost.** If focus is inside the body at that moment (the usual case: a button
   in the body closes it), focus goes back to the element that opened the body, as `Escape` does.
   If focus is elsewhere, closing does not move it.
-- **A closing `createMenu` / `createPopover` does not handle keys.** The body stays in the DOM
-  until its closing animation ends (about 0.2 s). During that time `ArrowUp`/`ArrowDown`/`Home`/
-  `End` and `Escape` are left alone, so they reach whatever has focus now — for example an input
-  that the chosen item has just opened. In `2.0.0-alpha.39` and earlier the closing menu still
+- **A closed `createMenu` / `createPopover` does not handle keys.** From `2.0.0-alpha.53` the
+  closed body stays in the page with `inert` (§10.3), and the menu stops handling keys the moment
+  it closes, while its closing animation is still running. `ArrowUp`/`ArrowDown`/`Home`/`End` and
+  `Escape` are left alone, so they reach whatever has focus now — for example an input that the
+  chosen item has just opened. From `2.0.0-alpha.40` to `2.0.0-alpha.52` the body stayed in the
+  DOM until its closing animation ended, and a "closing" state kept the keys away from it during
+  that time. In `2.0.0-alpha.39` and earlier the closing menu still
   took them: the arrow keys, `Home` and `End` moved focus into the closing menu (and the caret in
   the input did not move), and `Escape` pulled focus back to the element that had opened it.
 - **The toast is not called in `render`: it has no place on the page.** Placing it in the state
@@ -2362,22 +2387,27 @@ Pass `returnFocus` when you make the dialog, or assign it — together with the 
 `returnFocus` accepts:
 - omitted (default): APG behavior, restore focus to the pre-open `activeElement`.
 - `false`: do not restore focus at all. No element is focused programmatically — once the
-  dialog's DOM is removed, the browser's own default (moving focus to `document.body`)
-  takes over. This is "do nothing," not "explicitly focus `document.body`."
+  closed dialog is `inert` (up to `2.0.0-alpha.52`: once its DOM was removed), the browser's
+  own default (moving focus to `document.body`) takes over. This is "do nothing," not
+  "explicitly focus `document.body`."
 - an `Element`: restore focus to that element specifically, regardless of what was focused
   when the dialog opened.
 
 **FACT: the target is decided when the dialog closes, and an element counts once (`2.0.0-alpha.45`).**
 
-- When the closing animation ends, focus goes to the `returnFocus` element if it is still in
+- In the render that closes the dialog (the one that follows `s.dlg.open = false` or a close by
+  the user), focus goes to the `returnFocus` element if it is still in
   the document; otherwise to the element that had focus when the dialog opened, if that is
   still in the document; otherwise focus is not moved. An element that was removed while the
   dialog was open (a row redrawn, a list reloaded) therefore never receives a `focus()` call.
   "The element" is the DOM node: among siblings without `key`, a node is reused by position
   (§2.3) and may by then show another item — give `key`s to rows whose buttons open dialogs.
+  Up to `2.0.0-alpha.52` this happened when the closing animation ended.
+- **Focus is returned only when it is inside the dialog or on `document.body`** at that moment
+  (`2.0.0-alpha.53`, as the browser's own popover does). If your code moved focus somewhere
+  else before the dialog closed, closing leaves it there.
 - "When the dialog opened" is the render that performs the opening — the one that follows
-  `s.dlg.open = true` (§4) — not the assignment itself. Reopening a dialog that is still closing
-  keeps the element recorded for the first opening.
+  `s.dlg.open = true` (§4) — not the assignment itself.
 - **An `Element` given as `returnFocus` is used for one closing and then forgotten**: it is
   deleted from the props (`'returnFocus' in s.dlg` is `false` afterwards), and the next
   closing uses the default again. A DOM element belongs to the moment; it is the only prop
@@ -2391,11 +2421,10 @@ When a dialog opens, it decides where to send focus in this order:
 1. **Already focused, do nothing.** If `document.activeElement` is already inside the
    dialog's root when the initial-focus step runs, it is left alone — this lets a
    `focus()` from your code (or anything else that focuses something during the
-   same open) win, instead of being overridden a moment later when the dialog's own
-   entrance-animation/700ms-backstop timer fires. (If focus is on the dialog root element
-   itself — the fallback target from a *previous* run of this same step, see 3 below — this
-   case is skipped and the search continues to steps 2/3, rather than being treated as
-   "already focused.")
+   same open) win, instead of being overridden a moment later by the dialog's own
+   initial-focus step. (If focus is on the dialog root element itself — the fallback target
+   of step 3 below — this case is skipped and the search continues to steps 2/3, rather than
+   being treated as "already focused.")
 2. **`[autofocus]`.** The first visible focusable descendant (searched across the whole
    dialog, DOM order) carrying the standard HTML `autofocus` attribute (`{ autofocus:
    true }` on a `RicNode` — same idea as native `<dialog>`'s focusing steps) wins over
@@ -2413,9 +2442,12 @@ When a dialog opens, it decides where to send focus in this order:
    unaffected by this change — it is still plain DOM order (`[close, ...body,
    ...footer]`); only which element receives focus *the moment the dialog opens* moved.
 
-This runs on both the CSS `animationend` path and the 700ms fallback timer (§10.3, whichever
-fires first; the other is a no-op) — step 1 makes both of those safe to skip when something
-else already moved focus in the meantime.
+This runs once per opening, right after the render that opens the dialog (in a microtask after
+that render's DOM update, `2.0.0-alpha.53`), so code that runs in the same task as that render —
+for example `s.dlg.open = true; app.renderNow(); input.focus()` — is seen by step 1. It does not
+wait for the entrance animation: the opened dialog is displayed from its first frame. Up to
+`2.0.0-alpha.52` it ran when the entrance animation ended (`animationend`) or after a 700ms safety
+timer, so for 0.2 s (0.6 s in the aqua theme) after opening, focus was nowhere in the dialog.
 
 ### 10.3.1a FACT: the button that opens a dialog, a menu or a popover is the app's (`2.0.0-alpha.48`)
 
@@ -2638,8 +2670,9 @@ const app = createApp(
   `s.renderNow()` works in JavaScript; in TypeScript the type of `s` has only the state's keys, so
   write `app`.
 - **A field inside a dialog: `autofocus: true`.** The dialog looks for it when it opens (§10.3.1c).
-- **`autofocus` does nothing on an element drawn after the page has loaded**, outside a dialog
-  (browsers apply it while the document loads). Measured in Chromium.
+- **Outside a dialog, do not use `autofocus` to move the focus later.** On an element drawn after
+  the page has loaded it does nothing in Chromium; WebKit (Safari) may focus it (measured in
+  Chromium 140 and WebKit 26, `2.0.0-alpha.53`). Focus through `app.refs` as above.
 - **Code that runs after an `await`** (the end of a fetch, of a streamed reply) may find that the
   user has put the focus elsewhere meanwhile. Focus only if it was lost:
   `if (document.activeElement === document.body || document.activeElement.disabled) app.refs.get('chat')?.focus();`
@@ -2661,7 +2694,7 @@ treatment as the rest of this table.
 | `createUiTabs(props)` | `role="tablist"`/`"tab"`/`"tabpanel"`, `aria-selected`, roving `tabindex` (active tab `0`, others `-1`). **Automatic activation**: `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown` move focus *and* switch the active tab in the same step (not focus-only); `Home`/`End` jump to the first/last tab. Props: `items` (required), `value`, `onValueChange(next)`, `variant`; no children. `value` is the key of the selected tab (§6), by default the first one. A `value` that is not in `items` shows the first tab, and `s.tabs.value` stays as given. `variant: 'line' \| 'pill'`. See §10.3.1b for the panel-less (no `TabItem.children`) mode |
 | `createUiSplitter(props?, ...children)` | Two-pane resizable layout: `side` is the content of the panel that has a size, the children are the rest, `placement: 'left' \| 'right' \| 'top' \| 'bottom'` is where the side panel goes. The divider is `role="separator"` + `aria-orientation` + `aria-valuenow`/`aria-valuemin`/`aria-valuemax` (the last omitted without `maxSize`) + `tabIndex: 0`; resizes by dragging with a mouse, a finger or a pen (pointer events; the divider has `touch-action: none`, `2.0.0-alpha.47` — before, a finger did not move it) or with the arrow keys (10px per keypress, in the direction that grows the side panel). Values: `size` in px (default 240) and `open`, whether the side panel is shown (default `true`) (§6). `onSizeChange(next)` fires once per drag (on `pointerup` or `pointercancel`) or once per keypress, never during a drag, and only when the size really changed; if `size` is a function of your state and the handler does not take the new size, the panel goes back. The size shown is always between `minSize` (60) and `maxSize`; when `maxSize` is smaller than `minSize`, `minSize` wins; `s.split.size` is the value as given (FACT below). The collapse button (`collapsible: false` removes it) gets `aria-label: 'Expand' \| 'Collapse'` and reports through `onOpenChange(next)` |
 | `createUiScrollPane(props?, ...children)` | A scrollable container that auto-follows new content at the `follow: 'bottom' \| 'top' \| 'none'` edge (within `threshold` px) unless the user has scrolled away from it — no ARIA role of its own (it's a plain `overflow: auto` region, not a live-region announcer). All other props go to its `<div>`. The children are the content; content that grows with the state is given as a function (`createUiScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…))`, §6 rule 3). `s.pane.scrollToBottom()`/`scrollToTop()` force a scroll regardless of the current follow state |
-| `createUiCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`, `duration` in ms, `easing`) with **no trigger of its own** — unlike `createUiAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with), and your handler opens it: `s.box({ open: true })`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (sparse list animation; §10.3 FACT); `s.box.isAnimating(key)` says whether that place is still animating. Completion is detected via `transitionend` (not `animationend` — height/width targets are per-instance dynamic values, not expressible as fixed `@keyframes`) with the same 700ms fallback as the rest of §10.3 |
+| `createUiCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`) with **no trigger of its own** — unlike `createUiAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with), and your handler opens it: `s.box.open = true`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (§10.3 FACT). It grows and shrinks like the accordion: a CSS grid row (column for `'horizontal'`) from `0fr` to `1fr` around an inner `.ric-collapse-box__inner`, with nothing measured (`2.0.0-alpha.53`). The time and easing are the theme's `--ric-duration` / `--ric-easing`; for another time, set `--ric-duration` on an outer element. A closed box stays in the page with its content: it has `inert`, height (width) 0 and, after the closing animation, `visibility: hidden`; `.ric-collapse-box--open` marks an open one, and `data-ricdom-visible` is `'true'` / `'false'` as `open` is. Nothing waits for the animation to end. Up to `2.0.0-alpha.52` it measured the content, wrote the height inline, waited for `transitionend` with a 700ms safety timer, took a closed box's content out of the page, and had `duration`, `easing` and `isAnimating()` (removed in `2.0.0-alpha.53`) |
 | `createUiAccordion(props)` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden` (as of `2.0.0-alpha.23`). Props: `items` (required), `value`, `onValueChange(next, detail)`, `multi`; no children. `value` is the array of the keys of the open items, by default `[]` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
 
 ### FACT: `size` of a splitter is the value as given (`2.0.0-alpha.45`)
@@ -2673,18 +2706,19 @@ size the user sets by dragging or with the arrow keys is already inside the limi
 stored and reported. To learn the size that is shown, use what `onSizeChange` reports for the
 user's changes, or clamp the value you give yourself.
 
-### FACT: how a splitter ends its collapse animation (`2.0.0-alpha.52`)
+### FACT: a splitter does not wait for its collapse animation (`2.0.0-alpha.53`)
 
-While the side panel collapses or expands, it has `overflow: hidden` and an inline `transition`
-on `flex-basis` (`--ric-duration`, `--ric-easing`). Both are taken away when `transitionend`
-arrives, or 700ms after the change if it does not arrive (the same safety timer as the dialog
-and the collapse box). It does not arrive when the duration is `0s` (the browser runs no
-transition), when the app's CSS sets `transition: none`, or when the splitter is not shown.
+The side panel always has a CSS `transition` on `flex-basis` (`--ric-duration`, `--ric-easing`;
+not during a drag), so a size change by the arrow keys or by your code is animated too. Collapsing or expanding changes `flex-basis` in the render that changes
+`open`, and the browser animates it; nothing waits for the end. A collapsed side panel has
+`inert`, `overflow: hidden` and, after the animation, `visibility: hidden`; an expanded one has
+`overflow: auto` from the render that expands it, so content larger than the panel can be
+scrolled at once, whatever the duration.
 
-Up to `2.0.0-alpha.51` there was no timer. With `--ric-duration: 0s` — the rule that
-`llms-full.txt` of `2.0.0-alpha.51` names for `prefers-reduced-motion` — a side panel that was
-collapsed and expanded once kept `overflow: hidden`, and content larger than the panel could no
-longer be scrolled. From `2.0.0-alpha.52` it can be scrolled again 700ms after the change.
+Up to `2.0.0-alpha.51` the panel kept `overflow: hidden` and an inline `transition` until
+`transitionend`, which does not come for a duration of `0s`: after collapsing and expanding once
+with `--ric-duration: 0s`, the content could no longer be scrolled. `2.0.0-alpha.52` added a
+700ms safety timer; `2.0.0-alpha.53` removed the waiting and the timer.
 
 ### FACT: `createUiScrollPane` stops following as soon as the user scrolls away (`2.0.0-alpha.36`)
 
@@ -2707,11 +2741,12 @@ scrolled to that edge again one frame later.
 
 ### FACT: `createUiCollapseBox` opened with no content shows content added later at once (`2.0.0-alpha.36`)
 
-When a box opens and its measured content size is 0 (no children yet), there is nothing to
-animate; the box is open immediately and children added in a later render are visible in that
-render. Before `2.0.0-alpha.36` the box stayed in its "opening" state with `height: 0px` until a
-700ms safety timer, because a `0px → 0px` change fires no `transitionend` — content added in
-that window was invisible (opening an empty folder, then adding an item to it).
+An open box is sized by its content (a grid row of `1fr`), so children added in a later render
+are visible in that render, also when the box was opened empty. Since `2.0.0-alpha.53` nothing
+is measured. Before `2.0.0-alpha.36` a box opened with no content stayed in its "opening" state
+with `height: 0px` until a 700ms safety timer — content added in that window was invisible
+(opening an empty folder, then adding an item to it); from `2.0.0-alpha.36` to
+`2.0.0-alpha.52` a measured size of 0 ended the opening at once.
 
 ### 10.3.3a FACT: several things open — `value` of `createUiAccordion`, `openFolders` of `createUiTweakPanel` (`2.0.0-alpha.45`)
 

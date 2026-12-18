@@ -27,7 +27,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const dialogEl = (): HTMLElement | null => document.querySelector('[role="dialog"]');
+const dialogEl = (): HTMLElement | null => document.querySelector('[role="dialog"]:not([inert])');
 const text = (sel: string): string => document.querySelector(sel)?.textContent ?? '';
 
 describe('dialog は、render で呼ばなくても動く', () => {
@@ -130,18 +130,18 @@ describe('menu と popover は、render で呼ばなくても openAt で開け�
     await flush();
     app.pop.openAt({ x: 10, y: 10 });
     await flush();
-    expect(text('.ric-dropdown__body')).toBe('N-1');
+    expect(text('.ric-dropdown__body:not([inert])')).toBe('N-1');
     app.n = 2;
     await flush();
-    expect(text('.ric-dropdown__body')).toBe('N-2');
+    expect(text('.ric-dropdown__body:not([inert])')).toBe('N-2');
     expect(noPlace()).toEqual([]);
   });
 });
 
 describe('menu と popover の open = true は何もせず、知らせる (開く場所が要る)', () => {
   const cases = [
-    ['createMenu', createMenu, '[role="menu"]'],
-    ['createPopover', createPopover, '.ric-dropdown__body'],
+    ['createMenu', createMenu, '[role="menu"]:not([inert])'],
+    ['createPopover', createPopover, '.ric-dropdown__body:not([inert])'],
   ] as const;
 
   it.each(cases)('%s: open = true では開かない。アプリのボタンの openAt(ボタン) で開き、同じボタンでもう一度で閉じる', async (name, create, bodySelector) => {
@@ -187,7 +187,8 @@ describe('trigger は 2.0.0-alpha.48 で廃止: 渡すと知らない名前と�
     createApp('#app', { part: make() }, () => 'page');
     await flush();
     expect(warnings().some((w) => w.startsWith(`ricdom: ${name} has no prop "trigger". Available: `))).toBe(true);
-    expect(root.querySelector('button')).toBeNull();
+    // アプリの木 (portal の外) にボタンは無い。閉じた dialog は portal に inert で描かれている (2.0.0-alpha.53)
+    expect(Array.from(root.querySelectorAll('button')).filter((b) => !b.closest('[data-ricdom-role="portal"]'))).toEqual([]);
     expect(root.textContent).not.toContain('OPEN');
   });
 });

@@ -28,7 +28,7 @@ import { createUiTooltip } from '../../src/ui/tooltip.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { dialogOpened, flush, place, setupApp, until } from '../_helpers/dom.js';
+import { dialogOpened, flush, hiddenAfterMotion, place, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -334,9 +334,9 @@ describe('実ブラウザ: ポータル部品の light dismiss (外側 pointerdo
       // (プログラム的呼び出し) は 'click' イベントのみで pointerdown を発火しないため、
       // light dismiss の再現には userEvent 経由が必須 (uiMenu.test.ts と同じ理由)。
       await userEvent.click(outsideBtn);
-      await until(() => app.querySelector(c.bodySelector) === null, '外側クリックで本体が閉じて DOM から消える');
-
-      expect(app.querySelector(c.bodySelector)).toBeNull();
+      // 閉じた本体は文書に残り inert。閉じる動きのあと隠れる (2.0.0-alpha.53、設計書 §85)
+      await until(() => app.querySelector(`${c.bodySelector}:not([inert])`) === null, '外側クリックで本体が閉じる');
+      await hiddenAfterMotion(() => app.querySelector(c.bodySelector), '閉じた本体が隠れる');
       expect(clicked).toBe(1);
     });
   }

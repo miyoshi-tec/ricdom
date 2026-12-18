@@ -20,10 +20,9 @@ import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
 import { dialogOpened, flush, pressKey, setupApp } from '../_helpers/dom.js';
 
 // 後片付け: 作ったアプリは、テストの終わりに unmount する。
-// 閉じる途中の dialog / menu は、700ms 後のタイマー (ANIMATION_FALLBACK_MS) で描き直しを頼む。
-// テストがそれより先に終わると、jsdom が片付いたあとでタイマーが動き、
-// 「requestAnimationFrame is not defined」が後から出る (2026-12-11 の CI。テストは全部通っていた)。
-// unmount すれば部品は host を手放すので、あとから動くタイマーは何も頼まない。
+// 2.0.0-alpha.52 までは、閉じる途中の dialog / menu が 700ms 後のタイマー (ANIMATION_FALLBACK_MS) で描き直しを頼み、
+// テストがそれより先に終わると、jsdom が片付いたあとでタイマーが動いて「requestAnimationFrame is not defined」が
+// 後から出た (2026-12-11 の CI)。alpha.53 でタイマーは無くなったが、作ったアプリを片付ける決まりとして残す。
 const mounted: { unmount: () => void }[] = [];
 const mount = ((...args: Parameters<typeof createApp>) => {
   const app = createApp(...args);

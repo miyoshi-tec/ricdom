@@ -9,16 +9,16 @@
 // だけを残す。
 //
 // ここが持つもの:
-//   - 状態: 開いている / 閉じるアニメーション中 / 実測中、向き (下・上)、位置
-//   - 閉じ方: doClose (閉じアニメーション開始 → animationend か ANIMATION_FALLBACK_MS の
-//     早いほうで片付け)、Escape と項目の選択ではフォーカスを開いた元へ戻す
+//   - 状態: 開いている / 実測中、向き (下・上)、位置
+//   - 閉じ方: close (その場で閉じる。閉じた本体は文書に残り inert、隠すのは CSS。2.0.0-alpha.53、設計書 §85)、
+//     Escape と項目の選択ではフォーカスを開いた元へ戻す
 //   - 外側の操作で閉じる: pointerdown (本体・openAt の基準要素の上は除く)、
 //     基準要素を含む領域かページの scroll
 //   - 開き方: まず非表示で仮置きして実測し、次のフレームで向きと位置を決め直す
 //     (横は基準に揃えて画面内へ、縦は入らなければ反転、どちらにも入らなければ高さを制限)
 //   - document へのリスナーの付け外し (開いている間だけ付ける) と dispose
 
-import { ANIMATION_FALLBACK_MS, type Host } from './component.js';
+import type { Host } from './component.js';
 import { bakedDevMode, isDevMode } from './pureHelpers.js';
 import { closeOthers, type Exclusive } from './exclusiveRegistry.js';
 import { clampLeft, computeAnchoredLeft, computeFlipDir, computeFlipDirAt, fitHeight, measuringLeft, type Pos, posToStyle, shouldCloseOnScroll } from './popupPosition.js';
@@ -50,7 +50,6 @@ interface OpenFromElementOptions {
 
 interface FloatingMenu {
   isOpen(): boolean;
-  isClosing(): boolean;
   /** 本体のクラスに付ける向き。 */
   dir(): FloatingDir;
   /** 本体の inline style (位置・高さの制限。実測中は visibility: hidden)。 */
@@ -59,8 +58,6 @@ interface FloatingMenu {
   exclusiveSelf: Exclusive;
   /** 閉じて、開いた元の要素へフォーカスを戻す (Escape・項目の選択・同じ要素での openAt)。 */
   closeAndRestoreFocus(): void;
-  /** 本体の onanimationend に渡す。閉じアニメーションの終わりで片付ける (冪等)。 */
-  handleAnimEnd(): void;
   /** 毎 render 呼ぶ: 開いている間だけ document のリスナーを付ける。 */
   syncListeners(): void;
   /**
@@ -90,7 +87,6 @@ const GAP = 4;
 
 export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu => {
   let isOpen = false;
-  let isClosing = false;
   let isMeasuring = false;
   let dir: FloatingDir = 'below';
   let pos: Pos = {};
@@ -98,30 +94,19 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   let dismissBound = false;
   let restoreFocusEl: HTMLElement | null = null;
   // openAt(element) の基準要素 = 本体をどの要素の矩形に合わせて置いたか (点で開いたときは null)。
-  // この要素の上の pointerdown では閉じない。スクロールで閉じる判定の基準にもなる。閉じ終わったら null に戻す。
+  // この要素の上の pointerdown では閉じない。スクロールで閉じる判定の基準にもなる。閉じたら null に戻す。
   let anchorEl: HTMLElement | null = null;
 
   const notify = (): void => options.host()?.notify();
-  const shown = (): boolean => isOpen && !isClosing;
   let viaProps = false;
 
-  // 冪等 (isClosing を見る): 実際の animationend と ANIMATION_FALLBACK_MS のタイマーの両方から呼べる。
-  // ricdom-ui.css を読み込み忘れている等でアニメーションが走らないと animationend は来ないので、
-  // タイマーが無いと閉じたまま DOM に残り続ける。
-  const handleAnimEnd = (): void => {
-    if (!isClosing) return;
-    isOpen = false;
-    isClosing = false;
-    anchorEl = null;
-    notify();
-  };
-
+  // その場で閉じる。閉じる動きは CSS が描き、ここは終わりを待たない (閉じた本体は inert で、キーも拾わない)。
   const close = (): void => {
-    if (isClosing || !isOpen) return;
-    isClosing = true;
+    if (!isOpen) return;
+    isOpen = false;
+    anchorEl = null;
     if (!viaProps) options.onChange?.(false, 'user');
     notify();
-    if (typeof setTimeout !== 'undefined') setTimeout(handleAnimEnd, ANIMATION_FALLBACK_MS);
   };
 
   const closeAndRestoreFocus = (): void => {
@@ -142,14 +127,11 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
 
   const exclusiveSelf: Exclusive = { close };
 
-  // 閉じている途中はキーを拾わない (2.0.0-alpha.40、App-B の報告、設計書 §62)。本体は閉じるアニメーションが
-  // 終わるまで DOM に残り、このリスナーも付いたままになる。外側の pointerdown と scroll は
-  // 閉じている途中を見ていたが、ここだけ見ていなかった。その間に利用者が次の場所 (項目を選んで
-  // 出てきた入力欄など) でキーを押すと、矢印・Home・End は閉じかけの項目へフォーカスを移し
-  // (preventDefault もするので、入力欄のカーソルも動かない)、Escape は「開いた元へフォーカスを
-  // 戻す」だけが走ってフォーカスを奪っていた。
+  // 閉じたらキーを拾わない (2.0.0-alpha.40、App-B の報告、設計書 §62)。alpha.52 までは閉じる動きのあいだ
+  // 「閉じている途中」の状態があり、ここで見ていた。alpha.53 からは閉じた時点で isOpen が false になり、
+  // 次の描画 (syncListeners) でリスナーも外れる。それまでのあいだに届いたキーも、ここで弾く。
   const handleKeydown = (ev: KeyboardEvent): void => {
-    if (isClosing) return;
+    if (!isOpen) return;
     if (ev.key === 'Escape') {
       closeAndRestoreFocus();
       return;
@@ -161,7 +143,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   // 閉じつつ、その操作は下の要素にそのまま届く。capture で見るのは、項目側が stopPropagation()
   // していても確実に検知するため。外側クリックではフォーカスを戻さない。
   const handleOutsidePointerDown = (ev: PointerEvent): void => {
-    if (!isOpen || isClosing) return;
+    if (!isOpen) return;
     const target = ev.target as Node | null;
     if (!target) return;
     const body = options.bodyEl();
@@ -173,7 +155,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   // 基準要素を含む領域 (またはページ) のスクロールで閉じる (2.0.0-alpha.28)。scroll は
   // バブリングしないので document の capture で受ける。判定は popupPosition.ts の shouldCloseOnScroll。
   const handleScroll = (ev: Event): void => {
-    if (!isOpen || isClosing) return;
+    if (!isOpen) return;
     if (shouldCloseOnScroll(ev.target, anchorEl, options.bodyEl())) close();
   };
 
@@ -241,13 +223,12 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     pos = posFor(dir);
     const canMeasure = typeof requestAnimationFrame !== 'undefined' && typeof document !== 'undefined';
     isMeasuring = canMeasure;
-    if (!shown() && !viaProps) options.onChange?.(true, 'user');
-    isClosing = false;
+    if (!isOpen && !viaProps) options.onChange?.(true, 'user');
     isOpen = true;
     notify();
     if (!canMeasure) return;
     requestAnimationFrame(() => {
-      if (!isOpen || isClosing) {
+      if (!isOpen) {
         isMeasuring = false;
         return;
       }
@@ -290,11 +271,10 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
 
   const openAt = (point: OpenAtPoint | Element | EventTarget | null): void => {
     // 要素の形 (2.0.0-alpha.27): アプリのボタンや、行ごとの「…」ボタンを基準に開く。
-    // 閉じアニメーション中でも受け付ける — 別の行の「…」を押すと、pointerdown で閉じ始めた直後に
-    // この click が来るため、ここで弾くと 2 回押さないと開かない。
+    // 別の行の「…」を押すと、pointerdown で閉じた直後にこの click が来る。閉じたあとなので、そのまま開く。
     if (typeof Element !== 'undefined' && point instanceof Element) {
       const el = point as HTMLElement;
-      if (isOpen && !isClosing && anchorEl === el) {
+      if (isOpen && anchorEl === el) {
         closeAndRestoreFocus(); // 同じ要素でもう一度 = 閉じる (ボタンの開く・閉じるの切り替え)
         return;
       }
@@ -303,7 +283,6 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
       openFromElement(el);
       return;
     }
-    if (isClosing) return;
     if (!point || typeof point !== 'object') {
       console.error(`ricdom: ${options.name}().openAt needs an element, or an object with { x, y } or { clientX, clientY }.`);
       return;
@@ -321,16 +300,15 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
 
   return {
     isOpen: () => isOpen,
-    isClosing: () => isClosing,
     bindOpen: (props) => {
       Object.defineProperty(props, 'open', {
         enumerable: true,
-        get: shown,
+        get: () => isOpen,
         set: (next: unknown) => {
           if ((bakedDevMode ?? isDevMode()) && typeof next === 'function') console.warn(`ricdom: open of ${options.name}() must be true or false, not a function (the component keeps whether it is open). To copy it into your state, use onOpenChange.`);
           // true には開く場所が無い (2.0.0-alpha.48 で trigger を廃止)。黙って何もしないのではなく知らせる
           if (next === true) {
-            if ((bakedDevMode ?? isDevMode()) && !shown()) console.warn(`ricdom: ${options.name}() opens at a place: use s.key.openAt(element) or s.key.openAt({ x, y }). open = true does nothing.`);
+            if ((bakedDevMode ?? isDevMode()) && !isOpen) console.warn(`ricdom: ${options.name}() opens at a place: use s.key.openAt(element) or s.key.openAt({ x, y }). open = true does nothing.`);
             return;
           }
           viaProps = true; // 変えた側 (部品の共通の仕組み) が onOpenChange(next, { reason: 'api' }) を呼ぶ
@@ -343,7 +321,6 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     bodyStyle: () => ({ ...posToStyle(pos), ...(isMeasuring ? { visibility: 'hidden' } : {}) }),
     exclusiveSelf,
     closeAndRestoreFocus,
-    handleAnimEnd,
     syncListeners,
     openAt,
     dispose,

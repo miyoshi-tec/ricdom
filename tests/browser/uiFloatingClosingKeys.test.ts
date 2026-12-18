@@ -4,13 +4,18 @@
 // アプリは名前の入力欄にフォーカスを移す。その直後 (閉じるアニメーションの間) に End を押すと、
 // 閉じかけのメニューがキーを拾って自分の項目へフォーカスを移し、入力欄が blur していた。
 //
-// 原因: 本体は閉じるアニメーションが終わるまで DOM に残り、document の keydown も付いたままになる。
+// 原因 (alpha.39 まで): 本体は閉じるアニメーションが終わるまで DOM に残り、document の keydown も付いたままになる。
 // 外側の pointerdown と scroll は「閉じている途中なら何もしない」を見ていたが、keydown だけ見ていなかった。
 //   - 矢印・Home・End: 閉じかけの項目へフォーカスを移す。preventDefault もするので、入力欄のカーソルも動かない
 //   - Escape: 「閉じる」は何もしないが、その後の「開いた元へフォーカスを戻す」だけが走り、フォーカスを奪う
 //
-// 閉じている途中の時間を確実に踏むため、このファイルでは閉じるアニメーションを長くする
-// (片付けは ANIMATION_FALLBACK_MS = 700ms の保険が行うので、テストは止まらない)。
+// 2.0.0-alpha.53 (設計書 §85) からは「閉じている途中」の状態が無い。閉じた時点で menu は閉じた状態 (isOpen が
+// false) になり、本体は inert、document の keydown は次の描画で外れる。閉じる動きは CSS が描くだけで、本体は
+// 閉じたあとも文書に残る (動きのあと display: none)。このファイルは、閉じる動きのあいだにキーを押しても
+// 拾わないことを、回帰の見張りとして残す。
+//
+// 閉じる動きのあいだを確実に踏むため、このファイルでは閉じる動きだけを長くする (開く動きはふつうの長さ)。
+// 時刻で片付ける処理は無いので、動きが長くても閉じた状態は変わらない。
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
@@ -20,21 +25,24 @@ import { createPopover } from '../../src/ui/popover.js';
 import { createMenu } from '../../src/ui/menu.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
-import { flush, settled, setupApp, until } from '../_helpers/dom.js';
+import { flush, hiddenAfterMotion, openOne, settled, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
 let slow: HTMLStyleElement;
 beforeAll(() => {
   slow = document.createElement('style');
-  slow.textContent = '.ric-popup__body--out { animation-duration: 5s !important; }';
+  // 閉じた本体の transition だけ長くする (transition の長さは、変わったあとのスタイルの値が使われる)
+  slow.textContent = '.ric-popup__body:not(.ric-popup__body--open), .ric-dropdown__body:not(.ric-popup__body--open) { transition-duration: 5s !important; }';
   document.head.appendChild(slow);
 });
 afterAll(() => slow.remove());
 
 const popupBody = (): HTMLElement | null => document.querySelector('[data-ricdom-role="popup"]');
 const dropdownBody = (): HTMLElement | null => document.querySelector('[data-ricdom-role="dropdown"]');
-const isClosingNow = (el: HTMLElement | null): boolean => !!el && el.classList.contains('ric-popup__body--out');
+// 閉じる動きのあいだ: 閉じている (開いた印が無く、inert) が、まだ隠れていない
+const isClosingNow = (el: HTMLElement | null): boolean =>
+  !!el && !el.classList.contains('ric-popup__body--open') && el.inert && getComputedStyle(el).display !== 'none';
 
 // 行の「…」からメニューを開き、「名前変更」を選ぶと入力欄が出る (App-B と同じ流れ)。
 const mountRenameRow = () => {
@@ -65,17 +73,17 @@ const mountRenameRow = () => {
 const startRename = async (): Promise<HTMLInputElement> => {
   await flush();
   await userEvent.click(document.getElementById('more')!);
-  await settled(popupBody);
+  await settled(() => openOne('[data-ricdom-role="popup"]'));
   await userEvent.click(document.getElementById('item-rename')!);
   await until(() => document.getElementById('rename') !== null, '入力欄が出る');
   const input = document.getElementById('rename') as HTMLInputElement;
   input.focus();
   input.setSelectionRange(0, 0);
-  expect(isClosingNow(popupBody()), '前提: メニューは閉じている途中').toBe(true);
+  await until(() => isClosingNow(popupBody()), '前提: メニューは閉じる動きの途中');
   return input;
 };
 
-describe('実ブラウザ: 閉じている途中の menu はキーを拾わない', () => {
+describe('実ブラウザ: 閉じる動きのあいだ、menu はキーを拾わない', () => {
   it('End: フォーカスは入力欄に残り、カーソルが末尾へ動く', async () => {
     const { handle } = mountRenameRow();
     const input = await startRename();
@@ -121,16 +129,17 @@ describe('実ブラウザ: 閉じている途中の menu はキーを拾わな�
     handle.unmount();
   });
 
-  it('閉じ終わると本体は消える (キーを無視しても片付けは進む)', async () => {
+  it('閉じる動きが終わると本体は隠れる (キーを無視しても進む。本体は文書に残り inert)', async () => {
     const { handle } = mountRenameRow();
     await startRename();
     await userEvent.keyboard('{End}');
-    await until(() => popupBody() === null, '本体が消える');
+    await hiddenAfterMotion(popupBody, '本体が隠れる', 8000);
+    expect(popupBody()!.inert).toBe(true);
     handle.unmount();
-  });
+  }, 15000);
 });
 
-describe('実ブラウザ: 閉じている途中の popover は Escape でフォーカスを奪わない', () => {
+describe('実ブラウザ: 閉じる動きのあいだ、popover は Escape でフォーカスを奪わない', () => {
   it('外から open = false で閉じたあと別の入力欄へ移り、Escape を押してもフォーカスは動かない', async () => {
     const app = setupApp();
     applyTheme(app, { palette: 'light' });
@@ -144,22 +153,8 @@ describe('実ブラウザ: 閉じている途中の popover は Escape でフォ
     }));
     await flush();
 
-    // 開くアニメーションの終了イベントが届き終わってから閉じる。本体は「閉じている途中に届いた
-    // アニメーションの終了」で片付けるので、開くアニメーションの終了イベントより前 (または、その
-    // イベントを配っている最中) に閉じると、閉じるアニメーションを経ずに消える
-    // (このテストが見たい時間が無くなる。見た目だけの違いで、害は無い)。
-    const openAnimationDone = new Promise<void>((resolve) => {
-      const onEnd = (e: Event): void => {
-        if ((e as AnimationEvent).animationName !== 'ric-popup-in') return;
-        document.removeEventListener('animationend', onEnd, true);
-        resolve();
-      };
-      document.addEventListener('animationend', onEnd, true);
-    });
     await userEvent.click(app.querySelector('.opener')!);
-    await settled(dropdownBody);
-    await openAnimationDone;
-    await flush(); // イベントを配り終えるのを待つ
+    await settled(() => openOne('[data-ricdom-role="dropdown"]'));
     const elsewhere = document.getElementById('elsewhere') as HTMLInputElement;
     elsewhere.focus();
     handle.dd.open = false;

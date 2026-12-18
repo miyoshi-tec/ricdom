@@ -25,11 +25,11 @@ describe('実ブラウザ: state に置いた部品', () => {
 
     await userEvent.click(opener);
     await flush(300);
-    expect(app.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
 
     await userEvent.keyboard('{Escape}');
     await flush(300);
-    expect(app.querySelector('[role="dialog"]')).toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).toBeNull(); // 閉じた dialog は文書に残り inert (設計書 §85)
     expect(document.activeElement).toBe(opener);
   });
 

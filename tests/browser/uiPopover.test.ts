@@ -16,7 +16,8 @@ import { flush, settled, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
-const body = (): HTMLElement | null => document.querySelector('[data-ricdom-role="dropdown"]');
+// 開いている本体。閉じた本体も文書に残り、inert で、閉じる動きのあと隠れる (2.0.0-alpha.53、設計書 §85)
+const body = (): HTMLElement | null => document.querySelector('[data-ricdom-role="dropdown"]:not([inert])');
 
 // popover を state の 1 段目に置き、アプリが書く開くボタン (.opener) を描く。
 // layout は、開くボタンの周りに置くもの (ボタンを画面の下へ押し下げる、など)。省略するとボタンだけ
@@ -143,7 +144,7 @@ describe('実ブラウザ: createPopover の openAt(ボタン) (2.0.0-alpha.48)'
 
     // ボタンの上の pointerdown は外側として数えない (数えると、pointerdown で閉じ → click で開き直す、になる)
     await userEvent.click(opener);
-    await until(() => body() === null, '本体が消える');
+    await until(() => body() === null, '本体が閉じる');
     expect(pop.open).toBe(false);
     expect(document.activeElement).toBe(opener);
     expect(opener.getAttribute('aria-expanded')).toBe('false');
@@ -162,7 +163,7 @@ describe('実ブラウザ: createPopover の openAt(ボタン) (2.0.0-alpha.48)'
     expect(pop.open).toBe(true);
 
     await userEvent.click(outside);
-    await until(() => body() === null, '本体が消える');
+    await until(() => body() === null, '本体が閉じる');
     expect(pop.open).toBe(false);
   });
 
@@ -261,7 +262,7 @@ describe('実ブラウザ: createPopover の close() とフォーカス (2.0.0-a
     await userEvent.click(opener);
     await settled(body);
     await userEvent.click(document.getElementById('pick')!);
-    await until(() => body() === null, '本体が消える');
+    await until(() => body() === null, '本体が閉じる');
     expect(document.activeElement, 'フォーカスは開いたボタンに戻る (body に落ちない)').toBe(opener);
     handle.unmount();
   });
@@ -279,7 +280,7 @@ describe('実ブラウザ: createPopover の close() とフォーカス (2.0.0-a
     elsewhere.focus(); // プログラムからのフォーカス移動 (pointerdown を伴わないので、外側クリック扱いにはならない)
     expect(body(), '前提: まだ開いている').not.toBeNull();
     pop.open = false;
-    await until(() => body() === null, '本体が消える');
+    await until(() => body() === null, '本体が閉じる');
     expect(document.activeElement, 'フォーカスは奪わない').toBe(elsewhere);
     handle.unmount();
   });

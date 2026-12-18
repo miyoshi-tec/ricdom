@@ -17,7 +17,7 @@
 //   アプリが値を持つ: createUiSplitter({ side: nav, open: (s) => s.nav, onOpenChange: (next) => { app.nav = next; } }, 本文)
 
 import type { RicNode } from '../types.js';
-import { ANIMATION_FALLBACK_MS, type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type PropShapes } from './internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type PropShapes } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div } from './internal/tags.js';
 
@@ -71,18 +71,9 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
   let min = 60;
   let max: number | undefined;
   let dragSize: number | null = null; // ドラッグ中の大きさ (終わるまで外には知らせない)
-  let shownOpen: boolean | null = null; // 直近に描いた開閉 (変わったときだけアニメーションする)
-  let isToggling = false;
-  let toggleTimer: ReturnType<typeof setTimeout> | undefined;
-
-  // たたみ・開きの動きを終える (transition の指定と overflow: hidden を外す)。transitionend と、
-  // 時間切れの保険の両方から呼ぶ。時間が 0 の transition (`--ric-duration: 0s`) や、表示されて
-  // いない要素では transitionend が来ないので、保険が無いと「途中」のまま戻らない (alpha.51 まで)。
-  const endToggle = (): void => {
-    if (!isToggling) return;
-    isToggling = false;
-    guard.host?.notify();
-  };
+  // たたみ・開きの動き (2.0.0-alpha.53、設計書 §85): CSS の flex-basis の transition だけ。動きの終わりは待たない。
+  // たたんだ側は、その描画で inert と overflow: hidden になり、動きのあとは visibility: hidden (CSS)。
+  // alpha.52 までは「動いている途中」の状態を持ち、transitionend と 700ms の保険で終えていた。
 
   const isHorizontal = (): boolean => placement === 'left' || placement === 'right'; // サイドパネルが左右
   const isSideBefore = (): boolean => placement === 'left' || placement === 'top';
@@ -130,7 +121,13 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
     // 離したとき・ブラウザが取り消したとき (pointercancel) に、その時の大きさで終える
     const onUp = (upEv: PointerEvent): void => {
       if (upEv.pointerId !== ev.pointerId) return;
-      if (sideEl) sideEl.style.transition = '';
+      // transition を戻す前に、ドラッグで変えた大きさをスタイルに反映させる (offsetWidth を読むと反映される)。
+      // 最後の move と離す操作が同じフレームに来ると、反映の前に CSS の transition が戻り、最後の動いた分が
+      // 動きとして描かれてしまう (CSS に transition を常に置いた 2.0.0-alpha.53 から。実ブラウザのテストで分かった)
+      if (sideEl) {
+        void sideEl.offsetWidth;
+        sideEl.style.transition = '';
+      }
       dividerEl?.classList.remove('ric-splitter__divider--dragging');
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerup', onUp);
@@ -171,28 +168,13 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
     const isCollapsed = !openValue.read();
     const currentSize = getSize();
 
-    // 開閉が変わった描画から、幅のアニメーションを有効にする (最初の描画では動かさない)
-    if (shownOpen !== null && shownOpen === isCollapsed) {
-      isToggling = true;
-      // 前の動きの保険は捨てる (残すと、あとの動きを途中で打ち切る)
-      clearTimeout(toggleTimer);
-      toggleTimer = setTimeout(endToggle, ANIMATION_FALLBACK_MS);
-    }
-    shownOpen = !isCollapsed;
-
     const sidePanel = div(
       {
         class: `ric-splitter__side${isCollapsed ? ' ric-splitter__side--collapsed' : ''}`,
         'data-ricdom-role': UI_ROLE.splitterSide,
         ref: sideRefName,
-        style: {
-          flexShrink: 0,
-          flexBasis: `${isCollapsed ? 0 : currentSize}px`,
-          overflow: isCollapsed || isToggling ? 'hidden' : 'auto',
-          // isToggling 中だけ transition を効かせる (inline style フラグ管理、v1 継承)
-          ...(isToggling ? { transition: 'flex-basis var(--ric-duration, 200ms) var(--ric-easing, ease)' } : {}),
-        },
-        ontransitionend: isToggling ? endToggle : undefined,
+        inert: isCollapsed,
+        style: { flexShrink: 0, flexBasis: `${isCollapsed ? 0 : currentSize}px`, overflow: isCollapsed ? 'hidden' : 'auto' },
       },
       sideChildren,
     );

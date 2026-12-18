@@ -87,10 +87,9 @@ describe('createToast: role/aria-live', () => {
     expect(app.querySelector('.ric-toast__item')).not.toBeNull();
 
     app.querySelector('.ric-toast__close')!.dispatchEvent(new Event('click', { bubbles: true }));
-    await flush(); // closing=true が再描画で反映され、onanimationend が「消去」用に張り替わるのを待つ
-    expect(app.querySelector('.ric-toast__item')!.className).toContain('ric-toast__item--out');
-
-    (app.querySelector('.ric-toast__item') as unknown as { onanimationend: () => void }).onanimationend();
+    // 閉じた見た目 (--out) を付けた描画のあと、自分の動きが終わってから外れる (2.0.0-alpha.53、設計書 §85)。
+    // jsdom には動き (getAnimations) が無いので、すぐ外れる。実ブラウザでの待ちは tests/browser/animationInterrupt.test.ts
+    await flush();
     await flush();
     expect(app.querySelector('.ric-toast__item')).toBeNull();
   });

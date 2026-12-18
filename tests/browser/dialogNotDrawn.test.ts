@@ -39,17 +39,21 @@ describe('実ブラウザ: render で呼ばない dialog', () => {
     warn.mockRestore();
   });
 
-  it('閉じるアニメーションの間も中身は残り、終わってから消える', async () => {
+  // 2.0.0-alpha.53 (設計書 §85): 閉じた dialog も文書に残る (inert)。閉じる動きのあいだも、そのあとも中身は同じ
+  it('閉じる動きの間も中身は残り、終わると隠れる (文書には残る)', async () => {
     setupApp();
     const app = createApp('#app', { dlg: createDialog({ title: 't' }, () => 'BODY') }, () => 'page');
     app.dlg.open = true;
     await dialogOpened();
     app.dlg.open = false;
     await flush(0);
-    const closing = document.querySelector('.ric-dialog--out');
-    expect(closing).not.toBeNull();
-    expect(closing!.querySelector('.ric-dialog__body')!.textContent).toBe('BODY');
+    const closing = document.querySelector('[role="dialog"]') as HTMLElement;
+    expect(closing.inert).toBe(true);
+    expect(closing.classList.contains('ric-dialog--open')).toBe(false);
+    expect(closing.querySelector('.ric-dialog__body')!.textContent).toBe('BODY');
     await dialogClosed();
+    expect(document.querySelector('[role="dialog"]')).toBe(closing);
+    expect(getComputedStyle(closing).display).toBe('none');
   });
 });
 
@@ -66,7 +70,7 @@ describe('実ブラウザ: render で呼ばない menu (openAt で開く)', () =
     await userEvent.click(root.querySelector('#more')!);
     await until(() => !!document.querySelector('[role="menuitem"]'), 'メニューが開く');
     await userEvent.click(document.querySelector('[role="menuitem"]')!);
-    await until(() => !document.querySelector('[role="menu"]'), 'メニューが閉じる');
+    await until(() => !document.querySelector('[role="menu"]:not([inert])'), 'メニューが閉じる');
     expect(picked).toEqual(['del']);
     expect(document.activeElement).toBe(root.querySelector('#more'));
   });

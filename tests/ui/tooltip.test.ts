@@ -32,7 +32,8 @@ describe('createUiTooltip: aria-describedby / 表示', () => {
     const describedBy = trigger.querySelector('button')!.getAttribute('aria-describedby')!;
     expect(describedBy).toBeTruthy();
     expect(trigger.hasAttribute('aria-describedby')).toBe(false);
-    expect(app.querySelector(`#${describedBy}`)).toBeNull(); // まだ非表示
+    // 隠れていても文書にある (2.0.0-alpha.53、設計書 §85)。説明の参照先がいつもある
+    expect(app.querySelector(`#${describedBy}`)!.classList.contains('ric-tooltip__popup--open')).toBe(false);
 
     trigger.dispatchEvent(new Event('mouseenter'));
     await flush();
@@ -53,13 +54,13 @@ describe('createUiTooltip: aria-describedby / 表示', () => {
     const trigger = app.querySelector('.ric-tooltip')!;
     trigger.dispatchEvent(new Event('mouseenter'));
     await flush();
-    const popup = app.querySelector('[role="tooltip"]');
+    const popup = app.querySelector('.ric-tooltip__popup--open');
     expect(popup).not.toBeNull();
     expect(popup!.getAttribute('data-ricdom-role')).toBe('tooltip'); // portal ルートの安定セレクタ
 
     trigger.dispatchEvent(new Event('mouseleave'));
     await flush();
-    expect(app.querySelector('[role="tooltip"]')).toBeNull();
+    expect(app.querySelector('.ric-tooltip__popup--open')).toBeNull();
   });
 
   // focus / blur はバブリングしないので、部品は document の focusin / focusout を聞く (2.0.0-alpha.36)。
@@ -76,18 +77,18 @@ describe('createUiTooltip: aria-describedby / 表示', () => {
     const button = app.querySelector('.ric-tooltip button')!;
     button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     await flush();
-    expect(app.querySelector('[role="tooltip"]')).not.toBeNull();
+    expect(app.querySelector('.ric-tooltip__popup--open')).not.toBeNull();
 
     pressKey(document, 'Escape');
     await flush();
-    expect(app.querySelector('[role="tooltip"]')).toBeNull();
+    expect(app.querySelector('.ric-tooltip__popup--open')).toBeNull();
 
     button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     await flush();
-    expect(app.querySelector('[role="tooltip"]')).not.toBeNull();
+    expect(app.querySelector('.ric-tooltip__popup--open')).not.toBeNull();
     button.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await flush();
-    expect(app.querySelector('[role="tooltip"]')).toBeNull();
+    expect(app.querySelector('.ric-tooltip__popup--open')).toBeNull();
     handle.unmount();
   });
 });

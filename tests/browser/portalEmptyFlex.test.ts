@@ -23,7 +23,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { dialogClosed, dialogOpened, flush, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -50,27 +50,28 @@ describe('実ブラウザ: 空の portal は flex/grid の gap に数えられ�
     expect(getComputedStyle(portal).display).toBe('none');
   });
 
-  it('dialog を開くと portal の computed display が none でなくなり、閉じて空に戻ると再び none になる', async () => {
+  // 2.0.0-alpha.53 (設計書 §85) から、閉じた dialog も portal に残る (inert、閉じる動きのあと display: none)。
+  // portal はもう空にならないが、浮かぶ部品を置いたアプリの portal は top layer に上がっている
+  // (internal/topLayer.ts) ので、flex の子として数えられず、gap も足されない。
+  it('dialog を置いても、開いても閉じても、portal は flex/grid の gap に数えられない', async () => {
     const app = makeFlexGapTarget();
     // dialog は画面に場所が無いので render では呼ばない (2.0.0-alpha.48)。開くボタンはアプリが書く
     const handle = createApp(app, { dlg: createDialog({ title: 't' }, '本文') }, (s) => ({ tag: 'button', onclick: () => { s.dlg.open = true; }, children: ['開く'] }));
     await flush();
 
     const portal = app.querySelector(PORTAL_SELECTOR) as HTMLElement;
-    expect(getComputedStyle(portal).display).toBe('none');
-
     const opener = app.querySelector('button')!;
-    opener.click();
-    await flush(300); // entrance animationend を待つ (uiDialog.test.ts と同じ待ち方)
+    expect(portal.matches(':popover-open'), '前提: portal は top layer にある').toBe(true);
+    expect(app.offsetWidth, '閉じている: gap が足されない').toBe(opener.offsetWidth);
 
-    expect(portal.childElementCount).toBeGreaterThan(0);
-    expect(getComputedStyle(portal).display).not.toBe('none');
+    opener.click();
+    await dialogOpened();
+    expect(app.offsetWidth, '開いている: gap が足されない').toBe(opener.offsetWidth);
 
     handle.dlg.open = false;
-    await flush(300); // exit animationend を待つ
-
-    expect(portal.childElementCount).toBe(0);
-    expect(getComputedStyle(portal).display).toBe('none');
+    await dialogClosed();
+    expect(portal.childElementCount, '閉じた dialog は文書に残る').toBeGreaterThan(0);
+    expect(app.offsetWidth, '閉じたあと: gap が足されない').toBe(opener.offsetWidth);
   });
 
   it('portalTo 指定時は target 自身に portal が無い (既存挙動の確認、変更なし)', async () => {

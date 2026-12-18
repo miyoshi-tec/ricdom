@@ -51,13 +51,13 @@ describe('createMenu: アプリの開くボタンから openAt で開く (2.0.0-
     );
     expect(opener().getAttribute('aria-haspopup')).toBe('menu');
     expect(opener().getAttribute('aria-expanded')).toBe('false');
-    expect(app.querySelector('[role="menu"]')).toBeNull();
+    expect(app.querySelector('[role="menu"]:not([inert])')).toBeNull();
 
     opener().click();
     expect(menu.open).toBe(true); // 開くのはその場で (描くのは次の描画)
     await opened();
 
-    const body = app.querySelector('[role="menu"]');
+    const body = app.querySelector('[role="menu"]:not([inert])');
     expect(body).not.toBeNull();
     expect(body!.getAttribute('data-ricdom-role')).toBe('popup'); // portal ルートの安定セレクタ
     const items = app.querySelectorAll('[role="menuitem"]');
@@ -74,11 +74,10 @@ describe('createMenu: アプリの開くボタンから openAt で開く (2.0.0-
     expect(menu.open).toBe(true);
     (app.querySelector('[role="menuitem"]') as HTMLElement).focus(); // フォーカスはメニューの中
     opener().click();
-    expect(menu.open).toBe(false); // 閉じ始めたら false
+    expect(menu.open).toBe(false); // 閉じたら false (閉じる動きは待たない)
     expect(document.activeElement).toBe(opener());
-    (app.querySelector('.ric-popup__body') as unknown as { onanimationend: () => void }).onanimationend();
     await flush();
-    expect(app.querySelector('[role="menu"]')).toBeNull();
+    expect(app.querySelector('[role="menu"]:not([inert])')).toBeNull();
     expect(opener().getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -106,13 +105,12 @@ describe('createMenu: アプリの開くボタンから openAt で開く (2.0.0-
     const { app, menu, opener } = await mountMenu({ tag: 'button', children: ['A'] });
     opener().click();
     await opened();
-    expect(app.querySelector('[role="menu"]')).not.toBeNull();
+    expect(app.querySelector('[role="menu"]:not([inert])')).not.toBeNull();
     expect(menu.open).toBe(true);
 
     menu.open = false;
-    (app.querySelector('.ric-popup__body') as unknown as { onanimationend: () => void }).onanimationend();
     await flush();
-    expect(app.querySelector('[role="menu"]')).toBeNull();
+    expect(app.querySelector('[role="menu"]:not([inert])')).toBeNull();
     expect(menu.open).toBe(false);
   });
 
@@ -179,6 +177,6 @@ describe('createMenu: openAt の入力検証', () => {
     menu.openAt({ x: 10, y: 20 });
     await opened();
     expect(menu.open).toBe(true);
-    expect(app.querySelector('[role="menu"]')).not.toBeNull();
+    expect(app.querySelector('[role="menu"]:not([inert])')).not.toBeNull();
   });
 });
