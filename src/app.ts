@@ -218,6 +218,8 @@ const createResolvedApp = <S extends object>(
   let currentRenderFn: RenderFn<S> = initialRender;
   const refsMap = new Map<string, Element>();
   const registeredParts = new Set<Part>();
+  const portalNumbers = new WeakMap<Part, number>(); // 浮かぶ部品の要素の key (collectPortalChildren)
+  let portalCount = 0;
 
   // portal の描画先 (設計書 §3.5)。`portalTo` 指定時はそれを直接使う (target の子として
   // 管理しない = target 側の children 配列には登場しない)。省略時は target 直下の末尾に
@@ -269,15 +271,26 @@ const createResolvedApp = <S extends object>(
   // 登録済み part から今フレームの portal 内容を集める (v1 の _page_portal_queue.drain 後継、
   // ただし push キューではなく「毎 render 時に現在の内容を尋ねる」プル方式。
   // page への依存が無いので「drain されず溜まり続ける」silent failure が構造的に起きない)。
+  // 部品ごとの要素には key を付ける (2.0.0-alpha.53)。位置で比べると、前の部品の要素の数が変わったとき
+  // (toast を出す・部品を入れ替える)、後ろの部品が別の部品の要素から描き直され、開いた dialog の入力中の文字と
+  // フォーカスが消えた。key は、部品ごとの番号と、部品が返した要素の順番。
   const collectPortalChildren = (): RicNode[] => {
     const out: RicNode[] = [];
     for (const part of registeredParts) {
-      if (typeof part.renderPortal === 'function') out.push(part.renderPortal());
+      if (typeof part.renderPortal !== 'function') continue;
+      let no = portalNumbers.get(part);
+      if (no === undefined) portalNumbers.set(part, (no = ++portalCount));
+      [part.renderPortal()].flat(Infinity as 1).forEach((node, i) => {
+        out.push(node && typeof node === 'object' && 'tag' in node ? { ...node, key: `ricdom-part-${no}-${i}` } : node);
+      });
     }
     return out;
   };
 
-  let isRendering = false; // render 関数を呼んでいる間だけ true (部品が「描く」と「変える」を見分ける)
+  // render 関数と、浮かぶ部品の中身 (renderPortal) を描いている間だけ true (部品が「描く」と「変える」を見分ける)。
+  // 浮かぶ部品の中身の中で呼ばれた部品も「描く」(2.0.0-alpha.53。alpha.48〜52 は render 関数の間だけで、
+  // dialog の中身に入れた tabs などが「render の外で変える」呼び方として扱われ、描かれなかった)
+  let isRendering = false;
   const doRender = (): void => {
     if (isDestroyed) return;
 
@@ -313,7 +326,9 @@ const createResolvedApp = <S extends object>(
     }
 
     if (portalEl) {
-      const nextPortalChildren = collectPortalChildren();
+      let nextPortalChildren: RicNode[];
+      isRendering = true;
+      try { nextPortalChildren = collectPortalChildren(); } finally { isRendering = false; }
       patchChildren(prevPortalChildren, nextPortalChildren, portalBox ?? portalEl);
       prevPortalChildren = nextPortalChildren;
     }

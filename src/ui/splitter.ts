@@ -17,7 +17,7 @@
 //   アプリが値を持つ: createUiSplitter({ side: nav, open: (s) => s.nav, onOpenChange: (next) => { app.nav = next; } }, 本文)
 
 import type { RicNode } from '../types.js';
-import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type PropShapes } from './internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now, type PropShapes } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div } from './internal/tags.js';
 
@@ -63,7 +63,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
   const sideRefName = `ricdom-splitter-${id}-side`;
   const dividerRefName = `ricdom-splitter-${id}-divider`;
 
-  const guard: AttachGuard = createAttachGuard('createUiSplitter', { args });
+  const guard: AttachGuard = createAttachGuard('createUiSplitter', { args, lazy: ['side'] });
   const openValue = createPartValue(guard, 'open', true);
   const sizeValue = createPartValue(guard, 'size', 240);
 
@@ -161,7 +161,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
     side: 'any', placement: 'string', size: 'number', onSizeChange: 'function', minSize: 'number', maxSize: 'number',
     collapsible: 'boolean', open: 'boolean', onOpenChange: 'function', children: 'any',
   };
-  const inst = guard.part<SplitterInstance, SplitterProps>(known, (props, mainChildren) => {
+  const inst = guard.part<SplitterInstance, SplitterProps>(known, (props, mainChildren, host) => {
     ({ placement = 'left', minSize: min = 60, maxSize: max } = props);
     const { side: sideChildren = [], collapsible = true } = props;
     sizeValue.read();
@@ -175,8 +175,10 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
         ref: sideRefName,
         inert: isCollapsed,
         style: { flexShrink: 0, flexBasis: `${isCollapsed ? 0 : currentSize}px`, overflow: isCollapsed ? 'hidden' : 'auto' },
+        // たたんだ側の中身は作らない。島にして、最後に開いていたときの中身のまま止める (§85.4。スクロール位置も残る)
+        ...(isCollapsed ? { island: true as const } : {}),
       },
-      sideChildren,
+      isCollapsed ? [] : (now(sideChildren as Lazy<RicNode | RicNode[]>, host) ?? []),
     );
 
     const valueNow = isCollapsed ? min : currentSize;

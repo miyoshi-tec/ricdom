@@ -71,8 +71,9 @@ export const createUiAccordion: (...args: CreateArgs<AccordionProps>) => Accordi
     return div(
       { class: 'ric-accordion', 'data-ricdom-role': UI_ROLE.accordion },
       items.map(({ key, label, children: given }) => {
-        const itemChildren = now(given, host);
         const isItemOpen = open.includes(key);
+        // 中身は、開いているときだけ作る。閉じている間は島にして、最後に開いていたときの中身のまま止める (§85.4)
+        const itemChildren = isItemOpen ? now(given, host) : null;
         return div(
           { class: 'ric-accordion__item', 'data-ricdom-role': UI_ROLE.accordionItem },
           button(
@@ -112,7 +113,7 @@ export const createUiAccordion: (...args: CreateArgs<AccordionProps>) => Accordi
               // 中の要素は高さ 0 のレイアウトボックスを持ち続けるが、inert なので操作できない。
               inert: !isItemOpen,
             },
-            div({ class: 'ric-accordion__body-inner' }, Array.isArray(itemChildren) ? itemChildren : [itemChildren ?? null]),
+            div({ class: 'ric-accordion__body-inner', ...(isItemOpen ? {} : { island: true as const }) }, Array.isArray(itemChildren) ? itemChildren : [itemChildren ?? null]),
           ),
         );
       }),

@@ -5,10 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.0.0-alpha.53] — closed components stay in the page and the browser runs their animations; reduced motion is built in
+## [2.0.0-alpha.53] — closed components stay in the page and the browser runs their animations; reduced motion is built in (not yet published)
 
-An app may have to change in two places: an end-to-end test that checks that a closed dialog or
-menu has no element, and a `createUiCollapseBox` given `duration` or `easing` (see "Removed").
+An app may have to change in three places: an end-to-end test that checks that a closed dialog or
+menu has no element, or that fills a field of an accordion item never opened; a `createUiCollapseBox`
+given `duration` or `easing` (see "Removed"); and code that reads the fields of a closed component
+from the page or a `<form>` (see "Closed content").
 
 ### Changed
 
@@ -25,7 +27,25 @@ menu has no element, and a `createUiCollapseBox` given `duration` or `easing` (s
   - **End-to-end tests**: a test that waited for "no dialog element" after closing must look for
     `[role="dialog"]:not([inert])`, or for the `--open` class (`.ric-dialog--open`,
     `.ric-popup__body--open`), instead.
-  - (closed content: pending)
+- **Closed content.** The content of a dialog, menu, popover, collapse box, accordion item and
+  splitter side panel is built the first time the component opens and stays in the page when it
+  closes. While the component is closed its content is not drawn: the functions of the content are
+  not called, and the content stays as it was when the component closed (also during the closing
+  animation). Opening it draws the content with the current state. A tooltip's `content` is drawn
+  while hidden, as before. Up to `2.0.0-alpha.52`, the content of a closed dialog was built at
+  every draw and dropped, and a closed accordion item and splitter side panel were drawn at every
+  draw: with ten closed dialogs, popovers, menus and collapse boxes of about 500 elements each,
+  opened once, a draw took 7.3 ms in `2.0.0-alpha.52` and takes 2.1 ms now (Chromium 140).
+  - `(s) => s.dlg.open && …` as content is no longer needed, and does not take the content out.
+  - Inside a `<form>`, the fields of a component opened once and closed are submitted with their
+    values from the moment it closed, and an empty `required` field among them stops the
+    submission. Read values from the state.
+  - To take the content out of the page, stop drawing the component in `render`, or put a new
+    dialog, menu or popover in the state.
+- **Islands can be switched.** When an element stops being an island (`island: true`), ricdom
+  compares its new children with the ones it drew before it became an island (an element built
+  as an island: with none). Up to `2.0.0-alpha.52` it compared them with the `children` given
+  while it was an island, which it never drew.
 - **A toast is taken out of the page when its own animations finish.** A closed toast
   (`ric-toast__item--out`, `inert`) is removed when the element's finite running animations
   (`getAnimations()`) have finished — at once when it has none. No timer. Infinite animations
@@ -41,7 +61,8 @@ menu has no element, and a `createUiCollapseBox` given `duration` or `easing` (s
 - **`createUiCollapseBox` works like the accordion**: a CSS grid row (column) from `0fr` to `1fr`
   around a new inner element `.ric-collapse-box__inner`; nothing is measured. The time and the
   easing are the theme's `--ric-duration` / `--ric-easing`. A closed box has `inert`, height
-  (width) 0 and, after the animation, `visibility: hidden`; its content stays in the page. An
+  (width) 0 and, after the animation, `visibility: hidden`; its content stays in the page once
+  it has been opened (see "Closed content"). An
   open box has `.ric-collapse-box--open`; `direction: 'horizontal'` and `'both'` add
   `.ric-collapse-box--horizontal` / `--both`. `data-ricdom-visible` is `'true'` / `'false'` as
   `open` is.
@@ -84,12 +105,24 @@ menu has no element, and a `createUiCollapseBox` given `duration` or `easing` (s
   (`2.0.0-alpha.52`); now at once.
 - **`openAt({ x, y })` did nothing while a menu or popover was still closing.** There is no
   closing state any more: it opens.
+- **Showing a toast built an open dialog again.** When the toast was placed before the dialog in
+  the state, the dialog lost the text being typed and the focus. The floating components (dialog,
+  menu, popover, tooltip, toast) are now told apart by a key of their own, so one of them adding
+  or removing an element, or being replaced in the state, leaves the others' elements alone.
+- **A component inside a dialog, menu or popover drew nothing.** A collapse box, tabs, an
+  accordion or a tooltip in the content of a floating component was taken for a call outside
+  `render` (and the development build warned that this form is deprecated). It is drawn now.
+- **Closing a dialog with no element to return focus to left the focus inside it** until the next
+  frame. In that time a field of the dialog counted as being edited, so a state change was not
+  written to it: closing, changing the value and opening again in the same task showed the old
+  value. Closing now takes the focus out of the dialog.
 
 ### Sizes
 
-- gzip: `ricdom-ui.iife.min.js` 26,762 → 26,089 B (−673 B: the waiting code, the safety timer
-  and the collapse box measuring are gone), `ricdom-ui.css` 5,479 → 5,526 B, `ricdom.iife.min.js`
-  5,342 B (no change).
+- gzip: `ricdom-ui.iife.min.js` 26,762 → 26,260 B (−502 B: the waiting code, the safety timer
+  and the collapse box measuring are gone; closed content adds a little), `ricdom-ui.css`
+  5,479 → 5,526 B, `ricdom.iife.min.js` 5,342 → 5,479 B (+137 B: switching islands, keys for the
+  floating components, drawing components inside them).
 
 ## [2.0.0-alpha.52] — keyed elements keep their animations when reordered; fixes for the splitter and for `class` arrays
 

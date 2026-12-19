@@ -72,6 +72,8 @@ export interface AttachGuard {
    * 描くたびの仕事を renderPortal で行うので、render の中で呼ばれなくても動く (2.0.0-alpha.48、設計書 §77)
    */
   view: (h: Host) => [props: Record<string, unknown>, children: RicNode[]];
+  /** 子を今の値にする。子を lazy にした部品が、開いているときだけ呼ぶ (閉じている間は中身の関数を呼ばない) */
+  kids: (h: Host) => RicNode[];
   /**
    * 画面に場所の無い部品が render の中で呼ばれたら、開発用のビルドで 1 回だけ知らせる (2.0.0-alpha.48、設計書 §77)。
    * render で呼ぶのは、画面のその場所に何かが出る部品だけ (uiButton と同じ)。how は、代わりにどう書くか
@@ -144,6 +146,11 @@ interface AttachGuardOptions {
   topLayer?: boolean;
   /** `createX(...)` に渡された引数。最初の指定と子になる */
   args?: unknown[];
+  /**
+   * 閉じている間は作らない中身 (2.0.0-alpha.53、設計書 §85.4)。view は、ここに挙げた指定を関数のまま返し、
+   * 'children' を挙げたら子を返さない。部品は開いているときだけ、子は kids()、指定は now() で今の値にする
+   */
+  lazy?: string[];
 }
 
 /**
@@ -154,6 +161,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
   let host: Host | null = null;
   let warned = false;
   const { topLayer = false, args } = options;
+  const lazy = new Set(options.lazy);
   const stored: Record<string, any> = {};
   let kids: unknown[] = [];
   // 指定の検査の表 (開発用のビルドでだけ入る)。part() が受け取る
@@ -175,17 +183,18 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
   let toldNoPlace = false;
   // 関数で渡された指定と子を、ここで呼ぶ (on… は呼ばない)
   const view = (h: Host): [Record<string, unknown>, RicNode[]] => {
-    const now = (v: unknown): unknown => (typeof v === 'function' ? v(h.app) : v);
     const props: Record<string, unknown> = {};
-    for (const k in stored) props[k] = k.startsWith('on') ? stored[k] : now(stored[k]);
-    return [props, kids.map(now).flat(Infinity as 1).filter((c) => c != null && c !== false) as RicNode[]];
+    for (const k in stored) props[k] = k.startsWith('on') || lazy.has(k) ? stored[k] : now(stored[k], h);
+    return [props, lazy.has('children') ? [] : kidsOf(h)];
   };
+  const kidsOf = (h: Host): RicNode[] => kids.map((c) => now(c, h)).flat(Infinity as 1).filter((c) => c != null && c !== false) as RicNode[];
   const guard: AttachGuard = {
     get host() {
       return host;
     },
     props: stored,
     view,
+    kids: kidsOf,
     noPlace: (how) => {
       if ((bakedDevMode ?? isDevMode()) && host?.rendering && !toldNoPlace) {
         toldNoPlace = true;

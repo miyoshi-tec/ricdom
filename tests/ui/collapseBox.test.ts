@@ -23,17 +23,30 @@ describe('createUiCollapseBox: 登録忘れの検知 (設計書 A)', () => {
 });
 
 describe('createUiCollapseBox: 基本の開閉', () => {
-  it('閉じていても描く。閉じた箱は inert で、中身も文書に残る (2.0.0-alpha.53、設計書 §85)', async () => {
+  it('閉じていても箱は描く。閉じた箱は inert。中身は初めて開いたときに作り、閉じても残る (2.0.0-alpha.53、設計書 §85)', async () => {
     const app = setupApp();
     let box: ReturnType<typeof createUiCollapseBox>;
-    const handle = createApp('#app', {}, () => (box ? box({ open: false }, 'x') : null));
+    let open = false;
+    let body = 'x';
+    const handle = createApp('#app', {}, () => (box ? box({ open }, body) : null));
     box = place(handle, createUiCollapseBox());
     await flush();
     const el = app.querySelector('.ric-collapse-box') as HTMLElement;
+    const inner = (): string => el.querySelector('.ric-collapse-box__inner')!.textContent ?? '';
     expect(el.className).toBe('ric-collapse-box');
     expect(el.hasAttribute('inert')).toBe(true);
     expect(el.getAttribute('data-ricdom-visible')).toBe('false');
-    expect(el.querySelector('.ric-collapse-box__inner')!.textContent).toBe('x');
+    expect(inner()).toBe(''); // 一度も開いていない
+    open = true;
+    handle.renderNow();
+    expect(inner()).toBe('x');
+    open = false;
+    body = 'y';
+    handle.renderNow();
+    expect(inner()).toBe('x'); // 閉じている間は、閉じたときのまま
+    open = true;
+    handle.renderNow();
+    expect(inner()).toBe('y'); // 開くと今の中身
   });
 
   it('開くと --open クラス + data-ricdom-visible=true を持ち、inert が外れる', async () => {

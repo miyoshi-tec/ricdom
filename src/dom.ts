@@ -424,6 +424,20 @@ const childrenHaveAnyKey = (children: RicNode[]): boolean => {
 // 子要素の差分反映 (dispatch)
 // =====================================================================
 
+// 島の切り替え (2.0.0-alpha.53、設計書 §85.4)。島のあいだ、要素の子は ricdom が最後に描いた子のまま残る
+// (島の children は描かない)。島でなくなったら、島になる前に描いた子から比べる。島として作った要素は、
+// 子を描いていないので空から比べる。閉じた部品が、閉じている間だけ中身の箱を島にするのに使う
+// (部品は中身を覚えず、閉じている間は中身を作らない)。要素が文書から外れたら、覚えた子も一緒に消える (WeakMap)。
+const drawnBeforeIsland = new WeakMap<Element, RicNode[]>();
+const patchKids = (prev: NormalizedElement, next: NormalizedElement, el: Element): void => {
+  if (next.island) {
+    if (!prev.island) drawnBeforeIsland.set(el, prev.children);
+    return;
+  }
+  patchChildren(prev.island ? (drawnBeforeIsland.get(el) ?? []) : prev.children, next.children, el);
+  if (prev.island) drawnBeforeIsland.delete(el);
+};
+
 /** 子要素リストの差分を DOM に反映する。raw な children を受け取る。 */
 export const patchChildren = (prevRawChildren: RicNode[], nextRawChildren: RicNode[], parentEl: Element): void => {
   const prevChildren = normalizeChildren(prevRawChildren);
@@ -586,9 +600,7 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
         }
       } else if (nextNormalized.kind === 'element' && prevNormalized.kind === 'element') {
         patchAttributes(prevNormalized, nextNormalized, targetDom as HTMLElement | SVGElement);
-        if (!nextNormalized.island) {
-          patchChildren(prevNormalized.children, nextNormalized.children, targetDom as Element);
-        }
+        patchKids(prevNormalized, nextNormalized, targetDom as Element);
         // option が今回の render で増えて value が新しい option を指す場合に備え、
         // children を patch し終えてからもう一度 value を当て直す (reapplySelectValue
         // 定義直前のコメント参照)。island でも属性レベルの話なので関係なく呼ぶ。
@@ -664,9 +676,7 @@ const patchChildrenByPosition = (
 
       if (domEl && nextNormalized.kind === 'element' && prevNormalized.kind === 'element') {
         patchAttributes(prevNormalized, nextNormalized, domEl as HTMLElement | SVGElement);
-        if (!nextNormalized.island) {
-          patchChildren(prevNormalized.children, nextNormalized.children, domEl as Element);
-        }
+        patchKids(prevNormalized, nextNormalized, domEl as Element);
         // reapplySelectValue 定義直前のコメント参照 (patchChildrenByKey 側と同じ理由)。
         reapplySelectValue(domEl as HTMLElement | SVGElement, nextNormalized);
       }

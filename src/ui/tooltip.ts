@@ -46,14 +46,20 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
   let pos: Pos = {};
   let dir: 'top' | 'bottom' | 'right' | 'left' = 'top';
   // 1 つの部品を何か所にも描ける: 場所ごとの content と placement を、描いた順の番号で覚える (設計書 §70.4)。
-  // 番号は、描画の回ごとに 0 から振り直す (renderPortal が呼ばれたら、その回は終わり)。
+  // 番号は、描画の回ごとに 0 から振り直す。回の終わりは、renderPortal を呼んだ処理の終わり (microtask)。
+  // dialog などの中身に置いた場所は、この部品の renderPortal より後に描かれることがある (部品を置いた順)。
+  // そのため、回の終わりを renderPortal の時点にはせず、この回でまだ描かれていない場所は前の回の内容を使う
+  // (2.0.0-alpha.53。それまでは、dialog の中の場所が次の回の番号になり、ほかの場所の content と入れ違った)。
   let sites: { content: RicNode; placement: TooltipPlacement }[] = [];
+  let prevSites: typeof sites = [];
   let passDone = true;
+  let endQueued = false;
+  const site = (n: number): (typeof sites)[number] | undefined => sites[n] ?? prevSites[n];
   let shownSite = 0;
 
   const show = (triggerEl: Element): void => {
     shownSite = Number(triggerEl.getAttribute(SITE_ATTR));
-    const preferredDir = sites[shownSite]?.placement ?? 'auto';
+    const preferredDir = site(shownSite)?.placement ?? 'auto';
     const rect = triggerEl.getBoundingClientRect();
     const POP_H = 34;
     const POP_W = 120;
@@ -141,10 +147,11 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
 
   const inst = guard.part<TooltipInstance, TooltipProps>((bakedDevMode ?? isDevMode()) && { content: 'any', placement: 'string', children: 'any' }, (props, children) => {
     if (passDone) {
+      prevSites = sites;
       sites = [];
       passDone = false;
     }
-    const site = sites.push({ content: props.content, placement: props.placement ?? 'auto' }) - 1;
+    const siteNo = sites.push({ content: props.content, placement: props.placement ?? 'auto' }) - 1;
     const described = describe(children);
 
     return span(
@@ -156,7 +163,7 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
         'data-ricdom-role': UI_ROLE.tooltipTrigger,
         // document の focusin / focusout が「この tooltip の中か」を判定するためのマーカー
         'data-ricdom-tooltip-id': marker,
-        [SITE_ATTR]: site,
+        [SITE_ATTR]: siteNo,
         ...(described.onChild ? {} : { 'aria-describedby': tooltipId }),
         onmouseenter: (ev: MouseEvent) => show(ev.currentTarget as Element),
         onmouseleave: hide,
@@ -168,9 +175,16 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
   // 隠れていても描く (2.0.0-alpha.53、設計書 §85)。CSS が隠し、消える動きもブラウザが描く。
   // 文書に残るので、aria-describedby の参照先がいつもある (隠れた要素の文も説明として読まれる)。
   inst.renderPortal = (): RicNode => {
-    passDone = true;
+    // この処理 (描画) の終わりで、回を閉じる。同じ処理の中で何回描いても、番号は 1 本の並びで振る
+    if (!endQueued) {
+      endQueued = true;
+      queueMicrotask(() => {
+        endQueued = false;
+        passDone = true;
+      });
+    }
     if (!guard.host) return null;
-    const content = sites[shownSite]?.content;
+    const content = site(shownSite)?.content;
     return div(
       {
         class: `ric-tooltip__popup ric-tooltip__popup--${dir}${isOpen ? ' ric-tooltip__popup--open' : ''}`,

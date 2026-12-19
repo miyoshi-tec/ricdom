@@ -346,7 +346,7 @@ createApp('#app', {
 - `{ ...s.rename }` is a copy of the props: the ones you gave, and the values the component changes by itself (those with an `onXChange`: `open`, `value`, `size`, `openFolders`), which are there from the start. A prop you did not give is `undefined`, even if the component has a default: give the props you read (`createTheme({ palette: 'light' })`). Not the children, not the methods. A shallow copy: assigning to it changes nothing, but an array in it is the component's own array; do not change it in place (`push`), assign a new one.
 - Several props: assign one after the other, `s.rename.title = 'x'; s.rename.open = true;`. They make one draw. `onOpenChange` is called at the assignment of `open`, so assign the prop that has an `onXChange` last.
 
-**3. A value stays as it was when you gave it. A function is called at every draw, whether or not the component shows the result.** Every prop except the `on…` handlers, and every child, can be a function `(s) => …`; it gets the app's state. Content that shows state must be a function. In the example above, `bindInput(s, 'name')` without `(s) =>` would not even have an `s`; and `title: 'Rename ' + state.name` would keep the first name forever, while `title: (s) => 'Rename ' + s.name` follows it.
+**3. A value stays as it was when you gave it. A function is called at every draw; a closed component does not call the functions of its content.** Every prop except the `on…` handlers, and every child, can be a function `(s) => …`; it gets the app's state. Content that shows state must be a function. In the example above, `bindInput(s, 'name')` without `(s) =>` would not even have an `s`; and `title: 'Rename ' + state.name` would keep the first name forever, while `title: (s) => 'Rename ' + s.name` follows it.
 
 **4. When the user changes something, the component changes its own prop and calls `onXChange(next, detail)`.** `x` is `open`, `value` or `size`. `detail` is an object, the same for every component: `detail.reason` is `'user'`, or `'api'` when your code changed it (rule 2). A dialog says what was used in place of `'user'` (`'close-button'`, `'escape'`, `'overlay'`); an accordion adds `detail.key`, a tweak panel `detail.path`.
 
@@ -432,7 +432,7 @@ Conventions:
 - `uiCheckbox`, `uiRadiobutton`, `uiRange` and `uiColor` have an element around the `<input>`, and these attributes go to the outer one. An `aria-label` there does not name the input. Give a slider or color picker its name with a label around it: `label('Volume', bindRange(s, 'volume'))`.
 - `uiInput`, `uiTextarea` and `uiSelect` are the `<input>`, `<textarea>` and `<select>` themselves, so `id` with `uiText({ variant: 'label', for: id }, …)` names them.
 - A component with "children" takes the content as arguments. The others take props only.
-- In the types of the `create…` components, every prop except the `on…` handlers, and every child, can also be a function `(s) => …` that returns that type (§6, rule 3). It is called at every draw, also while the component shows nothing (a closed dialog).
+- In the types of the `create…` components, every prop except the `on…` handlers, and every child, can also be a function `(s) => …` that returns that type (§6, rule 3). It is called at every draw. The content of a closed component is not drawn and its functions are not called (§8.3, closed content).
 - A value prop always needs its handler, as with plain inputs.
 - Every component root has a stable `data-ricdom-role` (`button`, `dialog`, `tabs-tab`, …) for tests and CSS.
 
@@ -636,7 +636,12 @@ const app = createApp('#app', {
 app.rename.open = true;
 ```
 
-A dialog has no place on the page: do not call it in `render` (the development build warns: `…has no place on the page`). Give its props and content when you make it; functions follow the state. While it is closed its content is not in the page, so inputs in it start fresh from the state each time. Its content functions are still called at every draw (rule 3): keep costly work out of them (compute it when its inputs change and keep the result in the state). Do not return `null` while it is closed (`(s) => (s.dlg.open ? … : null)`): the dialog would be empty during its closing animation. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
+A dialog has no place on the page: do not call it in `render` (the development build warns: `…has no place on the page`). Give its props and content when you make it; functions follow the state. The content is built the first time it opens and stays in the page, as it was, while it is closed; its functions are not called then. Opening it draws the content with the state of that moment. Do not write `(s) => s.dlg.open && …`: it is not needed, and it does not take the content out. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
+
+**Closed content.** The same holds for a menu, a popover, a collapse box, an accordion item and the side panel of a splitter: the content is built the first time the component opens, stays in the page as it was while it is closed, and is drawn with the current state when it opens again.
+- Read values from the state, not from a `<form>`: inside a form, the fields of a component opened once and closed are submitted with their values from the moment it closed, and an empty `required` field there stops the submission. A component never opened has no fields in the page.
+- A video or sound in the content keeps playing after closing in Chromium: pause it in `onOpenChange`.
+- To take the content out of the page: stop drawing the component in `render` (`s.showBox && s.box()`), or put a new dialog, menu or popover in the state (`app.dlg = createDialog(…)`).
 
 :::type DialogProps
 title:
@@ -805,7 +810,7 @@ value: the keys of the open items, for example `['general']`
 onValueChange: `next` is the whole array; `detail.key` is the item that was clicked (absent when your code changed `value`)
 :::
 
-**`createUiCollapseBox(props?, ...children)`**: shows and hides its content with an animation. It has no button of its own: you write the button and change `open`. The time is the theme's `--ric-duration`; for another time, set `--ric-duration` on an element around it. A closed box keeps its content in the page, `inert` and hidden. Nothing waits for the animation: no timer is needed to match it.
+**`createUiCollapseBox(props?, ...children)`**: shows and hides its content with an animation. It has no button of its own: you write the button and change `open`. The time is the theme's `--ric-duration`; for another time, set `--ric-duration` on an element around it. Its content is built the first time it opens; a closed box keeps it in the page, `inert` and hidden, as it was when it closed. Nothing waits for the animation: no timer is needed to match it.
 
 :::type CollapseBoxProps
 key: only if one box is drawn at several places: a different key at each place

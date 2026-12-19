@@ -59,7 +59,7 @@ let nextPopoverId = 0;
 export const createPopover: (...args: CreateArgs<PopoverProps, RicNode, 'open'>) => PopoverInstance = (...args: unknown[]) => {
   const id = ++nextPopoverId;
   const bodyMarker = `ricdom-dropdown-${id}`;
-  const guard: AttachGuard = createAttachGuard('createPopover', { topLayer: true, args });
+  const guard: AttachGuard = createAttachGuard('createPopover', { topLayer: true, args, lazy: ['children'] });
 
   const getBodyEl = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-ricdom-dropdown-id="${bodyMarker}"]`));
 
@@ -79,7 +79,6 @@ export const createPopover: (...args: CreateArgs<PopoverProps, RicNode, 'open'>)
   inst.renderPortal = (): RicNode => {
     const h = guard.ensure();
     if (!h) return null;
-    const bodyChildren = guard.view(h)[1];
     menu.syncListeners();
     const open = menu.isOpen();
     // 閉じていても描く (2.0.0-alpha.53、設計書 §85)。閉じた本体は inert で、CSS が隠す (閉じる動きのあと display: none)
@@ -94,8 +93,10 @@ export const createPopover: (...args: CreateArgs<PopoverProps, RicNode, 'open'>)
           'data-ricdom-role': UI_ROLE.dropdown,
           'data-ricdom-dropdown-id': bodyMarker,
           style: menu.bodyStyle(),
+          // 中身は、開いているときだけ作る。閉じている間は島にして、最後に開いていたときの中身のまま止める (§85.4)
+          ...(open ? {} : { island: true as const }),
         },
-        bodyChildren,
+        open ? guard.kids(h) : [],
       ),
     ];
   };

@@ -420,6 +420,13 @@ it for control of that subtree. v1 used *omitting* the `ctx` key as an implicit 
 signal; v2 requires the explicit `island: true` flag, because in a typed tree simply
 forgetting to write `children` would otherwise silently turn a node into an island.
 
+An element can stop and start being an island (`2.0.0-alpha.53`). While it is one, its children
+stay as ricdom last drew them, and the `children` given with `island: true` are not drawn. When it
+stops being one, ricdom compares the new children with the ones it drew before the element became
+an island; an element built as an island is compared with none. ricdom-ui's closed parts use this
+for their content (§10.3, closed content). Up to `2.0.0-alpha.52`, an element that stopped being
+an island was compared with the `children` given while it was one.
+
 ### 2.6 `<select>`
 
 Because a browser ignores a `<select>`'s `value` assignment until it has at least one
@@ -1056,11 +1063,10 @@ of failing silently.
 ### Rule 3: a value stays as given; a function follows the app's state
 
 A prop or a child given as a value is what it was when you gave it. Given as a function
-`(s) => …`, it is called with the app on every draw, so it shows the state of that moment. This
-holds whether or not the part shows the result: the content of a closed dialog is built at every
-draw too, and then not put in the page. Keep such a function cheap — compute what is costly when
-its inputs change, and keep the result in the state. Returning `null` while closed
-(`(s) => (s.dlg.open ? … : null)`) empties the dialog during its closing animation.
+`(s) => …`, it is called with the app on every draw, so it shows the state of that moment. A closed
+part does not call the functions of its content, and opening it draws the content with the state
+of that moment (§10.3, closed content; `2.0.0-alpha.53`). Up to `2.0.0-alpha.52` the content of a
+closed dialog was built at every draw and then not put in the page.
 Reading such a prop (`s.tabs.value`) calls the function too and gives the value for the state of
 that moment; the part keeps the function. Before the part is placed in an app there is no state
 to call it with, and reading gives the function.
@@ -1895,7 +1901,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 ricdom is in alpha, so the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.52/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.53/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
@@ -2236,6 +2242,46 @@ setting on, every part opens and closes without moving, and so does an app's own
 | `createToast(props?)` | One prop: `closeLabel`, the `aria-label` of the ✕ button of every message (default `'Close'`, `2.0.0-alpha.50`; until then `createToast()` took no arguments). `toast.show(msg, { variant, duration })` queues a notification; `variant` is `'default' \| 'success' \| 'error' \| 'warning' \| 'info'`; `variant: 'error'` renders `role="alert"`/`aria-live="assertive"`, everything else `role="status"`/`aria-live="polite"`. `duration` is in ms (default 3000); `duration: 0` disables auto-dismiss (manual close only). Never steals focus |
 | `createUiTooltip(props?, ...children)` | Props: `content` (what the hint shows), `placement`; the children are the target. `aria-describedby` is put on the **first element child** (the element that takes focus; a value you set there is kept and the tooltip id appended), or on the wrapper `<span>` when the children are text only. Shown on hover or when focus enters the wrapper (keyboard `Tab` included), dismissed when focus leaves, on mouseleave, and on `Escape` — also when it was shown by hover alone. FACT below (`2.0.0-alpha.36`). `placement: 'auto' \| 'top' \| 'bottom' \| 'right' \| 'left'`, `'auto'` picks a side that fits the viewport. One tooltip part serves any number of targets (FACT below) |
 | `createPopover(props?, ...children)` | Generic popover, not a menu (named `createDropdown` until `2.0.0-alpha.47`): a click inside does not close it; body content's semantics are entirely up to you. It has no place on the page and opens like a menu: `openAt(element)` under the app's button (the same button closes it), or `openAt(point)`. The app's button carries `aria-expanded`. Opened from an element, the body is never narrower than that element, nor than 160px. `open` and `onOpenChange(next)` as for `createMenu`. Shares `openAt`, position-flip logic and the exclusive-open registry with `createMenu` |
+
+### FACT: closed content (`2.0.0-alpha.53`)
+
+The content of a dialog, a menu, a popover, a collapse box, an accordion item and the side panel
+of a splitter is built the first time the part opens, and stays in the page when it closes. While
+the part is closed, its content is not drawn: the functions of the content (`(s) => …` as a child,
+the `children` of an accordion item, `side` of a splitter) are not called, and the content stays
+as it was when the part closed — it is also what shows during the closing animation. Opening the
+part draws the content again with the state of that moment. A tooltip's `content` is drawn while
+hidden too: it is the description its target refers to.
+
+- **Never opened, nothing in the page.** Before the first opening there are no fields, ids,
+  images or iframes of the content in the page.
+- **Opened once, as it was at closing.** The fields of the content keep their values from the
+  moment the part closed, also when the state changed since. Inside a `<form>`, they are
+  submitted with those values and take part in validation: an empty `required` field in a closed
+  part stops the submission, as in a closed `<details>`, and the browser cannot show it. So the
+  same state submits nothing for a part never opened, and the values at closing for one opened
+  once. Read the values from the state, not from the form (measured in Chromium 140 and WebKit 26).
+- **Media keeps playing.** A video or sound started in the content and not paused keeps playing
+  after the part closes in Chromium (WebKit pauses it). Pause it in `onOpenChange`.
+- **Taking the content out.** A part the render no longer draws (`s.showBox && s.box()`) leaves the
+  page with its content, and comes back without content. A dialog, menu or popover put in the
+  state again (`app.dlg = createDialog(…)`) starts without content. Writing
+  `(s) => s.dlg.open && …` as the content does not take it out: a closed part does not call it.
+- **The content may hold parts.** A collapse box, tabs or an accordion inside a dialog, a menu or a
+  popover is drawn there. Up to `2.0.0-alpha.52` such a part was taken for a call outside render
+  and drew nothing.
+
+Up to `2.0.0-alpha.52`, a closed dialog, menu, popover and collapse box had no content in the page,
+the content of a closed dialog was built at every draw and dropped, and a closed accordion item
+and splitter side panel were drawn with the state of every draw.
+
+### FACT: a floating part keeps its own elements (`2.0.0-alpha.53`)
+
+A dialog, menu, popover, tooltip and toast are put in the app's floating layer in the order they
+are in the state, each with a key of its own. When one of them adds or removes an element (a
+toast shows a message) or is replaced in the state, the others keep their elements. Up to
+`2.0.0-alpha.52` they were compared by position: showing a toast placed before an open dialog in
+the state built the dialog again, and the text being typed in it and the focus were lost.
 
 ### FACT: a part appears where `render` calls it (`2.0.0-alpha.45`)
 
@@ -2694,7 +2740,7 @@ treatment as the rest of this table.
 | `createUiTabs(props)` | `role="tablist"`/`"tab"`/`"tabpanel"`, `aria-selected`, roving `tabindex` (active tab `0`, others `-1`). **Automatic activation**: `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown` move focus *and* switch the active tab in the same step (not focus-only); `Home`/`End` jump to the first/last tab. Props: `items` (required), `value`, `onValueChange(next)`, `variant`; no children. `value` is the key of the selected tab (§6), by default the first one. A `value` that is not in `items` shows the first tab, and `s.tabs.value` stays as given. `variant: 'line' \| 'pill'`. See §10.3.1b for the panel-less (no `TabItem.children`) mode |
 | `createUiSplitter(props?, ...children)` | Two-pane resizable layout: `side` is the content of the panel that has a size, the children are the rest, `placement: 'left' \| 'right' \| 'top' \| 'bottom'` is where the side panel goes. The divider is `role="separator"` + `aria-orientation` + `aria-valuenow`/`aria-valuemin`/`aria-valuemax` (the last omitted without `maxSize`) + `tabIndex: 0`; resizes by dragging with a mouse, a finger or a pen (pointer events; the divider has `touch-action: none`, `2.0.0-alpha.47` — before, a finger did not move it) or with the arrow keys (10px per keypress, in the direction that grows the side panel). Values: `size` in px (default 240) and `open`, whether the side panel is shown (default `true`) (§6). `onSizeChange(next)` fires once per drag (on `pointerup` or `pointercancel`) or once per keypress, never during a drag, and only when the size really changed; if `size` is a function of your state and the handler does not take the new size, the panel goes back. The size shown is always between `minSize` (60) and `maxSize`; when `maxSize` is smaller than `minSize`, `minSize` wins; `s.split.size` is the value as given (FACT below). The collapse button (`collapsible: false` removes it) gets `aria-label: 'Expand' \| 'Collapse'` and reports through `onOpenChange(next)` |
 | `createUiScrollPane(props?, ...children)` | A scrollable container that auto-follows new content at the `follow: 'bottom' \| 'top' \| 'none'` edge (within `threshold` px) unless the user has scrolled away from it — no ARIA role of its own (it's a plain `overflow: auto` region, not a live-region announcer). All other props go to its `<div>`. The children are the content; content that grows with the state is given as a function (`createUiScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…))`, §6 rule 3). `s.pane.scrollToBottom()`/`scrollToTop()` force a scroll regardless of the current follow state |
-| `createUiCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`) with **no trigger of its own** — unlike `createUiAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with), and your handler opens it: `s.box.open = true`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (§10.3 FACT). It grows and shrinks like the accordion: a CSS grid row (column for `'horizontal'`) from `0fr` to `1fr` around an inner `.ric-collapse-box__inner`, with nothing measured (`2.0.0-alpha.53`). The time and easing are the theme's `--ric-duration` / `--ric-easing`; for another time, set `--ric-duration` on an outer element. A closed box stays in the page with its content: it has `inert`, height (width) 0 and, after the closing animation, `visibility: hidden`; `.ric-collapse-box--open` marks an open one, and `data-ricdom-visible` is `'true'` / `'false'` as `open` is. Nothing waits for the animation to end. Up to `2.0.0-alpha.52` it measured the content, wrote the height inline, waited for `transitionend` with a 700ms safety timer, took a closed box's content out of the page, and had `duration`, `easing` and `isAnimating()` (removed in `2.0.0-alpha.53`) |
+| `createUiCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`) with **no trigger of its own** — unlike `createUiAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with), and your handler opens it: `s.box.open = true`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (§10.3 FACT). It grows and shrinks like the accordion: a CSS grid row (column for `'horizontal'`) from `0fr` to `1fr` around an inner `.ric-collapse-box__inner`, with nothing measured (`2.0.0-alpha.53`). The time and easing are the theme's `--ric-duration` / `--ric-easing`; for another time, set `--ric-duration` on an outer element. A closed box stays in the page with its content (built the first time it opens and not drawn while closed, §10.3 closed content): it has `inert`, height (width) 0 and, after the closing animation, `visibility: hidden`; `.ric-collapse-box--open` marks an open one, and `data-ricdom-visible` is `'true'` / `'false'` as `open` is. Nothing waits for the animation to end. Up to `2.0.0-alpha.52` it measured the content, wrote the height inline, waited for `transitionend` with a 700ms safety timer, took a closed box's content out of the page, and had `duration`, `easing` and `isAnimating()` (removed in `2.0.0-alpha.53`) |
 | `createUiAccordion(props)` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden` (as of `2.0.0-alpha.23`). Props: `items` (required), `value`, `onValueChange(next, detail)`, `multi`; no children. `value` is the array of the keys of the open items, by default `[]` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
 
 ### FACT: `size` of a splitter is the value as given (`2.0.0-alpha.45`)
@@ -2790,6 +2836,9 @@ bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body
   the App-M pilot in Chromium 140 and 154; earlier versions of this document claimed
   the opposite). If you select closed bodies in CSS or tests, use `[inert]` (or
   `aria-expanded="false"` on the header), not `[hidden]`.
+- From `2.0.0-alpha.53`, an accordion item's content is built the first time it opens, and is not
+  drawn while the item is closed (§10.3, closed content): a test that fills an input of an item
+  opens it first. A tweak folder body is drawn while closed.
 
 ### 10.4 Stateless — text
 

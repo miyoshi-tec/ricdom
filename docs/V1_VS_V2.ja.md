@@ -96,7 +96,7 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 | `focus_when` | 条件が立ち上がったら ref 先へフォーカス | **専用の部品は無い** (alpha.2〜47 の `createFocusWhen` は alpha.48 で廃止)。状態を変えるアクションの中で `app.renderNow(); app.refs.get('name')?.focus()`。ダイアログの中の欄は `autofocus: true` |
 | tweak パネル | `create_ui_tweak_panel` + `ui_tweak_row` + folder | **`createUiTweakPanel` 1 つ** (`data` / `keys` / `rows` の 3 段)。開いているフォルダは `openFolders` |
 | 排他制御 | モジュール単位の登録 (削除なし) | **アプリ単位**、片付けると解除 |
-| アニメの終わり待ち | `animationend` のみ | **待たない** (alpha.53〜)。閉じた dialog・menu・popover・tooltip・collapseBox と、たたんだ splitter の側は文書に残り (tooltip のほかは `inert`)、隠すのはブラウザ (CSS の transition)。toast だけ、その要素自身の動き (`getAnimations()`) が終わってから外す。保険のタイマーは無い (alpha.52 までは `animationend` / `transitionend` + 700ms の保険)。OS の「動きを減らす」は部品の CSS に入っていて、アプリは何も書かない |
+| アニメの終わり待ち | `animationend` のみ | **待たない** (alpha.53〜)。閉じた dialog・menu・popover・tooltip・collapseBox と、たたんだ splitter の側は文書に残り (tooltip のほかは `inert`)、隠すのはブラウザ (CSS の transition)。toast だけ、その要素自身の動き (`getAnimations()`) が終わってから外す。保険のタイマーは無い (alpha.52 までは `animationend` / `transitionend` + 700ms の保険)。OS の「動きを減らす」は部品の CSS に入っていて、アプリは何も書かない。閉じた部品の中身は、初めて開いたときに作り、閉じている間は中身の関数を呼ばず、閉じたときのまま残る (alpha.53〜) |
 | アイコン | docs/icons/icons.json + ピッカー + `ricdom-icon` CLI | **`ricdom/icons`** の named export (使う物だけが入る) + `svgToDescriptor` + CLI。descriptor の形 `{ v?, s?, p }` は同じ |
 | スクロールバーの既定 | `.ric-page` / `.ric-page *` の中 (v0.4.2〜) | `[data-ricdom-theme]` / `[data-ricdom-theme] *` の中。**既定の値は v0.4.2 以降の v1 と同じ**で、変わったのは範囲だけ。v0.4.1 以前の v1 から移るアプリは、既定の値も変わって見える (v0.4.1 までは常に透明で、hover だけアクセント色) |
 

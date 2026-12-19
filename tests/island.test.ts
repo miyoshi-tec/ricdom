@@ -62,3 +62,63 @@ describe('island: true', () => {
     expect(div.querySelector('span')).toBeNull();
   });
 });
+
+// 島を切り替える (2.0.0-alpha.53、設計書 §85.4)。閉じた部品は、閉じている間だけ中身の箱を島にする。
+// 島のあいだ、要素の子は ricdom が最後に描いた子のまま残る。島でなくなったら、その子から比べる
+// (島の children は描いていないので、比べる元にしない)。
+describe('island の切り替え', () => {
+  const p = (t: string) => ({ tag: 'p', children: [t] });
+
+  it('島のあいだは、島になる前に描いた子が残る。島でなくなったら、その子から比べる', async () => {
+    const root = setupApp();
+    const handle = createApp('#app', { island: false, kids: ['A', 'B'] }, (s) => ({
+      tag: 'div',
+      ...(s.island ? { island: true as const } : {}),
+      children: s.kids.map(p),
+    }));
+    await flush();
+    const div = root.querySelector('div')!;
+    const [a] = Array.from(div.children);
+    handle.island = true;
+    handle.kids = [];
+    await flush();
+    expect(Array.from(div.children).map((e) => e.textContent)).toEqual(['A', 'B']);
+    handle.island = false;
+    handle.kids = ['C', 'D'];
+    await flush();
+    expect(Array.from(div.children).map((e) => e.textContent)).toEqual(['C', 'D']);
+    expect(div.children[0]).toBe(a); // 描いた要素をそのまま直す (作り直さない)
+  });
+
+  it('島として作った要素 (子を描いていない) は、島でなくなったら空から描く', async () => {
+    const root = setupApp();
+    const handle = createApp('#app', { island: true }, (s) => ({
+      tag: 'div',
+      ...(s.island ? { island: true as const } : {}),
+      children: [p(s.island ? 'Y' : 'X')],
+    }));
+    await flush();
+    const div = root.querySelector('div')!;
+    expect(div.children.length).toBe(0);
+    handle.island = false;
+    await flush();
+    expect(Array.from(div.children).map((e) => e.textContent)).toEqual(['X']);
+  });
+
+  it('島に戻って、また島でなくなっても、最後に描いた子から比べる', async () => {
+    const root = setupApp();
+    const handle = createApp('#app', { island: false, kids: ['A'] }, (s) => ({
+      tag: 'div',
+      ...(s.island ? { island: true as const } : {}),
+      children: s.kids.map(p),
+    }));
+    await flush();
+    const div = root.querySelector('div')!;
+    for (const [isl, kids] of [[true, ['x']], [false, ['B', 'C']], [true, []], [true, ['y', 'z', 'w']], [false, ['D']]] as const) {
+      handle.island = isl;
+      handle.kids = [...kids];
+      await flush();
+    }
+    expect(Array.from(div.children).map((e) => e.textContent)).toEqual(['D']);
+  });
+});

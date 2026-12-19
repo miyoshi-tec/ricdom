@@ -136,7 +136,7 @@ const wrapMenuItem = (node: RicNode, opts: WrapMenuItemOptions): RicNode => {
 export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => MenuInstance = (...args: unknown[]) => {
   const id = ++nextPopupId;
   const bodyMarker = `ricdom-popup-${id}`;
-  const guard: AttachGuard = createAttachGuard('createMenu', { topLayer: true, args });
+  const guard: AttachGuard = createAttachGuard('createMenu', { topLayer: true, args, lazy: ['children'] });
 
   const getBodyEl = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-ricdom-popup-id="${bodyMarker}"]`));
 
@@ -191,7 +191,7 @@ export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => Me
     const h = guard.ensure();
     if (!h) return null;
     // 描くたびの仕事。render の中で s.menu() が呼ばれたかどうかに関わらず、ここで行う
-    const [props, children] = guard.view(h) as [MenuProps, RicNode[]];
+    const props = guard.view(h)[0] as MenuProps;
     const closeOnSelect = props.closeOnSelect ?? true;
     menu.syncListeners();
     const open = menu.isOpen();
@@ -209,8 +209,10 @@ export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => Me
           'data-ricdom-role': UI_ROLE.popup,
           'data-ricdom-popup-id': bodyMarker,
           style: menu.bodyStyle(),
+          // 中身は、開いているときだけ作る。閉じている間は島にして、最後に開いていたときの中身のまま止める (§85.4)
+          ...(open ? {} : { island: true as const }),
         },
-        children.map((child) => wrapMenuItem(child, { closeOnSelect, close: menu.closeAndRestoreFocus })),
+        open ? guard.kids(h).map((child) => wrapMenuItem(child, { closeOnSelect, close: menu.closeAndRestoreFocus })) : [],
       ),
     ];
   };

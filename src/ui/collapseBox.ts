@@ -53,10 +53,10 @@ let nextFactoryId = 0;
  */
 export const createUiCollapseBox: (...args: CreateArgs<CollapseBoxProps, RicNode>) => CollapseBoxInstance = (...args: unknown[]) => {
   const fid = ++nextFactoryId;
-  const guard: AttachGuard = createAttachGuard('createUiCollapseBox', { args });
+  const guard: AttachGuard = createAttachGuard('createUiCollapseBox', { args, lazy: ['children'] });
   const idFor = (key = '_default'): string => `ricdom-collapse-box-${fid}-${encodeURIComponent(key)}`;
 
-  const inst = guard.part<CollapseBoxInstance, CollapseBoxProps>((bakedDevMode ?? isDevMode()) && { key: 'any', open: 'boolean', id: 'string', direction: 'string', children: 'any' }, (props, children) => {
+  const inst = guard.part<CollapseBoxInstance, CollapseBoxProps>((bakedDevMode ?? isDevMode()) && { key: 'any', open: 'boolean', id: 'string', direction: 'string', children: 'any' }, (props, _children, host) => {
     const { key = '_default', open = false, id, direction = 'vertical' } = props;
     return div(
       {
@@ -67,7 +67,8 @@ export const createUiCollapseBox: (...args: CreateArgs<CollapseBoxProps, RicNode
         'data-ricdom-visible': open ? 'true' : 'false',
         inert: !open,
       },
-      div({ class: 'ric-collapse-box__inner' }, children),
+      // 中身は、開いているときだけ作る。閉じている間は島にして、最後に開いていたときの中身のまま止める (§85.4)
+      div({ class: 'ric-collapse-box__inner', ...(open ? {} : { island: true as const }) }, open ? guard.kids(host) : []),
     );
   });
 

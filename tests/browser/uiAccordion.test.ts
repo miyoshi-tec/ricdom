@@ -109,11 +109,13 @@ describe('実ブラウザ: createUiAccordion の閉じたパネルは inert (フ
     expect(body.inert).toBe(true);
     expect(getComputedStyle(body).display).toBe('grid');
     expect(body.getBoundingClientRect().height).toBe(0);
-    expect(body.querySelector('input')).not.toBeNull();
+    // 中身は、初めて開いたときに作る (2.0.0-alpha.53、設計書 §85.4)
+    expect(body.querySelector('input')).toBeNull();
 
     await userEvent.click(header);
     await flush();
     expect(body.inert).toBe(false);
+    expect(body.querySelector('input')).not.toBeNull();
     await flush(400);
     expect(body.getBoundingClientRect().height).toBeGreaterThan(0);
 
@@ -123,5 +125,7 @@ describe('実ブラウザ: createUiAccordion の閉じたパネルは inert (フ
     expect(getComputedStyle(body).display).toBe('grid');
     await flush(400);
     expect(body.getBoundingClientRect().height).toBe(0);
+    // 閉じても中身は残る (閉じたときのまま)
+    expect(body.querySelector('input')).not.toBeNull();
   });
 });

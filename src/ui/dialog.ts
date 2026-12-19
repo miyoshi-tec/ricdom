@@ -118,7 +118,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
   const dialogRoleAttr = `ricdom-dialog-${id}`;
   const titleId = `ricdom-dialog-title-${id}`;
   const bodyId = `ricdom-dialog-body-${id}`;
-  const guard: AttachGuard = createAttachGuard('createDialog', { topLayer: true, args });
+  const guard: AttachGuard = createAttachGuard('createDialog', { topLayer: true, args, lazy: ['children'] });
   const openValue = createPartValue(guard, 'open', false);
 
   // entered: 開く処理 (背景の inert・初期フォーカス) を済ませたか。openValue との差を renderPortal で見て、
@@ -217,6 +217,11 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     const active = typeof document === 'undefined' ? null : document.activeElement;
     const focusInside = !active || active === document.body || !!getDialogRootEl()?.contains(active);
     if (focusInside && typeof target?.focus === 'function') target.focus();
+    // 戻せなかった (戻す先が無い・フォーカスを受けない要素だった) ときも、閉じた dialog の中にフォーカスを残さない。
+    // ブラウザも inert の中のフォーカスは外すが、次のフレームまで残る。その間の描画では、入力欄が編集中とみなされ、
+    // state の値が入らない (2.0.0-alpha.53。同じ処理の中で開き直すと、古い値のまま残った)
+    const still = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
+    if (still && getDialogRootEl()?.contains(still)) still.blur();
     openerEl = null;
     // 戻り先に渡された要素は、この 1 回で使い切る (次に開くときまで残さない)。false と関数は残る
     if (typeof guard.props.returnFocus === 'object') delete guard.props.returnFocus;
@@ -268,7 +273,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     const h = guard.ensure();
     if (!h) return null;
     // 描くたびの仕事。render の中で s.dlg() が呼ばれたかどうかに関わらず、ここで行う
-    const [props, children] = guard.view(h) as [DialogProps, RicNode[]];
+    const props = guard.view(h)[0] as DialogProps;
     const title = props.title ?? '';
     const actions = props.actions ?? [];
     const width = props.width;
@@ -285,7 +290,9 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
       escBound = open;
     }
 
-    // 閉じていても描く。閉じた要素は inert (操作・フォーカス・読み上げの対象外) で、CSS が隠す
+    // 閉じていても描く。閉じた要素は inert (操作・フォーカス・読み上げの対象外) で、CSS が隠す。
+    // 中身 (本文) は、初めて開いたときに作る。閉じている間は中身の関数を呼ばず、本文の箱を島にして、最後に開いていた
+    // ときの中身のまま止める (閉じる動きのあいだも中身が見える)。開くと、今の state で描き直す (設計書 §85.4)
     return [
       div({
         class: `ric-dialog__overlay${open ? ' ric-dialog__overlay--open' : ''}`,
@@ -311,7 +318,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
           span({ class: 'ric-dialog__title', id: titleId, 'data-ricdom-role': UI_ROLE.dialogTitle }, title),
           button({ class: 'ric-dialog__close', 'data-ricdom-role': UI_ROLE.dialogClose, 'aria-label': props.closeLabel ?? 'Close', onclick: () => requestClose('close-button') }, '✕'),
         ),
-        div({ class: 'ric-dialog__body', id: bodyId, 'data-ricdom-role': UI_ROLE.dialogBody }, children),
+        div({ class: 'ric-dialog__body', id: bodyId, 'data-ricdom-role': UI_ROLE.dialogBody, ...(open ? {} : { island: true as const }) }, open ? guard.kids(h) : []),
         actions.length ? div({ class: 'ric-dialog__footer', 'data-ricdom-role': UI_ROLE.dialogFooter }, actions) : null,
       ),
     ];
