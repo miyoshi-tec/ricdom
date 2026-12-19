@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.0.0-alpha.53] — closed components stay in the page and the browser runs their animations; reduced motion is built in (not yet published)
+## [2.0.0-alpha.53] — closed components stay in the page and the browser runs their animations; reduced motion is built in
 
 An app may have to change in three places: an end-to-end test that checks that a closed dialog or
 menu has no element, or that fills a field of an accordion item never opened; a `createUiCollapseBox`
@@ -42,6 +42,8 @@ from the page or a `<form>` (see "Closed content").
     submission. Read values from the state.
   - To take the content out of the page, stop drawing the component in `render`, or put a new
     dialog, menu or popover in the state.
+  - A folder of `createUiTweakPanel` is not changed: its rows are in the page from the start and
+    are drawn at every draw, also while the folder is closed.
 - **Islands can be switched.** When an element stops being an island (`island: true`), ricdom
   compares its new children with the ones it drew before it became an island (an element built
   as an island: with none). Up to `2.0.0-alpha.52` it compared them with the `children` given

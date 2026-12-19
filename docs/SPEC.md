@@ -2838,7 +2838,8 @@ bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body
   `aria-expanded="false"` on the header), not `[hidden]`.
 - From `2.0.0-alpha.53`, an accordion item's content is built the first time it opens, and is not
   drawn while the item is closed (§10.3, closed content): a test that fills an input of an item
-  opens it first. A tweak folder body is drawn while closed.
+  opens it first. A tweak folder body is drawn while closed: its fields are in the page from the
+  start and carry the values of the state at every draw, also inside a closed folder.
 
 ### 10.4 Stateless — text
 

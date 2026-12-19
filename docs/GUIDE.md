@@ -896,7 +896,10 @@ of a `fetch`. The dialog opens, follows the state and closes without being calle
 Its content is built the first time it opens and stays in the page when it closes. While it is
 closed, its content functions are not called and the content stays as it was; opening it draws
 the content with the state of that moment (SPEC.md §10.3, closed content). The same holds for a
-menu, a popover, a collapse box, an accordion item and the side panel of a splitter.
+menu, a popover, a collapse box, an accordion item and the side panel of a splitter. Inside a
+`<form>`, read the values from the state, not from the form: the fields of a part opened once and
+closed are submitted with their values from the moment it closed, an empty `required` field there
+stops the submission, and a part never opened has no fields at all.
 
 ```js
 s.dlg.open = true;         // opens it (outside `render`); `false` closes it
