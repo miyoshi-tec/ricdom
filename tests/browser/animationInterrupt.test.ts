@@ -30,8 +30,13 @@ injectStyles(document);
 // 有限の長さで、いま動いている物 (無限の動き・止めた動きは数えない)
 const running = (): Animation[] =>
   document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
-// 動きが全部終わるまで待つ
-const allSettled = (timeout = 6000): Promise<void> => until(() => running().length === 0, '有限の動きが全部終わる', timeout);
+// 動きが全部終わるまで待ち、そのあと描画を 1 回待つ。遅い CI の WebKit では、動きが終わり (playState が running で
+// なくなる) になった時点で、閉じた要素の display がまだ none に変わっていないことがあった (直後には隠れている。
+// 2026-12 の CI で dialog・menu・tooltip の 3 件、毎回別のテスト)。確かめる中身は変えず、待ちを 1 描画延ばすだけ
+const allSettled = async (timeout = 6000): Promise<void> => {
+  await until(() => running().length === 0, '有限の動きが全部終わる', timeout);
+  await flush();
+};
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const shown = (el: Element | null): boolean => !!el && getComputedStyle(el).display !== 'none';
 const isInert = (el: Element | null): boolean => !!el?.closest('[inert]');

@@ -19,6 +19,17 @@ import { uiCodePre } from '../../src/ui/codePre.js';
 import { uiColor } from '../../src/ui/color.js';
 import { uiMdPre } from '../../src/ui/mdPre.js';
 import { uiRange } from '../../src/ui/range.js';
+import { uiCheckbox } from '../../src/ui/checkbox.js';
+import { uiInput } from '../../src/ui/input.js';
+import { uiRadiobutton } from '../../src/ui/radiobutton.js';
+import { uiSelect } from '../../src/ui/select.js';
+import { uiTextarea } from '../../src/ui/textarea.js';
+import { createUiAccordion } from '../../src/ui/accordion.js';
+import { createMenu } from '../../src/ui/menu.js';
+import { createUiSplitter } from '../../src/ui/splitter.js';
+import { createUiTabs } from '../../src/ui/tabs.js';
+import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
+import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createUiTooltip } from '../../src/ui/tooltip.js';
@@ -71,6 +82,94 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
       expect(el, `${sel} が描画されている`).not.toBeNull();
       for (const side of ['top', 'right', 'bottom', 'left']) expect(px(el, `margin-${side}`), `${sel} margin-${side}`).toBe(0);
     }
+  });
+
+  // 2.0.0-alpha.54: Firefox 141 は <textarea> に上下 1px の margin を付ける (Chromium と WebKit は 0)。md-editor は
+  // 色付きの文字 (ミラー) を textarea に重ねて top: 0 に置くので、Firefox では文字がカーソルと選択より 1px 上に
+  // 描かれていた (CI の Firefox で uiMdEditor.test.ts が検出)。外の余白もブラウザ既定に任せないよう、ricdom-ui が
+  // 描くフォーム要素はすべて margin 0 であることを、部品の一覧を手で持たずにページ全体の走査で確かめる
+  // (uiControlFont.test.ts の書体の走査と同じ考え方。手で持つと次の部品で漏れる)。
+  it('ricdom-ui が描くフォーム要素 (button・input の各種・select・textarea) は、どれも外の余白 (margin) が 0', async () => {
+    const app = themedApp();
+    let acc: ReturnType<typeof createUiAccordion>;
+    let tabs: ReturnType<typeof createUiTabs>;
+    let split: ReturnType<typeof createUiSplitter>;
+    let toast: ReturnType<typeof createToast>;
+    let tweak: ReturnType<typeof createUiTweakPanel>;
+    let md: ReturnType<typeof createUiMdEditor>;
+    const state = { menu: createMenu(uiButton('Item')) };
+    const handle = createApp('#app', state, (s) => {
+      if (!acc) return null;
+      toast();
+      return {
+        tag: 'div',
+        children: [
+          uiButton('Button'),
+          uiInput({ value: 'text' }),
+          uiInput({ type: 'number', value: '3' }),
+          uiTextarea({ value: 'textarea' }),
+          uiTextarea({ value: 'auto', autoResize: { minRows: 1, maxRows: 3 } }),
+          uiSelect({ value: 'a', options: ['a', 'b'] }),
+          uiCheckbox({ checked: true }, 'check'),
+          uiRadiobutton({ name: 'r', value: 'a', options: ['a', 'b'] }),
+          uiRange({ value: 3 }),
+          uiColor({ value: 'rgba(1, 2, 3, 0.5)' }),
+          uiButton({ onclick: (ev: MouseEvent) => s.menu.openAt(ev.currentTarget) }, 'Menu'),
+          acc(),
+          tabs(),
+          split({ side: 'side' }, 'main'),
+          md({ value: '# md' }),
+          // 行の種類ごとに 1 つ (folder の行は開いているときだけ文書にある)
+          tweak({
+            data: { n: 1, r: 2, on: true, t: 'x', sel: 'a', rad: 'a', c: '#112233', f: { m: 1 } },
+            keys: { r: { type: 'range', min: 0, max: 10 }, sel: { type: 'select', options: ['a', 'b'] }, rad: { type: 'radiobutton', options: ['a', 'b'] } },
+            openFolders: ['f'],
+          }),
+        ],
+      };
+    });
+    acc = place(handle, createUiAccordion({ items: [{ key: 'a', label: 'Header', children: ['a'] }] }));
+    tabs = place(handle, createUiTabs({ items: [{ key: 'a', label: 'Tab', children: ['a'] }] }));
+    split = place(handle, createUiSplitter());
+    const dlg = place(handle, createDialog({ title: 't' }, 'Body'));
+    toast = place(handle, createToast());
+    tweak = place(handle, createUiTweakPanel());
+    md = place(handle, createUiMdEditor());
+    handle.renderNow();
+    dlg.open = true;
+    toast.show('Saved');
+    await flush();
+    (app.querySelector('.ric-button:not([data-ricdom-role="portal"] *)') as HTMLElement | null)?.blur();
+    state.menu.openAt(app.querySelector('.ric-button')!);
+    await flush();
+
+    // 前提: 種類ごとに描かれている (描かれていなければ走査が空振りする)
+    for (const sel of [
+      'textarea.ric-textarea', '.ric-md-editor textarea', 'select.ric-select', 'input.ric-input[type="number"]',
+      'input[type="checkbox"]', 'input[type="radio"]', 'input[type="range"]', 'input[type="color"]',
+      '.ric-accordion__header', '.ric-tabs__tab', '.ric-splitter__collapse-btn', '.ric-dialog__close', '.ric-toast__close',
+      '.ric-tweak-row', '[data-ricdom-role="popup"]:not([inert]) button',
+    ]) {
+      expect(document.querySelector(sel), `${sel} が描画されている`).not.toBeNull();
+    }
+
+    // セレクトの中の <button> は display: contents (箱が無く、余白も持たない) なので除く
+    const formEls = Array.from(document.querySelectorAll<HTMLElement>('button, input, select, textarea')).filter(
+      (el) => app.contains(el) && getComputedStyle(el).display !== 'contents',
+    );
+    expect(formEls.length).toBeGreaterThan(20);
+    // ricdom-ui が自分で margin を決めている要素 (UA 既定ではない): タブは下の線に 1px 重ねる (.ric-tabs__tab)
+    const DECLARED: Record<string, string> = { 'ric-tabs__tab': '0px 0px -1px 0px' };
+    const wrong = formEls
+      .map((el) => {
+        const cs = getComputedStyle(el);
+        const m = [cs.marginTop, cs.marginRight, cs.marginBottom, cs.marginLeft];
+        const declared = Object.keys(DECLARED).find((c) => el.classList.contains(c));
+        const ok = declared ? m.join(' ') === DECLARED[declared] : m.every((v) => v === '0px');
+        return ok ? null : `${el.tagName.toLowerCase()}${el.getAttribute('type') ? `[type=${el.getAttribute('type')}]` : ''}.${String(el.className).trim().split(/\s+/)[0]} margin = ${m.join(' ')}`;
+      })
+      .filter((x): x is string => x !== null);
+    expect([...new Set(wrong)]).toEqual([]);
   });
 
   it('大きさを固定した小さなボタン (✕) は、内側の余白を UA に任せない', async () => {

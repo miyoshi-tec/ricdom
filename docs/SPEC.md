@@ -2001,10 +2001,11 @@ right in the same render whenever the value changes — typing, a value assigned
   padding + border.
 - The manual resize handle is off (`resize: none`): the height belongs to the content, a
   dragged height would be undone by the next change.
-- **Browsers without `field-sizing`** (Chromium before 123, e.g. Electron 28 and older; check
-  yours with `CSS.supports('field-sizing', 'content')`) keep the previous behavior: the height
-  is recomputed in script on `input` events only, so a value changed from state keeps the old
-  height until the user next types. That was the behavior everywhere before `2.0.0-alpha.36`.
+- **Browsers without `field-sizing`** (Chromium before 123, e.g. Electron 28 and older;
+  Firefox before 152; check yours with `CSS.supports('field-sizing', 'content')`) keep the
+  previous behavior: the height is recomputed in script on `input` events only, so a value
+  changed from state keeps the old height until the user next types. That was the behavior
+  everywhere before `2.0.0-alpha.36`.
 
 ### FACT: every control inherits the page's font (`2.0.0-alpha.24`)
 
