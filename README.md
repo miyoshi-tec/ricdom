@@ -15,7 +15,7 @@
 - **No build step for your app.** One `<script>` tag or one `import` and it runs. ricdom
   itself is written in TypeScript, but your app does not have to be.
 
-**[See it running](https://miyoshi-tec.github.io/ricdom/)**: [17 samples, sorted by component](https://miyoshi-tec.github.io/ricdom/examples/index.html),
+**[See it running](https://miyoshi-tec.github.io/ricdom/)**: [18 samples, sorted by component](https://miyoshi-tec.github.io/ricdom/examples/index.html),
 and the [7 themes](https://miyoshi-tec.github.io/ricdom/examples/08-themes.html).
 
 日本語版: [README.ja.md](README.ja.md)
@@ -256,7 +256,7 @@ popover, which opens below that button.
 - [GUIDE.md](docs/GUIDE.md) — task-oriented chapters: components, themes and CSS, Electron, moving from v1
 - [SPEC.md](docs/SPEC.md) — the full contract: diffing rules, reactivity, every
   component's props and ARIA behavior
-- [examples/](examples/) — 17 numbered sample pages. Build ricdom once ([From source](#from-source)); after that
+- [examples/](examples/) — 18 numbered sample pages. Build ricdom once ([From source](#from-source)); after that
   each page opens straight from your clone with no further build. On GitHub these links show
   the page source, not the running page — open `examples/index.html` from your clone.
 - [llms-full.txt](llms-full.txt) — everything an AI needs to write an app, in one file; [llms.txt](llms.txt) is the short entry

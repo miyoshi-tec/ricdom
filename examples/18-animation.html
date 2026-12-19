@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ricdom — 18 Animation (no build step)</title>
+<!-- ricdom-ui.css styles ricdom's UI components (load it before your own CSS). _fonts.css only sets this site's fonts.
+     ricdom-ui.css は ricdom の UI 部品の見た目です (自分の CSS より先に読み込みます)。_fonts.css はこのサイトのフォント設定だけです。 -->
+<link rel="stylesheet" href="../dist/ricdom-ui.css">
+<link rel="stylesheet" href="_fonts.css">
+<style>
+  /* The page's own layout: the frame around the examples. None of these rules is needed by ricdom.
+     このページ自身のレイアウトで、見本を囲む枠です。ricdom に必要な規則はありません。 */
+  main { max-width: 860px; margin: 0 auto; padding: 1.5rem; line-height: 1.6; }
+  main h1 { font-size: 1.2rem; }
+  main a { color: var(--ric-color-accent); }
+  .toc { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.9rem; }
+  .demo { margin: 1.5rem 0; padding: 14px 16px; border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius); }
+  .demo h2 { font-size: 1.05rem; margin: 0 0 4px; }
+  .demo p { margin: 0 0 6px; font-size: 0.9rem; }
+  .demo__stage { margin: 10px 0; border: 1px dashed var(--ric-color-border); border-radius: var(--ric-radius); overflow: hidden; }
+  .demo__stage > div { padding: 12px; min-height: 60px; }
+  .demo__code h3 { margin: 8px 0 2px; font-size: 0.8rem; color: var(--ric-color-fg-muted); }
+  .demo__bar { flex-wrap: wrap; }
+
+  /* Site helper: each text is written in both languages, and only the chosen one is shown.
+     サイトの補助: 文は両方の言語で書いてあり、選んだ言語の方だけを表示します。 */
+  html[lang="ja"] main [lang="en"], html:not([lang="ja"]) main [lang="ja"] { display: none; }
+</style>
+<!-- On this page the scripts come first, because each example below runs where it stands.
+     In a page of your own, put ricdom.iife.min.js and ricdom-ui.iife.min.js at the end of <body>, before your script.
+     このページでは、下の見本がその場で動くので、スクリプトを先に読み込みます。
+     自分のページでは、ricdom.iife.min.js と ricdom-ui.iife.min.js を <body> の最後、自分のスクリプトの前に置きます。 -->
+<!-- Optional: highlight.js colours the code on this page and in this site's Source view. ricdom does not need it.
+     任意: highlight.js は、このページのコードと、このサイトの「ソース」表示を色分けします。ricdom 自体には不要です。 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+<!-- ricdom itself: the core and the UI components.
+     ricdom 本体です: コアと UI 部品。 -->
+<script src="../dist/ricdom.iife.min.js"></script>
+<script src="../dist/ricdom-ui.iife.min.js"></script>
+<!-- Docs-site helper, not part of ricdom: t() for translations. It also sets the language of the page early.
+     このサイト専用の補助で、ricdom の一部ではありません: 翻訳用の t() です。ページの言語も先に決めます。 -->
+<script src="_i18n.js"></script>
+</head>
+<body>
+<!--
+  18 Animation: twelve small examples, each one an app of its own. ricdom has no animation API.
+  The state says what is on the screen; CSS and the browser move it. Under each example is the code
+  that runs it (the page shows the text of its own <style> and <script>; there is no second copy),
+  and two buttons copy that code, alone or as a page of its own.
+  Write the times with the theme's two variables, --ric-duration and --ric-easing. Then your motion
+  matches the components, changes with the palette, and stops when the system asks for less motion:
+  ricdom-ui.css sets --ric-duration to 0s then, and you write nothing for it.
+
+  18 アニメーション: 小さな見本 12 個です。見本ごとに別のアプリです。ricdom にアニメーションの API はありません。
+  画面に何があるかは state が決め、動かすのは CSS とブラウザです。見本の下には、それを動かしているコードがあります
+  (ページが自分の <style> と <script> の文字を表示しています。写しは持ちません)。2 つのボタンで、そのコードだけ、
+  または 1 枚のページとしてコピーできます。
+  時間はテーマの 2 つの変数 --ric-duration と --ric-easing で書きます。すると、動きが部品とそろい、パレットで変わり、
+  OS が「動きを減らす」設定のときは止まります。そのとき ricdom-ui.css が --ric-duration を 0s にするので、
+  そのための規則は書きません。
+-->
+<main>
+  <h1><span lang="en">Animation</span><span lang="ja">アニメーション</span></h1>
+  <p lang="en">The state says what is shown; CSS moves it. Each example is an app of its own, and the code under it is the code that runs. Write the times with the theme's two variables, <code>--ric-duration</code> and <code>--ric-easing</code>: your motion then matches the components, changes with the palette, and stops when the system asks for less motion. ricdom-ui.css does that; you write nothing for it.</p>
+  <p lang="ja">何を表示するかは state が決め、動かすのは CSS です。見本は 1 つずつ別のアプリで、下のコードがそのまま動いています。時間はテーマの 2 つの変数 <code>--ric-duration</code> と <code>--ric-easing</code> で書きます。すると、動きが部品とそろい、パレットで変わり、OS の「動きを減らす」設定のときは止まります。止めるのは ricdom-ui.css で、そのための規則は書きません。</p>
+  <nav class="toc" id="toc"></nav>
+
+  <section class="demo" id="enter" data-title="Enter">
+    <h2><span lang="en">1. Enter</span><span lang="ja">1. 登場</span></h2>
+    <p lang="en">An element that is added moves from the values in <code>@starting-style</code> to its own. No JavaScript.</p>
+    <p lang="ja">足された要素は、<code>@starting-style</code> の値から自分の値へ動きます。JavaScript は要りません。</p>
+    <div class="demo__stage"><div id="demo-enter"></div></div>
+<style data-demo>
+.enter-card { padding: 6px 12px; border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius);
+  transition: opacity var(--ric-duration) var(--ric-easing), translate var(--ric-duration) var(--ric-easing); }
+@starting-style { .enter-card { opacity: 0; translate: 0 12px; } }
+</style>
+<script data-demo>
+{
+  const { createApp, tags } = ricdom;
+  const { createTheme, uiButton, uiCol } = ricdomUI;
+  const { div } = tags;
+
+  createApp('#demo-enter', { theme: createTheme(), cards: [1] }, (s) => uiCol(
+    uiButton({ onclick: () => { s.cards = [...s.cards, s.cards.length + 1]; } }, 'Add a card'),
+    // A key keeps each card the same element, so only the new one moves.
+    // key を付けると、カードは同じ要素のままです。動くのは新しいカードだけです。
+    s.cards.map((n) => div({ class: 'enter-card', key: n }, `Card ${n}`)),
+  ));
+}
+</script>
+  </section>
+
+  <section class="demo" id="hide" data-title="Show and hide">
+    <h2><span lang="en">2. Show and hide</span><span lang="ja">2. 出す・隠す</span></h2>
+    <p lang="en">For something that opens and closes, keep the element and change a class. With <code>display</code> in the transition, it is hidden after the move. A hidden element cannot be reached with Tab. The dialogs, menus and popovers of ricdom/ui work the same way: closed, they stay in the page, hidden and <code>inert</code>.</p>
+    <p lang="ja">開閉する物は、要素を消さずに class を変えます。<code>display</code> も transition に入れると、動きが終わってから隠れます。隠れた要素には Tab キーで入れません。ricdom/ui のダイアログ・メニュー・ポップオーバーも同じです。閉じても、隠れて <code>inert</code> になった状態でページに残ります。</p>
+    <div class="demo__stage"><div id="demo-hide"></div></div>
+<style data-demo>
+.hide-note { padding: 8px 12px; background: var(--ric-color-control); border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius);
+  transition: opacity var(--ric-duration) var(--ric-easing), translate var(--ric-duration) var(--ric-easing), display var(--ric-duration) allow-discrete; }
+.hide-note:not(.open) { display: none; opacity: 0; translate: -24px 0; }
+@starting-style { .hide-note.open { opacity: 0; translate: -24px 0; } }
+</style>
+<script data-demo>
+{
+  const { createApp, tags } = ricdom;
+  const { createTheme, uiButton, uiCol } = ricdomUI;
+  const { div } = tags;
+
+  createApp('#demo-hide', { theme: createTheme(), open: false }, (s) => uiCol(
+    uiButton({ 'aria-expanded': s.open ? 'true' : 'false', 'aria-controls': 'hide-note', onclick: () => { s.open = !s.open; } }, s.open ? 'Hide the note' : 'Show the note'),
+    div({ id: 'hide-note', class: { 'hide-note': true, open: s.open } }, 'This note stays in the page. Only its class changes.', uiButton({ variant: 'ghost' }, 'A button inside')),
+  ));
+}
+</script>
+  </section>
+
+  <section class="demo" id="leave" data-title="Leave, then remove">
+    <h2><span lang="en">3. Leave, then remove</span><span lang="ja">3. 動かしてから消す</span></h2>
+    <p lang="en">A removed element disappears in that draw. So move it first, wait until its animations have ended, then remove it from the data. The wait asks the element, so the time is written only in the CSS, and with a time of 0 it ends at once.</p>
+    <p lang="ja">取り除いた要素は、その描画で消えます。そこで、先に動かし、その要素の動きが終わるのを待ってから、データから消します。終わりは要素に聞くので、時間は CSS にだけ書きます。時間が 0 なら、すぐ終わります。</p>
+    <div class="demo__stage"><div id="demo-leave"></div></div>
+<style data-demo>
+.leave-row { box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 4px 0; overflow: hidden; }
+.leave-row.leaving { animation: leave-out var(--ric-duration) var(--ric-easing) forwards; }
+@keyframes leave-out { to { opacity: 0; height: 0; padding-block: 0; } }
+</style>
+<script data-demo>
+{
+  const { createApp, tags } = ricdom;
+  const { createTheme, uiButton, uiCol } = ricdomUI;
+  const { div, span } = tags;
+
+  // "When the animations in this element have ended." It draws first, so that they have started.
+  // Never wait without a limit: a page that is not shown runs no animation.
+  // 「この要素の中の動きが終わったら」。先に描いて、動きを始めさせます。
+  // 上限なしで待ちません。表示されていないページでは、動きが進まないからです。
+  const settled = (element, limit = 2000) => {
+    app.renderNow();
+    const ended = Promise.allSettled(element.getAnimations({ subtree: true }).map((a) => a.finished));
+    return Promise.race([ended, new Promise((go) => setTimeout(go, limit))]);
+  };
+
+  const remove = async (id) => {
+    const el = app.refs.get(`row-${id}`);
+    // A row on its way out takes no clicks and no focus. A height in px lets it move to 0.
+    // 消えかけの行は、押せず、フォーカスも受けません。px の高さにしておくと、0 まで動けます。
+    el.inert = true;
+    el.style.height = `${el.offsetHeight}px`;
+    el.classList.add('leaving');
+    await settled(el);
+    app.rows = app.rows.filter((row) => row.id !== id);
+  };
+
+  const fresh = () => [1, 2, 3, 4].map((id) => ({ id, name: `Item ${id}` }));
+  const app = createApp('#demo-leave', { theme: createTheme(), rows: fresh() }, (s) => uiCol(
+    s.rows.map((row) => div({ class: 'leave-row', key: row.id, ref: `row-${row.id}` },
+      span(row.name),
+      uiButton({ onclick: () => remove(row.id) }, 'Remove'),
+    )),
+    s.rows.length ? null : uiButton({ onclick: () => { s.rows = fresh(); } }, 'Start again'),
+  ));
+}
+</script>
+  </section>
+
+  <section class="demo" id="list" data-title="A list that changes">
+    <h2><span lang="en">4. A list that reorders, adds and removes</span><span lang="ja">4. 一覧の並べ替え・追加・削除</span></h2>
+    <p lang="en">A view transition moves everything that changed between two screens. Change the state and draw inside it with <code>app.renderNow()</code>. Where the browser has <code>element.startViewTransition</code>, start it from an element of the app: the motion takes the app's theme, and the rest of the page stays usable. Otherwise start it from the document: the app's theme does not reach the motion there, so the values after the comma are used. Without view transitions, the list changes without motion.</p>
+    <p lang="ja">View Transitions は、2 つの画面の差を全部動かします。その中で state を変え、<code>app.renderNow()</code> で描きます。ブラウザに <code>element.startViewTransition</code> があれば、アプリの要素から始めます。動きにアプリのテーマが届き、ページのほかの所も操作できます。無ければ文書から始めます。このときアプリのテーマは動きに届かないので、カンマのあとの値になります。View Transitions が無いブラウザでは、動かずに変わります。</p>
+    <div class="demo__stage"><div id="demo-list"></div></div>
+<style data-demo>
+.list-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 10px; margin: 4px 0;
+  border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius); background: var(--ric-color-control);
+  view-transition-name: match-element; view-transition-class: list-row; }
+/* The moves use the theme's time. Where the theme does not reach, the values after the comma are used.
+   動きに、テーマの時間を使います。テーマが届かない所では、カンマのあとの値になります。 */
+::view-transition-group(*) { animation-duration: var(--ric-duration, 0.2s); animation-timing-function: var(--ric-easing, ease); }
+</style>
+<script data-demo>
+{
+  const { createApp, tags } = ricdom;
+  const { createTheme, uiButton, uiCol, uiRow } = ricdomUI;
+  const { div, span } = tags;
+
+  // Wrap any change of the state with this. It draws inside the transition, because the browser
+  // compares the screen before and after. It starts from the app's element where the browser can.
+  // state を変える所を、これで包みます。ブラウザが前と後の画面を比べるので、その中で描きます。
+  // できるブラウザでは、アプリの要素から始めます。
+  const animated = (change) => {
+    const run = () => { change(); app.renderNow(); };
+    const list = app.refs.get('list');
+    const from = list.startViewTransition ? list : document;
+    if (from.startViewTransition) from.startViewTransition(run); else run();
+  };
+
+  let next = 6;
+  const app = createApp('#demo-list', { theme: createTheme(), rows: ['Delta', 'Alpha', 'Echo', 'Bravo', 'Charlie'].map((name, id) => ({ id, name })) }, (s) => uiCol(
+    uiRow(
+      uiButton({ onclick: () => animated(() => { s.rows = [{ id: next++, name: 'New' }, ...s.rows]; }) }, 'Add'),
+      uiButton({ onclick: () => animated(() => { s.rows = [...s.rows].sort((a, b) => a.name.localeCompare(b.name)); }) }, 'Sort'),
+      uiButton({ onclick: () => animated(() => { s.rows = [...s.rows].reverse(); }) }, 'Reverse'),
+    ),
+    div({ ref: 'list' }, s.rows.map((row) => div({ class: 'list-row', key: row.id },
+      span(row.name),
+      uiButton({ variant: 'ghost', 'aria-label': `Remove ${row.name}`, onclick: () => animated(() => { s.rows = s.rows.filter((r) => r.id !== row.id); }) }, '✕'),
+    ))),
+  ));
+}
+</script>
+  </section>
+
+  <section class="demo" id="flip" data-title="Many rows">
+    <h2><span lang="en">5. Many rows</span><span lang="ja">5. 行が多い一覧</span></h2>
+    <p lang="en">A view transition gets slow with hundreds of named elements. For those, measure before and after, and move each row from its old place yourself. This is a motion of your own: the numbers are yours, and so is the check for less motion.</p>
+    <p lang="ja">View Transitions は、名前を付けた要素が数百になると遅くなります。そのときは、前と後の位置を測り、行を元の位置から自分で動かします。これはアプリ独自の動きです。数値も、「動きを減らす」設定の確認も、自分で書きます。</p>
+    <div class="demo__stage"><div id="demo-flip"></div></div>
+<style data-demo>
+.flip-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.flip-cell { padding: 2px 0; text-align: center; font-size: 0.75em; border-radius: 4px; background: var(--ric-color-control); border: 1px solid var(--ric-color-border); }
+</style>
+<script data-demo>
+{
+  const { createApp, tags } = ricdom;
+  const { createTheme, uiButton, uiCol } = ricdomUI;
+  const { div } = tags;
+
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  const moved = (change) => {
+    const before = new Map([...app.refs].map(([name, el]) => [name, el.getBoundingClientRect()]));
+    change();
+    app.renderNow();
+    if (calm.matches) return;
+    for (const [name, el] of app.refs) {
+      const a = before.get(name);
+      const b = el.getBoundingClientRect();
+      if (a && (a.x !== b.x || a.y !== b.y)) el.animate([{ translate: `${a.x - b.x}px ${a.y - b.y}px` }, {}], { duration: 300, easing: 'ease-out' });
+    }
+  };
+
+  const app = createApp('#demo-flip', { theme: createTheme(), ids: Array.from({ length: 200 }, (_, i) => i + 1) }, (s) => uiCol(
+    uiButton({ onclick: () => moved(() => { s.ids = [...s.ids].sort(() => Math.random() - 0.5); }) }, 'Shuffle 200 cells'),
+    div({ class: 'flip-grid' }, s.ids.map((id) => div({ class: 'flip-cell', key: id, ref: `cell-${id}` }, id))),
+  ));
+}
+</script>
+  </section>
+
+  <section class="demo" id="height" data-title="Open to the height of the content">
+    <h2><span lang="en">6. Open to the height of the content</span><span lang="ja">6. 中身の高さまで開く</span></h2>
+    <p lang="en"><code>createUiCollapseBox</code> and <code>createUiAccordion</code> do this, with the theme's time. To write it yourself, move a grid row between <code>0fr</code> and <code>1fr</code>: nothing is measured. <code>inert</code> keeps the closed content out of reach.</p>
+    <p lang="ja"><code>createUiCollapseBox</code> と <code>createUiAccordion</code> は、テーマの時間でこれを行います。自分で書くなら、grid の行を <code>0fr</code> と <code>1fr</code> の間で動かします。高さを測りません。<code>inert</code> で、閉じた中身に入れないようにします。</p>
+    <div class="demo__stage"><div id="demo-height"></div></div>
+<style data-demo>
+.fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--ric-duration) var(--ric-easing); }
+.fold.open { grid-template-rows: 1fr; }
+.fold > div { min-height: 0; overflow: hidden; }
+</style>
+<script data-demo>
+{
+  const { createApp, tags } = ricdom;
+  const { createTheme, createUiCollapseBox, uiButton, uiCol, uiRow } = ricdomUI;
+  const { div, p } = tags;
+
+  const text = () => [p('The first line of the details.'), p('The second line. The height is whatever the text needs.'), uiButton({ variant: 'ghost' }, 'A button inside')];
+
+  createApp('#demo-height', { theme: createTheme(), own: false, box: createUiCollapseBox({ open: false }, text()) }, (s) => uiCol(
+    uiRow(
+      uiButton({ 'aria-expanded': s.own ? 'true' : 'false', 'aria-controls': 'own-fold', onclick: () => { s.own = !s.own; } }, 'Your own CSS'),
+      uiButton({ 'aria-expanded': s.box.open ? 'true' : 'false', 'aria-controls': s.box.idFor(), onclick: () => { s.box.open = !s.box.open; } }, 'createUiCollapseBox'),
+    ),
+    div({ id: 'own-fold', class: { fold: true, open: s.own }, inert: !s.own }, div(text())),
+    s.box(),
+  ));
+}
+</script>
+  </section>
+
+  <section class="demo" id="switch" data-title="Change the view">
+    <h2><span lang="en">7. Change the view</span><span lang="ja">7. 画面の切り替え</span></h2>
+    <p lang="en">A new <code>key</code> makes a new element, and a new element plays its <code>@keyframes</code> from the start. A draw without a new key does not restart it.</p>
+    <p lang="ja"><code>key</code> を変えると新しい要素になり、新しい要素は <code>@keyframes</code> を頭から走らせます。key が同じ描画では、走り直しません。</p>
+    <div class="demo__stage"><div id="demo-switch"></div></div>
+<style data-demo>
+.switch-view { padding: 8px 2px; animation: switch-in var(--ric-duration) var(--ric-easing); }
+@keyframes switch-in { from { opacity: 0; translate: 0 8px; } }
+</style>
+<script data-demo>
+{
+  const { createApp, tags } = ricdom;
+  const { createTheme, createUiTabs, uiButton, uiCol } = ricdomUI;
+  const { div } = tags;
+
+  const TEXT = { inbox: 'Three new messages.', sent: 'Nothing was sent today.', trash: 'The trash is empty.' };
+
+  createApp('#demo-switch', {
+    theme: createTheme(),
+    count: 0,
+    tabs: createUiTabs({ items: [{ key: 'inbox', label: 'Inbox' }, { key: 'sent', label: 'Sent' }, { key: 'trash', label: 'Trash' }] }),
+  }, (s) => uiCol(
+    s.tabs(),
+    div({ class: 'switch-view', key: s.tabs.value }, TEXT[s.tabs.value], ` (drawn ${s.count} more times)`),
+    uiButton({ onclick: () => { s.count++; } }, 'Draw again without changing the view'),
+  ));
+}
+</script>
+  </section>
+
+  <section class="demo" id="number" data-title="Values">
+    <h2><span lang="en">8. Values</span><span lang="ja">8. 数値と進み具合</span></h2>
+    <p lang="en">Write the value into <code>style</code> and let a transition follow it. A number counts up in CSS when a variable is registered as an integer; give the real value in <code>aria-label</code>.</p>
+    <p lang="ja">値を <code>style</code> に書き、transition に追わせます。変数を整数として登録すると、数字の数え上げも CSS だけでできます。本当の値は <code>aria-label</code> に書きます。</p>
+    <div class="demo__stage"><div id="demo-number"></div></div>
+<style data-demo>
+.num-bar { height: 8px; border-radius: 4px; background: var(--ric-color-control); border: 1px solid var(--ric-color-border); overflow: hidden; }
+.num-bar > div { height: 100%; background: var(--ric-color-accent); transform-origin: left; transition: scale var(--ric-duration) var(--ric-easing); }
+@property --num { syntax: '<integer>'; inherits: false; initial-value: 0; }
+.num-count { font-size: 1.6em; font-weight: 700; transition: --num calc(var(--ric-duration) * 3) ease-out; counter-reset: num var(--num); }
+.num-count::after { content: counter(num); }
+</style>
+<script data-demo>
+{
+  const { createApp, tags } = ricdom;
+  const { createTheme, uiButton, uiCol, uiRow } = ricdomUI;
+  const { div } = tags;
+
+  createApp('#demo-number', { theme: createTheme(), done: 2, total: 8, sales: 1200 }, (s) => uiCol(
+    uiRow(
+      uiButton({ onclick: () => { s.done = (s.done + 1) % (s.total + 1); } }, 'One more done'),
+      uiButton({ onclick: () => { s.sales += 1 + Math.floor(Math.random() * 900); } }, 'New sale'),
+    ),
+    div({ class: 'num-bar', role: 'progressbar', 'aria-label': 'Done', 'aria-valuemin': '0', 'aria-valuemax': String(s.total), 'aria-valuenow': String(s.done) },
+      div({ style: { scale: `${s.done / s.total} 1` } })),
+    div({ class: 'num-count', role: 'img', 'aria-label': `Sales ${s.sales}`, style: { '--num': s.sales } }),
+  ));
+}
+</script>
+  </section>
+
+  <section class="demo" id="emphasis" data-title="Point at a change">
+    <h2><span lang="en">9. Point at a change</span><span lang="ja">9. 変化を知らせる</span></h2>
+    <p lang="en">To flash whenever a value changes, use the value as the <code>key</code>. To show once that something happened, call <code>element.animate</code> on the spot; the state does not change. Say it in words too.</p>
+    <p lang="ja">値が変わるたびに光らせるには、その値を <code>key</code> にします。起きたことを 1 回だけ知らせるには、その場で <code>element.animate</code> を呼びます。state は変えません。文でも伝えます。</p>
+    <div class="demo__stage"><div id="demo-emphasis"></div></div>
+<style data-demo>
+.emph-total { padding: 0 6px; border-radius: 4px; animation: emph-flash calc(var(--ric-duration) * 4) ease-out; }
+@keyframes emph-flash { from { background: color-mix(in srgb, var(--ric-color-accent) 45%, transparent); } }
+</style>
+<script data-demo>
+{
+  const { createApp, tags } = ricdom;
+  const { createTheme, bindInput, uiButton, uiCol, uiRow, uiText } = ricdomUI;
+  const { strong } = tags;
+
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  const submit = () => {
+    app.error = app.code.trim() ? '' : 'Enter a code.';
+    // A motion of your own: your numbers, and your check for less motion.
+    // アプリ独自の動き: 数値も、「動きを減らす」設定の確認も、自分で書きます。
+    if (app.error && !calm.matches) app.refs.get('code').animate({ translate: ['0', '-6px', '6px', '-4px', '0'] }, 300);
+  };
+
+  const app = createApp('#demo-emphasis', { theme: createTheme(), qty: 1, code: '', error: '' }, (s) => uiCol(
+    uiRow(
+      uiButton({ 'aria-label': 'One less', onclick: () => { s.qty = Math.max(0, s.qty - 1); } }, '−'),
+      uiButton({ 'aria-label': 'One more', onclick: () => { s.qty++; } }, '+'),
+      uiText('Total: '), strong({ class: 'emph-total', key: s.qty }, `${s.qty * 120} yen`),
+    ),
+    uiRow(
+      bindInput(s, 'code', { ref: 'code', placeholder: 'Coupon code', 'aria-label': 'Coupon code', 'aria-invalid': s.error ? 'true' : 'false' }),
+      uiButton({ onclick: submit }, 'Apply'),
+    ),
+    uiText({ role: 'alert' }, s.error),
+  ));
+}
+</script>
+  </section>
+
+  <section class="demo" id="loading" data-title="Loading">
+    <h2><span lang="en">10. Loading</span><span lang="ja">10. 読み込み中</span></h2>
+    <p lang="en"><code>uiProgress()</code> without a value shows "busy"; when the system asks for less motion, it stands still. Bars in place of the content pulse with <code>@keyframes</code>. One flag in the state; <code>aria-busy</code> tells a screen reader.</p>
+    <p lang="ja">値を渡さない <code>uiProgress()</code> は「処理中」を表します。OS が「動きを減らす」設定のときは止まって表示されます。中身の代わりの帯は <code>@keyframes</code> で明滅させます。state は旗 1 つです。読み上げには <code>aria-busy</code> で伝えます。</p>
+    <div class="demo__stage"><div id="demo-loading"></div></div>
+<style data-demo>
+.load-bar { height: 1em; margin: 6px 0; border-radius: 4px; background: var(--ric-color-border); animation: load-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes load-pulse { to { opacity: 0.35; } }
+/* A motion that repeats has a time of its own, so it needs its own rule for less motion.
+   繰り返す動きは自分の時間を持つので、「動きを減らす」ときの規則も自分で書きます。 */
+@media (prefers-reduced-motion: reduce) { .load-bar { animation: none; } }
+</style>
+<script data-demo>
+{
+  const { createApp, tags } = ricdom;
+  const { createTheme, uiButton, uiCol, uiProgress } = ricdomUI;
+  const { div, p } = tags;
+
+  const load = async () => {
+    app.loading = true;
+    // This wait stands for a request.
+    // この待ち時間は、通信の代わりです。
+    await new Promise((go) => setTimeout(go, 1500));
+    Object.assign(app, { loading: false, lines: ['Order 1042 was shipped.', 'Order 1043 is waiting.'] });
+  };
+
+  const app = createApp('#demo-loading', { theme: createTheme(), loading: false, lines: [] }, (s) => uiCol(
+    uiButton({ disabled: s.loading, onclick: load }, 'Load'),
+    s.loading ? uiProgress({ 'aria-label': 'Loading' }) : null,
+    div({ 'aria-busy': s.loading ? 'true' : 'false' },
+      s.loading ? [div({ class: 'load-bar', style: { width: '70%' } }), div({ class: 'load-bar', style: { width: '50%' } })] : s.lines.map((line) => p({ key: line }, line))),
+  ));
+}
+</script>
+  </section>
+
+  <section class="demo" id="drag" data-title="Follow the pointer">
+    <h2><span lang="en">11. Follow the pointer</span><span lang="ja">11. ポインタに付いていく</span></h2>
+    <p lang="en">Assign the pointer's position to the state in pointer events. Switch the transition off while dragging, or the element lags behind; released, it moves to its place with the transition. Arrow keys do the same.</p>
+    <p lang="ja">pointer のイベントで、位置を state に代入します。動かしている間は transition を切ります (付けたままだと遅れます)。離すと、transition で置き場所へ動きます。矢印キーでも同じことができます。</p>
+    <div class="demo__stage"><div id="demo-drag"></div></div>
+<style data-demo>
+.drag-stage { position: relative; height: 70px; }
+.drag-chip { position: absolute; left: 0; top: 14px; padding: 6px 14px; border-radius: var(--ric-radius); background: var(--ric-color-accent); color: var(--ric-color-accent-fg);
+  cursor: grab; user-select: none; touch-action: none; transition: translate var(--ric-duration) var(--ric-easing); }
+.drag-chip.dragging { transition: none; cursor: grabbing; }
+</style>
+<script data-demo>
+{
+  const { createApp, tags } = ricdom;
+  const { createTheme } = ricdomUI;
+  const { div } = tags;
+
+  // The x of the three places. `start` is where the pointer went down: it is not shown, so it is not in the state.
+  // 置ける場所 3 つの x です。`start` は押した位置で、描画に使わないので state に入れません。
+  const PLACES = [0, 140, 280];
+  let start = null;
+
+  // Released (or taken away by the browser): the chip goes to the nearest place.
+  // 離したとき (またはブラウザに取り上げられたとき): いちばん近い置き場所へ動きます。
+  const release = (s) => {
+    if (start === null) return;
+    const x = PLACES[s.place] + s.dx;
+    start = null;
+    const place = PLACES.reduce((best, at, i) => (Math.abs(at - x) < Math.abs(PLACES[best] - x) ? i : best), 0);
+    Object.assign(s, { place, dx: 0, dragging: false });
+  };
+
+  createApp('#demo-drag', { theme: createTheme(), place: 0, dx: 0, dragging: false }, (s) => div({ class: 'drag-stage' },
+    div({
+      class: { 'drag-chip': true, dragging: s.dragging }, role: 'button', tabindex: '0', 'aria-label': `Chip at place ${s.place + 1} of 3. Arrow keys move it.`,
+      style: { translate: `${PLACES[s.place] + s.dx}px 0` },
+      onpointerdown: (ev) => { ev.currentTarget.setPointerCapture(ev.pointerId); start = ev.clientX; s.dragging = true; },
+      onpointermove: (ev) => { if (start !== null) s.dx = ev.clientX - start; },
+      onpointerup: () => release(s),
+      onpointercancel: () => release(s),
+      onkeydown: (ev) => {
+        if (ev.key === 'ArrowRight') s.place = Math.min(2, s.place + 1);
+        if (ev.key === 'ArrowLeft') s.place = Math.max(0, s.place - 1);
+      },
+    }, 'Drag me'),
+  ));
+}
+</script>
+  </section>
+
+  <section class="demo" id="parts" data-title="With the components">
+    <h2><span lang="en">12. With the components</span><span lang="ja">12. 標準の部品と一緒に</span></h2>
+    <p lang="en">The dialog, the accordion and the card below share the theme's two variables: choose another palette (cyber is quick, aqua is slow) and all three change together. The badge has a motion of its own, with its own numbers. The lines of the dialog come in one after the other each time it opens: that is one more rule in CSS, and the dialog needs to know nothing about it.</p>
+    <p lang="ja">下のダイアログ・アコーディオン・カードは、テーマの 2 つの変数を使っています。パレットを替えると (cyber は速く、aqua はゆっくり)、3 つが一緒に変わります。バッジはアプリ独自の動きで、数値も自分の物です。ダイアログの行は、開くたびに 1 行ずつ遅れて出ます。CSS の規則を 1 つ足しただけで、ダイアログの側は何も知りません。</p>
+    <div class="demo__stage"><div id="demo-parts"></div></div>
+<style data-demo>
+/* Follows the theme: the same two variables as the components.
+   テーマに連動: 部品と同じ 2 つの変数。 */
+.parts-card { padding: 8px 12px; border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius);
+  transition: translate var(--ric-duration) var(--ric-easing), background var(--ric-duration) var(--ric-easing); }
+.parts-card.on { translate: 24px 0; background: var(--ric-color-control); }
+/* A motion of your own: your numbers, and your rule for less motion.
+   アプリ独自の動き: 数値も、「動きを減らす」ときの規則も、自分で書く。 */
+.parts-badge { display: inline-block; padding: 0 8px; border-radius: 99px; background: var(--ric-color-accent); color: var(--ric-color-accent-fg); animation: parts-pop 450ms cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes parts-pop { from { scale: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .parts-badge { animation: none; } }
+/* Added to a component: the content of the dialog comes in after the dialog, in steps of half the theme's time.
+   部品に足す動き: ダイアログの中身を、ダイアログのあとに、テーマの時間の半分ずつ遅らせて出す。 */
+.parts-line { animation: parts-rise var(--ric-duration) var(--ric-easing) backwards; }
+.parts-line + .parts-line { animation-delay: calc(var(--ric-duration) / 2); }
+@keyframes parts-rise { from { opacity: 0; translate: 0 8px; } }
+</style>
+<script data-demo>
+{
+  const { createApp, tags } = ricdom;
+  const { createTheme, createDialog, createUiAccordion, bindSelect, palettes, uiButton, uiCol, uiRow, uiText } = ricdomUI;
+  const { div, p, span } = tags;
+
+  createApp('#demo-parts', {
+    theme: createTheme({ palette: 'light' }),
+    on: false,
+    count: 1,
+    dialog: createDialog(
+      { title: 'A dialog', actions: (s) => [uiButton({ variant: 'primary', onclick: () => { s.dialog.open = false; } }, 'OK')] },
+      p({ class: 'parts-line' }, 'It opens with the time and the easing of the theme.'),
+      p({ class: 'parts-line' }, 'This line comes in a little later.'),
+    ),
+    more: createUiAccordion({ items: [{ key: 'a', label: 'An accordion', children: uiText('It opens with the same two variables.') }], value: [] }),
+  }, (s) => uiCol(
+    uiRow({ style: { flexWrap: 'wrap' } },
+      bindSelect(s.theme, 'palette', { options: palettes, 'aria-label': 'Palette' }),
+      uiButton({ 'aria-haspopup': 'dialog', onclick: () => { s.dialog.open = true; } }, 'Open the dialog'),
+      uiButton({ onclick: () => { s.on = !s.on; } }, 'Move the card'),
+      uiButton({ onclick: () => { s.count++; } }, 'Count'),
+      span({ class: 'parts-badge', key: s.count }, s.count),
+    ),
+    div({ class: { 'parts-card': true, on: s.on } }, 'A card of the app'),
+    s.more(),
+  ));
+}
+</script>
+  </section>
+</main>
+
+<!-- Docs-site helpers, not part of ricdom: the list of samples, and the nav bar (theme, language, previous / next page).
+     このサイト専用の補助で、ricdom の一部ではありません: サンプルの一覧と、ナビバー (テーマ・言語・前後のページ) です。 -->
+<script src="_samples.js"></script><script src="_nav.js"></script>
+<script>
+  // This page only: under each example it shows the text of the example's own <style> and <script>,
+  // and two buttons copy it. The text you read is the code that runs: there is no second copy.
+  // このページだけの仕組みです。見本ごとに、その見本の <style> と <script> の文字を下に表示し、
+  // 2 つのボタンでコピーできるようにします。表示している文字が、動いているコードそのものです。写しは持ちません。
+  const U = ricdomUI;
+  const { div, h3, span } = ricdom.tags;
+  const { t, onLangChange } = ricdomI18n;
+
+  // The copied page loads the version of ricdom that runs here, from the CDN.
+  // コピーしたページは、ここで動いているのと同じ版の ricdom を CDN から読み込みます。
+  const CDN = `https://cdn.jsdelivr.net/npm/ricdom@${ricdom.version}/dist`;
+  const tidy = (text) => text.replace(/^\n+|\s+$/g, '');
+  const codeOf = (section) => ({
+    css: tidy(section.querySelector('style[data-demo]').textContent),
+    js: tidy(section.querySelector('script[data-demo]').textContent),
+  });
+
+  // One example as a page of its own.
+  // 見本 1 つを、1 枚のページにします。
+  const pageOf = (section) => {
+    const { css, js } = codeOf(section);
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${section.dataset.title}</title>
+<link rel="stylesheet" href="${CDN}/ricdom-ui.css">
+<style>
+${css}
+</style>
+</head>
+<body>
+<div id="demo-${section.id}"></div>
+<!-- The development build warns about mistakes while you write. To publish, load ricdom.iife.min.js and ricdom-ui.iife.min.js instead.
+     開発用のビルドは、書いている間の間違いを警告で知らせます。公開するときは ricdom.iife.min.js と ricdom-ui.iife.min.js に替えます。 -->
+<script src="${CDN}/ricdom.iife.js"><\/script>
+<script src="${CDN}/ricdom-ui.iife.js"><\/script>
+<script>
+${js}
+<\/script>
+</body>
+</html>
+`;
+  };
+
+  // The code under one example: a small ricdom app that follows the site's theme and language.
+  // 見本 1 つの下のコードです。サイトのテーマと言語に従う、小さな ricdom のアプリです。
+  const codeBox = (section) => {
+    const { css, js } = codeOf(section);
+    const copy = async (text, s) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        s.note = 'copied';
+      } catch {
+        s.note = 'failed';
+      }
+      setTimeout(() => { s.note = ''; }, 2000);
+    };
+    const host = document.createElement('div');
+    host.className = 'demo__code';
+    section.append(host);
+    return ricdom.createApp(host, { note: '' }, (s) => div(
+      U.uiRow(
+        { class: 'demo__bar' },
+        U.uiButton({ onclick: () => copy(`<style>\n${css}\n</style>\n\n<script>\n${js}\n<\/script>\n`, s) }, t('Copy the code', { ja: 'コードをコピー' })),
+        U.uiButton({ onclick: () => copy(pageOf(section), s) }, t('Copy as a page', { ja: '1 枚のページとしてコピー' })),
+        span(
+          { role: 'status' },
+          s.note === 'copied' ? t('Copied', { ja: 'コピーしました' }) : '',
+          s.note === 'failed' ? t('Could not copy: select the text instead', { ja: 'コピーできません。文字を選んでください' }) : '',
+        ),
+      ),
+      h3('CSS'),
+      U.uiCodePre({ lang: 'css', maxHeight: '340px' }, css),
+      h3('JavaScript'),
+      U.uiCodePre({ lang: 'javascript', maxHeight: '340px' }, js),
+    ));
+  };
+
+  const sections = [...document.querySelectorAll('section.demo')];
+  const boxes = sections.map(codeBox);
+
+  // The table of contents: one link per example. Its text is the heading's, in both languages.
+  // 目次: 見本ごとのリンクです。文字は見出しの物で、両方の言語があります。
+  for (const section of sections) {
+    const link = document.createElement('a');
+    link.href = `#${section.id}`;
+    link.append(...section.querySelector('h2').cloneNode(true).childNodes);
+    document.getElementById('toc').append(link);
+  }
+
+  // Site helper: t() returns a plain string, so the code boxes are drawn again when the language changes.
+  // サイトの補助: t() の戻り値はただの文字列なので、言語が変わったらコードの箱を描き直します。
+  onLangChange(() => boxes.forEach((box) => box.renderNow()));
+</script>
+</body>
+</html>

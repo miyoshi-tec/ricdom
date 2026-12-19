@@ -1038,14 +1038,31 @@ svg(
 
 ### Animation
 
-ricdom has no animation API. Choose one way:
+ricdom has no animation API. The state says what is on the screen; CSS and the browser move it.
 
-1. **CSS transition** for a change from one value to another. Assign the state, and let `transition` do the rest. The element must stay the same one, so give it a `key`. A change in the middle of a transition continues from the current position.
-2. **CSS `@keyframes`** for something that repeats or plays on appearance. A draw does not restart it. To play it again, change the element's `key`.
-3. **A `requestAnimationFrame` loop** that assigns to the state, for simulations and games. Add the elapsed time instead of counting frames, so that pausing and slow frames do no harm. Keep the frame id outside the state and cancel it when you stop. For hundreds of moving things use a `canvas` island.
+- An element with the same `key` stays the same element, so a `transition` runs when its class or style changes, and a change in the middle continues from the current position. A new `key` makes a new element, which plays its `@keyframes` and `@starting-style` once; a draw with the same `key` does not restart them.
+- An element that is removed from the tree disappears in that draw, without an exit animation.
+- Write the times with the theme's `var(--ric-duration)` and `var(--ric-easing)` (longer: `calc(var(--ric-duration) * 2)`). Your motion then has the time and the curve of the components, changes with the palette (`cyber` 80ms, `aqua` 600ms, the others 200ms), and stops when the system asks for less motion.
 
-- An element that is removed from the tree disappears at once, without an exit animation. Keep it and hide it with CSS instead: wrap it in `createUiCollapseBox`, or give it a class that hides it with a `transition` (for `display: none` at the end, `transition: display … allow-discrete`). The components do the same: a closed dialog, menu, popover or tooltip stays in the page without its `--open` class, and a closed dialog, menu or popover is `inert`. In a test, look for `[role="dialog"]:not([inert])` or `.ric-dialog--open`, not for the element.
-- To go on after the transitions have ended (the next turn of a board game, the computer's move), do not repeat the CSS durations in a timer. Draw, then wait for the animations that the browser is running:
+| use | how to write it |
+|---|---|
+| something appears | `transition` on the element and its first values in `@starting-style { .card { opacity: 0; } }`. No JavaScript |
+| something opens and closes | Keep the element and change a class: `class: { note: true, open: s.open }`, `.note:not(.open) { display: none; opacity: 0; }`, and `display var(--ric-duration) allow-discrete` in its `transition`. Hidden, it cannot be reached with Tab |
+| open to the height of the content | `createUiCollapseBox`, `createUiAccordion`. Your own: `display: grid; grid-template-rows: 0fr` ↔ `1fr`, the child with `min-height: 0; overflow: hidden`, and `inert: !s.open` |
+| an item leaves, then it is removed | A class with `animation: out var(--ric-duration) var(--ric-easing) forwards`, `await settled(el)` (below), then remove the item from the data |
+| rows are reordered, added, removed | A view transition around the change (below). Rows with a `key` and `view-transition-name: match-element` |
+| hundreds of rows are reordered | Measure every row (`getBoundingClientRect`), change the state, `app.renderNow()`, measure again, then `el.animate([{ translate: … }, {}], …)` from the old place |
+| the view changes | `key: s.view` on the container, `@keyframes` for the entrance |
+| a value changes (a bar, a number) | The value in `style` (`` style: { scale: `${done / total} 1` } ``) and a `transition` on that property. A number that counts: `@property --n { syntax: '<integer>'; inherits: false; initial-value: 0; }`, `transition: --n …`, `counter-reset: n var(--n)` with `content: counter(n)`, the real value in `aria-label` |
+| flash when a value changes | The value as the `key` of an element with `@keyframes` |
+| point at one event (a wrong code) | `el.animate(…)` on the spot. The state does not change. Say it in words too |
+| loading | `uiProgress()` without `value`. Bars in place of the content with `@keyframes … infinite`. `aria-busy` on the region |
+| follow the pointer | Assign the position to the state in `onpointermove`, with `transition: none` while dragging (`class: { chip: true, dragging: s.dragging }`). Arrow keys do the same |
+| a simulation, a game | A `requestAnimationFrame` loop that assigns to the state. Add the elapsed time instead of counting frames, so that pausing and slow frames do no harm. Keep the frame id outside the state and cancel it when you stop. For hundreds of moving things use a `canvas` island |
+
+Each use, as a small app with its code: [sample 18](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/18-animation.html).
+
+**Going on after the motion** (the next turn of a board game, removing a row that has left): do not repeat the CSS durations in a timer. Draw, then wait for the animations that the browser is running:
 
 ```js
 const settled = (element, limit = 2000) => {
@@ -1059,11 +1076,43 @@ const play = async (board) => {
   await settled(app.refs.get('board'));
   app.busy = false;
 };
+const remove = async (id) => {
+  const el = app.refs.get(`row-${id}`);
+  el.inert = true; // no click and no focus while it leaves
+  el.style.height = `${el.offsetHeight}px`; // a height in px can move to 0
+  el.classList.add('leaving');
+  await settled(el);
+  app.rows = app.rows.filter((row) => row.id !== id);
+};
 ```
 
 - The limit is needed: while the page is not shown (a tab in the background, a hidden preview pane) the browser runs no animation, and `finished` does not come until the page is shown again. And an animation that repeats (`infinite`) never finishes: keep it out of the element you wait for, or every wait lasts the whole limit.
-- When a keyed list changes its order, some elements are moved in the DOM. In Chrome, Edge and Firefox their CSS animations and transitions continue (since `2.0.0-alpha.52`). In Safari, and for the one element that contains the keyboard focus, they restart. Where that matters, place moving things with `transform` instead of changing their order.
-- `@media (prefers-reduced-motion: reduce)` is built in: `ricdom-ui.css` sets `--ric-duration` to `0s` everywhere under it, so the components open and close without moving. Write nothing for them. Use `var(--ric-duration)` for the times in your own CSS and your animations stop too; for others, add your own `@media (prefers-reduced-motion: reduce)` rule.
+- With a time of 0 there is nothing to wait for, and `settled` returns at once.
+
+**View transitions.** The browser compares the screen before and after a function and moves the difference, so draw inside the function. Start it from an element of your app where the browser has `element.startViewTransition` (Chrome, Edge): the motion then takes the app's theme, and the rest of the page can still be clicked. Otherwise start it from `document`: the motion is above the whole page, nothing can be clicked meanwhile, and the app's theme does not reach it, so the values after the comma are used. Without view transitions the screen changes without motion. Never write the theme on `<html>` to reach it: the page may hold other apps.
+
+```js
+const animated = (change) => {
+  const run = () => { change(); app.renderNow(); }; // without renderNow nothing moves, and nothing warns
+  const list = app.refs.get('list'); // an element of your app
+  const from = list.startViewTransition ? list : document;
+  if (from.startViewTransition) from.startViewTransition(run); else run();
+};
+animated(() => { app.rows = [...app.rows].reverse(); });
+```
+
+```css
+.row { view-transition-name: match-element; }
+::view-transition-group(*) { animation-duration: var(--ric-duration, 0.2s); animation-timing-function: var(--ric-easing, ease); }
+```
+
+**With the components.**
+
+- The components move with the same two variables. Set them on an element (`style: { '--ric-duration': '0.5s' }`) to change the time of everything inside it. The hover and press colors of buttons, inputs and tabs change in a fixed short time.
+- Nothing waits for an animation: the state, the page and the focus agree from the render that opens or closes a component. A closed dialog, menu, popover or tooltip stays in the page without its `--open` class, and a closed dialog, menu, popover or collapse box is `inert`. In a test, look for `[role="dialog"]:not([inert])` or `.ric-dialog--open`, not for the element.
+- The content of a dialog, menu, popover, collapse box and accordion item is built the first time it opens and stays in the page while it is closed. Your CSS may animate it: `.line { animation: rise var(--ric-duration) var(--ric-easing) backwards; }` plays each time the dialog opens.
+- `@media (prefers-reduced-motion: reduce)` is built in: `ricdom-ui.css` sets `--ric-duration` to `0s` everywhere under it, so the components open and close without moving, and the busy `uiProgress()` stands still. Write nothing for them. Motion you wrote with `var(--ric-duration)` stops too, view transitions with the CSS above included. A time of your own (`animation: pop 450ms`, `infinite`, `el.animate`) is yours to stop: `@media (prefers-reduced-motion: reduce) { .badge { animation: none; } }`, or `if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate(…)`.
+- When a keyed list changes its order, some elements are moved in the DOM. In browsers with `Element.moveBefore` (Chrome and Edge 133, Firefox 144) their CSS animations and transitions continue (since `2.0.0-alpha.52`). In Safari, in older browsers, and for the one element that contains the keyboard focus, they restart. Where that matters, place moving things with `transform` instead of changing their order.
 
 ## 11. TypeScript
 
@@ -1157,7 +1206,7 @@ Each one is a whole file. Save it as `.html` and open it.
 {{include examples/svg-editor.html}}
 ```
 
-Larger samples of this version, with comments: [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/14-json-editor.html), [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/15-ai-chat.html), [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/16-svg-editor.html), [board game](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/17-board-game.html).
+Larger samples of this version, with comments: [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/14-json-editor.html), [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/15-ai-chat.html), [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/16-svg-editor.html), [board game](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/17-board-game.html), [animation, one small app per use](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v{{version}}/examples/18-animation.html).
 
 ## 13. Common mistakes, and checking the result
 

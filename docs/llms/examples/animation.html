@@ -10,9 +10,9 @@
   /* The theme paints #app, so #app fills the page; the padding centers the content. */
   #app { min-height: 100vh; box-sizing: border-box; padding: 16px max(16px, (100% - 40rem) / 2); }
   svg { display: block; width: 100%; height: auto; }
-  .bar { fill: var(--ric-color-accent); transform-box: fill-box; transform-origin: bottom; transition: transform 500ms ease; }
+  /* The theme's time and curve: the bars move like the components, and stand still under "reduce motion". */
+  .bar { fill: var(--ric-color-accent); transform-box: fill-box; transform-origin: bottom; transition: transform calc(var(--ric-duration) * 2) var(--ric-easing); }
   .hand { stroke: var(--ric-color-fg); stroke-width: 2; stroke-linecap: round; }
-  @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
 </style>
 </head>
 <body>

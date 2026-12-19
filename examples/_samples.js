@@ -8,7 +8,8 @@
 // The order is "most used first, then by difficulty": the basics (01-04), components that keep
 // state (05-07), themes and the larger components (08-10), then how ricdom fits into a page and
 // how lists are reconciled (11-12), the less common floating components (13), three small but
-// complete tools built from all of the above (14-16), and a board game animated with CSS (17).
+// complete tools built from all of the above (14-16), a board game animated with CSS (17), and
+// small animation examples, one per use (18).
 window.RICDOM_SAMPLES = [
   {
     file: '01-hello.html',
@@ -144,6 +145,14 @@ window.RICDOM_SAMPLES = [
     blurb: {
       en: 'Reversi with stones that turn over: CSS transitions on elements that stay, and a next move that waits until the animations have ended.',
       ja: '石が裏返るリバーシ: ページに残る要素に CSS の transition を掛け、アニメーションが終わるのを待ってから次の手に進む。',
+    },
+  },
+  {
+    file: '18-animation.html',
+    title: { en: 'Animation', ja: 'アニメーション' },
+    blurb: {
+      en: 'Twelve small apps, one per use: appear, hide, leave, reorder, open to the height of the content, follow the pointer, and with the components. CSS and the theme\'s --ric-duration, code that can be copied on its own.',
+      ja: '用途ごとの小さなアプリ 12 個: 登場・隠す・消える・並べ替え・中身の高さまで開く・ポインタに付いていく・標準の部品と一緒に。CSS とテーマの --ric-duration で書き、見本ごとにコードをコピーできる。',
     },
   },
 ];

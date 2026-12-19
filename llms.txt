@@ -110,7 +110,8 @@ The second app uses the components that live in the state: tabs, a dialog with a
 - [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.53/examples/15-ai-chat.html): streamed answers, Markdown, a pane that follows
 - [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.53/examples/16-svg-editor.html): drawing, dragging, resizing, undo
 - [Board game](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.53/examples/17-board-game.html): CSS transitions, and waiting until they have ended
-- [All samples](https://miyoshi-tec.github.io/ricdom/examples/index.html): 17 pages that run in the browser, always with the latest version
+- [Animation](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.53/examples/18-animation.html): twelve small apps, one per use (appear, hide, leave, reorder, view transitions, with the components)
+- [All samples](https://miyoshi-tec.github.io/ricdom/examples/index.html): 18 pages that run in the browser, always with the latest version
 
 ## Project
 

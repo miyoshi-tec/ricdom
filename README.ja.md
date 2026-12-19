@@ -15,7 +15,7 @@
 - **あなたのアプリにビルドは不要。** `<script>` 1 本、または `import` 1 本で動きます。ricdom 自身は
   TypeScript で書いていますが、使う側は JavaScript のままで構いません。
 
-**[動いているところを見る](https://miyoshi-tec.github.io/ricdom/?lang=ja)**: [部品ごとのサンプル 17 本](https://miyoshi-tec.github.io/ricdom/examples/index.html?lang=ja) と
+**[動いているところを見る](https://miyoshi-tec.github.io/ricdom/?lang=ja)**: [部品ごとのサンプル 18 本](https://miyoshi-tec.github.io/ricdom/examples/index.html?lang=ja) と
 [テーマ 7 種](https://miyoshi-tec.github.io/ricdom/examples/08-themes.html?lang=ja)。
 
 English version: [README.md](README.md)
@@ -248,7 +248,7 @@ state を読む中身は関数で渡します。ダイアログ・メニュー�
 - [docs/GUIDE.md](docs/GUIDE.md) — 実践ガイド: 部品・テーマと CSS・Electron・v1 からの移行 (英語)
 - [docs/SPEC.md](docs/SPEC.md) — 契約全体: 差分パッチの規則・リアクティビティ・各部品の
   props と ARIA 契約 (英語)
-- [examples/](examples/) — 番号つきのサンプル 17 本。ricdom を 1 回ビルドすれば ([ソースから](#ソースから))、各サンプルは
+- [examples/](examples/) — 番号つきのサンプル 18 本。ricdom を 1 回ビルドすれば ([ソースから](#ソースから))、各サンプルは
   追加のビルドなしで、取得したフォルダからそのまま開けます。GitHub 上のリンクで見えるのはページの
   ソースで、動く画面ではありません。取得したフォルダの `examples/index.html` を開いてください。
 - [llms-full.txt](llms-full.txt) — AI がアプリを書くのに必要なことを 1 つにまとめた文書 (英語)。[llms.txt](llms.txt) はその短い入口
