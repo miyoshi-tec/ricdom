@@ -50,3 +50,93 @@ jobs:
       # npm に公開する中身の検査 (exports の指す先がある / .map が混ざっていない / 版と配布タグの組み合わせ)
       - name: Package check
         run: npm run check:package
+
+  # Firefox と WebKit で tests/browser/ を走らせる (alpha.54〜、段階 1)。
+  # - 今は「失敗の一覧を集める」ための job。失敗しても CI 全体 (と v2.* の tag の push) は赤にしない
+  #   (continue-on-error)。job 自体は失敗として ✗ で出るので、gh run view で見分けられる。
+  # - 上の test job (Chromium) は今までどおり落ちたら CI が赤になる。手元の npm run test:browser も Chromium のまま。
+  # - 失敗したテストの名前は job の Summary に書き、JSON (vitest の json reporter) と失敗時の画面写しを
+  #   artifact (browser-results-<ブラウザ>) に残す。
+  # - 分かっている差 (2026-12 時点): WebKit はボタンのクリックでボタンにフォーカスが移らない
+  #   (dialog の「開いたボタンへ戻る」系が落ちる)、WebKit に Element.moveBefore が無い、
+  #   要素からの View Transition はごく新しい Chromium にしか無い。
+  # - 止める job に上げる条件: 落ちるテストの一つ一つを「直した」か「ブラウザの差として理由つきで分けた」かにして、
+  #   続けて緑になったとき (その時は continue-on-error を外す)。
+  browser-others:
+    name: Browser tests (${{ matrix.browser }}, non-blocking)
+    # test job と同じ理由で版を固定する
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    # 止まったまま 6 時間 (既定) 枠を使い続けないように
+    timeout-minutes: 30
+    strategy:
+      # 片方が落ちても、もう片方は最後まで走らせる (失敗の一覧が両方ほしい)
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    env:
+      # vitest.config.ts の browser プロジェクトがこの名前のブラウザで走る
+      RICDOM_TEST_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright (${{ matrix.browser }})
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      # pretest:browser でビルドしてから走る (test job と同じ)
+      - name: Browser tests (Playwright/${{ matrix.browser }})
+        run: npm run test:browser -- --reporter=default --reporter=json --outputFile.json=test-results/browser-${{ matrix.browser }}.json
+
+      # 落ちたテストの名前を job の Summary に書き、件数を注釈 (annotation) に出す
+      - name: List failing tests
+        if: always()
+        run: |
+          node - <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const browser = process.env.RICDOM_TEST_BROWSER;
+          const file = 'test-results/browser-' + browser + '.json';
+          const lines = [];
+          if (!fs.existsSync(file)) {
+            lines.push('## ' + browser + ': no result file', '', 'The tests did not run to the end (install or build failed?). See the job log.');
+            console.log('::warning title=' + browser + '::no result file (' + file + ')');
+          } else {
+            const r = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const failed = [];
+            const broken = [];
+            for (const t of r.testResults) {
+              const rel = path.relative(process.cwd(), t.name).split(path.sep).join('/');
+              const bad = t.assertionResults.filter((a) => a.status === 'failed');
+              for (const a of bad) failed.push(rel + ' > ' + a.fullName);
+              // ファイルごと落ちた (読み込みの失敗など) のに、落ちたテストが 1 件も無い場合
+              if (t.status === 'failed' && bad.length === 0) broken.push(rel + ': ' + String(t.message || '').split('\n')[0]);
+            }
+            lines.push('## ' + browser + ': ' + r.numFailedTests + ' failed / ' + r.numPassedTests + ' passed / ' + r.numTotalTests + ' total');
+            if (failed.length) lines.push('', '### Failed tests', '', ...failed.map((x) => '- ' + x));
+            if (broken.length) lines.push('', '### Failed files (no test result)', '', ...broken.map((x) => '- ' + x));
+            if (failed.length || broken.length || !r.success) {
+              console.log('::warning title=' + browser + '::' + r.numFailedTests + ' failed tests, ' + broken.length + ' failed files (non-blocking, see the job summary)');
+            }
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+          console.log(lines.join('\n'));
+          EOF
+
+      - name: Upload results (JSON + failure screenshots)
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: browser-results-${{ matrix.browser }}
+          path: |
+            test-results/
+            tests/browser/__screenshots__/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -8,6 +8,19 @@ import { defineConfig } from 'vitest/config';
 // をテストで検証できるようにする (src/index.ts / src/ui/index.ts のコメント参照)。
 const pkgVersion = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string }).version;
 
+// 実ブラウザのテスト (browser プロジェクト) を走らせるブラウザ。環境変数 RICDOM_TEST_BROWSER で
+// chromium / firefox / webkit を選ぶ。無ければ chromium (手元の `npm run test:browser` と CI の
+// 本番の job はこれまでどおり Chromium)。CI の Firefox と WebKit の job (.github/workflows/ci.yml の
+// browser-others、失敗しても全体は赤にしない) がこの変数を渡す。
+// 知らない名前は黙って Chromium で走らせず、ここで止める (別のブラウザで通ったと誤解しないため)。
+const TEST_BROWSERS = ['chromium', 'firefox', 'webkit'] as const;
+type TestBrowser = (typeof TEST_BROWSERS)[number];
+const testBrowserEnv = process.env['RICDOM_TEST_BROWSER'] ?? 'chromium';
+if (!(TEST_BROWSERS as readonly string[]).includes(testBrowserEnv)) {
+  throw new Error(`RICDOM_TEST_BROWSER must be one of ${TEST_BROWSERS.join(' / ')} (got "${testBrowserEnv}")`);
+}
+const testBrowser = testBrowserEnv as TestBrowser;
+
 // jsdom 単体 (`npm test` = `vitest run --project unit`) と実ブラウザ
 // (`npm run test:browser` = `vitest run --project browser`) の 2 プロジェクト構成
 // (Phase 1b、設計書 §7)。Vitest 3.x の `test.projects` は旧 `vitest.workspace.ts` の後継で、
@@ -15,7 +28,7 @@ const pkgVersion = (JSON.parse(readFileSync(new URL('./package.json', import.met
 //
 //  - unit: jsdom 環境 (v1 踏襲: Node 単体では動かないライブラリのため)。tests/browser/ は
 //    実ブラウザ専用の DOM API・タイミング挙動 (badInput 等) に依存するため除外する。
-//  - browser: Playwright (chromium) provider で実ブラウザ上で実行する。レイアウト・フォーカス・
+//  - browser: Playwright provider で実ブラウザ上で実行する (既定は chromium、上の RICDOM_TEST_BROWSER で切り替え)。レイアウト・フォーカス・
 //    アニメーション・実際のキーやポインタの入力など、jsdom では確かめられないものを
 //    tests/browser/ に置く (部品ごとのテストと、IIFE ビルドの smoke)。dist の smoke テストが
 //    あるため、実行前にビルドが要る (package.json の `pretest:browser` で `npm run build` を回す)。
@@ -49,7 +62,7 @@ export default defineConfig({
             enabled: true,
             provider: 'playwright',
             headless: true,
-            instances: [{ browser: 'chromium' }],
+            instances: [{ browser: testBrowser }],
           },
         },
       },
