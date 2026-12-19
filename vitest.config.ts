@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
+import type { BrowserCommandContext } from 'vitest/node';
 
 // `version` export (v1→v2 パリティ一括監査 #3、2.0.0-alpha.14) のテスト用: tsup を
 // 経由しない vitest 実行では __RICDOM_VERSION__ (src/env.d.ts) が define されず
@@ -20,6 +21,17 @@ if (!(TEST_BROWSERS as readonly string[]).includes(testBrowserEnv)) {
   throw new Error(`RICDOM_TEST_BROWSER must be one of ${TEST_BROWSERS.join(' / ')} (got "${testBrowserEnv}")`);
 }
 const testBrowser = testBrowserEnv as TestBrowser;
+
+// 実ブラウザのテストから呼ぶコマンド (テストでは `import { commands } from '@vitest/browser/context'` の
+// `commands.emulateReducedMotion(true)`)。OS の「動きを減らす」(prefers-reduced-motion) を、テストを
+// 動かしているページに当てる / 外す。Playwright の page.emulateMedia は Chromium・Firefox・WebKit の
+// どれでも動く (2.0.0-alpha.53 までは CDP で当てていて、Chromium でしか動かなかった)。
+type MediaPage = { emulateMedia: (options: { reducedMotion: 'reduce' | null }) => Promise<void> };
+const emulateReducedMotion = async (ctx: BrowserCommandContext, on: boolean): Promise<void> => {
+  const page = (ctx as BrowserCommandContext & { page?: MediaPage }).page;
+  if (!page) throw new Error('emulateReducedMotion: the browser tests must run with the playwright provider');
+  await page.emulateMedia({ reducedMotion: on ? 'reduce' : null }); // null = 当てていたものを外す
+};
 
 // jsdom 単体 (`npm test` = `vitest run --project unit`) と実ブラウザ
 // (`npm run test:browser` = `vitest run --project browser`) の 2 プロジェクト構成
@@ -63,6 +75,7 @@ export default defineConfig({
             provider: 'playwright',
             headless: true,
             instances: [{ browser: testBrowser }],
+            commands: { emulateReducedMotion },
           },
         },
       },

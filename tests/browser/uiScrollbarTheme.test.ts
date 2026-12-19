@@ -10,51 +10,94 @@
 // そのブロックを削除し標準プロパティだけにしたため、ここでは標準プロパティの computed
 // 値だけを検証する (`::-webkit-scrollbar` は擬似要素なので computed style からの直接
 // 検証はそもそもできない — 削除前から変わらない制約)。
-// scrollbar-width/scrollbar-color は Firefox 系プロパティだが、Chromium 121+ も
-// getComputedStyle で値を返す。
+//
+// computed 値で確かめられるかは、ブラウザと環境で違うので、機能で分ける (ブラウザの名前では分けない):
+//   - scrollbar-color の無いブラウザ (Safari / WebKit 26) は、その宣言を捨てる。computed に出ない
+//   - テストを動かす環境が scrollbar-width を固定していると (CI の Playwright の Firefox 141 は、規則の
+//     無い要素でも 'none' を返す。初期値は 'auto' なので、環境がスクロールバーを隠している)、computed に出ない
+// どのブラウザでも、ricdom-ui の CSS が規則を配っていることは、CSS の文字列で確かめる (最後の describe)。
 
 import { describe, expect, it } from 'vitest';
 import { applyTheme } from '../../src/ui/theme.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { setupApp } from '../_helpers/dom.js';
+import { ricdomRuleBody } from '../_helpers/cssText.js';
 
 injectStyles(document);
 
+// 機能の検出: scrollbar-color。公開資料では Chromium 121+・Firefox 64+ にあり、Safari (WebKit 26) には無い
+const HAS_SCROLLBAR_COLOR = CSS.supports('scrollbar-color', 'red blue');
+
+// 環境の検出: 要素に直接書いた scrollbar-width が computed に出るか。CI の Playwright の Firefox 141 では出ない
+// (環境がスクロールバーを隠すため、どの要素も 'none')。Chromium と WebKit では出る
+const SCROLLBAR_WIDTH_OBSERVABLE = (() => {
+  const probe = document.createElement('div');
+  probe.style.setProperty('scrollbar-width', 'thin');
+  document.body.appendChild(probe);
+  const value = getComputedStyle(probe).getPropertyValue('scrollbar-width');
+  probe.remove();
+  return value === 'thin';
+})();
+
+const widthOf = (el: Element): string => getComputedStyle(el).getPropertyValue('scrollbar-width');
+const colorOf = (el: Element): string => getComputedStyle(el).getPropertyValue('scrollbar-color');
+
 describe('実ブラウザ: [data-ricdom-theme] 配下のスクロールバー規則 (2.0.0-alpha.21、標準プロパティのみ)', () => {
-  it('applyTheme した要素自身に scrollbar-width: thin と scrollbar-color の computed 値が入る', () => {
-    const app = setupApp();
-    applyTheme(app, { palette: 'light' });
+  describe.runIf(SCROLLBAR_WIDTH_OBSERVABLE)('scrollbar-width (computed に出る環境)', () => {
+    it('applyTheme した要素自身に scrollbar-width: thin の computed 値が入る', () => {
+      const app = setupApp();
+      applyTheme(app, { palette: 'light' });
+      expect(widthOf(app)).toBe('thin');
+    });
 
-    const style = getComputedStyle(app);
-    expect(style.scrollbarWidth).toBe('thin');
-    // 既定 (未適用) は 'auto'。[data-ricdom-theme] の規則が効いていれば
-    // scrollbar-thumb の色 + transparent の 2 値になる ('auto' ではなくなる)。
-    expect(style.scrollbarColor).not.toBe('auto');
-    // `${sbt} transparent` の 2 値 (つまみ色 + トラック) が computed に反映されている
-    // こと。thumb 側 (`--ric-scrollbar-thumb` の `color-mix()`) の解決後の関数表記は
-    // ブラウザ/カラースペースの実装差で変わりうる (実測で `color(srgb ...)` 形式) ため
-    // 文字列そのものは検証しない — track 側の `transparent` キーワードは Chromium の実測で
-    // 常に `rgba(0, 0, 0, 0)` に解決される、という決定的な事実だけを見る。
-    expect(style.scrollbarColor).not.toBe('auto');
-    expect(style.scrollbarColor.endsWith('rgba(0, 0, 0, 0)')).toBe(true);
+    it('子孫要素にも scrollbar-width が継承経由ではなく規則自体で適用される ([data-ricdom-theme] *)', () => {
+      const app = setupApp();
+      app.innerHTML = '<div id="child" style="overflow:auto; height:10px;"></div>';
+      applyTheme(app, { palette: 'dark' });
+      expect(widthOf(document.getElementById('child')!)).toBe('thin');
+    });
+
+    it('applyTheme していない要素には規則が適用されない (scrollbar-width は既定 auto のまま)', () => {
+      document.body.innerHTML = '<div id="plain"></div>';
+      expect(widthOf(document.getElementById('plain')!)).toBe('auto');
+    });
   });
 
-  it('子孫要素にも scrollbar-width/scrollbar-color が継承経由ではなく規則自体で適用される ([data-ricdom-theme] *)', () => {
-    const app = setupApp();
-    app.innerHTML = '<div id="child" style="overflow:auto; height:10px;"></div>';
-    applyTheme(app, { palette: 'dark' });
+  describe.runIf(HAS_SCROLLBAR_COLOR)('scrollbar-color (対応しているブラウザ)', () => {
+    it('applyTheme した要素自身に scrollbar-color の computed 値が入る', () => {
+      const app = setupApp();
+      applyTheme(app, { palette: 'light' });
+      const color = colorOf(app);
+      // 既定 (未適用) は 'auto'。[data-ricdom-theme] の規則が効いていれば
+      // scrollbar-thumb の色 + transparent の 2 値になる ('auto' ではなくなる)。
+      expect(color).not.toBe('auto');
+      // `${sbt} transparent` の 2 値 (つまみ色 + トラック) が computed に反映されている
+      // こと。thumb 側 (`--ric-scrollbar-thumb` の `color-mix()`) の解決後の関数表記は
+      // ブラウザ/カラースペースの実装差で変わりうる (実測で `color(srgb ...)` 形式) ため
+      // 文字列そのものは検証しない — track 側の `transparent` キーワードは Chromium の実測で
+      // 常に `rgba(0, 0, 0, 0)` に解決される、という決定的な事実だけを見る。
+      expect(color.endsWith('rgba(0, 0, 0, 0)')).toBe(true);
+    });
 
-    const child = document.getElementById('child')!;
-    const style = getComputedStyle(child);
-    expect(style.scrollbarWidth).toBe('thin');
-    expect(style.scrollbarColor).not.toBe('auto');
+    it('子孫要素にも scrollbar-color が規則自体で適用される ([data-ricdom-theme] *)', () => {
+      const app = setupApp();
+      app.innerHTML = '<div id="child" style="overflow:auto; height:10px;"></div>';
+      applyTheme(app, { palette: 'dark' });
+      expect(colorOf(document.getElementById('child')!)).not.toBe('auto');
+    });
+
+    it('applyTheme していない要素には規則が適用されない (scrollbar-color は既定 auto のまま)', () => {
+      document.body.innerHTML = '<div id="plain"></div>';
+      expect(colorOf(document.getElementById('plain')!)).toBe('auto');
+    });
   });
 
-  it('applyTheme していない要素には規則が適用されない (scrollbar-width/scrollbar-color とも既定 auto のまま)', () => {
-    document.body.innerHTML = '<div id="plain"></div>';
-    const plain = document.getElementById('plain')!;
-    const style = getComputedStyle(plain);
-    expect(style.scrollbarWidth).toBe('auto');
-    expect(style.scrollbarColor).toBe('auto');
+  // 上の 2 つと対になる: computed で確かめられないブラウザ・環境でも、ricdom-ui の CSS は同じ規則を配る
+  // (知らないブラウザは宣言を捨て、ネイティブのスクロールバーのまま。SPEC §8)
+  it('ricdom-ui の CSS は、どのブラウザでも [data-ricdom-theme] とその子孫に scrollbar-width と scrollbar-color を配る', () => {
+    const body = ricdomRuleBody(':where([data-ricdom-theme]), :where([data-ricdom-theme]) *');
+    expect(body, '規則がある').not.toBeNull();
+    expect(body).toMatch(/scrollbar-width:\s*thin;/);
+    expect(body).toMatch(/scrollbar-color:\s*var\(--ric-scrollbar-thumb\)\s+transparent;/);
   });
 });

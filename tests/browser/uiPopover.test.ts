@@ -259,11 +259,39 @@ describe('実ブラウザ: createPopover の close() とフォーカス (2.0.0-a
     };
     await flush();
 
-    await userEvent.click(opener);
+    // キーボードの利用者の操作で確かめる: 開くボタンにフォーカスを置いて Enter で開き、本体の中のボタンへ
+    // フォーカスを移して Enter で押す。クリックでボタンにフォーカスが移るかはブラウザで違い (Safari は移さない)、
+    // 移らなければフォーカスは初めから本体の外 (<body>) にある — その場合は下の「クリックでフォーカスが移らない…」
+    opener.focus();
+    await userEvent.keyboard('{Enter}');
     await settled(body);
-    await userEvent.click(document.getElementById('pick')!);
+    (document.getElementById('pick') as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
     await until(() => body() === null, '本体が閉じる');
     expect(document.activeElement, 'フォーカスは開いたボタンに戻る (body に落ちない)').toBe(opener);
+    handle.unmount();
+  });
+
+  // 上と対になる。Safari では、ボタンをクリックしてもフォーカスは移らない。開くボタンも本体の中のボタンも
+  // クリックで押すと、フォーカスは初めから本体の外 (<body>) にあり、閉じても動かさない (本体の外にあるフォーカスは
+  // 奪わない。WebKit のネイティブの popover も、このとき <body> のまま。WebKit 26 で確かめた)。
+  // どのブラウザでも同じ状況を作るため、フォーカスを移さない click() で押す
+  it('クリックでフォーカスが移らない (Safari) とき、本体の中から閉じても、フォーカスは <body> のまま', async () => {
+    let close = (): void => {};
+    const { handle, pop, opener } = mountPopover(createPopover({ tag: 'button', id: 'pick', onclick: () => close(), children: ['名前順'] }), '並び順');
+    close = () => {
+      pop.open = false;
+    };
+    await flush();
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    opener.click();
+    await settled(body);
+    expect(document.activeElement, '前提: 開いてもフォーカスは <body>').toBe(document.body);
+    (document.getElementById('pick') as HTMLElement).click();
+    await until(() => body() === null, '本体が閉じる');
+    expect(pop.open).toBe(false);
+    expect(document.activeElement, 'フォーカスは <body> のまま').toBe(document.body);
     handle.unmount();
   });
 

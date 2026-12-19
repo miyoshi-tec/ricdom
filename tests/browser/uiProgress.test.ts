@@ -6,7 +6,7 @@
 // 動きは ricdom-ui の CSS が決めていて、jsdom では検証できない。
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { cdp } from '@vitest/browser/context';
+import { commands } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
@@ -23,10 +23,14 @@ const themedApp = (width = 400): HTMLDivElement => {
   return app;
 };
 
-const emulateReducedMotion = (on: boolean): Promise<unknown> =>
-  (cdp() as unknown as { send: (m: string, p: unknown) => Promise<unknown> }).send('Emulation.setEmulatedMedia', {
-    features: on ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [],
-  });
+// OS の「動きを減らす」を当てる / 外す。vitest.config.ts のコマンド (Playwright の page.emulateMedia) で、
+// どのブラウザでも同じに動く (2.0.0-alpha.53 までは CDP で当てていて、Chromium でしか動かなかった)
+declare module '@vitest/browser/context' {
+  interface BrowserCommands {
+    emulateReducedMotion: (on: boolean) => Promise<void>;
+  }
+}
+const emulateReducedMotion = (on: boolean): Promise<void> => commands.emulateReducedMotion(on);
 
 afterEach(async () => {
   await emulateReducedMotion(false);

@@ -67,7 +67,12 @@ describe('実ブラウザ: uiTextarea の autoResize', () => {
 //   - 長い初期値や、状態から入れた値では、欄が伸びない
 // 直した後は、CSS の `field-sizing: content` で「中身の大きさ = 欄の大きさ」にする。値がどこから
 // 変わっても (入力・状態・初期値) 同じ render で追従する。対応していないブラウザでは、従来どおり
-// input イベントで計算する。
+// input イベントで計算する (その動きは uiTextareaNoFieldSizing.test.ts で、どのブラウザでも確かめる)。
+//
+// 機能の検出: field-sizing。公開資料では Chromium 123+・Safari 26 (WebKit 26) にあり、Firefox は 152 から
+// (CI の Firefox 141 には無い)。状態からの変化に追従するテストは、対応しているブラウザだけで走らせる
+const HAS_FIELD_SIZING = CSS.supports('field-sizing', 'content');
+
 describe('実ブラウザ: uiTextarea の autoResize は、状態から値が変わっても追従する (2.0.0-alpha.36)', () => {
   const LINES = (n: number): string => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n');
 
@@ -98,18 +103,14 @@ describe('実ブラウザ: uiTextarea の autoResize は、状態から値が変
     return { handle, ta, expected, height };
   };
 
-  it('前提: この環境は field-sizing: content に対応している (対応していなければ以下は従来の動きの確認にならない)', () => {
-    expect(CSS.supports('field-sizing', 'content')).toBe(true);
-  });
-
-  it('長い初期値は、打たなくても中身の高さで描かれる', () => {
+  it.runIf(HAS_FIELD_SIZING)('長い初期値は、打たなくても中身の高さで描かれる', () => {
     const { ta, expected, height, handle } = mount(LINES(4), { minRows: 1, maxRows: 8 });
     expect(height()).toBeCloseTo(expected(4), 0);
     expect(ta.scrollHeight, 'スクロールは要らない').toBeLessThanOrEqual(ta.clientHeight);
     handle.unmount();
   });
 
-  it('状態から値を空にすると、高さが minRows に戻る (チャットの送信後の欄)', async () => {
+  it.runIf(HAS_FIELD_SIZING)('状態から値を空にすると、高さが minRows に戻る (チャットの送信後の欄)', async () => {
     const { ta, expected, height, handle } = mount('', { minRows: 1, maxRows: 6 });
     const one = height();
     expect(one).toBeCloseTo(expected(1), 0);
@@ -126,7 +127,7 @@ describe('実ブラウザ: uiTextarea の autoResize は、状態から値が変
     handle.unmount();
   });
 
-  it('状態から値を長くすると伸び、maxRows で止まって中がスクロールする', () => {
+  it.runIf(HAS_FIELD_SIZING)('状態から値を長くすると伸び、maxRows で止まって中がスクロールする', () => {
     const { ta, expected, height, handle } = mount('', { minRows: 2, maxRows: 5 });
     expect(height(), 'minRows = 2').toBeCloseTo(expected(2), 0);
 

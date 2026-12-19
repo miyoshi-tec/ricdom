@@ -24,7 +24,10 @@ describe('実ブラウザ: render で呼ばない dialog', () => {
       (s) => uiButton({ id: 'open', onclick: () => { s.dlg.open = true; } }, '開く'),
     );
     await flush();
-    await userEvent.click(root.querySelector('#open')!);
+    // キーボードで開く (開くボタンにフォーカスがあり、Enter で押す)。クリックでボタンにフォーカスが移るかはブラウザで
+    // 違う (Safari は移さない) ので、「開いたボタンへ戻る」を確かめる状況は、どのブラウザでも同じこの形で作る
+    (root.querySelector('#open') as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
     const dlg = await dialogOpened();
     expect(document.activeElement).toBe(dlg.querySelector('input'));
     expect((dlg.querySelector('input') as HTMLInputElement).value).toBe('x');

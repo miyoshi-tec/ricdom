@@ -11,6 +11,7 @@ import { applyTheme } from '../../src/ui/theme.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
+import { expectScrollTop } from '../_helpers/scroll.js';
 
 injectStyles(document);
 
@@ -36,6 +37,20 @@ const MIXED_DOC = [
 // 返すので、この式は textarea 側 (content-box/border-box どちらでも) にも
 // ミラー側 (常に border-box、後述の修正参照) にも同じ式で使える —
 // box-sizing が違っても「実際に文字が収まる幅」を揃えて比較できる。
+// 矩形が食い違ったときの手がかり (失敗の文に入れる)。textarea とミラーの縦の位置を決める値を並べる。
+// CI の Firefox 141 で、textarea とミラーの上端が 1px、flex のラッパーとの高さが 2px ずれた (2026-12-19)。
+// 原因 (ブラウザ既定の余白か、丸めか) をここに出して確かめる
+const layoutClues = (textarea: HTMLElement, mirror: HTMLElement): string => {
+  const t = getComputedStyle(textarea);
+  const m = getComputedStyle(mirror);
+  const w = getComputedStyle(textarea.parentElement!);
+  return [
+    `textarea: margin ${t.marginTop} / ${t.marginBottom}, border ${t.borderTopWidth}, offsetTop ${textarea.offsetTop}, rect.top ${textarea.getBoundingClientRect().top}, height ${textarea.getBoundingClientRect().height}`,
+    `mirror: top ${m.top}, margin ${m.marginTop}, border ${m.borderTopWidth}, offsetTop ${mirror.offsetTop}, rect.top ${mirror.getBoundingClientRect().top}, height ${mirror.getBoundingClientRect().height}`,
+    `wrapper: display ${w.display}, padding ${w.paddingTop}, border ${w.borderTopWidth}, height ${textarea.parentElement!.getBoundingClientRect().height}`,
+  ].join(' | ');
+};
+
 const contentWidth = (el: HTMLElement): number => {
   const cs = getComputedStyle(el);
   return el.clientWidth - parseFloat(cs.paddingLeft || '0') - parseFloat(cs.paddingRight || '0');
@@ -84,10 +99,11 @@ describe('実ブラウザ: createUiMdEditor', () => {
 
     const tRect = textarea.getBoundingClientRect();
     const mRect = mirror.getBoundingClientRect();
-    expect(Math.abs(tRect.left - mRect.left)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(tRect.top - mRect.top)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(tRect.width - mRect.width)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(tRect.height - mRect.height)).toBeLessThanOrEqual(0.5);
+    const clues = layoutClues(textarea, mirror);
+    expect(Math.abs(tRect.left - mRect.left), clues).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(tRect.top - mRect.top), clues).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(tRect.width - mRect.width), clues).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(tRect.height - mRect.height), clues).toBeLessThanOrEqual(0.5);
   };
 
   it('折返し幅・高さ (scrollHeight / rect / content 幅) が本物の textarea と一致する (box-sizing: content-box、既定)', async () => {
@@ -201,7 +217,8 @@ describe('実ブラウザ: createUiMdEditor', () => {
     textarea.scrollTop = 40;
     textarea.dispatchEvent(new Event('scroll'));
 
-    expect(mirror.scrollTop).toBe(40);
+    expectScrollTop(textarea, 40, '前提: textarea がスクロールした');
+    expectScrollTop(mirror, textarea.scrollTop, 'ミラーは textarea と同じ位置');
   });
 
   it('テーマ切替で .ric-md-heading の computed color が変わる', async () => {
@@ -318,7 +335,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     const textareaRect = textarea.getBoundingClientRect();
 
     // textarea の実測高さがラッパーの高さと一致する (±1px)
-    expect(Math.abs(textareaRect.height - wrapperRect.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(textareaRect.height - wrapperRect.height), layoutClues(textarea, mirror)).toBeLessThanOrEqual(1);
     // ラッパー自身は何もはみ出していない (インライン-block のベースライン隙間で
     // scrollHeight が clientHeight を超えていないこと)
     expect(wrapper.scrollHeight).toBeLessThanOrEqual(wrapper.clientHeight + 1);
@@ -328,10 +345,11 @@ describe('実ブラウザ: createUiMdEditor', () => {
     const bw = parseFloat(getComputedStyle(textarea).borderLeftWidth || '0') + parseFloat(getComputedStyle(textarea).borderRightWidth || '0');
     expect(Math.abs(mirror.getBoundingClientRect().width - (textarea.clientWidth + bw))).toBeLessThan(0.5);
     const mRect = mirror.getBoundingClientRect();
-    expect(Math.abs(textareaRect.left - mRect.left)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(textareaRect.top - mRect.top)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(textareaRect.width - mRect.width)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(textareaRect.height - mRect.height)).toBeLessThanOrEqual(0.5);
+    const clues = layoutClues(textarea, mirror);
+    expect(Math.abs(textareaRect.left - mRect.left), clues).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(textareaRect.top - mRect.top), clues).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(textareaRect.width - mRect.width), clues).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(textareaRect.height - mRect.height), clues).toBeLessThanOrEqual(0.5);
   });
 
   it('consumer が textarea に当てた font-family がミラーにもコピーされる', async () => {

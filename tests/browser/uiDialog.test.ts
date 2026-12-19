@@ -75,7 +75,11 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     const { app, opener } = mountDialog(createDialog({ title: 't' }, uiButton('x')));
     await flush();
 
-    await userEvent.click(opener);
+    // キーボードで開く (開くボタンにフォーカスがあり、Enter で押す)。クリックでボタンにフォーカスが移るかはブラウザで
+    // 違う (Safari は移さない) ので、「開くボタンへ戻る」を確かめる状況は、どのブラウザでも同じこの形で作る。
+    // クリックでフォーカスが移らなかったときは、下の「開く前にどこにもフォーカスが無ければ…」
+    opener.focus();
+    await userEvent.keyboard('{Enter}');
     await dialogOpened();
     expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
 
@@ -251,7 +255,9 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     const opener = app.querySelector('#opener') as HTMLButtonElement;
     expect(opener.getAttribute('aria-expanded')).toBe('false');
 
-    await userEvent.click(opener);
+    // キーボードで開く (上の「Esc で閉じ、起動元…」と同じ理由。クリックでフォーカスが移るかはブラウザで違う)
+    opener.focus();
+    await userEvent.keyboard('{Enter}');
     const dialogEl = await dialogOpened();
     expect(dialogEl.textContent).toContain('中のボタン');
     expect(handle.dlg.open).toBe(true);
@@ -263,6 +269,36 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     expect(document.activeElement).toBe(opener);
     expect(opener.getAttribute('aria-expanded')).toBe('false');
     expect(reasons).toEqual(['true:api', 'false:escape']);
+  });
+
+  // 上の 2 つ (開くボタンにフォーカスがあった) と対になる。Safari では、ボタンをクリックしてもフォーカスは
+  // ボタンに移らない (<body> のまま)。そのとき WebKit のネイティブの <dialog> と popover も、閉じたフォーカスを
+  // <body> に戻す (WebKit 26 で確かめた)。createDialog も同じで、閉じた dialog の中にフォーカスは残らない。
+  // 開くボタンへ戻したいアプリは returnFocus で渡す。どのブラウザでも同じ状況を作るため、フォーカスを移さない
+  // click() で押す
+  it('開く前にどこにもフォーカスが無ければ (Safari でボタンをクリックしたとき)、閉じたフォーカスは <body> にあり、returnFocus で渡せば開くボタンへ戻る', async () => {
+    const app = setupApp();
+    const handle = createApp('#app', { dlg: createDialog({ title: 't' }, uiButton('中のボタン')), withReturn: false }, (s) =>
+      uiButton({ id: 'opener', onclick: (ev: MouseEvent) => { if (s.withReturn) s.dlg.returnFocus = ev.currentTarget as Element; s.dlg.open = true; } }, '開く'),
+    );
+    const opener = app.querySelector('#opener') as HTMLButtonElement;
+    await flush();
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    opener.click(); // フォーカスを移さないクリック
+    const first = await dialogOpened();
+    expect(first.contains(document.activeElement), '開くと本文へフォーカスが入る').toBe(true);
+    await userEvent.keyboard('{Escape}');
+    await dialogClosed();
+    expect(document.activeElement, '戻り先が無いので <body>').toBe(document.body);
+
+    handle.withReturn = true;
+    handle.renderNow();
+    opener.click();
+    await dialogOpened();
+    await userEvent.keyboard('{Escape}');
+    await dialogClosed();
+    expect(document.activeElement, 'returnFocus に渡した開くボタンへ戻る').toBe(opener);
   });
 
   it('controlled mode: returnFocus: false を props に渡すと復帰しない', async () => {

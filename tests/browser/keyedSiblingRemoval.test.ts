@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { setupApp } from '../_helpers/dom.js';
+import { expectScrollTop } from '../_helpers/scroll.js';
 
 const LONG = Array.from({ length: 60 }, (_, i) => 'line ' + i).join('\n');
 
@@ -37,14 +38,14 @@ describe('実ブラウザ: 兄弟が消えても、残る key 付きの入力欄
       const { handle, textarea, counts } = mount(noteKey);
       textarea.focus();
       textarea.scrollTop = 300;
-      expect(textarea.scrollTop).toBe(300); // 前提: スクロールできる高さがある
+      expectScrollTop(textarea, 300, '前提: スクロールできる高さがある');
 
       handle.note = false;
       handle.renderNow();
 
       expect(document.querySelector('p')).toBeNull();
       expect(document.querySelector('textarea')).toBe(textarea);
-      expect(textarea.scrollTop).toBe(300);
+      expectScrollTop(textarea, 300, '兄弟が消えたあと');
       expect(document.activeElement).toBe(textarea);
       expect(counts).toEqual({ blur: 0, focusout: 0 });
     });
@@ -63,12 +64,13 @@ describe('実ブラウザ: 兄弟が消えても、残る key 付きの入力欄
     textarea.addEventListener('blur', () => { blurs += 1; });
     textarea.focus();
     textarea.scrollTop = 300;
+    expectScrollTop(textarea, 300, '前提: スクロールできる高さがある');
 
     handle.rows = ['b', 'c', 'a'];
     handle.renderNow();
 
     expect([...document.querySelectorAll('textarea')].map((e) => e.id)).toEqual(['ta-b', 'ta-c', 'ta-a']);
-    expect(textarea.scrollTop).toBe(300);
+    expectScrollTop(textarea, 300, '並べ替えのあと');
     expect(document.activeElement).toBe(textarea);
     expect(blurs).toBe(0);
   });

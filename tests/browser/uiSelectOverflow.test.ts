@@ -13,6 +13,12 @@
 // 省略の CSS を当てる。中身はブラウザが書くので ricdom の差分の対象から外す (island)。
 //
 // jsdom にはレイアウトも base-select も無いので、実ブラウザでしか検証できない。
+//
+// base-select の有無で分ける (ブラウザの名前では分けない)。無いブラウザでは、<select> は option 以外の子
+// (先頭の <button> と <selectedcontent>) を描かず、OS の見た目で、選ばれている option の文字を 1 行で描く。
+// そのブラウザで ricdom が約束するのは: 枠の高さは 1 行分のまま / 値・選択・フォーカスは state と利用者の
+// 操作のとおり / 中のボタンは Tab で止まらない / <selectedcontent> を知らないブラウザでは写し直しの代入を
+// しない (src/dom.ts の reapplySelectValue)。これらは、どのブラウザでも走るテストで確かめる。
 
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
@@ -40,14 +46,27 @@ const themedApp = (width: number): HTMLDivElement => {
 const selectOf = (root: ParentNode): HTMLSelectElement => root.querySelector('select.ric-select') as HTMLSelectElement;
 const shownText = (sel: HTMLSelectElement): string => sel.querySelector('selectedcontent')?.textContent ?? '(selectedcontent なし)';
 
-// 枠の内側に中身が収まっているか (折り返しも横あふれも無い) と、外形の高さが 1 行分のままか
+// 機能の検出: appearance: base-select (と <selectedcontent>)。公開資料では Chromium 135+ にあり、
+// Firefox と Safari (CI の Firefox 141・WebKit 26) には無い
+const HAS_BASE_SELECT = CSS.supports('appearance', 'base-select');
+
+// 外形の高さが 1 行分のままか。base-select のブラウザでは、枠の内側に中身が収まっているか (折り返しも横あふれも
+// 無い) も見る (中身を流し込むのは base-select だけ。無いブラウザは OS の見た目で 1 行に切って描く)
 const expectFits = (sel: HTMLSelectElement, label: string): void => {
   const controlH = parseFloat(getComputedStyle(sel).getPropertyValue('--ric-control-h'));
   expect(controlH, `${label}: 前提 = テーマの寸法が当たっている`).toBeGreaterThan(0);
+  expect(sel.getBoundingClientRect().height, `${label}: 外形の高さ`).toBeCloseTo(controlH, 0);
+  if (!HAS_BASE_SELECT) return;
   expect(getComputedStyle(sel).appearance, `${label}: 前提 = base-select で描いている`).toBe('base-select');
   expect(sel.scrollHeight, `${label}: 中身の高さ ≤ 枠の内寸`).toBeLessThanOrEqual(sel.clientHeight);
   expect(sel.scrollWidth, `${label}: 中身の幅 ≤ 枠の内寸`).toBeLessThanOrEqual(sel.clientWidth);
-  expect(sel.getBoundingClientRect().height, `${label}: 外形の高さ`).toBeCloseTo(controlH, 0);
+};
+
+// 枠に出る文字。どのブラウザでも、選ばれている option の文字を見る (base-select の無いブラウザは、これをそのまま
+// 描く)。base-select のブラウザでは、枠の中の <selectedcontent> (ブラウザが写した文字) も見る
+const expectShown = (sel: HTMLSelectElement, text: string, what = '枠の中の文字'): void => {
+  expect(sel.selectedOptions[0]?.textContent, `${what}: 選ばれている option`).toBe(text);
+  if (HAS_BASE_SELECT) expect(shownText(sel), `${what}: <selectedcontent>`).toBe(text);
 };
 
 describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収まる (2.0.0-alpha.30)', () => {
@@ -62,8 +81,15 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
       handle.renderNow();
       expect(sel.value).toBe(opt);
       expectFits(sel, opt);
-      expect(shownText(sel), `${opt}: 枠の中の文字`).toBe(opt);
+      expectShown(sel, opt, `${opt}: 枠の中の文字`);
     }
+  });
+
+  it.runIf(HAS_BASE_SELECT)('base-select: 幅 112px で長い選択肢は「…」で省略され、右端の矢印の分の余白が残る', async () => {
+    const app = themedApp(112);
+    const handle = createApp('#app', { v: LONG }, (s) => uiSelect({ value: s.v, options: OPTIONS }));
+    await flush();
+    const sel = selectOf(app);
 
     // 長い選択肢は「…」で切れている (= 文字の箱が縮み、中身のほうが広い)。右端の矢印の分の
     // 余白が残っている (文字の箱の右端が、枠の右端より内側にある)
@@ -75,14 +101,15 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
     expect(sc.getBoundingClientRect().right).toBeLessThan(sel.getBoundingClientRect().right - 10);
   });
 
-  it('幅が足りていれば省略されず、全文が出る', async () => {
+  // 枠の中の文字の箱 (<selectedcontent>) は base-select だけにある。無いブラウザの 1 行の描き方は OS が決める
+  it.runIf(HAS_BASE_SELECT)('base-select: 幅が足りていれば省略されず、全文が出る', async () => {
     const app = themedApp(320);
     createApp('#app', {}, () => uiSelect({ value: LONG, options: OPTIONS }));
     await flush();
     const sel = selectOf(app);
     expectFits(sel, LONG);
+    expectShown(sel, LONG);
     const sc = sel.querySelector('selectedcontent') as HTMLElement;
-    expect(sc.textContent).toBe(LONG);
     expect(sc.scrollWidth).toBeLessThanOrEqual(sc.clientWidth);
   });
 
@@ -96,7 +123,7 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
     const sel = selectOf(app);
     expect(sel.getBoundingClientRect().width).toBeLessThan(140); // 前提: 長い選択肢が入らない幅
     expectFits(sel, 'tweak の行');
-    expect(shownText(sel)).toBe(LONG);
+    expectShown(sel, LONG);
   });
 
   it('一覧から選ぶと枠の中の文字が変わり、change が出る', async () => {
@@ -120,7 +147,7 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
     await flush();
     expect(changes).toEqual(['任意']);
     expect(sel.value).toBe('任意');
-    expect(shownText(sel)).toBe('任意');
+    expectShown(sel, '任意');
     expectFits(sel, '選び直した後');
   });
 
@@ -142,12 +169,12 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
     );
     await flush();
     const sel = selectOf(app);
-    expect(shownText(sel)).toBe('Japanese');
+    expectShown(sel, 'Japanese');
 
     // フォーカスなし
     handle.lang = 'ja';
     handle.renderNow();
-    expect(shownText(sel)).toBe('日本語');
+    expectShown(sel, '日本語');
 
     // フォーカスあり: 同じ render で枠の中も変わる。選択とフォーカスは動かない
     sel.focus();
@@ -155,7 +182,7 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
     handle.lang = 'en';
     handle.renderNow();
     expect(sel.options[1]!.textContent).toBe('Japanese'); // 前提: option の文字は変わった
-    expect(shownText(sel)).toBe('Japanese');
+    expectShown(sel, 'Japanese');
     expect(sel.value).toBe('ja');
     expect(document.activeElement).toBe(sel);
   });
@@ -200,12 +227,14 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
 
       handle.lang = 'ja';
       handle.renderNow();
-      expect(shownText(sel)).toBe('日本語');
-      expect(writes(), '文字が変わった render').toBe(1);
+      expectShown(sel, '日本語');
+      // base-select のブラウザでは、写し直させる代入が 1 回。<selectedcontent> を知らないブラウザでは、写す仕組みが
+      // 無いので代入しない (src/dom.ts の reapplySelectValue。代入すると毎 render 「古い」と判定されてしまう)
+      expect(writes(), '文字が変わった render').toBe(HAS_BASE_SELECT ? 1 : 0);
 
       handle.tick = 3;
       handle.renderNow();
-      expect(writes(), 'その後の render').toBe(1);
+      expect(writes(), 'その後の render').toBe(HAS_BASE_SELECT ? 1 : 0);
     });
 
     it('利用者が選び直した選択 (state はまだ古い) を、写し直しが巻き戻さない', async () => {
@@ -216,12 +245,12 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
       const sel = selectOf(app);
       sel.focus();
       sel.selectedIndex = 0; // 利用者が English を選んだ状態
-      expect(shownText(sel)).toBe('English');
+      expectShown(sel, 'English');
 
       handle.lang = 'ja'; // 選ばれている option の文字が変わる render
       handle.renderNow();
       expect(sel.value, '選択は利用者のまま').toBe('en');
-      expect(shownText(sel), '枠の中は、利用者が選んだ option の新しい文字').toBe('英語');
+      expectShown(sel, '英語', '枠の中は、利用者が選んだ option の新しい文字');
     });
 
     it('同じ value の option が複数あっても、選択が先頭へ移らない', async () => {
@@ -242,10 +271,13 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
       handle.suffix = '!';
       handle.renderNow();
       expect(sel.selectedIndex).toBe(1);
-      expect(shownText(sel)).toBe('second!');
+      expectShown(sel, 'second!');
     });
 
-    it('一覧を開いてキーボードで選んでいる最中でも、一覧は閉じず、選んでいる位置も動かない', async () => {
+    // base-select の一覧 (ページの中に描かれ、キーボードで選んでいる位置にフォーカスがある) のテスト。無いブラウザの
+    // 一覧は OS が描き、ページからは開いているかも見えない。フォーカス中の render が選択を巻き戻さないことは、
+    // 上の「利用者が選び直した選択を…」が、どのブラウザでも確かめる
+    it.runIf(HAS_BASE_SELECT)('一覧を開いてキーボードで選んでいる最中でも、一覧は閉じず、選んでいる位置も動かない', async () => {
       const app = themedApp(320);
       const handle = createApp('#app', { lang: 'en' }, (s) => uiSelect({ value: 'ja', options: [...labels(s.lang), { value: 'fr', label: s.lang === 'en' ? 'French' : 'フランス語' }] }));
       await flush();
@@ -274,14 +306,14 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
       }));
       await flush();
       const sel = selectOf(app);
-      expect(shownText(sel)).toBe('English');
+      expectShown(sel, 'English');
       handle.lang = 'ja';
       handle.renderNow();
-      expect(shownText(sel), 'フォーカスなし').toBe('英語');
+      expectShown(sel, '英語', 'フォーカスなし');
       sel.focus();
       handle.lang = 'en';
       handle.renderNow();
-      expect(shownText(sel), 'フォーカスあり').toBe('English');
+      expectShown(sel, 'English', 'フォーカスあり');
     });
 
     it('multiple の <select> には手を出さない (複数の選択が 1 つに潰れない)', async () => {
@@ -304,7 +336,7 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
     });
   });
 
-  it('中のボタンは Tab で止まらず、開いた一覧では選択肢の全文が見える', async () => {
+  it('中のボタンは Tab で止まらない', async () => {
     const app = themedApp(112);
     createApp('#app', {}, () => ({
       tag: 'div',
@@ -318,6 +350,14 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
     expect(document.activeElement, 'Tab 1 回でセレクト自身に止まる').toBe(sel);
     await userEvent.tab();
     expect(document.activeElement, '次の Tab で中のボタンに止まらず先へ進む').toBe(app.querySelector('#after'));
+  });
+
+  // base-select の一覧はページの中に描かれる (無いブラウザの一覧は OS が描き、ページからは測れない)
+  it.runIf(HAS_BASE_SELECT)('base-select: 開いた一覧では、選択肢の全文が見える (枠より広くなっても省略しない)', async () => {
+    const app = themedApp(112);
+    createApp('#app', {}, () => uiSelect({ value: LONG, options: OPTIONS }));
+    await flush();
+    const sel = selectOf(app);
 
     await userEvent.click(sel);
     await flush(100);
@@ -334,7 +374,9 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
   // ボタンを装飾していると、セレクトの枠の中の文字だけがその大きさになった
   // (サンプル 01-hello のナビで実際に起きた。開いた一覧の文字は影響を受けない)。
   // 枠の中の文字は、ページのボタン向けの規則ではなく `.ric-select` 自身に従う。
-  describe('ページの button 向けの規則は、枠の中の文字に届かない (2.0.0-alpha.35)', () => {
+  // base-select だけの問題 (中のボタンを通って枠の中の文字に届く)。無いブラウザは中のボタンを描かないので
+  // 届く先が無い — それは下の「base-select の無いブラウザ: …」で確かめる
+  describe.runIf(HAS_BASE_SELECT)('ページの button 向けの規則は、枠の中の文字に届かない (2.0.0-alpha.35)', () => {
     const INHERITED = ['fontSize', 'fontFamily', 'fontWeight', 'fontStyle', 'color', 'letterSpacing', 'wordSpacing', 'textTransform', 'lineHeight', 'cursor'] as const;
     const pick = (el: Element): Record<string, string> => {
       const cs = getComputedStyle(el);
@@ -385,7 +427,7 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
     const handle = createApp('#app', { v: '', opts: OPTIONS as string[] }, (s) => uiSelect({ value: s.v, options: s.opts, placeholder: '材質を選んでください' }));
     await flush();
     const sel = selectOf(app);
-    expect(shownText(sel)).toBe('材質を選んでください');
+    expectShown(sel, '材質を選んでください');
     expectFits(sel, 'placeholder');
 
     handle.opts = ['鉄（一般構造用圧延鋼材）', '銅'];
@@ -393,13 +435,35 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
     handle.renderNow();
     expect(sel.firstElementChild!.tagName).toBe('BUTTON');
     expect(Array.from(sel.options).map((o) => o.value)).toEqual(['', '鉄（一般構造用圧延鋼材）', '銅']);
-    expect(shownText(sel)).toBe('鉄（一般構造用圧延鋼材）');
+    expectShown(sel, '鉄（一般構造用圧延鋼材）');
     expectFits(sel, '入れ替え後');
 
     handle.opts = [];
     handle.v = '';
     handle.renderNow();
-    expect(shownText(sel)).toBe('材質を選んでください');
+    expectShown(sel, '材質を選んでください');
     expectFits(sel, '選択肢なし');
+  });
+
+  // 上の「ページの button 向けの規則は…」と対になる。base-select の無いブラウザでは、中の <button> は描かれず
+  // (箱が無い)、ページの button の規則があっても、枠の文字は .ric-select の書体のまま
+  it.runIf(!HAS_BASE_SELECT)('base-select の無いブラウザ: 中のボタンは描かれず、ページの button の規則は枠の文字に届かない', async () => {
+    const style = document.createElement('style');
+    style.textContent = 'button { font-size: 30px; color: rgb(255, 0, 0); }';
+    document.head.appendChild(style);
+    try {
+      const app = themedApp(320);
+      createApp('#app', {}, () => uiSelect({ value: LONG, options: OPTIONS }));
+      await flush();
+      const sel = selectOf(app);
+      expect(sel.firstElementChild!.tagName, '前提: 先頭の子はボタン').toBe('BUTTON');
+      expect(sel.firstElementChild!.getClientRects().length, '中のボタンは描かれない').toBe(0);
+      expect(getComputedStyle(sel).fontSize).toBe('13px');
+      expect(getComputedStyle(sel).color).not.toBe('rgb(255, 0, 0)');
+      expectFits(sel, 'ページの button 規則あり');
+      expectShown(sel, LONG);
+    } finally {
+      style.remove();
+    }
   });
 });

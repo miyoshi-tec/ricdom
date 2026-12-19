@@ -19,6 +19,7 @@ import { createPopover } from '../../src/ui/popover.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { flush, settled } from '../_helpers/dom.js';
+import { ricdomRuleBody } from '../_helpers/cssText.js';
 
 injectStyles(document);
 
@@ -53,8 +54,12 @@ const mountWithOpener = (part: ReturnType<typeof createMenu> | ReturnType<typeof
   return { handle, opener: document.querySelector('#app .opener') as HTMLElement };
 };
 
+// 機能の検出: -webkit-app-region。Electron (Chromium) のドラッグ領域のためのプロパティで、Chromium にはあり、
+// Firefox と Safari (WebKit 26) には無い (宣言を捨てるので computed に出ない)
+const HAS_APP_REGION = CSS.supports('-webkit-app-region', 'no-drag');
+
 describe('実ブラウザ: menu / popover の修正 (2.0.0-alpha.28、App-B 移行報告)', () => {
-  it('1. portal の中の浮遊面 (本体と項目) は -webkit-app-region: no-drag を持つ', async () => {
+  it.runIf(HAS_APP_REGION)('1. portal の中の浮遊面 (本体と項目) は -webkit-app-region: no-drag を持つ', async () => {
     themedHost('<div id="app"></div>');
     const { handle, opener } = mountWithOpener(createMenu({ tag: 'button', id: 'item', children: ['A'] }), '⋯');
     await flush();
@@ -64,6 +69,14 @@ describe('実ブラウザ: menu / popover の修正 (2.0.0-alpha.28、App-B 移�
       expect(getComputedStyle(el).getPropertyValue('-webkit-app-region'), el.className).toBe('no-drag');
     }
     handle.unmount();
+  });
+
+  // 1 と対になる: -webkit-app-region の無いブラウザでも、ricdom-ui の CSS は portal の子孫に no-drag を配る
+  // (そのブラウザでは効果が無い。Electron で効く)
+  it('1b. ricdom-ui の CSS は、どのブラウザでも portal の子孫に -webkit-app-region: no-drag を配る', () => {
+    const body = ricdomRuleBody(':where([data-ricdom-role="portal"]) *');
+    expect(body, '規則がある').not.toBeNull();
+    expect(body).toMatch(/-webkit-app-region:\s*no-drag;/);
   });
 
   it('2a. openAt(要素) で開いたあと、その要素を含むスクロール領域をスクロールすると閉じる', async () => {

@@ -7,6 +7,7 @@ import { createApp } from '../../src/app.js';
 import { createUiScrollPane, type ScrollPaneFollow } from '../../src/ui/scrollPane.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
+import { expectScrollTop } from '../_helpers/scroll.js';
 
 injectStyles(document);
 
@@ -54,7 +55,7 @@ describe('実ブラウザ: createUiScrollPane', () => {
     handle.renderNow();
     await flush(50);
 
-    expect(el.scrollTop).toBe(50); // 追従しない
+    expectScrollTop(el, 50, '追従しない');
   });
 });
 
@@ -96,14 +97,14 @@ describe('実ブラウザ: createUiScrollPane は、内容が増え続けてい�
     const before = el.scrollTop;
     el.scrollTop = before - 100; // その間に、ホイール 1 目盛りぶん上へ
     await frames(3);
-    expect(el.scrollTop, '上へ動かした位置のまま').toBe(before - 100);
+    expectScrollTop(el, before - 100, '上へ動かした位置のまま');
 
     // 内容が増え続けても、離れたままでいられる
     for (let i = 0; i < 5; i++) {
       append();
       await frames(2);
     }
-    expect(el.scrollTop).toBe(before - 100);
+    expectScrollTop(el, before - 100, '内容が増え続けても離れたまま');
     handle.unmount();
   });
 
@@ -115,7 +116,7 @@ describe('実ブラウザ: createUiScrollPane は、内容が増え続けてい�
       await frames(2); // scroll イベントが届く
       append();
       await frames(2);
-      expect(el.scrollTop, `${step} 回目: 戻されていない`).toBe(end - 40 * step);
+      expectScrollTop(el, end - 40 * step, `${step} 回目: 戻されていない`);
     }
     handle.unmount();
   });
@@ -173,19 +174,19 @@ describe('実ブラウザ: createUiScrollPane は、内容が増え続けてい�
     };
     prepend();
     await frames(3);
-    expect(el.scrollTop, '前提: 上端を追っている').toBe(0);
+    expectScrollTop(el, 0, '前提: 上端を追っている');
 
     el.scrollTop = 40;
     await frames(2);
     prepend();
     await frames(3);
-    expect(el.scrollTop, '下へ離れたら戻されない').toBe(40);
+    expectScrollTop(el, 40, '下へ離れたら戻されない');
 
     el.scrollTop = 10;
     await frames(2);
     prepend();
     await frames(3);
-    expect(el.scrollTop, '上端の近くへ戻ると再開').toBe(0);
+    expectScrollTop(el, 0, '上端の近くへ戻ると再開');
     handle.unmount();
   });
 
