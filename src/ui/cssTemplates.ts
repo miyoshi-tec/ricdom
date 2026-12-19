@@ -586,10 +586,15 @@ const SCROLLBAR_CSS = (): string => `
 //   - 上限の行数は inline の `--ric-textarea-max-rows`。渡されなければ `var()` が無効になり、
 //     max-height は初期値 (none = 上限なし) になる
 //   - 手動リサイズのつまみは出さない: 高さは中身で決まるので、つまみで変えても次の入力で戻る
+// `.ric-textarea` の `margin: 0` (2.0.0-alpha.54): Firefox 141 は textarea に上下 1px の margin を付ける
+// (Chromium と WebKit は 0)。md-editor は色付きの文字 (ミラー) を textarea に重ねて top: 0 に置くので、Firefox では
+// 文字がカーソルと選択より 1px 上に描かれていた。外の余白もブラウザ既定に任せない (alpha.32 の方針。
+// tests/browser/uiBrowserDefaults.test.ts の margin の走査)。
 const TEXTAREA_CSS = (): string => `
 .ric-textarea {
   display: block;
   width: 100%;
+  margin: 0;
   padding: ${py} ${px};
   border: ${b1};
   border-radius: ${r};
