@@ -296,7 +296,7 @@ The returned `App` is the state plus these members. Do not use their names as st
 | Member | Meaning |
 |---|---|
 | `app.refs` | `ReadonlyMap<string, Element>` of the elements with a `ref` |
-| `app.renderNow()` | draws now, synchronously. For measuring right after a change |
+| `app.renderNow()` | draws now, synchronously. For measuring right after a change. Called while the app is drawing (from an event the drawing caused, such as a blur), it draws right after that drawing ends, not inside it |
 | `app.nextRender()` | a promise for the next scheduled draw. It never resolves if none is scheduled |
 | `app.render` | assign a new render function to replace the screen |
 | `app.unmount()` | stops the app, disposes its components and removes what it drew from the page |
@@ -632,7 +632,7 @@ app.rename.open = true;
 
 A dialog has no place on the page: do not call it in `render` (the development build warns: `…has no place on the page`). Give its props and content when you make it; functions follow the state. The content is built the first time it opens and stays in the page, as it was, while it is closed; its functions are not called then. Opening it draws the content with the state of that moment. Do not write `(s) => s.dlg.open && …`: it is not needed, and it does not take the content out. The buttons in `actions` do not close it by themselves. There is no `alert` or `confirm` helper.
 
-**Closed content.** The same holds for a menu, a popover, a collapse box, an accordion item and the side panel of a splitter: the content is built the first time the component opens, stays in the page as it was while it is closed, and is drawn with the current state when it opens again.
+**Closed content.** The same holds for a menu, a popover, a collapse box, an accordion item, the side panel of a splitter and a folder of the tweak panel: the content is built the first time the component opens, stays in the page as it was while it is closed, and is drawn with the current state when it opens again.
 - Read values from the state, not from a `<form>`: inside a form, the fields of a component opened once and closed are submitted with their values from the moment it closed, and an empty `required` field there stops the submission. A component never opened has no fields in the page.
 - A video or sound in the content keeps playing after closing in Chromium: pause it in `onOpenChange`.
 - To take the content out of the page: stop drawing the component in `render` (`s.showBox && s.box()`), or put a new dialog, menu or popover in the state (`app.dlg = createDialog(…)`).
@@ -811,10 +811,10 @@ app.tabs.value = 'chart';     // switches
 - `value?: string[]` — the keys of the open items, for example `['general']`
 - `onValueChange?: (next: string[], detail: { reason: 'user' | 'api'; key?: string }) => void` — `next` is the whole array; `detail.key` is the item that was clicked (absent when your code changed `value`)
 
-**`createUiCollapseBox(props?, ...children)`**: shows and hides its content with an animation. It has no button of its own: you write the button and change `open`. The time is the theme's `--ric-duration`; for another time, set `--ric-duration` on an element around it. Its content is built the first time it opens; a closed box keeps it in the page, `inert` and hidden, as it was when it closed. Nothing waits for the animation: no timer is needed to match it.
+**`createUiCollapseBox(props?, ...children)`**: shows and hides its content with an animation. It has no button of its own: you write the button and change `open`. The time is the theme's `--ric-duration`; for another time, set `--ric-duration` on an element around it. Its content is built the first time it opens; a closed box keeps it in the page, `inert` and hidden, as it was when it closed. A box that is drawn open as a new element opens with the animation: a new row's box, and every open box at the app's first render (page load). Nothing waits for the animation: no timer is needed to match it.
 
 `CollapseBoxProps`:
-- `key?: string` — only if one box is drawn at several places: a different key at each place
+- `key?: string` — only if one box is drawn at several places: a different key at each place. It is also the key of the drawn element, so each place keeps its own element when rows are added, removed or moved
 - `open?: boolean` (default `false`)
 - `direction?: 'vertical' | 'horizontal' | 'both'` (default `'vertical'`)
 - `id?: string`
@@ -897,8 +897,8 @@ createApp('#app', {
 - `maxlength?: number`
 - `summary?: string | RicNode` — folder: text in the header while it is closed
 - `keys?: TweakKeys` — folder: the same for its properties
-- `rows?: RicNode[]` — folder: your own rows at its end
-- `get?: () => unknown` — the value of a row that is not in `data`
+- `rows?: RicNode[]` — folder: your own rows at its end. Drawn only while the folder is open
+- `get?: () => unknown` — the value of a row that is not in `data`. Not called while its folder is closed
 - `set?: (v: unknown) => void` — what to do with a new value
 
 ```js
@@ -1102,7 +1102,7 @@ animated(() => { app.rows = [...app.rows].reverse(); });
 **With the components.**
 
 - The components move with the same two variables. Set them on an element (`style: { '--ric-duration': '0.5s' }`) to change the time of everything inside it. The hover and press colors of buttons, inputs and tabs change in a fixed short time.
-- Nothing waits for an animation: the state, the page and the focus agree from the render that opens or closes a component. A closed dialog, menu, popover or tooltip stays in the page without its `--open` class, and a closed dialog, menu, popover or collapse box is `inert`. In a test, look for `[role="dialog"]:not([inert])` or `.ric-dialog--open`, not for the element.
+- Nothing waits for an animation: the state, the page and the focus agree from the render that opens or closes a component. A closed dialog, menu, popover or tooltip stays in the page without its `--open` class, and a closed dialog, menu, popover or collapse box is `inert`. In a test, look for `[role="dialog"]:not([inert])` or `.ric-dialog--open`, not for the element. A page-wide query also finds the controls inside closed components (the ✕ of a closed dialog or of a closing toast); `:not([inert] *)` excludes them: `button:not([inert] *)`.
 - The content of a dialog, menu, popover, collapse box and accordion item is built the first time it opens and stays in the page while it is closed. Your CSS may animate it: `.line { animation: rise var(--ric-duration) var(--ric-easing) backwards; }` plays each time the dialog opens.
 - `@media (prefers-reduced-motion: reduce)` is built in: `ricdom-ui.css` sets `--ric-duration` to `0s` everywhere under it, so the components open and close without moving, and the busy `uiProgress()` stands still. Write nothing for them. Motion you wrote with `var(--ric-duration)` stops too, view transitions with the CSS above included. A time of your own (`animation: pop 450ms`, `infinite`, `el.animate`) is yours to stop: `@media (prefers-reduced-motion: reduce) { .badge { animation: none; } }`, or `if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate(…)`.
 - When a keyed list changes its order, some elements are moved in the DOM. In browsers with `Element.moveBefore` (Chrome and Edge 133, Firefox 144) their CSS animations and transitions continue (since `2.0.0-alpha.52`). In Safari, in older browsers, and for the one element that contains the keyboard focus, they restart. Where that matters, place moving things with `transform` instead of changing their order.

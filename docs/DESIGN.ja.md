@@ -277,7 +277,7 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **テスト**: `tests/browser/closedContent.test.ts` (46 件: 開き直し 37、中身を作らない・呼ばない 6、フォームの事実 2、フォーカス 1)、`tests/island.test.ts` (島の切り替え 3)。WebKit でも通る。
 - **サイズ** (gzip): コア 5,342 → 5,479 B (+137)、ui 26,089 → 26,260 B (+171、85 全体では alpha.52 から −502)。
 
-### 85.5 tweakPanel の folder: 現状の問題点と改善の方向性 (2026-12-19、alpha.54 の検討課題)
+### 85.5 tweakPanel の folder: 現状の問題点と改善の方向性 (2026-12-19、alpha.54 で採用・実施)
 
 オーナー「tweakPanelについては、alpha.53では現状の問題点と改善の方向性を整理し、設計書に記録するところまでとしてください。」「対応はalpha.54の検討課題とします。」alpha.53 では本体を変えていない。
 
@@ -294,6 +294,15 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
   - 利用アプリ (v2 で tweakPanel を使うのは 1 本、`openFolders` と `onOpenFoldersChange` で開閉を持つ) のテストが、閉じた folder の中の行 (`data-ricdom-tweak-key`) を探していないか。そろえると、一度も開いていない folder の行は見つからなくなる。
   - 行の多いパネルで、閉じた folder を止めたときの再描画の差 (§85.4 と同じ計り方)。
   - 閉じている間に state を変えて開き直すテスト (§85.4 の 37 件と同じ形) を folder にも足す。
+- **alpha.54 で行ったこと** (2026-12-19、オーナー「tweakPanelの改善は採用してください。」): 上の「改善の方向性」のとおり 6 部品にそろえた。
+  - `buildFolder` は、開いているときだけ `buildRows` と folder の `rows` を並べ、閉じている間は `ric-tweak-folder__body-inner` を島にする。API と部品が持つ状態は増えていない (開閉は今の `openFolders`)。一度も開いていない folder の行は文書に無い。入れ子の folder は、親が閉じていれば作られない。閉じている間は `keys` の `get` を呼ばない。`keys` を関数で渡したときの、その関数は今までどおり毎回呼ぶ (部品の props の決まり)。見出し (ラベル・summary・`aria-expanded`) は閉じていても毎回今の state で描く。
+  - 確かめたこと: 利用アプリ (1 本) のテストは DOM を見ず、閉じた folder の行を探す所は無い (コードを読んだだけ)。再描画は、閉じた folder の多いパネル (10 folder × 200 行) で 1 回あたり約 16〜18 ms → 0.1〜0.2 ms (Chromium 140・WebKit 26、各条件 1 回の計測)。全部開いているときは前後で差なし。テストは `tests/browser/tweakFolderClosed.test.ts` (13 件、§85.4 の 6 順番と同じ形)。
+  - フォーカス: 試作では、閉じた folder の中にフォーカスが残る穴 (state で閉じて、値を変えて同じ処理で開き直すと古い値のまま) を部品の中で直していた。同じ穴が accordion・collapseBox・splitter・menu・popover にもあった (dialog は alpha.53 の `leave` で直していた) ので、alpha.54 でコアの 1 か所に移した: コアが要素に `inert` を付けた描画の最後に、その中にフォーカスがあれば `blur()` する (`src/dom.ts` の `patchAttributes` が inert を付けた要素を覚え、`src/app.ts` の `doRender` の最後で確かめる。`inert` の値が前の描画と変わった要素だけ)。描画の途中 (patch の中) で外す形を一度入れたが、blur の処理がその場で同期に走り、そこからアプリが `renderNow()` を呼ぶと描きかけの木の上で描画が入れ子に走り、外側の描画が古い木を前の木として覚えて DOM と食い違ったので (`tests/browser/blurAfterRender.test.ts`)、描画の最後に移した。
+  - 描画の中で描画しない: dialog の `leave()` が開いたボタンへフォーカスを戻す `focus()` も描画の途中 (`renderPortal` の中) で走り、欄の blur やボタンの focus の処理が `renderNow()` を呼ぶと、同じく入れ子の描画で DOM と前の木が食い違った (alpha.53 から)。フォーカスを動かす呼び出しを 1 つずつ動かす代わりに、`src/app.ts` の `doRender` を 1 か所で守る: 描画の途中に呼ばれた描画 (renderNow・render の差し替え) はその場では描かず印を付け、描画が終わった直後にもう一度描く。続けて描くのは 10 回までで、残りは次のフレーム (scheduleRender) に回し、開発用のビルドで知らせる (render の中で renderNow() を呼ぶ誤りで画面が固まらないように。alpha.53 まではスタックが尽きて例外)。予約した描画は rAF / setTimeout から来るので入れ子にならない。テストは `tests/browser/renderInsideRender.test.ts` と `tests/renderNowNested.test.ts`。
+  - この守りを入れたあと、閉じた中身のフォーカスを inert を付けたその場で外す形 (小さい、本番 gzip で 33 B 少ない) に戻せるかを確かめた。入れ子の描画は起きなくなるが、blur の処理が描きかけのページの上で、前の描画の関数で走る (`blurAfterRender.test.ts` の 3 件目が `'A A'`、描画の最後で外す形は `'B B'`)。ブラウザが次のフレームで外すときと同じ「描き終えたページ・いちばん新しい関数」にそろえるため、描画の最後で外す形を残した。部品ごとの処理 (tweakPanel の試作の分と dialog の `leave` の分) は消した。テストは `tests/browser/focusLeavesInert.test.ts` (7 部品、ほかに外のフォーカスに触らない 2 件)。
+  - 既存のテストで直したもの: 一度も開いていない folder の行を前提にしていた 3 件 (`tests/ui/tweakPanel.test.ts` 2 件、`tests/browser/uiTweakPanel.test.ts` 1 件) と、行を数える 2 件 (`tests/browser/uiControlFont.test.ts`。folder を開いて描くようにし、summary は閉じた folder を 1 つ置いて確かめる)。確かめる中身は変えていない。
+  - 資料: SPEC §10.3 (closed content) と §10.3.3b・§10.6、GUIDE §7・§8、llms-full の Closed content と `TweakKeyOverride`。
+  - 問題点 4 (CSS の共有) は今回はしていない。CSS の B 案の版で決める。
 
 ## 84. class の配列に false / null / undefined を入れられる: 実行時・型・資料をそろえる (2026-12-18、2.0.0-alpha.52、オーナー「class配列の型については、実行時の挙動と型定義・資料を一致させる方針に賛成します。」)
 

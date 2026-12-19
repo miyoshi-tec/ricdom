@@ -68,6 +68,20 @@ export const holdFocus = (el: Element | null): void => {
   heldFocus = el;
 };
 
+// この描画で inert を付けた要素 (2.0.0-alpha.54、設計書 §85.5)。閉じた部品 (dialog・menu・accordion など) は
+// 中身を inert にする。中の入力欄にフォーカスがあると、ブラウザは次のフレームで外すが、それまでの描画では
+// 欄が編集中とみなされ (shouldSkipValueReapply)、同じ処理の中で値を変えて開き直すと古い値のまま残る (開き直すと
+// inert が外れ、フォーカスは残り続ける)。そこで app.ts が、描画が全部終わってから、フォーカスがこれらの要素の
+// 中にあれば外す (ブラウザが次のフレームで外すのと同じく、ページはその描画を終えたもので、呼ばれる処理はその描画で
+// 付けた関数)。inert を付けたその場で外すと、blur / focusout の処理が描きかけのページの上で走り、中の欄の onblur は
+// まだ前の描画の関数のまま (欄の属性は、祖先の inert のあとで描く) だった。
+let inerted: Element[] = [];
+export const takeInerted = (): Element[] => {
+  const out = inerted;
+  inerted = [];
+  return out;
+};
+
 const shouldSkipValueReapply = (el: Element): boolean => {
   if (typeof document === 'undefined') return false;
   return (el === document.activeElement || el === heldFocus) && EDITABLE_TAGS.has(el.tagName);
@@ -365,6 +379,10 @@ const patchAttributes = (prevNormalized: NormalizedElement, nextNormalized: Norm
         el.removeAttribute(key);
       } else {
         applyPlainAttr(el, key, val);
+        // inert を付けた要素を覚える (2.0.0-alpha.54、設計書 §85.5)。中にフォーカスがあれば、描画が終わってから
+        // app.ts が外す (takeInerted の定義直前のコメント)。inert の値が前の描画と変わったときだけ覚える
+        // (この分岐の外では呼ばれない)。
+        if (key === 'inert' && val) inerted.push(el);
       }
     }
   }

@@ -79,3 +79,22 @@ describe('実ブラウザ: createTheme はアプリのマウント先に当た�
     expect(layer.hasAttribute('data-ricdom-theme')).toBe(false);
   });
 });
+
+// 資料に書く事実 (SPEC §8、2.0.0-alpha.54): コアの style の書き込み (render の `style: { '--x': … }`) は priority なしの
+// setProperty。ほかのコードが同じ要素の同じカスタムプロパティに !important を書いていると、WebKit はその値を残し、
+// Chromium (と Firefox) は render の値で置き換える。ricdom 自身は !important を書かない。テーマ (applyTheme) は消してから書く。
+describe('コアの style の書き込みと、外のコードが書いた !important (事実)', () => {
+  it('WebKit は !important の値を残し、ほかのブラウザは render の値で置き換える', () => {
+    mount();
+    const app: any = createApp('#a', { v: 'red' } as any, (s: any) => ({ tag: 'div', class: 'x', style: { '--x': s.v } }));
+    const el = document.querySelector('#a .x') as HTMLElement;
+    expect(el.style.getPropertyValue('--x')).toBe('red');
+    el.style.setProperty('--x', 'rgb(9, 9, 9)', 'important');
+    app.v = 'blue';
+    app.renderNow();
+    const isWebKit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent);
+    expect(el.style.getPropertyValue('--x')).toBe(isWebKit ? 'rgb(9, 9, 9)' : 'blue');
+    expect(el.style.getPropertyPriority('--x')).toBe(isWebKit ? 'important' : '');
+    app.unmount();
+  });
+});

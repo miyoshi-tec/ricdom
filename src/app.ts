@@ -12,7 +12,7 @@
 //     Proxy の 1 段目/2 段目追跡ルールの対象外)。
 
 import type { App, CreateAppOptions, Host, RenderFn, RicElementNode, RicNode, Part } from './types.js';
-import { buildDomNode, holdFocus, patchChildren } from './dom.js';
+import { buildDomNode, holdFocus, patchChildren, takeInerted } from './dom.js';
 import { createRenderScheduler } from './scheduler.js';
 import { bakedDevMode, createReactiveState, isDevMode, toRaw } from './reactivity.js';
 
@@ -291,7 +291,8 @@ const createResolvedApp = <S extends object>(
   // 浮かぶ部品の中身の中で呼ばれた部品も「描く」(2.0.0-alpha.53。alpha.48〜52 は render 関数の間だけで、
   // dialog の中身に入れた tabs などが「render の外で変える」呼び方として扱われ、描かれなかった)
   let isRendering = false;
-  const doRender = (): void => {
+  // 1 回の描画 (render 関数 → target の patch → portal の patch → フォーカス → refs)。入口は下の doRender だけ
+  const drawOnce = (): void => {
     if (isDestroyed) return;
 
     isRendering = true;
@@ -355,6 +356,49 @@ const createResolvedApp = <S extends object>(
       pendingResolve = null;
       pendingPromise = null;
       resolve();
+    }
+
+    // この描画で inert を付けた要素の中にフォーカスがあれば外す (2.0.0-alpha.54、dom.ts の takeInerted の
+    // 定義直前のコメント)。ブラウザが次のフレームですることを、次の描画より前にする。
+    // 置き場所は 1 回の描画の最後: blur の処理は、描き終えたページと、この描画で付けた関数で走る。そこから
+    // アプリが renderNow() を呼んでも、下の doRender が、この描画のあとに回す。上のフォーカスを戻す処理より後にする:
+    // 戻す処理は、描き直しで外れたフォーカスを元の要素へ戻すもの。
+    // 先に外すと、外した欄へ戻そうとして無駄な focus() を呼ぶ (inert の中なので戻らない)。最後に確かめれば、
+    // 戻す処理が何をしても、inert の中にフォーカスは残らない。
+    const active = document.activeElement as HTMLElement | null;
+    if (takeInerted().some((el) => el.contains(active))) active!.blur();
+  };
+
+  // 描画の中で描画しない (2.0.0-alpha.54、設計書 §85.5)。描画の途中で部品がフォーカスを動かすと (dialog を閉じて
+  // 開いたボタンへ戻す、閉じた中身のフォーカスを外す)、blur / focus の処理がその場で同期に走る。そこからアプリが
+  // renderNow() を呼ぶと、描きかけの木の上で描画が入れ子に走り、外側の描画が古い木を「前の木」として覚えて、DOM と
+  // state が食い違った。そこで、描画の途中に呼ばれた描画 (renderNow・render の差し替え) はその場では描かず印だけ付け、
+  // 描画が終わった直後にもう一度描く。予約した描画 (scheduler) は rAF / setTimeout から来るので、描画の途中には来ない。
+  // 続けて描くのは 10 回まで: 描くたびに描画の中から renderNow() が呼ばれ続ける (render 関数の中で renderNow() を
+  // 呼ぶなど) と終わらないので、残りは次のフレームに回し、開発用のビルドで知らせる。止めずに次のフレームへ回すのは、
+  // 頼まれた描画を捨てないため (次のフレームでまた最大 10 回描く。フレームの間に画面が更新されるので、固まらない)。
+  // alpha.53 までは、入れ子に描き、終わらないときはスタックが尽きて例外になっていた。
+  let drawing = false;
+  let drawAgain = false;
+  const doRender = (): void => {
+    if (drawing) {
+      drawAgain = true;
+      return;
+    }
+    drawing = true;
+    try {
+      let count = 0;
+      do {
+        drawAgain = false;
+        drawOnce();
+      } while (drawAgain && ++count < 10);
+    } finally {
+      drawing = false;
+    }
+    if (drawAgain) {
+      drawAgain = false;
+      (bakedDevMode ?? isDevMode()) && console.warn('ricdom: renderNow() was called during every drawing 10 times in a row. The next drawing waits for the next frame. Do not call renderNow() in render.');
+      scheduleRender();
     }
   };
 

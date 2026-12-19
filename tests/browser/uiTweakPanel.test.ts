@@ -141,8 +141,8 @@ describe('実ブラウザ: createUiTweakPanel の閉じた folder は inert (フ
     // クローズアニメーション (grid-template-rows) を温存するため display は grid のまま
     expect(getComputedStyle(body).display).toBe('grid');
     expect(body.getBoundingClientRect().height).toBe(0);
-    // 中の要素はレイアウトボックスを持ち続ける (inert なので操作・AX からは除外される)
-    expect(body.querySelector('input')).not.toBeNull();
+    // 一度も開いていない folder は行を作らない (2.0.0-alpha.54、閉じた中身は 6 部品と同じ。設計書 §85.5)
+    expect(body.querySelector('input')).toBeNull();
 
     await userEvent.click(header);
     await flush();
@@ -156,6 +156,8 @@ describe('実ブラウザ: createUiTweakPanel の閉じた folder は inert (フ
     expect(getComputedStyle(body).display).toBe('grid');
     await flush(400);
     expect(body.getBoundingClientRect().height).toBe(0);
+    // 開いて閉じた folder の行は文書に残り、レイアウトボックスを持ち続ける (inert なので操作・AX からは除外される)
+    expect(body.querySelector('input')).not.toBeNull();
   });
 });
 

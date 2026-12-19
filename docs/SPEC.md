@@ -390,6 +390,9 @@ rule that applies everywhere). The exemption is scoped to `value` only — `chec
 destroy in-progress keystrokes. Once the element loses focus, the next render re-syncs
 `value` normally. An element that had focus when the render began, and lost it only because
 the render moved it, still counts as focused for this rule (`2.0.0-alpha.38`, §2.2).
+A render that puts `inert` on an element that contains the focused element calls `blur()` on it
+at the end of that render, after the page is updated (`2.0.0-alpha.54`, §10.3 closed content); only
+elements whose `inert` changed from the previous render are checked.
 
 **Consequence for programmatic insertion while focused (App-C, one of pilots 5-7,
 2.0.0-alpha.8)**: because the guard makes the live DOM authoritative for `value` while an
@@ -685,7 +688,12 @@ single render.
 
 - `app.renderNow()` cancels any pending scheduled render and renders **synchronously,
   immediately**. Use it when you need "definitely rendered by the time this line returns"
-  and don't care whether anything was actually pending.
+  and don't care whether anything was actually pending. A `renderNow()` called while the app is
+  drawing (from an event that the drawing caused, such as a `blur`) draws right after that drawing
+  ends, not inside it (`2.0.0-alpha.54`; up to `2.0.0-alpha.53` it drew inside it, and the page
+  could stay out of step with the state). If every drawing calls it again (a `renderNow()` in
+  `render`), ricdom draws 10 times in a row, then leaves the rest to the next frame and warns in
+  the development build.
 - `app.nextRender()` returns a `Promise<void>` that resolves once the **next scheduled
   render actually completes**. If no render is currently scheduled, the promise never
   resolves — it observes a pending render, it does not force one. Use it in tests/E2E code
@@ -1718,6 +1726,16 @@ inline property you set yourself (`el.style.setProperty('--app-accent', ...)`,
 applied goes in `vars`. A `createTheme` puts back, when it is removed, the `--ric-*` properties
 the element had before (FACT at the top of this section); `applyTheme` keeps no such record.
 
+**`!important` (`2.0.0-alpha.54`).** A theme also replaces a `--ric-*` property that the element
+has with `!important`: it removes that property and writes the theme's value (without
+`!important`). Up to alpha.53, WebKit (Safari) kept the `!important` value while the theme was
+applied: WebKit does not change a custom property that has `!important` when
+`style.setProperty(key, value)` is called without a priority, while Chromium and Firefox replace
+it. ricdom's own `style` writes in a render (`style: { '--x': s.v }`) still use `setProperty`
+without a priority: they do not remove an `!important` that other code set on the same property
+of the same element. In WebKit that value stays; in Chromium and Firefox the render's value
+replaces it. ricdom itself never writes `!important`.
+
 ### `color-scheme` and native controls
 
 Because `applyTheme` sets the `color-scheme` CSS property (not just a `--ric-*` variable),
@@ -2245,11 +2263,12 @@ setting on, every part opens and closes without moving, and so does an app's own
 
 ### FACT: closed content (`2.0.0-alpha.53`)
 
-The content of a dialog, a menu, a popover, a collapse box, an accordion item and the side panel
-of a splitter is built the first time the part opens, and stays in the page when it closes. While
-the part is closed, its content is not drawn: the functions of the content (`(s) => …` as a child,
-the `children` of an accordion item, `side` of a splitter) are not called, and the content stays
-as it was when the part closed — it is also what shows during the closing animation. Opening the
+The content of a dialog, a menu, a popover, a collapse box, an accordion item, the side panel
+of a splitter and a folder of a tweak panel (from `2.0.0-alpha.54`) is built the first time the
+part opens, and stays in the page when it closes. While the part is closed, its content is not
+drawn: the functions of the content (`(s) => …` as a child, the `children` of an accordion item,
+`side` of a splitter, the rows of a folder with its `keys[k].get` and `keys[k].rows`) are not
+called or not drawn, and the content stays as it was when the part closed — it is also what shows during the closing animation. Opening the
 part draws the content again with the state of that moment. A tooltip's `content` is drawn while
 hidden too: it is the description its target refers to.
 
@@ -2270,10 +2289,20 @@ hidden too: it is the description its target refers to.
 - **The content may hold parts.** A collapse box, tabs or an accordion inside a dialog, a menu or a
   popover is drawn there. Up to `2.0.0-alpha.52` such a part was taken for a call outside render
   and drew nothing.
+- **Focus leaves a closing part at once** (`2.0.0-alpha.54`). When a draw puts `inert` on an
+  element (a part closes) and the focus is inside it, ricdom removes the focus at the end of that
+  draw, after the page is updated (the browser does it at the next frame). A field closed with the
+  focus in it is then not taken as being edited (§2.4, the editing guard), so changing its value
+  and opening the part again in the same task shows the new value. The field gets its `blur`
+  event at that point, as when the user leaves it; the handler may change the state and call
+  `app.renderNow()`. Up to `2.0.0-alpha.53` only a dialog did this, in the middle of the draw; in
+  the other parts the field kept the old value.
 
 Up to `2.0.0-alpha.52`, a closed dialog, menu, popover and collapse box had no content in the page,
 the content of a closed dialog was built at every draw and dropped, and a closed accordion item
-and splitter side panel were drawn with the state of every draw.
+and splitter side panel were drawn with the state of every draw. Up to `2.0.0-alpha.53`, the rows
+of a tweak folder were in the page from the start and drawn at every draw, also while the folder
+was closed.
 
 ### FACT: a floating part keeps its own elements (`2.0.0-alpha.53`)
 
@@ -2740,7 +2769,7 @@ treatment as the rest of this table.
 | `createUiTabs(props)` | `role="tablist"`/`"tab"`/`"tabpanel"`, `aria-selected`, roving `tabindex` (active tab `0`, others `-1`). **Automatic activation**: `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown` move focus *and* switch the active tab in the same step (not focus-only); `Home`/`End` jump to the first/last tab. Props: `items` (required), `value`, `onValueChange(next)`, `variant`; no children. `value` is the key of the selected tab (§6), by default the first one. A `value` that is not in `items` shows the first tab, and `s.tabs.value` stays as given. `variant: 'line' \| 'pill'`. See §10.3.1b for the panel-less (no `TabItem.children`) mode |
 | `createUiSplitter(props?, ...children)` | Two-pane resizable layout: `side` is the content of the panel that has a size, the children are the rest, `placement: 'left' \| 'right' \| 'top' \| 'bottom'` is where the side panel goes. The divider is `role="separator"` + `aria-orientation` + `aria-valuenow`/`aria-valuemin`/`aria-valuemax` (the last omitted without `maxSize`) + `tabIndex: 0`; resizes by dragging with a mouse, a finger or a pen (pointer events; the divider has `touch-action: none`, `2.0.0-alpha.47` — before, a finger did not move it) or with the arrow keys (10px per keypress, in the direction that grows the side panel). Values: `size` in px (default 240) and `open`, whether the side panel is shown (default `true`) (§6). `onSizeChange(next)` fires once per drag (on `pointerup` or `pointercancel`) or once per keypress, never during a drag, and only when the size really changed; if `size` is a function of your state and the handler does not take the new size, the panel goes back. The size shown is always between `minSize` (60) and `maxSize`; when `maxSize` is smaller than `minSize`, `minSize` wins; `s.split.size` is the value as given (FACT below). The collapse button (`collapsible: false` removes it) gets `aria-label: 'Expand' \| 'Collapse'` and reports through `onOpenChange(next)` |
 | `createUiScrollPane(props?, ...children)` | A scrollable container that auto-follows new content at the `follow: 'bottom' \| 'top' \| 'none'` edge (within `threshold` px) unless the user has scrolled away from it — no ARIA role of its own (it's a plain `overflow: auto` region, not a live-region announcer). All other props go to its `<div>`. The children are the content; content that grows with the state is given as a function (`createUiScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…))`, §6 rule 3). `s.pane.scrollToBottom()`/`scrollToTop()` force a scroll regardless of the current follow state |
-| `createUiCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`) with **no trigger of its own** — unlike `createUiAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with), and your handler opens it: `s.box.open = true`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (§10.3 FACT). It grows and shrinks like the accordion: a CSS grid row (column for `'horizontal'`) from `0fr` to `1fr` around an inner `.ric-collapse-box__inner`, with nothing measured (`2.0.0-alpha.53`). The time and easing are the theme's `--ric-duration` / `--ric-easing`; for another time, set `--ric-duration` on an outer element. A closed box stays in the page with its content (built the first time it opens and not drawn while closed, §10.3 closed content): it has `inert`, height (width) 0 and, after the closing animation, `visibility: hidden`; `.ric-collapse-box--open` marks an open one, and `data-ricdom-visible` is `'true'` / `'false'` as `open` is. Nothing waits for the animation to end. Up to `2.0.0-alpha.52` it measured the content, wrote the height inline, waited for `transitionend` with a 700ms safety timer, took a closed box's content out of the page, and had `duration`, `easing` and `isAnimating()` (removed in `2.0.0-alpha.53`) |
+| `createUiCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`) with **no trigger of its own** — unlike `createUiAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with), and your handler opens it: `s.box.open = true`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (§10.3 FACT). That `key` is also the element key of the box drawn there (`2.0.0-alpha.54`; it is compared with the keys of its siblings like any key, §2.2): in a list, a new row's box is a new element and does not take the element of a sibling without a key. Up to `2.0.0-alpha.53` the `key` was used only for the `id`, so a box added before a sibling without a key could take that sibling's element and appear open without the animation. It grows and shrinks like the accordion: a CSS grid row (column for `'horizontal'`) from `0fr` to `1fr` around an inner `.ric-collapse-box__inner`, with nothing measured (`2.0.0-alpha.53`). The time and easing are the theme's `--ric-duration` / `--ric-easing`; for another time, set `--ric-duration` on an outer element. A closed box stays in the page with its content (built the first time it opens and not drawn while closed, §10.3 closed content): it has `inert`, height (width) 0 and, after the closing animation, `visibility: hidden`; `.ric-collapse-box--open` marks an open one, and `data-ricdom-visible` is `'true'` / `'false'` as `open` is. A box drawn open as a new element opens with the animation (CSS `@starting-style`): a new row's box, and every open box at the app's first render, so at page load an open box grows from 0. Nothing waits for the animation to end. Up to `2.0.0-alpha.52` it measured the content, wrote the height inline, waited for `transitionend` with a 700ms safety timer, took a closed box's content out of the page, and had `duration`, `easing` and `isAnimating()` (removed in `2.0.0-alpha.53`) |
 | `createUiAccordion(props)` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden` (as of `2.0.0-alpha.23`). Props: `items` (required), `value`, `onValueChange(next, detail)`, `multi`; no children. `value` is the array of the keys of the open items, by default `[]` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
 
 ### FACT: `size` of a splitter is the value as given (`2.0.0-alpha.45`)
@@ -2828,7 +2857,9 @@ bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body
 - Consequence for tests: an E2E step that fills an input inside a *closed* folder no longer
   reaches it — open the folder (click the header, wait for `inert` to clear) before
   interacting, exactly as a user would (App-M rewrote three such steps when adopting
-  `2.0.0-alpha.23`).
+  `2.0.0-alpha.23`). From `2.0.0-alpha.54`, a folder never opened has no rows in the page at
+  all, so a step that looks for its field finds nothing; a nested folder is reached by opening
+  its parent first.
 - Why not `hidden`: the library's own `display: grid` rule is an author rule and outranks
   the user-agent `[hidden] { display: none }`, and `hidden` has no accessibility semantics
   of its own — so through `2.0.0-alpha.22` a closed body was still rendered, its inputs were
@@ -2838,8 +2869,10 @@ bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body
   `aria-expanded="false"` on the header), not `[hidden]`.
 - From `2.0.0-alpha.53`, an accordion item's content is built the first time it opens, and is not
   drawn while the item is closed (§10.3, closed content): a test that fills an input of an item
-  opens it first. A tweak folder body is drawn while closed: its fields are in the page from the
-  start and carry the values of the state at every draw, also inside a closed folder.
+  opens it first. A tweak folder is the same from `2.0.0-alpha.54`: its rows are built the first
+  time it opens and keep the values from the moment it closed. Up to `2.0.0-alpha.53` a folder's
+  fields were in the page from the start and carried the values of the state at every draw, also
+  inside a closed folder.
 
 ### 10.4 Stateless — text
 
@@ -2908,7 +2941,8 @@ with a `get`. Rows declared this way (key present in `keys`, absent from `data`)
 *after* all of `data`'s own rows, in the order they appear in `keys`. If `get` (or `set`)
 throws, `createUiTweakPanel` logs `console.error` and continues rendering (`get` falls back
 to `undefined` for that render) — a broken hook degrades one row, it does not break the
-panel.
+panel. A `get` of a row inside a closed folder is not called (`2.0.0-alpha.54`, §10.3 closed
+content); it is called at each draw while the folder is open.
 
 #### FACT: `keys[k].rows` — per-folder Tier 3
 
@@ -2916,7 +2950,8 @@ A folder-shaped `keys` entry (the property's value is a plain object) may also c
 own `rows: RicNode[]`, appended at the end of that specific folder's body — distinct from
 the panel-level `rows` prop, which only ever appends to the very end of the whole panel.
 Use this to put a hand-built row (e.g. a "reset this section" button) inside a particular
-folder rather than at the panel's outer edge.
+folder rather than at the panel's outer edge. Like the other rows, they are drawn only while the
+folder is open; while it is closed they stay as they were at closing (`2.0.0-alpha.54`).
 
 #### FACT: a folder is a `<button aria-expanded>` + `<div role=region inert>`, not `<details>` (v1→v2 parity audit #15)
 
@@ -2948,6 +2983,8 @@ nowrap`, `overflow: hidden`, `text-overflow: ellipsis`), so a long summary is cl
 ellipsis while the label and the chevron stay fully visible. It is `aria-hidden` because it
 duplicates information that is available once the folder is opened — it does not become part of
 the header button's accessible name. The role `tweak-folder-summary` is registered in §11.
+The header, with its summary, is drawn with the state of every draw also while the folder is
+closed (the rows are not, §10.3 closed content).
 
 #### FACT: which folders are open
 
@@ -2977,7 +3014,7 @@ The folder container (`div.ric-tweak-folder`, `data-ricdom-role="tweak-folder"`)
 (`"outer.inner"` for a folder nested one level deep) — and the same path `openFolders`/`onOpenFoldersChange`
 use. A folder and a leaf row can be told apart by `data-ricdom-role` (`tweak-folder` vs
 `tweak-row`); `[data-ricdom-tweak-key="x"] > .ric-tweak-folder__header` reaches a folder's
-header.
+header. A folder nested in a folder that was never opened is not in the page (`2.0.0-alpha.54`).
 
 #### FACT: every leaf row carries `data-ricdom-role="tweak-row"` + `data-ricdom-tweak-key`
 
@@ -2989,6 +3026,8 @@ E2E tests or custom CSS that doesn't depend on row order or DOM structure. The c
 is the one exception to the usual row shape: because `uiCheckbox` renders its own
 `<label>` internally, the checkbox row has no separate `.ric-tweak-row__label` `<span>`
 (every other row type does) — the role/key attributes are still present on its container.
+A row inside a folder that was never opened is not in the page (`2.0.0-alpha.54`); open the
+folder (and its parent folders) first.
 
 ---
 

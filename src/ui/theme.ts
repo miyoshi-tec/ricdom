@@ -526,7 +526,15 @@ export const applyTheme = (el: Element, opts: ThemeProps = {}): void => {
   // FONT_VARS_* の定義・`vars` の指定とも同じ形)。setProperty はどちらの
   // 形にも使える (CSS カスタムプロパティ / 通常プロパティ)。`--ric-theme` もこの一括
   // ループで el.style に書かれる (CSS からは参照されないデータマーカーなので実害は無い)。
-  for (const [key, val] of Object.entries(vars)) style.setProperty(key, val);
+  // !important の付いたキーは、先に消してから書く (2.0.0-alpha.54)。WebKit は、!important のカスタムプロパティを
+  // priority なしの setProperty で書いても、何も変えない (例外も出ない。通常のプロパティの color-scheme は置き換わる)。
+  // Chromium と Firefox は置き換える。マウント先にアプリが `--ric-*: … !important` を書いていても、3 つのブラウザで
+  // テーマの値が入るようにそろえる。外すとき (restoreTheme) は、前の値を !important ごと戻す。
+  // !important の無いキーは消さない (同じ指定で描き直したとき、要素に何も書かないため)。
+  for (const [key, val] of Object.entries(vars)) {
+    if (style.getPropertyPriority(key)) style.removeProperty(key);
+    style.setProperty(key, val);
+  }
   for (const key of staleKeys) style.removeProperty(key);
   // 属性は、変わったときだけ書く。setAttribute は同じ値でも「書いた」ことになる (MutationObserver に届く)。
   // createTheme は描くたびに (renderPortal で) これを呼ぶので、同じ指定なら要素に何も書かない

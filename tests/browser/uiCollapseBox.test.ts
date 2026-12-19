@@ -127,3 +127,70 @@ describe('実ブラウザ: createUiCollapseBox を中身が空のまま開いて
     handle.unmount();
   });
 });
+
+// 1 つの部品を一覧の行ごとに `key` で描く使い方 (2.0.0-alpha.54、利用アプリの報告)。部品の `key` は、描く箱の要素の
+// key にもなる。alpha.53 では `id` (idFor) にだけ使われ、要素の key にならなかったので、増えた行の箱が、key の無い
+// 兄弟 (末尾の「新しいフォルダ」の div) と位置で合わされて、その要素が使い回された。使い回された要素には
+// @starting-style が当たらず、開く動きにならなかった。
+describe('実ブラウザ: createUiCollapseBox の key は要素の key にもなる', () => {
+  const rowsApp = (rows: string[]) => {
+    const app = setupApp();
+    app.style.setProperty('--ric-duration', '300ms');
+    const handle: any = createApp('#app', { rows, box: createUiCollapseBox() } as any, (s: any) => ({
+      tag: 'div',
+      class: 'list',
+      children: [
+        ...s.rows.map((p: string) => s.box({ key: p, open: true }, { tag: 'span', children: [p] })),
+        { tag: 'div', class: 'new-folder', children: ['new folder'] }, // key の無い兄弟
+      ],
+    }));
+    const boxOf = (p: string): HTMLElement | null => app.querySelector(`#${CSS.escape(handle.box.idFor(p))}`);
+    return { app, handle, boxOf };
+  };
+
+  it('key の無い兄弟の前に増えた行の箱は、新しい要素で、開く動きで現れる (兄弟の要素は使い回さない)', async () => {
+    const { app, handle, boxOf } = rowsApp([]);
+    await flush();
+    const sibling = app.querySelector('.new-folder') as HTMLElement;
+    expect(sibling).not.toBeNull();
+
+    handle.rows = ['a'];
+    handle.renderNow();
+    const a = boxOf('a')!;
+    expect(a).not.toBeNull();
+    expect(a).not.toBe(sibling); // 兄弟の要素を使い回していない
+    expect(app.querySelector('.new-folder')).toBe(sibling); // 兄弟は同じ要素のまま
+    expect(sibling.isConnected).toBe(true);
+    expect(getComputedStyle(a).getPropertyValue('--ric-duration').trim()).toBe('300ms');
+    expect(a.getAnimations().length, '開く動きが走っている').toBeGreaterThan(0);
+    await motionDone();
+
+    // すでにある行の前に増えた行も同じ。前からある行の箱は同じ要素のまま
+    handle.rows = ['b', 'a'];
+    handle.renderNow();
+    const b = boxOf('b')!;
+    expect(b).not.toBe(a);
+    expect(boxOf('a')).toBe(a);
+    expect(app.querySelector('.new-folder')).toBe(sibling);
+    expect(b.getAnimations().length, '開く動きが走っている').toBeGreaterThan(0);
+    expect(a.getAnimations().length, '前からある行は動かない').toBe(0);
+    handle.unmount();
+  });
+});
+
+// 資料に書く事実: 開いた状態で新しく作られた箱 (要素) は、開く動きで現れる。アプリの最初の描画で開いている箱も同じ
+// (ページを開いたとき、開いている箱は 0 の高さから開く)。
+describe('実ブラウザ: 開いた状態で作られた箱 (事実)', () => {
+  it('最初の描画で開いている箱も、開く動きで現れる', async () => {
+    const app = setupApp();
+    app.style.setProperty('--ric-duration', '300ms');
+    const handle: any = createApp('#app', { box: createUiCollapseBox({ open: true }, { tag: 'p', style: { margin: '0', height: '100px' }, children: ['x'] }) } as any, (s: any) => s.box());
+    const el = app.querySelector('.ric-collapse-box') as HTMLElement;
+    expect(el.getAnimations().length).toBeGreaterThan(0);
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    expect(el.getBoundingClientRect().height).toBeLessThan(99); // 途中の高さ
+    await motionDone();
+    expect(el.getBoundingClientRect().height).toBeGreaterThanOrEqual(99);
+    handle.unmount();
+  });
+});

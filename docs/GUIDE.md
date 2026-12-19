@@ -896,7 +896,8 @@ of a `fetch`. The dialog opens, follows the state and closes without being calle
 Its content is built the first time it opens and stays in the page when it closes. While it is
 closed, its content functions are not called and the content stays as it was; opening it draws
 the content with the state of that moment (SPEC.md §10.3, closed content). The same holds for a
-menu, a popover, a collapse box, an accordion item and the side panel of a splitter. Inside a
+menu, a popover, a collapse box, an accordion item, the side panel of a splitter and a folder of
+the tweak panel. Inside a
 `<form>`, read the values from the state, not from the form: the fields of a part opened once and
 closed are submitted with their values from the moment it closed, an empty `required` field there
 stops the submission, and a part never opened has no fields at all.
@@ -1054,6 +1055,9 @@ function and it renders as its own row without ever reading or writing `data[key
 useful for a derived/read-only value (e.g. an area computed from `size`). A folder's
 `keys` entry can also carry its own `rows` array, appended at the end of that folder
 specifically (the top-level `rows` prop only ever appends to the end of the whole panel).
+The rows of a folder are built the first time it opens and are drawn only while it is open:
+a `get` inside a closed folder is not called, and the closed folder keeps the rows as they were
+when it closed (the same as the closed content of a dialog, chapter 7).
 
 A folder can show a one-line `summary` in its header while it is closed (it disappears when the
 folder opens, and is clipped with an ellipsis if it doesn't fit). The panel keeps the folders

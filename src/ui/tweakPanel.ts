@@ -16,6 +16,9 @@
 //     閉じたパネルは createUiAccordion と同じく `inert` 属性でフォーカスと a11y ツリーから
 //     除外する (role="region" は維持。2.0.0-alpha.23 で `hidden` から変更 — CSS の
 //     `display: grid` が UA の `[hidden]` に勝つため hidden は無効だった)。
+//     folder の行は、初めて開いたときに作り、閉じても文書に残す。閉じている間は行を作らず (`get` も呼ばない)、
+//     本文の箱を島にして、閉じたときの行のまま止める (2.0.0-alpha.54、設計書 §85.5。dialog や accordion の閉じた中身と
+//     同じ、§85.4)。v1 と alpha.53 までは、閉じていても行が文書にあり、毎回の描画で今の state を描いていた。
 //   - 開いている folder は `openFolders` (path の配列)。`onOpenFoldersChange(next, { path })` に次の状態の全体を渡す。
 //   - number 行の「編集中ガード」: v1 は `onfocus` でマーカーを付け、render 時に
 //     `document.activeElement` と突き合わせて vdom から `value` キーを落としていた
@@ -134,6 +137,7 @@ export interface TweakKeyOverride {
   /**
    * folder 本体の末尾に並べる自由 RicNode (Tier3 `rows` の folder 版)。パネル全体の
    * `rows` は末尾追記専用だが、これはこの folder の中の特定位置 (末尾) に置ける。
+   * folder が開いている間だけ描く (閉じている間は閉じたときのまま、2.0.0-alpha.54)。
    */
   rows?: RicNode[];
   // 「中心距離 = module から逆算」は App-K の移行で出た例。
@@ -143,6 +147,7 @@ export interface TweakKeyOverride {
    * 宣言でき、そのとき `data` 側に同名キーが存在する必要は無い (data 由来の行の後ろに
    * 追加される。宣言順は `keys` のキー順)。get が例外を投げても render は落とさない
    * (console.error + undefined 扱い、uiMdPre の transformText と同じ方針)。
+   * folder の中の行の get は、その folder が閉じている間は呼ばない (2.0.0-alpha.54)。
    */
   get?: () => unknown;
   /**
@@ -402,7 +407,10 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
   const bodyId = `ricdom-tweak-${ctx.fid}-${encodePathSegment(path)}-body`;
 
   // folder 本体の子行 + この folder 専用の Tier3 rows (末尾追記、パイロット移行の報告 #1)。
-  const childRows = [...buildRows(obj, override?.keys ?? {}, path, ctx), ...(override?.rows ?? [])];
+  // 行は、開いているときだけ作る。閉じている間は本文の箱を島にして、最後に開いていたときの行のまま止める
+  // (2.0.0-alpha.54、設計書 §85.5。6 部品の閉じた中身と同じ、§85.4)。閉じている間は `keys` の get も呼ばない。
+  // 一度も開いていない folder の行は文書に無い。入れ子の folder は、親が閉じていれば作られないので、まとめて止まる。
+  const childRows = isOpen ? [...buildRows(obj, override?.keys ?? {}, path, ctx), ...(override?.rows ?? [])] : [];
 
   return div(
     {
@@ -447,7 +455,7 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
         // レイアウトボックスを持ち続けるが、inert なので操作できない。
         inert: !isOpen,
       },
-      div({ class: 'ric-tweak-folder__body-inner' }, childRows),
+      div({ class: 'ric-tweak-folder__body-inner', ...(isOpen ? {} : { island: true as const }) }, childRows),
     ),
   );
 };

@@ -117,7 +117,9 @@ describe('実ブラウザ: フォームコントロールはページの書体�
             uiButton({ 'aria-haspopup': 'menu', 'aria-expanded': String(s.menu.open), onclick: (ev: MouseEvent) => s.menu.openAt(ev.currentTarget) }, 'メニュー Menu'),
             uiButton({ 'aria-expanded': String(s.pop.open), onclick: (ev: MouseEvent) => s.pop.openAt(ev.currentTarget) }, '選択 Choose'),
             split({ side: 'side' }, 'main'),
-            tweak({ data: { gear: { teeth: 20 } }, keys: { gear: { summary: '要約 Summary' } } }),
+            // folder の行は開いているときだけ文書にある (2.0.0-alpha.54) ので、gear は開いて描く。
+            // summary は閉じている folder にだけ出るので、閉じた folder (shaft) を 1 つ置く
+            tweak({ data: { gear: { teeth: 20 }, shaft: { len: 5 } }, keys: { shaft: { summary: '要約 Summary' } }, openFolders: ['gear'] }),
           ],
         };
       });
@@ -188,7 +190,8 @@ describe('実ブラウザ: フォームコントロールはページの書体�
             acc(),
             tabs(),
             split({ side: 'side' }, 'main'),
-            tweak({ data: { gear: { teeth: 20 } } }),
+            // folder の行は開いているときだけ文書にある (2.0.0-alpha.54) ので、開いて描く
+            tweak({ data: { gear: { teeth: 20 } }, openFolders: ['gear'] }),
           ],
         };
       });

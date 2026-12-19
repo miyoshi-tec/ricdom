@@ -217,11 +217,9 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     const active = typeof document === 'undefined' ? null : document.activeElement;
     const focusInside = !active || active === document.body || !!getDialogRootEl()?.contains(active);
     if (focusInside && typeof target?.focus === 'function') target.focus();
-    // 戻せなかった (戻す先が無い・フォーカスを受けない要素だった) ときも、閉じた dialog の中にフォーカスを残さない。
-    // ブラウザも inert の中のフォーカスは外すが、次のフレームまで残る。その間の描画では、入力欄が編集中とみなされ、
-    // state の値が入らない (2.0.0-alpha.53。同じ処理の中で開き直すと、古い値のまま残った)
-    const still = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
-    if (still && getDialogRootEl()?.contains(still)) still.blur();
+    // 戻せなかったとき (戻す先が無い・フォーカスを受けない要素だった) も、閉じた dialog の中にフォーカスは残らない:
+    // この描画で dialog に inert が付き、描画が終わったところで app.ts が中のフォーカスを外す (dom.ts の takeInerted、
+    // 2.0.0-alpha.54。alpha.53 はここで、描画の途中で外していた)
     openerEl = null;
     // 戻り先に渡された要素は、この 1 回で使い切る (次に開くときまで残さない)。false と関数は残る
     if (typeof guard.props.returnFocus === 'object') delete guard.props.returnFocus;

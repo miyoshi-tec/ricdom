@@ -117,9 +117,10 @@ describe('createUiTweakPanel: Tier1 (data のみ) — 型ごとの行生成', ()
 
     expect(app.querySelector('.ric-tweak-folder')).not.toBeNull();
     expect(app.querySelector('.ric-tweak-folder__label')!.textContent).toBe('nested');
-    // 初期状態は閉じている (inert) が、子行自体は DOM 上に存在する
+    // 初期状態は閉じている (inert)。一度も開いていないので、子行はまだ無い (2.0.0-alpha.54)
     const body = app.querySelector('.ric-tweak-folder__body') as HTMLElement;
     expect(body.hasAttribute('inert')).toBe(true);
+    expect(body.querySelector('[data-ricdom-tweak-key="nested.inner"]')).toBeNull();
   });
 });
 
@@ -732,7 +733,8 @@ describe('createUiTweakPanel: folder に data-ricdom-tweak-key (alpha.23)', () =
     let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = { a: { b: { c: 1 } }, top: 1 };
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data }) : null));
-    tweak = place(handle, createUiTweakPanel());
+    // 入れ子の folder は親を開くと作られる (2.0.0-alpha.54、閉じた folder の行は作らない。設計書 §85.5)
+    tweak = place(handle, createUiTweakPanel({ openFolders: ['a'] }));
     await flush();
 
     const folders = Array.from(app.querySelectorAll('[data-ricdom-role="tweak-folder"]'));
@@ -740,6 +742,79 @@ describe('createUiTweakPanel: folder に data-ricdom-tweak-key (alpha.23)', () =
     expect(folders[0]!.classList.contains('ric-tweak-folder')).toBe(true);
     // leaf 行は従来どおり (folder と同じ属性で取れるが role で区別できる)
     expect(app.querySelector('[data-ricdom-role="tweak-row"][data-ricdom-tweak-key="top"]')).not.toBeNull();
+  });
+});
+
+// 2.0.0-alpha.54 (設計書 §85.5): 閉じた folder は 6 部品の閉じた中身と同じ。行は初めて開いたときに作り、
+// 閉じても文書に残す。閉じている間は行を作らず (get も呼ばない)、本文の箱を島にして閉じたときのまま止める。
+// 開閉の順番を変えた確かめと、フォーカスの確かめは実ブラウザの tests/browser/tweakFolderClosed.test.ts。
+describe('createUiTweakPanel: 閉じた folder は行を作らない (alpha.54)', () => {
+  const mount = async (openFolders: string[] = []) => {
+    const app = setupApp();
+    let tweak: ReturnType<typeof createUiTweakPanel>;
+    const counts = { inner: 0, top: 0 };
+    const state = { n: 1 };
+    const handle = createApp('#app', state, (s) =>
+      tweak
+        ? tweak({
+            data: { top: s.n, nested: { inner: s.n, deeper: { x: s.n } } },
+            keys: {
+              topCalc: { get: () => { counts.top += 1; return s.n * 2; } },
+              nested: { keys: { calc: { get: () => { counts.inner += 1; return s.n * 10; } } } },
+            },
+          })
+        : null,
+    );
+    tweak = place(handle, createUiTweakPanel({ openFolders }));
+    await flush();
+    const value = (key: string) => (app.querySelector(`[data-ricdom-tweak-key="${key}"] input`) as HTMLInputElement | null)?.value ?? null;
+    return { app, handle, tweak: tweak!, counts, value };
+  };
+
+  it('一度も開いていない folder は行が無く、get も呼ばない (上の段の get は呼ぶ)', async () => {
+    const { app, handle, counts, value } = await mount();
+    expect(app.querySelector('.ric-tweak-folder__body-inner')!.children.length).toBe(0);
+    expect(value('nested.inner')).toBeNull();
+    expect(app.querySelector('[data-ricdom-tweak-key="nested.deeper"]')).toBeNull();
+    handle.n = 2;
+    handle.renderNow();
+    expect(counts.inner).toBe(0);
+    expect(counts.top).toBeGreaterThan(0);
+    expect(value('topCalc')).toBe('4');
+  });
+
+  it('開くと今の state で作り、閉じても残る。閉じている間は get を呼ばず、閉じたときの値のまま。開き直すと今の値', async () => {
+    const { handle, tweak, counts, value } = await mount();
+    handle.n = 2;
+    tweak.openFolders = ['nested'];
+    await flush();
+    expect(value('nested.inner')).toBe('2');
+    expect(value('nested.calc')).toBe('20');
+
+    tweak.openFolders = [];
+    await flush();
+    counts.inner = 0;
+    handle.n = 3;
+    handle.renderNow();
+    expect(counts.inner).toBe(0);
+    // 閉じたときのまま (行は文書に残る)
+    expect(value('nested.inner')).toBe('2');
+    expect(value('nested.calc')).toBe('20');
+
+    tweak.openFolders = ['nested'];
+    await flush();
+    expect(value('nested.inner')).toBe('3');
+    expect(value('nested.calc')).toBe('30');
+  });
+
+  it('入れ子: 親が閉じていると、openFolders に入っている子も作らない', async () => {
+    const { app, tweak } = await mount(['nested.deeper']);
+    expect(app.querySelector('[data-ricdom-tweak-key="nested.deeper"]')).toBeNull();
+    tweak.openFolders = ['nested.deeper', 'nested'];
+    await flush();
+    const header = app.querySelector('[data-ricdom-tweak-key="nested.deeper"] > .ric-tweak-folder__header') as HTMLElement;
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(app.querySelector('[data-ricdom-tweak-key="nested.deeper.x"]')).not.toBeNull();
   });
 });
 
