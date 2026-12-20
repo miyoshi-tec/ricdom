@@ -4,11 +4,18 @@
 // そのページのウィンドウを前に出す (Juggler の Page.dispatchMouseEvent が activateAndRun で window.focus() を呼ぶ。
 // 公開されているソースで確かめた。この PC では Firefox が起動しないので、動かしては確かめていない)。
 // 同時に走るほかのファイルがマウスを使うと、こちらの文書はフォーカスを失う。フォーカスの無い文書では、
-// element.focus() や Tab で activeElement は変わるが、focus・focusin のイベントが起きない (Firefox の振る舞い)。
+// element.focus()・blur() や Tab で activeElement は変わるが、focus・focusin・blur・focusout のイベントが起きない
+// (Firefox の振る舞い。CI の記録からの推定)。
 // 2026-12-20 の CI の Firefox で、フォーカスで出るツールチップのテストが「文書のフォーカス: false」で落ちた (3 回のうち 2 回)。
+// 同じ日に、blur で値を確定する tweakPanel の number 行のテストも「expected 199 to be 10」で落ちた。
 // Chromium と WebKit (この PC で確かめた) では、ふつうは 1 回目で文書にフォーカスがある。
 //
-// フォーカスのイベントで動く部品のテストは、始めに focusWindow を呼ぶか、本体を withWindowFocus で包む。
+// 使う範囲: 確かめることが、フォーカスのイベント (focus・blur・focusin・focusout) で走る処理に頼るテストだけ
+// (tooltip、tweakPanel の number 行、テストが書いた onfocus・onblur)。本体を withWindowFocus で包む
+// (始めに focusWindow を呼ぶだけでは、テストの途中でフォーカスを失ったときに防げない)。
+// activeElement だけを見るテスト (編集中ガード、dialog・menu のフォーカスの移動) は、フォーカスが無くても
+// activeElement が変わるので包まない。「blur が起きない」ことを確かめるテストも、focus() から確かめるまでの間に
+// await が無ければ、ほかのウィンドウに割り込まれないので包まない。
 
 import { commands } from '@vitest/browser/context';
 

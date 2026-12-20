@@ -12,6 +12,7 @@ import { createApp } from '../../src/app.js';
 import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
+import { withWindowFocus } from '../_helpers/windowFocus.js';
 
 injectStyles(document);
 
@@ -46,23 +47,36 @@ describe('実ブラウザ: createUiTweakPanel の number 行', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  // 確定は number 行の onblur (本物の blur イベント) で動く。Firefox では文書にフォーカスが無いと blur が起きないので、
+  // 文書にフォーカスがある状態で走らせる (tests/_helpers/windowFocus.ts)。2026-12-20 の CI の Firefox で
+  // 「expected 199 to be 10」(blur が起きず、確定しなかった) で落ちた。途中でフォーカスを失って落ちたときだけ、
+  // 描いたアプリを外してやり直す。
   it('blur すると min/max の clamp を経て確定値が data に書き戻される', async () => {
-    const app = setupApp();
-    let tweak: ReturnType<typeof createUiTweakPanel>;
-    const data = { size: 1 };
-    const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { size: { min: 0, max: 10 } } }) : null));
-    tweak = place(handle, createUiTweakPanel());
-    await flush();
+    const mounted: { unmount: () => void }[] = [];
+    await withWindowFocus(
+      async () => {
+        const app = setupApp();
+        let tweak: ReturnType<typeof createUiTweakPanel>;
+        const data = { size: 1 };
+        const handle = createApp('#app', {}, () => (tweak ? tweak({ data, keys: { size: { min: 0, max: 10 } } }) : null));
+        mounted.push(handle);
+        tweak = place(handle, createUiTweakPanel());
+        await flush();
 
-    const input = app.querySelector('input[type="number"]') as HTMLInputElement;
-    await userEvent.click(input);
-    await userEvent.type(input, '99'); // "1" の末尾に追記 → "199" (min/max: 0-10 を超える)
-    expect(input.value).toBe('199');
-    input.blur();
-    await flush();
+        const input = app.querySelector('input[type="number"]') as HTMLInputElement;
+        await userEvent.click(input);
+        await userEvent.type(input, '99'); // "1" の末尾に追記 → "199" (min/max: 0-10 を超える)
+        expect(input.value).toBe('199');
+        input.blur();
+        await flush();
 
-    expect(data.size).toBe(10); // clamp された確定値
-    expect(input.value).toBe('10');
+        expect(data.size).toBe(10); // clamp された確定値
+        expect(input.value).toBe('10');
+      },
+      () => {
+        for (const handle of mounted.splice(0)) handle.unmount();
+      },
+    );
   });
 });
 

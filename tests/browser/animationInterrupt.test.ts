@@ -25,6 +25,7 @@ import { uiIcon } from '../../src/ui/icon.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, setupApp, until } from '../_helpers/dom.js';
 import { DISPLAY_TRANSITIONS } from '../_helpers/displayTransition.js';
+import { withWindowFocus } from '../_helpers/windowFocus.js';
 
 injectStyles(document);
 
@@ -369,28 +370,39 @@ describe('toast: 閉じた物は、自分の動きが終わってから文書か
 
 // ── tooltip ─────────────────────────────────────────────────────────────
 
-describe('tooltip: 出し入れの連打のあと、最後の状態にそろう', () => {
-  it('フォーカスの出し入れを連打しても、最後に隠れる。隠れた要素は文書に残り、説明の参照先になる', async () => {
-    const root = setupApp();
-    root.style.setProperty('--ric-duration', '150ms');
-    createApp('#app', { tip: createUiTooltip() }, (s) => [s.tip({ content: 'hint' }, uiButton({ id: 'b' }, '?')), uiButton({ id: 'other' }, 'x')]);
-    await flush();
-    const b = root.querySelector('#b') as HTMLElement;
-    const other = root.querySelector('#other') as HTMLElement;
-    for (let i = 0; i < 9; i += 1) {
-      (i % 2 === 0 ? b : other).focus();
-      if (i % 2 === 0) await flush(0);
-    }
-    await flush();
-    await allSettled();
-    const popup = document.querySelector('[role="tooltip"]');
-    expect(shown(popup)).toBe(true); // 最後は b にフォーカス
-    other.focus();
-    await flush();
-    await allSettled();
-    expect(shown(popup)).toBe(false);
-    expect(document.getElementById(b.getAttribute('aria-describedby')!)).toBe(popup);
+// tooltip はフォーカスで出る (document の focusin・focusout)。Firefox では文書にフォーカスが無いとこれらが起きないので、
+// 文書にフォーカスがある状態で走らせる (tests/_helpers/windowFocus.ts)。途中でフォーカスを失って落ちたときだけ、
+// 描いたアプリを外してやり直す。
+const tooltipApps: { unmount: () => void }[] = [];
+const focused = (run: () => Promise<void>): Promise<void> =>
+  withWindowFocus(run, () => {
+    for (const app of tooltipApps.splice(0)) app.unmount();
   });
+
+describe('tooltip: 出し入れの連打のあと、最後の状態にそろう', () => {
+  it('フォーカスの出し入れを連打しても、最後に隠れる。隠れた要素は文書に残り、説明の参照先になる', () =>
+    focused(async () => {
+      const root = setupApp();
+      root.style.setProperty('--ric-duration', '150ms');
+      tooltipApps.push(createApp('#app', { tip: createUiTooltip() }, (s) => [s.tip({ content: 'hint' }, uiButton({ id: 'b' }, '?')), uiButton({ id: 'other' }, 'x')]));
+      await flush();
+      const b = root.querySelector('#b') as HTMLElement;
+      const other = root.querySelector('#other') as HTMLElement;
+      for (let i = 0; i < 9; i += 1) {
+        (i % 2 === 0 ? b : other).focus();
+        if (i % 2 === 0) await flush(0);
+      }
+      await flush();
+      await allSettled();
+      const popup = document.querySelector('[role="tooltip"]');
+      expect(shown(popup)).toBe(true); // 最後は b にフォーカス
+      other.focus();
+      await flush();
+      await allSettled();
+      expect(shown(popup)).toBe(false);
+      expect(document.getElementById(b.getAttribute('aria-describedby')!)).toBe(popup);
+    }),
+  );
 });
 
 // ── collapseBox ─────────────────────────────────────────────────────────

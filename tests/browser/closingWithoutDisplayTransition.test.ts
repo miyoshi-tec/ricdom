@@ -20,6 +20,7 @@ import { uiInput } from '../../src/ui/input.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 import { DISPLAY_TRANSITIONS, transitionsDisplay, withoutDisplayTransition } from '../_helpers/displayTransition.js';
+import { withWindowFocus } from '../_helpers/windowFocus.js';
 
 injectStyles(document);
 
@@ -112,20 +113,27 @@ describe('display を transition しないとき、閉じた描画でその場�
     app.unmount();
   });
 
-  it('tooltip: フォーカスが離れた描画で隠れる (説明の参照先として文書には残る)', async () => {
-    const root = setupApp();
-    root.style.setProperty('--ric-duration', '1s');
-    const app = createApp('#app', { tip: createUiTooltip() }, (s) => [s.tip({ content: 'hint' }, uiButton({ id: 'b' }, '?')), uiButton({ id: 'other' }, 'x')]);
-    await flush();
-    const b = root.querySelector('#b') as HTMLElement;
-    const popup = (): HTMLElement | null => document.querySelector('.ric-tooltip__popup');
-    b.focus();
-    await flush();
-    expect(shown(popup())).toBe(true);
-    (root.querySelector('#other') as HTMLElement).focus();
-    app.renderNow();
-    expect(shown(popup()), '閉じた描画で隠れる').toBe(false);
-    expect(document.getElementById(b.getAttribute('aria-describedby') ?? '')).toBe(popup());
-    app.unmount();
+  // tooltip はフォーカスで出る (document の focusin・focusout)。Firefox では文書にフォーカスが無いとこれらが起きないので、
+  // 文書にフォーカスがある状態で走らせる (tests/_helpers/windowFocus.ts)。途中でフォーカスを失って落ちたときだけ、
+  // 描いたアプリを外してやり直す。
+  it('tooltip: フォーカスが離れた描画で隠れる (説明の参照先として文書には残る)', () => {
+    let tipApp: { unmount: () => void } | undefined;
+    return withWindowFocus(async () => {
+      const root = setupApp();
+      root.style.setProperty('--ric-duration', '1s');
+      const app = createApp('#app', { tip: createUiTooltip() }, (s) => [s.tip({ content: 'hint' }, uiButton({ id: 'b' }, '?')), uiButton({ id: 'other' }, 'x')]);
+      tipApp = app;
+      await flush();
+      const b = root.querySelector('#b') as HTMLElement;
+      const popup = (): HTMLElement | null => document.querySelector('.ric-tooltip__popup');
+      b.focus();
+      await flush();
+      expect(shown(popup())).toBe(true);
+      (root.querySelector('#other') as HTMLElement).focus();
+      app.renderNow();
+      expect(shown(popup()), '閉じた描画で隠れる').toBe(false);
+      expect(document.getElementById(b.getAttribute('aria-describedby') ?? '')).toBe(popup());
+      app.unmount();
+    }, () => tipApp?.unmount());
   });
 });
