@@ -95,11 +95,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Sizes
 
-- gzip: `ricdom.iife.min.js` 5,479 → 5,645 B (+166 B: releasing the focus in closed components,
-  drawing after a render instead of inside it), `ricdom-ui.iife.min.js` 26,260 → 26,147 B
-  (−113 B: the dialog no longer releases the focus itself, and the tweak folders changed;
-  `clear()` adds 15 B),
-  `ricdom-ui.css` 5,526 → 5,539 B, `ricdom-md-editor.iife.min.js` 5,927 → 5,945 B.
+- gzip: `ricdom.iife.min.js` 5,479 → 5,590 B (+111 B: releasing the focus in closed components,
+  drawing after a render instead of inside it), `ricdom-ui.iife.min.js` 26,260 → 26,278 B
+  (+18 B: `clear()`, the closed tweak folders and the textarea margin; the dialog no longer
+  releases the focus itself), `ricdom-ui.css` 5,526 → 5,529 B,
+  `ricdom-md-editor.iife.min.js` 5,927 B (no change).
 
 ## [2.0.0-alpha.53] — closed components stay in the page and the browser runs their animations; reduced motion is built in
 
