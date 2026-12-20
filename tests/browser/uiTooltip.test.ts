@@ -21,6 +21,7 @@ import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { hiddenAfterMotion, place, settled, setupApp, until } from '../_helpers/dom.js';
 import { parkPointer } from '../_helpers/pointer.js';
+import { withWindowFocus } from '../_helpers/windowFocus.js';
 
 injectStyles(document);
 
@@ -31,6 +32,15 @@ const gone = async (): Promise<void> => {
   await until(() => popup() === null, 'ツールチップが消える');
   await hiddenAfterMotion(() => document.querySelector('[role="tooltip"]'), 'ツールチップが隠れる');
 };
+
+// フォーカスとホバーで出る動きのテストは、文書にフォーカスがある状態で走らせる (tests/_helpers/windowFocus.ts。
+// 2026-12-20 の CI の Firefox で、同時に走るほかのファイルのマウスで文書がフォーカスを失い、「文書のフォーカス: false」で
+// 3 本が落ちた)。途中でフォーカスを失って落ちたときだけ、描いたアプリを外してやり直す。
+const mounted: { unmount: () => void }[] = [];
+const unmountAll = (): void => {
+  for (const handle of mounted.splice(0)) handle.unmount();
+};
+const focused = (run: () => Promise<void>): Promise<void> => withWindowFocus(run, unmountAll);
 
 const mount = async (children: unknown = [{ tag: 'button', id: 'target', children: ['Save'] }]) => {
   const app = setupApp();
@@ -44,69 +54,75 @@ const mount = async (children: unknown = [{ tag: 'button', id: 'target', childre
   }));
   tip = place(handle, createUiTooltip({ content: '保存します' }));
   handle.renderNow();
+  mounted.push(handle);
   return { app, handle };
 };
 
 describe('実ブラウザ: createUiTooltip はフォーカスでも出る (2.0.0-alpha.36)', () => {
-  it('Tab で中のボタンに移ると出て、次へ移ると消える', async () => {
-    const { handle } = await mount();
-    document.getElementById('before')!.focus();
-    expect(popup()).toBeNull();
+  it('Tab で中のボタンに移ると出て、次へ移ると消える', () =>
+    focused(async () => {
+      const { handle } = await mount();
+      document.getElementById('before')!.focus();
+      expect(popup()).toBeNull();
 
-    await userEvent.tab();
-    expect(document.activeElement?.id, '前提: 中のボタンにフォーカスがある').toBe('target');
-    const p = await settled(popup);
-    expect(p.textContent).toBe('保存します');
+      await userEvent.tab();
+      expect(document.activeElement?.id, '前提: 中のボタンにフォーカスがある').toBe('target');
+      const p = await settled(popup);
+      expect(p.textContent).toBe('保存します');
 
-    await userEvent.tab();
-    expect(document.activeElement?.id).toBe('after');
-    await gone();
-    handle.unmount();
-  });
+      await userEvent.tab();
+      expect(document.activeElement?.id).toBe('after');
+      await gone();
+      handle.unmount();
+    }));
 
-  it('フォーカスを受ける要素が aria-describedby を持ち、出ている間はその id の要素が説明文を持つ', async () => {
-    const { app, handle } = await mount();
-    const target = document.getElementById('target')!;
-    const id = target.getAttribute('aria-describedby');
-    expect(id, 'ボタン自身に付く').toBeTruthy();
-    expect(app.querySelector('.ric-tooltip')!.hasAttribute('aria-describedby'), '包む側の span には付けない (同じ説明が 2 回読まれないように)').toBe(false);
+  it('フォーカスを受ける要素が aria-describedby を持ち、出ている間はその id の要素が説明文を持つ', () =>
+    focused(async () => {
+      const { app, handle } = await mount();
+      const target = document.getElementById('target')!;
+      const id = target.getAttribute('aria-describedby');
+      expect(id, 'ボタン自身に付く').toBeTruthy();
+      expect(app.querySelector('.ric-tooltip')!.hasAttribute('aria-describedby'), '包む側の span には付けない (同じ説明が 2 回読まれないように)').toBe(false);
 
-    target.focus();
-    const p = await settled(popup);
-    expect(p.id).toBe(id);
-    handle.unmount();
-  });
+      target.focus();
+      const p = await settled(popup);
+      expect(p.id).toBe(id);
+      handle.unmount();
+    }));
 
-  it('ホバーで出したツールチップも、ポインタを動かさずに Escape で消せる', async () => {
-    const { handle } = await mount();
-    await userEvent.hover(document.getElementById('target')!);
-    await settled(popup);
-    expect(document.activeElement, '前提: フォーカスは中に無い').toBe(document.body);
+  it('ホバーで出したツールチップも、ポインタを動かさずに Escape で消せる', () =>
+    focused(async () => {
+      const { handle } = await mount();
+      await userEvent.hover(document.getElementById('target')!);
+      await settled(popup);
+      expect(document.activeElement, '前提: フォーカスは中に無い').toBe(document.body);
 
-    await userEvent.keyboard('{Escape}');
-    await gone();
-    handle.unmount();
-  });
+      await userEvent.keyboard('{Escape}');
+      await gone();
+      handle.unmount();
+    }));
 
-  it('フォーカスで出したツールチップも Escape で消え、フォーカスは動かない', async () => {
-    const { handle } = await mount();
-    document.getElementById('target')!.focus();
-    await settled(popup);
-    await userEvent.keyboard('{Escape}');
-    await gone();
-    expect(document.activeElement?.id).toBe('target');
-    handle.unmount();
-  });
+  it('フォーカスで出したツールチップも Escape で消え、フォーカスは動かない', () =>
+    focused(async () => {
+      const { handle } = await mount();
+      document.getElementById('target')!.focus();
+      await settled(popup);
+      await userEvent.keyboard('{Escape}');
+      await gone();
+      expect(document.activeElement?.id).toBe('target');
+      handle.unmount();
+    }));
 
-  it('ホバーとポインタが離れる動きは従来どおり', async () => {
-    const { handle } = await mount();
-    await userEvent.hover(document.getElementById('target')!);
-    await settled(popup);
-    await userEvent.unhover(document.getElementById('target')!);
-    await parkPointer();
-    await gone();
-    handle.unmount();
-  });
+  it('ホバーとポインタが離れる動きは従来どおり', () =>
+    focused(async () => {
+      const { handle } = await mount();
+      await userEvent.hover(document.getElementById('target')!);
+      await settled(popup);
+      await userEvent.unhover(document.getElementById('target')!);
+      await parkPointer();
+      await gone();
+      handle.unmount();
+    }));
 
   it('中身が文字だけ (フォーカスを受ける要素が無い) のときは、包む側の span が aria-describedby を持つ', async () => {
     const { app, handle } = await mount(['?']);

@@ -111,9 +111,10 @@ const THEME_CSS = (): string => `
 // tests/browser/uiControlBoxSizing.test.ts)。
 // 変化の時間は --ric-duration の半分。余白は transition しない (押したときの 1px は PRESS_CSS。上下の余白に --ric-press が入る)。
 // 日付と時刻の入力欄は、中の部品がブラウザの既定の余白を持つので消す (消さないと 2px 高くなる)。
-// Linux の WebKit (2026-12-20 の CI) では、日付と時刻の入力欄がほかの部品より 2px 高い (44px)。原因はまだ分かっていない
-// (年・月・日の欄の上下の余白を 0 にしても変わらなかった)。tests/browser/uiControlHeights.test.ts が、落ちたときに中の部品の
-// 大きさと直し方の候補の結果を書く。この PC の WebKit 26 (Windows) は日付と時刻の入力欄を持たない (type が text になる)。
+// Linux の WebKit (2026-12-20 の CI、alpha.55) では、日付と時刻の入力欄がほかの部品より 2px 高かった (44px)。値を包む箱
+// (::-webkit-date-and-time-value) が上下に 1px ずつの margin を持つため (WebKit の html.css の iOS 以外の規則。Windows の WebKit には日付の欄が無いので、ここでは見えない)。
+// tests/browser/uiControlHeights.test.ts の候補 14 個のうち、この margin を 0 にしたときだけ 42px になった (ほかに 42px に
+// なったのは、入力欄の高さを式で書く候補だけ)。この PC の WebKit 26 (Windows) は日付と時刻の入力欄を持たない (type が text)。
 // 入力欄と select は置かれた所の幅いっぱい。行 (uiRow) の中では、入力欄は残りを分け合い、select は中身の幅。
 // textarea の margin: 0 (2.0.0-alpha.54): Firefox は textarea に上下 1px の margin を付け、md-editor の色付きの文字が
 // カーソルより 1px 上に描かれていた。ここでは全部品の共通の規則で 0 にしている。
@@ -148,6 +149,7 @@ const CONTROL_CSS = (): string => `
 :is(.ric-input, .ric-textarea)::placeholder { color: var(--ric-color-fg-muted); opacity: 1; }
 .ric-input::-webkit-datetime-edit, .ric-input::-webkit-datetime-edit-fields-wrapper { padding-block: 0; }
 .ric-input::-webkit-calendar-picker-indicator { block-size: 1em; padding-block: 0; }
+.ric-input::-webkit-date-and-time-value { margin-block: 0; }
 .ric-input, .ric-select, .ric-textarea { inline-size: 100%; }
 .ric-textarea { display: block; resize: vertical; }
 .ric-textarea--auto { field-sizing: content; resize: none; overflow-y: auto; min-block-size: calc(var(--ric-textarea-min-rows, 1) * 1lh + 2 * var(--ric-space) + 2px); max-block-size: calc(var(--ric-textarea-max-rows) * 1lh + 2 * var(--ric-space) + 2px); }

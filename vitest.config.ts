@@ -74,6 +74,25 @@ const keyUp = async (ctx: BrowserCommandContext, key: string): Promise<void> => 
   await pressPage(ctx).keyboard.up(key);
 };
 
+// テストのページのウィンドウを前に出し、テストの iframe にフォーカスを置く (2.0.0-alpha.55)。Firefox では、テストの
+// ファイルごとのページが別々のウィンドウで、Playwright はマウスを動かすたびにそのページのウィンドウを前に出す
+// (Juggler の Page.dispatchMouseEvent が activateAndRun で window.focus() を呼ぶ。公開されているソースで確かめた)。
+// 同時に走るほかのファイルがマウスを使うと、このページの文書はフォーカスを失い (document.hasFocus() が false)、
+// フォーカスのイベント (focusin) が起きない。フォーカスで出る部品のテストは、始めにこれを呼ぶ。
+type FocusContext = BrowserCommandContext & {
+  page?: { bringToFront: () => Promise<void> };
+  frame?: () => Promise<{ evaluate: (fn: () => boolean) => Promise<boolean> }>;
+};
+const focusPage = async (ctx: BrowserCommandContext): Promise<boolean> => {
+  const { page, frame } = ctx as FocusContext;
+  if (!page || !frame) throw new Error('focusPage: the browser tests must run with the playwright provider');
+  await page.bringToFront();
+  return (await frame()).evaluate(() => {
+    window.focus();
+    return document.hasFocus();
+  });
+};
+
 // jsdom 単体 (`npm test` = `vitest run --project unit`) と実ブラウザ
 // (`npm run test:browser` = `vitest run --project browser`) の 2 プロジェクト構成
 // (Phase 1b、設計書 §7)。Vitest 3.x の `test.projects` は旧 `vitest.workspace.ts` の後継で、
@@ -116,7 +135,7 @@ export default defineConfig({
             provider: 'playwright',
             headless: true,
             instances: [{ browser: testBrowser }],
-            commands: { emulateReducedMotion, emulateColorScheme, mouseDown, mouseUp, keyDown, keyUp },
+            commands: { emulateReducedMotion, emulateColorScheme, mouseDown, mouseUp, keyDown, keyUp, focusPage },
           },
         },
       },

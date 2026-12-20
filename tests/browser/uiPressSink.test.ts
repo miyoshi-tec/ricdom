@@ -216,8 +216,26 @@ describe('実ブラウザ: 押している間だけ中身が 1px 沈む (2.0.0-a
     // 動きの時間を持たない (押した瞬間に 1px。途中の値にならない)
     expect(getComputedStyle(el).transitionProperty, '余白と枠の太さは transition しない').not.toMatch(/padding|border-width|border-top|translate|\ball\b/);
 
-    await commands.mouseUp();
-    expect(contentTop(el) - before.top, '離したあと').toBeCloseTo(0, 1);
+    // 離したあとは、押したことの結果 (click) を止めてから測る。測りたいのは「離すと中身が戻る」ことで、click で起きること
+    // (dialog の ✕ と menu の項目は閉じる、タブは選ばれて太字になる) ではない。2026-12-20 の CI の Firefox では、display の
+    // transition が無いので閉じた面がその場で display: none になり、中身の位置が測れなかった (✕ -310.5、項目 -415)。選ばれた
+    // タブは太字で文字の上端が 0.5px 動いた。Chromium と WebKit では、閉じる動きの間は面が残るので通っていた。
+    // window の捕捉の段階で止めるので、部品の click の処理には届かない。
+    const stopClick = (ev: Event): void => {
+      ev.stopPropagation();
+      ev.preventDefault();
+    };
+    window.addEventListener('click', stopClick, true);
+    try {
+      await commands.mouseUp();
+      expect(contentTop(el) - before.top, '離したあと').toBeCloseTo(0, 1);
+      expect(boxOf(el), '離したあとも箱は同じ').toBe(before.box);
+    } finally {
+      window.removeEventListener('click', stopClick, true);
+      // click を止めたので、開いた dialog・menu・toast は開いたまま。document の受け手と背景の inert が次のテストに
+      // 残らないように、アプリを外す
+      app.unmount();
+    }
   });
 
   it('動きを減らす設定でも、同じに 1px 沈む (時間を持たないので変わらない)', async () => {
