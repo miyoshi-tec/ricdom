@@ -40,7 +40,7 @@ One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.53/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
 <script>
   const { div } = ricdom.tags;
 
@@ -60,7 +60,7 @@ which has that code removed. The same pair exists for `ricdom-ui` and `ricdom-md
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
 (`import { createApp, tags } from 'ricdom'`). Native ES modules work without a bundler too, from
-`https://esm.sh/ricdom@2.0.0-alpha.53`.
+`https://esm.sh/ricdom@2.0.0-alpha.54`.
 
 For an app that has to work offline, or that should not depend on a CDN, keep your own copy
 of the files: see [Which way to load ricdom](#which-way-to-load-ricdom) below.
@@ -90,7 +90,7 @@ down, should carry its own copy.
 `node_modules/ricdom/dist/`:
 
 ```sh
-npm install --save-dev --save-exact ricdom@2.0.0-alpha.53
+npm install --save-dev --save-exact ricdom@2.0.0-alpha.54
 ```
 
 | File | What it is |
@@ -119,7 +119,7 @@ Then point `<script src>` and `<link href>` at your copies.
 **An Electron app without a bundler** can also skip the copy and point at the package
 directly (`<script src="../node_modules/ricdom/dist/ricdom.iife.js">`, and `.iife.min.js` in the
 app you package). In that case put
-ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.53`): packagers such as
+ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.54`): packagers such as
 electron-builder leave `devDependencies` out of the app.
 
 To run the sample pages in `examples/`, get the source and build it once: see the
@@ -277,9 +277,9 @@ warning is for.
 two-way case. Add the UI package:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.53/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.53/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.53/dist/ricdom-ui.iife.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.iife.js"></script>
 ```
 
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
@@ -440,7 +440,7 @@ below); for everything else, give the settings when you make it and draw with `s
 shows on the page.
 
 One-time operations are methods, and their arguments belong to that one call:
-`s.toast.show(message, { variant, duration })`, `s.menu.openAt(pointOrElement)`,
+`s.toast.show(message, { variant, duration })` / `s.toast.clear()`, `s.menu.openAt(pointOrElement)`,
 `s.pane.scrollToBottom()` / `scrollToTop()`.
 
 ### Rule 3: a value stays as you gave it; a function is called at every draw
@@ -527,7 +527,7 @@ returns a part of it.)
 | `items: [{ key, label, children }]` | a list of sections | tabs, accordion |
 
 Attributes and DOM events keep their HTML names (`class`, `disabled`, `aria-label`, `onclick`).
-`createToast` has one prop, `closeLabel`, and the method `show()`. `createUiMdEditor` uses `value` and
+`createToast` has one prop, `closeLabel`, and the methods `show()` and `clear()` (closes every message shown). `createUiMdEditor` uses `value` and
 `oninput`, the names of a `<textarea>`.
 
 ### One component at several places
@@ -1158,10 +1158,10 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 `ricdom/ui`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.53/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.53/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.53/dist/ricdom-ui.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.53/dist/ricdom-md-editor.iife.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-md-editor.iife.js"></script>
 ```
 
 `ricdomMdEditor.createUiMdEditor` is then available as its own global — see

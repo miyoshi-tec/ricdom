@@ -178,6 +178,29 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **追報 4 (alpha.4 取り込み) で第 2 号は完了**: 再現スクリプト 5→5→5→5→5、E2E 10/10、回避策ゼロ。初報 10 + 追報 5 = 15 件が同日中に公式 API で閉じた
 - ~~観察 (対応なし)~~ → **§23 で実バグ (#14) と判明**。DPI 150% の実機で右端密着トリガーの dropdown body の `right` が `innerWidth` を 0.33px 超えた件、統括は「`clampLeft` が右端も収めるので最終位置では起き得ない、実測フェーズの rect を拾ったのでは」と判断したが誤り。consumer が再計測後 (200ms / 600ms) の inline `left` / `offsetWidth` / 本来幅を取り直し、**測った幅そのものが位置依存で過小**になっていることを示した (§23)。教訓: 「式は正しい」で止めず、式に入る実測値の取り方まで疑う
 
+## 86. 2.0.0-alpha.54: toast の `clear()`、と この版で決めたことの一覧 (2026-12-20)
+
+### 86.1 toast の `clear()` (オーナー「toastについては、(利用アプリ 1 本) の利用実態を踏まえ、clear()の追加を承認します。個別消去は見送ります。」。アプリ名は伏せた)
+
+- **きっかけ**: 利用アプリ 1 本 (知らせを 1 つずつ出す。次の `show` の前と利用者の操作のときに、出ている物を全部閉じる) が、✕ を DOM から押して消していた。alpha.53 からは閉じる途中の toast も文書に残るので、閉じる途中の ✕ を除く処理も要っていた。`duration: 0` の toast をコードから消す方法が無かった。
+- **決めたこと**: `s.toast.clear()` を足す。出ている toast を全部、✕ と同じ形で閉じる (閉じた見た目 `ric-toast__item--out` と `inert`、その要素自身の動きが終わってから外す)。閉じる途中の物はそのまま (動きをやり直さない)。同じ処理の中で clear のあとに `show` した物は残る。引数なし、戻り値なし。登録していない toast の clear は何もしない (閉じる物が無い。エラーは `show` が出す)。引数を渡すと開発用のビルドで知らせる (`clear(id)` が黙って全部を閉じないよう)。フォーカスが toast の ✕ にあるときは、✕ を押したときと同じく、inert になった描画の最後に外れて `<body>` へ (§85.5 のコアの処理。部品は何もしない)。
+- **見送り: 1 件だけ閉じる手段** (`show()` が閉じる関数を返す形など)。使い道の 1 本は全部閉じれば足りる。1 件ずつの形にすると、全部閉じるためにアプリが控えを持つことになる。**再検討の条件**: 複数出ている toast のうち 1 つだけを閉じる必要のあるアプリが出たとき。
+- **テスト**: unit `tests/ui/toast.test.ts` (10 件: 0・1・3 件、clear のあとの show、描く前の clear、閉じる途中、自動で消える時刻、登録なし、代入できない、引数の警告)。実ブラウザ `tests/browser/uiToast.test.ts` (5 件: 動きのあいだ文書に残って押せない、clear のあとの show、閉じる途中の動きは同じ物が続く、動きを減らす設定、✕ にフォーカスがあるとき)。先に書いて、Chromium 140・WebKit 26 で赤 (`clear is not a function`) を確かめた。
+- **大きさ**: 本番の ui の gzip は CHANGELOG の alpha.54 の項。
+
+### 86.2 この版で決めたこと (オーナー、2026-12-19・20)
+
+| 件 | 決定 | 記録 | 再検討の条件 |
+|---|---|---|---|
+| 閉じた部品とフォーム | 現状維持 (資料の事実のまま) | §85.4 | 閉じた部品を含むフォームを送るアプリ、など。第一候補は「その部品だけ止めない」 |
+| tweakPanel の folder | 6 部品と同じに止める (採用・実施) | §85.5 | — (CSS の共有は CSS の B 案の版で) |
+| Firefox の閉じる動き | 現状維持、事実を仕様に | §85.6 | Firefox の対応、または利用者の報告 |
+| collapseBox の最初の描画の動き | 現状維持、止める書き方を資料で紹介 | §85.7 | 書き方で足りないアプリ、指定の要望 2 件目 |
+| toast の消去 | `clear()` を追加、1 件だけの消去は見送り | §86.1 | 1 件だけ閉じる必要のあるアプリ |
+| 不具合の修正 (閉じた部品に残るフォーカス、描画の中の描画、WebKit のテーマの `!important`、collapseBox の key、textarea の margin) | 提案どおり | §85.5 (フォーカス・描画の中の描画)、CHANGELOG | WebKit の `!important` は、コアの `style` の書き込みにも同じ癖がある (`setProperty` に priority が無いと変わらない)。報告が無いので直さず事実として記録。再検討の条件: 利用アプリからの報告 |
+| CI で Firefox と WebKit も走らせる (必須にする) | 提案どおり。テストは機能で分けた (Firefox の閉じる動きは §85.6) | `.github/workflows/ci.yml` (`continue-on-error` を外すのは、続けて緑になってから。ファイルのコメント) | — |
+| アニメーションのサンプル 18 と、AI 向け資料の Animation の節 | 提案どおり | `examples/18-animation.html`、llms-full | — |
+
 ## 85. 閉じた部品を文書に残し、開閉の動きをブラウザに任せる (2026-12-19、2.0.0-alpha.53、オーナー「ブラウザ標準の仕組みを最大限に活用し、保険タイマーや終了イベントの監視を廃止する方針に賛成です。閉じた部品をDOMに残す方式を基本として、実装と検証を進めてください。」)
 
 - **きっかけ**: alpha.52 まで、dialog・menu・popover・toast・collapseBox は動きの終わりを `animationend` / `transitionend` で待ち、来なければ 700ms の保険 (`ANIMATION_FALLBACK_MS`、§13) で終えていた。splitter は保険が無く、時間 0 で壊れた (§83)。保険があるせいで、700ms を超える動きは途中で切れ、時間 0 の collapseBox は最大 700ms 高さが固まった。調べた報告は v1 フォルダの `_response_to_animation_end_wait.md`。オーナーの問い「ブラウザがアニメーションの状態を管理しているのに、RicDOM 側でも終了時刻を管理する必要があるのか」への答えは「無い」。
@@ -263,6 +286,10 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
   - **判断: 対策は入れず、事実を書く** (SPEC §10.3 の closed content、llms-full)。値は state から読む (RicDOM の欄は `bind…` で state と結ぶのが正規)。v2 を使うアプリの調べでは、閉じる部品を `<form>` で包んで送るアプリは無い (フォームを使う 1 本は、ページの本文の中だけ)。
   - **再検討の条件**: 閉じた部品を含むフォームを送るアプリが出たとき、または AI の評価で `FormData` から閉じた部品の値を読むコードが出たとき。その時は `<fieldset disabled>` を第一候補にする。
   - **オーナー決定 (2026-12-19)**: 「フォームについては、今回は本体に対策を入れず、仕様と注意事項を資料に明記してください。」「対応はalpha.54の検討課題とします。」→ alpha.53 は資料だけ (SPEC §10.3 の closed content、GUIDE の dialog の節、llms-full の Closed content)。**alpha.54 で検討する**: 上の再検討の条件を待たずに、`<fieldset disabled>` を含めて対策の要否をもう一度決める。
+  - **alpha.54 の決定 (2026-12-19、オーナー「フォームは現状維持」)**: 本体は変えない (今の資料の事実のまま)。調べと試しは `_drafts/alpha54/forms/REPORT.md` (Chromium 140・WebKit 26 で 37 件、結果は同じ)。
+    - `<fieldset disabled>` (案 b) は第一候補から外す。開閉そのもので送る・送らないが決まり、節に分けたフォームで利用者が閉じた節に入力した値を落とす (ネイティブの `<details>` と逆の結果)。「表示とデータは別」というオーナーの立場とぶつかる。
+    - 開発用ビルドだけの警告 (案 c、本番 +7 B・開発用 +404 B) も入れない。閉じたときの値が古いかは中身の関数を呼ばないと分からず、正しい値 (利用者の入力 = state) にも出る。
+    - **再検討の条件** (今までどおり): 閉じた部品を含むフォームを送るアプリが出たとき、または AI の評価で `FormData` から閉じた部品の値を読むコードが出たとき。**そのときの第一候補は「その部品だけ止めない」** (閉じても中身を作って比べる)。表示とデータを切り離せる唯一の形で、4 つの使い方すべてでネイティブの `<details>` と同じ結果になった。費用 (この節の計測で再描画 2.06 → 17.19 ms) をそのアプリで計ってから決める。
 - **アプリから中身を外す** (オーナー「外部リソースや大規模なコンテンツを持つ部品について、必要に応じてアプリ側から中身を解放する方法が、既存の仕組みで実現できるか調査してください。」)。同じテストで:
   - その場の部品 (collapseBox・accordion・splitter): render で描かなくする (`s.showBox && s.box()`)。要素ごと外れ、また描くと中身の無い状態から始まる。
   - 浮かぶ部品 (dialog・menu・popover): state に作り直して入れる (`app.dlg = createDialog(…)`)。中身の無い状態から始まる。これは下の key の修正のあとで成り立つ。
@@ -303,6 +330,34 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
   - 既存のテストで直したもの: 一度も開いていない folder の行を前提にしていた 3 件 (`tests/ui/tweakPanel.test.ts` 2 件、`tests/browser/uiTweakPanel.test.ts` 1 件) と、行を数える 2 件 (`tests/browser/uiControlFont.test.ts`。folder を開いて描くようにし、summary は閉じた folder を 1 つ置いて確かめる)。確かめる中身は変えていない。
   - 資料: SPEC §10.3 (closed content) と §10.3.3b・§10.6、GUIDE §7・§8、llms-full の Closed content と `TweakKeyOverride`。
   - 問題点 4 (CSS の共有) は今回はしていない。CSS の B 案の版で決める。
+
+### 85.6 Firefox の閉じる動き: 今のまま、ブラウザの対応で決まることを仕様に書く (2026-12-20、2.0.0-alpha.54、オーナー「Firefoxの閉じるアニメーションは現状維持とし、ブラウザの対応状況に応じた動作を仕様として明記してください。」)
+
+- **事実**: dialog (本体と幕)・menu・popover・tooltip は、閉じた要素を `display: none` で隠し、`transition: … display … allow-discrete` で閉じる動きの終わりまで見せる (§85)。`display` を transition しないブラウザでは、閉じた描画でその場で隠れる (閉じる動きが出ない)。公開資料では Chrome・Edge 117、Safari 17.4 から対応、Firefox は未対応 (141 を含む。Mozilla bug 1834877)。CI の Firefox 141 で、閉じる途中が見えることを確かめるテスト 9 件が落ちて分かった (animationInterrupt の長い動き 3、uiFloatingClosingKeys 6)。開く動き (`@starting-style`) は出る。state・inert・フォーカス・キーは同じ (どれも動きを待たないので)。アプリ自身の要素を `display … allow-discrete` で隠すとき (llms-full の Animation の表、サンプル 18 の 2 番) も同じ。toast (自分の動きの終わりで外す)・collapseBox・accordion・splitter・tweakPanel の folder は `display` を使わないので、Firefox でも閉じる動きが出る。
+- **試して採らなかった物** (`_drafts/alpha54/wp2/REPORT.md`、Chromium 140・WebKit 26、閉じた dialog・menu・popover・tooltip 各 10 個 × 約 500 ノード、5 回の中央値):
+  - **A: `visibility: hidden` で隠す** (collapseBox と同じ形、CSS +10 B): Firefox でも閉じる動きが出る形になる。代わりに、閉じた中身のスタイルが計算され続け、テーマ・文字の大きさの切り替えが Chromium 0.4 → 23〜35 ms、WebKit 1 → 67〜93 ms。tooltip の中身が大きいと初回描画も 11.7 → 29.1 ms (Chromium)。閉じた中身の `@keyframes` が開き直しで頭から走らない (サンプル 18 の「開くたびに 1 行ずつ出る」が 2 回目から出ない)。閉じた中の無限の動きが止まらない (何もしない 2 秒でスタイル計算 0 → 121 回)。
+  - **B: A + 閉じた子孫に `animation-name: none !important`**: 動きの 2 つは戻るが、費用は A と同じ。ricdom が利用者の CSS を `!important` で上書きする例外の規則になる。
+  - **D: A + 閉じた部品に `content-visibility: hidden`**: Chromium は費用が今と同じに戻る (テーマの切り替え 0.4 ms) が、WebKit 26 では閉じる動きの始め (約 50 ms) から中身が描かれず枠だけが薄れていく (画素で確かめた)。WebKit のテーマの切り替えも 30〜42 ms。Firefox で効くかは分からない。
+- **決めたこと**: 今のまま (`display`)。資料に事実を書いた (SPEC §10.3 の「The closing animation depends on the browser」、llms-full の Animation の節、サンプル 18 の 2 番の文)。本体は変えていない。
+- **テスト** (ブラウザの名前でなく、機能で分ける): `tests/_helpers/displayTransition.ts` の `DISPLAY_TRANSITIONS` は、`transition: display 1s allow-discrete` の要素を `display: none` にして、同じ処理の中でまだ表示されているかを見る (Chromium 140・WebKit 26 で true)。落ちていた 9 件はこれが true のときだけ走らせる。対のテスト (`tests/browser/closingWithoutDisplayTransition.test.ts` 5 件と、uiFloatingClosingKeys の最後の describe 3 件) は、閉じた描画でその場で隠れる・押せない・フォーカスが入らない・state と DOM とフォーカスが一致する・キーが入力欄に届くことを、どのブラウザでも確かめる。対応しているブラウザでは `transition-behavior: normal !important` を当てて同じ状態を作る。Chromium でこの状態をファイル全体に当てると、Firefox で落ちたのと同じ 9 件が同じ所で落ちる (Firefox と同じ状態になっていることの確かめ。`_drafts/alpha54/wp4/`)。
+- **再検討の条件**: Firefox が `display` の transition に対応したとき (そのときは CI で 9 件が走ることを確かめるだけ。本体は変えない)、または Firefox の利用者から閉じる動きについて報告が来たとき。
+
+### 85.7 collapseBox の最初の描画の開く動き: 今のまま、止めたいアプリの書き方を資料で紹介 (2026-12-20、2.0.0-alpha.54、オーナー「collapseBoxの初期表示時のアニメーションも現状維持とします。ただし、必要なアプリだけが初期表示時のアニメーションを抑制できる簡潔な方法があれば、資料で紹介してください。」)
+
+- **事実** (alpha.53 から。alpha.54 で資料に書いた): 開いた状態で新しく作られた箱は `@starting-style` で 0 から開く。アプリの最初の描画で開いている箱も同じで、ページを開くと開く動きで現れる。
+- **新しい API は足さない**。紹介する書き方 (資料: SPEC の `createUiCollapseBox`、llms-full の collapse box):
+  - CSS `.starting * { --ric-duration: 0s !important; }`、マウント先 `el` に `el.classList.add('starting')` → `createApp(el, …)` → `el.offsetHeight` → `el.classList.remove('starting')`。
+  - クラスはアプリのマウント先に付ける (統括の指示、オーナーの決まり「同じページのアプリは互いに独立。ページ全体の切り替えを使わない」)。最初の案は `<html>` に付けていた。`createApp` とテーマはマウント先の `class` に触らない (`dom.ts` が `class` を書くのは自分が描いた要素だけ、テーマは `style` と `data-ricdom-theme` だけ。テストでも確かめる)。`el.offsetHeight` はページ全体の配置を計算させるので、マウント先の中のスタイルも計算される。
+  - 最初の描画で作られた物は、ブラウザが `offsetHeight` でスタイルを計算したときに時間 0 で transition を始める (= 動かない)。戻したあとに `--ric-duration` が変わっても、`grid-template-rows` は変わらないので動きは起きない。あとで開いた箱・あとで足した行の箱は今までどおり動く。最初の描画で開いている dialog や、アプリの `@starting-style` も同じく動かない (最初の描画のすべてに効く)。
+  - `!important` が要るのは、テーマ (`createTheme`・`applyTheme`) がマウント先の style に `--ric-duration` を書くため。マウント先に `0s` を書く形は、テーマに上書きされて効かなかった。
+- **試した形** (`_drafts/alpha54/wp4/collapse/`、`transitionrun` のできごとで数えた。`getAnimations()` や大きさの読み取りはスタイルの計算を起こして結果を変えるので使わない。Chromium 140・WebKit 26、テーマなしと aqua、各 2 回):
+  - すぐ戻す: 両方で動く (止まらない)。
+  - `offsetHeight` (または `getComputedStyle(document.body)`) のあとで戻す: 両方で止まる。あとの箱は動く。
+  - rAF 1 回のあとで戻す: **Chromium では動く**、WebKit は止まる。時刻に頼る形なので資料に載せない。
+  - rAF 2 回のあとで戻す: 両方で止まる。ただしフレームの知識が要るので、同期の `offsetHeight` の形を選んだ。
+  - CSS だけ (アプリの根の要素に `@keyframes { from, to { --ric-duration: 0s } }` を 1ms): WebKit は止まるが、**Chromium では止まらない** (新しく作られた子は、親の動きの値でなく元の値で最初の transition を始めた)。載せない。
+- **テスト**: `tests/browser/uiCollapseBox.test.ts` の「最初の描画の開く動きを止める書き方 (資料の例)」。資料と同じ形 (マウント先のクラス) で、テーマ (aqua) 付き。同じ処理の中で作った同じページのもう 1 つのアプリの開いた箱は、その最初の描画で動く。`offsetHeight` の行を外すと Chromium・WebKit とも落ちる。Firefox は CI で確かめる。
+- **再検討の条件**: この書き方で足りないアプリが出たとき (例: 最初の描画のあとに非同期で行を描くアプリが、その行も止めたいとき)、または最初の描画を止める指定を求める報告が 2 件目になったとき。
 
 ## 84. class の配列に false / null / undefined を入れられる: 実行時・型・資料をそろえる (2026-12-18、2.0.0-alpha.52、オーナー「class配列の型については、実行時の挙動と型定義・資料を一致させる方針に賛成します。」)
 

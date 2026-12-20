@@ -655,7 +655,7 @@ closeLabel: what a screen reader says for the ✕ button. Default `'Close'`; in 
 
 To focus a certain field when a dialog opens, give that field `autofocus: true`.
 
-**`createToast(props?)`** → `s.toast.show(message, options?)`. One is enough for the whole app. It has no place on the page: do not call it in `render`.
+**`createToast(props?)`** → `s.toast.show(message, options?)`, `s.toast.clear()`. One is enough for the whole app. It has no place on the page: do not call it in `render`.
 
 :::type ToastProps
 closeLabel: what a screen reader says for the ✕ button of each message. Default `'Close'`; in an app in another language give it in that language (`createToast({ closeLabel: '閉じる' })`)
@@ -668,6 +668,7 @@ duration [=3000]: milliseconds; `0` = until closed by hand
 
 :::type ToastInstance
 show: the message is a string
+clear: closes every message that is shown, as its ✕ does: it moves out, then it is removed. A message that is already closing goes on. There is no way to close one message alone
 :::
 
 **`createUiTooltip(props?, ...children)`**: wraps the children in a `<span>` and shows `content` on hover and on focus. One tooltip can serve many targets: give `content` and the target each time you draw it.
@@ -811,6 +812,17 @@ onValueChange: `next` is the whole array; `detail.key` is the item that was clic
 :::
 
 **`createUiCollapseBox(props?, ...children)`**: shows and hides its content with an animation. It has no button of its own: you write the button and change `open`. The time is the theme's `--ric-duration`; for another time, set `--ric-duration` on an element around it. Its content is built the first time it opens; a closed box keeps it in the page, `inert` and hidden, as it was when it closed. A box that is drawn open as a new element opens with the animation: a new row's box, and every open box at the app's first render (page load). Nothing waits for the animation: no timer is needed to match it.
+
+Without the animation at page load: make the time 0 inside your app's element for its first render, and let the browser take the styles before you set it back. Boxes opened or added later still move, and other apps on the page are not touched. Everything else of this app drawn in the first render that uses `--ric-duration` does not move either (an open dialog, your own `@starting-style`).
+
+```js
+// CSS: .starting * { --ric-duration: 0s !important; }
+const el = document.querySelector('#app');
+el.classList.add('starting');
+const app = createApp(el, { more: createUiCollapseBox({ open: true }, p('Details')) }, (s) => s.more());
+el.offsetHeight; // the browser takes the first styles here, with the time 0
+el.classList.remove('starting');
+```
 
 :::type CollapseBoxProps
 key: only if one box is drawn at several places: a different key at each place. It is also the key of the drawn element, so each place keeps its own element when rows are added, removed or moved
@@ -1112,6 +1124,7 @@ animated(() => { app.rows = [...app.rows].reverse(); });
 - Nothing waits for an animation: the state, the page and the focus agree from the render that opens or closes a component. A closed dialog, menu, popover or tooltip stays in the page without its `--open` class, and a closed dialog, menu, popover or collapse box is `inert`. In a test, look for `[role="dialog"]:not([inert])` or `.ric-dialog--open`, not for the element. A page-wide query also finds the controls inside closed components (the ✕ of a closed dialog or of a closing toast); `:not([inert] *)` excludes them: `button:not([inert] *)`.
 - The content of a dialog, menu, popover, collapse box and accordion item is built the first time it opens and stays in the page while it is closed. Your CSS may animate it: `.line { animation: rise var(--ric-duration) var(--ric-easing) backwards; }` plays each time the dialog opens.
 - `@media (prefers-reduced-motion: reduce)` is built in: `ricdom-ui.css` sets `--ric-duration` to `0s` everywhere under it, so the components open and close without moving, and the busy `uiProgress()` stands still. Write nothing for them. Motion you wrote with `var(--ric-duration)` stops too, view transitions with the CSS above included. A time of your own (`animation: pop 450ms`, `infinite`, `el.animate`) is yours to stop: `@media (prefers-reduced-motion: reduce) { .badge { animation: none; } }`, or `if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate(…)`.
+- A closing animation that ends in `display: none` needs a browser that animates `display` (Chrome and Edge 117, Safari 17.4; not Firefox, 141 included). In other browsers a dialog, menu, popover or tooltip disappears at once when it closes, and so does your own element hidden with `display … allow-discrete`. The opening animation still plays, and the state, `inert` and the focus are the same. A collapse box, an accordion and a splitter do not use `display` and close with the animation in every browser.
 - When a keyed list changes its order, some elements are moved in the DOM. In browsers with `Element.moveBefore` (Chrome and Edge 133, Firefox 144) their CSS animations and transitions continue (since `2.0.0-alpha.52`). In Safari, in older browsers, and for the one element that contains the keyboard focus, they restart. Where that matters, place moving things with `transform` instead of changing their order.
 
 ## 11. TypeScript

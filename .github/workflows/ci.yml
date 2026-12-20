@@ -51,26 +51,21 @@ jobs:
       - name: Package check
         run: npm run check:package
 
-  # Firefox と WebKit で tests/browser/ を走らせる (alpha.54〜、段階 1)。
-  # - 今は「失敗の一覧を集める」ための job。失敗しても CI 全体 (と v2.* の tag の push) は赤にしない
-  #   (continue-on-error)。job 自体は失敗として ✗ で出るので、gh run view で見分けられる。
-  # - 上の test job (Chromium) は今までどおり落ちたら CI が赤になる。手元の npm run test:browser も Chromium のまま。
+  # Firefox と WebKit で tests/browser/ を走らせる。Chromium (上の test job) と同じく、落ちたら CI が赤になる
+  # (2.0.0-alpha.54 から。alpha.54 の途中までは失敗の一覧を集めるだけの job だった)。
+  # - ブラウザの差は、テストの側でブラウザの名前ではなく機能の有無で分ける (moveBefore、display の transition、
+  #   base-select、field-sizing など)。機能が無いときの約束は、対になるテストで確かめる。
+  # - 手元の npm run test:browser は Chromium のまま (RICDOM_TEST_BROWSER=firefox / webkit で切り替える)。
   # - 失敗したテストの名前は job の Summary に書き、JSON (vitest の json reporter) と失敗時の画面写しを
   #   artifact (browser-results-<ブラウザ>) に残す。
-  # - 分かっている差 (2026-12 時点): WebKit はボタンのクリックでボタンにフォーカスが移らない
-  #   (dialog の「開いたボタンへ戻る」系が落ちる)、WebKit に Element.moveBefore が無い、
-  #   要素からの View Transition はごく新しい Chromium にしか無い。
-  # - 止める job に上げる条件: 落ちるテストの一つ一つを「直した」か「ブラウザの差として理由つきで分けた」かにして、
-  #   続けて緑になったとき (その時は continue-on-error を外す)。
   browser-others:
-    name: Browser tests (${{ matrix.browser }}, non-blocking)
+    name: Browser tests (${{ matrix.browser }})
     # test job と同じ理由で版を固定する
     runs-on: ubuntu-24.04
-    continue-on-error: true
     # 止まったまま 6 時間 (既定) 枠を使い続けないように
     timeout-minutes: 30
     strategy:
-      # 片方が落ちても、もう片方は最後まで走らせる (失敗の一覧が両方ほしい)
+      # 片方が落ちても、もう片方は最後まで走らせる (両方の失敗の一覧がほしい)
       fail-fast: false
       matrix:
         browser: [firefox, webkit]
@@ -123,7 +118,7 @@ jobs:
             if (failed.length) lines.push('', '### Failed tests', '', ...failed.map((x) => '- ' + x));
             if (broken.length) lines.push('', '### Failed files (no test result)', '', ...broken.map((x) => '- ' + x));
             if (failed.length || broken.length || !r.success) {
-              console.log('::warning title=' + browser + '::' + r.numFailedTests + ' failed tests, ' + broken.length + ' failed files (non-blocking, see the job summary)');
+              console.log('::warning title=' + browser + '::' + r.numFailedTests + ' failed tests, ' + broken.length + ' failed files (see the job summary)');
             }
           }
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');

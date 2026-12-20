@@ -141,3 +141,144 @@ describe('createToast: show の指定', () => {
     expect(error.said('is not registered with an app')).toBe(true);
   });
 });
+
+// clear (2.0.0-alpha.54、設計書 §86): 出ている toast を全部、✕ と同じ形で閉じる (閉じる動きのあと外れる)。
+// 閉じる途中の物はそのまま。1 件だけを閉じる手段は持たない (見送り。§86 の再検討の条件)。
+// jsdom には動き (getAnimations) が無いので、閉じた物は閉じた見た目の描画のすぐあとに外れる。
+// 動きのあいだの様子とフォーカスは実ブラウザの tests/browser/uiToast.test.ts で見る。
+describe('createToast: clear (2.0.0-alpha.54)', () => {
+  const texts = (root: HTMLElement): string[] =>
+    Array.from(root.querySelectorAll('.ric-toast__item')).map((el) => el.querySelector('.ric-toast__msg')!.textContent ?? '');
+  const closing = (root: HTMLElement): string[] =>
+    Array.from(root.querySelectorAll('.ric-toast__item--out')).map((el) => el.querySelector('.ric-toast__msg')!.textContent ?? '');
+
+  it('出ていなければ何もしない (エラーも警告も出ない)', async () => {
+    const root = setupApp();
+    const handle = createApp('#app', { toast: createToast() }, () => ({ tag: 'div' }));
+    expect(handle.toast.clear()).toBeUndefined();
+    await flush();
+    expect(texts(root)).toEqual([]);
+    handle.unmount();
+  });
+
+  it('1 件: 閉じた見た目 (--out・inert) になり、そのあと外れる', async () => {
+    const root = setupApp();
+    const handle = createApp('#app', { toast: createToast() }, () => ({ tag: 'div' }));
+    handle.toast.show('a', { duration: 0 });
+    handle.renderNow();
+    handle.toast.clear();
+    handle.renderNow();
+    expect(closing(root)).toEqual(['a']);
+    expect(root.querySelector('.ric-toast__item')!.hasAttribute('inert')).toBe(true); // jsdom には inert のプロパティが無い
+    await flush();
+    await flush();
+    expect(texts(root)).toEqual([]);
+    handle.unmount();
+  });
+
+  it('3 件 (自動で消える物と duration: 0 の物を混ぜて): 全部閉じて外れる', async () => {
+    const root = setupApp();
+    const handle = createApp('#app', { toast: createToast() }, () => ({ tag: 'div' }));
+    handle.toast.show('a', { duration: 0 });
+    handle.toast.show('b');
+    handle.toast.show('c', { variant: 'error', duration: 0 });
+    handle.renderNow();
+    expect(texts(root)).toEqual(['a', 'b', 'c']);
+    handle.toast.clear();
+    handle.renderNow();
+    expect(closing(root)).toEqual(['a', 'b', 'c']);
+    await flush();
+    await flush();
+    expect(texts(root)).toEqual([]);
+    handle.unmount();
+  });
+
+  it('clear のすぐあと (同じ処理の中) に show した物は残る。前の物だけ閉じる', async () => {
+    const root = setupApp();
+    const handle = createApp('#app', { toast: createToast() }, () => ({ tag: 'div' }));
+    handle.toast.show('old1', { duration: 0 });
+    handle.toast.show('old2', { duration: 0 });
+    handle.renderNow();
+    handle.toast.clear();
+    handle.toast.show('new', { duration: 0 });
+    handle.renderNow();
+    expect(closing(root)).toEqual(['old1', 'old2']);
+    expect(texts(root)).toEqual(['old1', 'old2', 'new']);
+    await flush();
+    await flush();
+    expect(texts(root)).toEqual(['new']);
+    handle.unmount();
+  });
+
+  it('描く前に clear しても同じ (出したばかりの物も閉じる)', async () => {
+    const root = setupApp();
+    const handle = createApp('#app', { toast: createToast() }, () => ({ tag: 'div' }));
+    handle.toast.show('a', { duration: 0 });
+    handle.toast.clear();
+    handle.toast.show('b', { duration: 0 });
+    await flush();
+    await flush();
+    expect(texts(root)).toEqual(['b']);
+    handle.unmount();
+  });
+
+  it('閉じる途中の物はそのまま (✕ で閉じた物に clear しても、エラーも二重の片付けも無い)', async () => {
+    const root = setupApp();
+    const handle = createApp('#app', { toast: createToast() }, () => ({ tag: 'div' }));
+    handle.toast.show('a', { duration: 0 });
+    handle.toast.show('b', { duration: 0 });
+    handle.renderNow();
+    root.querySelector('.ric-toast__close')!.dispatchEvent(new Event('click', { bubbles: true }));
+    handle.toast.clear();
+    handle.toast.clear();
+    handle.renderNow();
+    expect(closing(root)).toEqual(['a', 'b']);
+    await flush();
+    await flush();
+    expect(texts(root)).toEqual([]);
+    handle.unmount();
+  });
+
+  it('clear した物の自動で消える時刻が来ても、何も起きない (エラーも出ない)', async () => {
+    const root = setupApp();
+    const handle = createApp('#app', { toast: createToast() }, () => ({ tag: 'div' }));
+    handle.toast.show('a', { duration: 40 });
+    handle.renderNow();
+    handle.toast.clear();
+    await flush(80);
+    handle.toast.show('b', { duration: 0 });
+    await flush();
+    expect(texts(root)).toEqual(['b']);
+    handle.unmount();
+  });
+
+  it('登録していない toast の clear は、何もしない (閉じる物が無い。エラーは show が出す)', () => {
+    const toast = createToast();
+    expect(() => toast.clear()).not.toThrow();
+  });
+
+  it('clear はメソッド: 代入できない (ほかのメソッドと同じ)', () => {
+    const error = captureConsole('error');
+    setupApp();
+    const handle = createApp('#app', { toast: createToast() }, () => ({ tag: 'div' }));
+    expect(typeof handle.toast.clear).toBe('function');
+    (handle.toast as unknown as Record<string, unknown>).clear = () => {};
+    expect(error.said('ricdom: clear of createToast is a method; it cannot be assigned.')).toBe(true);
+    error.restore();
+    handle.unmount();
+  });
+
+  it('引数を渡すと、開発時に警告する (1 件だけを閉じる手段は無い。全部閉じる)', () => {
+    vi.stubEnv('NODE_ENV', 'development'); // テストのあとに tests/_helpers/setupUnit.ts が元に戻す
+    const warn = captureConsole('warn');
+    setupApp();
+    const handle = createApp('#app', { toast: createToast() }, () => ({ tag: 'div' }));
+    (handle.toast.clear as unknown as (a: unknown) => void)(3);
+    expect(warn.messages()).toEqual(['ricdom: clear of createToast takes no arguments. It closes every message.']);
+    warn.clear();
+    handle.toast.clear();
+    expect(warn.messages()).toEqual([]);
+    warn.restore();
+    handle.unmount();
+  });
+});

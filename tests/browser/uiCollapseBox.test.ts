@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiCollapseBox } from '../../src/ui/collapseBox.js';
+import { createTheme } from '../../src/ui/theme.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, place, setupApp, until } from '../_helpers/dom.js';
 
@@ -192,5 +193,62 @@ describe('実ブラウザ: 開いた状態で作られた箱 (事実)', () => {
     await motionDone();
     expect(el.getBoundingClientRect().height).toBeGreaterThanOrEqual(99);
     handle.unmount();
+  });
+});
+
+// 資料 (SPEC の createUiCollapseBox、llms-full の collapse box) に載せた書き方の見張り (2.0.0-alpha.54、設計書 §85.7):
+// ページを開いたときの開く動きを止めたいアプリは、最初の描画の間だけ、自分のマウント先の中の --ric-duration を 0s にし、
+// ブラウザにスタイルを計算させてから戻す。新しい API は無い。ページ全体の切り替え (<html> のクラス) は使わない:
+// 同じページのほかのアプリは、それぞれの最初の描画で今までどおり動く。あとで開いた箱・足した箱も動く。
+// 計り方: transitionrun のできごとを数える (getAnimations や大きさの読み取りはスタイルを計算させ、結果を変えるので使わない)。
+// 試した形と結果は設計書 §85.7 (すぐ戻すと動く。rAF 1 回のあとで戻すと Chromium では動く)。
+describe('実ブラウザ: 最初の描画の開く動きを止める書き方 (資料の例)', () => {
+  it('そのアプリの最初の描画で開いている箱は動かない。あとの箱と、同じページのほかのアプリの箱は動く (テーマ付き)', async () => {
+    const rule = document.createElement('style');
+    rule.textContent = '.starting * { --ric-duration: 0s !important; }';
+    document.head.appendChild(rule);
+    document.body.innerHTML = '<div id="app"></div><div id="app2"></div>';
+    const runs: string[] = [];
+    const onRun = (e: Event): void => {
+      const t = e.target as HTMLElement;
+      if (t.classList?.contains('ric-collapse-box')) runs.push(t.textContent ?? '');
+    };
+    document.addEventListener('transitionrun', onRun);
+    const text = (t: string) => ({ tag: 'p', style: { margin: '0', height: '40px' }, children: [t] });
+    const el = document.getElementById('app')!;
+    try {
+      // ── 資料の例と同じ形 (クラスはこのアプリのマウント先に) ──
+      el.classList.add('starting');
+      const handle: any = createApp(el, {
+        theme: createTheme({ palette: 'aqua' }), // テーマがマウント先に書く --ric-duration (600ms) より、!important の規則が勝つ
+        rows: ['a', 'b'],
+        one: createUiCollapseBox({ open: true }, text('one')),
+        later: createUiCollapseBox({ open: false }, text('later')),
+        list: createUiCollapseBox(),
+      } as any, (s: any) => ({ tag: 'div', children: [s.one(), s.later(), ...s.rows.map((r: string) => s.list({ key: r, open: true }, text(r)))] }));
+      // 同じページのほかのアプリ (同じ処理の中で作る)。こちらは何もしないので、最初の描画で開く動きが出る
+      const other: any = createApp('#app2', { box: createUiCollapseBox({ open: true }, text('other')) } as any, (s: any) => s.box());
+      expect(el.classList.contains('starting'), '前提: createApp とテーマはマウント先のクラスに触らない').toBe(true);
+      void el.offsetHeight; // ブラウザが、ここで最初のスタイルを動きの時間 0 で当てる
+      el.classList.remove('starting');
+      // ──
+      await flush(100);
+      expect(runs, 'そのアプリの最初の描画で開いている箱は動かず、ほかのアプリの箱は動く').toEqual(['other']);
+      const one = el.querySelector('.ric-collapse-box') as HTMLElement;
+      expect(one.getBoundingClientRect().height).toBeGreaterThanOrEqual(39);
+      runs.length = 0;
+
+      handle.later.open = true;
+      handle.rows = ['a', 'b', 'c'];
+      await flush(100);
+      expect(new Set(runs), 'あとで開いた箱と、あとで足した行の箱は動く').toEqual(new Set(['later', 'c']));
+      expect(getComputedStyle(one).getPropertyValue('--ric-duration').trim(), 'テーマの時間に戻っている').toBe('600ms');
+      handle.unmount();
+      other.unmount();
+    } finally {
+      document.removeEventListener('transitionrun', onRun);
+      el.classList.remove('starting');
+      rule.remove();
+    }
   });
 });

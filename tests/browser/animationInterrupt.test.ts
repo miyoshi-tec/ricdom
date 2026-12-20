@@ -24,6 +24,7 @@ import { uiInput } from '../../src/ui/input.js';
 import { uiIcon } from '../../src/ui/icon.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, setupApp, until } from '../_helpers/dom.js';
+import { DISPLAY_TRANSITIONS } from '../_helpers/displayTransition.js';
 
 injectStyles(document);
 
@@ -112,7 +113,9 @@ describe('dialog: どこで中断しても、最後に state と DOM が一致�
     expect(document.activeElement?.tagName).toBe('INPUT');
   });
 
-  it('長い動き (2 秒) は途中で切れない。閉じる途中は操作できず、終わると隠れる', async () => {
+  // 閉じる途中に見えていることを見るので、`display` を transition するブラウザだけ (Firefox は 141 でも無い。
+  // Mozilla bug 1834877。公開されている資料による)。無いブラウザでの閉じ方は closingWithoutDisplayTransition.test.ts
+  it.runIf(DISPLAY_TRANSITIONS)('長い動き (2 秒) は途中で切れない。閉じる途中は操作できず、終わると隠れる', async () => {
     const t = mountDialog('2s');
     await flush();
     t.opener().focus();
@@ -248,7 +251,9 @@ describe.each(['menu', 'popover'] as const)('%s: どこで中断しても、最�
     noErrors();
   });
 
-  it('長い動き (2 秒) は途中で切れない。閉じる途中は操作できない', async () => {
+  // 閉じる途中に見えていることを見るので、`display` を transition するブラウザだけ (Firefox は 141 でも無い。
+  // Mozilla bug 1834877。公開されている資料による)。無いブラウザでの閉じ方は closingWithoutDisplayTransition.test.ts
+  it.runIf(DISPLAY_TRANSITIONS)('長い動き (2 秒) は途中で切れない。閉じる途中は操作できない', async () => {
     const t = mountFloating(kind, '2s');
     await flush();
     t.app.m.openAt(t.anchor());

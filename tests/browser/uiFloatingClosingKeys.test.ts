@@ -16,6 +16,11 @@
 //
 // 閉じる動きのあいだを確実に踏むため、このファイルでは閉じる動きだけを長くする (開く動きはふつうの長さ)。
 // 時刻で片付ける処理は無いので、動きが長くても閉じた状態は変わらない。
+//
+// 閉じる動きのあいだを見るテストは、`display` を transition するブラウザだけで走らせる (機能で分ける。
+// Firefox は 141 でも無い: Mozilla bug 1834877、公開されている資料による)。無いブラウザでは閉じた描画で
+// その場で隠れるので、「閉じる動きのあいだ」が無い。その場合も同じキーが入力欄に届くことを、最後の describe で
+// どのブラウザでも確かめる (対応しているブラウザでは、一時的に display を transition しない状態にする)。
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
@@ -26,6 +31,7 @@ import { createMenu } from '../../src/ui/menu.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { flush, hiddenAfterMotion, openOne, settled, setupApp, until } from '../_helpers/dom.js';
+import { DISPLAY_TRANSITIONS, withoutDisplayTransition } from '../_helpers/displayTransition.js';
 
 injectStyles(document);
 
@@ -83,7 +89,7 @@ const startRename = async (): Promise<HTMLInputElement> => {
   return input;
 };
 
-describe('実ブラウザ: 閉じる動きのあいだ、menu はキーを拾わない', () => {
+describe.runIf(DISPLAY_TRANSITIONS)('実ブラウザ: 閉じる動きのあいだ、menu はキーを拾わない', () => {
   it('End: フォーカスは入力欄に残り、カーソルが末尾へ動く', async () => {
     const { handle } = mountRenameRow();
     const input = await startRename();
@@ -139,7 +145,7 @@ describe('実ブラウザ: 閉じる動きのあいだ、menu はキーを拾わ
   }, 15000);
 });
 
-describe('実ブラウザ: 閉じる動きのあいだ、popover は Escape でフォーカスを奪わない', () => {
+describe.runIf(DISPLAY_TRANSITIONS)('実ブラウザ: 閉じる動きのあいだ、popover は Escape でフォーカスを奪わない', () => {
   it('外から open = false で閉じたあと別の入力欄へ移り、Escape を押してもフォーカスは動かない', async () => {
     const app = setupApp();
     applyTheme(app, { palette: 'light' });
@@ -163,6 +169,78 @@ describe('実ブラウザ: 閉じる動きのあいだ、popover は Escape で�
     await userEvent.keyboard('{Escape}');
     expect(isClosingNow(dropdownBody()), '前提: キーを押した時点でも閉じている途中').toBe(true);
     expect(document.activeElement, 'フォーカスは入力欄のまま').toBe(elsewhere);
+    handle.unmount();
+  });
+});
+
+// `display` を transition しないブラウザ (Firefox 141 など) と同じ状態: 閉じた描画で本体はその場で隠れる
+// (閉じる動きの長さは 0)。対応しているブラウザでは withoutDisplayTransition() で同じ状態を作り、どのブラウザでも走らせる。
+describe('実ブラウザ: display を transition しないとき、menu と popover は閉じた描画で隠れ、キーは入力欄に届く', () => {
+  let restore: (() => void) | undefined;
+  beforeAll(() => {
+    restore = DISPLAY_TRANSITIONS ? withoutDisplayTransition() : undefined;
+  });
+  afterAll(() => restore?.());
+  const hiddenNow = (el: HTMLElement | null): boolean => !!el && el.inert && getComputedStyle(el).display === 'none';
+
+  // 「名前変更」を選ぶと、閉じた描画でメニューは隠れる (閉じる途中が無い)。入力欄にフォーカスを移す
+  const startRenameAtOnce = async (): Promise<HTMLInputElement> => {
+    await flush();
+    await userEvent.click(document.getElementById('more')!);
+    await settled(() => openOne('[data-ricdom-role="popup"]'));
+    await userEvent.click(document.getElementById('item-rename')!);
+    await until(() => document.getElementById('rename') !== null, '入力欄が出る');
+    expect(hiddenNow(popupBody()), '閉じた描画で、もう隠れている (inert で display: none)').toBe(true);
+    const input = document.getElementById('rename') as HTMLInputElement;
+    input.focus();
+    input.setSelectionRange(0, 0);
+    return input;
+  };
+
+  it('End・Home: 入力欄のカーソルが動き、フォーカスは入力欄のまま', async () => {
+    const { handle } = mountRenameRow();
+    const input = await startRenameAtOnce();
+    await userEvent.keyboard('{End}');
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe('build.bat'.length);
+    await userEvent.keyboard('{Home}');
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe(0);
+    handle.unmount();
+  });
+
+  it('↓ と ↑ と Escape: フォーカスは入力欄に残り、メニューは閉じたまま', async () => {
+    const { handle } = mountRenameRow();
+    const input = await startRenameAtOnce();
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowUp}');
+    await userEvent.keyboard('{Escape}');
+    expect(document.activeElement).toBe(input);
+    expect(handle.menu.open).toBe(false);
+    expect(hiddenNow(popupBody())).toBe(true);
+    handle.unmount();
+  });
+
+  it('popover: 外から open = false で閉じると、その描画で隠れる。別の入力欄で Escape を押してもフォーカスは動かない', async () => {
+    const app = setupApp();
+    applyTheme(app, { palette: 'light' });
+    const handle = createApp('#app', { dd: createPopover({ tag: 'div', children: ['項目'] }) }, (s) => ({
+      tag: 'div',
+      children: [
+        uiButton({ class: 'opener', onclick: (ev: MouseEvent) => s.dd.openAt(ev.currentTarget) }, '並び順'),
+        { tag: 'input', id: 'elsewhere' },
+      ],
+    }));
+    await flush();
+    await userEvent.click(app.querySelector('.opener')!);
+    await settled(() => openOne('[data-ricdom-role="dropdown"]'));
+    const elsewhere = document.getElementById('elsewhere') as HTMLInputElement;
+    elsewhere.focus();
+    handle.dd.open = false;
+    handle.renderNow();
+    expect(hiddenNow(dropdownBody()), '閉じた描画で隠れる').toBe(true);
+    await userEvent.keyboard('{Escape}');
+    expect(document.activeElement).toBe(elsewhere);
     handle.unmount();
   });
 });

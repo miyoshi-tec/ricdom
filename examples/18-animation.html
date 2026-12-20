@@ -94,8 +94,8 @@
 
   <section class="demo" id="hide" data-title="Show and hide">
     <h2><span lang="en">2. Show and hide</span><span lang="ja">2. 出す・隠す</span></h2>
-    <p lang="en">For something that opens and closes, keep the element and change a class. With <code>display</code> in the transition, it is hidden after the move. A hidden element cannot be reached with Tab. The dialogs, menus and popovers of ricdom/ui work the same way: closed, they stay in the page, hidden and <code>inert</code>.</p>
-    <p lang="ja">開閉する物は、要素を消さずに class を変えます。<code>display</code> も transition に入れると、動きが終わってから隠れます。隠れた要素には Tab キーで入れません。ricdom/ui のダイアログ・メニュー・ポップオーバーも同じです。閉じても、隠れて <code>inert</code> になった状態でページに残ります。</p>
+    <p lang="en">For something that opens and closes, keep the element and change a class. With <code>display</code> in the transition, it is hidden after the move. A hidden element cannot be reached with Tab. The dialogs, menus and popovers of ricdom/ui work the same way: closed, they stay in the page, hidden and <code>inert</code>. A browser that does not animate <code>display</code> (Firefox, 141 included) hides them at once, without the closing move; the opening move still plays.</p>
+    <p lang="ja">開閉する物は、要素を消さずに class を変えます。<code>display</code> も transition に入れると、動きが終わってから隠れます。隠れた要素には Tab キーで入れません。ricdom/ui のダイアログ・メニュー・ポップオーバーも同じです。閉じても、隠れて <code>inert</code> になった状態でページに残ります。<code>display</code> を動かさないブラウザ (Firefox。141 も) では、閉じる動きなしにすぐ隠れます。開く動きは出ます。</p>
     <div class="demo__stage"><div id="demo-hide"></div></div>
 <style data-demo>
 .hide-note { padding: 8px 12px; background: var(--ric-color-control); border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius);

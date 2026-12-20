@@ -5,6 +5,102 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.54] — `toast.clear()`, focus and nested drawing fixes, closed tweak folders stop drawing; tests run in Firefox and WebKit
+
+### Who needs to change code
+
+- **End-to-end tests that look for the rows of a closed `createUiTweakPanel` folder.** The rows of
+  a folder that was never opened are no longer in the page, and a closed folder keeps the values
+  it had when it closed. Open the folder first, or read the value from the state.
+- **Tests that count or search controls in the whole page** also find the controls of closed
+  components (since `2.0.0-alpha.53`: the ✕ of a closed dialog, the fields of a closed collapse
+  box, the ✕ of a closing toast). Exclude them with `:not([inert] *)`: `button:not([inert] *)`.
+- **Apps that worked around the `key` of `createUiCollapseBox`** by adding an element key of their
+  own to the box (`{ ...s.box({ key }, row), key: 'enter:' + key }`) can remove it: the `key` is
+  the element key now (see "Changed"). Keeping it does no harm.
+- **Apps that close toasts by clicking their ✕ through the DOM** can call `s.toast.clear()`.
+
+### Added
+
+- **`toast.clear()`** closes every message that is shown, the way its ✕ does: the message gets
+  `ric-toast__item--out` and `inert` in the next render and is taken out of the page when its
+  own animations finish. A message already closing is left as it is; a message shown after
+  `clear()` in the same task stays. No argument, no return value; the development build warns
+  when `clear` gets an argument. There is no way to close one message alone.
+- **Animation sample** (`examples/18-animation.html`): twelve small apps, one per use (appear,
+  hide, leave, reorder, view transitions, a value that changes, a frame loop, with the
+  components), each running the code it shows. `llms-full.txt` has a new Animation section with
+  the same uses, the theme's `--ric-duration` and `--ric-easing`, and how to wait for the end of
+  an animation.
+
+### Changed
+
+- **A closed `createUiTweakPanel` folder stops drawing**, like the dialog, menu, popover, collapse
+  box, accordion and splitter (`2.0.0-alpha.53`). The rows of a folder are built the first time it
+  opens; while it is closed they are not drawn and its `get` functions are not called, and its
+  rows keep the values they had when it closed. Opening it draws them with the current state. A
+  nested folder is not built while its parent is closed. The header (label, `summary`,
+  `aria-expanded`) is drawn at every draw. With 10 closed folders of 200 rows, a draw took
+  16–18 ms and takes 0.1–0.2 ms (Chromium 140, WebKit 26).
+- **The `key` of `createUiCollapseBox` is also the key of the element it draws.** In a list, the
+  box of a new row is a new element. Up to `2.0.0-alpha.53` the `key` was used only for the `id`,
+  so a box added before a sibling without a key could take that sibling's element and appear open
+  without the animation.
+
+### Documented
+
+- **A box drawn open as a new element opens with the animation**, also at the app's first render:
+  at page load an open collapse box grows from 0. This was so in `2.0.0-alpha.53` too, but not
+  written. An app that does not want this motion at page load can make the time 0 for the first
+  render inside its own mount element (SPEC, `createUiCollapseBox`; `llms-full.txt`, collapse box):
+  `.starting * { --ric-duration: 0s !important; }`, add the class to the mount element,
+  `createApp(el, …)`, read `el.offsetHeight`, remove the class. Boxes opened or added later still
+  move, and other apps on the same page are not touched.
+- **The closing animation of a dialog, menu, popover and tooltip needs a browser that animates
+  `display`** (Chrome and Edge 117, Safari 17.4). Firefox does not (141 included): there they
+  disappear in the render that closes them. The opening animation plays, and the state, `inert`,
+  the focus and the keys are the same. The same holds for an app's own element hidden with
+  `display … allow-discrete`. This was so in `2.0.0-alpha.53` too. Toasts, collapse boxes,
+  accordions, splitters and tweak folders close with the animation in Firefox.
+- `Element.moveBefore()` keeps the animations of moved rows in Chrome and Edge 133 and Firefox 144
+  (the Animation section said "Firefox" without the version).
+
+### Fixed
+
+- **The focus stayed in a component that closed until the next frame.** In that time a field of
+  the component counted as being edited, so a state change was not written to it: closing an
+  accordion item, a collapse box, a tweak folder, a splitter side panel, a menu or a popover with
+  the focus in it, changing the value and opening it again in the same task showed the old value.
+  Now the render that puts `inert` on an element that contains the focus calls `blur()` on it at
+  its end (the dialog did this on its own since `2.0.0-alpha.53`; that code is gone).
+- **`renderNow()` called during a render** (from a `blur` or `focus` handler that the render
+  caused, for example when a dialog gives the focus back) drew in the middle of that render, and
+  the page could disagree with the state. It now draws right after that render. After 10 such
+  draws in a row the next one waits for the next frame, and the development build warns
+  (`renderNow() was called during every drawing 10 times in a row`); up to `2.0.0-alpha.53`,
+  `renderNow()` in `render` overflowed the stack.
+- **WebKit: a theme did not replace a `--ric-*` value that the app had written with
+  `!important`** on the mount element. `applyTheme` and `createTheme` now remove such a value
+  before writing theirs, and give it back (with `!important`) when the theme is removed.
+- **Firefox: the text of `createUiMdEditor` was drawn 1px above the caret.** Firefox gives a
+  `<textarea>` a margin of 1px at the top and bottom. `.ric-textarea` now has `margin: 0`; every
+  form element that `ricdom/ui` draws has a margin of 0 in Chromium, Firefox and WebKit (tested).
+
+### Tests
+
+- The browser tests run in Firefox 141 and WebKit 26 in CI as well as in Chromium. Where a browser
+  lacks a feature (`moveBefore`, `appearance: base-select`, `field-sizing`, `scrollbar-color`,
+  transitions of `display`, …), the tests are split by that feature, not by the browser's name,
+  and a paired test checks the behavior without it.
+
+### Sizes
+
+- gzip: `ricdom.iife.min.js` 5,479 → 5,645 B (+166 B: releasing the focus in closed components,
+  drawing after a render instead of inside it), `ricdom-ui.iife.min.js` 26,260 → 26,147 B
+  (−113 B: the dialog no longer releases the focus itself, and the tweak folders changed;
+  `clear()` adds 15 B),
+  `ricdom-ui.css` 5,526 → 5,539 B, `ricdom-md-editor.iife.min.js` 5,927 → 5,945 B.
+
 ## [2.0.0-alpha.53] — closed components stay in the page and the browser runs their animations; reduced motion is built in
 
 An app may have to change in three places: an end-to-end test that checks that a closed dialog or

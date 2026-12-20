@@ -11,6 +11,11 @@
 //         日本語のアプリなら createToast({ closeLabel: '閉じる' }) (✕ の読み上げ名。2.0.0-alpha.50)
 //   どこからでも: s.toast.show('保存しました', { variant: 'success', duration: 3000 });
 //                 s.toast.show('エラー', { variant: 'error', duration: 0 }); // 0 = 自動消去なし
+//                 s.toast.clear(); // 出ている物を全部閉じる (2.0.0-alpha.54、設計書 §86)
+//
+// clear: 出ている toast を全部、✕ と同じ形で閉じる (閉じた見た目と inert、閉じる動きのあと外れる)。閉じる途中の物は
+// そのまま。1 件だけを閉じる手段は持たない (見送り。再検討の条件は §86)。使い道は「次の知らせの前に前の物を消す」
+// 「利用者が操作したら消す」。それまでアプリは ✕ を DOM から押していた。
 //
 // 閉じた toast を文書から外す時 (2.0.0-alpha.53、設計書 §85): その要素自身の動き (getAnimations) が終わったとき。
 // 時刻は持たない (保険のタイマーも、animationend も使わない)。数えるのは、その要素自身の、長さが有限で動いている
@@ -50,6 +55,8 @@ export interface ToastProps {
 /** 画面に場所が無いので、render では呼ばない (呼ぶと、開発用のビルドが知らせる。何も描かない) */
 export interface ToastInstance extends Component<ToastProps> {
   show: (msg: string, options?: ToastShowOptions) => void;
+  /** 出ている toast を全部、✕ と同じ形で閉じる (閉じる動きのあと外れる)。閉じる途中の物はそのまま (2.0.0-alpha.54) */
+  clear: () => void;
 }
 
 /**
@@ -142,6 +149,13 @@ export const createToast: (...args: CreateArgs<ToastProps>) => ToastInstance = (
     items.push(item);
     host.notify();
     if (duration > 0) setTimeout(() => beginClose(item), duration);
+  };
+
+  inst.clear = (...args: unknown[]): void => {
+    // 1 件だけを閉じる手段は無い。引数を渡す書き方 (clear(id)) は、黙って全部閉じないよう開発時に知らせる
+    (bakedDevMode ?? isDevMode()) && args.length > 0 && console.warn('ricdom: clear of createToast takes no arguments. It closes every message.');
+    // 登録していなければ出ている物が無いので、何もしない (show のようなエラーは出さない)
+    for (const item of items) beginClose(item);
   };
 
   return guard.expose(inst);
