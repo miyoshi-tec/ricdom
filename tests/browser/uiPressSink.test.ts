@@ -11,6 +11,8 @@
 //   - :disabled・aria-disabled="true"・無効のチェックボックスとラジオ・inert の中は沈まない。
 //   - キーボード: Space を押している間は、ボタンとタブが :active になる (Chromium・WebKit で確かめた)。チェックボックスと
 //     ラジオは中の <input> が :active になり、ラベルは :has() で沈む。Enter は押した瞬間に押したことになり、:active の間が無い。
+//     Firefox はボタンを Space で :active にしない (Mozilla bug 68851) ので、ボタンとタブは沈まない。テストは
+//     ブラウザの名前ではなく、Space で :active になるかを調べて分ける (tests/_helpers/keyboard.ts)。
 //   - 沈んだ 1px の分、押した所が部品の上の端 1px だと、離すときにポインタが部品の外に出る。WebKit はそこで click を
 //     部品に届けなかった (2026-12-20、WebKit 26)。押している間だけ、上へ 1px の当たりを足して (::after)、部品の中に留める。
 //
@@ -38,6 +40,7 @@ import { createUiTabs } from '../../src/ui/tabs.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
 import { flush, setupApp } from '../_helpers/dom.js';
+import { type SpaceKind, spaceMakesActive } from '../_helpers/keyboard.js';
 import { parkPointer } from '../_helpers/pointer.js';
 
 declare module '@vitest/browser/context' {
@@ -144,6 +147,45 @@ const PARTS: Part[] = [
   ['toast の ✕', '.ric-toast__close', (app) => app.toast.show('知らせ', { duration: 0 })],
 ];
 
+// Space で沈む部品。[名前, フォーカスを置く要素, 沈む要素, Space で :active になるかを調べる要素の種類]
+type SpaceCase = [name: string, focus: string, sinks: string, kind: SpaceKind];
+const SPACE_CASES: SpaceCase[] = [
+  ['ボタン', '#bDefault', '#bDefault', 'button'],
+  ['タブ', '.ric-tabs:not(.ric-tabs--pill) .ric-tabs__tab--active', '.ric-tabs:not(.ric-tabs--pill) .ric-tabs__tab--active', 'button'],
+  ['チェックボックス', '#chk input', '#chk', 'checkbox'],
+  // 選んでいない方 (b)。選んである方に Space を押しても、click は起きない (Chromium 140・WebKit 26)
+  ['ラジオ', '.ric-radio:last-child input', '.ric-radio:last-child', 'radio'],
+];
+
+// キーを押したまま check を呼び、check が落ちても必ず離す。離さないまま落ちると、押したままのキーが
+// 同じページで次に走るテストのファイルに残る (2026-12-20 の CI の Firefox で、ここが Space を押したまま落ちた)。
+const holdKey = async (key: string, focus: string, check: () => void): Promise<void> => {
+  q(focus).focus();
+  await commands.keyDown(key);
+  try {
+    check();
+  } finally {
+    await commands.keyUp(key);
+  }
+};
+
+// 押した・離した・click の届いた要素の記録 (上の端を押すテストが落ちたときに、どこで食い違ったかを残す)
+const recordPointer = (): { log: string[]; stop: () => void } => {
+  const log: string[] = [];
+  const name = (t: EventTarget | null): string => (t instanceof Element ? `${t.tagName.toLowerCase()}${t.id ? `#${t.id}` : ''}${t.classList.length ? `.${[...t.classList].join('.')}` : ''}` : String(t));
+  const on = (ev: Event): void => {
+    const m = ev as MouseEvent;
+    log.push(`${ev.type}@${m.clientX},${m.clientY}:${name(ev.target)}`);
+  };
+  const types = ['mousedown', 'mouseup', 'click'];
+  for (const t of types) document.addEventListener(t, on, true);
+  return { log, stop: () => types.forEach((t) => document.removeEventListener(t, on, true)) };
+};
+const rectText = (el: Element): string => {
+  const r = el.getBoundingClientRect();
+  return `top ${r.top} left ${r.left} h ${r.height}`;
+};
+
 describe('実ブラウザ: 押している間だけ 1px 沈む (2.0.0-alpha.55)', () => {
   it.each(PARTS)('%s: マウスで押している間は translate: 0 1px、配置とほかの部品は動かない。離すと戻る', async (_name, selector, open) => {
     const app = await draw();
@@ -197,38 +239,64 @@ describe('実ブラウザ: 押している間だけ 1px 沈む (2.0.0-alpha.55)'
 
   it('上の端 1px を押して離しても、click はその部品に届く (沈んだ分ポインタが外に出ない)', async () => {
     await draw();
-    let clicks = 0;
-    q('#bDefault').addEventListener('click', () => clicks++);
-    await commands.mouseDown('#bDefault', 8, 0.5);
-    expect(translateOf(q('#bDefault'))).toBe('0px 1px');
-    await commands.mouseUp();
-    expect(clicks).toBe(1);
-    // チェックボックスのラベルの上の端でも、チェックが入る
-    await commands.mouseDown('#chk', 4, 0.5);
-    await commands.mouseUp();
-    await flush();
-    expect((q('#chk input') as HTMLInputElement).checked).toBe(true);
+    const rec = recordPointer();
+    try {
+      let clicks = 0;
+      q('#bDefault').addEventListener('click', () => clicks++);
+      const bRect = rectText(q('#bDefault'));
+      await commands.mouseDown('#bDefault', 8, 0.5);
+      expect(translateOf(q('#bDefault')), `ボタンを押している間 (${bRect} / ${rec.log.join(' ')})`).toBe('0px 1px');
+      await commands.mouseUp();
+      expect(clicks, `ボタンの click (${bRect} / ${rec.log.join(' ')})`).toBe(1);
+      // チェックボックスのラベルの上の端でも、チェックが入る
+      rec.log.length = 0;
+      const cRect = rectText(q('#chk'));
+      await commands.mouseDown('#chk', 4, 0.5);
+      expect(translateOf(q('#chk')), `ラベルを押している間 (${cRect} / ${rec.log.join(' ')})`).toBe('0px 1px');
+      await commands.mouseUp();
+      await flush();
+      expect((q('#chk input') as HTMLInputElement).checked, `ラベルの click でチェックが入る (${cRect} / ${rec.log.join(' ')})`).toBe(true);
+    } finally {
+      rec.stop();
+    }
   });
 
-  it('キーボード: Space を押している間、ボタン・タブ・チェックボックス・ラジオが沈む。Enter は押した瞬間に終わるので沈まない', async () => {
+  // キーボード: Space を押している間に :active になるかは、ブラウザと要素の種類で違う (tests/_helpers/keyboard.ts。
+  // Firefox はボタンを :active にしない)。沈むのは :active の間なので、:active になる側では沈み、ならない側では沈まない。
+  // どちらでも、離すと押したことになる (click が届く)。ricdom は :active の代わりを JavaScript で作らない。
+  it.for(SPACE_CASES)('キーボード: %s — Space で :active になるブラウザでは、押している間沈み、離すと戻って押したことになる', async ([, focus, sinks, kind], ctx) => {
+    if (!(await spaceMakesActive(kind))) ctx.skip();
     await draw();
-    const cases: [focus: string, sinks: string][] = [
-      ['#bDefault', '#bDefault'],
-      ['.ric-tabs:not(.ric-tabs--pill) .ric-tabs__tab--active', '.ric-tabs:not(.ric-tabs--pill) .ric-tabs__tab--active'],
-      ['#chk input', '#chk'],
-      ['.ric-radio input', '.ric-radio'],
-    ];
-    for (const [focus, sinks] of cases) {
-      q(focus).focus();
-      await commands.keyDown(' ');
-      expect(translateOf(q(sinks)), `${focus} に Space`).toBe('0px 1px');
-      await commands.keyUp(' ');
-      expect(translateOf(q(sinks)), `${focus} の Space を離した`).toBe('none');
-    }
-    q('#bDefault').focus();
-    await commands.keyDown('Enter');
-    expect(translateOf(q('#bDefault')), 'Enter').toBe('none');
-    await commands.keyUp('Enter');
+    let clicks = 0;
+    q(focus).addEventListener('click', () => clicks++);
+    const before = layoutOf(q(sinks));
+    await holdKey(' ', focus, () => {
+      expect(translateOf(q(sinks)), 'Space を押している間').toBe('0px 1px');
+      expect(layoutOf(q(sinks)), '配置は変わらない').toBe(before);
+    });
+    expect(translateOf(q(sinks)), 'Space を離した').toBe('none');
+    await flush();
+    expect(clicks, '離すと押したことになる').toBe(1);
+  });
+
+  it.for(SPACE_CASES)('キーボード: %s — Space で :active にならないブラウザでは、押している間も沈まず、離すと押したことになる', async ([, focus, sinks, kind], ctx) => {
+    if (await spaceMakesActive(kind)) ctx.skip();
+    await draw();
+    let clicks = 0;
+    q(focus).addEventListener('click', () => clicks++);
+    await holdKey(' ', focus, () => {
+      expect(translateOf(q(sinks)), 'Space を押している間').toBe('none');
+    });
+    expect(translateOf(q(sinks)), 'Space を離した').toBe('none');
+    await flush();
+    expect(clicks, '離すと押したことになる').toBe(1);
+  });
+
+  it('キーボード: Enter は押した瞬間に押したことになり、:active の間が無いので沈まない', async () => {
+    await draw();
+    await holdKey('Enter', '#bDefault', () => {
+      expect(translateOf(q('#bDefault')), 'Enter').toBe('none');
+    });
   });
 
   it('浮かぶ面の開閉の動き (scale・opacity) と dialog の真ん中に置く translate は、中の部品を押しても変わらない', async () => {

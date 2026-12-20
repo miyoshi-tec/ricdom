@@ -111,6 +111,10 @@ const THEME_CSS = (): string => `
 // tests/browser/uiControlBoxSizing.test.ts)。
 // 変化の時間は --ric-duration の半分。translate は動かさない (押したときの 1px は PRESS_CSS、時間を持たない)。
 // 日付と時刻の入力欄は、中の部品がブラウザの既定の余白を持つので消す (消さないと 2px 高くなる)。
+// WebKit は年・月・日などの欄 (::-webkit-datetime-edit-*-field) も inline-block で上下 1px の余白を持ち
+// (WebKit の html.css)、行の高さ + 2px の箱が行を押し広げて、入力欄が 2px 高くなった (2026-12-20 の CI、Linux の WebKit。
+// この PC の WebKit 26 (Windows) は日付と時刻の入力欄を持たず、ふつうの文字の欄になるので確かめられない)。
+// 欄の規則は、ほかの規則と分けて置く (知らない疑似要素を捨てるブラウザで、ほかの規則を巻き込まないように)。
 // 入力欄と select は置かれた所の幅いっぱい。行 (uiRow) の中では、入力欄は残りを分け合い、select は中身の幅。
 // textarea の margin: 0 (2.0.0-alpha.54): Firefox は textarea に上下 1px の margin を付け、md-editor の色付きの文字が
 // カーソルより 1px 上に描かれていた。ここでは全部品の共通の規則で 0 にしている。
@@ -143,6 +147,7 @@ const CONTROL_CSS = (): string => `
 :where([data-ricdom-role]):focus-visible, :where(.ric-checkbox, .ric-radio, .ric-range, .ric-color) input:focus-visible { outline: 2px solid var(--ric-color-accent); outline-offset: 1px; }
 :is(.ric-input, .ric-textarea)::placeholder { color: var(--ric-color-fg-muted); opacity: 1; }
 .ric-input::-webkit-datetime-edit, .ric-input::-webkit-datetime-edit-fields-wrapper { padding-block: 0; }
+.ric-input::-webkit-datetime-edit-year-field, .ric-input::-webkit-datetime-edit-month-field, .ric-input::-webkit-datetime-edit-day-field, .ric-input::-webkit-datetime-edit-hour-field, .ric-input::-webkit-datetime-edit-minute-field, .ric-input::-webkit-datetime-edit-second-field, .ric-input::-webkit-datetime-edit-millisecond-field, .ric-input::-webkit-datetime-edit-meridiem-field { padding-block: 0; }
 .ric-input::-webkit-calendar-picker-indicator { block-size: 1em; padding-block: 0; }
 .ric-input, .ric-select, .ric-textarea { inline-size: 100%; }
 .ric-textarea { display: block; resize: vertical; }
@@ -223,7 +228,10 @@ const HOVER_CSS = (): string => `
 //     ラジオは中の <input> だけが :active になり、ラベルはならないので :has(> input:active) で沈める (:has の無い
 //     Firefox 120 では、:where() の中の知らない書き方として無視され、マウスで押したときだけ沈む)。Enter は押した瞬間に
 //     押したことになり :active の間が無い (沈まない)。select は Space・Enter で一覧が開き、:active にならない。
-//     Firefox は確かめていない (この PC で起動しない)。
+//     Firefox はボタン (タブも <button>) を Space で :active にしない (Mozilla bug 68851、2026-12 時点で未解決。2026-12-20 の
+//     CI の Firefox 141 で沈まなかった)。チェックボックスとラジオは Firefox 108 から :active になる (bug 1795620。公開されて
+//     いる資料による)。Firefox のボタンは Space では沈まないが、離すと押したことになるのは同じ。:active の代わりを
+//     JavaScript で作ることはしない (tests/browser/uiPressSink.test.ts が、:active になるかを調べて両方の側を確かめる)。
 //   - タッチ: iOS の Safari は、ページに touchstart (または pointerdown) の受け手が無いと :active を付けない、という報告が
 //     WebKit の bug にある (138816、281755。公開されている資料による。確かめていない)。ricdom はそのための受け手を足さない
 //     (要ると分かってから)。Android の Chrome などは、触れている間 :active を付ける。

@@ -116,17 +116,38 @@ export const openOne = <T extends Element = HTMLElement>(selector: string): T | 
  */
 export const settled = async (get: () => HTMLElement | null, timeout = 3000): Promise<HTMLElement> => {
   const t0 = performance.now();
+  // 落ちたときに、最後に見た状態を書く (要素が無かったのか、隠れていたのか、動きが終わらなかったのか。
+  // 2026-12-20 の CI の Firefox で tooltip のテストがここで落ち、どれだったかが分からなかった)
+  let last = '一度も確かめていない';
   for (;;) {
     const el = get();
     if (el && getComputedStyle(el).visibility !== 'hidden') {
       const running = (): Animation[] => (el.getAnimations?.() ?? []).filter((a) => a.playState !== 'finished');
       await Promise.all(running().map((a) => a.finished.catch(() => undefined)));
       if (get() === el && running().length === 0) return el;
+      last = `要素はあるが、動きが終わらないか入れ替わった (同じ要素: ${get() === el}、動き: ${describeAnimations(running())})`;
+    } else {
+      last = el ? `要素は visibility: hidden (class="${el.className}")` : '要素が無い';
     }
-    if (performance.now() - t0 > timeout) throw new Error(`settled: ${timeout}ms 待っても最終状態にならなかった`);
+    if (performance.now() - t0 > timeout) {
+      throw new Error(`settled: ${timeout}ms 待っても最終状態にならなかった。最後に見た状態: ${last}。文書のフォーカス: ${document.hasFocus()}、activeElement: ${describeElement(document.activeElement)}`);
+    }
     await new Promise((r) => setTimeout(r, 16));
   }
 };
+
+const describeElement = (el: Element | null): string =>
+  el ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${el.classList.length ? `.${[...el.classList].join('.')}` : ''}` : 'null';
+
+const describeAnimations = (list: Animation[]): string =>
+  list.length === 0
+    ? 'なし'
+    : list
+        .map((a) => {
+          const name = (a as Animation & { transitionProperty?: string; animationName?: string }).transitionProperty ?? (a as Animation & { animationName?: string }).animationName ?? a.constructor.name;
+          return `${name} ${a.playState} ${String(a.currentTime)}`;
+        })
+        .join(', ');
 
 /**
  * キーを 1 回押す (keydown を 1 つ送る)。本物のキー入力と同じく、祖先へ伝わる (bubbles)。

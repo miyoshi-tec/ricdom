@@ -85,6 +85,9 @@ const heights = (): Record<string, number> => {
   }
   return out;
 };
+// 16 種すべてが同じ高さ、を 1 回で比べる (1 種ずつ比べると、最初に違った種類で止まり、後ろの種類が見えない。
+// 2026-12-20 の CI の Linux の WebKit で、日付の入力欄で止まり、時刻の入力欄が違うかどうか分からなかった)
+const allSame = (h: Record<string, number>, v: number): Record<string, number> => Object.fromEntries(Object.keys(h).map((k) => [k, v]));
 
 describe('実ブラウザ: 1 行の部品 16 種の高さがそろう (2.0.0-alpha.55)', () => {
   it('既定のテーマ (文字はページから受け継ぐ) で、16 種がすべて同じ高さ', async () => {
@@ -92,7 +95,7 @@ describe('実ブラウザ: 1 行の部品 16 種の高さがそろう (2.0.0-alp
     const h = heights();
     const first = h['ふつうのボタン']!;
     expect(first).toBeGreaterThan(20);
-    for (const [name, v] of Object.entries(h)) expect(v, name).toBe(first);
+    expect(h).toEqual(allSame(h, first));
   });
 
   it('行に文字の大きさと --ric-space を書くと、16 種がそろったまま小さくなる (ボタンの size の代わりの書き方)', async () => {
@@ -102,6 +105,25 @@ describe('実ブラウザ: 1 行の部品 16 種の高さがそろう (2.0.0-alp
     const h = heights();
     const first = h['ふつうのボタン']!;
     expect(first).toBeLessThan(base);
-    for (const [name, v] of Object.entries(h)) expect(v, name).toBe(first);
+    expect(h).toEqual(allSame(h, first));
+  });
+
+  // Linux の WebKit (2026-12-20 の CI) は、日付と時刻の入力欄の中の年・月・日などの欄を inline-block にし、上下 1px の
+  // 余白を付ける (WebKit の html.css)。その箱が行を押し広げ、入力欄が 2px 高くなった。この PC の WebKit (Windows) は
+  // 日付と時刻の入力欄を持たないので、同じ欄を持つ Chromium で、WebKit の規則を UA の代わりに置いて確かめる
+  // (:where() で詳細度 0、ricdom の規則より前。欄の疑似要素を持たないブラウザでは規則が効かず、そのまま通る)。
+  it('日付と時刻の入力欄の中の欄が上下の余白を持っても (WebKit の既定)、高さはほかの部品と同じ', async () => {
+    const ua = document.createElement('style');
+    const fields = ['year', 'month', 'day', 'hour', 'minute', 'second', 'millisecond', 'meridiem'].map((f) => `:where(input)::-webkit-datetime-edit-${f}-field`);
+    ua.textContent = `${fields.join(', ')} { display: inline-block; padding: 1px; font: inherit; }`;
+    document.head.prepend(ua);
+    try {
+      await draw();
+      const h = heights();
+      const first = h['ふつうのボタン']!;
+      expect({ date: h['日付の入力欄'], time: h['時刻の入力欄'] }).toEqual({ date: first, time: first });
+    } finally {
+      ua.remove();
+    }
   });
 });
