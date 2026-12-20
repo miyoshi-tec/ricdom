@@ -70,7 +70,7 @@ The variables. The ones not listed (`--ric-color-fg`, `--ric-color-bg`, `--ric-c
 | `--ric-scrollbar-thumb`, `--ric-scrollbar-thumb-hover` | no variable: write `scrollbar-color` (`ricdom-ui.css` uses `color-mix(in srgb, currentColor 30%, transparent) transparent`) |
 | `--ric-progress-bar` / `--ric-progress-track` | `--ric-color-accent` / `--ric-color-border`, set on the bar |
 | `--ric-theme` (the palette name as a value) | the attribute `data-ricdom-theme` of the themed element |
-| `var(--ric-color-accent-fg)` read by app CSS | `var(--ric-color-accent-fg, …)` with a fallback. The rule the components use: `color(from var(--ric-color-accent) xyz-d65 clamp(0, (.179 - y) * 999, .9505) clamp(0, (.179 - y) * 999, 1) clamp(0, (.179 - y) * 999, 1.089))` (black or white) |
+| `var(--ric-color-accent-fg)` read by app CSS | `var(--ric-color-accent-fg, …)` with a fallback. The rule the components use: `color(from var(--ric-color-accent) xyz-d65 clamp(0, (.179 - y) * 999, .9505) clamp(0, (.179 - y) * 999, 1) clamp(0, (.179 - y) * 999, 1.089))` (black or white). The standard `contrast-color(var(--ric-color-accent))` (Chrome 147, Firefox 146, Safari 26) makes the same choice where it is supported |
 
 What looks different without any change in the app:
 

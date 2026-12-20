@@ -1554,7 +1554,9 @@ its own text color there.
 
 `--ric-color-accent-fg` is optional. When it is set — in a theme's `style`, or by a CSS rule on
 any element — it is inherited and used instead of the automatic color. It is not set by any
-palette.
+palette. App CSS that paints its own text on the accent color can use the same rule the components
+use (the migration table below); when every supported browser has the standard `contrast-color()`
+(Chrome 147, Firefox 146, Safari 26 — public data, not run here), that one function gives the same choice.
 
 A browser without relative colors (`color(from …)`: Firefox before 128, Safari before 18) uses
 white, or `--ric-color-accent-fg` when set.

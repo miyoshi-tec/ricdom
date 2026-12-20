@@ -1003,7 +1003,7 @@ Use the variables in your own CSS, so that it follows the theme:
 | `--ric-color-control` | the background of panels and fields |
 | `--ric-color-border`, `--ric-radius`, `--ric-shadow` | frames |
 | `--ric-color-accent` | selection and main action |
-| `--ric-color-accent-fg` | not set by the theme, so `var(--ric-color-accent-fg)` in your CSS has no value unless you set it (`color: var(--ric-color-accent-fg)` then inherits the text color). Set it to choose the text color on the accent yourself; without it, the components choose black or white |
+| `--ric-color-accent-fg` | not set by the theme, so `var(--ric-color-accent-fg)` in your CSS has no value unless you set it (`color: var(--ric-color-accent-fg)` then inherits the text color). Set it to choose the text color on the accent yourself; without it, the components choose black or white. For your own text on the accent, write the components' rule: `color: color(from var(--ric-color-accent) xyz-d65 clamp(0, (.179 - y) * 999, .9505) clamp(0, (.179 - y) * 999, 1) clamp(0, (.179 - y) * 999, 1.089))` |
 | `--ric-space` | spacing: the padding of controls, and twice it between the items of rows, columns and panels |
 | `--ric-duration`, `--ric-easing` | the time and the curve of the motion |
 | `--ric-color-success`, `--ric-color-warning`, `--ric-color-danger` | the edge of a toast of that variant. They are not made readable as text; check the contrast if you write text in them |
