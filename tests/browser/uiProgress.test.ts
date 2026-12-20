@@ -74,15 +74,17 @@ describe('実ブラウザ: uiProgress (2.0.0-alpha.33)', () => {
     expect(getComputedStyle(track).backgroundColor).toBe(colorOf('var(--ric-color-border)'));
     expect(getComputedStyle(fill).backgroundColor).not.toBe(getComputedStyle(track).backgroundColor);
 
-    applyTheme(app, { palette: 'light', vars: { '--ric-progress-bar': 'rgb(1, 2, 3)', '--ric-progress-track': 'rgb(4, 5, 6)' } });
+    // 棒だけの変数 (--ric-progress-bar / -track) は 2.0.0-alpha.55 で無くした。棒の色を変えるなら、強調の色と線の色を変える
+    applyTheme(app, { palette: 'light', style: { '--ric-color-accent': 'rgb(1, 2, 3)' } });
     expect(getComputedStyle(fill).backgroundColor).toBe('rgb(1, 2, 3)');
-    expect(getComputedStyle(track).backgroundColor).toBe('rgb(4, 5, 6)');
 
     applyTheme(app, { palette: 'dark' });
     expect(getComputedStyle(fill).backgroundColor, 'ダークテーマでもテーマの色').toBe(colorOf('var(--ric-color-accent)'));
   });
 
-  it('不定 (value なし) は塗りが動き続け、prefers-reduced-motion では動かさず全体を薄く塗る', async () => {
+  // 2.0.0-alpha.55 (CSS の B 案): 動きを減らす設定では、流れる動きを止め、棒全体の濃さをゆっくり変える (止めると
+  // 動いていることが伝わらないため。alpha.54 までは止めて薄く塗るだけだった)
+  it('不定 (value なし) は塗りが流れ続け、prefers-reduced-motion では流さず全体を塗って濃さを変える', async () => {
     const app = themedApp();
     createApp('#app', {}, () => uiProgress({ label: 'まっています' }));
     await flush();
@@ -96,9 +98,9 @@ describe('実ブラウザ: uiProgress (2.0.0-alpha.33)', () => {
 
     await emulateReducedMotion(true);
     expect(matchMedia('(prefers-reduced-motion: reduce)').matches, '前提: 設定が効いている').toBe(true);
-    expect(fill.getAnimations().length, '動きを止める').toBe(0);
+    const names = fill.getAnimations().map((x) => (x as CSSAnimation).animationName);
+    expect(names, '流れる動きを止め、濃さの変化だけにする').toEqual(['ric-busy']);
     expect(fill.getBoundingClientRect().width, '止まっていても「不定」と分かるよう全体を塗る').toBeCloseTo(track.getBoundingClientRect().width, 0);
-    expect(Number(getComputedStyle(fill).opacity)).toBeLessThan(1);
   });
 
   it('幅の狭い場所でも、見出し・棒・補足・ボタンが枠からはみ出さない', async () => {

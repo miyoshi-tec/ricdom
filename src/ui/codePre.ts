@@ -1,8 +1,8 @@
 // ricdom/ui — uiCodePre (設計書 §3.4 純粋関数部品)
 //
-// v1 (ric_ui/text/ui_code_pre.js) の camelCase 移植。コード・JSON をダークテーマの <pre> で
-// 表示する部品。テーマに関わらず常にダーク表示とする (コードブロックの慣習、--ric-code-bg/fg
-// トークンが担う)。window.hljs (highlight.js) が存在する場合は自動でシンタックスハイライトを
+// v1 (ric_ui/text/ui_code_pre.js) の camelCase 移植。コード・JSON を <pre> で
+// 表示する部品。地は文字色を薄く混ぜた色で、テーマの明暗に従う (2.0.0-alpha.55、CSS の B 案。それまでは
+// --ric-code-bg/fg の変数で、パレットごとの色だった)。window.hljs (highlight.js) が存在する場合は自動でシンタックスハイライトを
 // 適用する。
 //
 // 使い方:

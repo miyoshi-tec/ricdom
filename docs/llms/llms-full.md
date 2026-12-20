@@ -485,7 +485,7 @@ action: for example a cancel button, at the bottom right
 
 ```js
 uiProgress(
-  { value: s.done / s.total, label: 'Uploading…', action: uiButton({ size: 'sm', onclick: save }, 'Cancel') },
+  { value: s.done / s.total, label: 'Uploading…', action: uiButton({ onclick: save }, 'Cancel') },
   `${s.done} of ${s.total} files`,
 );
 ```
@@ -515,8 +515,9 @@ uiCol(uiMdPre('# Title\n\nSome **bold** text.'), uiCodePre({ lang: 'js' }, 'cons
 
 :::type UiButtonProps
 variant [='default']: `'primary'` for the main action, `'ghost'` without a frame, `'link'` like text
-size [='md']:
 :::
+
+A button has the size of its text, like every control: one-line controls side by side are equally high. For a smaller button write `style: { fontSize: '.85em' }`; for a smaller row, `uiRow({ style: { fontSize: '.85em', '--ric-space': '.25em' } }, …)`. There is no `size` prop.
 
 **Two-way binding.** Every `bind…(obj, key, props?)` function shows `obj[key]` and assigns to it when the user changes it. `obj` must be the state or an object directly in it (`s`, or `s.form`), because deeper assignments do not draw (§4).
 
@@ -761,7 +762,7 @@ createApp('#app', {
 `uiIcon(descriptor, props?)` draws an icon in the color and size of the text around it. A descriptor (`IconDescriptor`) is data: `{ p, v?, s? }` = path or paths, viewBox, stroke width. **Do not invent path data.** Use these, the names exported by `ricdom/icons`, or `npx --package=ricdom@{{version}} ricdom-icon <lucide-name>`, or use a text character.
 
 :::type UiIconOptions
-size [='1em']:
+size: width, and the least height. Without it: 1em wide, one line high (as high as the text of a button)
 label: accessible name. Leave it out if there is text beside the icon
 spin [=false]: for a loading icon
 strokeWidth:
@@ -968,30 +969,29 @@ const app = createApp('#app', {
 
 ### Themes
 
-The theme is a component: `createTheme(props?)` on the first level of the state sets colors, spacing and font size for the app — the element it is mounted on and everything in it, dialogs, menus and toasts included. Change it like any component:
+The theme is a component: `createTheme(props?)` on the first level of the state sets the colors and the look for the app — the element it is mounted on and everything in it, dialogs, menus and toasts included. Change it like any component:
 
 ```js
 createApp('#app', { theme: createTheme({ palette: 'light' }) }, (s) => uiPanel(
   bindSelect(s.theme, 'palette', { options: palettes, 'aria-label': 'Theme' }), // palettes: every name, from the library
-  uiButton({ onclick: () => { s.theme.density = 'compact'; } }, 'Compact'),
+  uiButton({ onclick: () => { s.theme.style = { '--ric-space': '.25em' }; } }, 'Compact'),
 ));
 ```
 
 :::type ThemeProps
-palette [='light']: the colors
-density [='comfortable']: height of controls 36 / 28 / 22 px
-fontSize [='md']: 12 / 14 / 16 px
-vars: CSS variables by name, over what the three above give: `{ '--ric-color-accent': '#be185d' }`
+palette [='light']: the colors and the look. `'auto'` is light or dark as the system is, and changes with it
+style: written on the app's element, like `style` of an element: CSS variables and properties, `{ '--ric-color-accent': '#be185d', fontSize: '14px' }`
 :::
 
 - `palettes` (`ricdom/ui`, `ricdomUI.palettes`) is the list of the names that `palette` takes, in the order above. Offer the choice from it; do not copy the names into your app. To offer only some, filter it: `palettes.filter((name) => !name.startsWith('glass'))`.
 - It has no place on the page: do not call `s.theme()` in `render`. One per app.
-- It does not touch `document.body`. With `ricdom-ui.css` the app's element gets the theme's background, text color and font size; to fill the window, give it the height: `#app { min-height: 100vh }`. `body` needs a `margin: 0`.
+- It does not touch `document.body`. With `ricdom-ui.css` the app's element gets the theme's background and text color; to fill the window, give it the height: `#app { min-height: 100vh }`. `body` needs a `margin: 0`.
 - `app.unmount()` and `delete app.theme` remove the theme and put back what the element had before.
-- Light palettes: `light`, `teal` (green, soft gradient), `aqua` (blue, very round), `glass` (frosted). Dark palettes: `dark`, `cyber` (neon, square), `glass-dark`. For business tools use `light` or `dark`, perhaps with your own accent color in `vars`.
-- The theme does not choose a font family. Set `font-family` on `body`; the components inherit it.
-- Follow the system: `createTheme({ palette: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' })`.
+- Light palettes: `light`, `teal` (green, soft gradient), `aqua` (blue, very round), `glass` (frosted). Dark palettes: `dark`, `cyber` (neon, square), `glass-dark`. For business tools use `light`, `dark` or `auto`, perhaps with your own accent color in `style`. The text on the accent color (a primary button) is black or white, whichever is readable on it; links and the selected tab use the accent color made dark enough (or light enough) to read.
+- The theme does not choose a font family or a font size. Set them on `body`; the components inherit them (with the browser's 16px, one-line controls are 42px high).
+- Follow the system: `createTheme({ palette: 'auto' })`.
 - Save the user's choice: `localStorage.theme = JSON.stringify({ ...app.theme })`; load it with `Object.assign(app.theme, JSON.parse(localStorage.theme))`.
+- A transparent page (an Electron window with a transparent background): `style: { background: 'transparent' }`. Only the page is transparent; dialogs, panels and fields keep their background.
 - `applyTheme(element, props?)` applies the same props once to an element that no app owns, such as `document.body` of a page with several apps.
 
 Use the variables in your own CSS, so that it follows the theme:
@@ -999,11 +999,13 @@ Use the variables in your own CSS, so that it follows the theme:
 | Variable | Use |
 |---|---|
 | `--ric-color-fg`, `--ric-color-fg-muted` | text |
-| `--ric-color-bg`, `--ric-panel-bg`, `--ric-color-control` | page, panel and control background. `bg` and `panel-bg` can be gradients: use `background`, not `background-color` |
+| `--ric-color-bg` | the background of the page, and of dialogs, menus and toasts |
+| `--ric-color-control` | the background of panels and fields |
 | `--ric-color-border`, `--ric-radius`, `--ric-shadow` | frames |
-| `--ric-color-accent`, `--ric-color-accent-fg` | selection, main action, and the text on it |
-| `--ric-code-bg`, `--ric-code-fg` | code |
-| `--ric-gap`, `--ric-gap-md`, `--ric-pad-x`, `--ric-pad-y`, `--ric-control-h`, `--ric-font-size` | spacing and sizes |
+| `--ric-color-accent` | selection and main action |
+| `--ric-color-accent-fg` | not set by the theme. Set it to choose the text color on the accent yourself; without it, black or white is chosen |
+| `--ric-space` | spacing: the padding of controls, and twice it between the items of rows, columns and panels |
+| `--ric-duration`, `--ric-easing` | the time and the curve of the motion |
 
 There is no variable for "danger" or "success"; choose a color that is readable on the theme.
 
@@ -1020,7 +1022,7 @@ There is no variable for "danger" or "success"; choose a color that is readable 
 - Keep `<meta name="viewport" …>`.
 - Use `auto-fit` grids, `flexWrap: 'wrap'` on toolbars, and `@media` rules in your CSS. In a CSS grid write `minmax(0, 1fr)`, so that wide content does not push the page wider.
 - If the structure itself differs, put the width class in the state: `const mq = matchMedia('(max-width: 640px)'); mq.onchange = () => { app.narrow = mq.matches; };`
-- For touch, use `density: 'comfortable'`, pointer events instead of mouse events, and `touch-action: none` on areas where the user drags.
+- For touch, keep the controls large (the browser's 16px font gives 42px), use pointer events instead of mouse events, and `touch-action: none` on areas where the user drags.
 
 ### Keyboard and accessibility
 
@@ -1120,7 +1122,7 @@ animated(() => { app.rows = [...app.rows].reverse(); });
 
 **With the components.**
 
-- The components move with the same two variables. Set them on an element (`style: { '--ric-duration': '0.5s' }`) to change the time of everything inside it. The hover and press colors of buttons, inputs and tabs change in a fixed short time.
+- The components move with the same two variables. Set them on an element (`style: { '--ric-duration': '0.5s' }`) to change the time of everything inside it. The hover and press colors of buttons, inputs and tabs change in half of `--ric-duration`. While a button, tab, checkbox, radio, select or menu item is pressed it sits 1px lower (`translate`, no time); disabled ones do not move.
 - Nothing waits for an animation: the state, the page and the focus agree from the render that opens or closes a component. A closed dialog, menu, popover or tooltip stays in the page without its `--open` class, and a closed dialog, menu, popover or collapse box is `inert`. In a test, look for `[role="dialog"]:not([inert])` or `.ric-dialog--open`, not for the element. A page-wide query also finds the controls inside closed components (the ✕ of a closed dialog or of a closing toast); `:not([inert] *)` excludes them: `button:not([inert] *)`.
 - The content of a dialog, menu, popover, collapse box and accordion item is built the first time it opens and stays in the page while it is closed. Your CSS may animate it: `.line { animation: rise var(--ric-duration) var(--ric-easing) backwards; }` plays each time the dialog opens.
 - `@media (prefers-reduced-motion: reduce)` is built in: `ricdom-ui.css` sets `--ric-duration` to `0s` everywhere under it, so the components open and close without moving, and the busy `uiProgress()` stands still. Write nothing for them. Motion you wrote with `var(--ric-duration)` stops too, view transitions with the CSS above included. A time of your own (`animation: pop 450ms`, `infinite`, `el.animate`) is yours to stop: `@media (prefers-reduced-motion: reduce) { .badge { animation: none; } }`, or `if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate(…)`.

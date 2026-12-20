@@ -71,8 +71,8 @@ describe('実ブラウザ: [data-ricdom-theme] 配下のスクロールバー規
       // 既定 (未適用) は 'auto'。[data-ricdom-theme] の規則が効いていれば
       // scrollbar-thumb の色 + transparent の 2 値になる ('auto' ではなくなる)。
       expect(color).not.toBe('auto');
-      // `${sbt} transparent` の 2 値 (つまみ色 + トラック) が computed に反映されている
-      // こと。thumb 側 (`--ric-scrollbar-thumb` の `color-mix()`) の解決後の関数表記は
+      // `つまみ色 transparent` の 2 値 (つまみ色 + トラック) が computed に反映されている
+      // こと。thumb 側 (`color-mix()`) の解決後の関数表記は
       // ブラウザ/カラースペースの実装差で変わりうる (実測で `color(srgb ...)` 形式) ため
       // 文字列そのものは検証しない — track 側の `transparent` キーワードは Chromium の実測で
       // 常に `rgba(0, 0, 0, 0)` に解決される、という決定的な事実だけを見る。
@@ -98,6 +98,7 @@ describe('実ブラウザ: [data-ricdom-theme] 配下のスクロールバー規
     const body = ricdomRuleBody(':where([data-ricdom-theme]), :where([data-ricdom-theme]) *');
     expect(body, '規則がある').not.toBeNull();
     expect(body).toMatch(/scrollbar-width:\s*thin;/);
-    expect(body).toMatch(/scrollbar-color:\s*var\(--ric-scrollbar-thumb\)\s+transparent;/);
+    // つまみの色は、その場の文字色を 30% 混ぜた色 (2.0.0-alpha.55 から。alpha.54 までは変数 --ric-scrollbar-thumb)
+    expect(body).toMatch(/scrollbar-color:\s*color-mix\(in srgb, currentColor 30%, transparent\)\s+transparent;/);
   });
 });

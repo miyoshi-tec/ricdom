@@ -1,5 +1,5 @@
 // 実ブラウザ回帰テスト: uiButton の variant: 'link' (v1 からの復活、App-B からの報告、
-// 2.0.0-alpha.8) が実際に「背景・枠・高さ制限を全部外したテキスト風ボタン」になっている
+// 2.0.0-alpha.8) が実際に「背景・枠・上下の余白を外したテキスト風ボタン」になっている
 // ことを computed style で確認する。class の付与だけは tests/ui/buttonInput.test.ts
 // (unit) で検証済みなので、ここでは cssTemplates.ts の BUTTON_CSS 側 (実際に読み込まれた
 // CSS が computed style に反映されるか) を見る。
@@ -17,9 +17,7 @@ injectStyles(document);
 describe('実ブラウザ: uiButton variant: "link" (v1 からの復活)', () => {
   it('background/border-color が透明になり、パディングも小さいテキスト風の見た目になる', async () => {
     const app = setupApp();
-    // BUTTON_CSS の default variant は `--ric-color-control` 等の --ric-* 変数を参照する
-    // (cssTemplates.ts の `ct`/`bd` トークン) ため、applyTheme していないと変数が未定義で
-    // 対照実験側 (default ボタン) の背景も透明になってしまう — 2 件目のテストで実際に踏んだ。
+    // テーマを当てて、ページの文字色・地の上で見る (変数の既定値は :where(:root) にあるので、当てなくても色は付く)
     applyTheme(app, { palette: 'light' });
     // 何も操作していないときの見た目を見るので、前のテストが残したポインタを先に退避する
     // (ボタンを描く前に。描いた後だと hover の色が抜ける途中を測ってしまう)
@@ -34,40 +32,26 @@ describe('実ブラウザ: uiButton variant: "link" (v1 からの復活)', () =>
     // border-color: transparent を指定している (border-width 自体は .ric-button の
     // 1px solid を継承するが、色が透明なら見た目には出ない)。
     expect(computed.borderColor).toBe('rgba(0, 0, 0, 0)');
-    // height: auto の指定どおり、padding (1px 5px) が effective な computed 値になる
-    // (getComputedStyle は 'height' 自体を resolved px 値で返すため 'auto' 文字列には
-    // ならない — ここでは padding という「auto 化の効果が確実に出る」プロパティを見る)。
-    expect(computed.paddingTop).toBe('1px');
-    expect(computed.paddingLeft).toBe('5px');
+    // 2.0.0-alpha.55 (CSS の B 案): link は上下の余白を持たず (文字の行に沿う)、左右の余白はほかのボタンと同じ式
+    expect(computed.paddingTop).toBe('0px');
+    expect(computed.paddingBottom).toBe('0px');
   });
 
-  // SPEC は 2.0.0-alpha.35 まで「'link' は size を無視する (v1 と同じ)」と書いていたが、実際は
-  // v1 も v2 も size が効く (.ric-button--sm / --lg の規則が --link より後ろにあり、詳細度は同じ)。
-  // 公開 API の点検 (2026-11-14) で食い違いが見つかり、SPEC のほうを実際の動きに合わせた。
-  // その動きをここで固定する: link が無視するのは「密度による高さ」で、明示した size は効く。
-  it('variant: "link" に size を付けると、その大きさになる (size なしの link は高さを持たない)', async () => {
+  // ボタンの size は 2.0.0-alpha.55 で無くした (CSS の B 案)。link もほかのボタンも、大きさは文字に付いてくる
+  it('variant: "link" の大きさは文字に付いてくる (高さ = 行の高さ + 枠。文字を大きくすると大きくなる)', async () => {
     const app = setupApp();
     applyTheme(app, { palette: 'light' });
     await parkPointer();
     createApp(app, {}, () => ({
       tag: 'div',
-      children: [
-        uiButton({ id: 'l', variant: 'link' }, 'x'),
-        uiButton({ id: 'ls', variant: 'link', size: 'sm' }, 'x'),
-        uiButton({ id: 'll', variant: 'link', size: 'lg' }, 'x'),
-        uiButton({ id: 'ds', size: 'sm' }, 'x'),
-        uiButton({ id: 'dl', size: 'lg' }, 'x'),
-      ],
+      children: [uiButton({ id: 'l', variant: 'link' }, 'x'), uiButton({ id: 'big', variant: 'link', style: { fontSize: '1.5em' } }, 'x'), uiButton({ id: 'd' }, 'x')],
     }));
     await flush();
-    const h = (id: string): number => document.getElementById(id)!.getBoundingClientRect().height;
-    const fs = (id: string): string => getComputedStyle(document.getElementById(id)!).fontSize;
-    expect(h('ls')).toBe(h('ds'));
-    expect(h('ll')).toBe(h('dl'));
-    expect(fs('ls')).toBe(fs('ds'));
-    expect(fs('ll')).toBe(fs('dl'));
-    expect(getComputedStyle(document.getElementById('l')!).paddingTop, 'size なしの link は文字に沿う').toBe('1px');
-    expect(h('ls')).toBeLessThan(h('ll'));
+    const el = (id: string): HTMLElement => document.getElementById(id)!;
+    const h = (id: string): number => el(id).getBoundingClientRect().height;
+    expect(h('l')).toBe(parseFloat(getComputedStyle(el('l')).lineHeight) + 2);
+    expect(getComputedStyle(el('l')).paddingLeft, '左右の余白はふつうのボタンと同じ').toBe(getComputedStyle(el('d')).paddingLeft);
+    expect(h('l')).toBeLessThan(h('big'));
   });
 
   it('通常の (default) ボタンは背景色を持ち、高さも link より大きい (対照実験)', async () => {
@@ -84,8 +68,7 @@ describe('実ブラウザ: uiButton variant: "link" (v1 からの復活)', () =>
     const defaultBtn = app.querySelector('.ric-button:not(.ric-button--link)') as HTMLElement;
     const linkBtn = app.querySelector('.ric-button--link') as HTMLElement;
     expect(getComputedStyle(defaultBtn).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
-    // link は height:auto + padding 1px なので、固定 --ric-control-h (既定 28px) の
-    // default ボタンより明確に低くなる。
+    // link は上下の余白が 0 なので、上下に --ric-space の余白を持つ default ボタンより低くなる。
     expect(linkBtn.offsetHeight).toBeLessThan(defaultBtn.offsetHeight);
   });
 });

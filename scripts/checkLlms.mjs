@@ -170,9 +170,9 @@ const SCENARIOS = {
     await page.getByLabel('Our accent color').uncheck();
     await settle(page);
     expect((await accent()) !== '#be185d', '自分のアクセント色が外れない');
-    await page.locator('#fontSize').selectOption('lg');
+    await page.locator('#fontSize').selectOption('18px');
     await settle(page);
-    expect((await page.evaluate(() => getComputedStyle(document.getElementById('app')).fontSize)) === '16px', '文字の大きさが変わらない');
+    expect((await page.evaluate(() => getComputedStyle(document.getElementById('app')).fontSize)) === '18px', '文字の大きさが変わらない');
     const columns = () => page.evaluate(() => getComputedStyle(document.querySelector('.ric-grid')).gridTemplateColumns.split(' ').length);
     expect((await columns()) > 1, '広い画面で 1 列');
     await page.setViewportSize({ width: 360, height: 700 });

@@ -602,7 +602,7 @@
     // アイコンの小さなボタンです。アイコンだけではスクリーンリーダーに何も伝わらないので、ボタンの名前は
     // aria-label で付けます。`title` は、ホバーしたときに同じ文字を表示します。
     const act = (label, children, onclick) =>
-      U.uiButton({ variant: 'ghost', size: 'sm', class: 'je-act', disabled: busy, 'aria-label': label, title: label, onclick }, children);
+      U.uiButton({ variant: 'ghost', class: 'je-act', disabled: busy, 'aria-label': label, title: label, onclick }, children);
 
     // An ordinary row. Its main button does the row's main job: it opens or closes a folder, and
     // starts editing anything else. It is a real <button>, so Tab reaches it and Enter or Space

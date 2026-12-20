@@ -3,6 +3,8 @@
 //   - s.theme.palette = 'dark' で変わる。関数で渡すと、描くたびに state から決まる
 //   - アプリを外す・キーから外すと、当てたものを消す
 //   - アプリごとに独立
+// 2.0.0-alpha.55 (CSS の B 案): テーマが要素に書くのは属性 data-ricdom-theme と、style の指定に書いた物だけ。パレットの値は CSS にある
+// (色が実際に変わることは実ブラウザで確かめる: tests/browser/uiTheme.test.ts・themeAuto.test.ts)。
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { bindSelect } from '../../src/ui/bind.js';
@@ -17,29 +19,29 @@ const mount = (): { a: HTMLElement; b: HTMLElement; layer: HTMLElement } => {
   document.body.innerHTML = '<div id="a"></div><div id="b"></div><div id="layer"></div>';
   return { a: document.getElementById('a')!, b: document.getElementById('b')!, layer: document.getElementById('layer')! };
 };
-const scheme = (el: Element): string => (el as HTMLElement).style.getPropertyValue('color-scheme');
+const palette = (el: Element): string | null => el.getAttribute('data-ricdom-theme');
 const ricVars = (el: Element): string[] => Array.from((el as HTMLElement).style).filter((k) => k.startsWith('--ric-'));
 
 describe('createTheme: アプリのマウント先に当てる', () => {
   it('置くだけで、マウント先に当たる。document.body には触らない', () => {
     const { a } = mount();
-    createApp('#a', { theme: createTheme({ palette: 'dark', density: 'compact', fontSize: 'lg' }) }, () => 'x');
-    expect(a.getAttribute('data-ricdom-theme')).toBe('dark');
-    expect(scheme(a)).toBe('dark');
-    expect(a.style.getPropertyValue('--ric-font-size')).not.toBe('');
+    createApp('#a', { theme: createTheme({ palette: 'dark', style: { '--ric-space': '.25em', fontSize: '14px' } }) }, () => 'x');
+    expect(palette(a)).toBe('dark');
+    expect(a.style.getPropertyValue('--ric-space')).toBe('.25em');
+    expect(a.style.getPropertyValue('font-size')).toBe('14px');
     expect(document.body.getAttribute('style')).toBeNull();
     expect(document.body.hasAttribute('data-ricdom-theme')).toBe(false);
   });
 
-  it('s.theme.palette = … で変わる (density・fontSize も同じ)', () => {
+  it('s.theme.palette = … で変わる (style も同じ。前の style に有って今回無い物は消える)', () => {
     const { a } = mount();
-    const app = createApp('#a', { theme: createTheme({ palette: 'light' }) }, () => 'x');
-    const size = a.style.getPropertyValue('--ric-font-size');
+    const app = createApp('#a', { theme: createTheme({ palette: 'light', style: { '--ric-space': '.25em' } }) }, () => 'x');
     app.theme.palette = 'dark';
-    app.theme.fontSize = 'lg';
+    app.theme.style = { fontSize: '20px' };
     app.renderNow();
-    expect(scheme(a)).toBe('dark');
-    expect(a.style.getPropertyValue('--ric-font-size')).not.toBe(size);
+    expect(palette(a)).toBe('dark');
+    expect(a.style.getPropertyValue('font-size')).toBe('20px');
+    expect(a.style.getPropertyValue('--ric-space')).toBe('');
   });
 
   it('bindSelect(s.theme, "palette", …) で選べる', () => {
@@ -50,21 +52,21 @@ describe('createTheme: アプリのマウント先に当てる', () => {
     select.dispatchEvent(new Event('change'));
     app.renderNow();
     expect(app.theme.palette).toBe('dark');
-    expect(scheme(a)).toBe('dark');
+    expect(palette(a)).toBe('dark');
   });
 
   it('関数で渡すと、描くたびにアプリの state から決まる', () => {
     const { a } = mount();
     const app = createApp('#a', { dark: false, theme: createTheme({ palette: (s: { dark: boolean }) => (s.dark ? 'dark' : 'light') }) }, () => 'x');
-    expect(scheme(a)).toBe('light');
+    expect(palette(a)).toBe('light');
     app.dark = true;
     app.renderNow();
-    expect(scheme(a)).toBe('dark');
+    expect(palette(a)).toBe('dark');
   });
 
-  it('vars で、名前を指定して CSS 変数を上書きできる', () => {
+  it('style で、名前を指定して CSS 変数を上書きできる', () => {
     const { a } = mount();
-    createApp('#a', { theme: createTheme({ palette: 'light', vars: { '--ric-color-accent': 'rgb(1, 2, 3)' } }) }, () => 'x');
+    createApp('#a', { theme: createTheme({ palette: 'light', style: { '--ric-color-accent': 'rgb(1, 2, 3)' } }) }, () => 'x');
     expect(a.style.getPropertyValue('--ric-color-accent')).toBe('rgb(1, 2, 3)');
   });
 
@@ -78,9 +80,9 @@ describe('createTheme: アプリのマウント先に当てる', () => {
     const { a, layer } = mount();
     createApp('#a', { theme: createTheme({ palette: 'dark' }), dlg: createDialog({ title: '題', open: true }, '本文') }, () => 'x', { portalTo: layer });
     const box = document.querySelector('[role="dialog"]')!.closest('#layer > div')!;
-    expect(scheme(a)).toBe('dark');
-    expect(scheme(box)).toBe('dark');
-    expect(scheme(layer)).toBe('');
+    expect(palette(a)).toBe('dark');
+    expect(palette(box)).toBe('dark');
+    expect(palette(layer)).toBeNull();
   });
 });
 
@@ -88,23 +90,24 @@ describe('createTheme: 外す', () => {
   it('アプリを外すと、当てたものを消す (ほかの inline style は残す)', () => {
     const { a } = mount();
     a.style.setProperty('margin', '3px');
-    const app = createApp('#a', { theme: createTheme({ palette: 'dark' }) }, () => 'x');
+    const app = createApp('#a', { theme: createTheme({ palette: 'dark', style: { '--ric-space': '1em', padding: '2px' } }) }, () => 'x');
     app.unmount();
     expect(ricVars(a)).toEqual([]);
-    expect(scheme(a)).toBe('');
+    expect(a.style.getPropertyValue('padding')).toBe('');
     expect(a.hasAttribute('data-ricdom-theme')).toBe(false);
     expect(a.style.getPropertyValue('margin')).toBe('3px');
   });
 
   it('キーを消すと外れ、新しいテーマを代入すると入れ替わる', () => {
     const { a } = mount();
-    const app = createApp('#a', { theme: createTheme({ palette: 'dark' }) } as { theme?: ReturnType<typeof createTheme> }, () => 'x');
+    const app = createApp('#a', { theme: createTheme({ palette: 'dark', style: { '--ric-space': '1em' } }) } as { theme?: ReturnType<typeof createTheme> }, () => 'x');
     app.theme = createTheme({ palette: 'teal' });
     app.renderNow();
     expect(a.getAttribute('data-ricdom-theme')).toBe('teal');
+    expect(ricVars(a)).toEqual([]);
     delete app.theme;
     app.renderNow();
-    expect(ricVars(a)).toEqual([]);
+    expect(a.hasAttribute('data-ricdom-theme')).toBe(false);
   });
 });
 
@@ -139,7 +142,7 @@ describe('createTheme: 間違いを知らせる', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const app = createApp('#a', { theme: createTheme({ palette: 'light' }) }, () => 'x');
     (app.theme as unknown as Record<string, unknown>).pallete = 'dark';
-    expect(String(warn.mock.calls[0]![0])).toContain('createTheme has no prop "pallete". Available: palette, density, fontSize, vars');
+    expect(String(warn.mock.calls[0]![0])).toContain('createTheme has no prop "pallete". Available: palette, style');
     (app.theme as unknown as Record<string, unknown>).palette = 'nope';
     app.renderNow();
     expect(String(warn.mock.calls[1]![0])).toContain('palette "nope" is not valid');
@@ -147,23 +150,24 @@ describe('createTheme: 間違いを知らせる', () => {
 });
 
 describe('createTheme: 外すと、当てる前の状態に戻す (設計書 §72.5)', () => {
-  it('前からあった同じ名前の変数・color-scheme・属性は、元の値に戻る。テーマが足したものは消える', () => {
+  it('前からあった同じ名前の style・属性は、元の値に戻る。テーマが足したものは消える。テーマが触らない物は残る', () => {
     const { a } = mount();
     a.style.setProperty('--ric-color-accent', 'rgb(9, 9, 9)');
     a.style.setProperty('--ric-my-extra', '1px', 'important');
-    a.style.setProperty('color-scheme', 'dark');
     a.style.setProperty('margin', '3px');
     a.setAttribute('data-ricdom-theme', 'mine');
-    const app = createApp('#a', { theme: createTheme({ palette: 'light' }) }, () => 'x');
-    expect(a.style.getPropertyValue('--ric-color-accent')).not.toBe('rgb(9, 9, 9)'); // 当たっている間はテーマの値
+    const app = createApp('#a', { theme: createTheme({ palette: 'light', style: { '--ric-color-accent': 'rgb(1, 2, 3)', margin: '5px' } }) }, () => 'x');
+    expect(a.style.getPropertyValue('--ric-color-accent')).toBe('rgb(1, 2, 3)'); // 当たっている間はテーマの値
+    expect(a.style.getPropertyValue('margin')).toBe('5px');
     expect(a.getAttribute('data-ricdom-theme')).toBe('light');
+    // 途中で書く名前が増えても、増えた名前の前の値を覚える
+    app.theme.style = { '--ric-color-accent': 'rgb(1, 2, 3)', '--ric-space': '1em' };
     app.theme.palette = 'dark';
     app.renderNow();
     app.unmount();
     expect(a.style.getPropertyValue('--ric-color-accent')).toBe('rgb(9, 9, 9)');
     expect(a.style.getPropertyValue('--ric-my-extra')).toBe('1px');
     // !important が戻ることは実ブラウザで確かめる (jsdom は変数の !important を持たない): tests/browser/themePart.test.ts
-    expect(scheme(a)).toBe('dark');
     expect(a.style.getPropertyValue('margin')).toBe('3px');
     expect(a.getAttribute('data-ricdom-theme')).toBe('mine');
     expect(ricVars(a).sort()).toEqual(['--ric-color-accent', '--ric-my-extra']);
@@ -172,8 +176,8 @@ describe('createTheme: 外すと、当てる前の状態に戻す (設計書 §7
   it('入れ替えても、外したときに戻るのは最初の状態 (間のテーマの値は残らない)', () => {
     const { a } = mount();
     a.style.setProperty('--ric-color-accent', 'rgb(9, 9, 9)');
-    const app = createApp('#a', { theme: createTheme({ palette: 'dark' }) } as { theme?: ReturnType<typeof createTheme> }, () => 'x');
-    app.theme = createTheme({ palette: 'teal' });
+    const app = createApp('#a', { theme: createTheme({ palette: 'dark', style: { '--ric-color-accent': 'red' } }) } as { theme?: ReturnType<typeof createTheme> }, () => 'x');
+    app.theme = createTheme({ palette: 'teal', style: { '--ric-color-accent': 'blue' } });
     app.renderNow();
     delete app.theme;
     expect(ricVars(a)).toEqual(['--ric-color-accent']);

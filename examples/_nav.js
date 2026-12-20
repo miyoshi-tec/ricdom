@@ -29,6 +29,9 @@
     glass: { bg: '#dbeafe', scheme: 'light' },
     'glass-dark': { bg: '#0f172a', scheme: 'dark' },
   };
+  // 'auto' follows the system's light or dark: it takes the entry of light or dark as the system is now.
+  var systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+  var fouc = function (name) { return name === 'auto' ? FOUC[systemDark.matches ? 'dark' : 'light'] : FOUC[name]; };
 
   var readTheme = function () {
     try {
@@ -40,13 +43,13 @@
 
   // FOUC guard: runs before anything is rendered.
   var theme = readTheme();
-  document.documentElement.style.background = FOUC[theme].bg;
-  document.documentElement.style.colorScheme = FOUC[theme].scheme;
+  document.documentElement.style.background = fouc(theme).bg;
+  document.documentElement.style.colorScheme = fouc(theme).scheme;
 
   // Syntax highlighting: every site page and sample loads highlight.js from cdnjs before this
   // script (one download, then the browser cache serves it to every other page). Its colour
   // sheet is added here and swapped with the theme's colour scheme so the tokens stay readable on
-  // both light and dark `--ric-code-bg`. uiMdPre / uiCodePre pick up window.hljs by themselves.
+  // both light and dark code backgrounds. uiMdPre / uiCodePre pick up window.hljs by themselves.
   var HLJS_STYLES = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/';
   var hljsLink = null;
   var setHljsTheme = function (name) {
@@ -56,10 +59,15 @@
       hljsLink.rel = 'stylesheet';
       document.head.appendChild(hljsLink);
     }
-    var href = HLJS_STYLES + (FOUC[name].scheme === 'dark' ? 'github-dark.min.css' : 'github.min.css');
+    var href = HLJS_STYLES + (fouc(name).scheme === 'dark' ? 'github-dark.min.css' : 'github.min.css');
     if (hljsLink.getAttribute('href') !== href) hljsLink.setAttribute('href', href);
   };
   setHljsTheme(theme);
+  systemDark.addEventListener('change', function () {
+    if (theme !== 'auto') return;
+    document.documentElement.style.colorScheme = fouc(theme).scheme;
+    setHljsTheme(theme);
+  });
 
   var I = window.ricdomI18n;
   var U = window.ricdomUI;
@@ -93,7 +101,7 @@
     theme = next;
     try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* ignore */ }
     U.applyTheme(document.body, { palette: next });
-    document.documentElement.style.colorScheme = FOUC[next].scheme;
+    document.documentElement.style.colorScheme = fouc(next).scheme;
     setHljsTheme(next);
     if (app) app.theme = next; // keeps the nav's <select> in sync when a page switches the theme
     listeners.slice().forEach(function (fn) { fn(next); });
@@ -198,7 +206,6 @@
         showSource
           ? U.uiButton(
             {
-              size: 'sm',
               // The source is fetched first, then the dialog is opened by assigning to its `open`.
               onclick: function () {
                 loadSource().then(function (text) { s.source = text; s.dlg.open = true; });

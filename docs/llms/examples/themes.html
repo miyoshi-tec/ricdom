@@ -23,34 +23,34 @@
   const { aside, div, main } = tags;
 
   const KEY = 'look';
-  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })();
   // Our own accent: two variables changed, over whatever palette is chosen.
   const BRAND = { '--ric-color-accent': '#be185d', '--ric-radius': '2px' };
 
-  // The props of a component are read and written like an object's, so bindSelect works on s.theme.
-  const picker = (s, label, key, options) => uiCol(
+  // The props of a component are read and written like an object's, so bindSelect works on s.theme as on s.
+  const picker = (obj, label, key, options) => uiCol(
     { gap: 4 },
     uiText({ variant: 'label', for: key }, label),
-    bindSelect(s.theme, key, { id: key, options }),
+    bindSelect(obj, key, { id: key, options }),
   );
 
   const app = createApp('#app', {
     brand: saved.brand ?? false,
+    fontSize: saved.fontSize ?? '16px',
+    space: saved.space ?? '.5em',
     // The theme is a component in the state. It themes this app: #app, and its dialogs and menus.
-    // A prop given as a function follows the state: vars changes when s.brand changes.
+    // 'auto' follows the system's light or dark. A prop given as a function follows the state:
+    // style changes when s.fontSize, s.space or s.brand changes. The controls take their size from the text.
     theme: createTheme({
-      palette: saved.palette ?? (dark ? 'dark' : 'light'),
-      density: saved.density ?? 'comfortable',
-      fontSize: saved.fontSize ?? 'md',
-      vars: (s) => (s.brand ? BRAND : {}),
+      palette: saved.palette ?? 'auto',
+      style: (s) => ({ fontSize: s.fontSize, '--ric-space': s.space, ...(s.brand ? BRAND : {}) }),
     }),
   }, (s) => div(
     { class: 'page' },
     aside(uiPanel(
-      picker(s, 'Palette', 'palette', palettes), // the names of all palettes, from the library
-      picker(s, 'Density', 'density', ['comfortable', 'compact', 'tight']),
-      picker(s, 'Font size', 'fontSize', ['sm', 'md', 'lg']),
+      picker(s.theme, 'Palette', 'palette', palettes), // the names of all palettes, from the library
+      picker(s, 'Font size', 'fontSize', ['14px', '16px', '18px']),
+      picker(s, 'Spacing', 'space', [{ value: '.5em', label: 'Normal' }, { value: '.25em', label: 'Compact' }]),
       bindCheckbox(s, 'brand', 'Our accent color'),
     )),
     main(uiGrid(
@@ -66,8 +66,7 @@
 
   // Save the choice when the page is left. The theme's props are read like an object's.
   addEventListener('pagehide', () => {
-    const { palette, density, fontSize } = app.theme;
-    localStorage.setItem(KEY, JSON.stringify({ palette, density, fontSize, brand: app.brand }));
+    localStorage.setItem(KEY, JSON.stringify({ palette: app.theme.palette, fontSize: app.fontSize, space: app.space, brand: app.brand }));
   });
 </script>
 </body>

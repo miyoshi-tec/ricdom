@@ -36,13 +36,15 @@ describe('実ブラウザ: applyTheme の color-scheme が computed style に反
     expect(getComputedStyle(elB).colorScheme).toBe('dark');
   });
 
-  it('CSS 変数の computed 値もテーマ切替に追従する', () => {
+  // 2.0.0-alpha.55 (CSS の B 案): light と dark の文字色は 1 つの値 light-dark(#111827, #e5e7eb) で、要素の color-scheme が選ぶ。
+  // 変数の computed 値はその式のままなので、色は塗られた文字の色で見る
+  it('テーマ切替で、変数から塗られる文字の色も変わる', () => {
     const app = setupApp();
     applyTheme(app, { palette: 'light' });
-    expect(getComputedStyle(app).getPropertyValue('--ric-color-fg').trim()).toBe('#111827');
+    expect(getComputedStyle(app).color).toBe('rgb(17, 24, 39)'); // #111827
 
     applyTheme(app, { palette: 'dark' });
-    expect(getComputedStyle(app).getPropertyValue('--ric-color-fg').trim()).toBe('#e5e7eb');
+    expect(getComputedStyle(app).color).toBe('rgb(229, 231, 235)'); // #e5e7eb
   });
 });
 
@@ -70,9 +72,9 @@ describe('実ブラウザ: applyTheme した要素に background/color が塗ら
     expect(dark.color).toBe(hexToRgb('#e5e7eb')); // COLOR_VARS_DARK の --ric-color-fg
   });
 
-  it('vars で上書きした色で background/color が塗られる (palette を省くと light の上に重ねる、§72)', () => {
+  it('style で上書きした色で background/color が塗られる (palette を省くと light の上に重ねる、§72)', () => {
     const app = setupApp();
-    applyTheme(app, { vars: { '--ric-color-bg': '#ff0000', '--ric-color-fg': '#00ff00' } });
+    applyTheme(app, { style: { '--ric-color-bg': '#ff0000', '--ric-color-fg': '#00ff00' } });
     expect(app.getAttribute('data-ricdom-theme')).toBe('light');
 
     const computed = getComputedStyle(app);
@@ -127,45 +129,23 @@ describe('実ブラウザ: applyTheme した要素に background/color が塗ら
   });
 });
 
-// #2 (パイロット第 3 号 = App-H からの報告、2.0.0-alpha.6): applyTheme(el, { fontSize })
-// は `--ric-font-size` 変数をセットするだけで、要素自身の font-size は塗っていなかった
-// (変数を消費するのは .ric-panel/.ric-md-pre くらいで、それ以外の直下テキストはブラウザ
-// 既定の 16px のまま)。v1 の `.ric-page` は font-size も塗っていた (md=14px) ため、
-// bg/fg パリティ (#11) と同じ理由で THEME_PAINT_CSS に font-size を追加した。
-// 修正前は el 自身の computed font-size が (fontSize オプションの値に関わらず) 常に
-// ブラウザ既定の 16px になっていた。
-describe('実ブラウザ: applyTheme した要素に font-size が塗られる (#2)', () => {
-  it('fontSize: "sm"/"md"/"lg" で computed font-size が 12px/14px/16px になる', () => {
+// #2 (パイロット第 3 号 = App-H からの報告、2.0.0-alpha.6) では、テーマが要素に文字の大きさ (既定 14px) を塗るようにした。
+// 2.0.0-alpha.55 (CSS の B 案) で、テーマは文字の大きさを持たなくなった (fontSize の指定も無い)。部品はページの文字を
+// 受け継ぎ、大きさを変えるなら style に fontSize を書く。
+describe('実ブラウザ: テーマは文字の大きさを持たない。style の fontSize が要素と部品に効く (2.0.0-alpha.55)', () => {
+  it('palette だけなら、テーマを当てた要素はページの文字の大きさのまま', () => {
     const app = setupApp();
-    applyTheme(app, { fontSize: 'sm' });
-    expect(getComputedStyle(app).fontSize).toBe('12px');
-
-    applyTheme(app, { fontSize: 'md' });
-    expect(getComputedStyle(app).fontSize).toBe('14px');
-
-    applyTheme(app, { fontSize: 'lg' });
-    expect(getComputedStyle(app).fontSize).toBe('16px');
-  });
-
-  it('fontSize 省略時は既定の md (14px) になる', () => {
-    const app = setupApp();
+    const before = getComputedStyle(app).fontSize;
     applyTheme(app, { palette: 'light' });
-    expect(getComputedStyle(app).fontSize).toBe('14px');
+    expect(getComputedStyle(app).fontSize).toBe(before);
   });
 
-  it('fontSize: ThemeVars (自前 --ric-font-size 直指定) でもその値が塗られる', () => {
+  it('style: { fontSize } を書くと、要素とその中の uiButton がその大きさになる', async () => {
     const app = setupApp();
-    applyTheme(app, { vars: { '--ric-font-size': '20px' } });
-    expect(getComputedStyle(app).fontSize).toBe('20px');
-  });
-
-  it('直下の uiButton (font-size: 1em) が applyTheme の 14px を継承する', async () => {
-    const app = setupApp();
-    applyTheme(app, { fontSize: 'md' });
+    applyTheme(app, { style: { fontSize: '20px' } });
     createApp(app, {}, () => uiButton('保存'));
     await flush();
-
-    const button = app.querySelector('.ric-button') as HTMLElement;
-    expect(getComputedStyle(button).fontSize).toBe('14px');
+    expect(getComputedStyle(app).fontSize).toBe('20px');
+    expect(getComputedStyle(app.querySelector('.ric-button') as HTMLElement).fontSize).toBe('20px');
   });
 });

@@ -75,16 +75,20 @@ describe('uiIcon', () => {
     expect(node['aria-hidden']).toBeUndefined();
   });
 
-  it('size: 数値は px 化され、既定は 1em として style.width/height に入る', () => {
+  // 2.0.0-alpha.55 (CSS の B 案): 高さは inline に書かない。CSS の .ric-icon が高さを 1 行 (1lh) にし、アイコンだけの
+  // ボタンが文字のボタンと同じ高さになる。幅は CSS が無くても 1em になるよう inline に残す。
+  it('size: 省くと幅 1em だけ (高さは CSS の 1 行)。数値は px 化され、幅と高さの下限に入る', () => {
     const defaultNode = uiIcon(CHECK) as unknown as TestSvgNode;
     expect(defaultNode.style.width).toBe('1em');
-    expect(defaultNode.style.height).toBe('1em');
+    expect(defaultNode.style.height).toBeUndefined();
+    expect(defaultNode.style.minHeight).toBeUndefined();
     const sized = uiIcon(CHECK, { size: 24 }) as unknown as TestSvgNode;
     expect(sized.style.width).toBe('24px');
-    expect(sized.style.height).toBe('24px');
+    expect(sized.style.minHeight).toBe('24px');
+    expect(sized.style.height).toBeUndefined();
   });
 
-  it('style は verticalAlign/flexShrink を既定で持ち、opts.style で上書きできる (width/height は size が優先)', () => {
+  it('style は flexShrink を既定で持ち、opts.style で上書きできる (width は size が優先)', () => {
     const node = uiIcon(CHECK, { size: 20, style: { verticalAlign: 'middle', color: 'red' } }) as unknown as TestSvgNode;
     expect(node.style.verticalAlign).toBe('middle');
     expect(node.style.color).toBe('red');

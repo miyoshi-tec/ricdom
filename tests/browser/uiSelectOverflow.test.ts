@@ -34,10 +34,10 @@ injectStyles(document);
 const LONG = 'PLA（樹脂・3Dプリント用）';
 const OPTIONS = [LONG, 'POM（樹脂・ポリアセタール）', 'S45C（炭素鋼）', 'A5052（アルミ）', '任意'];
 
-// 寸法は --ric-* 変数で書かれているので、テーマを当てないと 0 になり検証にならない
+// 詰めた行 (alpha.54 までの density: 'compact' の代わりに --ric-space を小さく) の中で確かめる
 const themedApp = (width: number): HTMLDivElement => {
   const app = setupApp();
-  applyTheme(app, { palette: 'light', density: 'compact' });
+  applyTheme(app, { palette: 'light', style: { '--ric-space': '.25em' } });
   app.style.width = `${width}px`;
   app.style.fontSize = '13px';
   return app;
@@ -52,10 +52,12 @@ const HAS_BASE_SELECT = CSS.supports('appearance', 'base-select');
 
 // 外形の高さが 1 行分のままか。base-select のブラウザでは、枠の内側に中身が収まっているか (折り返しも横あふれも
 // 無い) も見る (中身を流し込むのは base-select だけ。無いブラウザは OS の見た目で 1 行に切って描く)
+// 1 行分の外形 = 行の高さ + 上下の余白 + 枠 (2.0.0-alpha.55、CSS の B 案。alpha.54 までは --ric-control-h)
 const expectFits = (sel: HTMLSelectElement, label: string): void => {
-  const controlH = parseFloat(getComputedStyle(sel).getPropertyValue('--ric-control-h'));
-  expect(controlH, `${label}: 前提 = テーマの寸法が当たっている`).toBeGreaterThan(0);
-  expect(sel.getBoundingClientRect().height, `${label}: 外形の高さ`).toBeCloseTo(controlH, 0);
+  const cs = getComputedStyle(sel);
+  const oneLine = parseFloat(cs.lineHeight) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 2;
+  expect(oneLine, `${label}: 前提 = 行の高さが数で決まっている`).toBeGreaterThan(0);
+  expect(sel.getBoundingClientRect().height, `${label}: 外形の高さ`).toBeCloseTo(oneLine, 0);
   if (!HAS_BASE_SELECT) return;
   expect(getComputedStyle(sel).appearance, `${label}: 前提 = base-select で描いている`).toBe('base-select');
   expect(sel.scrollHeight, `${label}: 中身の高さ ≤ 枠の内寸`).toBeLessThanOrEqual(sel.clientHeight);

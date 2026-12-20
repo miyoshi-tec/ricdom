@@ -23,7 +23,7 @@
   /* The line under a control that shows what is in state right now.
      コントロールの下に、いま状態に入っている値を表示する行です。 */
   .value { display: block; color: var(--ric-color-fg-muted); overflow-wrap: anywhere; }
-  .state { margin: 0; padding: 0.75rem 1rem; border-radius: 8px; overflow-x: auto; background: var(--ric-code-bg); color: var(--ric-code-fg); }
+  .state { margin: 0; padding: 0.75rem 1rem; border-radius: 8px; overflow-x: auto; background: color-mix(in srgb, currentColor 8%, transparent); }
 </style>
 </head>
 <body>
@@ -270,7 +270,7 @@
           {
             value: s.volume / 100,
             label: t('Analysing…', { ja: '解析しています…' }),
-            action: U.uiButton({ size: 'sm', onclick: () => { s.volume = 0; } }, t('Reset', { ja: 'リセット' })),
+            action: U.uiButton({ onclick: () => { s.volume = 0; } }, t('Reset', { ja: 'リセット' })),
           },
           t('Move the uiRange slider above', { ja: '上の uiRange のスライダーを動かしてみてください' }),
         ),

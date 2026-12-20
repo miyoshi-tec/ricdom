@@ -57,19 +57,19 @@ describe('実ブラウザ: width:100% の部品は border-box で親からはみ
     }
   });
 
-  // App-M の補足 (alpha.29 で文書化): `.ric-input` は `height: var(--ric-control-h)` を
-  // 持つので、border-box 化で外形の高さも枠線の分 (2px) 低くなり、select と同じ高さになった。
-  it('height を持つ input と select の外形の高さは --ric-control-h ちょうどで揃う', async () => {
+  // App-M の補足 (alpha.29 で文書化) で、border-box 化により input と select の外形の高さがそろった。
+  // 2.0.0-alpha.55 (CSS の B 案) からは高さを書かず、どちらも「行の高さ + 上下の余白 + 枠」(1 行の部品 16 種のそろいは
+  // tests/browser/uiControlHeights.test.ts)。
+  it('input と select の外形の高さは、行の高さ + 上下の余白 + 枠でそろう', async () => {
     const app = themedApp();
     createApp('#app', {}, () => ({ tag: 'div', children: [uiInput({ value: 'Alex' }), uiSelect({ value: 'a', options: ['a', 'b'] })] }));
     await flush();
 
-    const controlH = parseFloat(getComputedStyle(app).getPropertyValue('--ric-control-h'));
-    expect(controlH).toBeGreaterThan(0); // 前提: テーマの寸法が当たっている
-    const inputH = (app.querySelector('input.ric-input') as HTMLElement).getBoundingClientRect().height;
-    const selectH = (app.querySelector('select.ric-select') as HTMLElement).getBoundingClientRect().height;
-    expect(inputH).toBeCloseTo(controlH, 0);
-    expect(selectH).toBeCloseTo(controlH, 0);
+    const input = app.querySelector('input.ric-input') as HTMLElement;
+    const cs = getComputedStyle(input);
+    const expected = parseFloat(cs.lineHeight) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 2;
+    expect(input.getBoundingClientRect().height).toBeCloseTo(expected, 0);
+    expect((app.querySelector('select.ric-select') as HTMLElement).getBoundingClientRect().height).toBeCloseTo(expected, 0);
   });
 
   it('UA 既定に依存せず、ボタン系 (button / popup item / accordion・tweak の見出し) も border-box を明示している', async () => {

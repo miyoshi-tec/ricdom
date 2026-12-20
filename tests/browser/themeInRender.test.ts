@@ -59,16 +59,16 @@ describe('テーマを state から決める: render の中で applyTheme を呼
 
   it('同じ指定で呼び直しても、要素には何も書かれない。指定が変われば書かれる', async () => {
     const el = document.body;
-    applyTheme(el, { palette: 'dark', density: 'compact' });
+    applyTheme(el, { palette: 'dark', style: { '--ric-space': '.25em' } });
     const records: MutationRecord[] = [];
     const observer = new MutationObserver((list) => records.push(...list));
     observer.observe(el, { attributes: true });
 
-    applyTheme(el, { palette: 'dark', density: 'compact' });
+    applyTheme(el, { palette: 'dark', style: { '--ric-space': '.25em' } });
     await flush();
     expect(records.map((r) => r.attributeName)).toEqual([]);
 
-    applyTheme(el, { palette: 'light', density: 'compact' });
+    applyTheme(el, { palette: 'light', style: { '--ric-space': '.25em' } });
     await flush();
     expect(records.length).toBeGreaterThan(0);
     observer.disconnect();

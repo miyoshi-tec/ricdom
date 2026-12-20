@@ -774,7 +774,7 @@
       { class: 'chat__head' },
       span({ class: checked ? 'chat__dot chat__dot--on' : 'chat__dot', role: 'img', 'aria-label': dotLabel, title: dotLabel }),
       U.uiText({ variant: 'muted', class: 'chat__where' }, where),
-      U.uiButton({ size: 'sm', onclick: () => { s.settingsDlg.open = true; } }, t('Connection…', { ja: '接続設定…' })),
+      U.uiButton({ onclick: () => { s.settingsDlg.open = true; } }, t('Connection…', { ja: '接続設定…' })),
     );
   };
 

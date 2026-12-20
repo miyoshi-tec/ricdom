@@ -117,14 +117,15 @@ describe.each(['dist/ricdom.iife.js', 'dist/ricdom.iife.min.js'])('実ブラウ�
 
 // ricdom/ui 側の複製 (src/ui/internal/pureHelpers.ts の isDevMode/bakedDevMode) も
 // コアと同じ穴を抱えていたため、同じ規則で修正した (2.0.0-alpha.10)。当時の focusWhen/
-// theme/inlineMenu の警告のうち、`applyTheme` (無効な theme/density/fontSize 名で
-// warn、src/ui/theme.ts の warnIfInvalidName) が最も単純に呼べるので代表としてテストする。
+// theme/inlineMenu の警告のうち、`applyTheme` (無効なパレットの名前で warn) が最も単純に呼べるので代表としてテストする。
+// 2.0.0-alpha.55: uiButton の size (廃止) の知らせも、開発用の IIFE だけが出す (製品用には知らせのコードが無い)。
 interface RicdomUiGlobal {
-  applyTheme: (el: Element, opts: { density?: string }) => void;
+  applyTheme: (el: Element, opts: { palette?: string }) => void;
+  uiButton: (props: Record<string, unknown>, ...children: unknown[]) => unknown;
 }
 
-describe('実ブラウザ (process 未定義): ui dev IIFE (ricdom-ui.iife.js) は無効な density 名で warn する / production (ricdom-ui.iife.min.js) は warn しない', () => {
-  it('dist/ricdom-ui.iife.js (dev、__RICDOM_DEV__=true 焼き込み) は無効な density 名 (\'md\') で console.warn する', async () => {
+describe('実ブラウザ (process 未定義): ui dev IIFE (ricdom-ui.iife.js) は無効なパレットの名前と uiButton の size で warn する / production (ricdom-ui.iife.min.js) は warn しない', () => {
+  it('dist/ricdom-ui.iife.js (dev、__RICDOM_DEV__=true 焼き込み) は無効なパレットの名前 (\'md\') と uiButton の size で console.warn する', async () => {
     const code = await commands.readFile('dist/ricdom-ui.iife.js');
     loadScript(code);
 
@@ -135,16 +136,16 @@ describe('実ブラウザ (process 未定義): ui dev IIFE (ricdom-ui.iife.js) �
     document.body.appendChild(el);
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    // 'md' は density としては無効 (density の有効値は comfortable/compact/tight。
-    // 'md' は fontSize の有効値であり、density と混同しやすい値としてあえて選んだ)。
-    ricdomUI!.applyTheme(el, { density: 'md' });
+    ricdomUI!.applyTheme(el, { palette: 'md' });
     expect(warnSpy).toHaveBeenCalled();
-    expect(warnSpy.mock.calls.some((call) => String(call[0]).includes('theme: density'))).toBe(true);
+    expect(warnSpy.mock.calls.some((call) => String(call[0]).includes('theme: palette "md"'))).toBe(true);
+    ricdomUI!.uiButton({ size: 'sm' }, 'x');
+    expect(warnSpy.mock.calls.some((call) => String(call[0]).startsWith('ricdom: uiButton has no prop "size"'))).toBe(true);
     warnSpy.mockRestore();
     el.remove();
   });
 
-  it('dist/ricdom-ui.iife.min.js (production、__RICDOM_DEV__=false 焼き込み) は process が無くても同じ無効な density 名で console.warn しない', async () => {
+  it('dist/ricdom-ui.iife.min.js (production、__RICDOM_DEV__=false 焼き込み) は process が無くても同じ指定で console.warn しない', async () => {
     const code = await commands.readFile('dist/ricdom-ui.iife.min.js');
     loadScript(code);
 
@@ -155,7 +156,8 @@ describe('実ブラウザ (process 未定義): ui dev IIFE (ricdom-ui.iife.js) �
     document.body.appendChild(el);
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    ricdomUI!.applyTheme(el, { density: 'md' });
+    ricdomUI!.applyTheme(el, { palette: 'md' });
+    ricdomUI!.uiButton({ size: 'sm' }, 'x');
     expect(warnSpy).not.toHaveBeenCalled();
     warnSpy.mockRestore();
     el.remove();

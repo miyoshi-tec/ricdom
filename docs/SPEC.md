@@ -1195,15 +1195,15 @@ The same word means the same thing in every part. A test reads the names off the
 | `onXChange(next, detail)` | the value `x` changed (rule 4) | `onOpenChange`, `onValueChange`, `onSizeChange`, `onOpenFoldersChange` |
 | `placement` | the side something is placed on | tooltip, splitter |
 | `variant` | the kind of look | tabs, the options of `toast.show()` (and `uiButton`, `uiText`) |
-| `palette` / `density` / `fontSize` / `vars` | colors and shapes / sizes and spacing / text size / CSS variables by name | theme (and `applyTheme`) |
+| `palette` / `style` | colors and shapes / CSS variables and properties written on the element | theme (and `applyTheme`) |
 | `title` / `actions` / `side` / `content` | heading / buttons at the bottom / content of the side panel / content of the hint | dialog / dialog / splitter / tooltip |
 | `items: { key, label, children }[]` | a list of entries | tabs, accordion |
 | children | the main content | dialog, menu, popover, collapse box, scroll pane, splitter (the main area), tooltip (the target) |
 | names that exist in HTML | as in HTML (`disabled`, `class`, `onclick`, `aria-label`) | all |
 
-- **The values a part holds are `open`, `value`, `size` and `openFolders`, and `palette`,
-  `density` and `fontSize` of a theme.** A value the part changes itself, on a user action, has its
-  `onXChange`. `open` of a collapse box and the three values of a theme are changed only by your
+- **The values a part holds are `open`, `value`, `size` and `openFolders`, and `palette` and
+  `style` of a theme.** A value the part changes itself, on a user action, has its
+  `onXChange`. `open` of a collapse box and the two values of a theme are changed only by your
   code, so they have none. `value` of the md editor is the `value` of a `<textarea>`; input is
   received with `oninput`, the HTML name, as for `uiTextarea`.
 - **`open` always means one `true`/`false`.** Where several things can be open the value is an
@@ -1428,20 +1428,17 @@ one-line rule to your own CSS, or sidestep the auto-generated portal altogether 
 
 ```ts
 interface ThemeProps {
-  palette?: 'light' | 'dark' | 'teal' | 'cyber' | 'aqua' | 'glass' | 'glass-dark';   // default 'light'
-  density?: 'comfortable' | 'compact' | 'tight';                                   // default 'comfortable'
-  fontSize?: 'sm' | 'md' | 'lg';                                                   // default 'md'
-  vars?: Record<string, string>;   // CSS variables by name, over what the three above give
+  palette?: 'light' | 'dark' | 'teal' | 'cyber' | 'aqua' | 'glass' | 'glass-dark' | 'auto';   // default 'light'
+  style?: Record<string, string | number>;   // written on the element, like an element's `style`
 }
 createTheme(props?: ThemeProps): ThemeInstance;      // a part: the theme of an app (§6)
 applyTheme(el: Element, opts?: ThemeProps): void;    // the same, on one element, once
 palettes: readonly ThemeName[];                      // the names that `palette` takes (`2.0.0-alpha.50`)
 ```
 
-`palettes` is `['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark']`, in this order.
-The list, the names in the warning for an unknown `palette`, and the choice of the colors come
-from one table in the source, so they cannot differ. There is no such list for `density` and
-`fontSize` in this version.
+`palettes` is `['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark', 'auto']`, in this
+order. The list and the names in the warning for an unknown `palette` come from one list in the
+source, so they cannot differ.
 
 A theme is a part (`2.0.0-alpha.46`). Placed in the state, it themes the app:
 
@@ -1452,13 +1449,15 @@ const app = createApp('#app', { theme: createTheme({ palette: 'light' }) }, (s) 
 ]);
 ```
 
-A theme is a set of CSS custom properties (plus the plain `color-scheme` property), written as
-**inline style** on an element, which is then marked with `data-ricdom-theme` (an attribute,
-not a class — used by the paint and scrollbar CSS, see the paint FACT and
-"`[data-ricdom-theme]` and page-wide scrollbar styling" below). There is no `:root` write and no
+A theme writes two things on an element (`2.0.0-alpha.55`): the attribute
+`data-ricdom-theme="<palette>"`, and the keys of `style` as inline style (CSS variables and
+ordinary properties, camelCase or kebab-case). The values of each palette are rules in
+`ricdom-ui.css` that the attribute selects (`:where([data-ricdom-theme="teal"]) { … }`), and the
+defaults of every variable are in one rule, `:where(:root)`. There is no `:root` write and no
 global singleton theme: different elements on the same page — different apps, or nested
 containers — each carry their own theme, and CSS custom-property inheritance carries the values
-down to descendants normally.
+down to descendants normally. Up to `2.0.0-alpha.54` a theme wrote about 30 variables from tables
+in JavaScript as inline style.
 
 ### FACT: `createTheme` themes the app's target, and the dialogs and menus of the app (`2.0.0-alpha.46`)
 
@@ -1472,262 +1471,110 @@ down to descendants normally.
   it (`#app { min-height: 100vh }`), or call `applyTheme(document.body, …)` yourself.
 - **It works without being drawn**, like `createToast`: placing it themes the app at once (before
   the first paint, since `createApp` draws before it returns), and every render applies it again,
-  so a prop given as a function (`palette: (s) => s.dark ? 'dark' : 'light'`) follows the state.
-  An unchanged theme writes nothing (FACT below).
+  so a prop given as a function (`palette: (s) => s.dark ? 'dark' : 'light'`,
+  `style: (s) => ({ fontSize: s.size })`) follows the state. An unchanged theme writes nothing
+  (FACT below).
 - **A prop that is not given is not there** (§6, like any setting): after `createTheme()`,
-  `s.theme.palette` is `undefined` and the theme draws with `'light'`, `'comfortable'` and `'md'`.
-  Give the props you want to read or bind (`createTheme({ palette: 'light' })`).
+  `s.theme.palette` is `undefined` and the theme draws with `'light'`. Give the props you want to
+  read or bind (`createTheme({ palette: 'light' })`).
 - **One theme per app.** A second `createTheme` in the same app logs `console.error` once and
   does not apply. To change the theme, change its props.
 - **Removing it restores the target.** On `app.unmount()`, `delete app.theme` and when another
   theme is assigned to the key, the elements go back to what they were before the theme was
-  applied: the inline `--ric-*` properties and `color-scheme` (values and `!important`) and the
-  `data-ricdom-theme` attribute that were there before come back, and what the theme added is
-  removed. Inline properties that do not start with `--ric-` are never touched. While a theme is
-  applied, it decides the element's `--ric-*` properties (to change one, use `vars`).
+  applied: each inline property the theme wrote gets back the value (and `!important`) it had
+  before the theme first wrote it, or is removed if there was none, and the `data-ricdom-theme`
+  attribute comes back as it was. Inline properties the theme never wrote are not touched.
 
 `applyTheme(el, props)` applies the same thing to one element, once. Use it for an element that
 no app owns (a page shell, a nav bar). It is not a part: nothing calls it again and nothing
 removes it.
 
-### CSS variables set by `applyTheme`
+### The variables (`2.0.0-alpha.55`)
 
-Color/theme (from `palette` — one of the seven bundled names; change single variables with
-`vars`):
+| Variable | Default | Read by |
+|---|---|---|
+| `--ric-color-fg` | `light-dark(#111827, #e5e7eb)` | the text of the themed element, dialogs, menus, toasts |
+| `--ric-color-bg` | `light-dark(#f9fafb, #111318)` | the background of the themed element, and of dialogs, menus, popovers, toasts, the opened list of a select |
+| `--ric-color-accent` | `light-dark(#2563eb, #60a5fa)` | primary button, selected tab, focus ring, progress fill, checkbox and radio (`accent-color`), links |
+| `--ric-color-success` / `-warning` / `-danger` | `#22c55e` / `#f59e0b` / `#ef4444` | the edge of a toast of that variant (and `**strong**` in the md editor, `-warning`) |
+| `--ric-space` | `.5em` | the padding of controls; twice it between the items of rows, columns, grids and panels |
+| `--ric-radius` | `.5em` | corners |
+| `--ric-duration` / `--ric-easing` | `.2s` / `ease` | every motion of the components (hover colors take half of it) |
+| `--ric-shadow` | `0 .3em 1.2em rgb(0 0 0 / .18)` | dialogs, menus, popovers, toasts, the opened list of a select |
+| `--ric-blur` | `none` | `backdrop-filter` of the floating surfaces, panels, the tweak panel, the accordion |
+| `--ric-color-border` | `color-mix(in srgb, currentColor 16%, transparent)` | lines and frames |
+| `--ric-color-fg-muted` | `color-mix(in srgb, currentColor 64%, transparent)` | secondary text, placeholders |
+| `--ric-color-control` | `light-dark(#fff, color-mix(in srgb, currentColor 7%, transparent))` | the background of fields, default buttons, panels, the tweak panel, the accordion |
+| `--ric-color-accent-fg` | not set | the text on the accent color, when set (FACT below) |
 
-`--ric-color-fg`, `--ric-color-fg-muted`, `--ric-color-bg`, `--ric-color-control`,
-`--ric-color-border`, `--ric-color-accent`, `--ric-color-accent-fg`, `--ric-tooltip-bg`,
-`--ric-tooltip-fg`, `--ric-code-bg`, `--ric-code-fg`, `--ric-shadow`, `--ric-radius`,
-`--ric-surface-blur` (new in `2.0.0-alpha.18`, see below), `--ric-theme` (new in
-`2.0.0-alpha.19`, see below), `--ric-panel-bg` (new in `2.0.0-alpha.20`, see below),
-`--ric-popup-bg`, `--ric-popup-blur`, `--ric-panel-shadow`, `color-scheme` — **all seven**
-bundled palettes set all of these (see the "same key set" FACT below; before
-`2.0.0-alpha.21` the last three were only set by `cyber`/`aqua`/`glass`/`glass-dark`
-(`--ric-panel-shadow` by `cyber`/`aqua` only); the other palettes fell back to the CSS
-defaults baked into `ricdom-ui.css`).
-`cyber`/`aqua` additionally set `--ric-duration`/`--ric-easing` as literal palette values
-(other themes still fall back to `computeThemeVars`'s own defaults for those two — see
-"Computed regardless of options" below — so this one pair is deliberately *not* part of the
-uniform key-set guarantee).
+- The last four defaults are made from `currentColor`, which a custom property keeps unresolved:
+  they follow the text color of the element that uses them, wherever it is changed.
+- `light-dark()` picks by the `color-scheme` of the element that uses the value. Each palette sets
+  `color-scheme` (`light`: light, teal, aqua, glass; `dark`: dark, cyber, glass-dark; `auto` and an
+  element without a palette: `light dark`, which follows the operating system, live).
+- `light` and `dark` set only `color-scheme`. `teal`, `cyber`, `aqua`, `glass` and `glass-dark` set
+  some of these variables and paint a background image (a gradient) on the themed element.
+- Up to `2.0.0-alpha.54` a theme wrote more variables, among them `--ric-gap`, `--ric-gap-md`,
+  `--ric-pad-x`, `--ric-pad-y`, `--ric-control-h`, `--ric-font-size`, `--ric-panel-bg`,
+  `--ric-popup-bg`, `--ric-popup-blur`, `--ric-panel-shadow`, `--ric-surface-blur`,
+  `--ric-tooltip-bg`, `--ric-tooltip-fg`, `--ric-code-bg`, `--ric-code-fg`, `--ric-scrollbar-thumb`,
+  `--ric-scrollbar-thumb-hover`, `--ric-progress-bar`, `--ric-progress-track`, `--ric-theme` and
+  eight `--ric-md-*`. They are gone and nothing reads them.
 
-Density (from the `density` option): `--ric-gap`, `--ric-pad-x`, `--ric-pad-y`,
-`--ric-control-h`.
+### FACT: sizes come from the text (`2.0.0-alpha.55`)
 
-Font size (from the `fontSize` option): `--ric-font-size`.
+No control has a fixed height. A one-line control is `line-height` (`round(1.5em, 1px)`) plus
+`--ric-space` above and below plus a 1px border; its padding on the sides is `--ric-space` plus
+half of the line's extra height, so an icon-only button is square. Buttons, inputs of every type,
+selects, checkboxes and radios (with their label), ranges, color inputs, tabs and accordion
+headers of one row are equally high (`tests/browser/uiControlHeights.test.ts`, 16 kinds). With the
+browser's 16px, a one-line control is 42px high.
 
-Computed regardless of options, if not already supplied by the palette or `vars`:
-`--ric-scrollbar-thumb`,
-`--ric-scrollbar-thumb-hover`, `--ric-gap-md` (`calc(var(--ric-gap) * 2)`),
-`--ric-duration` (`200ms`), `--ric-easing` (`ease`).
+A theme has no font size: the components take the font size of the page. Smaller controls are
+written with CSS: `style: { fontSize: '.85em', '--ric-space': '.25em' }` on a theme, a `uiRow`, a
+panel or any element. Up to `2.0.0-alpha.54` a theme set 12 / 14 / 16px (`fontSize`) and 36 / 28 /
+22px control heights (`density`), and `uiButton` had `size`.
 
-### FACT: `glass`/`glass-dark` (frosted glass, `2.0.0-alpha.18`) and `--ric-surface-blur`
+### FACT: the text on the accent color is black or white (`2.0.0-alpha.55`)
 
-Two new bundled themes, `glass` (light frost, `color-scheme: light`) and `glass-dark`
-(dark frost, `color-scheme: dark`), model Windows 11 Acrylic / iOS translucency: a
-built-in gradient `--ric-color-bg` (so the theme looks intentional in a plain browser
-out of the box), translucent `rgba()` `--ric-color-control`/`--ric-color-border`/
-`--ric-popup-bg`, and a soft `--ric-shadow` with an inset highlight for a glass edge.
+The text of a primary button, of the selected pill tab, of the selected option of a select and
+of the splitter's collapse button under the pointer is chosen where it is drawn from the accent
+color's luminance: white when the luminance is below 0.179, black otherwise (the point where both
+give the same contrast ratio). For 122 accent colors (oklch lightness .3–.9 × 12 hues, and 14 named
+colors), measured in Chromium and WebKit, the choice is always the one with the higher ratio, and the
+lowest ratio is 4.62:1 (`#767676`). With white text, as up to `2.0.0-alpha.54`, 70 of them were below
+4.5:1. The formula is written
+in each rule, not in a variable, so an accent color set by a CSS rule on an inner element gets
+its own text color there.
 
-`--ric-surface-blur` is the new public token holding the actual `backdrop-filter` value
-for `glass`/`glass-dark` (e.g. `blur(24px) saturate(160%)`); the other five bundled
-themes set it to the literal string `'none'` so the token is always present. `ricdom-ui.css` applies
-`backdrop-filter: var(--ric-surface-blur, none)` (plus the `-webkit-` prefix) to every
-**floating** surface: `.ric-dialog`, `.ric-toast__item`, `.ric-tooltip__popup`,
-`.ric-dropdown__body`, and the tweak panel root (`.ric-tweak`).
-`.ric-popup__body` and `.ric-panel` instead resolve through the existing `--ric-popup-blur`
-token, whose CSS fallback chain is now `var(--ric-popup-blur, var(--ric-surface-blur,
-none))` — `glass`/`glass-dark` set `--ric-popup-blur` to the same literal value as
-`--ric-surface-blur` (not a `var()` reference, so each can be changed on its own with `vars`),
-matching how `cyber`/`aqua` already set `--ric-popup-blur` on their own.
-**Controls are excluded on purpose**: `.ric-input`, `.ric-textarea`, `.ric-button`,
-`.ric-select`, `.ric-checkbox`, `.ric-radio`, tables, etc. never receive `backdrop-filter`
-— its rendering cost scales with the number of filtered elements, and controls can exist
-in large numbers, unlike the handful of floating surfaces open at once. Controls still look
-translucent under `glass`/`glass-dark` because `--ric-color-control`/`--ric-color-border`
-are `rgba()` values, just without the blur itself.
+`--ric-color-accent-fg` is optional. When it is set — in a theme's `style`, or by a CSS rule on
+any element — it is inherited and used instead of the automatic color. It is not set by any
+palette.
 
-Because the five pre-`glass` themes all resolve `--ric-surface-blur` to `'none'`, and
-`--ric-popup-blur`'s fallback chain is unchanged for them (`cyber`/`aqua` still set it
-explicitly; the rest still fall through to `none`), their rendering is unaffected —
-verified with the existing browser theme tests and the examples smoke test.
+A browser without relative colors (`color(from …)`: Firefox before 128, Safari before 18) uses
+white, or `--ric-color-accent-fg` when set.
 
-### FACT: `--ric-theme` is a data marker, not a rendered value (`2.0.0-alpha.19`)
+### FACT: text in the accent color is made readable (`2.0.0-alpha.55`)
 
-Every bundled palette (`light`/`dark`/`teal`/`cyber`/`aqua`/`glass`/`glass-dark`) sets
-`--ric-theme` to its own name as a plain string. `ricdom-ui.css` never reads it — no rule
-references `var(--ric-theme, ...)` anywhere — it exists purely so the theme code (and, if you
-want, your own code) can tell which bundled palette a resolved set of vars came from. `vars`
-is applied over the palette, so `{ palette: 'glass', vars: { '--ric-color-bg': 'transparent' } }`
-carries `--ric-theme: 'glass'`, unless `vars` replaces it.
+The text of a `link` button, of the selected underline tab, of links in `uiMdPre`, and of links
+and headings in the md editor uses the accent color, darkened (light color scheme) or lightened
+(dark color scheme) only as much as needed: in the light scheme its luminance is at most 0.15
+(5.25:1 on white), in the dark scheme at least 0.25 (5.3:1 on `#111318`). The hue stays. The
+default accents (`#2563eb`, `#60a5fa`) are already readable and stay the same within 2 of 255 per
+channel. For the 122 accent colors above, on the page background of `light`, `dark`, `teal`, `cyber`,
+`glass` and `glass-dark`, every link text is at least 4.5:1 (lowest 4.51:1); with the accent color as
+it is, as up to `2.0.0-alpha.54`, 59 to 76 of them were below. On the darkest color of `aqua`'s
+gradient it is not enough (lowest 3.89:1; the same 87 colors are below 4.5:1 with or without the
+change). Browsers without relative colors use the accent color as it is.
 
-Two things key off `--ric-theme`:
+### FACT: a theme owns only the inline properties it wrote (`2.0.0-alpha.21`, changed in `2.0.0-alpha.55`)
 
-- **`data-ricdom-theme`'s attribute value** is the resolved `--ric-theme` (e.g.
-  `data-ricdom-theme="glass"`). `[data-ricdom-theme]` (used by the paint/scrollbar rules, see
-  below) matches on the attribute's *presence*, so the value is for your own CSS or code:
-  `[data-ricdom-theme="dark"] { ... }`, or `getComputedStyle(el).getPropertyValue('--ric-theme')`.
-- **The `prefers-reduced-transparency` override** — see the next FACT.
+Applying a theme to the same element again removes the inline properties it wrote the last time
+that are not in the new `style`, and writes the new ones. Inline properties it did not write
+(`el.style.width`, `--app-accent`, any `--ric-*` you set yourself) are not touched.
 
-A `--ric-theme` replaced through `vars` is not validated, the same as any other `--ric-*` value.
-
-### FACT: `prefers-reduced-transparency` is applied once, at `applyTheme` call time
-
-Theme variables are written as **inline style** (see above), so a
-stylesheet `@media (prefers-reduced-transparency: reduce)` rule cannot override them.
-Instead, the theme code checks `window.matchMedia('(prefers-reduced-transparency: reduce)')`
-itself: if the *resolved* `--ric-theme` marker (see above) is `'glass'` or `'glass-dark'`
-and the media query matches, an opaque override set is merged in before the variables are
-applied — `--ric-surface-blur`/`--ric-popup-blur` become `'none'` and
-`--ric-color-control`/`--ric-popup-bg`/`--ric-color-border`/`--ric-panel-bg` become opaque colors.
-**`--ric-color-bg` is deliberately excluded** from this override set, so the Electron
-transparent-window recipe below (`--ric-color-bg: 'transparent'`) survives
-reduced-transparency unchanged. The check keys on `--ric-theme`, so it applies with `vars`
-too (`{ palette: 'glass', vars: { '--ric-color-bg': 'transparent' } }`, the Electron recipe
-below). An environment without `matchMedia`
-(e.g. `jsdom`) or one where calling it throws is treated as "not reduced" — the theme
-renders translucent as normal, rather than failing.
-
-**This check happens when the theme is applied** — it is not a live subscription. A
-`createTheme` applies again at every render, so an app that wants to follow the user changing
-this OS setting while the page is open asks for a render from a
-`matchMedia(...).addEventListener('change', ...)` handler (`app.renderNow()`); after
-`applyTheme`, call it again (see [GUIDE.md §6](GUIDE.md#6-theme-and-css) for a snippet).
-
-### FACT: `--ric-color-bg: transparent` works, for Electron's transparent-window themes
-
-The theme code does not validate the value of any `--ric-*` variable — `vars:
-{ '--ric-color-bg': 'transparent' }` passes straight through to `style.setProperty` like any
-other value, and `[data-ricdom-theme]`'s only other
-paint is `color`/`font-size` (the paint FACT below) — there is no other opaque background declared on
-the attribute selector that would block it. This is the mechanism a `glass`/`glass-dark`
-consumer uses to let an Electron `BrowserWindow`'s own transparency (`backgroundMaterial:
-'acrylic'`/`'mica'`, `vibrancy`, or `transparent: true`) show through instead of the
-theme's built-in wallpaper-gradient `--ric-color-bg` — see GUIDE.md §6. `backgroundColor`
-must also be transparent (e.g. `'#00000000'`) — an opaque `backgroundColor` on the
-`BrowserWindow` (even Electron's own default) blocks acrylic/mica outright on Windows,
-independent of anything `--ric-color-bg` does.
-
-### FACT: floating/container surfaces read a *surface* token, never `--ric-color-bg` (`--ric-panel-bg`, `2.0.0-alpha.20`)
-
-The FACT above means `--ric-color-bg` overriding to `'transparent'` only clears the *page*
-paint (`[data-ricdom-theme]`). Every floating or container surface in `ricdom-ui.css` is
-designed to keep its own opacity regardless of what the page background is set to, by
-reading a dedicated surface token instead: `.ric-dialog`/`.ric-toast__item` read
-`var(--ric-popup-bg, var(--ric-color-bg))`, `.ric-popup__body`/`.ric-dropdown__body`
-read `--ric-color-control`, `.ric-tooltip__popup` reads
-`--ric-tooltip-bg`, and — new in `2.0.0-alpha.20` — `.ric-panel`/the tweak panel
-(`.ric-tweak`) read `var(--ric-panel-bg, var(--ric-color-bg))`. `--ric-panel-bg` is a new
-public token, present on all seven bundled palettes: identical to that theme's `--ric-color-bg` value on the
-five pre-`glass` themes (`light`/`dark`/`teal`/`cyber`/`aqua`), so their rendering is
-pixel-unchanged; an independent translucent value on `glass`/`glass-dark`
-(`rgba(255,255,255,0.55)` / `rgba(15,23,42,0.72)`, raised from the original `0.45`/`0.5` in
-`2.0.0-alpha.22` — see the contrast FACT below) so the panel keeps a visible surface over
-a transparent page background. `GLASS_REDUCED_TRANSPARENCY` (see the
-`prefers-reduced-transparency` FACT above) also sets an opaque `--ric-panel-bg` for both
-glass themes, matching `--ric-color-control`'s reduced value.
-
-Before this fix, `.ric-panel`/`.ric-tweak` read `--ric-color-bg` directly — so the Electron
-recipe of the FACT above (which exists specifically to make `--ric-color-bg` transparent) hollowed
-out every panel's surface along with the page, leaving only its `backdrop-filter` blur. On
-`glass-dark` this made the near-white `--ric-color-fg` text unreadable over a bright
-wallpaper (reported by App-D, pilot #2, report #16, `2026-09-17`). Any *new*
-floating/container CSS rule must follow this same principle: read a surface token
-(`--ric-color-control`, `--ric-popup-bg`, `--ric-panel-bg`, or a dedicated token like
-`--ric-tooltip-bg`), never `--ric-color-bg`/`${bg}` directly — see the comment above
-`PANEL_CSS` in `src/ui/cssTemplates.ts`.
-
-### FACT: the bundled `glass`/`glass-dark` surface alphas target WCAG AA against a pure-white/pure-black backdrop (`2.0.0-alpha.22`)
-
-A translucent `rgba()` surface's *effective* color depends on what sits behind it — for
-`glass`/`glass-dark` (see the two FACTs above) that's whatever the desktop wallpaper (or
-page content) happens to be, which `applyTheme` cannot know in advance. The bundled
-defaults are chosen so that the worst realistic case — a pure white wallpaper behind
-`glass-dark`, a pure black one behind `glass` (`glass` is light-frost/dark-text, so it only
-gets *more* readable against a lighter backdrop; `glass-dark` is the opposite) — still
-clears WCAG AA (`4.5:1`, normal-size body text) between `--ric-color-fg` and the composited
-surface color. Measured by compositing `rgba(r,g,b,a)` directly over the backdrop in sRGB
-space (no linearization) and then computing WCAG 2.x contrast from the two colors'
-relative luminance:
-
-| theme | token | old α (< `2.0.0-alpha.22`) | old ratio | new α | new ratio |
-| --- | --- | --- | --- | --- | --- |
-| `glass-dark` | `--ric-panel-bg` (over white) | `0.5` | `3.11:1` (fail) | `0.72` | `6.51:1` |
-| `glass-dark` | `--ric-popup-bg` (over white) | `0.5` | `3.11:1` (fail) | `0.80` | `8.70:1` |
-| `glass-dark` | `--ric-color-control` (over white) | `0.45` | `2.68:1` (fail) | `0.65` | `5.08:1` |
-| `glass` | `--ric-panel-bg` (over black) | `0.45` | `3.73:1` (fail) | `0.55` | `5.29:1` |
-| `glass` | `--ric-popup-bg` (over black) | `0.5` | `4.46:1` (fail, just under) | `0.55` | `5.29:1` |
-| `glass` | `--ric-color-control` (over black) | `0.55` | `5.29:1` (pass, unchanged) | `0.55` | `5.29:1` |
-
-(reported by App-D, pilot #2, follow-up report #2, `2026-09-19`; the RGB base of each
-token — `rgb(15,23,42)` for `glass-dark`, `rgb(255,255,255)` for `glass` — is unchanged,
-only the alpha channel moved). `tests/ui/theme.test.ts` fixes this as a contract: it
-composites every `glass`/`glass-dark` surface token over its worst-case backdrop and asserts
-`≥ 4.5:1`, independent of the literal alpha values above (so a future palette tweak that
-keeps the ratio above AA doesn't need a matching test change).
-
-If you lower these alphas via `vars: { '--ric-panel-bg': ... }` (or the other surface tokens)
-for a more transparent look, you take on the contrast risk yourself — the theme code does not
-validate `--ric-*` values, and there is no dynamic
-per-wallpaper contrast check (RicDOM has no way to sample what's actually behind the
-window).
-
-### FACT: every bundled palette defines the same key set (`2.0.0-alpha.21`)
-
-All seven bundled palettes (`light`/`dark`/`teal`/`cyber`/`aqua`/`glass`/`glass-dark`) set
-exactly the same 28 color/theme keys — no palette defines a key another one omits, and
-`tests/ui/theme.test.ts` asserts this by computing the union of every palette's `el.style`
-property names after `applyTheme` and diffing each palette against it, so a future
-imbalance fails immediately rather than surfacing as a rendering difference. The 28 keys:
-`--ric-color-fg`, `--ric-color-fg-muted`, `--ric-color-bg`, `--ric-panel-bg`,
-`--ric-color-control`, `--ric-color-border`, `--ric-color-accent`, `--ric-color-accent-fg`,
-`--ric-tooltip-bg`, `--ric-tooltip-fg`, `--ric-code-bg`, `--ric-code-fg`, `--ric-popup-bg`,
-`--ric-popup-blur`, `--ric-panel-shadow`, `--ric-shadow`, `--ric-radius`,
-`--ric-surface-blur`, `--ric-theme`, `color-scheme`, and the eight `--ric-md-*` tokens
-(`--ric-md-heading`, `--ric-md-emphasis`, `--ric-md-link`, `--ric-md-url`,
-`--ric-md-code-bg`, `--ric-md-quote`, `--ric-md-marker`, `--ric-md-meta` —
-`ricdom/md-editor`'s tokens). `--ric-duration`/`--ric-easing` are deliberately excluded from
-this guarantee: `cyber`/`aqua` set them as literal palette values, the other five don't and
-instead pick up `computeThemeVars`'s own defaults (`200ms`/`ease`, see "Computed regardless
-of options" above) — the *rendered* result is still consistent across all seven, just via a
-different mechanism for two of them.
-
-Before this release, `--ric-popup-bg`/`--ric-popup-blur`/`--ric-panel-shadow` were the
-exception: only `cyber`/`aqua`/`glass`/`glass-dark` set them, so `light`/`dark`/`teal` (and,
-for `--ric-panel-shadow` specifically, `glass`/`glass-dark` too) relied on the CSS
-fallback chain (`var(--ric-popup-bg, var(--ric-color-bg))` etc., `cssTemplates.ts`) to look
-right. Reachable in isolation this is harmless, but it interacted badly with the next FACT
-(switching themes on one element) — see below. The fix added the missing keys with literal
-values equal to what the CSS fallback already resolved to for each of those themes (e.g.
-`light`'s `--ric-popup-bg` is now `'#f9fafb'`, the same string as its `--ric-color-bg`), so
-rendering is pixel-identical to before; only `cyber`/`aqua`, which already had their own
-distinct (non-fallback) values for these three keys, are unaffected by this change (reported
-by App-B, pilot #6).
-
-### FACT: a theme owns the element's inline `--ric-*` custom properties (`2.0.0-alpha.21`)
-
-Applying a theme to the same element again — to switch themes — clears any inline `--ric-*`
-custom property that the *new* resolved variables don't include, in addition to setting the
-ones they do. Concretely: `applyTheme(el, { palette: 'cyber' })` followed by
-`applyTheme(el, { palette: 'dark' })` leaves `el` with `dark`'s
-`--ric-popup-bg`/`--ric-popup-blur`/`--ric-panel-shadow` (not `cyber`'s stale values, and
-not `cyber`'s values mixed with `dark`'s — every key resolves to exactly what a *fresh*
-`applyTheme(el, { palette: 'dark' })` on a blank element would produce). Before this release
-`applyTheme` only ever called `style.setProperty()` for the new theme's own keys, so a key
-present in an old theme but absent from the new one (e.g. `cyber`'s `--ric-popup-bg` before
-`dark` had its own — see the previous FACT) stayed behind as a leftover, and the page
-rendered a mix of two themes' surfaces. Now, all seven bundled palettes define the same key
-set, so this specific case can no longer occur between bundled themes — but the ownership
-rule still matters for a key that only `vars` gives: that key is cleared the next time the
-theme is applied to the same element without it.
-
-**Only inline properties whose name starts with `--ric-` are touched.** A non-`--ric-*`
-inline property you set yourself (`el.style.setProperty('--app-accent', ...)`,
-`el.style.width = '10px'`, etc.) is left alone. A `--ric-*` variable you want while a theme is
-applied goes in `vars`. A `createTheme` puts back, when it is removed, the `--ric-*` properties
-the element had before (FACT at the top of this section); `applyTheme` keeps no such record.
-
-**`!important` (`2.0.0-alpha.54`).** A theme also replaces a `--ric-*` property that the element
-has with `!important`: it removes that property and writes the theme's value (without
+**`!important` (`2.0.0-alpha.54`).** A theme also replaces a property in its `style` that the
+element has with `!important`: it removes that property and writes the theme's value (without
 `!important`). Up to alpha.53, WebKit (Safari) kept the `!important` value while the theme was
 applied: WebKit does not change a custom property that has `!important` when
 `style.setProperty(key, value)` is called without a priority, while Chromium and Firefox replace
@@ -1738,117 +1585,118 @@ replaces it. ricdom itself never writes `!important`.
 
 ### `color-scheme` and native controls
 
-Because `applyTheme` sets the `color-scheme` CSS property (not just a `--ric-*` variable),
-native browser chrome inside the themed subtree — scrollbars, `<select>` dropdowns,
-checkboxes, date pickers — automatically follows light/dark, without any ricdom-specific
-styling of those controls.
+Because each palette sets the `color-scheme` CSS property, native browser chrome inside the
+themed subtree — scrollbars, `<select>` dropdowns, checkboxes, date pickers — follows light/dark,
+without any ricdom-specific styling of those controls.
+
+### FACT: `glass`/`glass-dark` (frosted glass, `2.0.0-alpha.18`)
+
+`glass` and `glass-dark` set `--ric-blur` (`blur(24px) saturate(…)`), translucent
+`--ric-color-bg` and `--ric-color-control`, and a soft shadow with an inset highlight. Dialogs,
+menus, popovers, toasts, panels, the tweak panel and the accordion get the blur
+(`backdrop-filter: var(--ric-blur)`). Controls (`uiInput` …) stay translucent without the blur,
+because the cost of `backdrop-filter` grows with the number of elements using it. Tooltips are an
+opaque surface in the text color and are not blurred (`2.0.0-alpha.55`).
+
+**`prefers-reduced-transparency`** is a media query in `ricdom-ui.css` (`2.0.0-alpha.55`): when the
+setting is on, `glass`/`glass-dark` drop the blur and use opaque `--ric-color-control` and
+`--ric-color-border`, and the page follows a change of the setting at once. Up to `2.0.0-alpha.54`
+the setting was read once, when the theme was applied.
+
+**Contrast (`2.0.0-alpha.22`).** On the worst wallpaper — white behind `glass-dark`, black behind
+`glass` — the text of panels and fields keeps 4.5:1 (`--ric-color-control` is
+`rgb(15 23 42 / .72)` in `glass-dark` and `rgb(255 255 255 / .55)` in `glass`;
+`tests/browser/uiGlassTheme.test.ts`).
+
+### FACT: a transparent page (Electron transparent windows)
+
+`style: { background: 'transparent' }` makes only the themed element transparent: the paint rule
+has zero specificity (below), so the inline `background` wins, and the palette stays as it is.
+Dialogs, menus, popovers and toasts keep `--ric-color-bg`, and panels, the tweak panel and fields
+keep `--ric-color-control`, so they stay visible over the desktop (App-D, #16, `2.0.0-alpha.20`).
+Setting `--ric-color-bg` to `transparent` makes the floating surfaces transparent too
+(`2.0.0-alpha.55`; up to alpha.54 they had their own `--ric-popup-bg`).
 
 ### Removed in `2.0.0-alpha.46`: `createTheme(base, overrides)`, `createDensity`, `createFontSize`, `exportTheme`, `exportSettings`
 
 `createTheme` is now the part above. The other four functions, and the old `createTheme` that
-returned variables, are gone, together with the `theme` option of `applyTheme` (now `palette`)
-and passing a variable object as `theme` / `density` / `fontSize` (now `vars`):
-
-| Up to `2.0.0-alpha.45` | Now |
-|---|---|
-| `applyTheme(el, { theme: 'dark' })` | `applyTheme(el, { palette: 'dark' })`, or `createTheme({ palette: 'dark' })` in the state |
-| `applyTheme(el, { theme: createTheme('light', { '--ric-color-accent': '#be185d' }) })` | `{ palette: 'light', vars: { '--ric-color-accent': '#be185d' } }` |
-| `createDensity('compact', { '--ric-gap': '3px' })` | `{ density: 'compact', vars: { '--ric-gap': '3px' } }` |
-| `exportTheme(el)` / `exportSettings(el)`, to save the user's choice | the choice is in the state: `{ ...s.theme }` (§6) |
-
+returned variables, are gone, together with the `theme` option of `applyTheme` (now `palette`).
 The functions that returned variables broke the rule that a name starting with `create` makes a
 part, and the functions that read variables off an element are not needed once the theme is in
-the state.
+the state: the user's choice is `{ ...s.theme }` (§6).
+
+### Removed in `2.0.0-alpha.55`: `density`, `fontSize`, `vars`, and `size` of `uiButton`
+
+There is no compatibility layer. A development build reports each (FACT below); the value is
+not used.
+
+| Up to `2.0.0-alpha.54` | Now |
+|---|---|
+| `createTheme({ palette: 'dark', vars: { '--ric-color-accent': '#be185d' } })` | `createTheme({ palette: 'dark', style: { '--ric-color-accent': '#be185d' } })` |
+| `density: 'compact'` | `style: { '--ric-space': '.25em' }` |
+| `fontSize: 'sm'` | `style: { fontSize: '13px' }` (or any size) |
+| `uiButton({ size: 'sm' }, …)` | `uiButton({ style: { fontSize: '.85em' } }, …)`, or the row: `uiRow({ style: { fontSize: '.85em', '--ric-space': '.25em' } }, …)` |
+| `vars: { '--ric-color-bg': 'transparent' }` (Electron) | `style: { background: 'transparent' }` |
 
 ### FACT: an unchanged theme writes nothing (`2.0.0-alpha.46`)
 
 A `createTheme` is applied again at every render, and `applyTheme` may be called as often as you
-like. Applied with the same props as the last time, a theme changes nothing on the element: the
-inline `--ric-*` properties keep their values, and `data-ricdom-theme` is written only when the
+like. Applied with the same props as the last time, a theme changes nothing on the element: an
+inline property is written only when its value differs, and `data-ricdom-theme` only when the
 name changes (up to `2.0.0-alpha.45` the attribute was written at every call, which a
-`MutationObserver` on the element saw). Measured in Chromium, such a call takes about 0.03 ms and
-the browser does not recalculate styles.
+`MutationObserver` on the element saw).
 
 `applyTheme` only ever touches the one element it's called on — there is no event fired when a
 theme is applied, and no registry of themed elements. Elements outside an app that should show
 the app's theme (a page shell, a second window) are themed with `applyTheme` from the same place
 that changes the theme, or from `render` (with the same props it writes nothing).
 
-### FACT: a theme warns on an invalid `palette`/`density`/`fontSize` name (2.0.0-alpha.7) and an unknown option (2.0.0-alpha.46)
+### FACT: a theme warns on an invalid `palette` name (2.0.0-alpha.7) and an unknown option (2.0.0-alpha.46)
 
-If `palette`, `density`, or `fontSize` is given as a string that isn't one of the bundled
-names (`light`/`dark`/`teal`/`cyber`/`aqua`/`glass`/`glass-dark`; `comfortable`/`compact`/
-`tight`; `sm`/`md`/`lg`
-respectively), the theme logs one `console.warn` each time it is applied, naming the invalid value, the
-valid names, and which default it fell back to — before this release, a typo (e.g.
-`density: 'md'`, which isn't a density name) silently fell back to the default with no
-indication anything was wrong. **The fallback behavior itself is unchanged** — this only
-adds a warning; a typo'd name still renders with the same default it always did. Omitting the
-option never warns. An option `applyTheme` does not have (`theme`, the name up to
-`2.0.0-alpha.45`) is reported with the names it has (`2.0.0-alpha.46`); on a `createTheme`, a
-wrong prop name is reported like on any part (§6). Like
-the other `ricdom/ui` warnings (all but the two that print in every build, §3),
-this is dev-build only. "Dev build" for `ricdom/ui` follows the same
-per-distribution-format rule as the core (§3, "Which build prints the development
-warnings"): `dist/ricdom-ui.iife.min.js` has `__RICDOM_DEV__` inlined to `false` and
-all three warnings are removed by dead-code elimination (2.0.0-alpha.10 — before that, the
-`ui` production IIFE shipped them live in a plain browser with no `process` global, for the
-same reason as the core bug), `dist/ricdom-ui.iife.js` always warns, ESM/CJS defer to the
-consumer's bundler's `process.env.NODE_ENV`, and a no-bundler ESM import falls back to dev
+A `palette` that isn't one of the names in `palettes` logs one `console.warn` each time the theme
+is applied, naming the invalid value and the valid names; the theme draws with `light`. Omitting
+the option never warns. An option `applyTheme` does not have (`theme`, the name up to
+`2.0.0-alpha.45`; `density`, `fontSize` and `vars`, up to `2.0.0-alpha.54`) is reported with the
+names it has (`palette, style`); on a `createTheme`, a wrong prop name is reported like on any
+part (§6). `uiButton` with `size` logs once per page: `ricdom: uiButton has no prop "size" …`,
+with what to write instead. Like the other `ricdom/ui` warnings (all but the two that print in
+every build, §3), these are dev-build only. "Dev build" for `ricdom/ui` follows the same
+per-distribution-format rule as the core (§3, "Which build prints the development warnings"):
+`dist/ricdom-ui.iife.min.js` has `__RICDOM_DEV__` inlined to `false` and the warnings are removed
+by dead-code elimination (2.0.0-alpha.10), `dist/ricdom-ui.iife.js` always warns, ESM/CJS defer
+to the consumer's bundler's `process.env.NODE_ENV`, and a no-bundler ESM import falls back to dev
 mode.
 
 ### FACT: `ricdom-ui.css` is a base layer — load it before app CSS (documented 2.0.0-alpha.15)
 
 Component rules in `ricdom-ui.css` (`.ric-input`, `.ric-textarea`, `.ric-button`,
-`.ric-select`, …) are ordinary single-class selectors, specificity (0,1,0). They include
-properties an app commonly overrides — `.ric-textarea { font-family: inherit }`,
-`.ric-select { width: 100% }`, control `font-size`, button colors. There is no `@layer`
-and no `:where()` on component rules (only the theme paint and scrollbar rules, see below,
-and the two portal rules of §7 are zero-specificity), so **an app rule of equal specificity wins only if it comes
-later in source order**. Load `ricdom-ui.css` before the app's own stylesheet.
-`injectStyles()` appends its `<style>` to the end of `<head>` at call time, so with that
-path call it before the app's stylesheets are parsed (or use `<link>`). Reported by App-C (pilot #5): v1's `css_for(...)` injected only the requested component families, so
-apps that never requested the input/textarea/button families had nothing to collide with;
-v2's single sheet always carries those base rules.
+`.ric-select`, …) are ordinary class selectors. They include properties an app commonly
+overrides — `font: inherit`, `.ric-select { inline-size: 100% }`, button colors. There is no
+`@layer`; the variable defaults, the theme paint, the palettes, the scrollbar rule, the press rule
+(§10) and the two portal rules of §7 are zero-specificity (`:where()`), so **an app rule of equal
+specificity wins only if it comes later in source order**. Load `ricdom-ui.css` before the app's
+own stylesheet. `injectStyles()` appends its `<style>` to the end of `<head>` at call time, so
+with that path call it before the app's stylesheets are parsed (or use `<link>`). Reported by
+App-C (pilot #5): v1's `css_for(...)` injected only the requested component families, so apps
+that never requested the input/textarea/button families had nothing to collide with; v2's single
+sheet always carries those base rules.
 
-### FACT: a theme paints `background`/`color`/`font-size` on the element (2.0.0-alpha.3, font-size added in alpha.6)
+### FACT: a theme paints `background`/`color` on the element (2.0.0-alpha.3)
 
-`ricdom-ui.css` has a rule scoped to the `[data-ricdom-theme]` attribute itself (not its
-descendants): `background: var(--ric-color-bg); color: var(--ric-color-fg); font-size:
-var(--ric-font-size, 14px);`. Without it, a theme would only ever set CSS custom
-properties — the element it's called on stays visually transparent/colorless/at the
-browser's default font size, and only its descendants (which inherit the variables
-normally) end up looking themed, which is not what "apply a theme to this element" implies.
-This mirrors v1's `create_ui_page`, which painted `.ric-page` the same way (including
-`font-size`).
+`ricdom-ui.css` has a rule for the themed element itself (not its descendants):
+`:where([data-ricdom-theme]) { color-scheme: light dark; background-color: var(--ric-color-bg);
+color: var(--ric-color-fg); }`, and the palettes with a gradient add a `background-image`.
+Without it, a theme would only ever set variables — the element stays visually transparent and
+colorless, and only its descendants end up looking themed. This mirrors v1's `create_ui_page`.
 
-- If a themed element has descendants that are themselves themed (a nested "island"
-  with its own theme), the nested element paints its own `background`/`color`/`font-size`
-  over its ancestor's — this is intentional, matching v1.
-- **Changed in 2.0.0-alpha.8**: the selector is wrapped in `:where(...)` —
-  `:where([data-ricdom-theme])` — so its specificity is **zero** (`:where()`'s contents
-  never count toward specificity). Before this release the selector was a bare
-  `[data-ricdom-theme]` attribute selector, specificity (0,1,0); that is *higher* than a
-  plain element selector like `body { background: ... }` (0,0,1), so a consumer's ordinary
-  element-selector rule silently lost to this "default" paint unless they added
-  `!important` or extra specificity — a real bug (App-I, one of pilots 5-7, all
-  Electron apps migrating at the same time). Any rule of yours, including a bare element
-  selector, now wins — no `!important` or extra specificity needed.
-- **Changed in `2.0.0-alpha.19`**: the attribute's value is the resolved `--ric-theme`
-  marker (a bundled theme name, e.g. `data-ricdom-theme="glass"`) rather than always the
-  empty string — see the `--ric-theme` FACT above. Until `2.0.0-alpha.45` a fully custom `ThemeVars`
-  object that never set `--ric-theme` still got `''`; since `2.0.0-alpha.46` every theme starts
-  from a bundled palette (`'light'` when none is given), so the value is that palette's name
-  unless `vars` replaces `--ric-theme`.
-  `[data-ricdom-theme]` matches on the attribute's *presence*, not a particular value, so
-  this rule (and the scrollbar rule below) behave identically regardless of the value —
-  this change is additive for anyone who wants to key their own CSS or code off the value.
-- **Changed in 2.0.0-alpha.6**: before this release, `font-size` was not painted — only
-  `background`/`color` were. If you relied on the themed element (or its direct text)
-  staying at the browser's default font size (16px) regardless of the `fontSize` option
-  (default `'md'` → 14px), this is a visible change. Override with
-  `[data-ricdom-theme] { font-size: ...; }` in your own CSS, or set `font-size` directly on
-  your own element, to opt out.
+- A themed element inside another themed element (a nested "island") paints its own background
+  and color over its ancestor's — intentional, matching v1.
+- **Zero specificity (2.0.0-alpha.8)**: any rule of yours, including a bare element selector
+  (`body { background: … }`), wins without `!important` (App-I, one of pilots 5-7).
+- **No font size (`2.0.0-alpha.55`)**: from 2.0.0-alpha.6 to alpha.54 the rule also painted
+  `font-size` (14px by default). Now the themed element keeps the page's font size.
+- **The attribute's value is the palette name** (`data-ricdom-theme="glass"`); `light` when none
+  is given.
 
 ### `[data-ricdom-theme]` and page-wide scrollbar styling
 
@@ -1858,51 +1706,25 @@ This mirrors v1's `create_ui_page`, which painted `.ric-page` the same way (incl
 ```css
 :where([data-ricdom-theme]), :where([data-ricdom-theme]) * {
   scrollbar-width: thin;
-  scrollbar-color: var(--ric-scrollbar-thumb) transparent;
+  scrollbar-color: color-mix(in srgb, currentColor 30%, transparent) transparent;
 }
 ```
 
 **This changes the visual appearance of scrollbars for any element inside whatever you
 call `applyTheme` on** — including elements that are not `ricdom/ui` components — since the
-selector is attribute-scoped, not class-scoped. Override `--ric-scrollbar-thumb` yourself,
-or restyle `scrollbar-width`/`scrollbar-color` (any selector at all, since specificity here
-is zero as of 2.0.0-alpha.8 — see above), to opt out for a subtree.
+selector is attribute-scoped, not class-scoped. Restyle `scrollbar-width`/`scrollbar-color`
+(any selector at all, since specificity here is zero) to opt out for a subtree. Up to
+`2.0.0-alpha.54` the thumb color was the variable `--ric-scrollbar-thumb`.
 
 #### FACT: standard properties only, `::-webkit-scrollbar*` removed (`2.0.0-alpha.21`)
 
-Before this release, the rule above also carried
-`::-webkit-scrollbar`/`-track`/`-corner`/`-thumb`/`-thumb:hover` pseudo-element rules on the
-same selector (an 8px rounded thumb, using `--ric-scrollbar-thumb`/
-`--ric-scrollbar-thumb-hover`). **In Chromium 121+ (Electron 28+) and current Firefox, that
-block was dead code**: when an element has `scrollbar-width` or `scrollbar-color` set to
-anything other than `auto`, Chromium ignores `::-webkit-scrollbar*` rules on that same
-element entirely — a platform behavior, not anything specific to `ricdom-ui.css`. Since
-`ricdom-ui.css` always sets both `scrollbar-width: thin` and `scrollbar-color` on the same
-selector, the `::-webkit-scrollbar*` block never rendered on those browsers; what consumers
-actually saw was always the standard thin scrollbar (reported by App-B, pilot #6, with
-device-pixel measurements: a measured thumb width of 13 device px and no visible corner
-rounding — the standard `thin` scrollbar's numbers, not the 8px/`border-radius: 4px` the
-removed rule specified). This has been true since the styling was ported from v1
-(`v0.4.2`) — no consumer-visible change on Chromium ≥121 or Firefox results from removing
-it.
-
-**What does change**: Chromium <121, Electron <28, and Safari <18.2 don't yet ignore
-`::-webkit-scrollbar*` the same way, so on those specific old engines the themed
-`::-webkit-scrollbar*` styling was the one actually rendering — removing it means those
-older engines now fall back to their native (theme-untracked) scrollbar instead. There is
-no standard-CSS equivalent for a scrollbar-thumb hover color, so
-`--ric-scrollbar-thumb-hover` has no effect on anything `ricdom-ui.css` itself renders as of
-this release — the token is kept in all seven bundled palettes for parity, and remains available to a consumer who wants to
-style their own `::-webkit-scrollbar-thumb:hover` rule. Doing so only takes effect on an
-element where the *standard* properties are not set to a non-`auto` value (per the platform
-rule above) — e.g. reset them first: `scrollbar-width: auto; scrollbar-color: auto;` before
-adding your own `::-webkit-scrollbar-thumb:hover { background: var(--ric-scrollbar-thumb-hover); }`
-(a fact about the platform's precedence rule, not a `ricdom` recipe).
-
-`createUiScrollPane`'s `.ric-scroll-pane` follows the same rule: it sets `scrollbar-width: thin`
-and `scrollbar-color` on itself, and its former `::-webkit-scrollbar*` rules (dead for the
-same reason) were removed in the same release. No `::-webkit-scrollbar*` rule remains
-anywhere in `ricdom-ui.css`.
+Before 2.0.0-alpha.21, the rule above also carried `::-webkit-scrollbar*` pseudo-element rules.
+In Chromium 121+ (Electron 28+) and current Firefox that block was dead code: when an element
+has `scrollbar-width` or `scrollbar-color` set to anything other than `auto`, Chromium ignores
+`::-webkit-scrollbar*` rules on that element (reported by App-B, pilot #6, with device-pixel
+measurements). Chromium <121, Electron <28 and Safari <18.2 fall back to their native scrollbar.
+There is no standard-CSS scrollbar-thumb hover color. `createUiScrollPane`'s `.ric-scroll-pane`
+follows the same rule. No `::-webkit-scrollbar*` rule remains anywhere in `ricdom-ui.css`.
 
 ---
 
@@ -1960,7 +1782,7 @@ the accessibility contract, which is FACT that is easy to miss by reading types 
 
 | Component | Notes |
 |---|---|
-| `uiButton(props?, ...children)` | `variant`: `'default' \| 'primary' \| 'ghost' \| 'link'` (`'link'` restored from v1 in 2.0.0-alpha.8, pilots 5-7/App-B — strips background/border/height-constraint for a text-like button, e.g. breadcrumbs/inline links). `size`: `'sm' \| 'md' \| 'lg'`, default `'md'` (`'md'` adds no size class — it *is* the core `.ric-button` size; `'link'` with no `size` has no fixed height at all, not even the density's; an explicit `size` applies to `'link'` exactly as to any other variant — corrected in `2.0.0-alpha.36`, earlier versions of this table said `'link'` ignores `size`, which neither v1 nor v2 ever did). Rest-spread contract (§10.5) |
+| `uiButton(props?, ...children)` | `variant`: `'default' \| 'primary' \| 'ghost' \| 'link'` (`'link'` restored from v1 in 2.0.0-alpha.8, pilots 5-7/App-B — no background, no border and no padding above and below, for a text-like button, e.g. breadcrumbs/inline links; its text is the accent color made readable, §8). A button is as large as its text (§8): for a smaller one write `style: { fontSize: '.85em' }`. `size` (`'sm' \| 'md' \| 'lg'`) was removed in `2.0.0-alpha.55`; a development build reports it once (§8). While pressed, it sinks 1px (§10.1 "pressed" FACT). Rest-spread contract (§10.5) |
 | `uiInput(props)` | Text input, controlled. `value` is always emitted (even `''`) so it participates in `FORCE_REAPPLY`/the editing guard |
 | `uiTextarea(props)` | `autoResize?: { minRows?, maxRows? }` grows/shrinks height to content, clamped, with overflow scrolling past `maxRows`. The height follows the value however it changes — typing, an assignment from state, a long initial `value` (`2.0.0-alpha.36`; FACT below). **IME note**: a controlled textarea can have its value overwritten mid-composition before IME confirmation — consider driving updates from `onchange` instead of `oninput` for CJK-heavy input |
 | `uiCheckbox(props?, ...children)` | Renders `<label><input type=checkbox>…</label>`; `checked`/`onchange` are isolated to the inner `<input>` (rest props go on the outer `<label>`) |
@@ -2016,8 +1838,8 @@ draws text in: the `<button>`s of `.ric-accordion__header`, `.ric-tabs__tab`,
 `.ric-toast__close` and `.ric-tweak-folder__header` (whose label and summary inherit from it)
 carry `font-family: inherit` with their own `font-size`. ricdom-ui never chooses a typeface:
 set `font-family` once on `<body>` (or on the element you theme) and every control
-follows it, the same way labels, panels and text do. The `--ric-*` tokens carry colors, radii, shadows, density
-and font *size* — no font family, on purpose.
+follows it, the same way labels, panels and text do. The `--ric-*` tokens carry colors, radii, shadows and
+spacing — no font family and no font size, on purpose (`2.0.0-alpha.55`; up to alpha.54 a theme also set the font size).
 
 - **Why this is a FACT and not the browser default**: the user-agent stylesheet gives
   `<button>`/`<input>`/`<select>`/`<textarea>` their own `font` (Chromium on Windows: Arial
@@ -2045,8 +1867,8 @@ and font *size* — no font family, on purpose.
   now share one rule (`font-family`, `font-weight`, `font-style`, `letter-spacing`: `inherit`;
   `box-sizing: border-box`), placed before the component rules. A component that sets its own
   weight keeps it (`.ric-button` 500, accordion and tweak folder headers, the active tab).
-  **Not inherited, on purpose**: `line-height` (it stays `normal`; inheriting it would change
-  the height of tabs and headers with the page's line height), and `text-transform`,
+  **Not inherited, on purpose**: `line-height` (one-line controls set `round(1.5em, 1px)`, so a
+  page's line height does not change their height; up to `2.0.0-alpha.54` it stayed `normal`), and `text-transform`,
   `text-indent`, `text-align`, `text-shadow`, `word-spacing` (the user-agent reset keeps
   paragraph styling out of inputs and buttons, which is what you want).
 - **Code blocks.** The `<code>` inside `uiCodePre` and inside a Markdown fence inherits the font
@@ -2062,12 +1884,15 @@ Every ricdom-ui rule that sets a width or height (including `min-*`/`max-*`) on 
 also has padding or a border is `box-sizing: border-box`. A unit test scans the whole stylesheet
 for the combination, so a new rule cannot miss it. In practice:
 
-- `createDialog`'s `width` (default `min(360px, 90vw)`) is the width of the card including its
-  border — `width: 300` gives a 300px card, not 302px.
+- `createDialog`'s `width` is the width of the card including its border — `width: 300` gives a
+  300px card, not 302px (at most `90vw`). Without `width`, the card is as wide as its content,
+  between `min(22em, 90vw)` and `min(60ch, 90vw)` (`2.0.0-alpha.55`; up to alpha.54 it was
+  `min(360px, 90vw)`).
 - `uiCodePre({ maxHeight })` limits the outer height (it used to add padding and border on top:
   `maxHeight: '100px'` gave 126px).
-- A toast is between 220px and 360px wide, a tooltip at most 200px wide, a menu or popover body
-  at least 160px wide — all measured at the border.
+- A toast is at most `min(40ch, 90vw)` wide, a tooltip at most `30ch`, a menu or popover body
+  at least `10em` — all measured at the border (`2.0.0-alpha.55`; up to alpha.54: toast 220–360px,
+  tooltip 200px, menu 160px).
 - The same holds for sizes you set yourself on these elements in app CSS.
 
 Earlier releases fixed this one report at a time (alpha.25: full-width controls; alpha.31:
@@ -2082,13 +1907,14 @@ values that were only the user-agent default. What it changed:
 
 - Range inputs (`uiRange`, the alpha slider of `uiColor`) have `margin: 0` (the user-agent 2px
   made them 2px smaller than their slot on every side).
-- Fixed-size icon buttons (dialog and toast ✕) have
-  `padding: 0` instead of the user-agent `1px 6px` (Chromium), which ate into the 20–24px box.
+- The dialog and toast ✕ buttons do not keep the user-agent padding (`1px 6px` in Chromium). Up
+  to `2.0.0-alpha.54` they were 20–24px boxes with `padding: 0`; since `2.0.0-alpha.55` their
+  padding is half of `--ric-space` and their size follows the text.
 - `createUiTooltip`: the wrapper `<span class="ric-tooltip">` is `display: inline-flex`, so its box
   is the box of what it wraps and the popup keeps its 8px gap from it (v1 had this rule; it was
   lost in the port, and the popup overlapped a button by 2px because an inline `<span>`'s box is
   the line box). The popup wraps at its maximum width instead of `white-space: nowrap`, which
-  let text longer than 200px run out of the box.
+  let text longer than its maximum width run out of the box.
 
 ### FACT: controls that stretch to `width: 100%` are `border-box` (`2.0.0-alpha.25`)
 
@@ -2107,9 +1933,9 @@ A full-width control's outer box is exactly its container's content width: paddi
   `uiInput` outside a shrinking flex row) was therefore `100% + padding + border` wide and
   overflowed its container (light theme: 29px in the `03-forms` sample). Apps with their own
   `*, *::before, *::after { box-sizing: border-box }` reset see no change in width.
-  `.ric-input` also has `height: var(--ric-control-h)`, so its outer height lost the 2px of
-  its border at the same time: it is now exactly `--ric-control-h`, the same as `.ric-select`
-  (default `comfortable` density: 38px → 36px).
+  `.ric-input` also had `height: var(--ric-control-h)` then, so its outer height lost the 2px of
+  its border at the same time and became the same as `.ric-select` (38px → 36px). Since
+  `2.0.0-alpha.55` no control has a fixed height (§8).
 - **The script that sizes a `uiTextarea` with `autoResize` reads the computed `box-sizing`**
   and converts its target
   height (rows × line-height + vertical padding) into the right `style.height` for either
@@ -2131,8 +1957,8 @@ A full-width control's outer box is exactly its container's content width: paddi
 is the content of the closed box and the browser copies the selected option's content into
 `<selectedcontent>`. ricdom-ui styles that element as a shrinking, single-line box
 (`white-space: nowrap; overflow: hidden; text-overflow: ellipsis`), so a label longer than the
-select is cut with "…" and the arrow stays visible. The outer height is always
-`--ric-control-h`. The opened list is not truncated; it grows to the widest option.
+select is cut with "…" and the arrow stays visible. The outer height is the height of a one-line
+control (§8; up to `2.0.0-alpha.54`, `--ric-control-h`). The opened list is not truncated; it grows to the widest option.
 
 - **Why the extra elements**: with `base-select` the selected text is laid out as ordinary text
   and wraps when the select is too narrow (the OS-drawn select clips to one line), so before
@@ -2208,20 +2034,54 @@ uiProgress(
   "browser defaults" FACT above) and follows the WAI-ARIA progressbar pattern.
 - **Indeterminate**: no `aria-valuenow`, no percentage, `.ric-progress__track--indeterminate`; the
   fill slides across the track. Under `prefers-reduced-motion: reduce` nothing moves: the whole
-  track is filled at half opacity, and the width transition of a determinate bar is off too.
+  track is filled and fades in and out (opacity 1 → .35, 1s), so the bar still shows that work is
+  going on, and the width transition of a determinate bar is off too (`2.0.0-alpha.55`; up to
+  alpha.54 the filled track stood still at half opacity). A spinning icon (`spin`) fades the same
+  way instead of turning.
 - **Screen readers**: the label is a live region (`role="status"`), so a new label is read once.
   The percentage is `aria-hidden` and outside that region — progress is exposed through
   `aria-valuenow`, which assistive technology reads at its own pace; putting the number in the
   live region would interrupt on every step. The detail line has no role, so it can change every
   second without being read. The bar's accessible name is `barLabel`, or `label` when that is a
   string.
-- **Colors** come from the theme: fill `--ric-color-accent`, track `--ric-color-border`. Override
-  with `--ric-progress-bar` / `--ric-progress-track` (in the `vars` of a theme or app CSS);
-  they are not palette keys, so themes that do not set them use the defaults.
+- **Colors** come from the theme: fill `--ric-color-accent`, track `--ric-color-border`. To change
+  them, set those variables on the bar (`style: { '--ric-color-accent': '#16a34a' }`) or write CSS
+  for `.ric-progress__fill` / `.ric-progress__track` (`--ric-progress-bar` and
+  `--ric-progress-track` were removed in `2.0.0-alpha.55`).
 - **No built-in clock.** `uiProgress` does not count elapsed or remaining time. ricdom re-renders
   an app as a whole, so a component ticking every second would cost exactly what a one-line
   `setInterval` updating your state costs, and how to estimate the remaining time differs per
   app. Compute the text and pass it as a child.
+
+### FACT: a part you press sinks 1px while it is pressed (`2.0.0-alpha.55`)
+
+Buttons of every variant (icon-only too), `uiSelect`, the swatch of `uiColor`, `uiCheckbox` and
+`uiRadiobutton` (the whole label), tabs (both variants), menu items, the accordion header, the
+tweak panel's folder header, the splitter's collapse button and the ✕ of dialogs and toasts move
+down by 1px while they are pressed (`:active`), and come back when released. Not pressed parts:
+`uiRange` and the splitter's divider (they are dragged), fields (`uiInput`, `uiTextarea`).
+
+- It is the individual `translate` property (`translate: 0 1px`) in one zero-specificity rule
+  (`:where(…)`). Layout does not change: the neighbours do not move, and the `transform`, `scale`
+  and `translate` of the floating surfaces (their opening animation, the dialog's centering) are
+  not on the pressed element. It has no transition, so it is the same with reduced motion.
+- A disabled part (`disabled`, `aria-disabled="true"`, a disabled checkbox or radio) does not sink,
+  and neither does a part inside `inert`: Chromium and WebKit make a disabled `<button>` `:active`
+  too, so the rule excludes it.
+- **Keyboard**: in Chromium and WebKit (measured), a `<button>` is `:active` while Space is held,
+  so a button, a tab, a menu item and a header sink with Space. Enter activates on key down and
+  never makes the element `:active`, so nothing sinks with Enter. For a checkbox or a radio, the
+  `<input>` is `:active` while Space is held, and the label sinks through `:has()`. A `<select>`
+  opened with the keyboard is not `:active`. Firefox was not measured.
+- **The top edge**: pressed within its top 1px, a part that sinks leaves the pointer outside
+  itself. WebKit then delivered the `click` to the parent (measured in WebKit 26 with the top
+  0.5–0.9px). While pressed, a part has a 2px band above it (`::after`) that keeps the pointer
+  on it, and the click reaches it in Chromium and WebKit (`tests/browser/uiPressSink.test.ts`).
+  The color swatch (an `<input>`, which has no `::after`) does not have that band.
+- **Touch**: iOS Safari applies `:active` on touch only when the page has a `touchstart` or
+  `pointerdown` listener (from public data, not measured). ricdom adds one only while a menu or a
+  popover is open; an app that wants the sink under the finger on iOS adds one itself
+  (`document.addEventListener('touchstart', () => {}, { passive: true })`).
 
 ### 10.2 Stateless — layout
 
@@ -2264,6 +2124,11 @@ folders do not use `display` and close with the animation in these browsers too.
 parts would keep its styles computed, so changing the theme or the font size took 23–35 ms
 (Chromium) and 67–93 ms (WebKit) instead of under 1 ms with 40 closed parts of 500 nodes, and the
 content's `@keyframes` would no longer restart each time a dialog opens.
+
+**One motion for every floating surface** (`2.0.0-alpha.55`). A dialog, a menu, a popover, a
+tooltip and a toast fade in and grow from `scale: .96`, and a closing one fades out and shrinks the
+same way (the dialog's overlay and the opened list of a select only fade), all in `--ric-duration` with
+`--ric-easing`. Up to `2.0.0-alpha.54` a toast slid in from the side and a menu grew downward.
 
 **Reduced motion is built in.** `ricdom-ui.css` ends with
 `@media (prefers-reduced-motion: reduce) { * { --ric-duration: 0s !important } }`: with the OS
@@ -2896,7 +2761,7 @@ bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body
 | Component | Notes |
 |---|---|
 | `uiMdPre(props?, ...children)` | Renders a practical Markdown subset (headings, bold/italic, inline code, fenced code blocks with `` ``` ``/`~~~`, bullet and ordered lists with a `start` attribute, blockquotes, tables with alignment, horizontal rules, links, images) to a `RicNode` tree — no external parser dependency. `href` values with a `javascript:`/`data:`/`vbscript:` scheme (case-insensitively, after stripping control characters) are rendered without an `href` attribute at all; every other scheme (including custom ones like `app://`) passes through unmodified — this is a blocklist, not a whitelist, by design. `transformText(str)` post-processes plain-prose text nodes only (never code); `transformImageSrc(src, alt)` rewrites image sources before they're used. Both hooks fall back to the untransformed input and log `console.error` if they throw or return the wrong type — a broken hook degrades the rendered output, it does not break the page |
-| `uiCodePre(props?, ...children)` | `<pre><code>` for a code string or (`obj` prop) a `JSON.stringify`'d object. Colored by the theme's `--ric-code-bg`/`--ric-code-fg`, which every bundled theme defines (light themes use a light code background, e.g. `#f6f8fa` in `light`). If `window.hljs` (highlight.js) is present, output is syntax-highlighted; if not, one `console.warn` per session explains how to enable it, and plain text is shown |
+| `uiCodePre(props?, ...children)` | `<pre><code>` for a code string or (`obj` prop) a `JSON.stringify`'d object. Its background is the text color at 8% over the page, and its text is the page's text, so it follows every palette (`2.0.0-alpha.55`; up to alpha.54 the theme's `--ric-code-bg`/`--ric-code-fg`). If `window.hljs` (highlight.js) is present, output is syntax-highlighted; if not, one `console.warn` per session explains how to enable it, and plain text is shown |
 
 **Unknown fence languages (`2.0.0-alpha.36`).** `uiMdPre` (the language after `` ``` ``) and
 `uiCodePre` (`lang`) ask `hljs.getLanguage(name)` first and show plain text when highlight.js

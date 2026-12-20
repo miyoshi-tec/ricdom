@@ -39,7 +39,7 @@
   };
 
   const start = { name: 'Gear', teeth: 24, hardened: true, tags: ['steel', 'spur'], size: { module: 2.5, width: 20 }, note: null };
-  const state = { doc: start, text: JSON.stringify(start, null, 2), error: '', theme: createTheme({ palette: 'light', density: 'compact' }) };
+  const state = { doc: start, text: JSON.stringify(start, null, 2), error: '', theme: createTheme({ palette: 'light', style: { '--ric-space': '.25em' } }) };
 
   // The tree and the text show the same document. A change on either side updates the other.
   const fromTree = (s, doc) => Object.assign(s, { doc, text: JSON.stringify(doc, null, 2), error: '' });
@@ -64,13 +64,13 @@
     Object.keys(node).map((name) => {
       const here = [...path, Array.isArray(node) ? Number(name) : name];
       const value = node[name];
-      const remove = uiButton({ variant: 'ghost', size: 'sm', 'aria-label': `Delete ${here.join('.')}`, onclick: () => fromTree(s, removeAt(s.doc, here)) }, '✕');
+      const remove = uiButton({ variant: 'ghost', 'aria-label': `Delete ${here.join('.')}`, onclick: () => fromTree(s, removeAt(s.doc, here)) }, '✕');
       return isBranch(value)
         ? details({ key: name, open: true }, summary(name, ' ', remove), branch(s, value, here))
         : uiRow({ key: name }, span({ class: 'name' }, name), editor(s, value, here), remove);
     }),
     Array.isArray(node)
-      ? uiButton({ key: '+', variant: 'link', size: 'sm', onclick: () => fromTree(s, path.length ? setAt(s.doc, path, [...node, '']) : [...node, '']) }, '+ item')
+      ? uiButton({ key: '+', variant: 'link', onclick: () => fromTree(s, path.length ? setAt(s.doc, path, [...node, '']) : [...node, '']) }, '+ item')
       : null,
   );
 

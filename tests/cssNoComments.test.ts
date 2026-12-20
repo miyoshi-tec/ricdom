@@ -17,6 +17,7 @@ describe('buildStylesheet(): 配布する CSS にコメントを入れない', (
   it('規則は入っている (空になっていない)', () => {
     const css = buildStylesheet();
     expect(css).toContain('.ric-button');
-    expect(css.length).toBeGreaterThan(30000);
+    // alpha.54 までは 3 万字を超えていた。alpha.55 (CSS の B 案) で約 2.6 万字に減った
+    expect(css.length).toBeGreaterThan(20000);
   });
 });

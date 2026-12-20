@@ -309,7 +309,9 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
           tabIndex: -1,
           'data-ricdom-role': UI_ROLE.dialog,
           'data-ricdom-dialog-id': dialogRoleAttr,
-          style: width != null ? { width: `min(${typeof width === 'number' ? `${width}px` : width}, 90vw)` } : {},
+          // width を渡すと、その幅ちょうど (画面の 90% まで)。CSS の幅の下限 (22em) と上限 (60ch) は、渡した幅には掛けない
+          // (2.0.0-alpha.55、CSS の B 案。中身で幅が決まる既定の形の、下限と上限)
+          style: width != null ? { width: `min(${typeof width === 'number' ? `${width}px` : width}, 90vw)`, minWidth: 0, maxWidth: 'none' } : {},
         },
         div(
           { class: 'ric-dialog__header', 'data-ricdom-role': UI_ROLE.dialogHeader },

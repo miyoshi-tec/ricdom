@@ -120,7 +120,8 @@ const checkNav = async (page, issues) => {
   }
   const themeOptions = await selects.nth(0).locator('option').count();
   const langOptions = await selects.nth(1).locator('option').count();
-  if (themeOptions !== 7) issues.push(`テーマ <select> の選択肢が ${themeOptions} 個 (期待: 7)`);
+  // パレット 7 個と、OS の明暗に合わせる 'auto' (2.0.0-alpha.55) の 8 個
+  if (themeOptions !== 8) issues.push(`テーマ <select> の選択肢が ${themeOptions} 個 (期待: 8)`);
   if (langOptions !== 2) issues.push(`言語 <select> の選択肢が ${langOptions} 個 (期待: 2)`);
   return true;
 };

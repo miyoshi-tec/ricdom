@@ -52,7 +52,7 @@
   const row = (s, it) => uiRow(
     { key: it.id, style: { justifyContent: 'space-between' } },
     uiCheckbox({ checked: it.done, onchange: () => toggle(s, it.id) }, span({ class: { done: it.done } }, it.text)),
-    uiButton({ variant: 'ghost', size: 'sm', 'aria-label': `Delete ${it.text}`, onclick: () => remove(s, it.id) }, '✕'),
+    uiButton({ variant: 'ghost', 'aria-label': `Delete ${it.text}`, onclick: () => remove(s, it.id) }, '✕'),
   );
 
   const app = createApp('#app', state, (s) => {

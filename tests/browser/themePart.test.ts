@@ -53,13 +53,15 @@ describe('実ブラウザ: createTheme はアプリのマウント先に当た�
     expect(surface(a)).not.toBe(surface(b));
   });
 
-  it('外すと、前からあった --ric-* と color-scheme が、値も !important も元どおりになる', () => {
+  // 2.0.0-alpha.55: テーマが書くのは style の指定に書いた名前だけ (パレットの値は CSS)。書いた名前の前の値を戻す
+  it('外すと、style で書いた名前の前の値が、値も !important も元どおりになる', () => {
     mount();
     const a = document.getElementById('a')!;
     a.style.setProperty('--ric-color-accent', 'rgb(9, 9, 9)', 'important');
     a.style.setProperty('color-scheme', 'dark', 'important');
-    const app = createApp('#a', { theme: createTheme({ palette: 'light' }) }, () => 'x');
-    expect(a.style.getPropertyValue('--ric-color-accent')).not.toBe('rgb(9, 9, 9)');
+    const app = createApp('#a', { theme: createTheme({ palette: 'light', style: { '--ric-color-accent': 'rgb(1, 2, 3)', colorScheme: 'light' } }) }, () => 'x');
+    expect(a.style.getPropertyValue('--ric-color-accent')).toBe('rgb(1, 2, 3)');
+    expect(a.style.getPropertyPriority('--ric-color-accent'), 'テーマの値は !important を持たない').toBe('');
     app.unmount();
     expect(a.style.getPropertyValue('--ric-color-accent')).toBe('rgb(9, 9, 9)');
     expect(a.style.getPropertyPriority('--ric-color-accent')).toBe('important');

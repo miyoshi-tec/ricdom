@@ -616,9 +616,9 @@ The theme is a component too. Put it in the state, and change it like any other 
 import { createApp } from 'ricdom';
 import { bindSelect, createTheme, palettes, uiButton, uiRow } from 'ricdom/ui';
 
-createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable', fontSize: 'md' }) }, (s) => uiRow(
+createApp('#app', { theme: createTheme({ palette: 'auto' }) }, (s) => uiRow(
   bindSelect(s.theme, 'palette', { options: palettes, 'aria-label': 'Theme' }), // the names of all palettes
-  uiButton({ onclick: () => { s.theme.fontSize = 'lg'; } }, 'Larger text'),
+  uiButton({ onclick: () => { s.theme.style = { fontSize: '18px' }; } }, 'Larger text'),
 ));
 ```
 
@@ -627,10 +627,14 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
   keep their own themes. The page around the app's element is not painted: give the element the
   size of the page (`#app { min-height: 100vh }`) if the theme should fill it.
 - **Removing it** (`app.unmount()`, `delete app.theme`) puts the element back as it was.
-- `palette`: `light` (default), `dark`, `teal`, `cyber`, `aqua`, `glass`, `glass-dark`.
-  `density`: `comfortable` (default), `compact`, `tight`. `fontSize`: `sm`, `md` (default), `lg`.
-  `vars` changes single CSS variables over what these give:
-  `createTheme({ palette: 'teal', vars: { '--ric-color-accent': '#e91e8c' } })`.
+- `palette`: `light` (default), `dark`, `teal`, `cyber`, `aqua`, `glass`, `glass-dark`, and `auto`
+  (light or dark as the operating system is, following it when it changes). The values of each
+  palette are in `ricdom-ui.css`; the theme writes `data-ricdom-theme="<name>"` on the element.
+- `style` is written on the element like an element's `style`: CSS variables and properties,
+  `createTheme({ palette: 'teal', style: { '--ric-color-accent': '#e91e8c' } })`.
+  The theme has no font size and no density: the controls take the font size of the page, and their
+  padding is `--ric-space`. For smaller controls: `style: { fontSize: '14px', '--ric-space': '.25em' }`
+  (on the theme, or on one `uiRow`). One-line controls side by side are equally high.
 - To save the user's choice, save `{ ...app.theme }` and assign it back:
   `Object.assign(app.theme, saved)`.
 
@@ -640,10 +644,10 @@ the same props and applies them once:
 ```js
 import { applyTheme } from 'ricdom/ui';
 
-applyTheme(document.body, { palette: 'dark', density: 'compact' });
+applyTheme(document.body, { palette: 'dark', style: { '--ric-space': '.25em' } });
 ```
 
-A theme also paints `background`/`color`/`font-size` on the element itself — this is what makes
+A theme also paints `background`/`color` on the element itself — this is what makes
 the element look themed, not just its descendants (which pick up the `--ric-*` variables through
 normal CSS inheritance either way).
 
@@ -680,15 +684,15 @@ typed array loses its contents or type, a `BigInt` or a circular reference throw
 ### Frosted glass over the desktop (Electron)
 
 `glass`/`glass-dark` (`2.0.0-alpha.18`) model Windows 11 Acrylic / iOS translucency:
-floating surfaces (dialog, menu, popover, toast, tooltip, panel, the tweak panel) get a
-`backdrop-filter` blur via the `--ric-surface-blur` token, and controls (`uiInput` etc.)
-stay translucent (`rgba()` backgrounds) without the blur itself — see SPEC.md §8 for which
+floating surfaces (dialog, menu, popover, toast, panel, the tweak panel) get a
+`backdrop-filter` blur via the `--ric-blur` variable, and controls (`uiInput` etc.)
+stay translucent without the blur itself — see SPEC.md §8 for which
 surfaces get it and why controls don't.
 
-In a plain browser, `glass` looks right out of the box because its `--ric-color-bg` is a
-built-in gradient. In an Electron app with a transparent window, you want the *real*
-desktop behind your UI instead of that gradient — override `--ric-color-bg` to
-`'transparent'`:
+In a plain browser, `glass` looks right out of the box because it paints a built-in gradient
+behind the app. In an Electron app with a transparent window, you want the *real*
+desktop behind your UI instead of that gradient — make the element's background transparent
+with the theme's `style`:
 
 ```js
 // main process
@@ -708,40 +712,30 @@ const win = new BrowserWindow({
 document.documentElement.style.background = 'transparent';
 document.body.style.background = 'transparent';
 const app = createApp('#app', {
-  theme: createTheme({ palette: 'glass', vars: { '--ric-color-bg': 'transparent' } }),
+  theme: createTheme({ palette: 'glass', style: { background: 'transparent' } }),
 }, render);
 ```
 
-Changing `--ric-color-bg` through `vars` keeps the `prefers-reduced-transparency` fallback and the
-`data-ricdom-theme="glass"` attribute of `glass` (via the `--ric-theme` marker every bundled palette
-carries — see SPEC.md §8).
+The theme paints the element with a zero-specificity rule, so the inline `background` wins and the
+palette (`data-ricdom-theme="glass"`, its variables, the `prefers-reduced-transparency` fallback)
+stays as it is.
 
-This override only clears the *page* background — `--ric-color-bg` is read solely by
-`[data-ricdom-theme]`, the paint rule on the themed element. Every
-floating/container surface (dialog, menu, toast, tooltip, popover, `uiPanel`, the tweak
-panel) reads its own surface token instead (`--ric-color-control`, `--ric-popup-bg`,
-`--ric-panel-bg`, `--ric-tooltip-bg` — see SPEC.md §8), so those keep their own translucent
-`glass`/`glass-dark` background and stay visible over whatever desktop shows through. As of
-`2.0.0-alpha.20` this is true for `uiPanel`/the tweak panel too — before that, both read
-`--ric-color-bg` directly and went fully transparent under this exact recipe (reported by
-App-D, #16).
+This clears only the *page* background. Dialogs, menus, popovers and toasts are painted with
+`--ric-color-bg`, and `uiPanel`, the tweak panel and the fields with `--ric-color-control`, so they
+keep their translucent `glass`/`glass-dark` background and stay visible over whatever desktop shows
+through (App-D, #16, `2.0.0-alpha.20`). Do not set `--ric-color-bg` to `transparent` for this: the
+floating surfaces would become transparent too.
 
 The OS-level window material (`backgroundMaterial`/`vibrancy`/`transparent`) supplies the
-blur of the *desktop* behind your whole window; `--ric-surface-blur` adds a second,
+blur of the *desktop* behind your whole window; `--ric-blur` adds a second,
 per-surface blur on top of that for dialogs/menus/etc., the same way it would over any
 other background. Performance note: `backdrop-filter` is not applied to controls
 specifically because its cost scales with the number of elements using it — a handful of
 floating surfaces is fine, hundreds of inputs would not be.
 
-`prefers-reduced-transparency` is checked when the theme is applied — not a live
-subscription (SPEC.md §8). A theme in the state is applied again at every draw, so to track the
-setting live, draw again when it changes:
-
-```js
-matchMedia('(prefers-reduced-transparency: reduce)').addEventListener('change', () => {
-  app.renderNow();
-});
-```
+`prefers-reduced-transparency` is a media query in `ricdom-ui.css`: when the setting is on,
+`glass`/`glass-dark` drop the blur and use opaque surfaces, and the page follows the setting when it
+changes (`2.0.0-alpha.55`; before that it was read once when the theme was applied).
 
 Be honest about scope: this is a look, not a guarantee — your app still owns its own
 background wherever the window itself is transparent (e.g. behind content `glass`'s
@@ -783,10 +777,11 @@ drag/Aero Snap if added.
 
 ### Derived tokens must live on the themed element, not `:root`
 
-A theme writes `--ric-*` as **inline style on the themed element** (the app's element), and CSS
-custom properties only inherit downward — a `:root` rule referencing them (e.g.
-`color-mix(in srgb, var(--ric-color-fg) ...)`) sits *above* that element in the DOM and
-never sees the values, so it silently resolves to nothing. Scope your own derived tokens to
+A palette sets its `--ric-*` values on the themed element (the app's element, through
+`[data-ricdom-theme="<name>"]` and the theme's `style`), and a CSS custom property that uses
+`var()` gets its value where it is declared — a `:root` rule deriving from them (e.g.
+`color-mix(in srgb, var(--ric-color-fg) ...)`) sits *above* that element in the DOM and only sees
+the defaults, never the palette's values. Scope your own derived tokens to
 the same element (or an attribute selector that matches it) instead:
 
 ```css
@@ -800,11 +795,11 @@ the same element (or an attribute selector that matches it) instead:
 
 If the real desktop behind a transparent window is light-colored, `glass-dark`'s
 near-white text can lose contrast against it. Rather than reintroducing an opaque
-`--ric-color-bg`, keep the glass look and add back just enough contrast with a translucent
+background, keep the glass look and add back just enough contrast with a translucent
 scrim:
 
 ```js
-createTheme({ palette: 'glass-dark', vars: { '--ric-color-bg': 'rgba(15,23,42,0.35)' } })
+createTheme({ palette: 'glass-dark', style: { background: 'rgba(15,23,42,0.35)' } })
 ```
 
 (As of `2.0.0-alpha.22` the bundled `glass`/`glass-dark` surface tokens already target AA
@@ -813,15 +808,15 @@ so this scrim is now for extra headroom or a specific known wallpaper, not a bas
 
 ### Give containers with no background of their own a surface
 
-`ricdom/ui` controls (`uiPanel`, dialogs, menus, …) all read a surface token
-(`--ric-panel-bg`, `--ric-popup-bg`, …, see SPEC.md §8) precisely so the Electron
+`ricdom/ui` controls (`uiPanel`, dialogs, menus, …) all have a background of their own
+(`--ric-color-control`, `--ric-color-bg`, see SPEC.md §8) precisely so the Electron
 transparent-window recipe above doesn't hollow them out. But plain layout containers you
 build yourself — a header bar, a footer, a status bar — have no background of their own
 unless you give them one, so under this recipe they sit directly on the wallpaper, not on
 `--ric-color-bg`. This is the opposite direction from the advice everywhere else on this
 page ("remove opaque backgrounds so the desktop shows through"): here, a container holding
 `--ric-color-fg`-colored text needs a surface added back, e.g.
-`background: var(--ric-panel-bg)` (or `--ric-color-control`/your own translucent value),
+`background: var(--ric-color-control)` (or your own translucent value),
 or its text loses contrast against whatever happens to be behind the window — the same
 underlying problem the contrast FACT above addresses for the bundled surfaces, just for
 containers RicDOM doesn't style for you.

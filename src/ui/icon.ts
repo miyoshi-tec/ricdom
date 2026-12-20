@@ -23,7 +23,8 @@
 //     p = path の d 文字列、または複数 path の文字列配列
 //
 // opts:
-//   size        数値 (px に変換) or CSS 文字列。既定 '1em' (= 親 font-size 追従)。
+//   size        数値 (px に変換) or CSS 文字列。省略すると幅 1em・高さ 1 行 (CSS の .ric-icon。文字のボタンと同じ高さになる)。
+//               渡すと、幅をその値に、高さの下限をその値にする (1 行より大きければ、その分だけ高くなる)。
 //   label       指定あり → role="img" + aria-label (意味を持つアイコン)。
 //               省略     → aria-hidden="true" (装飾。隣にテキストがある場合の二重読み上げ防止)。
 //   spin        true で回転 (class ric-icon--spin + @keyframes ric-spin)。spinner 用。
@@ -55,7 +56,7 @@ export interface UiIconOptions extends AttrsOf<'svg'> {
  *   uiIcon(check, { size: 20, label: '完了' })
  */
 export const uiIcon = (descriptor: IconDescriptor = {}, opts: UiIconOptions = {}): RicNode => {
-  const { size = '1em', label, spin = false, strokeWidth, class: cls, style: optStyle, ...rest } = opts;
+  const { size, label, spin = false, strokeWidth, class: cls, style: optStyle, ...rest } = opts;
   const { v = '0 0 24 24', s, p } = descriptor;
   const paths = Array.isArray(p) ? p : p != null ? [p] : [];
 
@@ -67,7 +68,7 @@ export const uiIcon = (descriptor: IconDescriptor = {}, opts: UiIconOptions = {}
   const sw = strokeWidth != null ? strokeWidth : s === null ? null : s == null ? 2 : s;
   const isStroke = sw != null;
 
-  const sizeVal = typeof size === 'number' ? `${size}px` : size;
+  const sizeVal = typeof size === 'number' ? `${size}px` : (size ?? '1em');
 
   return svg(
     {
@@ -84,10 +85,11 @@ export const uiIcon = (descriptor: IconDescriptor = {}, opts: UiIconOptions = {}
         : {}),
       class: mergeClass(spin ? 'ric-icon ric-icon--spin' : 'ric-icon', cls),
       'data-ricdom-role': UI_ROLE.icon,
-      // サイズ・縦整列・flex 潰れ防止を inline style で持たせる。これにより .ric-icon CSS
-      // (ricdom-ui.css) が読み込まれていない環境でも、サイズ/テキスト隣接時のベースライン
-      // 整列/flex 内で潰れない、が効く (v1 踏襲。verticalAlign: -0.125em は標準的な微調整値)。
-      style: { verticalAlign: '-0.125em', flexShrink: 0, ...(optStyle ?? {}), width: sizeVal, height: sizeVal },
+      // 幅と flex で潰れないことは inline style でも持たせる。ricdom-ui.css が読み込まれていない環境でも、幅 1em
+      // (高さは viewBox の縦横比から 1em) になり、SVG の既定の 300×150 に広がらない (v1 踏襲)。
+      // 高さは inline に書かない (2.0.0-alpha.55、CSS の B 案): CSS の .ric-icon が高さを 1 行 (1lh) にし、アイコンだけのボタンが
+      // 文字のボタンと同じ高さになる。alpha.54 までの height と verticalAlign: -0.125em は、この CSS と食い違うので無くした。
+      style: { flexShrink: 0, ...(optStyle ?? {}), width: sizeVal, ...(size != null ? { minHeight: sizeVal } : {}) },
       ...(label != null ? { role: 'img', 'aria-label': label } : { 'aria-hidden': 'true' }),
     },
     paths.map((d) => path({ d })),

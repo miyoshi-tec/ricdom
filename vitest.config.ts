@@ -33,6 +33,47 @@ const emulateReducedMotion = async (ctx: BrowserCommandContext, on: boolean): Pr
   await page.emulateMedia({ reducedMotion: on ? 'reduce' : null }); // null = 当てていたものを外す
 };
 
+// OS の明暗 (prefers-color-scheme) を当てる / 外す (2.0.0-alpha.55、パレット 'auto' のテスト)。上と同じ emulateMedia。
+type SchemePage = { emulateMedia: (options: { colorScheme: 'light' | 'dark' | null }) => Promise<void> };
+const emulateColorScheme = async (ctx: BrowserCommandContext, scheme: 'light' | 'dark' | null): Promise<void> => {
+  const page = (ctx as BrowserCommandContext & { page?: SchemePage }).page;
+  if (!page) throw new Error('emulateColorScheme: the browser tests must run with the playwright provider');
+  await page.emulateMedia({ colorScheme: scheme });
+};
+
+// 本物のマウスのボタンとキーを「押したまま」にする (2.0.0-alpha.55、押している間だけ 1px 沈む決まりのテスト)。
+// userEvent の click や keyboard は押して離すまでを 1 度に行うので、:active の間を見られない。
+// 位置は、テストのページ (iframe) の中の要素を CSS セレクタで指し、要素の左上から offsetX・offsetY (省略は真ん中) の所。
+// Playwright の boundingBox は一番外のページの座標で返すので、iframe の位置や倍率を気にしなくてよい。
+type PressContext = BrowserCommandContext & {
+  page?: {
+    mouse: { move: (x: number, y: number) => Promise<void>; down: () => Promise<void>; up: () => Promise<void> };
+    keyboard: { down: (key: string) => Promise<void>; up: (key: string) => Promise<void> };
+  };
+  iframe?: { locator: (selector: string) => { first: () => { boundingBox: () => Promise<{ x: number; y: number; width: number; height: number } | null> } } };
+};
+const pressPage = (ctx: BrowserCommandContext): NonNullable<PressContext['page']> => {
+  const page = (ctx as PressContext).page;
+  if (!page) throw new Error('mouseDown / keyDown: the browser tests must run with the playwright provider');
+  return page;
+};
+const mouseDown = async (ctx: BrowserCommandContext, selector: string, offsetX?: number, offsetY?: number): Promise<void> => {
+  const page = pressPage(ctx);
+  const box = await (ctx as PressContext).iframe?.locator(selector).first().boundingBox();
+  if (!box) throw new Error(`mouseDown: "${selector}" is not on the page`);
+  await page.mouse.move(box.x + (offsetX ?? box.width / 2), box.y + (offsetY ?? box.height / 2));
+  await page.mouse.down();
+};
+const mouseUp = async (ctx: BrowserCommandContext): Promise<void> => {
+  await pressPage(ctx).mouse.up();
+};
+const keyDown = async (ctx: BrowserCommandContext, key: string): Promise<void> => {
+  await pressPage(ctx).keyboard.down(key);
+};
+const keyUp = async (ctx: BrowserCommandContext, key: string): Promise<void> => {
+  await pressPage(ctx).keyboard.up(key);
+};
+
 // jsdom 単体 (`npm test` = `vitest run --project unit`) と実ブラウザ
 // (`npm run test:browser` = `vitest run --project browser`) の 2 プロジェクト構成
 // (Phase 1b、設計書 §7)。Vitest 3.x の `test.projects` は旧 `vitest.workspace.ts` の後継で、
@@ -75,7 +116,7 @@ export default defineConfig({
             provider: 'playwright',
             headless: true,
             instances: [{ browser: testBrowser }],
-            commands: { emulateReducedMotion },
+            commands: { emulateReducedMotion, emulateColorScheme, mouseDown, mouseUp, keyDown, keyUp },
           },
         },
       },

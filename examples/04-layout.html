@@ -82,7 +82,7 @@
   const pick = (s, key, values) =>
     values.map((value) =>
       U.uiButton(
-        { size: 'sm', variant: s[key] === value ? 'primary' : 'default', onclick: () => { s[key] = value; } },
+        { variant: s[key] === value ? 'primary' : 'default', onclick: () => { s[key] = value; } },
         String(value),
       ),
     );
@@ -115,9 +115,9 @@
 
       // ── gap ──
       // `gap` is the space between children: a number is pixels, a string is any CSS length.
-      // Leave it out and the gap comes from the theme (its density).
+      // Leave it out and the gap is twice the theme's spacing, `--ric-space`.
       // `gap` は子と子の間のすき間です。数値はピクセル、文字列は CSS の長さとして扱われます。
-      // 省略すると、すき間はテーマ (の密度) で決まります。
+      // 省略すると、すき間はテーマの余白 `--ric-space` の 2 倍です。
       h2({ class: 'section' }, 'gap'),
       p({ class: 'note' }, t('gap sets the space between children, on uiRow, uiCol and uiGrid alike. Choose one:', { ja: 'gap で子と子の間のすき間を決めます。uiRow・uiCol・uiGrid のどれでも同じです。選んでみてください:' })),
       div(
@@ -188,8 +188,8 @@
         { class: 'demo' },
         div(
           { class: 'chooser' },
-          U.uiButton({ size: 'sm', disabled: s.count <= 1, onclick: () => { s.count -= 1; } }, '−'),
-          U.uiButton({ size: 'sm', disabled: s.count >= 12, onclick: () => { s.count += 1; } }, '+'),
+          U.uiButton({ disabled: s.count <= 1, onclick: () => { s.count -= 1; } }, '−'),
+          U.uiButton({ disabled: s.count >= 12, onclick: () => { s.count += 1; } }, '+'),
           output(t('Boxes: ', { ja: 'ブロックの数: ' }) + s.count),
         ),
         U.uiGrid(

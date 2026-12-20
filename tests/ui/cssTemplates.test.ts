@@ -51,15 +51,26 @@ describe('buildStylesheet: 状態を持たない部品の規則を含む', () =>
     expect(css).toContain('.ric-tooltip__popup');
   });
 
-  it('uiButton の size (.ric-button--sm/--lg) の規則を含む (v1 css_templates.js から移植)', () => {
-    expect(css).toContain('.ric-button--sm');
-    expect(css).toContain('.ric-button--lg');
+  // ボタンの size は 2.0.0-alpha.55 で無くした (CSS の B 案)。大きさは文字に付いてくる
+  it('uiButton の size の規則 (.ric-button--sm/--lg) は無い (2.0.0-alpha.55)', () => {
+    expect(css).not.toContain('.ric-button--sm');
+    expect(css).not.toContain('.ric-button--lg');
   });
 
-  it('.ric-popup__item は align-items:center を持つ (2.0.0-alpha.2、アイコン+テキスト項目の中心 y 不一致の実機バグ修正)', () => {
-    const itemRuleMatch = css.match(/\.ric-popup__item\s*\{[^}]*\}/);
-    expect(itemRuleMatch).not.toBeNull();
-    expect(itemRuleMatch![0]).toContain('align-items: center');
-    expect(itemRuleMatch![0]).toContain('gap:');
+  // メニューの項目 (.ric-popup__item) はふつうアプリが書いた uiButton。div などの項目でも、アイコンと文字の中心をそろえる
+  // align-items: center と gap をボタンと同じ規則で持つ (2.0.0-alpha.2 の実機のバグの修正を、alpha.55 でも続ける)
+  it('.ric-popup__item は、ボタンと同じ規則で align-items:center と gap を持つ (2.0.0-alpha.2)', () => {
+    const rule = css.match(/\n\.ric-button, \.ric-popup__item, \.ric-tabs__tab[^{]*\{[^}]*\}/);
+    expect(rule).not.toBeNull();
+    expect(rule![0]).toContain('align-items: center');
+    expect(rule![0]).toContain('gap:');
+    expect(css).toMatch(/\.ric-popup__item \{[^}]*justify-content: start/);
+  });
+
+  // 2.0.0-alpha.55: 変数の既定値は 1 か所 (:where(:root))。テーマの塗りとパレットは :where() で詳細度 0 (App-I #1、alpha.8)
+  it('変数の既定値は :where(:root) に、テーマの塗りとパレットは :where() に書く (詳細度 0)', () => {
+    expect(css).toContain(':where(:root) {');
+    expect(css).toContain(':where([data-ricdom-theme]) { color-scheme: light dark; background-color: var(--ric-color-bg); color: var(--ric-color-fg); }');
+    expect(css).not.toMatch(/(^|[\s,}])\[data-ricdom-theme="[a-z-]+"\]\s*\{/);
   });
 });

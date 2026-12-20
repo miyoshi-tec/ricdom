@@ -5,9 +5,9 @@
 .site-main h1 { font-size: 1.6rem; margin: 0 0 0.5rem; }
 .site-lede { color: var(--ric-color-fg-muted); font-size: 1.05rem; margin: 0 0 1.5rem; }
 .site-note { margin: 0 0 1rem; padding: 8px 12px; border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius); color: var(--ric-color-fg-muted); font-size: 0.9rem; }
-.site-note code { background: var(--ric-code-bg); color: var(--ric-code-fg); padding: 0 4px; border-radius: 4px; }
+.site-note code { background: color-mix(in srgb, currentColor 8%, transparent); padding: 0 4px; border-radius: 4px; }
 .site-footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--ric-color-border); color: var(--ric-color-fg-muted); font-size: 0.85rem; }
-.site-footer code { background: var(--ric-code-bg); color: var(--ric-code-fg); padding: 0 4px; border-radius: 4px; }
+.site-footer code { background: color-mix(in srgb, currentColor 8%, transparent); padding: 0 4px; border-radius: 4px; }
 a { color: var(--ric-color-accent); }
 
 /* Static entry: plain HTML at the top of each page for readers that do not run JavaScript (AI

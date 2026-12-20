@@ -1,7 +1,7 @@
 // ricdom/ui — uiRow (設計書 §3.4 純粋関数部品)
 //
 // v1 (ric_ui/layout/ui_row.js) の camelCase 移植。横方向フレックスコンテナ。
-// gap は CSS 変数 (--ric-gap-md) から自動で取得される。色・背景は持たない。
+// gap は省くとテーマの余白 (--ric-space) の 2 倍 (CSS が決める。2.0.0-alpha.54 までは --ric-gap-md)。色・背景は持たない。
 
 import { component } from '../tags.js';
 import type { AttrsOf, StyleValue } from '../types.js';
@@ -15,7 +15,7 @@ export interface UiRowProps extends AttrsOf<'div'> {
   // 黙って効かなくなっていた、25 箇所以上で発生)。省略時の値は既存 CSS の既定値のまま (変更なし)。
   /**
    * 子要素の間隔。`style.gap` に書く。数値は px 扱い。
-   * 省略時はテーマの `--ric-gap-md`。
+   * 省略時はテーマの余白 `--ric-space` の 2 倍。
    */
   gap?: string | number;
 }

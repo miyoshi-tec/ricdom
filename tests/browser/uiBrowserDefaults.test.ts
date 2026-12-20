@@ -158,8 +158,9 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
       (el) => app.contains(el) && getComputedStyle(el).display !== 'contents',
     );
     expect(formEls.length).toBeGreaterThan(20);
-    // ricdom-ui が自分で margin を決めている要素 (UA 既定ではない): タブは下の線に 1px 重ねる (.ric-tabs__tab)
-    const DECLARED: Record<string, string> = { 'ric-tabs__tab': '0px 0px -1px 0px' };
+    // ricdom-ui が自分で margin を決めている要素 (UA 既定ではない)。alpha.54 まではタブが下の線に 1px 重ねていた (-1px)。
+    // 2.0.0-alpha.55 (CSS の B 案) から、帯の線は帯の内側の影 (box-shadow) で、タブも margin 0
+    const DECLARED: Record<string, string> = {};
     const wrong = formEls
       .map((el) => {
         const cs = getComputedStyle(el);
@@ -172,7 +173,8 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
     expect([...new Set(wrong)]).toEqual([]);
   });
 
-  it('大きさを固定した小さなボタン (✕) は、内側の余白を UA に任せない', async () => {
+  // 2.0.0-alpha.55 (CSS の B 案): ✕ も大きさは文字から決まる。内側の余白は --ric-space の半分を四方に (UA の値ではない)
+  it('小さなボタン (✕) は、内側の余白を UA に任せない (四方とも --ric-space の半分)', async () => {
     const app = themedApp();
     let toast: ReturnType<typeof createToast>;
     const handle = createApp('#app', {}, () => {
@@ -191,7 +193,8 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
     for (const sel of ['.ric-dialog__close', '.ric-toast__close']) {
       const el = app.querySelector(sel)!;
       expect(el, `${sel} が描画されている`).not.toBeNull();
-      for (const side of ['top', 'right', 'bottom', 'left']) expect(px(el, `padding-${side}`), `${sel} padding-${side}`).toBe(0);
+      const half = parseFloat(getComputedStyle(el).fontSize) * 0.25; // --ric-space の既定 .5em の半分
+      for (const side of ['top', 'right', 'bottom', 'left']) expect(px(el, `padding-${side}`), `${sel} padding-${side}`).toBeCloseTo(half, 1);
     }
   });
 
@@ -220,14 +223,15 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
     await userEvent.hover(app.querySelector('#short')!);
     const short = await settled(() => document.querySelector('.ric-tooltip__popup--open'));
     const oneLine = short.getBoundingClientRect().height;
-    expect(short.getBoundingClientRect().width, '短い文は中身の幅 (200px まで広がらない)').toBeLessThan(150);
+    expect(short.getBoundingClientRect().width, '短い文は中身の幅 (最大幅まで広がらない)').toBeLessThan(150);
     expect(short.scrollWidth).toBeLessThanOrEqual(short.clientWidth);
     await userEvent.unhover(app.querySelector('#short')!);
     await until(() => document.querySelector('.ric-tooltip__popup--open') === null, '短いツールチップが消える');
 
     await userEvent.hover(app.querySelector('#long')!);
     const long = await settled(() => document.querySelector('.ric-tooltip__popup--open'));
-    expect(long.getBoundingClientRect().width, '最大幅は外形で 200px').toBeLessThanOrEqual(200.5);
+    // 最大幅は 2.0.0-alpha.55 から 30ch (文字の大きさに付いてくる。alpha.54 までは 200px)
+    expect(long.getBoundingClientRect().width, '最大幅は外形').toBeLessThanOrEqual(px(long, 'max-width') + 0.5);
     expect(long.scrollWidth, '文字が枠の外にはみ出さない').toBeLessThanOrEqual(long.clientWidth);
     expect(long.getBoundingClientRect().height, '折り返して 2 行以上になる').toBeGreaterThan(oneLine * 1.5);
     // 上に出るツールチップは下端が基準なので、行が増えてもトリガーに重ならない。
@@ -265,19 +269,19 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
     expect(pre.scrollHeight, '前提: 中身は 100px より高い').toBeGreaterThan(100);
     expect(pre.getBoundingClientRect().height).toBeCloseTo(100, 0);
 
-    // tooltip: max-width 200px は外形
+    // tooltip: max-width (30ch) は外形
     await userEvent.hover(app.querySelector('#tip-target')!);
     const popup = await settled(() => document.querySelector('.ric-tooltip__popup--open'));
     expect(px(popup, 'padding-left'), '前提: padding がある').toBeGreaterThan(0);
-    expect(popup.getBoundingClientRect().width).toBeLessThanOrEqual(200.5);
+    expect(popup.getBoundingClientRect().width).toBeLessThanOrEqual(px(popup, 'max-width') + 0.5);
     await userEvent.unhover(app.querySelector('#tip-target')!);
 
-    // toast: max-width 360px は外形
+    // toast: max-width (40ch か画面の 90%) は外形
     toast.show(LONG);
     await until(() => document.querySelector('.ric-toast__item') !== null, 'toast が出る');
     const item = await settled(() => document.querySelector('.ric-toast__item'));
     expect(px(item, 'padding-left') + px(item, 'border-left-width'), '前提: padding か枠線がある').toBeGreaterThan(0);
-    expect(item.getBoundingClientRect().width).toBeLessThanOrEqual(360.5);
+    expect(item.getBoundingClientRect().width).toBeLessThanOrEqual(px(item, 'max-width') + 0.5);
 
     // dialog: width: 300 は枠線を含む外形の幅
     dlg.open = true;

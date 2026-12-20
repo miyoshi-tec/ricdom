@@ -13,13 +13,13 @@
 export const version: string = typeof __RICDOM_VERSION__ === 'string' ? __RICDOM_VERSION__ : '0.0.0-dev';
 
 export { applyTheme, createTheme, palettes } from './theme.js';
-export type { ThemeName, DensityName, FontSizeName, ThemeVars, ThemeProps, ThemeInstance } from './theme.js';
+export type { ThemeName, ThemeProps, ThemeInstance } from './theme.js';
 
 export { buildStylesheet } from './cssTemplates.js';
 export { injectStyles } from './injectStyles.js';
 
 export { uiButton } from './button.js';
-export type { UiButtonProps, UiButtonVariant, UiButtonSize } from './button.js';
+export type { UiButtonProps, UiButtonVariant } from './button.js';
 
 export { uiInput } from './input.js';
 export type { UiInputProps } from './input.js';

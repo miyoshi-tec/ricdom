@@ -3,7 +3,7 @@
 // v1 (ric_ui/surface/ui_panel.js) の camelCase 移植。面・背景・枠を担当するコンテナ。
 // 文字色・フォントは親から CSS 継承。面だけを担当する。
 //
-// layout: 'col' (既定) | 'row' — 子を縦並び/横並びにする。gap は --ric-gap-md を使用。
+// layout: 'col' (既定) | 'row' — 子を縦並び/横並びにする。gap はテーマの余白 --ric-space の 2 倍。
 //
 // v1 との差異 (設計書 §13 で確定済み、最終報告にも記載):
 //   - 部品ごとのテーマ上書き props (v1 の `{theme, density, font_size}`) は持たない。
