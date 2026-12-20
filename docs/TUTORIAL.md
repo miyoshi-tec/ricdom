@@ -150,7 +150,7 @@ Now, let's look at some actual code.
 First, load ricdom. It takes one `<script>` tag. Your page needs no build.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
 ```
 
 (This loads the file from jsDelivr, a CDN that serves the files of the npm package. There is
@@ -815,13 +815,13 @@ ricdom.createApp('#app', {
 ```
 
 This example uses `ricdom/ui`, so when you run it yourself, the loading becomes the following three
-lines. `createTheme()` is the theme, which decides the colors and sizes of the components. It is a
-component too, and placed in the state, it themes the app.
+lines. `createTheme()` is the theme, which decides the colors, spacing, corners and motion of the
+components (their size follows the text). It is a component too, and placed in the state, it themes the app.
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.iife.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
 ```
 
 There are four rules.
@@ -971,7 +971,8 @@ this.
   accordion, tabs, pull-down, and splitter that I wrote I would be "grateful for" in the JAVIS
   retrospective are all there. The CSS is one file (`ricdom-ui.css`; **load it before your own
   stylesheet** — loaded after it, your own rules of the same strength silently lose), and there
-  are 7 themes (including glass, a frosted-glass look)
+  are 7 themes (including glass, a frosted-glass look), and `auto`, which follows the light or
+  dark setting of the system. The controls take their size from the text of the page
 - **Accessibility**: the components look after the dialog's focus trap, the menu's arrow keys, the tabs' roving tabindex, and so on
 
 For what comes next, go on to §3 onward of [GUIDE.md](GUIDE.md) (the practical guide that covers

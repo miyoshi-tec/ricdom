@@ -153,7 +153,7 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **dialog の `inert`**: portal の兄弟要素に対して掛ける (単一 app の一般ケース)。ページ内の無関係な他 app までは inert にしない。document 全体を inert にするオプションは要望が出たら (再検討条件)
 - **`createPopup` は menu 専用** (ARIA の `role="menu"` 前提)。v1 の label/icon/chevron ドロップダウンモードは **Phase 3 で `createDropdown` (Popover 系) として別部品に** — canon 1 つを守るため 1 部品に 2 つの意味論を持たせない
 - **ページ全体のスクロールバー既定スタイルは Phase 3 で**: v2 に page 部品が無いため、`applyTheme(el)` が付与するマーカー属性 (`data-ricdom-theme`) 配下にスクロールバー規則を当てる方式で移植する (トークンは Phase 2 で用意済み)
-- **部品ごとのテーマ上書き props (v1 の `{theme, density, fontSize}`) は持たない**。portal は target 配下なので `applyTheme` の CSS 変数継承で足りる。再検討条件: 「同一 app 内で portal だけ別テーマ」の具体要望
+- **部品ごとのテーマ上書き props (v1 の `{theme, density, fontSize}`) は持たない**。portal は target 配下なので `applyTheme` の CSS 変数継承で足りる。再検討条件: 「同一 app 内で portal だけ別テーマ」の具体要望 (alpha.55 で density・fontSize そのものを無くした。§87)
 - **`ricdom/ui` はコアへの実行時依存ゼロ** (型のみ)。部品は `host` 経由でしか app に触らないため、IIFE 2 本は論理的な組でありバンドラ的な依存ではない。意図どおりとして確定
 - **アニメ完了待ちは `animationend` + 700ms setTimeout バックストップ** (CSS 未ロード / `--ric-duration` 未設定でも状態遷移が固まらない。コアの rAF+バックストップと同じ思想)。CSS 変数は `var(--x, fallback)` で既定値を持つ
 - focus trap の可視要素フィルタ (`offsetParent` 判定) は Phase 2 では省略 → **Phase 3 で実ブラウザテスト付きで追加**
@@ -165,7 +165,7 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - bind 系は `bindInput` / `bindTextarea` / `bindCheckbox` / `bindSelect` / `bindRange` の 5 つ。`bindColor` / `bindRadiobutton` は要望が出たら (再検討条件)
 - **v1 の潜在バグを移植時に発見**: `bind_textarea` だけ `...options` を value/oninput の後に展開しており、options が計算済み値を上書きできた。v2 は 5 つとも「options → 計算済み」の順で統一 (rest スプレッド契約 A15 と同じ)。v1 側は保守モードのため記録のみ
 - `uiIcon` の「descriptor 手書き禁止」は **Phase 3c (アイコン同梱データ + `ricdom-icon` CLI 移植) で完成**。それまでテスト/デモは v1 の検証済み descriptor を再利用
-- CSS: cyber/aqua のみ定義する `--ric-popup-blur` / `--ric-panel-shadow` は `var(--x, fallback)` で他テーマにも既定値を持たせる (宣言全体が invalid になるのを防ぐ)
+- CSS: cyber/aqua のみ定義する `--ric-popup-blur` / `--ric-panel-shadow` は `var(--x, fallback)` で他テーマにも既定値を持たせる (宣言全体が invalid になるのを防ぐ) (alpha.55 でこの 2 つの変数は無くなった。§87)
 ## 22. パイロット第 2 号の追報 3 (#13 重複 key) からの確定事項 (2026-09-04、2.0.0-alpha.4)
 
 - **バグ**: 兄弟内で `key` が重複すると render ごとに子要素が増殖・リークする (5 → 7 → 9 → 11 → 13)。`patchChildrenByKey` の prev 側 Map 上書きで DOM が削除パスから漏れ、next 側は 2 個目以降を毎回新規生成していた。**v1 の `patch_children_by_key` から継承したバグ** (v1 でも同じ入力で同じ増殖を再現。v1 は v0.4.5 として develop に修正、警告なし)
@@ -178,14 +178,66 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **追報 4 (alpha.4 取り込み) で第 2 号は完了**: 再現スクリプト 5→5→5→5→5、E2E 10/10、回避策ゼロ。初報 10 + 追報 5 = 15 件が同日中に公式 API で閉じた
 - ~~観察 (対応なし)~~ → **§23 で実バグ (#14) と判明**。DPI 150% の実機で右端密着トリガーの dropdown body の `right` が `innerWidth` を 0.33px 超えた件、統括は「`clampLeft` が右端も収めるので最終位置では起き得ない、実測フェーズの rect を拾ったのでは」と判断したが誤り。consumer が再計測後 (200ms / 600ms) の inline `left` / `offsetWidth` / 本来幅を取り直し、**測った幅そのものが位置依存で過小**になっていることを示した (§23)。教訓: 「式は正しい」で止めず、式に入る実測値の取り方まで疑う
 
-## 87. 2.0.0-alpha.55 (CSS の B 案) の追加の決定: 押したときの 1px、iOS の :active、動きを減らす設定、コントラスト (2026-12-20)
+## 87. CSS の B 案 = 2.0.0-alpha.55: 大きさは文字と余白から、テーマは `{ palette, style }`、押すと 1px 沈む (2026-12-18〜20)
 
-e88d2ca (B 案) のあとのオーナー決定 4 件。
+### 87.1 きっかけと決めたこと
 
-- **押したときの 1px は中身だけ** (オーナー「押したときに1px沈む表現については、見た目が移動してもクリック判定領域は変わらないことを原則としてください。」): 部品の箱 (枠・地・大きさ・位置) は動かさず、押している間だけ上の余白を 1px 増やし下の余白を 1px 減らす (`--ric-press`、部品の規則が 0px を書き、押した部品が 1px を書く)。余白が 1px 未満なら減らせる分だけ。link のボタンは透明な枠の上下の太さ、splitter のたたむボタンは中の矢印 (span) の translate、select の矢印は地の絵の位置。e88d2ca の translate と `::after` の当たりの帯は無くした。押せる範囲が動かないので、上の端の行を押して離しても click がその部品に届く (CI の Firefox で、e88d2ca の形は親に届いた)。アプリが部品の padding を書くと、その部品は沈まない (大きさはアプリの値のまま。見送り: 押したときの余白を別の変数で受け取る形は、要望が出たら)。
-- **iOS の :active** (オーナー「iPhone・iPadへの対応は案aで進めてください。スクロールへの影響、unmount時の解除、アプリの独立性に配慮してください。」): `createApp` がアプリの描く場所 (マウント先と、`portalTo` の中のこのアプリの入れ物) に、何もしない `touchstart` の受け手を `{ passive: true }` で 1 つずつ置き、`unmount()` で外す。document と window には置かない。コアに置く理由: ricdom/ui には、どのアプリも必ず通る「アプリの始まりと終わり」が無い (部品を登録しないアプリもある) ので、アプリの数と一致させられるのは createApp だけ。アプリが自分で書いた `:active` も指で効く。部品ごとには置かない (受け手が部品の数だけ増える)。コアの gzip は 5,590 → 5,625 B (+35 B)。iOS はこの PC で動かせないので、効き目は公開されている資料による (WebKit の bug 138816 など)。jsdom で、置き場所・passive・外す・ほかのアプリに触らないことを確かめる (tests/touchActive.test.ts)。
+- **きっかけ**: §80 の「次の設計課題」(CSS 変数・テーマ・文字サイズ・密度の棚卸しと再検討)。alpha.54 までの CSS は v1 から移した作りで、部品ごとに高さを書いていた (既定のテーマで 1 行の部品が 28〜37px とばらばら、ブラウザの間で select と日付・時刻が 2px 違う)。変数は 41 個、パレットは JavaScript の表 (7 × 約 30)。試作と比較は `_drafts/css-2026-12/ab/`、報告は v1 フォルダの `_response_to_css_b_prototype.md` (試作 2、利用アプリ 7 個に CSS だけ当てた前後の比較を含む)。
+- **オーナー決定**: 2026-12-18「B 案を土台に進める」。2026-12-20 に比較画面を確認して「B案の方向性に賛成です。」「強調色上の文字色は白黒の自動選択を採用し、--ric-color-accent-fg は任意指定として残してください。リンクとcyberのタブは可読性を改善してください。その他は今回の提案どおりで、段階2に進んでください。」。押す部品の 1px と、iOS・動きを減らす設定・移行の案内の決定は 87.2。
+- **決めたこと**:
+
+| # | 件 | 決定 |
+|---|---|---|
+| 1 | 大きさ | 高さを書かない。1 行の部品は「行の高さ `round(1.5em, 1px)` + 上下の `--ric-space` + 枠 1px」。左右の余白は `--ric-space` + 行の余り (アイコンだけのボタンは正方形)。16 種が同じ高さ (`tests/browser/uiControlHeights.test.ts`) |
+| 2 | 文字の大きさ | テーマは持たない。部品はページの文字を受け継ぐ (ブラウザの既定 16px なら 1 行の部品は 42px。alpha.54 は 14px で 36〜37px) |
+| 3 | テーマの指定 | `createTheme({ palette, style })` と `applyTheme(el, 同じ)` だけ。`density`・`fontSize`・`vars` は削除。互換の処理は持たない。渡すと開発用のビルドが知らない指定として知らせる |
+| 4 | パレット | `'auto'` を足す (`color-scheme: light dark`、OS の明暗に従い、変わればその場で変わる)。既定は `light` のまま |
+| 5 | 値の置き場所 | パレットの値と変数の既定値は CSS (`:where(:root)` と `:where([data-ricdom-theme="…"])`、詳細度 0)。テーマは属性と `style` を書くだけ。変数は 41 → 15 (SPEC §8 の表)。線・薄い文字・入力欄の地は `currentColor` から作る |
+| 6 | ボタンの `size` | 廃止 (試作の報告の案 a)。開発用のビルドがページごとに 1 回知らせる。小さくするのは CSS (行に `fontSize: '.85em'` と `--ric-space: .25em`) |
+| 7 | ブラウザの下限 | Chrome・Edge 123、Firefox 120、Safari 17.5 (`light-dark()` が決める)。相対色の無い Firefox 120〜127・Safari 17.5〜17.x は、強調の地の上を白にする (`@supports not`) |
+| 8 | 並べる | `uiRow` は折り返す。行の中の select は中身の幅 |
+| 9 | パネルの影、cyber のパネルの飾り | あきらめる (戻すと変数が 1〜2 個増える) |
+| 10 | 利用アプリのための読み替え | 本体に入れない。書き換える所を移行の案内に書く (CHANGELOG の alpha.55) |
+| 11 | `@layer`、基本の色 7 個の名前 | `@layer` は使わない (§58)。名前は変えない |
+| 12 | 浮かぶ面の動き | 1 種 (薄く + 0.96 倍)。toast の横から入る動きと menu の縦に伸びる動きは無くす |
+| 13 | 強調の地の上の文字 | 強調の色の相対輝度から、使う規則の中で白か黒を選ぶ (0.179 が境)。`--ric-color-accent-fg` は任意の指定として残す (書けば勝つ) |
+| 14 | 強調の色で書く文字 | 足りない分だけ暗く (明るい配色) / 明るく (暗い配色) して 4.5:1。色の向きは変えない。cyber のピルのタブの帯の地を変える |
+| 15 | 0.7 秒の保険 (試作の報告の「決めていただきたいこと」7) | alpha.53 で保険そのものを無くした (§85)。長い `--ric-duration` も途中で切れない |
+
+### 87.2 段階 2 の追加の決定 (2026-12-20)
+
+e88d2ca (B 案) のあとのオーナー決定。
+
+- **押したときの 1px は中身だけ** (オーナー「ボタンを押したときに1px沈む動きが気に入りました。ラジオボタン、チェックボックス、セレクト、タブ、メニューなど、押す操作をする部品は、押している間だけ1px沈むという共通の操作ルールに統一してください。周囲のレイアウトや既存のアニメーションに影響を与えないこと、マウス・タッチ・キーボード操作への配慮もお願いします。」「押したときに1px沈む表現については、見た目が移動してもクリック判定領域は変わらないことを原則としてください。」): 部品の箱 (枠・地・大きさ・位置) は動かさず、押している間だけ上の余白を 1px 増やし下の余白を 1px 減らす (`--ric-press`、部品の規則が 0px を書き、押した部品が 1px を書く)。余白が 1px 未満なら減らせる分だけ。link のボタンは透明な枠の上下の太さ、splitter のたたむボタンは中の矢印 (span) の translate、select の矢印は地の絵の位置。e88d2ca の translate と `::after` の当たりの帯は無くした。押せる範囲が動かないので、上の端の行を押して離しても click がその部品に届く (CI の Firefox で、e88d2ca の形は親に届いた)。アプリが部品の padding を書くと、その部品は沈まない (大きさはアプリの値のまま)。無効の部品と inert の中は沈まない。
+- **iOS の :active** (オーナー「iPhone・iPadへの対応は案aで進めてください。スクロールへの影響、unmount時の解除、アプリの独立性に配慮してください。」): `createApp` がアプリの描く場所 (マウント先と、`portalTo` の中のこのアプリの入れ物) に、何もしない `touchstart` の受け手を `{ passive: true }` で 1 つずつ置き、`unmount()` で外す。document と window には置かない。コアに置く理由: ricdom/ui には、どのアプリも必ず通る「アプリの始まりと終わり」が無い (部品を登録しないアプリもある) ので、アプリの数と一致させられるのは createApp だけ。アプリが自分で書いた `:active` も指で効く。部品ごとには置かない (受け手が部品の数だけ増える)。コアの gzip は 5,590 → 5,626 B (+36 B。版の文字列 alpha.55 を入れた配布用のビルドで測った)。jsdom で、置き場所・passive・外す・ほかのアプリに触らないことを確かめる (tests/touchActive.test.ts)。
 - **動きを減らす設定で明滅しない** (オーナー「OSの「動きを減らす」設定については、明滅への置き換えには慎重です。静止状態でも処理中であることが分かる表現を検討してください。」): 終わりの分からない uiProgress は棒全体に止まった斜めの縞、回るアイコン (`spin`) は回転を止めて輪の向きに濃さを変える (`mask-image: conic-gradient(…)`。どのアイコンでも効く)。e88d2ca の `ric-busy` (濃さを変え続ける) は無くした。読み上げ (role・aria) は変えない。
-- **コントラスト 4.5:1** (地のいちばん暗い所で計る。`_drafts/css-2026-12/phase2/contrast_round2.txt`): aqua の中だけ、強調の色で書く文字の y を 0.15 → 0.115 以下に (aqua の地は半透明で、下のグラデーションの #7ab8e8 の上で相対輝度 0.79。リンクの最小 3.89 → 4.69、sRGB の外の色を含む 122 色)。CSS からは下のグラデーションが見えないので、パレットの名前で分ける (変数は足さない)。選んでいないタブの文字は `--ric-color-fg-muted` と文字色の 7:3 (既定の配色で文字色の 75%。ピルの選んでいないタブ teal 4.23 → 5.77、aqua 3.76 → 4.97)。あわせて、e88d2ca で下線のタブのいまのタブが強調の色にならず薄い文字になっていた (TABS_CSS の規則が ACCENT_CSS に勝っていた) のを直した。aqua の地の上の `--ric-color-fg-muted` そのもの (引用・補足の文字) は、いちばん暗い所で 4.1 前後のまま (再検討の条件: aqua の薄い文字が読みにくいという報告、または資料でコントラストの約束を全部の文字に広げるとき)。
+- **コントラスト 4.5:1** (地のいちばん暗い所で計る。`_drafts/css-2026-12/phase2/contrast_round2.txt`): aqua の中だけ、強調の色で書く文字の y を 0.15 → 0.115 以下に (aqua の地は半透明で、下のグラデーションの #7ab8e8 の上で相対輝度 0.79。リンクの最小 3.89 → 4.69、sRGB の外の色を含む 122 色)。CSS からは下のグラデーションが見えないので、パレットの名前で分ける (変数は足さない)。選んでいないタブの文字は `--ric-color-fg-muted` と文字色の 7:3 (既定の配色で文字色の 75%。ピルの選んでいないタブ teal 4.23 → 5.77、aqua 3.76 → 4.97)。あわせて、e88d2ca で下線のタブのいまのタブが強調の色にならず薄い文字になっていた (TABS_CSS の規則が ACCENT_CSS に勝っていた) のを直した。
+- **移行の案内で、alpha.54 の文字の大きさを再現する書き方** (オーナー「移行ガイドで従来の文字サイズを再現する方法は、14px固定よりも0.875remを優先して紹介してください。」): 先に `createTheme({ style: { fontSize: '0.875rem' } })` を書き、`'14px'` はページに従わない書き方として後に書く (CHANGELOG・SPEC §8・GUIDE §6)。
+
+### 87.3 確かめたこと (事実)
+
+- **高さ**: 1 行の部品 16 種が同じ高さ。Chromium 140・Firefox 141・WebKit 26 の CI で確かめる (`uiControlHeights.test.ts`)。Linux の WebKit では日付と時刻の欄が 2px 高かった (44px)。値の箱 (`::-webkit-date-and-time-value`) の上下 1px の margin と、中の欄の 1px の padding を 0 にして 42px (12b859e・66967b6。Windows の WebKit には日付の欄が無いので、この PC では見えない)。
+- **移行の書き方を測った** (Chromium 140・WebKit 26、dist の CSS、2026-12-20): テーマに `fontSize: '0.875rem'` で、ボタンと入力欄は 37.00px (文字 14px)。行に `fontSize: '.85em'` と `--ric-space: .25em` で 28.78px (ページ 16px) / 25.94px (ページ 14px)。2 つのブラウザで同じ値。
+- **強調の地の上の文字**: 122 色 × 明暗で、白と黒のうちコントラスト比が大きいほうを選ぶ (SPEC §8)。強調の色で書く文字は、aqua を除く 6 パレットの地で最小 4.51:1、aqua のいちばん暗い所で 4.69:1。
+- **大きさ (gzip、Node の zlib の既定)**: `ricdom.iife.min.js` 5,590 → 5,626 B、`ricdom-ui.iife.min.js` 26,278 → 24,279 B、`ricdom-ui.css` 5,529 → 5,943 B (パレットが CSS に入った)、`ricdom-md-editor.iife.min.js` 5,927 B (変わらず)。
+- **Firefox のボタンは Space で `:active` にならない** (Mozilla bug 68851。CI の Firefox 141 で沈まなかった)。チェックボックスとラジオは沈む。テストは「Space で `:active` になるか」をブラウザで調べて、沈む側と沈まない側の対にした (`uiPressSink.test.ts`)。
+
+### 87.4 見送りと、再検討の条件
+
+| 件 | いま | 再検討の条件 |
+|---|---|---|
+| aqua の薄い文字 (`--ric-color-fg-muted`、引用・補足・placeholder) | 下のグラデーションのいちばん暗い所で 4.1:1 前後のまま。リンク・タブ・強調の地の上の文字は 4.5:1 以上 | aqua の薄い文字が読みにくいという報告、または資料でコントラストの約束を全部の文字に広げるとき |
+| iOS の `:active` | `touchstart` の受け手を置いたが、iOS では動かしていない (公開されている資料による。WebKit の bug 138816 など) | iOS の実機か Simulator で確かめられるとき、または iOS で押した表示が出ないという報告 |
+| Firefox で Space を押している間のボタン | 沈まない。`:active` の代わりを JavaScript で作らない (キーの扱いを部品ごとに持つことになる) | Mozilla bug 68851 が直ったとき (テストの沈む側が自動で走る)、または Firefox のキーボードの利用者からの報告 |
+| アプリが部品の padding を書いたときの沈み | 沈まない (大きさはアプリの値) | 押したときの余白を別の変数で受け取る形の要望 |
+| 相対色の無いブラウザの代わりの値 (白い文字など) | 古い版 (Firefox 120〜127、Safari 17.5〜17.x) で動かしていない | その版の利用者からの報告、または確かめる環境ができたとき |
+| パネルの影、cyber のパネルの飾り | 無い | 戻してほしいという要望 (変数が 1〜2 個増える) |
+| ボタンだけの大きさの指定 (試作の報告の案 c: 文字と余白を一緒に変える `size`) | 持たない | 行ごとの指定では書けない例が、移行で出たとき |
+| 古い変数の読み替え (互換の処理) | 持たない (移行の案内の表で足りる) | 利用アプリの移行で、書き換えの量が問題になったとき |
+| 確かめていないこと | 強制カラーの画面、画面の倍率、印刷、右から左の言語、本物の Safari (Mac・iPhone) | それぞれの報告、または正式版の前の確認 |
+
+- 主ボタンの文字のコントラストの最小は 4.62:1 (`#767676`)。段階 2 で、122 色 × 7 パレット × Chromium・WebKit を測った値。
+- **次の作業** (オーナー「CSSの再設計が完了した段階で、正式版に向けた破壊的変更と未解決事項の棚卸しを改めてお願いします。未検証の描画中のunmountと、複数アプリ間の描画についても、正式版までの確認事項に含めてください。」): alpha.55 の公開のあとに、正式版に向けた棚卸しをする。
 
 ## 86. 2.0.0-alpha.54: toast の `clear()`、と この版で決めたことの一覧 (2026-12-20)
 
@@ -495,7 +547,7 @@ e88d2ca (B 案) のあとのオーナー決定 4 件。
     - 提案: 2.0.0-alpha.51 で、llms.txt と llms-full.txt の完成したページをすべて開発用のファイル (`.iife.js`) にし、最初の例の直後に 1 文「console に `ricdom: ` で始まる知らせが無くなったら、公開する物では `.min` を足す。動きは同じ」を置く。llms-full.txt の今の 1 文はこれに置き換える (文は増やさない)。サイトのトップの 2 つ目の例は llms.txt の最初の例と同じ、とテストで決めているので一緒に変わる。`check:llms` は「書いてあるとおり (開発用) で警告 0」と「`.min` に差し替えても動く」の両方を見る形にする。README (人向け) の最初の例をそろえるかは、オーナーの判断。
   - **公開前の読み直しで見つけた古い案内 (項目 3)**: README (英・日) と GUIDE・SPEC の「規則 2」が、「作る・変える・描くは同じ呼び方」「`s.dialog.open = true` (または `s.dialog({ open: true })`)」と、呼ぶ形を並べて案内していた。CHANGELOG の「廃止予定」と食い違うので、「作る・描くは呼ぶ、変えるは代入」に直し、GUIDE と SPEC には呼ぶ形が廃止予定であることを書いた。README は npm のページに出て、公開のあとは直せない。
 - **物差しの追加 (オーナー、2 通目)**: 「今後のAIによる開発実験では、APIの誤用だけでなく、既存機能の不要な再実装や、ライブラリが持つ情報の転記も改善対象として評価してください。」
-- **次の設計課題 (オーナー、alpha.50 の公開のあと)**: CSS 変数・テーマ・文字サイズ・密度の棚卸しと再検討。単位 (`px`・`rem`・`em`) の使い分け、ブラウザや OS の文字サイズの設定への対応、文字サイズと高さ・余白・角丸の連動、`fontSize` と `density` の役割、テーマが管理する範囲、変数の重複・統合・廃止、候補の一覧を公開する API のあり方。「現行仕様や後方互換性にとらわれず、あるべき姿から再検討してください。」「まずは調査と設計案の提示までとし、実装はその後に判断します。」`densities` と `fontSizes` の公開は、この結論まで保留。
+- **次の設計課題 (オーナー、alpha.50 の公開のあと)**: CSS 変数・テーマ・文字サイズ・密度の棚卸しと再検討。単位 (`px`・`rem`・`em`) の使い分け、ブラウザや OS の文字サイズの設定への対応、文字サイズと高さ・余白・角丸の連動、`fontSize` と `density` の役割、テーマが管理する範囲、変数の重複・統合・廃止、候補の一覧を公開する API のあり方。「現行仕様や後方互換性にとらわれず、あるべき姿から再検討してください。」「まずは調査と設計案の提示までとし、実装はその後に判断します。」`densities` と `fontSizes` の公開は、この結論まで保留。 → 結論は §87 (CSS の B 案、alpha.55。density と fontSize は廃止したので、`densities`・`fontSizes` は公開しない)
 - **見送り (条件つき、オーナー「その他の見送り項目は提案どおりで構いません。」)**:
   - 待ち合わせの関数をコアに入れる: 使ったのは 1 件。§71.4 の条件 (2 件) のまま。
   - 15 KB 程度の短い資料を足す: 資料の種類は増やさない。llms.txt を拡充した。
@@ -680,7 +732,7 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 5. **アプリを外したときのテーマの解除**: `createTheme` の `dispose` が、マウント先を当てる前の状態に戻す (72.5)。`app.unmount()`、`delete app.theme`、`app.theme = createTheme(…)` (古い方を外してから新しい方を当てる) のどれでも同じ。
 6. **複数のアプリの独立**: テーマを当てる先は `host.roots` (そのアプリのマウント先と、`portalTo` のときのアプリ専用の入れ物)。2 つのアプリは別のテーマを持ち、それぞれの dialog がそれぞれの色になる (実ブラウザで確認)。1 つのアプリを外しても、もう 1 つのテーマは残る。
 
-### 72.3 テーマは state に置く部品 `createTheme({ palette, density, fontSize, vars })`
+### 72.3 テーマは state に置く部品 `createTheme({ palette, density, fontSize, vars })` (alpha.55 で `{ palette, style }` に。§87)
 
 - **当てる先**: アプリのマウント先。自前の portal はマウント先の中にあるので、dialog・メニュー・toast にも届く (top layer に上がっても、CSS 変数の受け継ぎは DOM の親子に従う)。`portalTo` のときは、portalTo の要素の中に作るアプリ専用の入れ物 (`display: contents` の div) にも当てる。portalTo の要素そのものには当てない (ほかのアプリと共有しうる)。`document.body` には触らない。
 - **描かなくても効く**: `createToast` と同じ。置いた時点で当て、描くたびに当て直す (関数で渡した指定が state に従うため。同じ指定なら `applyTheme` は要素に何も書かない、§71.3)。
@@ -1432,7 +1484,7 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
   - **状態なしの純粋関数** (`value` 0〜1、省略で不定 / `label` / `children` = 補足の行 / `action` / `showPercent` / `barLabel`)。`app.use()` は要らない
   - **`<progress>` を使わず div + `role="progressbar"`**: `<progress>` の見た目・不定のときの動き・`prefers-reduced-motion` の扱いは UA 任せ。§51 の「見た目をブラウザ既定に預けない」に従い、幅・色・動きを ricdom-ui の CSS で決める。checkbox / select がネイティブ要素なのは操作 (キーボード・フォーム・モバイル) をブラウザに任せる利点があるからで、進捗棒は表示だけなのでその利点が無い
   - **読み上げ**: 値は `aria-valuenow` (不定なら属性なし)。`label` は `role="status"` で、文が変わったときだけ読まれる。**% は status の外で `aria-hidden`** (依頼元の実装は「文 (N%)」を status に入れていて、進むたびに読み上げが割り込む)。補足の行は role なし = 毎秒書き換えても読まれない (依頼の「経過秒は読み上げない」)
-  - **色**: 既定は既存トークン (塗り `--ric-color-accent`、地 `--ric-color-border`)。依頼の「テーマ変数に」は `--ric-progress-bar` / `--ric-progress-track` を `var(…, 既定)` の形で受ける。**パレットのキーには足さない** (全パレットが同じキー集合を持つ契約 (alpha.21 でテスト固定) を増やさない)
+  - **色**: 既定は既存トークン (塗り `--ric-color-accent`、地 `--ric-color-border`)。依頼の「テーマ変数に」は `--ric-progress-bar` / `--ric-progress-track` を `var(…, 既定)` の形で受ける。**パレットのキーには足さない** (全パレットが同じキー集合を持つ契約 (alpha.21 でテスト固定) を増やさない) (alpha.55 で `--ric-progress-bar` / `--ric-progress-track` は無くした。§87)
   - **不定**: 塗り (幅 40%) が左から右へ流れる。reduced-motion では止めて、棒全体を半透明で塗る (止まっていても「値が無い」と分かるように)。幅の transition も切る
   - **配置**: 見出しの行 (文 + %)・棒・下の行 (補足 + ボタン) の縦 3 段。文の箱は `flex: 1 1 0; min-width: 0` で折り返し、% とボタンは縮まない。枠や背景は持たない (囲みたければ `uiPanel` に入れる)
 - **入れなかったもの (再検討条件つき)**:
@@ -1696,7 +1748,7 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 - **実装・検証 (alpha.21)**: 統括の実ブラウザ実測で cyber → dark 後に `--ric-popup-bg` = `#111318` (dark の値)、`--ric-popup-blur` = `none`、非 `--ric-` の inline (`--app-x`、`width`) は保持、`data-ricdom-theme` = `dark`。scrollbar は computed `scrollbar-width: thin` + `scrollbar-color` にテーマ色。**エージェントの削除は `[data-ricdom-theme]` スコープだけで、`.ric-scroll-pane` にも同じ dead code (標準プロパティ + webkit 併記) が残っていた → 統括が同じ alpha で削除、テストは「stylesheet 全体に `::-webkit-scrollbar` が 1 つも無い」に強化** (エージェントは「スコープ外」として残す判断をしていた = 委任の範囲指定が狭かった)。unit 721 / browser 全 green / examples 8。ui IIFE 26,272 → 26,237B (キー統一 +98B、webkit 削除 −133B)、ui.css 6,973 → 6,848B、コア不変
 - 第 6 号は完了、回避策は alpha.21 でゼロ。テーマ 7 種対応は App-D / App-B の 2 アプリで報告済み
 
-## 38. テーマ 7 種対応の第 1 報 = App-D #16「`.ric-panel` が `--ric-color-bg` を見ていて透過レシピで面が消える」→ `--ric-panel-bg` (2026-09-17、2.0.0-alpha.20)
+## 38. テーマ 7 種対応の第 1 報 = App-D #16「`.ric-panel` が `--ric-color-bg` を見ていて透過レシピで面が消える」→ `--ric-panel-bg` (2026-09-17、2.0.0-alpha.20) (alpha.55 で `--ric-panel-bg` は無くなり、面は `--ric-color-control`。§87)
 
 - **報告**: 依頼と同日に 7 種すべて切替可 (⚙ 設定のラジオ)、既存 5 テーマ不変、Electron 透過あり (Win11 / Electron 42 / DPI 150%、`backgroundMaterial: 'acrylic'`)、unit 148 / E2E 11、公開用スクリーンショット 2 枚 (合成 4 銘柄、アイコン列除去)。アプリ側 CSS の変更は回避策 1 箇所のみ — ヘッダ・フッター・判定色セルは元から `rgba()` / `color-mix(…, transparent)` だったので無変更で可読
 - **#16 (実害確定)**: TUTORIAL §6 の透過レシピは `--ric-color-bg` を `transparent` にするが、`.ric-panel` の `background` が同じトークンを見ていたため**全パネルの面が一緒に消える** (computed `rgba(0,0,0,0)`、blur だけ残る)。glass は明るい壁紙なら偶然それらしく見えるが、**glass-dark は fg がほぼ白のまま面が暗くならず、明るい壁紙の上で文字が読めない** (最初のスクリーンショットがその状態)。§36 で「透明ウィンドウでもアプリが自分の背景の面倒を見る」と書いた一方で、ricdom 自身の面がページ背景トークンに依存していた = 自分の原則を自分が破っていた
@@ -1707,14 +1759,14 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 - **追報 (同日、alpha.20 取り込み) で #16 クローズ・回避策撤去**: 回避策 CSS 無しの同条件で alpha.19 / alpha.20 の vendor を差し替えて 7 テーマのパネル computed `background-color` を実測 → light / dark / cyber / aqua は前後同値、**glass `rgba(0,0,0,0)` → `rgba(255,255,255,0.45)`、glass-dark → `rgba(15,23,42,0.5)`**。「既存 5 テーマは 1px も変わらない」を consumer 実機でも裏取り。unit 148 / E2E 11。App-D の所感: パネル専用トークンを選んだ判断 (control に寄せると light の panel `#f9fafb` と control `#ffffff` がずれる) は提案時に見落としていた、実測で正しさを確認
 - **テスト設計の注意 (App-D 指摘)**: teal のように `--ric-panel-bg` が `linear-gradient(...)` だけのテーマは `background-color` が透明で `background-image` 側に入る (cyber / aqua の radial-gradient は末尾に solid 色があるので `background-color` に出る)。**グラデーションのテーマで `background-color` だけを見る assert は意味を持たない** → 面の存在を見るテストは glass / glass-dark に絞るか `background-image` も見る。v2 の browser テストは glass / glass-dark (alpha > 0) と light / dark (solid の同値) に絞っており、この罠を踏んでいない — 今後 teal / aqua に広げるときの前提として記録
 
-## 37. 全 consumer へのテーマ 7 種対応依頼と、依頼文の執筆で見つかった穴 → `--ric-theme` マーカー (2026-09-17、2.0.0-alpha.19)
+## 37. 全 consumer へのテーマ 7 種対応依頼と、依頼文の執筆で見つかった穴 → `--ric-theme` マーカー (2026-09-17、2.0.0-alpha.19) (alpha.55 で `--ric-theme` は無くなった。パレットの名前は属性 `data-ricdom-theme`。§87)
 
 - **ユーザー指示**: v2 に移行済みの全アプリに「テーマセレクタを入れて 7 種類に対応、Electron はウィンドウも透過」を依頼する。依頼文 `_announce_v2_glass_theme_request.md` (v1 リポジトリ、gitignored): 取り込み手順 / そのまま貼れる `uiSelect` 版セレクタ (`localStorage` 保存、`applyTheme` は `onchange` の中で明示的に呼ぶ = render とは別軸の副作用) / Electron の main・renderer 手順 / **アプリ側 CSS を透けさせる指針** (コンテナの不透明背景を外すか `var(--ric-color-control)`、`backdrop-filter` は浮遊面だけ) / 報告フォーマット (スクリーンショットは業務データなし、README・告知に使う)
 - **依頼文のサンプルを実 Chromium で検証して見つけた穴 2 件** (alpha.18 の状態): ①`data-ricdom-theme` 属性は常に空文字 (CSS が存在だけを見る設計) で、consumer が `[data-ricdom-theme="glass"]` で分岐できない。②Electron 手順の `createTheme('glass', {'--ric-color-bg':'transparent'})` は ThemeVars オブジェクトになるため、`prefers-reduced-transparency` の不透明フォールバックの対象外だった (文字列 `'glass'` のときだけ判定)。依頼文に「`[data-ricdom-theme="glass"]` で切替」「透明ウィンドウでも透明効果オフが効く」と書くには両方が要る
 - **修正 (alpha.19)**: 全 7 パレットに **`--ric-theme` マーカー変数** (値 = テーマ名、CSS からは一切参照しないデータ専用。`createTheme` は base を spread するので自動的に引き継ぐ)。`applyTheme` は解決した vars の `--ric-theme` から属性値と reduced-transparency 判定を引く (merge 順: base → consumer overrides → reduced overrides、reduced セットは `--ric-color-bg` を含まないので `transparent` が生き残る)。自前パレットで `--ric-theme` が無ければ従来どおり空文字。`exportTheme` で往復。**教訓: docs の手順 (createTheme で上書き) と実装の判定 (文字列比較) が別々に書かれると、手順どおりの consumer だけが機能を失う。「手順に書いた形」でテストを書く**
 - red-first 12 件 (マーカー ×7、属性値 ×4、createTheme 経由の reduced、往復)。unit 707 / browser 17 (glass + theme)。ui IIFE 26,164 → 26,204B (+40B)、コア不変
 
-## 36. glass テーマ (曇りガラス / Windows 11 Acrylic / iOS 半透明) (2026-09-17、2.0.0-alpha.18、ユーザー指示)
+## 36. glass テーマ (曇りガラス / Windows 11 Acrylic / iOS 半透明) (2026-09-17、2.0.0-alpha.18、ユーザー指示) (alpha.55 で `--ric-surface-blur` は `--ric-blur` に。§87)
 
 - **発端**: ユーザーの問い「iOS や Windows 11 の曇りガラスのように背景が透けるテーマは作れないか」→ 統括の見立て: **`aqua` が既にそれの半分** (コントロール `rgba(255,255,255,0.5)`、popup `--ric-popup-blur: blur(10px)`、panel も同じ blur トークン)。ただし blur が効くのは popup と panel だけで、dialog / toast / tooltip / dropdown / tweak は「半透明だがボケない」。**「何が透けるか」は 2 段階**: ①ricdom のページ背景 (CSS だけで完結) ②OS のデスクトップ・後ろのウィンドウ (Electron の `BrowserWindow` 側 `backgroundMaterial: 'mica' | 'acrylic'` / macOS `vibrancy` + body と `--ric-color-bg` を `transparent`。ブラウザ配布では原理的に不可)。**ユーザー決定: 作る。「実用になるかは置いておいて、Electron で背景が透けるアプリは映えるし話題になる」** = 採用の第一因 (発見性・話題性、adoption 監査) に効く投資として
 - **設計**: `glass` (明るい霜、`color-scheme: light`) と `glass-dark` (暗い霜) の 2 テーマ (light/dark と同じ対). 既定の `--ric-color-bg` は壁紙風グラデーション (素のブラウザでも成立させる)、Electron では `createTheme('glass', { '--ric-color-bg': 'transparent' })` で上書き。**新トークン `--ric-surface-blur`** (filter 式全体を持つ、既存 5 テーマは `none`) を **浮遊面すべて** (dialog / popup / dropdown / toast / tooltip / panel / tweak / inline menu) に `backdrop-filter` として通す。既存の `--ric-popup-blur` は `var(--ric-popup-blur, var(--ric-surface-blur, none))` の fallback 連鎖で温存。**入力欄・ボタン・表には blur を掛けない** (半透明のみ。`backdrop-filter` の GPU 負荷は要素数に比例 — App-D の 800 行テーブルで各セルにガラスは成立しない)
@@ -1806,7 +1858,7 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 
 - **移行実績**: v1 v0.4.5 → v2 alpha.9、5,647 行 + 906 check、**v2 のバグ 0 件**。自作トークナイザで識別子のみ 166 箇所を機械変換 (コメント・文字列・正規表現リテラルを保護)。統括者による独立検収記録 (技術的主張 6 件を dist で裏取り) 付き — パイロット報告の品質基準として参照する
 - **`spacious` は v1 でも無効値**: consumer は「v1→v2 の仕様差」と報告したが、v1 `ric_ui/context.js` の density も `comfortable / compact / tight`。v1 の頃から黙ってフォールバックしており、v2 の warn (alpha.7) が炙り出した (第 4 号の `density: 'md'` と同型、2 件目)。返信で訂正。**教訓: consumer の「v1 ではこうだった」も v1 ソースで裏取りする**
-- **`createDensity` / `createFontSize` 復活** (v1 `create_density` / `create_font_size`、値を返す純粋関数。§20 の原則)。consumer は detached div に applyTheme して変数を読み戻す、非公開の変数命名に依存した回避策を書いていた
+- **`createDensity` / `createFontSize` 復活** (v1 `create_density` / `create_font_size`、値を返す純粋関数。§20 の原則)。consumer は detached div に applyTheme して変数を読み戻す、非公開の変数命名に依存した回避策を書いていた (alpha.46 で削除、alpha.55 で density・fontSize の指定も削除。§87)
 - **IIFE は末尾で `globalThis.ricdom` / `globalThis.ricdomUI` に明示代入**: esbuild の bare `var ricdom=` は、関数スコープで eval するローダ (v1 の LZ 自己展開) では global に立たない。footer で +13B
 - **CSS 読込検知は `document.styleSheets` 走査に**: `<link href$=…>` と injectStyles のマーカーだけでは、生 CSS を `<style>` にインラインする単一ファイル配布で false positive。「規則が実在するか」を見る
 - **dev / production の IIFE を 2 本に** (`.iife.js` = 警告あり・非 minify、`.iife.min.js` = production)。React の development/production と同じ形。README に 1 行
@@ -1846,7 +1898,7 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 
 - **移行実績**: v1 v0.3.37 → v2 alpha.5、**部分的** (1 機能のみ不可 = accordion を外から閉じる)。ricdom は右ペイン 1 木 (アコーディオン 5 節 + 表 2 + 散布図 SVG、部品呼び出し 251 箇所、9 部品のみ、portal 系不使用)。**アダプタ 1 ファイルが先にあった**ため機械変換は `ctx`→`children` 1 種類 295 箇所、呼び出し側は 1 文字も変えず。差分全行を逆変換して突合 (不一致 0)。テスト 1,654 件・全スイート 277 秒
 - **`createAccordion` に controlled モード** (`open: Record<id, bool>` + `onToggle(id, nextOpen, nextMap)`)。**`setOpen()` は作らない** — 外部制御の canon は controlled 1 つ、`createTabs` (`active` + `onChange`) と一貫。`nextMap` は「uncontrolled ならこうなっていた」次状態 (`multi: false` なら現在の items 全 id から作った他閉じ map) で、consumer は代入するだけ。controlled + `onToggle` 未指定はクリックで何も起きない (tabs と同規則)。`isOpen(id)` は両モードで有効。v1 の `_om` 私的プロパティ直接操作の公式代替
-- **`applyTheme` の無効な theme / density / fontSize を dev で `console.warn`** (有効値一覧 + 使う既定値)。挙動 (既定へのフォールバック) は変えない。consumer が `density: 'md'` (無効) を v1 から気づかず持ち越していた実例。dev ゲートは UI 側の `isDevMode` (コアへの実行時依存ゼロは維持)
+- **`applyTheme` の無効な theme / density / fontSize を dev で `console.warn`** (有効値一覧 + 使う既定値)。挙動 (既定へのフォールバック) は変えない。consumer が `density: 'md'` (無効) を v1 から気づかず持ち越していた実例。dev ゲートは UI 側の `isDevMode` (コアへの実行時依存ゼロは維持) (alpha.55 で density・fontSize は無くなり、渡すと知らない指定として知らせる。§87)
 - **移行ガイドの穴 (docs)**: (1) 対応表の `app.use()` セルに `setup` が無く、表どおりに書くと初回 render で未登録 error を必ず 1 回踏む → setup を明記し、v1 の state キー ↔ setup 内 use の 1 対 1 例を追加。**仕組み (未登録 = error + 未描画) は consumer も「絶対に残して」と評価、変えない** (2) `applyTheme` が塗るのは bg / fg / font-size のみ、`padding` / `overflow` / `box-sizing` は塗らない (テーマ要素 = ページ全体とは限らない) → 補償 CSS のスニペット (3) スクロールバー: 既定値は v1 v0.4.2 以降と同一、変わったのはスコープ。ただし v0.3.x からの移行者には既定値も変わって見える (v0.3.x は常時透明・hover でアクセント) と両方書く (4) 機械変換の取りこぼし 2 形 (ES2015 短縮記法 `{ …, ctx }` と後付け代入 `node.ctx =`、壊れ方は静か) と「`ctx` を使うが ricdom の木ではない vnode 層」の併存 → リポジトリ全体に変換をかけない (5) **推奨手順「まず v1 依存を 1 ファイル (アダプタ) に寄せてから移る」** — 第 3 号・第 4 号がこれで手の量を 300 行台に抑えた
 - 第 4 号の「良かった点」7 件 (未登録 error / CSS 1 枚 + warn / setup / data-ricdom-role 全部品 / gap 復活 / renderNow・nextRender の契約 / エラーの「✅ 例:」) は据え置き対象
 - コア未変更 (gzip 5,169B)、ui gzip 23,649→23,949B。unit 537 / browser 104。パイロット 4 アプリで計 28 件 (第 4 号 = API 1 + warn 1 + docs 5)
@@ -1857,7 +1909,7 @@ createApp('#app', { theme: createTheme({ palette: 'light', density: 'comfortable
 
 - **移行実績**: v1 v0.4.2 → v2 alpha.5。RicDOM で描くのは再生パネル 1 枚 (3D/2D は three.js / 生 SVG で非依存) という**極小利用**。前段で v1 依存を `mount_ui()` 1 関数に隔離するリファクタを v1 のまま独立コミット → v2 化は「アダプタ 2 行 + 機械変換 40 行」、計約 35 分。**検証方法 (移行前後で同じ computed style probe を全要素・両テーマで採取して比較) は他 consumer への推奨手順として採用**
 - **portal の空要素が flex/grid の gap に数えられる**: コアは `portalTo` 無指定で target 末尾に portal 要素を常に置く (§3.5、変更しない)。UI CSS に `[data-ricdom-role="portal"]:empty { display: none }` を追加 (consumer 提案 (a))。子が入れば `:empty` が外れる。`display: contents` は不採用 — Electron consumer が portal の box に `-webkit-app-region: no-drag` を当てる SPEC §7 脚注と衝突し、a11y ツリーの既知の癖もある。コアのみ (UI CSS なし) の利用者は同じ 1 行を自分で入れるか `portalTo` (SPEC §7 FACT)。再検討の条件: コアのみ利用者から同じ実害報告が来たら、コア側で `hidden` の切替を実測して検討 (残り 31B)
-- **`applyTheme` は `font-size` も塗る**: `[data-ricdom-theme]` の規則に `font-size: var(--ric-font-size)` を追加。§21 の bg/fg と同じ v1 `.ric-page` パリティ。「`fontSize` オプションが panel/md-pre 以外では無効」は docs からも読めない穴だった。**既存 v2 consumer の見た目が変わりうる変更** (テーマ要素直下のテキストが 16px→14px) なので CHANGELOG は Changed、移行プロンプト B-13 に追記
+- **`applyTheme` は `font-size` も塗る**: `[data-ricdom-theme]` の規則に `font-size: var(--ric-font-size)` を追加。§21 の bg/fg と同じ v1 `.ric-page` パリティ。「`fontSize` オプションが panel/md-pre 以外では無効」は docs からも読めない穴だった。**既存 v2 consumer の見た目が変わりうる変更** (テーマ要素直下のテキストが 16px→14px) なので CHANGELOG は Changed、移行プロンプト B-13 に追記 (alpha.55 でやめた。テーマは文字の大きさを持たない。§87)
 - **`.ric-button` の詳細度低下 (0,2,0 → 0,1,0) で consumer の CSS が初めて効くようになった**件は v2 が正しい (§9 単一クラス方針)。対応なし、注意点として記録
 - 極小利用の consumer が「部品を 1 つも portal しない」「テーマ要素の直下にテキストを置く」という、フル利用の第 1・2 号では踏まない経路を通した。パイロットは用途の違うアプリで直列に回す意味の実証 (第 1 号: tweak / 第 2 号: portal 系フル / 第 3 号: 極小 + file://)
 - コア未変更 (gzip 5,169B)、ricdom-ui.css 5,661→5,686B。unit 526 / browser 103。パイロット 3 アプリで計 23 件

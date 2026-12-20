@@ -834,6 +834,9 @@ own container inside that element (§7).
 - Afterwards the handle still stores what you assign (`app.count = 1` is kept), but nothing
   renders, `renderNow()` does nothing, and calling a part logs the "not registered" error of §6.
 - A new `createApp` on the same `target` works.
+- It also removes the passive `touchstart` listener that `createApp` put on `target` (and, with
+  `portalTo`, on the app's container) so that iOS applies `:active` (`2.0.0-alpha.55`, §10.1,
+  pressed parts).
 
 ### FACT: `app.render = fn` is a sanctioned two-stage wiring pattern (2.0.0-alpha.8)
 
@@ -1532,8 +1535,10 @@ browser's 16px, a one-line control is 42px high.
 
 A theme has no font size: the components take the font size of the page. Smaller controls are
 written with CSS: `style: { fontSize: '.85em', '--ric-space': '.25em' }` on a theme, a `uiRow`, a
-panel or any element. Up to `2.0.0-alpha.54` a theme set 12 / 14 / 16px (`fontSize`) and 36 / 28 /
-22px control heights (`density`), and `uiButton` had `size`.
+panel or any element (a row at 16px: 29px controls). Up to `2.0.0-alpha.54` a theme set 12 / 14 /
+16px (`fontSize`, 14px by default) and 36 / 28 / 22px control heights (`density`), and `uiButton` had
+`size`. `style: { fontSize: '0.875rem' }` on the theme gives the default size of alpha.54 (14px
+text, 37px controls) when the page has the browser's 16px.
 
 ### FACT: the text on the accent color is black or white (`2.0.0-alpha.55`)
 
@@ -1563,9 +1568,14 @@ and headings in the md editor uses the accent color, darkened (light color schem
 default accents (`#2563eb`, `#60a5fa`) are already readable and stay the same within 2 of 255 per
 channel. For the 122 accent colors above, on the page background of `light`, `dark`, `teal`, `cyber`,
 `glass` and `glass-dark`, every link text is at least 4.5:1 (lowest 4.51:1); with the accent color as
-it is, as up to `2.0.0-alpha.54`, 59 to 76 of them were below. On the darkest color of `aqua`'s
-gradient it is not enough (lowest 3.89:1; the same 87 colors are below 4.5:1 with or without the
-change). Browsers without relative colors use the accent color as it is.
+it is, as up to `2.0.0-alpha.54`, 59 to 76 of them were below. Inside `aqua`, whose background is
+translucent over a gradient, the luminance is at most 0.115: over the darkest color of the gradient
+(`#7ab8e8`) the lowest is 4.69:1 (3.89:1 with 0.15). Browsers without relative colors use the accent
+color as it is.
+
+The text of tabs that are not selected is `--ric-color-fg-muted` mixed 7:3 with the text color, and
+is at least 4.5:1 on the darkest background of every palette. `--ric-color-fg-muted` itself
+(secondary text, placeholders, quotes) is about 4.1:1 on the darkest part of `aqua`'s gradient.
 
 ### FACT: a theme owns only the inline properties it wrote (`2.0.0-alpha.21`, changed in `2.0.0-alpha.55`)
 
@@ -1634,9 +1644,15 @@ not used.
 |---|---|
 | `createTheme({ palette: 'dark', vars: { '--ric-color-accent': '#be185d' } })` | `createTheme({ palette: 'dark', style: { '--ric-color-accent': '#be185d' } })` |
 | `density: 'compact'` | `style: { '--ric-space': '.25em' }` |
-| `fontSize: 'sm'` | `style: { fontSize: '13px' }` (or any size) |
+| `fontSize: 'md'` (the default, 14px) | `style: { fontSize: '0.875rem' }`: 14px text and 37px controls when the page has the browser's 16px. `style: { fontSize: '14px' }` gives the same size without following the page |
+| `fontSize: 'sm'` (12px) / `'lg'` (16px) | `style: { fontSize: '0.75rem' }` / nothing |
+| `density: 'tight'` | `style: { '--ric-space': '1px' }` |
 | `uiButton({ size: 'sm' }, …)` | `uiButton({ style: { fontSize: '.85em' } }, …)`, or the row: `uiRow({ style: { fontSize: '.85em', '--ric-space': '.25em' } }, …)` |
 | `vars: { '--ric-color-bg': 'transparent' }` (Electron) | `style: { background: 'transparent' }` |
+| `var(--ric-color-accent-fg)` in app CSS | the palettes no longer set it, so it has no value unless set (`color: var(--ric-color-accent-fg)` inherits the text color). `var(--ric-color-accent-fg, …)` with a fallback; the components compute `color(from var(--ric-color-accent) xyz-d65 clamp(0, (.179 - y) * 999, .9505) clamp(0, (.179 - y) * 999, 1) clamp(0, (.179 - y) * 999, 1.089))` (black or white) |
+
+The variables that are gone, and what to read instead, are listed in `CHANGELOG.md`
+(`2.0.0-alpha.55`, "Migration guide").
 
 ### FACT: an unchanged theme writes nothing (`2.0.0-alpha.46`)
 
@@ -1741,7 +1757,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 ricdom is in alpha, so the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
@@ -1760,11 +1776,31 @@ app's state, §6), `ricdom/ui` logs one `console.warn` (not per-component, once 
 Selectors are simple single-class rules (`.ric-button`, `.ric-dialog__header`, …) — no ID
 selectors, no compounded specificity beyond what a given component
 strictly needs (e.g. `.ric-tabs__tab--active`). Two rules use `!important`:
-`.ric-popup__item { display: flex !important }` (the items of a menu) and
 `.ric-select > button { all: unset !important; display: contents !important }` (§10.1, the
-`uiSelect` FACT). Overriding any other rule from your own
+`uiSelect` FACT) and, under `prefers-reduced-motion: reduce`, `* { --ric-duration: 0s !important }`
+(§10.3, reduced motion). Up to `2.0.0-alpha.54` the items of a menu had
+`display: flex !important`. Overriding any other rule from your own
 stylesheet loaded after `ricdom-ui.css` (or after the `<style>` that `injectStyles()` inserts)
 needs no more specificity than the rule itself.
+
+### FACT: the browsers that `ricdom-ui.css` needs (`2.0.0-alpha.55`)
+
+Chrome and Edge 123, Firefox 120, Safari 17.5 or later. The limit is `light-dark()` (the light and
+dark values of the colors); the CSS also uses `color-mix()` and the `lh` unit, which these versions
+have. Some features have a fallback in the versions that lack them:
+
+- **Relative colors** (`color(from …)`; not in Firefox 120–127 and Safari 17.5–17.x): the text on
+  the accent color is white (or `--ric-color-accent-fg`), a tooltip's text is `--ric-color-bg`, and
+  text in the accent color is the accent color as it is (an `@supports not` block). These
+  fallbacks have not been run in those versions.
+- `round()` (Chrome 125): without it the line height is `1.5` and is not rounded to a whole pixel.
+- `appearance: base-select`: without it the opened list of a select is the system's (§10.1).
+- `@starting-style` (Firefox 129) and transitions of `display` (§10.3), `Element.moveBefore` (§2.2), `field-sizing` (§10.1),
+  `scrollbar-color` (§8) and `backdrop-filter`: without them the motion, the blur or the look is
+  missing, and nothing else changes.
+
+The tests run in Chromium 140, Firefox 141 and WebKit 26 (CI). The core (`ricdom`) uses ES2020 and
+no CSS.
 
 ---
 
@@ -2100,7 +2136,7 @@ pressed parts: `uiRange` and the splitter's divider (they are dragged), fields (
 | Component | Notes |
 |---|---|
 | `uiCol(props?, ...children)` | Vertical flex container. `gap?: string \| number` (a number is px) writes to `style.gap`. No color/background of its own — inherits theme from an ancestor `applyTheme`d element |
-| `uiRow(props?, ...children)` | Horizontal flex container. Same `gap` as `uiCol`. Children are vertically centered (`align-items: center`) and do not wrap; anything else is plain CSS in `style` (`alignItems: 'stretch'`, `flexWrap: 'wrap'`, `justifyContent`) |
+| `uiRow(props?, ...children)` | Horizontal flex container. Same `gap` as `uiCol`. Children are vertically centered (`align-items: center`) and wrap to the next line when they do not fit (`flex-wrap: wrap`, `2.0.0-alpha.55`; up to alpha.54 they did not wrap). In a row, inputs, ranges, color inputs and progress bars share the free width (`flex: 1 1 8em`), and a select is as wide as its content. Anything else is plain CSS in `style` (`alignItems: 'stretch'`, `flexWrap: 'nowrap'`, `justifyContent`) |
 | `uiGrid(props?, ...children)` | CSS grid. `columns`/`rows`: a number expands to `N` × `1fr`; a string passes through to `grid-template-*` as-is; `'auto-fit 200px'`/`'auto-fill 120px'` expand to `repeat(auto-fit, minmax(200px, 1fr))`. `gap` is the same as `uiCol`/`uiRow` |
 | `uiPanel(props?, ...children)` | Surface/background/border container. `layout: 'col' \| 'row'`. `disabled: true` sets the native `inert` attribute (disables focus, click, and text selection on every descendant) — dims via `.ric-panel[inert]` CSS, not inline style |
 
@@ -2988,7 +3024,10 @@ An icon is data, not markup: `{ v?: string; s?: number | null; p?: string | stri
 (`v` = viewBox, default `'0 0 24 24'`; `s` = stroke width, omitted → 2, a number → that
 width, `null` → filled/no-stroke mode; `p` = one or more SVG path `d` strings).
 `uiIcon(descriptor, props?)` (`ricdom/ui`) turns a descriptor into an `<svg>` `RicNode` —
-`size` (default `'1em'`, follows the surrounding font size), `label` (present →
+`size` (without it the icon is 1em wide and, with `ricdom-ui.css`, one line high (`1lh`), so an
+icon-only button is as high as a button with text; with it, the width is `size` and the height at
+least `size`. Up to `2.0.0-alpha.54` the default was `1em` × `1em` with
+`vertical-align: -0.125em` inline), `label` (present →
 `role="img"` + `aria-label`; absent → `aria-hidden="true"` for a purely decorative icon
 next to text), `spin` (adds a CSS spin animation), `strokeWidth` (overrides
 `descriptor.s`). Icon color always follows `currentColor`.
@@ -3261,8 +3300,12 @@ script before both components render to avoid the mismatch entirely.
 
 
 
-### Theme tokens
+### Colors (`2.0.0-alpha.55`)
 
-Eight `--ric-md-*` CSS variables, defined for all seven bundled themes (§8):
-`--ric-md-heading`, `--ric-md-emphasis`, `--ric-md-link`,
-`--ric-md-url`, `--ric-md-code-bg`, `--ric-md-quote`, `--ric-md-marker`, `--ric-md-meta`.
+The colors of the editor are made from the theme's variables (§8), so they follow every palette:
+headings and links are the accent color made readable (§8), `**strong**` and `*em*` are
+`--ric-color-warning` mixed with the text color, markers, URLs, quotes and the metadata are
+`--ric-color-fg-muted`, and code has the text color at 8% behind it. Up to `2.0.0-alpha.54` each
+palette had eight `--ric-md-*` variables (`--ric-md-heading`, `--ric-md-emphasis`, `--ric-md-link`,
+`--ric-md-url`, `--ric-md-code-bg`, `--ric-md-quote`, `--ric-md-marker`, `--ric-md-meta`); they are
+gone.

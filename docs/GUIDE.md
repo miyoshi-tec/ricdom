@@ -40,7 +40,7 @@ One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
 <script>
   const { div } = ricdom.tags;
 
@@ -60,7 +60,7 @@ which has that code removed. The same pair exists for `ricdom-ui` and `ricdom-md
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
 (`import { createApp, tags } from 'ricdom'`). Native ES modules work without a bundler too, from
-`https://esm.sh/ricdom@2.0.0-alpha.54`.
+`https://esm.sh/ricdom@2.0.0-alpha.55`.
 
 For an app that has to work offline, or that should not depend on a CDN, keep your own copy
 of the files: see [Which way to load ricdom](#which-way-to-load-ricdom) below.
@@ -90,7 +90,7 @@ down, should carry its own copy.
 `node_modules/ricdom/dist/`:
 
 ```sh
-npm install --save-dev --save-exact ricdom@2.0.0-alpha.54
+npm install --save-dev --save-exact ricdom@2.0.0-alpha.55
 ```
 
 | File | What it is |
@@ -119,7 +119,7 @@ Then point `<script src>` and `<link href>` at your copies.
 **An Electron app without a bundler** can also skip the copy and point at the package
 directly (`<script src="../node_modules/ricdom/dist/ricdom.iife.js">`, and `.iife.min.js` in the
 app you package). In that case put
-ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.54`): packagers such as
+ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.55`): packagers such as
 electron-builder leave `devDependencies` out of the app.
 
 To run the sample pages in `examples/`, get the source and build it once: see the
@@ -277,9 +277,9 @@ warning is for.
 two-way case. Add the UI package:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.iife.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
 ```
 
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
@@ -633,8 +633,11 @@ createApp('#app', { theme: createTheme({ palette: 'auto' }) }, (s) => uiRow(
 - `style` is written on the element like an element's `style`: CSS variables and properties,
   `createTheme({ palette: 'teal', style: { '--ric-color-accent': '#e91e8c' } })`.
   The theme has no font size and no density: the controls take the font size of the page, and their
-  padding is `--ric-space`. For smaller controls: `style: { fontSize: '14px', '--ric-space': '.25em' }`
-  (on the theme, or on one `uiRow`). One-line controls side by side are equally high.
+  padding is `--ric-space`. With the browser's 16px a one-line control is 42px high. For smaller
+  controls: `style: { fontSize: '.85em', '--ric-space': '.25em' }` (on the theme, or on one `uiRow`).
+  One-line controls side by side are equally high. The size of `2.0.0-alpha.54` (14px text, 37px
+  controls) is `style: { fontSize: '0.875rem' }`; `'14px'` gives the same size without following
+  the page.
 - To save the user's choice, save `{ ...app.theme }` and assign it back:
   `Object.assign(app.theme, saved)`.
 
@@ -850,7 +853,8 @@ line({ class: 'gear-crosshair', x1: 0, y1: -10, x2: 0, y2: 10 })
 ```
 
 Plain browser apps with no native window still get a complete `glass`/`glass-dark` — the
-themes' built-in `--ric-color-bg` gradient is what the frost sits on, so the "transparent
+gradient that the palette paints on the themed element (a `background-image`) is what the frost
+sits on, so the "transparent
 window" steps above simply don't apply (same pilot: a `file://`-opened static page, 7/7
 themes, no app-side workarounds).
 
@@ -1153,10 +1157,10 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 `ricdom/ui`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-md-editor.iife.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-md-editor.iife.js"></script>
 ```
 
 `ricdomMdEditor.createUiMdEditor` is then available as its own global — see

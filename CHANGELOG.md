@@ -5,6 +5,213 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.55] — the CSS is rebuilt: sizes come from the text, a theme is `{ palette, style }`, pressed controls sink 1px
+
+### Who needs to change code
+
+- **Apps that give `density`, `fontSize` or `vars` to `createTheme` or `applyTheme`.** The three
+  options are removed, with no compatibility layer: the value is not used, and the development
+  build reports the option. Write `style` instead (see "Migration guide").
+- **Apps that give `size` to `uiButton`.** The prop is removed: the button is drawn at the normal
+  size, and the development build warns once per page. Make a row of controls smaller with CSS
+  (see "Migration guide").
+- **Apps whose layout counts on the size of `2.0.0-alpha.54`.** A theme no longer sets the font
+  size (it was 14px): the components take the font size of the page. With the browser's 16px a
+  one-line control is 42px high (36–37px before). To keep the size of alpha.54, write
+  `createTheme({ style: { fontSize: '0.875rem' } })` (14px text, 37px controls).
+- **App CSS that reads a variable that is gone** (`var(--ric-panel-bg)`, `var(--ric-surface-blur)`,
+  `var(--ric-popup-bg)`, `var(--ric-font-size)`, `var(--ric-gap-md)`, …). Nothing sets these any
+  more, so a declaration that reads one without a fallback acts as `unset` (the inherited or
+  initial value). The table in "Migration guide" gives the name to read instead.
+- **App CSS that reads `var(--ric-color-accent-fg)`** for text on the accent color. The palettes
+  no longer set it (the components choose black or white where they draw), so it has no value
+  unless the app sets it, and `color: var(--ric-color-accent-fg)` inherits the text color (see
+  "Migration guide").
+- **App CSS that sets the padding, the height or the font size of a component.** The height of a
+  control is no longer fixed: it follows the text and the padding. A rule that changes the padding
+  or the font size of a control now changes its height too, and a rule that sets the padding of a
+  pressable control stops its 1px press (see "Added").
+- **TypeScript**: the types `DensityName`, `FontSizeName`, `ThemeVars` and `UiButtonSize` are
+  removed.
+
+### Migration guide
+
+The options of the theme and of `uiButton`:
+
+| Up to `2.0.0-alpha.54` | Now |
+|---|---|
+| `createTheme({ palette: 'dark', vars: { '--ric-color-accent': '#be185d' } })` | `createTheme({ palette: 'dark', style: { '--ric-color-accent': '#be185d' } })` |
+| `fontSize: 'md'` (the default, 14px) | `style: { fontSize: '0.875rem' }` (14px when the page has the browser's 16px). For a size that does not follow the page: `style: { fontSize: '14px' }` |
+| `fontSize: 'sm'` (12px) / `fontSize: 'lg'` (16px) | `style: { fontSize: '0.75rem' }` / nothing (the browser's 16px) |
+| `density: 'compact'` (28px controls) / `density: 'tight'` (22px) | `style: { '--ric-space': '.25em' }` (30px at 14px) / `style: { '--ric-space': '1px' }` (25px at 14px). On the theme, or on any element: it applies inside that element |
+| `uiButton({ size: 'sm' }, …)` on most buttons of a toolbar | once on the row: `uiRow({ style: { fontSize: '.85em', '--ric-space': '.25em' } }, …)`. Buttons, inputs and selects of the row get smaller together and stay equally high (29px at 16px; 26px at 14px. A `sm` button was 22px next to 36px fields) |
+| `uiButton({ size: 'sm' }, …)` for one button | `uiButton({ style: { fontSize: '.85em' } }, …)` |
+| `vars: { '--ric-color-bg': 'transparent' }` (Electron transparent window) | `style: { background: 'transparent' }` (the page only; dialogs and panels keep their background) |
+| `uiIcon(icon, { size: 13 })` inside a small button | nothing: the icon is 1em wide and one line high by default, so it follows the text |
+
+The variables. The ones not listed (`--ric-color-fg`, `--ric-color-bg`, `--ric-color-accent`,
+`--ric-color-fg-muted`, `--ric-color-border`, `--ric-color-control`, `--ric-radius`,
+`--ric-shadow`, `--ric-duration`, `--ric-easing`) keep their names.
+
+| Gone | Read or write instead |
+|---|---|
+| `--ric-gap`, `--ric-gap-md`, `--ric-pad-x`, `--ric-pad-y` | `--ric-space` (the padding of controls; the components put twice it between items) |
+| `--ric-control-h` | no variable: a one-line control is `calc(1lh + 2 * var(--ric-space) + 2px)` high |
+| `--ric-font-size` | `1em` (the components inherit the font size) |
+| `--ric-panel-bg` | `--ric-color-control` |
+| `--ric-popup-bg` | `--ric-color-bg` |
+| `--ric-popup-blur`, `--ric-surface-blur` | `--ric-blur` |
+| `--ric-panel-shadow` | no variable: panels have no shadow. Floating surfaces use `--ric-shadow` |
+| `--ric-tooltip-bg` / `--ric-tooltip-fg` | `--ric-color-fg` / no variable (black or white, chosen from the background) |
+| `--ric-code-bg`, `--ric-md-code-bg` / `--ric-code-fg` | `color-mix(in srgb, currentColor 8%, transparent)` / the text color |
+| `--ric-md-heading`, `--ric-md-link` | `--ric-color-accent` (the components darken or lighten it as needed, see "Added") |
+| `--ric-md-emphasis` | `color-mix(in oklab, var(--ric-color-warning), currentColor 30%)` |
+| `--ric-md-url`, `--ric-md-quote`, `--ric-md-marker`, `--ric-md-meta` | `--ric-color-fg-muted` |
+| `--ric-scrollbar-thumb`, `--ric-scrollbar-thumb-hover` | no variable: write `scrollbar-color` (`ricdom-ui.css` uses `color-mix(in srgb, currentColor 30%, transparent) transparent`) |
+| `--ric-progress-bar` / `--ric-progress-track` | `--ric-color-accent` / `--ric-color-border`, set on the bar |
+| `--ric-theme` (the palette name as a value) | the attribute `data-ricdom-theme` of the themed element |
+| `var(--ric-color-accent-fg)` read by app CSS | `var(--ric-color-accent-fg, …)` with a fallback. The rule the components use: `color(from var(--ric-color-accent) xyz-d65 clamp(0, (.179 - y) * 999, .9505) clamp(0, (.179 - y) * 999, 1) clamp(0, (.179 - y) * 999, 1.089))` (black or white) |
+
+What looks different without any change in the app:
+
+- Controls are larger (42px at the browser's 16px, 36–37px before), and one-line controls of every
+  kind side by side are equally high. Gaps between items are twice `--ric-space` (16px at 16px; the
+  default `--ric-gap-md` was 12px).
+- Panels, the tweak panel and the accordion have no shadow, and their background is
+  `--ric-color-control` (white in `light`; it was `--ric-color-bg`). In `cyber`, panels lost their
+  own gradient and glowing frame.
+- Text on the accent color is black or white, whichever reads better: black on the primary button
+  of `aqua` (`#0284c7`; white before) and of `dark` (as before).
+- Dialogs, menus, popovers, toasts and tooltips open and close with one motion (fade and scale
+  from 0.96). A toast no longer slides in from the side, and a menu no longer grows downward.
+- A dialog without `width` is as wide as its content, from `min(22em, 90vw)` to `min(60ch, 90vw)`,
+  and scrolls past 90% of the screen height (it was `min(360px, 90vw)` wide). With `width`, it is
+  exactly `min(width, 90vw)`.
+- A `size: 'sm'` button is as large as the other buttons (see above).
+- `uiRow` wraps its items when they do not fit (at 360px nothing overflows), and a select in a row
+  is as wide as its content.
+- The open accordion header has no background of its own; the arrow shows that it is open.
+
+### Added
+
+- **Palette `'auto'`**: light or dark as the operating system is, changing with it
+  (`color-scheme: light dark`). `palettes` has eight names: `light`, `dark`, `teal`, `cyber`,
+  `aqua`, `glass`, `glass-dark`, `auto`.
+- **Pressed controls sink 1px.** While a button (every variant, menu items, icon-only buttons), a
+  tab, an accordion or tweak-folder header, the ✕ of a dialog or a toast, the collapse button of a
+  splitter, a select and its options, a color input, a checkbox or a radio (with its label) is
+  pressed, its content moves down 1px. The box, the hit area and the layout do not move: the top
+  padding grows by 1px and the bottom padding shrinks by 1px. It has no duration, so it is the
+  same with reduced motion and does not touch the open and close animations. A disabled control,
+  an item with `aria-disabled="true"` and anything inside `inert` do not sink. Ranges, the
+  splitter's divider (dragged) and text fields do not sink. A control whose padding the app sets
+  does not sink (its size stays the app's).
+- **Touch on iOS.** `createApp` adds one passive `touchstart` listener that does nothing to the
+  element it is mounted on (and, with `portalTo`, to the app's container there), and removes it
+  on `unmount()`. iOS Safari applies `:active` only under such a listener, so pressed controls and
+  the app's own `:active` rules show while a finger is down. It is not on `document`, so other
+  apps on the page are not touched.
+- **Text on the accent color is black or white, whichever has the higher contrast**, chosen where
+  it is drawn from the accent color's luminance (primary button, selected pill tab, selected
+  option of a select, the splitter's collapse button under the pointer; a tooltip does the same
+  over the text color). It is computed in each rule, so an accent color set by a CSS rule on an
+  inner element gets its own text color. `--ric-color-accent-fg` stays as an optional override:
+  set in a theme's `style` or by any CSS rule, it is inherited and wins.
+- **Text in the accent color is made readable**: the `link` button, the selected underline tab,
+  links in `uiMdPre`, and links and headings of the md editor darken the accent (light color
+  scheme) or lighten it (dark color scheme) only as much as needed to reach 4.5:1 on the page
+  background. The hue stays; the default accents do not change (within 2 of 255 per channel).
+  The text of the tabs that are not selected is also 4.5:1 or more in every palette.
+- **`--ric-color-success`, `--ric-color-warning`, `--ric-color-danger`**: the edges of toasts of
+  those variants (they were fixed colors) and, for `-warning`, `**strong**` in the md editor.
+- **Forced colors** (Windows high contrast): the primary button and the selected tab have a
+  `Highlight` frame.
+
+### Changed
+
+- **Sizes come from the text.** No control has a fixed height: a one-line control is its line
+  height (`round(1.5em, 1px)`) plus `--ric-space` above and below plus a 1px border, and its side
+  padding makes an icon-only button square. Buttons, inputs of every type, selects, checkboxes,
+  radios, ranges, color inputs, tabs and accordion headers are equally high (16 kinds, tested in
+  Chromium, Firefox and WebKit), and stay so when the font size or `--ric-space` changes. Up to
+  alpha.54 they were 28–37px with the default theme.
+- **A theme writes two things**: the attribute `data-ricdom-theme="<palette>"` and the keys of
+  `style` as inline style. The values of the palettes and the defaults of every variable are rules
+  in `ricdom-ui.css` (`:where(:root)` for the defaults, `:where([data-ricdom-theme="…"])` for a
+  palette, both with zero specificity). Up to alpha.54 a theme wrote about 30 variables from
+  tables in JavaScript. The theme variables went from 41 to 15 (SPEC §8 has the list).
+- **`--ric-color-border`, `--ric-color-fg-muted` and `--ric-color-control` are made from the text
+  color** (`color-mix()` with `currentColor`) unless a palette or the app sets them, so they follow
+  the text color wherever it changes. Light and dark values are chosen with `light-dark()` by the
+  `color-scheme` of the element.
+- **Floating surfaces have one motion** (opacity and scale from 0.96, in `--ric-duration` with
+  `--ric-easing`). The components move with the individual properties `translate`, `scale` and
+  `rotate` instead of `transform`, so an app's own `transform` on them adds to the motion instead
+  of replacing it.
+- **Reduced motion**: a busy `uiProgress()` shows still diagonal stripes over the whole bar, and a
+  spinning icon stands still with a ring of graded opacity (`mask-image`). Nothing blinks. Roles
+  and ARIA attributes are the same.
+- **`prefers-reduced-transparency`** is a media query in `ricdom-ui.css`: `glass` and `glass-dark`
+  follow a change of the setting at once (up to alpha.54 it was read when the theme was applied).
+- **`uiIcon` without `size`** writes only its width (1em) inline; the CSS makes it one line high.
+  An icon-only button is as high as a button with text. With `size`, the width is that size and
+  the height at least that size. The inline `vertical-align: -0.125em` and `height` are gone.
+- **`createDialog`**: without `width`, the dialog is as wide as its content (see "What looks
+  different"); with `width`, the CSS limits are not applied.
+- **`uiRow`** wraps (`flex-wrap: wrap`); in a row, inputs, ranges, color inputs and progress bars
+  share the free width and a select is as wide as its content.
+- **Tooltips** are the text color with black or white text over it (they had their own two
+  colors). Code blocks, inline code and the Markdown colors are made from the text, accent and
+  warning colors in every palette (they had eight values per palette).
+- **Scrollbars** in a themed element are `color-mix(in srgb, currentColor 30%, transparent)`.
+
+### Removed
+
+- `density`, `fontSize` and `vars` of `createTheme` and `applyTheme`; `size` of `uiButton` and the
+  classes `ric-button--sm` and `ric-button--lg`.
+- The variables `--ric-gap`, `--ric-gap-md`, `--ric-pad-x`, `--ric-pad-y`, `--ric-control-h`,
+  `--ric-font-size`, `--ric-panel-bg`, `--ric-popup-bg`, `--ric-popup-blur`, `--ric-panel-shadow`,
+  `--ric-surface-blur`, `--ric-tooltip-bg`, `--ric-tooltip-fg`, `--ric-code-bg`, `--ric-code-fg`,
+  `--ric-scrollbar-thumb`, `--ric-scrollbar-thumb-hover`, `--ric-progress-bar`,
+  `--ric-progress-track`, `--ric-theme` and the eight `--ric-md-*`.
+- The types `DensityName`, `FontSizeName`, `ThemeVars` and `UiButtonSize`.
+- The shadow of panels, the tweak panel and the accordion, and the gradient and glowing frame of
+  `cyber` panels.
+
+### Fixed
+
+- **Controls differed in height between browsers.** In alpha.54, selects and date and time inputs
+  were 2px higher in WebKit than in Chromium. Now every one-line control has the same height in
+  Chromium, Firefox and WebKit: WebKit's own margin and padding of 1px inside date and time inputs
+  are set to 0, the line height is `round(1.5em, 1px)` (WebKit rounds a fractional line height
+  down), and the arrow of a select is drawn by the CSS, with the same shape and place in every
+  browser.
+
+### Documented
+
+- **Browsers**: `ricdom-ui.css` needs Chrome and Edge 123, Firefox 120 and Safari 17.5 or later
+  (`light-dark()`). Firefox 120–127 and Safari 17.5–17.x have no relative colors: there the text on
+  the accent color is white (or `--ric-color-accent-fg`), tooltips use the page background color
+  for their text, and text in the accent color is the accent color as it is. These fallbacks have
+  not been run in those versions.
+- **Firefox does not put buttons (and tabs, which are buttons) in `:active` while Space is
+  held** (Mozilla bug 68851; Firefox 141 in CI), so they do not sink on Space there; releasing
+  Space still clicks. Checkboxes and radios sink. Chromium and WebKit sink on Space. Enter clicks
+  at once, with no pressed time, in every browser. ricdom does not imitate `:active` with
+  JavaScript.
+- **iOS has not been tested.** The `touchstart` listener follows WebKit's documented behavior
+  (WebKit bug 138816 and others); its place, `passive` and its removal are tested in jsdom.
+- On the darkest part of `aqua`'s gradient, `--ric-color-fg-muted` (secondary text, quotes) is
+  about 4.1:1. Links, tabs and the text on the accent color are 4.5:1 or more there.
+
+### Sizes
+
+- gzip: `ricdom.iife.min.js` 5,590 → 5,626 B (+36 B: the `touchstart` listener),
+  `ricdom-ui.iife.min.js` 26,278 → 24,279 B (−1,999 B: the palette tables, `density`, `fontSize`,
+  `vars` and the per-component CSS are gone; the CSS that the bundle injects now holds the
+  palettes), `ricdom-ui.css` 5,529 → 5,943 B (+414 B: the palettes moved from JavaScript into the
+  CSS), `ricdom-md-editor.iife.min.js` 5,927 B (no change).
+
 ## [2.0.0-alpha.54] — `toast.clear()`, focus and nested drawing fixes, closed tweak folders stop drawing; tests run in Firefox and WebKit
 
 ### Who needs to change code

@@ -55,7 +55,7 @@ export interface DialogProps {
    * `'overlay'` (幕)。アプリが `s.dlg.open = …` で変えたときは `'api'`
    */
   onOpenChange?: (next: boolean, detail: { reason: 'close-button' | 'escape' | 'overlay' | 'api' }) => void;
-  /** ダイアログ幅 (px 数値 or 任意の CSS 長さ文字列)。省略時は CSS 既定 (min(360px,90vw))。 */
+  /** ダイアログ幅 (px 数値 or 任意の CSS 長さ文字列)。渡すとその幅 (画面の 90% まで)。省略時は中身の幅 (min(22em, 90vw) 〜 min(60ch, 90vw))。 */
   width?: number | string;
   // パイロット移行の報告 #4 で追加。
   /**

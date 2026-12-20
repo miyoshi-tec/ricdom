@@ -46,7 +46,7 @@
   .rows { display: flex; flex-direction: column; gap: 2px; }
   .row { box-sizing: border-box; width: 100%; padding: 3px 8px; border: 0; border-radius: 4px; background: none; color: inherit; cursor: pointer; text-align: left; font-family: Consolas, "Liberation Mono", Menlo, monospace; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row:hover { background: color-mix(in srgb, var(--ric-color-accent) 14%, transparent); }
-  .row.is-selected { background: var(--ric-color-accent); color: var(--ric-color-accent-fg); }
+  .row.is-selected { background: color-mix(in srgb, var(--ric-color-accent) 30%, transparent); }
   .field { display: grid; grid-template-columns: 6em minmax(0, 1fr); align-items: center; gap: 8px; }
   .wrap { flex-wrap: wrap; }
 </style>

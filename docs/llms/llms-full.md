@@ -92,7 +92,7 @@ The globals and the modules have the same members. Without a bundler, `https://e
 ### Facts
 
 - License: MIT. Most bundled icons (`ricdom/icons`) and the chevron of `ricdom/ui` come from Feather (MIT) and Lucide (ISC); their notices are in `THIRD_PARTY_NOTICES.md`. Runtime dependencies: none. The types are included. Publisher: Miyoshi Seisakusyo.
-- Environment: a browser or Electron. ES2020. There is no server-side rendering. The automated tests run in Chromium. `ricdom/ui` also uses `inert`, `color-mix()` and the Popover API, so use current versions of Chrome, Edge, Firefox or Safari.
+- Environment: a browser or Electron. ES2020. There is no server-side rendering. The automated tests run in Chromium, Firefox and WebKit. `ricdom-ui.css` needs Chrome or Edge 123, Firefox 120 or Safari 17.5 (it uses `light-dark()`, `color-mix()` and relative colors; in Firefox before 128 and Safari before 18 the text on the accent color is white).
 - `ricdom` (core): tags, `component`, `createApp`, state, diffing. `ricdom/ui`: functions that return the same plain objects, plus CSS. The core does not know `ricdom/ui`.
 
 ## 3. Writing the UI
@@ -438,7 +438,7 @@ Conventions:
 
 ### 8.1 Layout and text
 
-**`uiRow(props?, ...children)`**: a horizontal flex box. Children are centered vertically and do not wrap. Add `style: { flexWrap: 'wrap' }` for toolbars, `justifyContent: 'space-between'`, `alignItems: 'stretch'`.
+**`uiRow(props?, ...children)`**: a horizontal flex box. Children are centered vertically and wrap to the next line when they do not fit. In a row, inputs, ranges and progress bars share the free width, and a select is as wide as its content. Add `style: { flexWrap: 'nowrap' }`, `justifyContent: 'space-between'` or `alignItems: 'stretch'` as needed.
 
 :::type UiRowProps
 gap: space between the children; a number is px. Default: from the theme
@@ -649,7 +649,7 @@ title:
 actions: buttons at the bottom right
 open: default `false`
 onOpenChange: `detail.reason` says what was used: `'close-button'`, `'escape'`, `'overlay'`, or `'api'` when your code changed `open`
-width: number in px or a CSS length. Default `min(360px, 90vw)`
+width: number in px or a CSS length; the dialog is that wide (at most `90vw`). Default: as wide as its content, from `min(22em, 90vw)` to `min(60ch, 90vw)`
 returnFocus: where the focus goes after closing. Default: the element that had it before. Focus is moved back only if it is in the dialog or on the page body when it closes. An element is used for the next closing only and then forgotten; `false` (do not move the focus) stays
 closeLabel: what a screen reader says for the ✕ button. Default `'Close'`; in an app in another language give it in that language (`'閉じる'`)
 :::
@@ -980,7 +980,7 @@ createApp('#app', { theme: createTheme({ palette: 'light' }) }, (s) => uiPanel(
 
 :::type ThemeProps
 palette [='light']: the colors and the look. `'auto'` is light or dark as the system is, and changes with it
-style: written on the app's element, like `style` of an element: CSS variables and properties, `{ '--ric-color-accent': '#be185d', fontSize: '14px' }`
+style: written on the app's element, like `style` of an element: CSS variables and properties, `{ '--ric-color-accent': '#be185d', fontSize: '0.875rem' }`
 :::
 
 - `palettes` (`ricdom/ui`, `ricdomUI.palettes`) is the list of the names that `palette` takes, in the order above. Offer the choice from it; do not copy the names into your app. To offer only some, filter it: `palettes.filter((name) => !name.startsWith('glass'))`.
@@ -1003,11 +1003,10 @@ Use the variables in your own CSS, so that it follows the theme:
 | `--ric-color-control` | the background of panels and fields |
 | `--ric-color-border`, `--ric-radius`, `--ric-shadow` | frames |
 | `--ric-color-accent` | selection and main action |
-| `--ric-color-accent-fg` | not set by the theme. Set it to choose the text color on the accent yourself; without it, black or white is chosen |
+| `--ric-color-accent-fg` | not set by the theme, so `var(--ric-color-accent-fg)` in your CSS has no value unless you set it (`color: var(--ric-color-accent-fg)` then inherits the text color). Set it to choose the text color on the accent yourself; without it, the components choose black or white |
 | `--ric-space` | spacing: the padding of controls, and twice it between the items of rows, columns and panels |
 | `--ric-duration`, `--ric-easing` | the time and the curve of the motion |
-
-There is no variable for "danger" or "success"; choose a color that is readable on the theme.
+| `--ric-color-success`, `--ric-color-warning`, `--ric-color-danger` | the edge of a toast of that variant. They are not made readable as text; check the contrast if you write text in them |
 
 ### Page structure
 
@@ -1020,7 +1019,7 @@ There is no variable for "danger" or "success"; choose a color that is readable 
 ### Phones and small windows
 
 - Keep `<meta name="viewport" …>`.
-- Use `auto-fit` grids, `flexWrap: 'wrap'` on toolbars, and `@media` rules in your CSS. In a CSS grid write `minmax(0, 1fr)`, so that wide content does not push the page wider.
+- Use `auto-fit` grids, `uiRow` (it wraps) or `flexWrap: 'wrap'` on your own toolbars, and `@media` rules in your CSS. In a CSS grid write `minmax(0, 1fr)`, so that wide content does not push the page wider.
 - If the structure itself differs, put the width class in the state: `const mq = matchMedia('(max-width: 640px)'); mq.onchange = () => { app.narrow = mq.matches; };`
 - For touch, keep the controls large (the browser's 16px font gives 42px), use pointer events instead of mouse events, and `touch-action: none` on areas where the user drags.
 

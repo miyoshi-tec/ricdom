@@ -89,7 +89,7 @@
 | 項目 | v1 (file:line) | v2 (file:line/class) | 判定 | 備考 |
 |---|---|---|---|---|
 | props: variant (default/primary/ghost/link) | ui_button.js:4-9,30 | button.ts:19,42 | 同等 (→§3 既対応) | link は alpha.8 で復活済み |
-| props: size (sm/md/lg、既定 undefined=density追従) | ui_button.js:31,39 | button.ts:29,42-45 | 同等(実装場所が違う) | v2 既定は `'md'` 明示 |
+| props: size (sm/md/lg、既定 undefined=density追従) | ui_button.js:31,39 | button.ts:29,42-45 | 同等(実装場所が違う) | v2 既定は `'md'` 明示。**alpha.55 で `size` を削除** (ボタンの大きさは文字に付いてくる。設計書 §87) |
 | props: disabled | ui_button.js:33,46 | button.ts:30,51 | 同等 | |
 | props: onclick | ui_button.js:32,45 | button.ts:34 | 同等 | |
 | props: style (rest 経由) | ui_button.js:34(rest) | button.ts:33 (型明記) | 同等 (→§3 既対応) | alpha.9 で型復活 |
@@ -556,6 +556,8 @@
 全24トークン (`--ric-color-fg`, `-fg-muted`, `-bg`, `-control`, `-border`, `-accent`, `-accent-fg`, `--ric-radius`, `--ric-gap`, `--ric-gap-md`, `--ric-pad-x`, `--ric-pad-y`, `--ric-control-h`, `--ric-duration`, `--ric-easing`, `--ric-shadow`, `--ric-tooltip-bg/-fg`, `--ric-code-bg/-fg`, `--ric-popup-bg`, `--ric-popup-blur`, `--ric-panel-shadow`, `--ric-font-size`, `--ric-scrollbar-thumb(-hover)`, `color-scheme`) について、v1 (`ric_ui/context.js`+`css_templates.js`) と v2 (`theme.ts`+`cssTemplates.ts`) を突合。
 
 **結論: トークン名の変更・消滅は無し。全24トークンが名前・既定値とも完全一致** (bezier文字列・radial-gradient多重定義含む)。`--ric-radius`がテーマ専用でdensityに含まれない設計も両者一致。
+
+> **alpha.55 で変わった (CSS の B 案、設計書 §87)**: 変数は 15 個になり、この表のうち `--ric-gap`・`--ric-gap-md`・`--ric-pad-x`・`--ric-pad-y`・`--ric-control-h`・`--ric-font-size`・`--ric-tooltip-bg/-fg`・`--ric-code-bg/-fg`・`--ric-popup-bg`・`--ric-popup-blur`・`--ric-panel-shadow`・`--ric-scrollbar-thumb(-hover)` は無い。基本の色・`--ric-radius`・`--ric-duration`・`--ric-easing`・`--ric-shadow` の名前は残る。v1 との値の一致も、alpha.55 からは無い。対応は CHANGELOG の alpha.55 の移行の案内。
 
 #### テーマパレット突合 (5テーマ × 主要変数)
 

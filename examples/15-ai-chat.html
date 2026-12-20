@@ -27,7 +27,7 @@
   /* One message. The user's text is shown as typed; a reply is Markdown, so wide tables and code scroll sideways inside it.
      メッセージ 1 件分です。利用者の文章は入力したとおりに表示します。応答は Markdown なので、幅の広い表やコードはその中で横にスクロールします。 */
   .bubble { box-sizing: border-box; max-width: 85%; padding: 8px 12px; border-radius: var(--ric-radius); overflow-wrap: break-word; }
-  .bubble--user { align-self: flex-end; background: var(--ric-color-accent); color: var(--ric-color-accent-fg); white-space: pre-wrap; }
+  .bubble--user { align-self: flex-end; background: color-mix(in srgb, var(--ric-color-accent) 18%, var(--ric-color-control)); white-space: pre-wrap; }
   .bubble--assistant { align-self: flex-start; background: var(--ric-color-control); border: 1px solid var(--ric-color-border); }
   .bubble__md { overflow-x: auto; }
   .bubble__md > :first-child { margin-top: 0; }

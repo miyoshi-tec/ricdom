@@ -129,7 +129,7 @@ ricdom が扱うのは、このオブジェクトです。このオブジェク�
 まず、ricdom を読み込みます。`<script>` 1 本です。あなたのページにビルドは要りません。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
 ```
 
 (jsDelivr という CDN から読み込んでいます。npm のパッケージの中のファイルを、そのまま配っているサービスです。
@@ -741,13 +741,13 @@ ricdom.createApp('#app', {
 </script>
 ```
 
-この例は `ricdom/ui` を使うので、自分で動かすときは、読み込みが次の 3 行になります。`createTheme()` は、部品の色と寸法を決める
-テーマです。これも部品で、state に置くと、そのアプリにテーマが当たります。
+この例は `ricdom/ui` を使うので、自分で動かすときは、読み込みが次の 3 行になります。`createTheme()` は、部品の色・余白・角・動きを決める
+テーマです (部品の大きさは文字の大きさで決まります)。これも部品で、state に置くと、そのアプリにテーマが当たります。
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.iife.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
 ```
 
 規則は 4 つです。
@@ -876,7 +876,7 @@ JAVIS.js は `_Hz` (既定 144) で state を**ポーリング**していまし�
 - **UI 部品 `ricdom/ui`**: ボタン・入力・dialog・menu・popover・toast・tooltip・splitter・tabs・accordion・tweak パネル・
   Markdown 表示など 30 部品。JAVIS の振り返りで「ありがたい」と書いたアコーディオン・タブ・プルダウン・スプリッターは全部あります。
   CSS は 1 枚 (`ricdom-ui.css`。**自分の CSS より前に読み込みます**。後に読むと、同じ強さの自分の指定が黙って負けます)、
-  テーマは 7 種 (曇りガラスの glass を含む)
+  テーマは 7 種 (曇りガラスの glass を含む) と、OS の明暗に従う `auto`。部品の大きさは、ページの文字の大きさで決まります
 - **アクセシビリティ**: dialog の focus trap、menu の矢印キー、tabs の roving tabindex などは部品が面倒を見ます
 
 続きは [GUIDE.md](GUIDE.md) (部品・テーマ・Electron・v1 からの移行を扱う実践ガイド、英語) の §3 以降と、[examples/](../examples/index.html) のサンプルへ。

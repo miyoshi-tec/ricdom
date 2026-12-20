@@ -27,7 +27,7 @@ English version: [README.md](README.md)
   そのあとで [最初に知っておく 2 つの規則](#最初に知っておく-2-つの規則)。
 - **AI にアプリを作らせる** → <https://miyoshi-tec.github.io/ricdom/llms-full.txt> と、作りたいアプリの説明を渡してください。
   全部の関数と部品、完成したサンプルが、この 1 ファイルに入っています (英語)。この URL はいつも最新の版です。
-  版を固定した文書は <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/llms-full.txt> にあります。
+  版を固定した文書は <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/llms-full.txt> にあります。
 - **RicDOM v1 のアプリを移行する** → v2 は v1 とソース互換ではありません。v1 と違う点は
   [ガイド](docs/GUIDE.md) (英語) の該当する章に書いてあり、変更の全部は [CHANGELOG.md](CHANGELOG.md) にあります。
   v1 と v2 を並べた比較は [docs/V1_VS_V2.ja.md](docs/V1_VS_V2.ja.md) にあります。
@@ -43,7 +43,7 @@ English version: [README.md](README.md)
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Counter</title>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -62,15 +62,15 @@ English version: [README.md](README.md)
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hello</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
 <script>
   const { bindInput, createDialog, createTheme, uiButton, uiRow } = ricdomUI;
 
   ricdom.createApp('#app', {
-    theme: createTheme({ palette: 'light' }), // ほかに dark, teal, cyber, aqua, glass, glass-dark
+    theme: createTheme({ palette: 'light' }), // ほかに dark, teal, cyber, aqua, glass, glass-dark, auto
     name: '',
     dialog: createDialog({ title: 'こんにちは' }, (s) => `はじめまして、${s.name} さん。`),
   }, (s) => uiRow(
@@ -99,7 +99,7 @@ const { button, div, output } = tags;
 bundler なしで、ブラウザの ES モジュールとして読み込むこともできます。
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.54';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.55';
 ```
 
 **ricdom は alpha 版です。CDN の URL には、上のように版を全部書いてください。** `ricdom@2` のような
@@ -144,7 +144,7 @@ npm run build
 | Preact + htm | タグ付きテンプレート | VDOM 差分 (+Signals) | ~4KB | 可 | あり | npm/CDN |
 | Solid.js | JSX | signal (VDOM なし) | ~7.6KB | **不可** | 型定義を同梱 (TS 製) | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM 差分、手動 redraw | ~8.8KB | 可 | 同梱 | npm/CDN |
-| **ricdom** | **普通のオブジェクトを返す関数呼び出し (`tags.div(...)`)** | **Proxy (浅い)** | **~5.3KB (コア)** | 可 | 型定義を同梱 (TS 製) | npm/jsDelivr (alpha) |
+| **ricdom** | **普通のオブジェクトを返す関数呼び出し (`tags.div(...)`)** | **Proxy (浅い)** | **~5.6KB (コア)** | 可 | 型定義を同梱 (TS 製) | npm/jsDelivr (alpha) |
 
 ricdom は、普通のオブジェクトでできた UI ツリー (オブジェクトそのものを書く・保存する・読み込むこともできる)、
 代入するだけで変わる state、利用側のビルド不要、の 3 つを合わせたものです。(ricdom は alpha 版です。npm では `alpha` タグで
@@ -154,13 +154,14 @@ ricdom は、普通のオブジェクトでできた UI ツリー (オブジェ�
 
 - **`ricdom`** — コア: plain object のツリー → 実 DOM、タグの関数 (`tags`) と `component()`、浅い Proxy によるリアクティビティ、
   rAF + タイムアウトのバックストップを持つ描画スケジューラ、外部管理サブツリー用の島。
-  コアバンドルは gzip で約 5.3KB。
+  コアバンドルは gzip で約 5.6KB。
 - **`ricdom/ui`** — 30 部品 (ボタン・入力・レイアウト・Markdown/コード表示・dialog・
   menu・popover・toast・tooltip・splitter・tabs・accordion・dat.GUI 風パラメータ調整
   パネル 他)。操作する部品は WAI-ARIA APG のパターン (focus trap・roving tabindex・
   キーボード操作) に沿って作り、その動きを実ブラウザのテストで確かめている。CSS は 1 ファイル
   (`ricdom-ui.css`) として配布される。テーマは 7 種 (Electron の透明ウィンドウ向けの
-  フロストガラス風テーマを含む)。
+  フロストガラス風テーマを含む)。OS の明暗に従う `auto` もある。部品の大きさは文字の大きさで決まる。
+  スタイルシートには Chrome・Edge 123、Firefox 120、Safari 17.5 以降が要る。
 - **`ricdom/icons`** + `ricdom-icon` CLI — 少数の同梱アイコンセットを tree-shakable な
   named export として提供し、CLI で任意の [Lucide](https://lucide.dev/) アイコンを
   その場で取得・変換できる。アイコンの path データを手書きすることは想定していない。

@@ -43,7 +43,8 @@
 </head>
 <body>
 <!--
-  08 Themes and frosted glass: the seven built-in themes, including the translucent glass and glass-dark.
+  08 Themes and frosted glass: the seven built-in themes, including the translucent glass and glass-dark,
+  and auto, which is light or dark as the operating system is.
   Floating surfaces (dialog, menu, popover, toast, tooltip, panel, tweak panel) blur what is behind
   them with backdrop-filter; controls (input, checkbox, range) deliberately do not (Spec, section 8).
   In your own app, put createTheme({ palette }) in the state: it themes the app's element and everything inside it,
@@ -51,6 +52,7 @@
   No build step: two scripts (ricdom, then ricdom/ui) and one stylesheet.
 
   08 テーマとフロストガラス: 組み込みの 7 テーマです。半透明の glass と glass-dark も含みます。
+  auto は、OS の設定に合わせて light か dark になります。
   浮かぶ面 (ダイアログ・メニュー・ポップオーバー・トースト・ツールチップ・パネル・tweak パネル) は
   backdrop-filter で背後をぼかし、コントロール (入力欄・チェックボックス・スライダー) にはあえて掛けません (仕様 8 章)。
   自分のアプリでは、state に createTheme({ palette }) を置きます。アプリの要素と中身全体 (ダイアログやメニューも) にテーマが当たります。
@@ -91,9 +93,9 @@
   const { t, onLangChange } = ricdomI18n;
 
   // Site helper: on this site the nav bar themes the whole page (it calls applyTheme on <body>).
-  // The seven buttons below switch the theme through the same helper, so they and the nav bar agree.
+  // The buttons below (one per palette, auto included) switch the theme through the same helper, so they and the nav bar agree.
   // サイトの補助: このサイトでは、ナビバーがページ全体にテーマを当てています (<body> に applyTheme)。
-  // 下の 7 つのボタンも同じ補助を通して切り替えるので、ボタンとナビバーの表示が食い違いません。
+  // 下のボタン (パレットごとに 1 つ。auto も含む) も同じ補助を通して切り替えるので、ボタンとナビバーの表示が食い違いません。
   const nav = ricdomNav;
 
   // App state: plain data and, next to it, the parts. The components whose name starts with

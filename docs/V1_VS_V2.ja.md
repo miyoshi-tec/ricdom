@@ -85,9 +85,9 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 | 状態を持たない部品 | `ui_button(...)` など | `uiButton(...)` など (純粋関数) |
 | portal (popup・menu/dialog/toast/tooltip) | `create_ui_page` の render が出す (**page 必須**、`css_for` の島では不可) | **アプリごとの portal** (page 部品なし)。`portalTo` で好きな要素へ |
 | CSS 配布 | 使うクラスだけを集めて入れる (通らないマウントは**無装飾**)、`css_for` の 3 点セット | **1 枚の `ricdom-ui.css`** (`<link>` か `injectStyles()`)。無装飾になる場所が無い |
-| テーマ | `create_ui_page({theme})` / `make_css_vars` / `create_theme` / `export_theme` | **state に置く部品 `createTheme({ palette, density, fontSize, vars })`** (alpha.46)。アプリのマウント先と、そのダイアログ・メニュー・トースト・ツールチップに当たる (`portalTo` の中も)。`document.body` には触らないので、1 ページに別のテーマのアプリが並べられる。外すと、マウント先は当てる前の状態に戻る。アプリの外の要素には `applyTheme(el, { palette, … })`。`export_theme` に当たる物は無い (選択は state にあり、`{ ...s.theme }` で取れる)。変数名 `--ric-*` は継続。**density の有効値は v1/v2 とも `comfortable` / `compact` / `tight`** の 3 つだけ (`spacious` などは v1 でも黙って既定値になっていた。v2 は警告する)。`glass` / `glass-dark` (フロストガラス) は v2 だけ |
-| page 部品 | `create_ui_page` (テーマ + CSS 注入 + portal の要 + `.ric-page` への bg/fg/font-size の塗り + `padding` / `overflow: hidden` / `box-sizing: border-box`) | **廃止** (役目は `createTheme` / CSS 1 枚 / アプリごとの portal に分けた)。テーマを当てた要素に **bg/fg/font-size だけ**を塗る。`padding` / `overflow` / `box-sizing` は塗らない (下記「page の補足」) |
-| panel (状態を持つ) | `create_ui_panel` (自分に theme/density/fontSize を当てる) | **廃止**。状態を持たない **`uiPanel`** (レイアウトだけ)。別のテーマの島がほしいときは、別のアプリとしてマウントし、その state に `createTheme` を置く |
+| テーマ | `create_ui_page({theme})` / `make_css_vars` / `create_theme` / `export_theme` | **state に置く部品 `createTheme({ palette, style })`** (alpha.46。alpha.55 で `density`・`fontSize`・`vars` を無くした)。アプリのマウント先と、そのダイアログ・メニュー・トースト・ツールチップに当たる (`portalTo` の中も)。`document.body` には触らないので、1 ページに別のテーマのアプリが並べられる。外すと、マウント先は当てる前の状態に戻る。アプリの外の要素には `applyTheme(el, { palette, … })`。`export_theme` に当たる物は無い (選択は state にあり、`{ ...s.theme }` で取れる)。変数は alpha.55 で 15 個に減らした (基本の色 `--ric-color-fg` などの名前は v1 と同じ。v1 の `--ric-gap-md` などは無い。SPEC.md §8)。密度 (v1 の `comfortable` / `compact` / `tight`) と文字の大きさの組は無い。部品の大きさは文字の大きさと余白 `--ric-space` で決まり、`style: { fontSize: '.85em', '--ric-space': '.25em' }` のように CSS で変える。`glass` / `glass-dark` (フロストガラス) と、OS の明暗に従う `auto` は v2 だけ |
+| page 部品 | `create_ui_page` (テーマ + CSS 注入 + portal の要 + `.ric-page` への bg/fg/font-size の塗り + `padding` / `overflow: hidden` / `box-sizing: border-box`) | **廃止** (役目は `createTheme` / CSS 1 枚 / アプリごとの portal に分けた)。テーマを当てた要素に **bg/fg だけ**を塗る (alpha.54 までは font-size も)。`padding` / `overflow` / `box-sizing` は塗らない (下記「page の補足」) |
+| panel (状態を持つ) | `create_ui_panel` (自分に theme/density/font_size を当てる) | **廃止**。状態を持たない **`uiPanel`** (レイアウトだけ)。別のテーマの島がほしいときは、別のアプリとしてマウントし、その state に `createTheme` を置く |
 | a11y | 意図的に最小 (inline_menu に ARIA なし、dialog に focus trap なし) | **APG 準拠**: dialog = focus trap + `inert` + Esc で戻る、menu = 矢印キー、tabs = roving tabindex、splitter = 矢印キーで大きさを変える、toast = `aria-live` |
 | popup | `create_ui_popup` (label / icon / menu の形が混在、`open_at`) | **`createMenu` = メニュー専用** (`openAt` を継承) + **`createPopover`** (中身を自由に入れるパネル)。 どちらも画面に場所が無く、自分のボタンから `openAt(ボタン)` で開く (開くボタン `trigger` は alpha.48 で廃止。メニューのボタンには `aria-haspopup="menu"` と `aria-expanded` を自分で付ける) |
 | 外側クリック検知 | `watch_outside_click(el, handler)` | **廃止**。`document.addEventListener('pointerdown', (ev) => { if (!el.contains(ev.target)) handler(ev); })` と直接書く (`createMenu` / `createPopover` は自分で閉じる)。再検討の条件: 2 つ以上のアプリから専用の関数の要望があったとき |
@@ -131,15 +131,15 @@ const CONFIG = { title: '設定' };
 
 dialog は開くと、本文の最初の操作できる要素にフォーカスを移します (SPEC.md §10.3.1c)。本文の先頭が `textarea` / `input` / `select` の dialog では、開いた直後からその要素にフォーカスがあり、コアの編集中ガードが効いています。ここで「本文を state から書き戻すボタン」を E2E で確かめようとすると、JS の `el.click()` は (実際のマウス操作と違って) フォーカスを動かさないので、本文の要素はフォーカスされたままで、書き戻しが反映されないように見えます。実際のマウス操作ならボタンにフォーカスが移るので、この問題は起きません。テストを `btn.focus()` してから `btn.click()` に直します。
 
-### page の補足: テーマが塗るのは bg/fg/font-size だけ
+### page の補足: テーマが塗るのは bg/fg だけ
 
-テーマを当てた要素 (`createTheme` ならアプリのマウント先) に塗られるのは `background` / `color` / `font-size` の 3 つだけです。v1 の `.ric-page` が持っていた `padding: var(--ric-gap-md)` / `overflow: hidden` / `box-sizing: border-box` は塗りません。マウント先は、ページ全体とは限らないからです。マウント先の外 (body の余白など) も塗りません。ページ全体を塗りたいときは、マウント先を画面いっぱいにします。旧 `.ric-page` と同じ見た目が必要なら、自分の CSS で補います。
+テーマを当てた要素 (`createTheme` ならアプリのマウント先) に塗られるのは `background` / `color` の 2 つだけです (alpha.54 までは `font-size` も 14px に塗っていました。alpha.55 からはページの文字の大きさを受け継ぎます)。v1 の `.ric-page` が持っていた `padding: var(--ric-gap-md)` / `overflow: hidden` / `box-sizing: border-box` は塗りません。マウント先は、ページ全体とは限らないからです。マウント先の外 (body の余白など) も塗りません。ページ全体を塗りたいときは、マウント先を画面いっぱいにします。旧 `.ric-page` と同じ見た目が必要なら、自分の CSS で補います。
 
 ```css
 #app {
   min-height: 100vh;
   box-sizing: border-box;
-  padding: var(--ric-gap-md);
+  padding: calc(var(--ric-space) * 2);
   overflow: hidden;
 }
 ```

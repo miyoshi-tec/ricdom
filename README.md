@@ -28,7 +28,7 @@ and the [7 themes](https://miyoshi-tec.github.io/ricdom/examples/08-themes.html)
 - **Have an AI write the app** → give it <https://miyoshi-tec.github.io/ricdom/llms-full.txt> together with
   your idea. That one file has every function, every component and complete examples. That URL always has
   the latest version; the text fixed to one version is at
-  <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/llms-full.txt>.
+  <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/llms-full.txt>.
 - **Move an app from RicDOM v1** → v2 is not source-compatible with v1. The
   [guide](docs/GUIDE.md) notes what differs from v1 where it matters, and
   [CHANGELOG.md](CHANGELOG.md) lists every change. v1 and v2 side by side:
@@ -45,7 +45,7 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Counter</title>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -64,15 +64,15 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hello</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.54/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
 <script>
   const { bindInput, createDialog, createTheme, uiButton, uiRow } = ricdomUI;
 
   ricdom.createApp('#app', {
-    theme: createTheme({ palette: 'light' }), // or dark, teal, cyber, aqua, glass, glass-dark
+    theme: createTheme({ palette: 'light' }), // or dark, teal, cyber, aqua, glass, glass-dark, auto
     name: '',
     dialog: createDialog({ title: 'Hello' }, (s) => `Nice to meet you, ${s.name}.`),
   }, (s) => uiRow(
@@ -102,7 +102,7 @@ const { button, div, output } = tags;
 Native ES modules work without a bundler too:
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.54';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.55';
 ```
 
 **ricdom is in alpha, so write the full version** in a CDN URL, as above. A range such as
@@ -147,7 +147,7 @@ branch always holds the latest released alpha. To pin an exact version instead, 
 | Preact + htm | tagged templates | VDOM diff (+ Signals) | ~4KB | yes | yes | npm/CDN |
 | Solid.js | JSX | signals (no VDOM) | ~7.6KB | **no** | first-class | npm |
 | Mithril | `m(sel, attrs, children)` → vnode | VDOM diff, manual redraw | ~8.8KB | yes | bundled | npm/CDN |
-| **ricdom** | **function calls (`tags.div(...)`) that return plain objects** | **Proxy (shallow)** | **~5.3KB (core)** | yes | first-class | npm/jsDelivr (alpha) |
+| **ricdom** | **function calls (`tags.div(...)`) that return plain objects** | **Proxy (shallow)** | **~5.6KB (core)** | yes | first-class | npm/jsDelivr (alpha) |
 
 What ricdom combines: a UI tree made of plain objects (you can also write, store or load the
 objects themselves), state you change by plain assignment, and no required build step. (ricdom is in alpha: on npm it
@@ -158,12 +158,14 @@ is published under the `alpha` tag — see [Quick start](#quick-start).)
 - **`ricdom`** — the core: plain-object tree → real DOM, the tag functions (`tags`) and
   `component()`, shallow-Proxy reactivity, a
   render scheduler with an rAF+timeout backstop, islands for externally-managed subtrees.
-  The core bundle is about 5.3KB gzipped.
+  The core bundle is about 5.6KB gzipped.
 - **`ricdom/ui`** — 30 components (buttons, inputs, layout, markdown/code display, dialog,
   menu, popover, toast, tooltip, splitter, tabs, accordion, a dat.GUI-style tweak panel,
   and more). The interactive ones follow the WAI-ARIA APG patterns (focus trap, roving
   tabindex, keyboard navigation), and that behavior is tested in a real browser. The styles
-  are distributed as one CSS file (`ricdom-ui.css`). 7 themes, incl. frosted glass for transparent Electron windows.
+  are distributed as one CSS file (`ricdom-ui.css`). 7 themes, incl. frosted glass for transparent Electron windows,
+  and `auto`, which follows the light or dark setting of the operating system. Controls take
+  their size from the text. The stylesheet needs Chrome or Edge 123, Firefox 120 or Safari 17.5.
 - **`ricdom/icons`** + `ricdom-icon` CLI — a small bundled icon set as tree-shakable
   named exports, plus a CLI that fetches and converts any [Lucide](https://lucide.dev/)
   icon on demand. Icon path data is never meant to be hand-written.

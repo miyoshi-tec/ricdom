@@ -378,6 +378,20 @@ dist/ricdom-ui.iife.min.js` → 0 を確認済み、最終報告に記載)。CSS
 (24,994B → 25,637B、+643B) — コア (`ricdom.iife.min.js`、gzip 4,877B) には影響なし。
 `docs/SPEC.md` §13・`docs/TUTORIAL.md` §10・`CHANGELOG.md` に反映。
 
+### 2.0.0-alpha.55: テーマの指定を `palette` と `style` の 2 つに、`uiButton` の `size` を削除 (CSS の B 案、設計書 §87)
+
+上の alpha.10 と alpha.14 の節の `createDensity` / `createFontSize` / `exportSettings` / `ExportedSettings` は alpha.46 で削除済み。
+alpha.55 で、残っていた密度と文字の大きさの指定も無くした。互換の処理は持たない。
+
+| 種別 | 名前 | 変更 | 代わり |
+|---|---|---|---|
+| 指定 (削除) | `ThemeProps.density` / `ThemeProps.fontSize` / `ThemeProps.vars` | 開発用のビルドが知らない指定として知らせる | `style` (`--ric-space`・`fontSize`・CSS の変数) |
+| 指定 (削除) | `UiButtonProps.size` | 開発用のビルドがページごとに 1 回知らせる | `style: { fontSize: '.85em' }`、行ごとなら行の `style` |
+| 型 (削除) | `DensityName` / `FontSizeName` / `ThemeVars` / `UiButtonSize` | — | — |
+| 値 (追加) | `ThemeName` の `'auto'` | `palettes` の最後 | — |
+
+命名規約からの逸脱なし。
+
 ## 14. 2.0.0 凍結前の再点検 (2026-11-14、2.0.0-alpha.35 時点、読み取り専用のエージェント + 統括の確認)
 
 §1〜§12 は 2026-09-02 (alpha.0) 時点の監査で、§13 の追跡は alpha.16 で止まっていた。2.0.0 として名前を凍結する前に、4 つの入口 (`ricdom` / `ricdom/ui` / `ricdom/icons` / `ricdom/md-editor`) を横断で見直した。経緯と判断は設計書 §55。
