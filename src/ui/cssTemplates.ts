@@ -109,12 +109,11 @@ const THEME_CSS = (): string => `
 // メニューの項目 (.ric-popup__item) はふつうアプリが書いた uiButton。メニューの中では地と枠を持たない (alpha.54 と同じ見え方)。
 // アプリが div などを項目にしたときもボタンと同じ箱になるよう、項目のクラスもボタンの規則に並べる (alpha.54 と同じ。
 // tests/browser/uiControlBoxSizing.test.ts)。
-// 変化の時間は --ric-duration の半分。translate は動かさない (押したときの 1px は PRESS_CSS、時間を持たない)。
+// 変化の時間は --ric-duration の半分。余白は transition しない (押したときの 1px は PRESS_CSS。上下の余白に --ric-press が入る)。
 // 日付と時刻の入力欄は、中の部品がブラウザの既定の余白を持つので消す (消さないと 2px 高くなる)。
-// WebKit は年・月・日などの欄 (::-webkit-datetime-edit-*-field) も inline-block で上下 1px の余白を持ち
-// (WebKit の html.css)、行の高さ + 2px の箱が行を押し広げて、入力欄が 2px 高くなった (2026-12-20 の CI、Linux の WebKit。
-// この PC の WebKit 26 (Windows) は日付と時刻の入力欄を持たず、ふつうの文字の欄になるので確かめられない)。
-// 欄の規則は、ほかの規則と分けて置く (知らない疑似要素を捨てるブラウザで、ほかの規則を巻き込まないように)。
+// Linux の WebKit (2026-12-20 の CI) では、日付と時刻の入力欄がほかの部品より 2px 高い (44px)。原因はまだ分かっていない
+// (年・月・日の欄の上下の余白を 0 にしても変わらなかった)。tests/browser/uiControlHeights.test.ts が、落ちたときに中の部品の
+// 大きさと直し方の候補の結果を書く。この PC の WebKit 26 (Windows) は日付と時刻の入力欄を持たない (type が text になる)。
 // 入力欄と select は置かれた所の幅いっぱい。行 (uiRow) の中では、入力欄は残りを分け合い、select は中身の幅。
 // textarea の margin: 0 (2.0.0-alpha.54): Firefox は textarea に上下 1px の margin を付け、md-editor の色付きの文字が
 // カーソルより 1px 上に描かれていた。ここでは全部品の共通の規則で 0 にしている。
@@ -129,7 +128,8 @@ const CONTROL_CSS = (): string => `
   line-height: 1.5; line-height: round(1.5em, 1px);
   letter-spacing: inherit;
   color: inherit;
-  padding: var(--ric-space) calc(var(--ric-space) + (1lh - 1em) / 2);
+  --ric-press: 0px;
+  padding: calc(var(--ric-space) + min(var(--ric-press), var(--ric-space))) calc(var(--ric-space) + (1lh - 1em) / 2) calc(var(--ric-space) - min(var(--ric-press), var(--ric-space)));
   border: 1px solid var(--ric-color-border);
   border-radius: var(--ric-radius);
   background: var(--ric-color-control);
@@ -141,13 +141,12 @@ const CONTROL_CSS = (): string => `
 }
 .ric-button { font-weight: 500; white-space: nowrap; }
 .ric-button--ghost, .ric-button--link, .ric-popup__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-checkbox, .ric-radio { background: none; border-color: transparent; }
-.ric-button--link { padding-block: 0; font-weight: inherit; }
-.ric-dialog__close, .ric-toast__close { padding: calc(var(--ric-space) / 2); min-inline-size: calc(1lh + var(--ric-space) + 2px); color: var(--ric-color-fg-muted); }
+.ric-button--link { padding-block: 0; border-block-width: calc(1px + var(--ric-press)) calc(1px - var(--ric-press)); font-weight: inherit; }
+.ric-dialog__close, .ric-toast__close { padding: calc(var(--ric-space) / 2 + min(var(--ric-press), var(--ric-space) / 2)) calc(var(--ric-space) / 2) calc(var(--ric-space) / 2 - min(var(--ric-press), var(--ric-space) / 2)); min-inline-size: calc(1lh + var(--ric-space) + 2px); color: var(--ric-color-fg-muted); }
 :is(.ric-button, .ric-input, .ric-select, .ric-textarea, .ric-color__picker):disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-panel[inert] { opacity: .45; cursor: not-allowed; }
 :where([data-ricdom-role]):focus-visible, :where(.ric-checkbox, .ric-radio, .ric-range, .ric-color) input:focus-visible { outline: 2px solid var(--ric-color-accent); outline-offset: 1px; }
 :is(.ric-input, .ric-textarea)::placeholder { color: var(--ric-color-fg-muted); opacity: 1; }
 .ric-input::-webkit-datetime-edit, .ric-input::-webkit-datetime-edit-fields-wrapper { padding-block: 0; }
-.ric-input::-webkit-datetime-edit-year-field, .ric-input::-webkit-datetime-edit-month-field, .ric-input::-webkit-datetime-edit-day-field, .ric-input::-webkit-datetime-edit-hour-field, .ric-input::-webkit-datetime-edit-minute-field, .ric-input::-webkit-datetime-edit-second-field, .ric-input::-webkit-datetime-edit-millisecond-field, .ric-input::-webkit-datetime-edit-meridiem-field { padding-block: 0; }
 .ric-input::-webkit-calendar-picker-indicator { block-size: 1em; padding-block: 0; }
 .ric-input, .ric-select, .ric-textarea { inline-size: 100%; }
 .ric-textarea { display: block; resize: vertical; }
@@ -171,6 +170,9 @@ const CONTROL_CSS = (): string => `
 //    #f9fafb と 5.0:1)、暗い配色では 0.25 以上に (#111318 の地と 5.3:1)。足りている色は動かない (既定の #2563eb は
 //    y 0.153 で 2% だけ暗く、#60a5fa は y 0.36 でそのまま)。xyz で同じ割合を掛ける・白と混ぜるので、色の向き
 //    (色度) は変わらない (黄色は暗い黄色、紺は明るい紺)。配色の明暗は light-dark() で見る (入力欄の地と同じ決め方)。
+//    aqua の中だけ、y を 0.115 以下にする (alpha.55 phase 2): aqua の地は半透明で、下のグラデーションのいちばん暗い所
+//    (#7ab8e8) では地の相対輝度が 0.79 まで下がり、0.15 では 4.2:1 だった (0.115 で 5.0:1)。地の暗さはパレットが決める物で、
+//    CSS からは下のグラデーションが見えないので、パレットの名前で分ける (変数は足さない)。aqua の配色はいつも明るい。
 // 相対色を知らないブラウザ (Firefox 120〜127、Safari 17.5〜17.x): 強調の地の上は白 (または任意の指定)、ツールチップは地の色、
 // 強調の色で書く文字は強調の色のまま (alpha.54 までと同じ)。無いと値が無効になり文字色を受け継いで読めなくなる。
 // この代わりの値は、古いブラウザで動かして確かめていない (この PC に無い)。
@@ -181,6 +183,9 @@ const ACCENT_CSS = (): string => `
 }
 .ric-button--link, .ric-tabs__tab--active, .ric-md-pre__link, .ric-md-link, .ric-md-heading {
   color: light-dark(color(from var(--ric-color-accent) xyz-d65 calc(x * min(1, .15 / y)) calc(y * min(1, .15 / y)) calc(z * min(1, .15 / y))), color(from var(--ric-color-accent) xyz-d65 calc(x + clamp(0, (.25 - y) / (1 - y), 1) * (.9505 - x)) calc(y + clamp(0, (.25 - y) / (1 - y), 1) * (1 - y)) calc(z + clamp(0, (.25 - y) / (1 - y), 1) * (1.089 - z))));
+}
+:where([data-ricdom-theme="aqua"]) :is(.ric-button--link, .ric-tabs__tab--active, .ric-md-pre__link, .ric-md-link, .ric-md-heading) {
+  color: color(from var(--ric-color-accent) xyz-d65 calc(x * min(1, .115 / y)) calc(y * min(1, .115 / y)) calc(z * min(1, .115 / y)));
 }
 @supports not (color: color(from red xyz-d65 clamp(0, (.179 - y) * 999, .9505) y z)) {
   .ric-button--primary, .ric-tabs--pill .ric-tabs__tab--active, .ric-select option:checked, .ric-splitter__collapse-btn:hover { color: var(--ric-color-accent-fg, #fff); }
@@ -210,41 +215,45 @@ const HOVER_CSS = (): string => `
 // オーナー決定 (2026-12-20)「ラジオボタン、チェックボックス、セレクト、タブ、メニューなど、押す操作をする部品は、
 // 押している間だけ1px沈むという共通の操作ルールに統一してください。周囲のレイアウトや既存のアニメーションに影響を
 // 与えないこと、マウス・タッチ・キーボード操作への配慮もお願いします。」
+// 同日の追加の決定「押したときに1px沈む表現については、見た目が移動してもクリック判定領域は変わらないことを原則としてください。」
 //   - 対象: 押すと何かが起きる部品すべて。ボタン (どの variant も。アイコンだけのボタン、メニューの項目、開くボタン)、
 //     タブ、アコーディオンと調整パネルのフォルダの見出し、dialog と toast の ✕、splitter のたたむボタン、select と
 //     その項目、色の入力、チェックボックスとラジオ (ラベルごと)。
 //     対象にしない物: 引っ張る部品 (range のつまみ、splitter の仕切り。押したまま動かすので、沈むと位置がずれる)、
 //     文字を書く欄 (input・textarea。押すとカーソルを置くだけ)。
-//   - 個別の translate プロパティで沈める。配置 (layout) は変わらず、となりの部品は動かない。transform・scale・rotate とは
-//     別のプロパティなので、アプリの transform や部品の開閉の動き (浮かぶ面の scale・opacity、矢印の rotate) と重なっても
-//     消し合わない。部品の CSS で、ここに挙げた要素に translate を書いている所は無い (dialog と tooltip の位置合わせの
-//     translate は、浮かぶ面そのもので、押す物ではない)。
-//   - 時間を持たない (transition に translate を入れない)。押した瞬間に沈み、離した瞬間に戻る。動きを減らす設定でも同じ。
-//   - 詳細度は 0 (:where)。アプリが自分の規則でこれらの要素に translate を書いていれば、アプリが勝つ (沈まない)。
+//   - 沈むのは中身 (文字・アイコン・チェックの印・select の矢印・色の見本) だけ。部品の箱 (枠・地・大きさ・位置) は動かない
+//     ので、押せる範囲 (クリックの当たり) も、となりの部品も変わらない。やり方: 押している間、部品に --ric-press: 1px を書き、
+//     部品の上の余白をその分だけ増やして下の余白を同じだけ減らす (上下の合計は同じなので大きさは変わらない)。
+//     余白が 1px より小さいときは、減らせる分だけ沈む (下の余白を負にしない。負の余白は 0 になり、部品が高くなるため)。
+//     上下の余白が 0 の link のボタンは、透明な枠の上下の太さで同じことをする (1px の枠を 2px と 0 に)。
+//     splitter のたたむボタンは、縦の splitter で上下の余白が 0 なので、中の矢印 (span) を translate で動かす (ボタンの箱は動かない)。
+//     select の矢印は地の絵なので、絵の位置も同じだけ下げる。
+//     --ric-press は部品の中だけで使う変数で、アプリは書かない。部品の規則 (CONTROL_CSS など) が各部品に 0px を書くので、
+//     押した部品の中にある別の部品には受け継がれない。アプリが部品の padding を自分で書くと、その部品は沈まない
+//     (大きさは変わらない)。
+//   - 2.0.0-alpha.55 の最初の形 (e88d2ca) は部品の箱ごと translate で動かしていたので、押せる範囲も 1px 動き、上の端を
+//     押すと離すときにポインタが外に出て、WebKit と Firefox で click が部品に届かないことがあった (::after で当たりを足していた)。
+//   - 時間を持たない (padding と枠の太さは transition しない)。押した瞬間に沈み、離した瞬間に戻る。動きを減らす設定でも同じ。
+//     浮かぶ面の開閉の動き (scale・opacity) や矢印の rotate とは別のプロパティなので、重なっても消し合わない。
 //   - 沈まない物: :disabled・aria-disabled="true" (メニューの項目の「押しても何も起きない」印)・無効のチェックボックスと
 //     ラジオ (ラベルは無効にならないので class で見る)。inert の中は、ブラウザが押せなくするので :active にならない。
 //     disabled のボタンは、押すと :active になる (Chromium 140・WebKit 26 で確かめた) ので、:not(:disabled) が要る。
 //   - キーボード (Chromium 140・WebKit 26 で確かめた): Space を押している間、ボタンとタブは :active になる。チェックボックスと
 //     ラジオは中の <input> だけが :active になり、ラベルはならないので :has(> input:active) で沈める (:has の無い
-//     Firefox 120 では、:where() の中の知らない書き方として無視され、マウスで押したときだけ沈む)。Enter は押した瞬間に
+//     Firefox 120 で、ほかの部品の規則まで捨てられないように、:has は別の規則に書く)。Enter は押した瞬間に
 //     押したことになり :active の間が無い (沈まない)。select は Space・Enter で一覧が開き、:active にならない。
 //     Firefox はボタン (タブも <button>) を Space で :active にしない (Mozilla bug 68851、2026-12 時点で未解決。2026-12-20 の
 //     CI の Firefox 141 で沈まなかった)。チェックボックスとラジオは Firefox 108 から :active になる (bug 1795620。公開されて
 //     いる資料による)。Firefox のボタンは Space では沈まないが、離すと押したことになるのは同じ。:active の代わりを
 //     JavaScript で作ることはしない (tests/browser/uiPressSink.test.ts が、:active になるかを調べて両方の側を確かめる)。
-//   - タッチ: iOS の Safari は、ページに touchstart (または pointerdown) の受け手が無いと :active を付けない、という報告が
-//     WebKit の bug にある (138816、281755。公開されている資料による。確かめていない)。ricdom はそのための受け手を足さない
-//     (要ると分かってから)。Android の Chrome などは、触れている間 :active を付ける。
-//   - 端の 1px: 沈んだ分、上の端 1px を押すと、離すときにポインタが部品の外に出る。WebKit 26 は click を部品に届けなかった
-//     (押した部品と離した部品の共通の祖先で click が起きる。Chromium 140 は届いた)。押している間だけ、上へ 1px の当たりを
-//     ::after で足し、部品の中に留める (::after の位置は枠の内側から測るので、枠の 1px とその上の 1px を覆う -2px。WebKit 26 で、
-//     -1px (枠だけを覆う) では click が届かず、-2px で届いた。::after を持つために、押している間だけ position: relative。splitter のたたむボタンは
-//     もともと absolute なので変えない)。<input> と <select> は ::after を描かないので、色の入力の上の端 1px だけは WebKit で
-//     残る (select は押した時に一覧が開くので関係しない)。
+//   - タッチ: iOS の Safari は、触れた要素か祖先に touchstart の受け手が無いと :active を付けない (WebKit の bug 138816 など。
+//     公開されている資料による。確かめていない)。createApp がアプリの描く場所に、何もしない受け手を passive で 1 つ置く
+//     (src/app.ts、2.0.0-alpha.55、オーナー決定「iPhone・iPadへの対応は案aで進めてください」)。Android の Chrome などは、
+//     触れている間 :active を付ける。
 const PRESS_CSS = (): string => `
-:where(:is(.ric-button, .ric-popup__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__collapse-btn, .ric-select, .ric-select option, .ric-color__picker, .ric-checkbox, .ric-radio):active:not(:disabled, [aria-disabled="true"], .ric-checkbox--disabled, .ric-radio--disabled), :is(.ric-checkbox, .ric-radio):has(> input:active:not(:disabled))) { translate: 0 1px; }
-:where(:is(.ric-button, .ric-popup__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-checkbox, .ric-radio):active:not(:disabled, [aria-disabled="true"], .ric-checkbox--disabled, .ric-radio--disabled)) { position: relative; }
-:where(:is(.ric-button, .ric-popup__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__collapse-btn, .ric-checkbox, .ric-radio):active:not(:disabled, [aria-disabled="true"], .ric-checkbox--disabled, .ric-radio--disabled))::after { content: ''; position: absolute; inset: -2px -1px auto; block-size: 2px; }`;
+:is(.ric-button, .ric-popup__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__collapse-btn, .ric-select, .ric-select option, .ric-color__picker, .ric-checkbox, .ric-radio):active:not(:disabled, [aria-disabled="true"], .ric-checkbox--disabled, .ric-radio--disabled) { --ric-press: 1px; }
+:is(.ric-checkbox, .ric-radio):has(> input:active:not(:disabled)) { --ric-press: 1px; }
+.ric-splitter__collapse-btn > * { translate: 0 var(--ric-press); }`;
 
 // ── select (SELECT_CSS) ──
 // 矢印は地の絵で描く (ブラウザごとに形と高さが違う ::picker-icon の代わり。どのブラウザでも同じ高さになる)。
@@ -261,7 +270,7 @@ const SELECT_CSS = (): string => `
   padding-inline-end: calc(var(--ric-space) + 1lh);
   background-image: linear-gradient(45deg, transparent 50%, var(--ric-color-fg-muted) 0), linear-gradient(-45deg, transparent 50%, var(--ric-color-fg-muted) 0);
   background-size: .32em .32em; background-repeat: no-repeat;
-  background-position: right calc(var(--ric-space) + .62em) center, right calc(var(--ric-space) + .3em) center;
+  background-position: right calc(var(--ric-space) + .62em) top calc(50% + min(var(--ric-press), var(--ric-space))), right calc(var(--ric-space) + .3em) top calc(50% + min(var(--ric-press), var(--ric-space)));
 }
 .ric-select > button { all: unset !important; display: contents !important; }
 @supports (appearance: base-select) {
@@ -277,7 +286,7 @@ const SELECT_CSS = (): string => `
   }
   .ric-select:open::picker(select) { opacity: 1; }
   @starting-style { .ric-select:open::picker(select) { opacity: 0; } }
-  .ric-select option { padding: calc(var(--ric-space) / 2) var(--ric-space); border-radius: calc(var(--ric-radius) / 2); }
+  .ric-select option { --ric-press: 0px; padding: calc(var(--ric-space) / 2 + min(var(--ric-press), var(--ric-space) / 2)) var(--ric-space) calc(var(--ric-space) / 2 - min(var(--ric-press), var(--ric-space) / 2)); border-radius: calc(var(--ric-radius) / 2); }
 }`;
 
 // ── チェックボックス・ラジオ・range・色 (CHOICE_CSS) ──
@@ -296,7 +305,7 @@ const CHOICE_CSS = (): string => `
 .ric-range__value, .ric-color__value { min-inline-size: 3ch; text-align: end; color: var(--ric-color-fg-muted); font-variant-numeric: tabular-nums; }
 .ric-color { padding-block: 0; }
 .ric-color--rgba { flex-direction: column; align-items: stretch; gap: 0; }
-.ric-color__picker { flex: 1; min-inline-size: 3em; block-size: calc(1lh + 2 * var(--ric-space) + 2px); padding: calc(var(--ric-space) / 2); cursor: pointer; }
+.ric-color__picker { flex: 1; min-inline-size: 3em; block-size: calc(1lh + 2 * var(--ric-space) + 2px); padding: calc(var(--ric-space) / 2 + min(var(--ric-press), var(--ric-space) / 2)) calc(var(--ric-space) / 2) calc(var(--ric-space) / 2 - min(var(--ric-press), var(--ric-space) / 2)); cursor: pointer; }
 .ric-color--rgba .ric-color__picker { flex: none; inline-size: 100%; }
 .ric-color__picker::-webkit-color-swatch-wrapper { padding: 0; }
 .ric-color__picker::-webkit-color-swatch { border: 0; border-radius: calc(var(--ric-radius) / 2); }
@@ -342,12 +351,17 @@ const LAYOUT_CSS = (): string => `
 // ── タブ (TABS_CSS) ──
 // タブの部品は置かれた所の幅いっぱい (alpha.54 と同じ。flex の行の中でも縮まず、帯の中のタブの寄せ方はアプリが帯に書く。
 // tests/browser/uiTabs.test.ts)。
+// 選んでいないタブの文字は、薄い文字 (--ric-color-fg-muted) と文字色の中間 (既定の配色では文字色の 75%。.64 × .7 + .3)。薄い文字の
+// ままでは、ピルの帯の地 (文字色を 10% 混ぜる) と aqua の暗い所の上で 4.5:1 に届かなかった (teal 4.23・aqua 3.76、
+// alpha.55 phase 2、オーナー「4.5:1 以上に」)。いまのタブには書かない (下線のタブは強調の色の文字、ACCENT_CSS)。
+// e88d2ca では、ここで全部のタブに薄い文字を書いていて、ACCENT_CSS (先に並ぶ、同じ詳細度) の、いまのタブの強調の色に勝っていた。
 // ピルの帯の地は、文字色を薄く混ぜた色 (alpha.55 の試作 3 までは線の色。cyber は線の色が明るい水色で、選んでいない
 // タブの薄い文字が読めなかった。オーナー「cyberのタブは可読性を改善してください」)。いまのタブの文字は ACCENT_CSS。
 const TABS_CSS = (): string => `
 .ric-tabs { display: flex; flex-direction: column; gap: var(--ric-space); inline-size: 100%; }
 .ric-tabs__bar { display: flex; flex-wrap: wrap; box-shadow: inset 0 -1px var(--ric-color-border); }
-.ric-tabs__tab { color: var(--ric-color-fg-muted); white-space: nowrap; }
+.ric-tabs__tab { white-space: nowrap; }
+.ric-tabs__tab:not(.ric-tabs__tab--active) { color: color-mix(in srgb, var(--ric-color-fg-muted) 70%, currentColor); }
 .ric-tabs__tab:hover:not(.ric-tabs__tab--active) { color: var(--ric-color-fg); }
 .ric-tabs__tab--active { font-weight: 600; box-shadow: inset 0 -2px; border-end-start-radius: 0; border-end-end-radius: 0; }
 .ric-tabs__panel { flex: 1; min-block-size: 0; overflow: auto; }
@@ -523,16 +537,21 @@ const MD_CSS = (): string => `
 
 // ── OS の設定 (MOTION_CSS) ──
 // 動きを減らす (2.0.0-alpha.53、設計書 §85): 動きの時間 --ric-duration を 0 にする。部品の動きはすべてこの変数を使う。
-// `*` に !important で書くのは、テーマが要素の style 属性に書いた値にも勝つため。終わりの無い動き (回るアイコン、終わりの
-// 分からない進み具合) は止めると動いていることが伝わらないので、動かさずに濃さの変化に替える。押したときの 1px は時間を
-// 持たないので、この設定に関係しない。
+// `*` に !important で書くのは、テーマが要素の style 属性に書いた値にも勝つため。押したときの 1px は時間を持たないので、
+// この設定に関係しない。
+// 終わりの無い動き (回るアイコン、終わりの分からない進み具合) は止め、止まっていても処理中と分かる形にする
+// (2.0.0-alpha.55、オーナー「明滅への置き換えには慎重です。静止状態でも処理中であることが分かる表現を検討してください。」。
+// e88d2ca では濃さを変え続けていた):
+//   - 終わりの分からない進み具合: 棒全体に斜めの縞。割合を表す塗りではないことが、止まっていても分かる
+//   - 回るアイコン: 回転を止め、輪の向きに濃さを変える (mask。回っている途中を写した形。どのアイコンでも同じに効く)
+// 読み上げ (role・aria-busy・aria-label) は変えない。
 // 強制カラー (ハイコントラスト) では色が OS の色に置き換わるので、選択中の物は枠の色で示す。
 const MOTION_CSS = (): string => `
-@keyframes ric-busy { to { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) {
   * { --ric-duration: 0s !important; }
-  .ric-icon--spin, .ric-progress__track--indeterminate > .ric-progress__fill { inline-size: 100%; animation: ric-busy 1s ease-in-out infinite alternate; }
-  .ric-icon--spin { inline-size: 1em; }
+  .ric-icon--spin, .ric-progress__track--indeterminate > .ric-progress__fill { animation: none; }
+  .ric-icon--spin { mask-image: conic-gradient(rgb(0 0 0 / .25), #000); }
+  .ric-progress__track--indeterminate > .ric-progress__fill { inline-size: 100%; background: repeating-linear-gradient(-45deg, var(--ric-color-accent) 0 .35em, color-mix(in srgb, var(--ric-color-accent) 35%, transparent) 0 .7em); }
 }
 @media (forced-colors: active) { .ric-button--primary, .ric-tabs__tab--active { border-color: Highlight; } }`;
 

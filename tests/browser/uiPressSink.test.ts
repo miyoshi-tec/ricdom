@@ -1,21 +1,23 @@
-// 実ブラウザ: 押す操作をする部品は、押している間だけ 1px 沈む (2.0.0-alpha.55、CSS の B 案、オーナー決定)。
+// 実ブラウザ: 押す操作をする部品は、押している間だけ中身が 1px 沈む (2.0.0-alpha.55、CSS の B 案、オーナー決定)。
 //
 // オーナー「ラジオボタン、チェックボックス、セレクト、タブ、メニューなど、押す操作をする部品は、押している間だけ1px沈むという
 // 共通の操作ルールに統一してください。周囲のレイアウトや既存のアニメーションに影響を与えないこと、マウス・タッチ・キーボード
 // 操作への配慮もお願いします。」
+// 同日「押したときに1px沈む表現については、見た目が移動してもクリック判定領域は変わらないことを原則としてください。」
 //
 // 決まり (src/ui/cssTemplates.ts の PRESS_CSS):
-//   - 沈むのは `translate: 0 1px` (個別の translate プロパティ)。配置 (layout) は変わらず、となりの部品は動かない。
-//     transform や scale の動き (浮かぶ面の開閉) とは別のプロパティなので、重ねても消し合わない。
+//   - 沈むのは中身 (文字・アイコン・チェックの印・select の矢印・色の見本) だけ。部品の箱は動かない: 大きさも位置も、
+//     押せる範囲 (どの点を押すとその部品か) も、となりの部品も変わらない。上の余白を 1px 増やし、下の余白を 1px 減らす
+//     (link のボタンは透明な枠の太さ、splitter のたたむボタンは中のアイコンの translate)。
 //   - 動きの時間は持たない (押した瞬間に沈み、離した瞬間に戻る)。動きを減らす設定でも同じ。
 //   - :disabled・aria-disabled="true"・無効のチェックボックスとラジオ・inert の中は沈まない。
 //   - キーボード: Space を押している間は、ボタンとタブが :active になる (Chromium・WebKit で確かめた)。チェックボックスと
 //     ラジオは中の <input> が :active になり、ラベルは :has() で沈む。Enter は押した瞬間に押したことになり、:active の間が無い。
 //     Firefox はボタンを Space で :active にしない (Mozilla bug 68851) ので、ボタンとタブは沈まない。テストは
 //     ブラウザの名前ではなく、Space で :active になるかを調べて分ける (tests/_helpers/keyboard.ts)。
-//   - 沈んだ 1px の分、押した所が部品の上の端 1px だと、離すときにポインタが部品の外に出る。WebKit はそこで click を
-//     部品に届けなかった (2026-12-20、WebKit 26)。押している間だけ、上へ 1px の当たりを足して (::after)、部品の中に留める。
 //
+// 中身の位置の測り方: 中身が DOM の子 (文字・アイコン・input) なら、子をすべて囲む Range の上端。子の translate も入る。
+// select と色の入力は、中身がブラウザの描く物で DOM に無いので、枠の上の太さ + 上の余白 (中身の箱の上端)。
 // マウスとキーは vitest.config.ts のコマンド (Playwright の mouse.down / keyboard.down) で「押したまま」にする。
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -113,9 +115,32 @@ const q = (sel: string): HTMLElement => {
   if (!el) throw new Error(`${sel} が無い`);
   return el as HTMLElement;
 };
-const translateOf = (el: Element): string => getComputedStyle(el).translate;
-// 配置の位置 (transform・translate を含まない)。offsetTop は translate の影響を受けない
-const layoutOf = (el: HTMLElement): string => `${el.offsetLeft},${el.offsetTop},${el.offsetWidth},${el.offsetHeight}`;
+const px = (el: Element, prop: string): number => parseFloat(getComputedStyle(el).getPropertyValue(prop));
+// 中身の上端 (ページの座標)。上の説明を参照
+const contentTop = (el: HTMLElement): number => {
+  if (!el.matches('select, input')) {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const r = range.getBoundingClientRect();
+    if (r.height > 0) return r.top;
+  }
+  return el.getBoundingClientRect().top + px(el, 'border-top-width') + px(el, 'padding-top');
+};
+// 中身の箱の高さ (中身の箱が縮んだり伸びたりしていないこと)
+const contentHeight = (el: HTMLElement): number =>
+  el.getBoundingClientRect().height - px(el, 'border-top-width') - px(el, 'border-bottom-width') - px(el, 'padding-top') - px(el, 'padding-bottom');
+const boxOf = (el: Element): string => JSON.stringify(el.getBoundingClientRect().toJSON());
+// 押せる範囲: 4 つの辺の 1px 内側の点に、どの要素があるか
+const edgeHits = (el: Element): string[] => {
+  const r = el.getBoundingClientRect();
+  const mx = r.left + r.width / 2;
+  const my = r.top + r.height / 2;
+  const points: [number, number][] = [[r.left + 1, my], [r.right - 1, my], [mx, r.top + 1], [mx, r.bottom - 1]];
+  return points.map(([x, y]) => {
+    const hit = document.elementFromPoint(x, y);
+    return hit === el ? 'self' : hit && el.contains(hit) ? 'inside' : String(hit?.tagName ?? null) + '.' + String(hit?.className ?? '');
+  });
+};
 
 beforeEach(async () => {
   await parkPointer();
@@ -169,25 +194,8 @@ const holdKey = async (key: string, focus: string, check: () => void): Promise<v
   }
 };
 
-// 押した・離した・click の届いた要素の記録 (上の端を押すテストが落ちたときに、どこで食い違ったかを残す)
-const recordPointer = (): { log: string[]; stop: () => void } => {
-  const log: string[] = [];
-  const name = (t: EventTarget | null): string => (t instanceof Element ? `${t.tagName.toLowerCase()}${t.id ? `#${t.id}` : ''}${t.classList.length ? `.${[...t.classList].join('.')}` : ''}` : String(t));
-  const on = (ev: Event): void => {
-    const m = ev as MouseEvent;
-    log.push(`${ev.type}@${m.clientX},${m.clientY}:${name(ev.target)}`);
-  };
-  const types = ['mousedown', 'mouseup', 'click'];
-  for (const t of types) document.addEventListener(t, on, true);
-  return { log, stop: () => types.forEach((t) => document.removeEventListener(t, on, true)) };
-};
-const rectText = (el: Element): string => {
-  const r = el.getBoundingClientRect();
-  return `top ${r.top} left ${r.left} h ${r.height}`;
-};
-
-describe('実ブラウザ: 押している間だけ 1px 沈む (2.0.0-alpha.55)', () => {
-  it.each(PARTS)('%s: マウスで押している間は translate: 0 1px、配置とほかの部品は動かない。離すと戻る', async (_name, selector, open) => {
+describe('実ブラウザ: 押している間だけ中身が 1px 沈む (2.0.0-alpha.55)', () => {
+  it.each(PARTS)('%s: マウスで押している間、中身は 1px 下がり、箱・押せる範囲・となりの部品は変わらない。離すと戻る', async (_name, selector, open) => {
     const app = await draw();
     if (open) {
       open(app as App<Record<string, any>>);
@@ -195,25 +203,39 @@ describe('実ブラウザ: 押している間だけ 1px 沈む (2.0.0-alpha.55)'
     }
     const el = q(selector);
     const others = [...document.querySelectorAll<HTMLElement>('.ric-button, .ric-tabs__tab, .ric-checkbox, .ric-radio, .ric-select, .ric-accordion__header')].filter((o) => o !== el && !o.contains(el) && !el.contains(o));
-    const before = { self: layoutOf(el), others: others.map((o) => o.getBoundingClientRect().toJSON()) };
-    expect(translateOf(el), '押す前').toBe('none');
+    const before = { box: boxOf(el), hits: edgeHits(el), top: contentTop(el), height: contentHeight(el), others: others.map(boxOf) };
+    expect(before.hits.every((h) => h === 'self' || h === 'inside'), `前提: 4 つの辺の内側はその部品 (${before.hits.join(' ')})`).toBe(true);
 
     await commands.mouseDown(selector);
-    expect(translateOf(el), '押している間').toBe('0px 1px');
-    expect(layoutOf(el), '自分の配置は変わらない').toBe(before.self);
-    expect(others.map((o) => o.getBoundingClientRect().toJSON()), 'ほかの部品は動かない').toEqual(before.others);
+    expect(contentTop(el) - before.top, '押している間、中身は 1px 下がる').toBeCloseTo(1, 1);
+    expect(boxOf(el), '箱 (大きさと位置) は変わらない').toBe(before.box);
+    expect(edgeHits(el), '押せる範囲は変わらない').toEqual(before.hits);
+    expect(contentHeight(el), '中身の箱の高さは変わらない').toBeCloseTo(before.height, 1);
+    expect(others.map(boxOf), 'ほかの部品は動かない').toEqual(before.others);
+    expect(getComputedStyle(el).translate, '部品の箱は translate で動かさない').toBe('none');
     // 動きの時間を持たない (押した瞬間に 1px。途中の値にならない)
-    expect(getComputedStyle(el).transitionProperty, 'translate は transition しない').not.toMatch(/translate|\ball\b/);
+    expect(getComputedStyle(el).transitionProperty, '余白と枠の太さは transition しない').not.toMatch(/padding|border-width|border-top|translate|\ball\b/);
 
     await commands.mouseUp();
-    expect(translateOf(el), '離したあと').toBe('none');
+    expect(contentTop(el) - before.top, '離したあと').toBeCloseTo(0, 1);
   });
 
   it('動きを減らす設定でも、同じに 1px 沈む (時間を持たないので変わらない)', async () => {
     await commands.emulateReducedMotion(true);
     await draw();
+    const top = contentTop(q('#bDefault'));
     await commands.mouseDown('#bDefault');
-    expect(translateOf(q('#bDefault'))).toBe('0px 1px');
+    expect(contentTop(q('#bDefault')) - top).toBeCloseTo(1, 1);
+  });
+
+  it('余白が 1px より小さいときは、減らせる分だけ沈み、大きさは変わらない (--ric-space: 0 なら沈まない)', async () => {
+    await draw();
+    const b = q('#bDefault');
+    b.style.setProperty('--ric-space', '0px');
+    const before = { box: boxOf(b), top: contentTop(b) };
+    await commands.mouseDown('#bDefault');
+    expect(boxOf(b), '大きさは変わらない').toBe(before.box);
+    expect(contentTop(b) - before.top).toBeCloseTo(0, 1);
   });
 
   it.each([
@@ -223,42 +245,43 @@ describe('実ブラウザ: 押している間だけ 1px 沈む (2.0.0-alpha.55)'
     ['inert の中のボタン', '#bInert'],
   ])('%s は沈まない', async (_name, selector) => {
     await draw();
+    const top = contentTop(q(selector));
     await commands.mouseDown(selector);
-    expect(translateOf(q(selector))).toBe('none');
+    expect(contentTop(q(selector)) - top).toBeCloseTo(0, 1);
   });
 
   it('range (つまみを動かす部品) と splitter の仕切り (引っ張る部品) は沈まない', async () => {
     await draw();
+    const range = q('.ric-range');
+    const rangeTop = contentTop(range);
     await commands.mouseDown('.ric-range input');
-    expect(translateOf(q('.ric-range'))).toBe('none');
-    expect(translateOf(q('.ric-range input'))).toBe('none');
+    expect(contentTop(range) - rangeTop).toBeCloseTo(0, 1);
+    expect(px(q('.ric-range input'), 'padding-top')).toBe(0);
     await commands.mouseUp();
+    const divider = q('.ric-splitter__divider');
+    const box = boxOf(divider);
     await commands.mouseDown('.ric-splitter__divider', 1, 4);
-    expect(translateOf(q('.ric-splitter__divider'))).toBe('none');
+    expect(boxOf(divider)).toBe(box);
   });
 
-  it('上の端 1px を押して離しても、click はその部品に届く (沈んだ分ポインタが外に出ない)', async () => {
+  // 上の端 1px の行を押す。押せる範囲は動かないので、押した点は離すときも部品の中にあり、click はその部品に届く。
+  // 押す点は上の端から 1px (top + 1)。top + 0.5 にしないのは、Firefox がポインタの位置を整数の px にそろえるため:
+  // 2026-12-20 の CI の Firefox で、top 100 の部品に top + 0.5 を頼むと mousedown は y 100 で届き、親の要素に当たった。
+  // top + 1 なら、半 px ずれても部品の中にある。
+  it('上の端の 1px の行を押して離しても、click はその部品に届く (押せる範囲が動かない)', async () => {
     await draw();
-    const rec = recordPointer();
-    try {
-      let clicks = 0;
-      q('#bDefault').addEventListener('click', () => clicks++);
-      const bRect = rectText(q('#bDefault'));
-      await commands.mouseDown('#bDefault', 8, 0.5);
-      expect(translateOf(q('#bDefault')), `ボタンを押している間 (${bRect} / ${rec.log.join(' ')})`).toBe('0px 1px');
-      await commands.mouseUp();
-      expect(clicks, `ボタンの click (${bRect} / ${rec.log.join(' ')})`).toBe(1);
-      // チェックボックスのラベルの上の端でも、チェックが入る
-      rec.log.length = 0;
-      const cRect = rectText(q('#chk'));
-      await commands.mouseDown('#chk', 4, 0.5);
-      expect(translateOf(q('#chk')), `ラベルを押している間 (${cRect} / ${rec.log.join(' ')})`).toBe('0px 1px');
-      await commands.mouseUp();
-      await flush();
-      expect((q('#chk input') as HTMLInputElement).checked, `ラベルの click でチェックが入る (${cRect} / ${rec.log.join(' ')})`).toBe(true);
-    } finally {
-      rec.stop();
-    }
+    let clicks = 0;
+    q('#bDefault').addEventListener('click', () => clicks++);
+    const top = contentTop(q('#bDefault'));
+    await commands.mouseDown('#bDefault', 8, 1);
+    expect(contentTop(q('#bDefault')) - top, 'ボタンは押されている (中身が下がる)').toBeCloseTo(1, 1);
+    await commands.mouseUp();
+    expect(clicks, 'ボタンの click').toBe(1);
+    // チェックボックスのラベルの上の端でも、チェックが入る
+    await commands.mouseDown('#chk', 4, 1);
+    await commands.mouseUp();
+    await flush();
+    expect((q('#chk input') as HTMLInputElement).checked, 'ラベルの click でチェックが入る').toBe(true);
   });
 
   // キーボード: Space を押している間に :active になるかは、ブラウザと要素の種類で違う (tests/_helpers/keyboard.ts。
@@ -269,12 +292,12 @@ describe('実ブラウザ: 押している間だけ 1px 沈む (2.0.0-alpha.55)'
     await draw();
     let clicks = 0;
     q(focus).addEventListener('click', () => clicks++);
-    const before = layoutOf(q(sinks));
+    const before = { box: boxOf(q(sinks)), top: contentTop(q(sinks)) };
     await holdKey(' ', focus, () => {
-      expect(translateOf(q(sinks)), 'Space を押している間').toBe('0px 1px');
-      expect(layoutOf(q(sinks)), '配置は変わらない').toBe(before);
+      expect(contentTop(q(sinks)) - before.top, 'Space を押している間').toBeCloseTo(1, 1);
+      expect(boxOf(q(sinks)), '箱は変わらない').toBe(before.box);
     });
-    expect(translateOf(q(sinks)), 'Space を離した').toBe('none');
+    expect(contentTop(q(sinks)) - before.top, 'Space を離した').toBeCloseTo(0, 1);
     await flush();
     expect(clicks, '離すと押したことになる').toBe(1);
   });
@@ -284,18 +307,19 @@ describe('実ブラウザ: 押している間だけ 1px 沈む (2.0.0-alpha.55)'
     await draw();
     let clicks = 0;
     q(focus).addEventListener('click', () => clicks++);
+    const top = contentTop(q(sinks));
     await holdKey(' ', focus, () => {
-      expect(translateOf(q(sinks)), 'Space を押している間').toBe('none');
+      expect(contentTop(q(sinks)) - top, 'Space を押している間').toBeCloseTo(0, 1);
     });
-    expect(translateOf(q(sinks)), 'Space を離した').toBe('none');
     await flush();
     expect(clicks, '離すと押したことになる').toBe(1);
   });
 
   it('キーボード: Enter は押した瞬間に押したことになり、:active の間が無いので沈まない', async () => {
     await draw();
+    const top = contentTop(q('#bDefault'));
     await holdKey('Enter', '#bDefault', () => {
-      expect(translateOf(q('#bDefault')), 'Enter').toBe('none');
+      expect(contentTop(q('#bDefault')) - top, 'Enter').toBeCloseTo(0, 1);
     });
   });
 
@@ -304,9 +328,9 @@ describe('実ブラウザ: 押している間だけ 1px 沈む (2.0.0-alpha.55)'
     (app as App<Record<string, any>>).dlg.open = true;
     await flush(300);
     const dlg = q('.ric-dialog');
-    const before = { translate: getComputedStyle(dlg).translate, scale: getComputedStyle(dlg).scale, rect: dlg.getBoundingClientRect().toJSON(), anims: dlg.getAnimations().length };
+    const before = { translate: getComputedStyle(dlg).translate, scale: getComputedStyle(dlg).scale, rect: dlg.getBoundingClientRect().toJSON(), anims: dlg.getAnimations().length, close: boxOf(q('.ric-dialog__close')) };
     await commands.mouseDown('.ric-dialog__close');
-    expect(translateOf(q('.ric-dialog__close'))).toBe('0px 1px');
+    expect(boxOf(q('.ric-dialog__close'))).toBe(before.close);
     expect(getComputedStyle(dlg).translate).toBe(before.translate);
     expect(getComputedStyle(dlg).scale).toBe(before.scale);
     expect(dlg.getBoundingClientRect().toJSON()).toEqual(before.rect);

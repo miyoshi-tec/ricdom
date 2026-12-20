@@ -1782,7 +1782,7 @@ the accessibility contract, which is FACT that is easy to miss by reading types 
 
 | Component | Notes |
 |---|---|
-| `uiButton(props?, ...children)` | `variant`: `'default' \| 'primary' \| 'ghost' \| 'link'` (`'link'` restored from v1 in 2.0.0-alpha.8, pilots 5-7/App-B — no background, no border and no padding above and below, for a text-like button, e.g. breadcrumbs/inline links; its text is the accent color made readable, §8). A button is as large as its text (§8): for a smaller one write `style: { fontSize: '.85em' }`. `size` (`'sm' \| 'md' \| 'lg'`) was removed in `2.0.0-alpha.55`; a development build reports it once (§8). While pressed, it sinks 1px (§10.1 "pressed" FACT). Rest-spread contract (§10.5) |
+| `uiButton(props?, ...children)` | `variant`: `'default' \| 'primary' \| 'ghost' \| 'link'` (`'link'` restored from v1 in 2.0.0-alpha.8, pilots 5-7/App-B — no background, no border and no padding above and below, for a text-like button, e.g. breadcrumbs/inline links; its text is the accent color made readable, §8). A button is as large as its text (§8): for a smaller one write `style: { fontSize: '.85em' }`. `size` (`'sm' \| 'md' \| 'lg'`) was removed in `2.0.0-alpha.55`; a development build reports it once (§8). While pressed, its content sinks 1px and its box stays (§10.1 "pressed" FACT). Rest-spread contract (§10.5) |
 | `uiInput(props)` | Text input, controlled. `value` is always emitted (even `''`) so it participates in `FORCE_REAPPLY`/the editing guard |
 | `uiTextarea(props)` | `autoResize?: { minRows?, maxRows? }` grows/shrinks height to content, clamped, with overflow scrolling past `maxRows`. The height follows the value however it changes — typing, an assignment from state, a long initial `value` (`2.0.0-alpha.36`; FACT below). **IME note**: a controlled textarea can have its value overwritten mid-composition before IME confirmation — consider driving updates from `onchange` instead of `oninput` for CJK-heavy input |
 | `uiCheckbox(props?, ...children)` | Renders `<label><input type=checkbox>…</label>`; `checked`/`onchange` are isolated to the inner `<input>` (rest props go on the outer `<label>`) |
@@ -2033,11 +2033,12 @@ uiProgress(
   and whether that respects `prefers-reduced-motion`. ricdom-ui draws the bar itself (see the
   "browser defaults" FACT above) and follows the WAI-ARIA progressbar pattern.
 - **Indeterminate**: no `aria-valuenow`, no percentage, `.ric-progress__track--indeterminate`; the
-  fill slides across the track. Under `prefers-reduced-motion: reduce` nothing moves: the whole
-  track is filled and fades in and out (opacity 1 → .35, 1s), so the bar still shows that work is
-  going on, and the width transition of a determinate bar is off too (`2.0.0-alpha.55`; up to
-  alpha.54 the filled track stood still at half opacity). A spinning icon (`spin`) fades the same
-  way instead of turning.
+  fill slides across the track. Under `prefers-reduced-motion: reduce` nothing moves and nothing
+  blinks: the whole track is filled with still diagonal stripes, which read as "working, amount
+  unknown" without motion, and the width transition of a determinate bar is off too
+  (`2.0.0-alpha.55`; up to alpha.54 the filled track stood still at half opacity). A spinning icon
+  (`spin`) stops turning and fades around its circle instead (a CSS `mask`), like a still frame of
+  the spin. The role and the ARIA attributes are the same either way.
 - **Screen readers**: the label is a live region (`role="status"`), so a new label is read once.
   The percentage is `aria-hidden` and outside that region — progress is exposed through
   `aria-valuenow`, which assistive technology reads at its own pace; putting the number in the
@@ -2057,14 +2058,25 @@ uiProgress(
 
 Buttons of every variant (icon-only too), `uiSelect`, the swatch of `uiColor`, `uiCheckbox` and
 `uiRadiobutton` (the whole label), tabs (both variants), menu items, the accordion header, the
-tweak panel's folder header, the splitter's collapse button and the ✕ of dialogs and toasts move
-down by 1px while they are pressed (`:active`), and come back when released. Not pressed parts:
-`uiRange` and the splitter's divider (they are dragged), fields (`uiInput`, `uiTextarea`).
+tweak panel's folder header, the splitter's collapse button and the ✕ of dialogs and toasts show
+their content 1px lower while they are pressed (`:active`), and come back when released. Not
+pressed parts: `uiRange` and the splitter's divider (they are dragged), fields (`uiInput`,
+`uiTextarea`).
 
-- It is the individual `translate` property (`translate: 0 1px`) in one zero-specificity rule
-  (`:where(…)`). Layout does not change: the neighbours do not move, and the `transform`, `scale`
-  and `translate` of the floating surfaces (their opening animation, the dialog's centering) are
-  not on the pressed element. It has no transition, so it is the same with reduced motion.
+- **Only what is drawn inside moves** (text, icon, check mark, the select's arrow, the color
+  swatch). The part's box — its border, background, size and position — stays where it is, so the
+  area you can press does not move either, and neither do the neighbours. While pressed, the part
+  has 1px more padding above its content and 1px less below (the total is the same). The `link`
+  button, which has no padding above and below, does the same with its transparent border; the
+  splitter's collapse button moves its arrow (a `span`) with `translate`. When the padding is
+  smaller than 1px (`--ric-space: 0`), the content moves only as far as the padding allows.
+- Because the pressable area does not move, pressing a part within its top pixel row and
+  releasing there clicks that part (`tests/browser/uiPressSink.test.ts`). Up to the first
+  alpha.55 build the whole box moved and a separate 2px band kept the pointer on it.
+- It has no transition, so it is the same with reduced motion. It does not touch `transform`,
+  `scale` or `translate` of the floating surfaces (their opening animation, the dialog's
+  centering). An app that writes its own padding on one of these parts turns the sink off for it
+  (the size stays what the app wrote).
 - A disabled part (`disabled`, `aria-disabled="true"`, a disabled checkbox or radio) does not sink,
   and neither does a part inside `inert`: Chromium and WebKit make a disabled `<button>` `:active`
   too, so the rule excludes it.
@@ -2072,16 +2084,16 @@ down by 1px while they are pressed (`:active`), and come back when released. Not
   so a button, a tab, a menu item and a header sink with Space. Enter activates on key down and
   never makes the element `:active`, so nothing sinks with Enter. For a checkbox or a radio, the
   `<input>` is `:active` while Space is held, and the label sinks through `:has()`. A `<select>`
-  opened with the keyboard is not `:active`. Firefox was not measured.
-- **The top edge**: pressed within its top 1px, a part that sinks leaves the pointer outside
-  itself. WebKit then delivered the `click` to the parent (measured in WebKit 26 with the top
-  0.5–0.9px). While pressed, a part has a 2px band above it (`::after`) that keeps the pointer
-  on it, and the click reaches it in Chromium and WebKit (`tests/browser/uiPressSink.test.ts`).
-  The color swatch (an `<input>`, which has no `::after`) does not have that band.
-- **Touch**: iOS Safari applies `:active` on touch only when the page has a `touchstart` or
-  `pointerdown` listener (from public data, not measured). ricdom adds one only while a menu or a
-  popover is open; an app that wants the sink under the finger on iOS adds one itself
-  (`document.addEventListener('touchstart', () => {}, { passive: true })`).
+  opened with the keyboard is not `:active`. Firefox does not make a `<button>` `:active` while
+  Space is held (Mozilla bug 68851; seen in Firefox 141 in CI), so buttons and tabs do not sink
+  with Space there; releasing Space still clicks. ricdom does not imitate `:active` with script.
+- **Touch**: iOS Safari applies `:active` on touch only when the touched element or an ancestor
+  has a `touchstart` listener (from public data; not measured — iOS cannot be run here).
+  `createApp` adds one listener that does nothing, `{ passive: true }` (it never delays
+  scrolling), to the mount element and, with `portalTo`, to the app's own box inside it — never to
+  `document` or `window`, so other apps on the page are not touched — and removes it on
+  `unmount()`. It is in the core, not in ricdom/ui, so an app that writes its own `:active` styles
+  gets them on iOS too. Other mobile browsers apply `:active` while a finger is down.
 
 ### 10.2 Stateless — layout
 

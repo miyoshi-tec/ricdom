@@ -19,7 +19,7 @@
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now, type PropShapes } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
-import { button, div } from './internal/tags.js';
+import { button, div, span } from './internal/tags.js';
 
 export type SplitterPlacement = 'left' | 'right' | 'top' | 'bottom';
 
@@ -212,7 +212,9 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
                 'aria-label': isCollapsed ? 'Expand' : 'Collapse',
                 onclick: toggle,
               },
-              arrowFor(),
+              // 矢印は span に入れる。押している間、矢印だけが 1px 沈む (ボタンの箱は動かない。PRESS_CSS)。縦の splitter のボタンは
+              // 上下の余白が 0 なので、余白では沈められない
+              span(arrowFor()),
             ),
           ]
         : [],

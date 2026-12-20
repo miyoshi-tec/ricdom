@@ -238,6 +238,13 @@ const createResolvedApp = <S extends object>(
   }
   // このアプリが描く場所 (host.roots)。自前の portal はマウント先の中にあるので、マウント先だけで足りる
   const roots: readonly Element[] = portalBox ? [targetEl, portalBox] : [targetEl];
+  // iOS の Safari は、触れた要素か祖先に touchstart の受け手が無いと :active を付けない (公開されている資料による。
+  // iOS では確かめていない)。押している間の見た目 (ricdom-ui の 1px 沈む決まり、アプリの :active) が指でも出るように、
+  // このアプリの描く場所に何もしない受け手を置く (2.0.0-alpha.55、オーナー決定。設計書 §87)。passive (スクロールを
+  // 待たせない)、document には置かない (同じページのほかのアプリに関わらない)、unmount で外す。ricdom-ui を使わない
+  // アプリにも置く: ui には、どのアプリも必ず通る「アプリごとの始まりと終わり」が無い (部品を登録しないアプリもある)。
+  const touchNoop = (): void => {};
+  for (const el of roots) el.addEventListener('touchstart', touchNoop, { passive: true });
 
   // 「target 直下の children 配列」としての prev/next。ownPortal のときは
   // [mainTree, PORTAL_SENTINEL] の 2 要素、そうでなければ [mainTree] の 1 要素として扱う。
@@ -483,6 +490,7 @@ const createResolvedApp = <S extends object>(
     registeredParts.clear();
     pendingAttachParts.clear();
     refsMap.clear();
+    for (const el of roots) el.removeEventListener('touchstart', touchNoop);
     // 描いたものを画面から消す。残すと、開いていた dialog の幕がページを覆ったまま、閉じる手段も無くなる
     // (部品は、もう Escape もクリックも聞いていない)。portalTo の要素からは、このアプリの入れ物だけを外す。
     portalBox?.remove();

@@ -10,7 +10,6 @@
 // jsdom は UA スタイルシートもレイアウトも持たないので、実ブラウザでしか検証できない。
 
 import { describe, expect, it } from 'vitest';
-import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
@@ -45,6 +44,13 @@ const themedApp = (): HTMLDivElement => {
 };
 
 const px = (el: Element, prop: string): number => parseFloat(getComputedStyle(el).getPropertyValue(prop));
+
+// ツールチップを出す・消す。このファイルで確かめるのは出たツールチップの大きさで、出し方 (本物のポインタとフォーカス) は
+// uiTooltip.test.ts が確かめる。ここでは包む側の span に mouseenter / mouseleave を送って、ポインタの位置と窓のフォーカスに
+// よらずに出す (2026-12-20 の CI の Firefox で、userEvent.hover のあとツールチップが出ないまま 3 秒たったことがある。
+// そのとき文書はフォーカスを持っていなかった。原因は分かっていない)。
+const tipEnter = (target: Element): void => void target.closest('.ric-tooltip')!.dispatchEvent(new MouseEvent('mouseenter'));
+const tipLeave = (target: Element): void => void target.closest('.ric-tooltip')!.dispatchEvent(new MouseEvent('mouseleave'));
 
 describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預けない (2.0.0-alpha.32)', () => {
   it('コード表示の中の <code> は、外側の <pre> に指定したフォントで描かれ、アプリの上書きも届く', async () => {
@@ -220,15 +226,15 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
     tipShort = place(handle, createUiTooltip({ content: '短い説明' }, uiButton({ id: 'short' }, 'short')));
     handle.renderNow();
 
-    await userEvent.hover(app.querySelector('#short')!);
+    tipEnter(app.querySelector('#short')!);
     const short = await settled(() => document.querySelector('.ric-tooltip__popup--open'));
     const oneLine = short.getBoundingClientRect().height;
     expect(short.getBoundingClientRect().width, '短い文は中身の幅 (最大幅まで広がらない)').toBeLessThan(150);
     expect(short.scrollWidth).toBeLessThanOrEqual(short.clientWidth);
-    await userEvent.unhover(app.querySelector('#short')!);
+    tipLeave(app.querySelector('#short')!);
     await until(() => document.querySelector('.ric-tooltip__popup--open') === null, '短いツールチップが消える');
 
-    await userEvent.hover(app.querySelector('#long')!);
+    tipEnter(app.querySelector('#long')!);
     const long = await settled(() => document.querySelector('.ric-tooltip__popup--open'));
     // 最大幅は 2.0.0-alpha.55 から 30ch (文字の大きさに付いてくる。alpha.54 までは 200px)
     expect(long.getBoundingClientRect().width, '最大幅は外形').toBeLessThanOrEqual(px(long, 'max-width') + 0.5);
@@ -270,11 +276,11 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
     expect(pre.getBoundingClientRect().height).toBeCloseTo(100, 0);
 
     // tooltip: max-width (30ch) は外形
-    await userEvent.hover(app.querySelector('#tip-target')!);
+    tipEnter(app.querySelector('#tip-target')!);
     const popup = await settled(() => document.querySelector('.ric-tooltip__popup--open'));
     expect(px(popup, 'padding-left'), '前提: padding がある').toBeGreaterThan(0);
     expect(popup.getBoundingClientRect().width).toBeLessThanOrEqual(px(popup, 'max-width') + 0.5);
-    await userEvent.unhover(app.querySelector('#tip-target')!);
+    tipLeave(app.querySelector('#tip-target')!);
 
     // toast: max-width (40ch か画面の 90%) は外形
     toast.show(LONG);

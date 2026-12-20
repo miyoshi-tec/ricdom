@@ -12,6 +12,8 @@ import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { uiButton } from '../../src/ui/button.js';
 import { uiProgress } from '../../src/ui/progress.js';
+import { uiIcon } from '../../src/ui/icon.js';
+import { loader } from '../../src/icons/index.js';
 import { flush, settled, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
@@ -82,9 +84,11 @@ describe('実ブラウザ: uiProgress (2.0.0-alpha.33)', () => {
     expect(getComputedStyle(fill).backgroundColor, 'ダークテーマでもテーマの色').toBe(colorOf('var(--ric-color-accent)'));
   });
 
-  // 2.0.0-alpha.55 (CSS の B 案): 動きを減らす設定では、流れる動きを止め、棒全体の濃さをゆっくり変える (止めると
-  // 動いていることが伝わらないため。alpha.54 までは止めて薄く塗るだけだった)
-  it('不定 (value なし) は塗りが流れ続け、prefers-reduced-motion では流さず全体を塗って濃さを変える', async () => {
+  // 2.0.0-alpha.55: 動きを減らす設定では、流れる動きを止め、棒全体に斜めの縞を描く (動かない)。オーナー「OSの「動きを
+  // 減らす」設定については、明滅への置き換えには慎重です。静止状態でも処理中であることが分かる表現を検討してください。」
+  // e88d2ca では濃さを変え続けていた (明滅)。縞は、終わりの分からない進み具合によく使われる形で、止まっていても
+  // 「進み具合の割合ではない」ことが分かる
+  it('不定 (value なし) は塗りが流れ続け、prefers-reduced-motion では動きを止めて、棒全体に斜めの縞を描く (明滅しない)', async () => {
     const app = themedApp();
     createApp('#app', {}, () => uiProgress({ label: 'まっています' }));
     await flush();
@@ -92,15 +96,35 @@ describe('実ブラウザ: uiProgress (2.0.0-alpha.33)', () => {
     const fill = app.querySelector('.ric-progress__fill') as HTMLElement;
 
     expect(track.hasAttribute('aria-valuenow')).toBe(false);
+    expect(track.getAttribute('role')).toBe('progressbar');
     const running = fill.getAnimations().filter((a) => a.playState === 'running');
     expect(running.length, '動いている').toBeGreaterThan(0);
     expect(fill.getBoundingClientRect().width, '塗りは棒の一部').toBeLessThan(track.getBoundingClientRect().width);
 
     await emulateReducedMotion(true);
     expect(matchMedia('(prefers-reduced-motion: reduce)').matches, '前提: 設定が効いている').toBe(true);
-    const names = fill.getAnimations().map((x) => (x as CSSAnimation).animationName);
-    expect(names, '流れる動きを止め、濃さの変化だけにする').toEqual(['ric-busy']);
-    expect(fill.getBoundingClientRect().width, '止まっていても「不定」と分かるよう全体を塗る').toBeCloseTo(track.getBoundingClientRect().width, 0);
+    expect(fill.getAnimations().map((x) => (x as CSSAnimation).animationName), '動き (流れも明滅も) は無い').toEqual([]);
+    expect(getComputedStyle(fill).opacity, '濃さは変えない').toBe('1');
+    expect(getComputedStyle(fill).backgroundImage, '斜めの縞').toMatch(/^repeating-linear-gradient\(/);
+    expect(fill.getBoundingClientRect().width, '全体を塗る').toBeCloseTo(track.getBoundingClientRect().width, 0);
+    expect(track.hasAttribute('aria-valuenow'), '読み上げは同じ (割合を持たない)').toBe(false);
+  });
+
+  // 回るアイコン (uiIcon の spin) も、動きを減らす設定では止め、輪の一部が薄い形にする (回っている途中を写した形。
+  // どのアイコンでも、CSS の mask で濃さを輪の向きに変える)
+  it('回るアイコンは、prefers-reduced-motion では止まり、輪の一部が薄い形になる (明滅しない)', async () => {
+    themedApp();
+    createApp('#app', {}, () => uiIcon(loader, { spin: true, label: 'まっています' }));
+    await flush();
+    const icon = document.querySelector('.ric-icon--spin') as SVGElement;
+    expect(icon.getAnimations().length, 'ふだんは回る').toBeGreaterThan(0);
+    expect(getComputedStyle(icon).maskImage, 'ふだんは薄くしない').toBe('none');
+
+    await emulateReducedMotion(true);
+    expect(icon.getAnimations().map((x) => (x as CSSAnimation).animationName), '動きは無い').toEqual([]);
+    expect(getComputedStyle(icon).opacity).toBe('1');
+    expect(getComputedStyle(icon).maskImage, '輪の向きに濃さを変える').toMatch(/^conic-gradient\(/);
+    expect(icon.getAttribute('aria-label'), '名前は同じ').toBe('まっています');
   });
 
   it('幅の狭い場所でも、見出し・棒・補足・ボタンが枠からはみ出さない', async () => {

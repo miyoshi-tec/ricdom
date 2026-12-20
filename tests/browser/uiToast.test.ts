@@ -89,6 +89,10 @@ describe('実ブラウザ: createToast の clear (2.0.0-alpha.54)', () => {
     t.app.toast.show('b', { duration: 5000 });
     t.app.toast.show('c', { variant: 'error', duration: 0 });
     await flush();
+    // 開く動きが終わるのを待ってから閉じる。開く途中で閉じると、閉じる動きは「戻る」動きになり、長さは開いた分だけに
+    // 縮む (CSS Transitions の reversing shortening factor)。開いてすぐ (flush の 1 回分) に閉じると閉じる動きも
+    // 同じくらい短く、下の flush(0) の間に終わって外れていた (2026-12-20 の CI の WebKit で 1 回、閉じる途中の物が 0 件)
+    await until(() => t.items().every((el) => t.moving(el).length === 0), '開く動きが終わる', 4000);
     t.app.toast.clear();
     await flush(0);
     expect(t.closing()).toEqual(['a', 'b', 'c']);
@@ -103,6 +107,8 @@ describe('実ブラウザ: createToast の clear (2.0.0-alpha.54)', () => {
     t.app.toast.show('old1', { duration: 0 });
     t.app.toast.show('old2', { duration: 0 });
     await flush();
+    // 開く動きの途中で閉じると、閉じる動きが開いた分だけに縮む (上のテストと同じ)
+    await until(() => t.items().every((el) => t.moving(el).length === 0), '開く動きが終わる', 4000);
     t.app.toast.clear();
     t.app.toast.show('new', { duration: 0 });
     await flush(0);
