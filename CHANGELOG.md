@@ -207,9 +207,9 @@ What looks different without any change in the app:
 ### Sizes
 
 - gzip: `ricdom.iife.min.js` 5,590 → 5,626 B (+36 B: the `touchstart` listener),
-  `ricdom-ui.iife.min.js` 26,278 → 24,279 B (−1,999 B: the palette tables, `density`, `fontSize`,
+  `ricdom-ui.iife.min.js` 26,278 → 24,287 B (−1,991 B: the palette tables, `density`, `fontSize`,
   `vars` and the per-component CSS are gone; the CSS that the bundle injects now holds the
-  palettes), `ricdom-ui.css` 5,529 → 5,943 B (+414 B: the palettes moved from JavaScript into the
+  palettes), `ricdom-ui.css` 5,529 → 5,948 B (+419 B: the palettes moved from JavaScript into the
   CSS), `ricdom-md-editor.iife.min.js` 5,927 B (no change).
 
 ## [2.0.0-alpha.54] — `toast.clear()`, focus and nested drawing fixes, closed tweak folders stop drawing; tests run in Firefox and WebKit

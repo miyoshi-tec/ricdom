@@ -266,6 +266,13 @@ const PRESS_CSS = (): string => `
 // Tab が止まる箱にしない (tests/browser/uiSelectOverflow.test.ts「中のボタンは Tab で止まらない」。試作では @supports の
 // 中に入れてしまい、WebKit で Tab がそこに止まった)。
 // `selectedcontent` の省略 (2.0.0-alpha.30、設計書 §49): 選んだ文字が長いとき、枠からはみ出さずに「…」で切る。
+// `selectedcontent` の min-block-size: 1lh (2.0.0-alpha.55 の公開前): base-select の select は flex の箱で、中身は
+// <selectedcontent> だけ (中の <button> は display: contents)。flex の箱は行の箱を作らないので、文字が無いと中身の高さが 0 になる。
+// 何も選んでいないとき (value がどの option とも合わない。uiSelect の value の既定 '' もそう) は <selectedcontent> が空で、
+// select が余白と枠だけの 18px になっていた (Chromium 140。alpha.54 までは select の高さを書いていたので出なかった)。
+// 横の flex で伸ばされる所では 42px に見えるので、置く所によって高さが変わるように見えた。中身に 1 行分の高さを
+// 持たせて、文字があってもなくても「行 1 つ + 余白 + 枠」にする (tests/browser/uiControlHeights.test.ts の置く所 7 つ)。
+// base-select の無いブラウザ (WebKit・Firefox) は <selectedcontent> を描かず、select がふつうに 1 行の高さを持つ。
 const SELECT_CSS = (): string => `
 .ric-select {
   appearance: none; justify-content: space-between; min-block-size: 0;
@@ -277,7 +284,7 @@ const SELECT_CSS = (): string => `
 .ric-select > button { all: unset !important; display: contents !important; }
 @supports (appearance: base-select) {
   .ric-select, .ric-select::picker(select) { appearance: base-select; }
-  .ric-select selectedcontent { flex: 1 1 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ric-select selectedcontent { flex: 1 1 0; min-inline-size: 0; min-block-size: 1lh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ric-select::picker-icon { display: none; }
   .ric-select::picker(select) {
     background: var(--ric-color-bg); color: var(--ric-color-fg);

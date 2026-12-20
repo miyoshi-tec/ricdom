@@ -220,7 +220,7 @@ e88d2ca (B 案) のあとのオーナー決定。
 - **高さ**: 1 行の部品 16 種が同じ高さ。Chromium 140・Firefox 141・WebKit 26 の CI で確かめる (`uiControlHeights.test.ts`)。Linux の WebKit では日付と時刻の欄が 2px 高かった (44px)。値の箱 (`::-webkit-date-and-time-value`) の上下 1px の margin と、中の欄の 1px の padding を 0 にして 42px (12b859e・66967b6。Windows の WebKit には日付の欄が無いので、この PC では見えない)。
 - **移行の書き方を測った** (Chromium 140・WebKit 26、dist の CSS、2026-12-20): テーマに `fontSize: '0.875rem'` で、ボタンと入力欄は 37.00px (文字 14px)。行に `fontSize: '.85em'` と `--ric-space: .25em` で 28.78px (ページ 16px) / 25.94px (ページ 14px)。2 つのブラウザで同じ値。
 - **強調の地の上の文字**: 122 色 × 明暗で、白と黒のうちコントラスト比が大きいほうを選ぶ (SPEC §8)。強調の色で書く文字は、aqua を除く 6 パレットの地で最小 4.51:1、aqua のいちばん暗い所で 4.69:1。
-- **大きさ (gzip、Node の zlib の既定)**: `ricdom.iife.min.js` 5,590 → 5,626 B、`ricdom-ui.iife.min.js` 26,278 → 24,279 B、`ricdom-ui.css` 5,529 → 5,943 B (パレットが CSS に入った)、`ricdom-md-editor.iife.min.js` 5,927 B (変わらず)。
+- **大きさ (gzip、Node の zlib の既定)**: `ricdom.iife.min.js` 5,590 → 5,626 B、`ricdom-ui.iife.min.js` 26,278 → 24,287 B、`ricdom-ui.css` 5,529 → 5,948 B (パレットが CSS に入った)、`ricdom-md-editor.iife.min.js` 5,927 B (変わらず)。
 - **Firefox のボタンは Space で `:active` にならない** (Mozilla bug 68851。CI の Firefox 141 で沈まなかった)。チェックボックスとラジオは沈む。テストは「Space で `:active` になるか」をブラウザで調べて、沈む側と沈まない側の対にした (`uiPressSink.test.ts`)。
 
 ### 87.4 見送りと、再検討の条件

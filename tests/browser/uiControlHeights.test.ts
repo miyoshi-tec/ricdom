@@ -3,6 +3,12 @@
 // B 案の考え方: 部品の高さは書かない。高さは「文字 (受け継ぐ) × 行の高さ 1.5 (整数の px に丸める) + 上下の余白 (--ric-space) + 枠」の
 // 結果で、どの部品も同じ式なので同じ高さになる。alpha.54 までは部品ごとに高さを書いていて、既定で 28〜37px とばらばらだった。
 // 文字の大きさや --ric-space を変えても、そろったまま一緒に変わる (行ごと小さくする書き方: style: { fontSize: '.85em', '--ric-space': '.25em' })。
+//
+// 置く所によらず同じ高さ (2.0.0-alpha.55 の公開前、統括が配布物で見つけた): 高さは中身から決まるので、置く所 (縦の flex・
+// 横の flex で伸ばす / 伸ばさない・ただの div・文の中) で中身の高さが変わると、部品の高さも変わる。Chromium (base-select) の
+// select は、何も選んでいない (value がどの option とも合わない。uiSelect の value の既定 '' もそう) と <selectedcontent> が
+// 空で、高さが余白と枠だけの 18px になっていた。横の flex で伸ばされる所 (align-items の既定 stretch) では 42px に見えたので、
+// 置く所を 1 つにして測ると見落とす。このファイルは、置く所 7 つで 16 種 (select は選んでいない形も) を測る。
 
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
@@ -16,15 +22,17 @@ import { uiInput } from '../../src/ui/input.js';
 import { uiRadiobutton } from '../../src/ui/radiobutton.js';
 import { uiRange } from '../../src/ui/range.js';
 import { uiSelect } from '../../src/ui/select.js';
+import { uiRow } from '../../src/ui/row.js';
 import { createUiAccordion } from '../../src/ui/accordion.js';
 import { createUiTabs } from '../../src/ui/tabs.js';
+import type { RicNode } from '../../src/types.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
 const plus = { p: ['M12 5v14', 'M5 12h14'] };
 
-// 1 行の部品 16 種。[名前, 高さを測る要素のセレクタ]
+// 1 行の部品 16 種 (select は、選んである形と何も選んでいない形の 2 つ)。[名前, 高さを測る要素のセレクタ]
 const KINDS: [string, string][] = [
   ['ふつうのボタン', '#bDefault'],
   ['主ボタン', '#bPrimary'],
@@ -36,6 +44,7 @@ const KINDS: [string, string][] = [
   ['時刻の入力欄', '#iTime'],
   ['パスワードの入力欄', '#iPw'],
   ['select', '#sel'],
+  ['select (何も選んでいない)', '#selNone'],
   ['チェックボックス', '#chk'],
   ['ラジオ', '.ric-radio'],
   ['range', '.ric-range'],
@@ -44,35 +53,67 @@ const KINDS: [string, string][] = [
   ['アコーディオンの見出し', '.ric-accordion__header'],
 ];
 
-const draw = async (rowStyle?: Record<string, string>): Promise<void> => {
+// 部品を置く所。
+//   column: 縦の flex で左に寄せる (alpha.55 の最初の形。高さは中身から決まる)
+//   uiRow: 行の部品 (align-items: center、折り返す)
+//   stretch: 横の flex で、伸ばす (align-items の既定 stretch。行の中でいちばん高い物に合わせて伸びる)
+//   flexStart / center: 横の flex で、伸ばさない (上にそろえる / 真ん中にそろえる)
+//   block: ただの div に 1 つずつ (1 行に 1 つ)
+//   inline: 文の中に 1 つずつ (前後に文字)
+type Layout = 'column' | 'uiRow' | 'stretch' | 'flexStart' | 'center' | 'block' | 'inline';
+const LAYOUTS: Layout[] = ['column', 'uiRow', 'stretch', 'flexStart', 'center', 'block', 'inline'];
+const place = (layout: Layout, controls: RicNode[], rowStyle: Record<string, string>): RicNode => {
+  const row = (style: Record<string, string>): RicNode => ({ tag: 'div', style: { display: 'flex', flexWrap: 'wrap', gap: '4px', ...style, ...rowStyle }, children: controls });
+  switch (layout) {
+    case 'column':
+      return row({ flexDirection: 'column', alignItems: 'start' });
+    case 'uiRow':
+      return uiRow({ style: rowStyle }, ...controls);
+    case 'stretch':
+      return row({});
+    case 'flexStart':
+      return row({ alignItems: 'flex-start' });
+    case 'center':
+      return row({ alignItems: 'center' });
+    case 'block':
+      return { tag: 'div', style: rowStyle, children: controls.map((c) => ({ tag: 'div', children: [c] })) };
+    case 'inline':
+      return { tag: 'div', style: rowStyle, children: controls.map((c) => ({ tag: 'p', children: ['前の文字 ', c, ' 後の文字'] })) };
+  }
+};
+
+const draw = async (rowStyle?: Record<string, string>, layout: Layout = 'column'): Promise<void> => {
   const el = setupApp();
   applyTheme(el, {});
   const state = {
     tabs: createUiTabs({ items: [{ key: 'a', label: 'タブ', children: ['a'] }] }),
     acc: createUiAccordion({ items: [{ key: 'a', label: '見出し', children: ['中身'] }] }),
   };
-  createApp(el, state, (s) => ({
-    tag: 'div',
-    style: { display: 'flex', flexDirection: 'column', alignItems: 'start', gap: '4px', ...(rowStyle ?? {}) },
-    children: [
-      uiButton({ id: 'bDefault' }, '保存 gÅ'),
-      uiButton({ id: 'bPrimary', variant: 'primary' }, uiIcon(plus), '新規'),
-      uiButton({ id: 'bGhost', variant: 'ghost' }, '影'),
-      uiButton({ id: 'bIcon', 'aria-label': '足す' }, uiIcon(plus)),
-      uiInput({ id: 'iText', value: '文字' }),
-      uiInput({ id: 'iNum', type: 'number', value: '3' }),
-      uiInput({ id: 'iDate', type: 'date', value: '2026-12-20' }),
-      uiInput({ id: 'iTime', type: 'time', value: '12:30' }),
-      uiInput({ id: 'iPw', type: 'password', value: 'x' }),
-      uiSelect({ id: 'sel', value: 'a', options: ['すべての状態', 'a'] }),
-      uiCheckbox({ id: 'chk' }, 'チェック'),
-      uiRadiobutton({ name: 'r', value: 'a', options: ['a'] }),
-      uiRange({ value: 40 }),
-      uiColor({ value: '#336699' }),
-      { tag: 'div', style: { width: '20em' }, children: [s.tabs()] },
-      { tag: 'div', style: { width: '20em' }, children: [s.acc()] },
-    ],
-  }));
+  createApp(el, state, (s) =>
+    place(
+      layout,
+      [
+        uiButton({ id: 'bDefault' }, '保存 gÅ'),
+        uiButton({ id: 'bPrimary', variant: 'primary' }, uiIcon(plus), '新規'),
+        uiButton({ id: 'bGhost', variant: 'ghost' }, '影'),
+        uiButton({ id: 'bIcon', 'aria-label': '足す' }, uiIcon(plus)),
+        uiInput({ id: 'iText', value: '文字' }),
+        uiInput({ id: 'iNum', type: 'number', value: '3' }),
+        uiInput({ id: 'iDate', type: 'date', value: '2026-12-20' }),
+        uiInput({ id: 'iTime', type: 'time', value: '12:30' }),
+        uiInput({ id: 'iPw', type: 'password', value: 'x' }),
+        uiSelect({ id: 'sel', value: 'a', options: ['すべての状態', 'a'] }),
+        uiSelect({ id: 'selNone', options: ['a', 'b'] }),
+        uiCheckbox({ id: 'chk' }, 'チェック'),
+        uiRadiobutton({ name: 'r', value: 'a', options: ['a'] }),
+        uiRange({ value: 40 }),
+        uiColor({ value: '#336699' }),
+        { tag: 'div', style: { width: '20em' }, children: [s.tabs()] },
+        { tag: 'div', style: { width: '20em' }, children: [s.acc()] },
+      ],
+      rowStyle ?? {},
+    ),
+  );
   await flush();
 };
 
@@ -106,6 +147,16 @@ describe('実ブラウザ: 1 行の部品 16 種の高さがそろう (2.0.0-alp
     const first = h['ふつうのボタン']!;
     expect(first).toBeLessThan(base);
     expect(h).toEqual(allSame(h, first));
+  });
+
+  // 置く所 7 つのどこでも、16 種がすべて、縦の flex に置いたボタンと同じ高さ (ファイルの先頭のコメント)
+  it.each(LAYOUTS)('置く所 %s でも、16 種 (select は選んでいない形も) がすべてボタンと同じ高さ', async (layout) => {
+    await draw();
+    const base = heights()['ふつうのボタン']!;
+    await draw(undefined, layout);
+    // 違った種類だけを比べる (失敗のメッセージに、置く所ごとに違った種類と高さがそのまま出る)
+    const differ = Object.fromEntries(Object.entries(heights()).filter(([, v]) => v !== base));
+    expect(differ, `ボタン ${base}px と違う種類 (${layout})`).toEqual({});
   });
 
   // 日付と時刻の入力欄 (2026-12-20 の CI の Linux の WebKit で、2 回続けて 44px。ほかの 14 種は 42px)。
