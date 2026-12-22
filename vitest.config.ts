@@ -135,6 +135,11 @@ export default defineConfig({
             provider: 'playwright',
             headless: true,
             instances: [{ browser: testBrowser }],
+            // Firefox だけ、テストのファイルを 1 つずつ順に走らせる (2026-12-22)。Firefox ではファイルごとのページが別々の
+            // ウィンドウで、並んで走るほかのファイルがマウスを使うと、このページのフォーカス・ホバー・キーが失われる
+            // (上の focusPage のコメント)。1 件ずつの対処 (始めに focusPage、イベントを直接送る) では、待っている間に
+            // 失うことを防げず、違うテストが代わる代わる CI で落ちた。Chromium と WebKit では起きていないので並べて走らせる
+            fileParallelism: testBrowser !== 'firefox',
             commands: { emulateReducedMotion, emulateColorScheme, mouseDown, mouseUp, keyDown, keyUp, focusPage },
           },
         },
