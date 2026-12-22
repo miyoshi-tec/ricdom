@@ -20,7 +20,7 @@ import { uiSelect } from '../../src/ui/select.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createUiTooltip } from '../../src/ui/tooltip.js';
-import { flush, openOne, settled } from '../_helpers/dom.js';
+import { flush, openOne, pressKey, settled } from '../_helpers/dom.js';
 import { parkPointer } from '../_helpers/pointer.js';
 
 injectStyles(document);
@@ -70,8 +70,13 @@ const open = async (app: AnyApp, key: string): Promise<void> => {
   app[key].open = true;
   await wait();
 };
-const key = async (name: string): Promise<void> => {
-  await userEvent.keyboard(`{${name}}`);
+// Escape と矢印は部品が document で受けるだけ、Enter はフォーカスのあるボタンを押すだけなので、本物のキーは使わない。
+// Firefox の試験環境では、並んで走るほかのファイルがマウスを使うと、本物のキーがこのページに届かないことがある
+// (2026-12-22 の CI)。ブラウザの動きを確かめる Tab だけは、本物を使う (tabs)。
+const key = async (name: 'Escape' | 'Enter' | 'ArrowDown'): Promise<void> => {
+  const el = document.activeElement as HTMLElement;
+  if (name === 'Enter') el.click();
+  else pressKey(el, name);
   await flush();
 };
 
@@ -148,9 +153,8 @@ describe('実ブラウザ: dialog の中から開いた物は、dialog の前に
     const r = document.querySelector('.ric-toast__item')!.getBoundingClientRect();
     app.menu.openAt({ x: r.x + 5, y: r.y - 5 }); // toast に重ねて開く
     await wait();
-    // tooltip は、出したときに開いているどれよりも前。フォーカスの無いボタンに載せる: Firefox の試験環境ではマウスを
-    // 動かすと文書がフォーカスを失い、載せたボタンにフォーカスがあると、その focusout で tooltip が消える
-    await userEvent.hover($('q'));
+    // tooltip は、出したときに開いているどれよりも前。本物のマウスで載せないのは、待つ間に載せた状態が失われるため (次のテスト)
+    $('q').parentElement!.dispatchEvent(new MouseEvent('mouseenter'));
     await wait();
     const tip = await settled(() => document.querySelector<HTMLElement>('.ric-tooltip__popup--open'));
     tip.style.pointerEvents = 'auto'; // ふだんは素通しなので、重なりを見るために受けるようにする
@@ -160,6 +164,26 @@ describe('実ブラウザ: dialog の中から開いた物は、dialog の前に
     expect(z('.ric-tooltip__popup')).toBeGreaterThan(z('.ric-popup__body'));
     expect(z('.ric-toast__container')).toBeGreaterThan(z('.ric-tooltip__popup'));
     expect(isFront(document.querySelector('.ric-toast__item')!)).toBe(true);
+  });
+
+  // Firefox の試験環境では、ほかのファイルのマウスで、載せた状態が途中で失われることがある。何が起きたかを記録し、
+  // 「載っている間は出ている、外れたら消えている」を確かめる (どの順で起きても成り立つ)
+  it('dialog と menu が開いていても、本物のマウスを載せると tooltip が出る', async () => {
+    setup();
+    const app = mount('#app', {
+      tip: createUiTooltip(),
+      menu: createMenu(btn('i1')),
+      dlg: createDialog({ title: 'D' }, (s: any) => [btn('first'), s.tip({ content: 'hint' }, btn('q'))]),
+    });
+    await open(app, 'dlg');
+    app.menu.openAt({ x: 5, y: 5 });
+    await wait();
+    const seen: string[] = [];
+    for (const type of ['mouseenter', 'mouseleave']) $('q').parentElement!.addEventListener(type, () => seen.push(type));
+    await userEvent.hover($('q'));
+    app.renderNow();
+    expect(seen).toContain('mouseenter');
+    expect(!!document.querySelector('.ric-tooltip__popup--open'), seen.join(' → ')).toBe(seen[seen.length - 1] === 'mouseenter');
   });
 });
 
@@ -403,7 +427,7 @@ describe('実ブラウザ: 重なりの列に、古い物が残らない', () =>
     app.unmount();
     expect(count()).toBe(0);
     await key('Escape');
-    await key('Tab');
+    await userEvent.tab();
     expect(log).toEqual([]);
     // 次のアプリは、いつもどおり動く
     const next = mountAll();
