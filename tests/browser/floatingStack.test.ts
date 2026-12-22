@@ -374,7 +374,8 @@ describe('実ブラウザ: 2 つのアプリの部品が重なる', () => {
     await wait();
     a.menu.openAt({ x: 5, y: 5 }); // A の入れ物を前に出し直す (中に、開いた dialog とフォーカスがある)
     a.renderNow();
-    expect(dialogOf('a1').getAnimations().length, '開く動きをやり直さない').toBe(0);
+    // 終わった動き ('finished') は、次の画面の更新まで残ることがあるので数えない (uiCollapseBox.test.ts と同じ)
+    expect(dialogOf('a1').getAnimations().filter((m) => m.playState !== 'finished').length, '開く動きをやり直さない').toBe(0);
     await wait();
     expect([isFront($('i1')), at(), dialogOf('a1').scrollTop, seen]).toEqual([true, 'a1', scrolled, []]);
   });

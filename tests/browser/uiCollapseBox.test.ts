@@ -174,7 +174,9 @@ describe('実ブラウザ: createUiCollapseBox の key は要素の key にも�
     expect(boxOf('a')).toBe(a);
     expect(app.querySelector('.new-folder')).toBe(sibling);
     expect(b.getAnimations().length, '開く動きが走っている').toBeGreaterThan(0);
-    expect(a.getAnimations().length, '前からある行は動かない').toBe(0);
+    // 数えるのは動いている物だけ。終わった動き (playState が 'finished') は、次の画面の更新まで getAnimations() に残ることが
+    // あり、上の motionDone はそれを待たない (2026-12-22 の CI の WebKit で落ちた。重い状態の WebKit で 2,687 回中 579 回残った)
+    expect(a.getAnimations().filter((m) => m.playState !== 'finished').length, '前からある行は動かない').toBe(0);
     handle.unmount();
   });
 });
