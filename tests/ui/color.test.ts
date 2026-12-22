@@ -72,9 +72,10 @@ describe('uiColor: rgba モード', () => {
     expect(handler).toHaveBeenCalledWith({ target: { value: 'rgba(10,20,30,0.8)' } });
   });
 
-  it('rest スプレッドで id/class 等は外側 div に付く (class は連結される)', () => {
+  it('id 等は色の欄に、class は外側 div に付く (class は連結される。2.0.0-alpha.57)', () => {
     const node = uiColor({ value: 'rgba(1,2,3,1)', id: 'bg', class: 'extra' }) as unknown as TestColorNode;
-    expect(node.id).toBe('bg');
+    expect(node.id).toBeUndefined();
+    expect((node.children[0] as unknown as { id: string }).id).toBe('bg');
     expect(node.class).toBe('ric-color ric-color--rgba extra');
   });
 });

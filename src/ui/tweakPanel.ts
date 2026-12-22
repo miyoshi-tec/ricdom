@@ -346,6 +346,7 @@ const buildRow = ({ label, value, read, set, override, path, fid }: RowArgs): Ri
       { class: 'ric-tweak-row ric-tweak-row--radiobutton', ...rowHookAttrs(path) },
       legend({ class: 'ric-tweak-row__label' }, label),
       uiRadiobutton({
+        role: 'none', // まとまりの名前は、外の <fieldset> と <legend> が付ける
         name: `ricdom-tweak-${fid}-${path}`,
         value: String(value ?? ''),
         // select と radiobutton で options の label 型 (string|number vs RicNode) が

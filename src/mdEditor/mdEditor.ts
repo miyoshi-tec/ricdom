@@ -3,8 +3,12 @@
 // App-C (パイロット第 5 号) からの要望: 「uiTextarea と同じ props/DOM 挙動を持つ
 // "Markdown ソースを色分け表示する textarea"」。consumer が実際に触る DOM は本物の
 // `<textarea>` のまま — value/oninput/selectionStart/setSelectionRange/onpaste/ondrop/
-// onscroll/scrollTop/scrollHeight/onkeydown/ref/class/placeholder/spellcheck が
-// 一切変わらず動く。仕組みは「本物の textarea を文字を透明にして最前面に置き、その後ろに
+// onscroll/scrollTop/scrollHeight/onkeydown/ref/placeholder/spellcheck が
+// 一切変わらず動く。値 (value) は部品が持ち、打つと変わって onValueChange で知らせる (2.0.0-alpha.57)。
+// 属性とイベントは textarea に、class と style は外の箱に付く (../ui/checkbox.ts のファイル先頭と同じ規則)。
+// 色分けしないとき (highlight: 'none' と、上限を超えた本文) も箱と textarea は同じで、違いはミラーを置かないことだけ
+// (文字を透明にするのは、ミラーがあるときだけ効く CSS)。textarea はいつも箱の先頭の子なので、切り替わっても作り直されず、
+// フォーカス・カーソル・日本語入力の変換が続く (2.0.0-alpha.57)。仕組みは「本物の textarea を文字を透明にして最前面に置き、その後ろに
 // `<pre aria-hidden>` の「ミラー」が同じテキストを色分けして描画する」— キャレット/IME/
 // undo/スクリーンリーダー/スペルチェックは全部本物の textarea が担う (ミラーは
 // `aria-hidden="true"` + `island: true` で ricdom の diff から完全に外れる、この部品自身が
@@ -27,43 +31,32 @@
 // バックストップの二重化 (createUiScrollPane と同じアルゴリズム) でレイアウト
 // (フォント計測・幅/高さ) を再同期 — ResizeObserver で textarea 自身のサイズ変化
 // (splitter ドラッグ・`resize:vertical` ハンドル) も追う。
+//
+// **日本語入力 (IME) の変換中**: 打つたびに値が変わって描き直しが走るが、フォーカスのある欄の value はコアが書かない
+// (src/dom.ts の編集中ガード) ので、変換中の文字は壊れない。ミラーは island なので、描き直しは触らない。
 
-import type { ClassValue, RicElementNode, StyleValue } from '../types.js';
-import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from '../ui/internal/component.js';
+import type { RicElementNode } from '../types.js';
+import { type AttachGuard, checkProps, type Component, type CreateArgs, createAttachGuard, createPartValue } from '../ui/internal/component.js';
 // `HljsLike`/`declare global { interface Window { hljs?: HljsLike } }` は uiMdPre/uiCodePre と
 // 共有する定義 (src/ui/internal/hljs.ts)。ここでは warnHljsMissing は使わない (hljs が無い
 // 場合にプレーン色になるのが既定の想定挙動であり、md-editor では警告を出さない設計指示)。
 import type { HljsLike } from '../ui/internal/hljs.js';
 import { hljsKnows } from '../ui/internal/hljs.js';
-import { UI_ROLE, mergeClass } from '../ui/internal/pureHelpers.js';
+import { bakedDevMode, isDevMode, UI_ROLE, mergeClass } from '../ui/internal/pureHelpers.js';
 import { uiTextarea, type UiTextareaProps } from '../ui/textarea.js';
 import { tokenizeMarkdown } from './tokenizer.js';
 import { div, pre } from '../ui/internal/tags.js';
 
+/** `<textarea>` の属性とイベント + 次の props (class と style だけは、外側の `<div>` に付く) */
 export interface MdEditorProps extends UiTextareaProps {
-  /** 本文 (文字列だけ) */
+  /** 本文 (文字列だけ。既定は '') */
   value?: string;
-  /** 'none' で装飾なしの素の uiTextarea にフォールバックする (既定 'markdown') */
+  /** 本文が変わったときに呼ばれる。`detail.reason` は `'user'`、アプリが変えたときは `'api'` */
+  onValueChange?: (next: string, detail: { reason: 'user' | 'api' }) => void;
+  /** 'none' で色分けしない (既定 'markdown') */
   highlight?: 'markdown' | 'none';
-  /** この文字数を超える入力は色分けせず、素の textarea として描く (既定 200,000)。 */
+  /** この文字数を超える本文は色分けしない (既定 200,000) */
   maxHighlightLength?: number;
-  // consumer がラッパーを flex item としてサイズ指定したい、という要望
-  // (App-C 追報 4、2026-09-17) に対応して追加した。
-  /**
-   * ラッパー `div.ric-md-editor`（`[data-ricdom-role="md-editor"]`）に合成する追加 class。
-   * textarea 側の `class` (`.ric-md-editor__input` に合成される) とは別系統 — ラッパーを
-   * flex item としてサイズ指定したいときに使う。**`highlight:'none'` / 閾値超えの
-   * フォールバック時はラッパー自体が存在しないため、この prop は単に無視される**
-   * (SPEC.md §13 FACT 参照 — そのパスに入る前に rest から取り除いているので
-   * uiTextarea には一切渡らない)。
-   */
-  wrapperClass?: ClassValue;
-  /**
-   * ラッパー `div.ric-md-editor` に適用する inline style。wrapperClass と同じ理由・同じ
-   * フォールバック挙動 (highlight:'none' 等ではラッパーが無いので無視される)。textarea 側の
-   * レイアウトを変えたい場合は uiTextarea の `style` prop (rest 経由でそのまま透過) を使う。
-   */
-  wrapperStyle?: StyleValue;
 }
 
 export interface MdEditorInstance extends Component<MdEditorProps> {}
@@ -118,21 +111,24 @@ const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
 let nextMdEditorId = 0;
 
 /**
- * uiTextarea と同じ props/DOM 挙動を保ったまま、Markdown ソースを VS Code 風に色分け表示する
- * textarea を作る。状態を持つため、state の 1 段目に置く。
- *   createApp('#app', { md: createUiMdEditor({ value: (s) => s.body, oninput: (ev) => { app.body = ev.target.value; } }) }, (s) => s.md())
+ * Markdown ソースを VS Code 風に色分け表示する textarea を作る。DOM の動きは uiTextarea と同じ。状態を持つため、state の 1 段目に置く。
+ *   置く: createApp('#app', { md: createUiMdEditor({ value: '# title' }) }, (s) => s.md())
+ *   変える: s.md.value = ''   読む: s.md.value
+ *   アプリが値を持つ: createUiMdEditor({ value: (s) => s.body, onValueChange: (next) => { app.body = next; } })
  */
 export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorInstance = (...args: unknown[]) => {
   const id = ++nextMdEditorId;
   const guard: AttachGuard = createAttachGuard('createUiMdEditor', { args });
+  const valueAt = createPartValue(guard, 'value', () => '');
+  const told = new Set<string>(); // 知らせた指定の名前 (開発用)
 
-  // 直近にミラーへ反映済みのテキストと、それを描いたミラーの要素 (再構築が必要かどうかの同期比較用)。
-  // 要素も覚える: 欄が作り直されると新しいミラーは空なので、本文が同じでも描き直す必要がある
-  // (2.0.0-alpha.43、App-C の報告。文字だけを比べていて、作り直した欄が真っ白のまま残った)。
-  let lastMirroredText: string | null = null;
-  let lastMirror: HTMLElement | null = null;
+  // ミラーの要素ごとの、反映済みのテキスト (再構築が必要かどうかの比較用)。要素ごとに覚えるのは、
+  //   - 欄が作り直されると新しいミラーは空なので、本文が同じでも描き直す必要がある (2.0.0-alpha.43、App-C の報告。
+  //     文字だけを比べていて、作り直した欄が真っ白のまま残った)
+  //   - 1 つの部品を何か所にも描ける (2.0.0-alpha.57。それまでは最初の場所のミラーだけを描いていて、2 か所目が真っ白だった)
+  const mirrored = new WeakMap<Element, string>();
   let resizeObserver: ResizeObserver | null = null;
-  let observedTextarea: HTMLTextAreaElement | null = null;
+  const observed = new Set<HTMLTextAreaElement>(); // 大きさと compositionend を見ている欄
 
   // rAF + setTimeout(200ms) バックストップの二重化 (createUiScrollPane と同じアルゴリズムの
   // 複製 — インスタンスごとに閉じた状態であるべきで、かつこの部品はコアの一部ではないため)。
@@ -140,16 +136,8 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
   let syncRafId: number | null = null;
   let syncBackstopId: ReturnType<typeof setTimeout> | null = null;
 
-  const findWrapper = (): HTMLElement | null => (typeof document === 'undefined' ? null : (document.querySelector(`[data-ricdom-md-editor-id="${id}"]`) as HTMLElement | null));
-
-  const findParts = (): { textarea: HTMLTextAreaElement; mirror: HTMLElement } | null => {
-    const wrapper = findWrapper();
-    if (!wrapper) return null;
-    const textarea = wrapper.querySelector('textarea');
-    const mirror = wrapper.querySelector('pre');
-    if (!textarea || !mirror) return null;
-    return { textarea, mirror: mirror as HTMLElement };
-  };
+  // ミラーは textarea のすぐ後ろ (下の描く関数)。色分けしないときは無い
+  const mirrorOf = (textarea: HTMLTextAreaElement): HTMLElement | null => textarea.nextElementSibling as HTMLElement | null;
 
   // compositionend の安全網 (Chromium の `input` 経由の同期で足りない場合の保険)。
   //
@@ -163,9 +151,7 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
   // 代わりに `addEventListener` で直接結線する — 対象の textarea 要素が変わったとき
   // (ResizeObserver の張り替えと同じタイミング、syncNow 参照) に張り替える。
   const handleCompositionEnd = (ev: Event): void => {
-    const target = ev.target as HTMLTextAreaElement;
-    const parts = findParts();
-    if (parts) rebuildMirror(parts.mirror, target.value);
+    rebuildMirror(ev.target as HTMLTextAreaElement);
   };
 
   // トークン列 → ミラー <pre> の子ノードを作る (innerHTML を使わず createTextNode/
@@ -173,7 +159,10 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
   // ルール)。フェンスコード本文 (fenceBody) は「言語あり + window.hljs あり」の場合だけ
   // hljs を通す。hljs が無い場合は警告を出さない (プレーン色が既定の想定挙動であり、
   // uiMdPre/uiCodePre の「hljs 未読込 warn」とは違う扱い — 設計指示どおり)。
-  const rebuildMirror = (mirror: HTMLElement, text: string): void => {
+  const rebuildMirror = (textarea: HTMLTextAreaElement): void => {
+    const mirror = mirrorOf(textarea);
+    if (!mirror) return;
+    const text = textarea.value;
     const doc = mirror.ownerDocument;
     const frag = doc.createDocumentFragment();
     for (const tok of tokenizeMarkdown(text)) {
@@ -203,8 +192,7 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
     // textarea と同じ見た目の行数にする (mirror.textContent は「ゼロ幅を除けば」value と一致)。
     if (text.length === 0 || text.endsWith('\n')) frag.appendChild(doc.createTextNode(ZERO_WIDTH_SPACE));
     mirror.replaceChildren(frag);
-    lastMirroredText = text;
-    lastMirror = mirror;
+    mirrored.set(mirror, text);
   };
 
   // textarea の computed style をミラーへコピーし、折返し幅がスクロールバーの分だけ
@@ -237,32 +225,32 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
     mirror.style.overflow = 'hidden';
   };
 
-  const syncNow = (): void => {
-    const parts = findParts();
-    if (!parts) return;
-    const { textarea, mirror } = parts;
-    applyLayout(textarea, mirror);
-    if (mirror !== lastMirror || textarea.value !== lastMirroredText) rebuildMirror(mirror, textarea.value);
+  const copyScroll = (textarea: HTMLTextAreaElement): void => {
+    const mirror = mirrorOf(textarea);
+    if (!mirror) return;
     mirror.scrollTop = textarea.scrollTop;
     mirror.scrollLeft = textarea.scrollLeft;
+  };
 
-    // 対象の textarea 要素が変わった (初回 or 再マウント) タイミングで、ResizeObserver と
-    // compositionend の addEventListener を両方張り替える。ResizeObserver の有無に
-    // かかわらず compositionend は結線する (どちらも「対象要素が変わったら張り替える」
-    // という同じ寿命管理なので、判定を分けない)。
-    if (observedTextarea !== textarea) {
-      if (observedTextarea) {
-        observedTextarea.removeEventListener('compositionend', handleCompositionEnd);
+  const watch = (textarea: HTMLTextAreaElement, on: boolean): void => {
+    textarea[on ? 'addEventListener' : 'removeEventListener']('compositionend', handleCompositionEnd);
+    resizeObserver?.[on ? 'observe' : 'unobserve'](textarea);
+    observed[on ? 'add' : 'delete'](textarea);
+  };
+
+  const syncNow = (): void => {
+    if (typeof document === 'undefined') return;
+    if (!resizeObserver && typeof ResizeObserver !== 'undefined') resizeObserver = new ResizeObserver(() => scheduleSync());
+    // 作り直されて、文書から消えた欄は見るのをやめる
+    for (const textarea of observed) if (!textarea.isConnected) watch(textarea, false);
+    for (const textarea of document.querySelectorAll<HTMLTextAreaElement>(`[data-ricdom-md-editor-id="${id}"] > textarea`)) {
+      const mirror = mirrorOf(textarea);
+      if (mirror) {
+        applyLayout(textarea, mirror);
+        if (mirrored.get(mirror) !== textarea.value) rebuildMirror(textarea);
+        copyScroll(textarea);
       }
-      textarea.addEventListener('compositionend', handleCompositionEnd);
-      if (resizeObserver) resizeObserver.disconnect();
-      if (typeof ResizeObserver !== 'undefined') {
-        resizeObserver = new ResizeObserver(() => scheduleSync());
-        resizeObserver.observe(textarea);
-      } else {
-        resizeObserver = null;
-      }
-      observedTextarea = textarea;
+      if (!observed.has(textarea)) watch(textarea, true);
     }
   };
 
@@ -284,65 +272,47 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
   };
 
   // 知らない指定は <textarea> の属性になるので、検査の表は渡さない
-  const inst = guard.part<MdEditorInstance, MdEditorProps>(false, (props) => {
-    // wrapperClass/wrapperStyle はここで最初に取り除く — 'none'/閾値超えのフォールバック
-    // (下記) は rest をそのまま uiTextarea に渡すだけなので、この時点で除いておけば
-    // 「ラッパーが無いフォールバックでは静かに無視される」契約が自動的に成り立つ。
-    const { highlight = 'markdown', maxHighlightLength = 200_000, wrapperClass, wrapperStyle, ...rest } = props;
-    const value = typeof rest.value === 'string' ? rest.value : '';
-
-    // エスケープハッチ: 'none' または閾値超えは「装飾なしの uiTextarea そのもの」を返す
-    // (ラッパーもミラーも一切生成しない — uiTextarea と見分けが付かないことが契約)。
-    if (highlight === 'none' || value.length > maxHighlightLength) {
-      return uiTextarea(rest as UiTextareaProps);
+  const inst = guard.part<MdEditorInstance, MdEditorProps>(false, (props, _children, _host, given) => {
+    // 2.0.0-alpha.57 で無くした指定だけは、ほかの部品の知らない指定と同じ文で知らせる (class と style が外の箱に付くので、要らなくなった)
+    if (bakedDevMode ?? isDevMode()) {
+      checkProps(
+        'createUiMdEditor',
+        Object.fromEntries(Object.entries(props).filter(([k]) => /^wrapper(Class|Style)$/.test(k))),
+        { value: 'any', onValueChange: 'any', highlight: 'any', maxHighlightLength: 'any', autoResize: 'any', class: 'any', style: 'any' },
+        told,
+      );
     }
-
-    // `oncompositionend` はここで destructure/合成しない — compositionend の実際の同期は
-    // handleCompositionEnd の addEventListener 配線が担う (on* プロパティ代入では効かない、
-    // 上のコメント参照)。consumer が独自に `oncompositionend` prop を渡した場合はここでの
-    // 特別扱いをせず、他の rest props と同様そのまま textarea に透過する
-    // (uiTextarea 経由で `el.oncompositionend = fn` される — 効かないのは consumer 自身の
-    // ハンドラの話であり、md-editor の同期機構とは無関係)。
-    const { class: extraClass, oninput, onscroll, ...restForTextarea } = rest;
-
-    const composedInput = (ev: Event): void => {
-      const target = ev.target as HTMLTextAreaElement;
-      const parts = findParts();
-      if (parts) rebuildMirror(parts.mirror, target.value);
-      (oninput as ((ev: Event) => void) | undefined)?.(ev);
-    };
-
-    const composedScroll = (ev: Event): void => {
-      const target = ev.target as HTMLTextAreaElement;
-      const parts = findParts();
-      if (parts) {
-        parts.mirror.scrollTop = target.scrollTop;
-        parts.mirror.scrollLeft = target.scrollLeft;
-      }
-      (onscroll as ((ev: Event) => void) | undefined)?.(ev);
-    };
-
+    const { highlight = 'markdown', maxHighlightLength = 200_000, onValueChange: _onValueChange, class: extraClass, style, key, oninput, onscroll, ...rest } = props;
+    const value = typeof props.value === 'string' ? props.value : '';
+    // `oncompositionend` はここで合成しない — compositionend の同期は handleCompositionEnd の addEventListener が担う
+    // (on* プロパティ代入では効かない、上のコメント参照)。利用者が渡した `oncompositionend` は、ほかの指定と同じく
+    // そのまま textarea に渡る。
     scheduleSync();
 
     const textareaNode = uiTextarea({
-      ...restForTextarea,
+      ...rest,
       value,
-      class: mergeClass('ric-md-editor__input', extraClass),
-      oninput: composedInput,
-      onscroll: composedScroll,
-    } as UiTextareaProps);
+      class: 'ric-md-editor__input',
+      // 部品の値を変えてから、渡された oninput を呼ぶ (bind… と同じ順)
+      oninput: (ev) => {
+        const textarea = ev.target as HTMLTextAreaElement;
+        rebuildMirror(textarea);
+        valueAt(given).change(textarea.value);
+        oninput?.(ev);
+      },
+      onscroll: (ev) => {
+        copyScroll(ev.target as HTMLTextAreaElement);
+        onscroll?.(ev);
+      },
+    });
 
-    const mirrorNode: RicElementNode = pre({ class: 'ric-md-editor__mirror', 'data-ricdom-role': UI_ROLE.mdEditorMirror, 'aria-hidden': 'true', island: true });
+    const colored = highlight !== 'none' && value.length <= maxHighlightLength;
+    const mirrorNode: RicElementNode | null = !colored ? null : pre({ class: 'ric-md-editor__mirror', 'data-ricdom-role': UI_ROLE.mdEditorMirror, 'aria-hidden': 'true', island: true });
 
     return div(
-      {
-        class: mergeClass('ric-md-editor', wrapperClass),
-        ...(wrapperStyle ? { style: wrapperStyle } : {}),
-        'data-ricdom-role': UI_ROLE.mdEditor,
-        'data-ricdom-md-editor-id': String(id),
-      },
-      mirrorNode,
+      { key, style, class: mergeClass('ric-md-editor', extraClass), 'data-ricdom-role': UI_ROLE.mdEditor, 'data-ricdom-md-editor-id': String(id) },
       textareaNode,
+      mirrorNode,
     );
   });
 
@@ -356,15 +326,8 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
         syncBackstopId = null;
       }
     }
-    if (resizeObserver) {
-      resizeObserver.disconnect();
-      resizeObserver = null;
-    }
-    if (observedTextarea) {
-      observedTextarea.removeEventListener('compositionend', handleCompositionEnd);
-    }
-    observedTextarea = null;
-    lastMirror = null;
+    for (const textarea of observed) watch(textarea, false);
+    resizeObserver = null;
     guard.dispose();
   };
 

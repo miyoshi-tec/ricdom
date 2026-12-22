@@ -3,7 +3,7 @@
 //   代入 = 変える: 次に代入するまで残る
 // 描く値は「渡した値 → 持っている値 → 部品の既定」。
 //
-// 前半は、値を持つ部品 5 つ × 描く場所 (ページ・開いた dialog の中) の表。どの行も、同じ部品を 2 か所に描き、
+// 前半は、値を持つ部品 6 つ × 描く場所 (ページ・開いた dialog の中) の表。どの行も、同じ部品を 2 か所に描き、
 // 片方にだけ値と on… を渡して、混ざらないことを見る (渡す場所が先のときと後のときの両方)。
 // 指定を渡さずに呼んだときの動きは partsUnified.test.ts、代入は partAssign.test.ts、render の外で呼んだときは
 // callOutsideRender.test.ts。splitter のドラッグは tests/browser/partPlaces.test.ts。
@@ -59,6 +59,15 @@ const KINDS: Kind[] = [
     name: 'tweakPanel の openFolders', key: 'openFolders', on: 'onOpenFoldersChange', base: { data: { f: { x: 1 }, g: { y: 2 } } }, make: ui.createUiTweakPanel as Any, a: ['f'], b: ['f', 'g'],
     operate: (p) => click(p.querySelectorAll('.ric-tweak-folder__header')[1]),
     shown: (p) => openHeaders(p, '.ric-tweak-folder__header'),
+  },
+  {
+    name: 'mdEditor の value', key: 'value', on: 'onValueChange', base: {}, make: createUiMdEditor as Any, a: '# a', b: '# ab',
+    operate: (p) => {
+      const field = p.querySelector('textarea')!;
+      field.value += 'b';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    shown: (p) => p.querySelector('textarea')!.value,
   },
 ];
 const WHERES = ['ページ', '開いた dialog の中'] as const;
@@ -132,6 +141,9 @@ describe.each([['先に描く場所にだけ渡す', 0], ['後に描く場所に
 
   it.each(TABLE)('%s (%s): 渡すのをやめると、持っている値と on… に戻る', async (_n, where, k) => {
     const t = setup(where, k);
+    // dialog は、開くと最初の欄にフォーカスを置く。フォーカスのある欄の文字は、コアが書かない (編集中ガード) ので外す
+    await flush();
+    (document.activeElement as HTMLElement).blur();
     t.app.part[k.key] = k.b;
     t.places[given] = undefined;
     t.givenOn.mockClear();

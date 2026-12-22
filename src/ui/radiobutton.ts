@@ -5,8 +5,15 @@
 //
 // options: string[] または { value, label }[] を受け付ける。label は文字列・数値のほか
 // RicNode (uiIcon 等) やその配列も渡せる (例: label: [uiIcon(...), ' List'])。
-// 各選択肢の追加キー (title/data-*/id/class 等) は per-option 属性転送として、その
-// 選択肢の <label> に転送される (v1 v0.3.32〜、rest スプレッド契約の per-option 版)。
+//
+// 付け先 (2.0.0-alpha.57。規則は checkbox.ts のファイル先頭):
+//   - グループ: 操作する要素が複数あるので、on… はそのすべて (それぞれの <input>) に付ける (color.ts の rgba と同じ)。
+//     on… のほかの属性・class・style は外の箱に付く。箱は role="radiogroup" なので、aria-label と aria-labelledby は
+//     グループの名前になる。
+//   - 選択肢 1 つずつ: uiCheckbox とまったく同じ (属性と on… は <input>、class・style・key は <label>)。
+//   - 同じ on… が両方にあれば、グループ → 選択肢の順に両方呼ぶ。片方を黙って捨てないため。この順なら、選択肢の関数が
+//     呼ばれた時点で、bindRadiobutton の state は新しい値になっている (bind… に渡した on… と同じ)。
+// alpha.56 までは <div> と <label> に付いていて、onfocus と onblur は届かず、onclick は文字を押すと 2 回呼ばれた。
 //
 // checked: v1 は `checked ? 1 : 0` の numeric 変換で el.checked = val のプロパティパスを
 // 強制していたが、v2 のコアは checked を常にプロパティ代入するため (src/dom.ts の
@@ -22,13 +29,14 @@ import { isDevMode, UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 import { div, input, label as labelTag, span } from './internal/tags.js';
 import { checkOptions } from './select.js';
 
-/** 選択肢の `<label>` の属性とイベント + 次の props */
-export interface UiRadiobuttonOption extends AttrsOf<'label'> {
+/** 選択肢の `<input>` の属性とイベント + 次の props (class と style だけは、その `<label>` に付く) */
+export interface UiRadiobuttonOption extends Omit<AttrsOf<'input'>, 'type' | 'name' | 'checked'> {
   value: string;
   label?: RicNode | RicNode[];
+  disabled?: boolean;
 }
 
-/** 外側の `<div>` の属性とイベント + 次の props (これらと onchange は内部の input に付く) */
+/** 外側の `<div role="radiogroup">` の属性 + 次の props (イベントは、それぞれの `<input>` に付く) */
 export interface UiRadiobuttonProps extends AttrsOf<'div'> {
   name: string;
   value?: string;
@@ -76,33 +84,42 @@ const checkSameName: (name: string, options: NonNullable<UiRadiobuttonProps['opt
  * ラジオボタングループ。状態を持たない純粋関数。
  *   uiRadiobutton({ name: 'role', value: s.role, options: ['viewer', 'editor'], onchange: (ev) => { s.role = ev.target.value; } })
  */
-export const uiRadiobutton = ({ name, value = '', options = [], disabled = false, class: extraClass, onchange, ...rest }: UiRadiobuttonProps): RicNode => {
+export const uiRadiobutton = ({ name, value = '', options = [], disabled = false, class: extraClass, ...rest }: UiRadiobuttonProps): RicNode => {
   const strVal = String(value);
   checkOptions('uiRadiobutton', options);
   checkSameName(name, options);
+  const attrs: Record<string, unknown> = {};
+  const events: Record<string, any> = {};
+  for (const [k, v] of Object.entries(rest)) (k.startsWith('on') ? events : attrs)[k] = v;
 
   const radioNodes = options.map((opt) => {
-    const { value: v, label: l, ...optRest } = normalizeOption(opt);
+    const { value: v, label: l, disabled: optDisabled, class: optClass, style, key, ...optRest } = normalizeOption(opt);
     const strV = String(v);
-    const clsBase = disabled ? 'ric-radio ric-radio--disabled' : 'ric-radio';
+    const off = disabled || optDisabled;
+    const own: Record<string, any> = { ...optRest };
+    for (const k in events) {
+      const group = events[k];
+      const mine = own[k];
+      own[k] = group && mine ? (ev: Event) => { group(ev); mine(ev); } : (mine ?? group);
+    }
     return labelTag(
-      { ...optRest, class: mergeClass(clsBase, optRest.class) },
+      { key, style, class: mergeClass(off ? 'ric-radio ric-radio--disabled' : 'ric-radio', optClass) },
       input({
+        ...own,
         type: 'radio',
         value: strV,
         // checked は name より前に置く (属性はこの順に入る)。name が変わる描画で、まだ選ばれている古い方が先に新しい
         // グループへ入ると、もう選んである新しい方の選択を、ブラウザが外してしまう。
         checked: strV === strVal,
         name,
-        ...(onchange ? { onchange } : {}),
-        ...(disabled ? { disabled: true } : {}),
+        ...(off ? { disabled: true } : {}),
       }),
       span({ class: 'ric-radio__label' }, labelChildren(l)),
     );
   });
 
   return div(
-    { ...rest, class: mergeClass('ric-radiogroup', extraClass), 'data-ricdom-role': UI_ROLE.radiogroup },
+    { role: 'radiogroup', ...attrs, class: mergeClass('ric-radiogroup', extraClass), 'data-ricdom-role': UI_ROLE.radiogroup },
     radioNodes,
   );
 };

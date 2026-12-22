@@ -89,14 +89,14 @@ const draw = async (): Promise<App<Record<string, unknown>>> => {
       uiRow(
         uiSelect({ id: 'sel', value: 'a', options: ['a', 'b'] }),
         uiColor({ value: '#336699' }),
-        uiCheckbox({ id: 'chk', checked: s.on, onchange: (ev: Event) => { s.on = (ev.target as HTMLInputElement).checked; } }, 'チェック'),
+        uiCheckbox({ class: 'chk', checked: s.on, onchange: (ev: Event) => { s.on = (ev.target as HTMLInputElement).checked; } }, 'チェック'),
         uiRadiobutton({ name: 'pick', value: s.picked, options: ['a', 'b'] }),
         uiRange({ value: 40 }),
       ),
       uiRow(
         uiButton({ id: 'bOff', disabled: true }, '無効'),
         uiButton({ id: 'bAria', 'aria-disabled': 'true' }, 'aria 無効'),
-        uiCheckbox({ id: 'chkOff', disabled: true }, '無効のチェック'),
+        uiCheckbox({ class: 'chkOff', disabled: true }, '無効のチェック'),
         { tag: 'div', id: 'inertBox', inert: true, children: [uiButton({ id: 'bInert' }, 'inert の中')] },
       ),
       s.tabs(),
@@ -160,7 +160,7 @@ const PARTS: Part[] = [
   ['アイコンだけのボタン', '#bIcon'],
   ['select', '#sel'],
   ['色の入力', '.ric-color__picker'],
-  ['チェックボックス', '#chk'],
+  ['チェックボックス', '.chk'],
   ['ラジオ', '.ric-radio'],
   ['タブ', '.ric-tabs:not(.ric-tabs--pill) .ric-tabs__tab:not(.ric-tabs__tab--active)'],
   ['ピルのタブ', '.ric-tabs--pill .ric-tabs__tab'],
@@ -177,7 +177,7 @@ type SpaceCase = [name: string, focus: string, sinks: string, kind: SpaceKind];
 const SPACE_CASES: SpaceCase[] = [
   ['ボタン', '#bDefault', '#bDefault', 'button'],
   ['タブ', '.ric-tabs:not(.ric-tabs--pill) .ric-tabs__tab--active', '.ric-tabs:not(.ric-tabs--pill) .ric-tabs__tab--active', 'button'],
-  ['チェックボックス', '#chk input', '#chk', 'checkbox'],
+  ['チェックボックス', '.chk input', '.chk', 'checkbox'],
   // 選んでいない方 (b)。選んである方に Space を押しても、click は起きない (Chromium 140・WebKit 26)
   ['ラジオ', '.ric-radio:last-child input', '.ric-radio:last-child', 'radio'],
 ];
@@ -259,7 +259,7 @@ describe('実ブラウザ: 押している間だけ中身が 1px 沈む (2.0.0-a
   it.each([
     ['disabled のボタン', '#bOff'],
     ['aria-disabled="true" のボタン', '#bAria'],
-    ['無効のチェックボックス', '#chkOff'],
+    ['無効のチェックボックス', '.chkOff'],
     ['inert の中のボタン', '#bInert'],
   ])('%s は沈まない', async (_name, selector) => {
     await draw();
@@ -296,10 +296,10 @@ describe('実ブラウザ: 押している間だけ中身が 1px 沈む (2.0.0-a
     await commands.mouseUp();
     expect(clicks, 'ボタンの click').toBe(1);
     // チェックボックスのラベルの上の端でも、チェックが入る
-    await commands.mouseDown('#chk', 4, 1);
+    await commands.mouseDown('.chk', 4, 1);
     await commands.mouseUp();
     await flush();
-    expect((q('#chk input') as HTMLInputElement).checked, 'ラベルの click でチェックが入る').toBe(true);
+    expect((q('.chk input') as HTMLInputElement).checked, 'ラベルの click でチェックが入る').toBe(true);
   });
 
   // キーボード: Space を押している間に :active になるかは、ブラウザと要素の種類で違う (tests/_helpers/keyboard.ts。

@@ -5,12 +5,14 @@
 // この部品の核心の契約は実ブラウザでしか検証できない。
 
 import { describe, expect, it, vi } from 'vitest';
-import { userEvent } from '@vitest/browser/context';
+import { cdp, server, userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
+import { uiTextarea } from '../../src/ui/textarea.js';
 import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
+import { withWindowFocus } from '../_helpers/windowFocus.js';
 import { expectScrollTop } from '../_helpers/scroll.js';
 
 injectStyles(document);
@@ -74,7 +76,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     applyTheme(app, { palette: 'light' });
     let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () =>
-      md ? md({ value: MIXED_DOC, rows: 3, style: { boxSizing } }) : null,
+      [{ tag: 'style', children: [`.sized textarea { box-sizing: ${boxSizing}; }`] }, md ? md({ value: MIXED_DOC, rows: 3, class: 'sized' }) : null],
     );
     md = place(handle, createUiMdEditor());
     await flush();
@@ -82,6 +84,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
 
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
     const mirror = app.querySelector('pre.ric-md-editor__mirror') as HTMLElement;
+    expect(getComputedStyle(textarea).boxSizing).toBe(boxSizing);
 
     // rows:3 の小さい高さ + MIXED_DOC の長さで、必ず縦スクロールが発生する状態にする
     // (scrollHeight > clientHeight でなければ、この比較は「たまたま一致した」可能性を
@@ -247,24 +250,120 @@ describe('実ブラウザ: createUiMdEditor', () => {
     void headingSpan;
   });
 
-  it('highlight:"none" では .ric-md-editor が存在せず、textarea の文字色は透明ではない', async () => {
+  // 色分けしないときの違いは、写しが無いことと、文字が透明でないことだけ (2.0.0-alpha.57)
+  it("highlight: 'none' では写しが無く、文字がふつうに見え、欄の地は uiTextarea と同じ", async () => {
     const app = setupApp();
-    let md: ReturnType<typeof createUiMdEditor>;
-    const handle = createApp('#app', {}, () => (md ? md({ value: 'plain text', highlight: 'none' }) : null));
-    md = place(handle, createUiMdEditor());
-    await flush();
+    applyTheme(app, { palette: 'light' });
+    createApp('#app', { md: createUiMdEditor({ value: 'plain text' }) }, (s) => [s.md({ highlight: 'none' }), uiTextarea({ value: 'x' }), s.md()]);
+    await flush(250);
+    const look = [...app.querySelectorAll('textarea')].map((t) => {
+      const { webkitTextFillColor, backgroundColor } = getComputedStyle(t);
+      return [webkitTextFillColor, backgroundColor];
+    });
+    expect(app.querySelectorAll('pre').length).toBe(1);
+    expect(look[0]).toEqual(look[1]);
+    expect(look[2]).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
+  });
 
-    expect(app.querySelector('.ric-md-editor')).toBeNull();
-    const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
-    const color = getComputedStyle(textarea).color;
-    expect(color).not.toBe('rgba(0, 0, 0, 0)');
-    expect(color).not.toBe('transparent');
+  it('disabled の濃さは、写しも同じ', async () => {
+    const app = setupApp();
+    createApp('#app', { md: createUiMdEditor({ value: 'x', disabled: true }) }, (s) => s.md());
+    await flush(250);
+    expect(['textarea', 'pre'].map((el) => getComputedStyle(app.querySelector(el)!).opacity)).toEqual(['0.45', '0.45']);
+  });
+
+  // 欄の地が塗られていると、下の写しが隠れ、文字は透明なので何も見えない。alpha.56 までは、マウスを乗せると塗られていた
+  it('写しが入ってからマウスを乗せて待つまで、欄の地は一度も塗られない', async () => {
+    const app = setupApp();
+    applyTheme(app, { palette: 'light' });
+    createApp('#app', { md: createUiMdEditor({ value: '# title' }) }, (s) => s.md());
+    const textarea = app.querySelector('textarea')!;
+    // 透明の値は、ブラウザによって rgba(0, 0, 0, 0) と oklab(0 0 0 / 0) がある
+    const painted = (): boolean => app.querySelector('pre')!.hasChildNodes() && !/[,/] ?0\)$/.test(getComputedStyle(textarea).backgroundColor);
+    const seen: boolean[] = [];
+    for (let i = 0; i < 20; i += 1) { await flush(20); seen.push(painted()); }
+    await userEvent.hover(textarea);
+    expect(textarea.matches(':hover')).toBe(true); // 前提
+    for (let i = 0; i < 20; i += 1) { await flush(20); seen.push(painted()); }
+    await userEvent.unhover(textarea);
+    expect(seen).not.toContain(true);
+  });
+
+  it.each([
+    ['rows', { rows: 4 }],
+    ['autoResize', { autoResize: { minRows: 2 } }],
+    ['autoResize (上限あり)', { autoResize: { minRows: 2, maxRows: 5 } }],
+    ['箱の高さ', { style: { height: '240px', padding: '10px', border: '3px solid red' } }],
+    ['箱の高さと autoResize', { style: { height: '90px' }, autoResize: { minRows: 1 } }],
+  ])("箱と欄の大きさは、highlight: 'none' でも色分けありでも同じ (%s)", async (_n, props) => {
+    const app = setupApp();
+    app.style.width = '320px';
+    applyTheme(app, { palette: 'light' });
+    createApp('#app', { md: createUiMdEditor({ value: MIXED_DOC }) }, (s) => [s.md(props), s.md({ ...props, highlight: 'none' })]);
+    await flush(250);
+    const sizes = [...app.querySelectorAll<HTMLElement>('.ric-md-editor')].map((box) =>
+      [box, box.querySelector('textarea')!].map((el) => [el.getBoundingClientRect().width, el.getBoundingClientRect().height, el.scrollHeight]),
+    );
+    expect(sizes.length).toBe(2);
+    expect(sizes[1]).toEqual(sizes[0]);
+  });
+
+  it('打って上限をまたいでも、フォーカス・カーソル・スクロールの位置が残る', async () => {
+    const app = setupApp();
+    app.style.width = '320px';
+    const text = Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n');
+    createApp('#app', { md: createUiMdEditor({ value: text, rows: 4, maxHighlightLength: text.length }) }, (s) => s.md());
+    await flush(250);
+    const textarea = app.querySelector('textarea')!;
+    textarea.focus();
+    textarea.setSelectionRange(100, 100);
+    textarea.scrollTop = 200;
+    const typeAt = async (insert: string, from: number, to: number): Promise<void> => {
+      textarea.setRangeText(insert, from, to, 'end');
+      textarea.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      await flush(250);
+    };
+    const transparent = (): boolean => getComputedStyle(textarea).webkitTextFillColor === 'rgba(0, 0, 0, 0)';
+    const state = () => [document.activeElement === textarea, textarea.selectionStart, app.querySelectorAll('pre').length, transparent()];
+    await typeAt('x', 100, 100); // 超える
+    expect(state()).toEqual([true, 101, 0, false]);
+    await typeAt('', 100, 101); // 戻る
+    expect(state()).toEqual([true, 100, 1, true]);
+    expectScrollTop(textarea, 200, '欄の位置');
+    expectScrollTop(app.querySelector('pre')!, textarea.scrollTop, '作り直した写しも同じ位置');
+  });
+
+  // 本物の変換は、Chromium の CDP でだけ起こせる。変換を打ち切ると compositionend が途中で起き、文字が重なる
+  it.skipIf(server.browser !== 'chromium')('日本語入力の変換中に上限をまたいでも、変換が切れない', async () => {
+    const app = setupApp();
+    const handle = createApp('#app', { md: createUiMdEditor({ value: '前', maxHighlightLength: 2 }) }, (s) => s.md());
+    await flush(250);
+    const send = (method: string, params: object): Promise<unknown> => (cdp() as unknown as { send: (m: string, p: object) => Promise<unknown> }).send(method, params);
+    await withWindowFocus(async () => {
+      const textarea = app.querySelector('textarea')!;
+      textarea.focus();
+      textarea.setSelectionRange(1, 1);
+      const seen: string[] = [];
+      for (const type of ['compositionstart', 'compositionend']) textarea.addEventListener(type, () => seen.push(type));
+      const mirrors: number[] = [];
+      for (const text of ['か', 'かn', 'かん', 'かんじ', '漢字', '漢']) {
+        await send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+        await flush(50);
+        expect(textarea.value).toBe(`前${text}`);
+        mirrors.push(app.querySelectorAll('pre').length);
+      }
+      expect(mirrors).toEqual([1, 0, 0, 0, 0, 1]);
+      await send('Input.insertText', { text: '漢字' });
+      await flush(250);
+      expect(seen).toEqual(['compositionstart', 'compositionend']);
+      expect([textarea.value, handle.md.value, app.querySelector('textarea') === textarea, document.activeElement === textarea]).toEqual(['前漢字', '前漢字', true, true]);
+    });
   });
 
   it('IME 変換中 (compositionstart→input→compositionend) でもミラーが正しく追従し、console error を出さない', async () => {
     const app = setupApp();
     let md: ReturnType<typeof createUiMdEditor>;
-    const handle = createApp('#app', {}, () => (md ? md({ value: '' }) : null));
+    const handle = createApp('#app', {}, () => (md ? md() : null));
     md = place(handle, createUiMdEditor());
     await flush();
     await flush(100);
@@ -311,19 +410,18 @@ describe('実ブラウザ: createUiMdEditor', () => {
     expect((mirror.textContent ?? '').replace(new RegExp(zeroWidth2, 'g'), '')).toBe('確定テキスト');
   });
 
-  // alpha.17 (App-C 追報 4): ラッパーの既定 display を block → flex;
-  // flex-direction: column に変更した回帰ガード。wrapperStyle でラッパーの高さを固定し、
-  // textarea 側に (uiTextarea の rest 経由で透過される) style: { height: '100%' } を渡す
-  // consumer パターンが、インライン-block のベースライン隙間で溢れずに効くことを確認する。
-  it('wrapperStyle で高さ固定 + textarea style:{height:"100%"} で textarea がラッパーいっぱいに広がる (display:flex column、alpha.17)', async () => {
+  // class と style は外の箱に付く (2.0.0-alpha.57) ので、箱の高さを決めれば textarea がそれに従う。箱に枠や余白を付けても、
+  // ミラーは textarea に重なったまま。中身が箱より長いとき (縮む) と短いとき (伸びる) の両方。
+  // alpha.56 までは wrapperStyle で箱を固定し、textarea に style: { height: '100%' } を渡していた。
+  it.each([
+    ['長い本文', { value: MIXED_DOC, rows: 30 }],
+    ['短い本文', { value: 'x' }],
+    ['autoResize', { value: MIXED_DOC, autoResize: { minRows: 1 } }],
+  ])('箱の高さを決めると、textarea が箱いっぱいになる (%s)', async (_n, props) => {
     const app = setupApp();
     app.style.width = '320px';
     applyTheme(app, { palette: 'light' });
-    let md: ReturnType<typeof createUiMdEditor>;
-    const handle = createApp('#app', {}, () =>
-      md ? md({ value: MIXED_DOC, wrapperStyle: { height: '240px' }, style: { height: '100%' } }) : null,
-    );
-    md = place(handle, createUiMdEditor());
+    createApp('#app', { md: createUiMdEditor() }, (s) => s.md({ ...props, style: { height: '240px', boxSizing: 'content-box', padding: '10px 20px', border: '3px solid red' } }));
     await flush();
     await flush(250); // rAF + 200ms バックストップの同期を待つ
 
@@ -331,11 +429,10 @@ describe('実ブラウザ: createUiMdEditor', () => {
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
     const mirror = app.querySelector('pre.ric-md-editor__mirror') as HTMLElement;
 
-    const wrapperRect = wrapper.getBoundingClientRect();
     const textareaRect = textarea.getBoundingClientRect();
 
-    // textarea の実測高さがラッパーの高さと一致する (±1px)
-    expect(Math.abs(textareaRect.height - wrapperRect.height), layoutClues(textarea, mirror)).toBeLessThanOrEqual(1);
+    // textarea の実測高さが箱の中身の高さと一致する (±1px)
+    expect(Math.abs(textareaRect.height - 240), layoutClues(textarea, mirror)).toBeLessThanOrEqual(1);
     // ラッパー自身は何もはみ出していない (インライン-block のベースライン隙間で
     // scrollHeight が clientHeight を超えていないこと)
     expect(wrapper.scrollHeight).toBeLessThanOrEqual(wrapper.clientHeight + 1);
@@ -352,7 +449,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     expect(Math.abs(textareaRect.height - mRect.height), clues).toBeLessThanOrEqual(0.5);
   });
 
-  it('consumer が textarea に当てた font-family がミラーにもコピーされる', async () => {
+  it('箱に当てた font-family を textarea が受け継ぎ、ミラーにもコピーされる', async () => {
     const app = setupApp();
     let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: 'x', style: { fontFamily: 'monospace' } }) : null));
@@ -363,6 +460,56 @@ describe('実ブラウザ: createUiMdEditor', () => {
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
     const mirror = app.querySelector('pre.ric-md-editor__mirror') as HTMLElement;
 
-    expect(getComputedStyle(mirror).fontFamily).toBe(getComputedStyle(textarea).fontFamily);
+    expect(getComputedStyle(textarea).fontFamily).toBe('monospace');
+    expect(getComputedStyle(mirror).fontFamily).toBe('monospace');
+  });
+
+  // 2.0.0-alpha.57: それまでは最初の場所のミラーだけを描いていて、2 か所目は (文字が透明なので) 真っ白だった
+  it('2 か所に描くと、どちらもミラーが出て、片方で打つともう片方も同じ本文になる', async () => {
+    const app = setupApp();
+    const handle = createApp('#app', { md: createUiMdEditor({ value: MIXED_DOC }) }, (s) => [s.md({ rows: 3 }), s.md({ rows: 5 })]);
+    await flush(250);
+    const areas = [...app.querySelectorAll('textarea')];
+    const mirrors = [...app.querySelectorAll<HTMLElement>('pre.ric-md-editor__mirror')];
+    const text = (el: HTMLElement): string => el.textContent!.replace(/\u200b/g, '');
+    expect(mirrors.map(text)).toEqual([MIXED_DOC, MIXED_DOC]);
+    expect(mirrors.map((m) => m.scrollHeight)).toEqual(areas.map((t) => t.scrollHeight));
+    areas[1]!.value = '# typed';
+    areas[1]!.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    await flush(250);
+    expect(handle.md.value).toBe('# typed');
+    expect(areas.map((t) => t.value)).toEqual(['# typed', '# typed']);
+    expect(mirrors.map(text)).toEqual(['# typed', '# typed']);
+  });
+
+  // 日本語入力の変換中は、打つたびに部品の値が変わって描き直しが走る。欄の value を書くと、ブラウザは変換を打ち切って
+  // 文字が壊れるので、変換中 (フォーカスのある欄) には一度も書かないことを見る。値を渡していて、アプリが別の文字に
+  // 直して返すときも同じ。
+  it.each(['部品が値を持つ', 'アプリが値を持ち、大文字に直して返す'])('変換中の描き直しで、欄の value を書かない (%s)', async (kind) => {
+    const app = setupApp();
+    const handle = createApp('#app', { body: '', n: 0, md: createUiMdEditor() }, (s) => [
+      String(s.n),
+      s.md(kind === '部品が値を持つ' ? {} : { value: s.body, onValueChange: (next) => { s.body = next.toUpperCase(); } }),
+    ]);
+    await flush(250);
+    await withWindowFocus(async () => {
+      const textarea = app.querySelector('textarea')!;
+      textarea.focus();
+      const { get, set } = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!;
+      textarea.dispatchEvent(new CompositionEvent('compositionstart'));
+      let written = 0;
+      Object.defineProperty(textarea, 'value', { configurable: true, get() { return get!.call(this); }, set(v) { written += 1; set!.call(this, v); } });
+      for (const text of ['k', 'か', 'かn', 'かん']) {
+        set!.call(textarea, text);
+        textarea.dispatchEvent(new InputEvent('input', { isComposing: true, bubbles: true }));
+        handle.n += 1;
+        await flush();
+        expect([textarea.value, app.querySelector('pre')!.textContent]).toEqual([text, text]);
+      }
+      expect(written).toBe(0);
+      expect(kind === '部品が値を持つ' ? handle.md.value : handle.body).toBe('かん');
+      textarea.dispatchEvent(new CompositionEvent('compositionend', { data: 'かん' }));
+      delete (textarea as { value?: string }).value;
+    });
   });
 });

@@ -176,8 +176,8 @@ describe('スナップショット: { ...part }・Object.keys', () => {
     // 利用者の操作では変わらない (onXChange が無い)。palette などは渡したときだけ並ぶ (描くときの既定は light など)
     ['createTheme', createTheme, {}, {}],
     ['createUiTweakPanel', createUiTweakPanel, { data: {} }, { openFolders: [] }],
-    // 自分で変える値を持たない部品。createUiMdEditor の value は textarea の属性で、文字を変えるのは利用者とアプリ (oninput)
-    ['createUiMdEditor', createUiMdEditor, {}, {}],
+    ['createUiMdEditor', createUiMdEditor, {}, { value: '' }],
+    // 自分で変える値を持たない部品
     ['createUiScrollPane', createUiScrollPane, {}, {}],
     ['createToast', createToast, {}, {}],
     ['createUiTooltip', createUiTooltip, {}, {}],
@@ -200,11 +200,11 @@ describe('スナップショット: { ...part }・Object.keys', () => {
   it("渡していない指定は並ばず、'' を渡せば '' で並ぶ。delete で渡していない状態に戻る", () => {
     setupApp();
     const md = createApp('#app', { md: createUiMdEditor() }, (s) => s.md()).md;
-    expect('value' in md).toBe(false);
-    md.value = '';
+    expect('placeholder' in md).toBe(false);
+    md.placeholder = '';
+    expect({ ...md }).toEqual({ value: '', placeholder: '' });
+    delete (md as { placeholder?: string }).placeholder;
     expect({ ...md }).toEqual({ value: '' });
-    delete (md as { value?: string }).value;
-    expect({ ...md }).toEqual({});
   });
 
   it('並ぶのは、渡した指定と部品の値。値は読んだときと同じ (関数は state で呼んだ値、on… は関数のまま)。浅いコピー', () => {

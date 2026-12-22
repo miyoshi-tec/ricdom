@@ -76,9 +76,18 @@ describe('uiRange', () => {
     expect(target.value).toBe('0');
   });
 
-  it('rest スプレッドで id/class 等は外側 div に付く', () => {
+  it('onwheel: 渡された onwheel も、値が変わったあとで 1 回呼ばれる', () => {
+    const target = fakeInput('5');
+    const seen: string[] = [];
+    const node = uiRange({ value: 5, onwheel: (ev) => seen.push((ev.target as HTMLInputElement).value) }) as unknown as TestRangeNode;
+    node.children[0].onwheel({ preventDefault: vi.fn(), deltaY: -10, target });
+    expect(seen).toEqual(['6']);
+  });
+
+  it('id 等は内部 input に、class は外側 div に付く (2.0.0-alpha.57)', () => {
     const node = uiRange({ id: 'volume', class: 'extra' }) as unknown as TestRangeNode;
-    expect(node.id).toBe('volume');
+    expect(node.id).toBeUndefined();
+    expect((node.children[0] as unknown as { id: string }).id).toBe('volume');
     expect(node.class).toBe('ric-range extra');
   });
 });

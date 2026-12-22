@@ -65,9 +65,10 @@ describe('uiCheckbox', () => {
     expect(node.children[0].onchange).toBe(handler);
   });
 
-  it('rest スプレッドで id/data-* 等は外側 label に付き、class は連結される', () => {
+  it('id/data-* 等は内部 input に付き、class は外側 label に連結される (2.0.0-alpha.57)', () => {
     const node = uiCheckbox({ id: 'agree', class: 'extra' }) as unknown as TestLabelNode;
-    expect(node.id).toBe('agree');
+    expect(node.id).toBeUndefined();
+    expect((node.children[0] as unknown as { id: string }).id).toBe('agree');
     expect(node.class).toBe('ric-checkbox extra');
   });
 });

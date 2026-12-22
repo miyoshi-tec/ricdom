@@ -517,9 +517,17 @@ const PANE_CSS = (): string => `
 // 色は基本の色から作る (alpha.54 までのパレットごとの Markdown の色 8 個とコードの色 2 個はやめた)。リンクの色は ACCENT_CSS。
 // Markdown エディタ (ricdom/md-editor の CSS もここ。CSS は 1 枚): 色を付けた写し (mirror) の上に、文字が透明な textarea を
 // 重ねる。文字は -webkit-text-fill-color で透明にする (color を透明にすると、文字色から作る線とカーソルも消えるため)。
+// 透明にするのは、写しがあるときだけ (:has。2.0.0-alpha.57)。写しを置かないとき (highlight: 'none' と、上限を超えた本文) は、
+// ふつうの textarea に見える。このセレクタの強さは、マウスを乗せたときの textarea の地 (HOVER_CSS) に勝つために
+// 要る (alpha.56 までは負けて、乗せると写しが隠れ、文字が消えた)。地を transition しないのは、薄れていく間、下の写しが隠れるため。
 // 写しと textarea の折り返しが 1px でもずれるとカーソルと表示が食い違うので、トークンの色分けは color・background・
 // text-decoration・text-shadow・border-radius だけを使う (字の幅を変える font-weight などは使わない。太字は text-shadow の縁取り)。
 // `.ric-md-editor` を flex の縦並びにするのは、textarea の下にできる行の隙間をなくすため (2.0.0-alpha.17、App-C 追報 4)。
+// class と style は外の箱に付く (2.0.0-alpha.57) ので、箱の高さを決めたら textarea もそれに従う (flex: auto で伸び、min-block-size: 0 で
+// 縮む。:where() にするのは、.ric-textarea--auto の下限の行数に負けるため)。写しの inset を書かないと、写しは箱の中身の
+// 始まり = textarea と同じ所に置かれ、アプリが箱に付けた枠と余白でずれない。
+// コードの中の余白 (> :is(code, .hljs)): highlight.js の配布テーマの `pre code.hljs { display: block; overflow-x: auto; padding: 1em }`
+// に、読み込む順によらず勝つ強さが要る。.hljs の付いていない <code> にも同じ強さで効く (:is() の強さは、並べた中のいちばん強い物)。
 const MD_CSS = (): string => `
 .ric-md-pre { line-height: 1.7; overflow-wrap: anywhere; }
 .ric-md-pre > * { margin-block: 0; }
@@ -534,13 +542,16 @@ const MD_CSS = (): string => `
 .ric-md-pre__code, .ric-md-pre__fence, .ric-code-pre, .ric-md-code, .ric-md-fence { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: color-mix(in srgb, currentColor 8%, transparent); border-radius: calc(var(--ric-radius) / 2); }
 .ric-md-pre__code { padding: .1em .35em; }
 .ric-md-pre__fence, .ric-code-pre { box-sizing: border-box; margin: 0; padding: var(--ric-space) calc(var(--ric-space) * 2); overflow-x: auto; white-space: pre; line-height: 1.6; }
-:is(.ric-md-pre__fence, .ric-code-pre) > code { display: block; font: inherit; background: none; padding: 0; }
+:is(.ric-md-pre__fence, .ric-code-pre) > :is(code, .hljs) { display: block; font: inherit; background: none; padding: 0; overflow: visible; }
 .ric-md-pre__img { max-inline-size: 100%; block-size: auto; }
 .ric-md-pre__table { border-collapse: collapse; }
 .ric-md-pre__th, .ric-md-pre__td { padding: calc(var(--ric-space) / 2) var(--ric-space); border-block-end: 1px solid var(--ric-color-border); text-align: start; }
 .ric-md-editor { position: relative; display: flex; flex-direction: column; }
-.ric-md-editor__mirror { position: absolute; inset: 0 auto auto 0; margin: 0; overflow: hidden; pointer-events: none; border-radius: var(--ric-radius); background: var(--ric-color-control); }
-.ric-md-editor .ric-md-editor__input { position: relative; z-index: 1; background: none; -webkit-text-fill-color: transparent; }
+.ric-md-editor__mirror { position: absolute; margin: 0; overflow: hidden; pointer-events: none; border-radius: var(--ric-radius); background: var(--ric-color-control); }
+:where(.ric-md-editor__input) { min-block-size: 0; }
+.ric-md-editor__input { flex: auto; position: relative; z-index: 1; }
+.ric-md-editor .ric-md-editor__input.ric-textarea:has(+ .ric-md-editor__mirror) { background: none; -webkit-text-fill-color: transparent; transition-property: border-color; }
+.ric-md-editor__input:disabled + .ric-md-editor__mirror { opacity: .45; }
 .ric-md-editor .ric-md-editor__input::placeholder { -webkit-text-fill-color: currentColor; }
 .ric-md-code, .ric-md-fence { font: inherit; border-radius: 2px; }
 .ric-md-marker, .ric-md-url, .ric-md-quote, .ric-md-meta, .ric-md-hr, .ric-md-fence-marker, .ric-md-strike { color: var(--ric-color-fg-muted); }

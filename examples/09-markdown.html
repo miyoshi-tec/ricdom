@@ -16,12 +16,11 @@
   .section { font-size: 1rem; margin: 2rem 0 0.25rem; }
   .note { margin: 0.75rem 0 0.5rem; color: var(--ric-color-fg-muted); }
   .demo { display: flex; flex-direction: column; gap: 0.75rem; }
-  /* wrapperClass puts this class on the editor's outer box (not on the textarea), so you can size
-     the editor from your own CSS without relying on the library's internal class names.
-     wrapperClass を渡すと、このクラスがエディタの外側の箱 (textarea ではなく) に付きます。
-     ライブラリ内部のクラス名に頼らずに、自分の CSS でエディタの大きさを決められます。 */
-  .example-md-editor { width: 100%; }
-  .example-md-editor textarea { min-height: 440px; }
+  /* The class given to the editor goes on its outer box, and the textarea fills that box. So this
+     one rule sets the size of the editor.
+     エディタに渡した class は外側の箱に付き、textarea はその箱いっぱいに広がります。
+     そのため、この規則 1 つでエディタの大きさが決まります。 */
+  .example-md-editor { min-height: 440px; }
 </style>
 </head>
 <body>
@@ -108,30 +107,22 @@
     'Try typing here: the colors and the preview update as you type.',
   ].join('\n');
 
-  // The app's state: the text, and the editor. The editor keeps state of its own (the hidden copy
-  // that follows your typing), so it is a part: it works once it is placed on the first level of the
-  // app's state, and it is written here with its settings. uiMdPre and uiCodePre keep no state, so
-  // they are plain function calls in render.
+  // The app's state: only the editor. The editor keeps the text itself, so it is a part: it works
+  // once it is placed on the first level of the app's state, and it is written here with its
+  // settings. `value` is the text to start with; as you type, s.md.value changes and the app is
+  // drawn again. uiMdPre and uiCodePre keep no state, so they are plain function calls in render.
   // A value given to a part stays as it was when you gave it; a function is called every time the
-  // part is drawn, with the app's state. So `value` is a function that reads s.body, and the
-  // placeholder is a function because t() depends on the chosen language. The exception is the
-  // `on...` handlers: oninput is called with the event, not with the state, so it writes through
-  // `app`, which createApp returns.
-  // アプリの状態です: 本文と、エディタです。エディタは自分の状態 (入力に追従する見えない写し) を持つ「部品」で、
-  // アプリの state の 1 段目に置くと使えるようになります。ここに設定ごと書いています。
-  // uiMdPre と uiCodePre は状態を持たないので、render の中でそのまま呼びます。
-  // 部品に渡した値は、渡した時点の内容のままです。関数を渡すと、部品を描くたびに、アプリの state を引数にして呼ばれます。
-  // そのため `value` は s.body を読む関数にし、placeholder も、t() の結果が選択中の言語で変わるので関数にしています。
-  // `on…` のハンドラだけは別です。oninput は state ではなくイベントを受け取るので、createApp が返す `app` を通して書き込みます。
+  // part is drawn. The placeholder is a function because t() depends on the chosen language.
+  // アプリの状態です: エディタだけです。エディタは本文を自分で持つ「部品」で、アプリの state の 1 段目に置くと
+  // 使えるようになります。ここに設定ごと書いています。`value` ははじめの本文で、入力すると s.md.value が変わり、
+  // アプリが描き直されます。uiMdPre と uiCodePre は状態を持たないので、render の中でそのまま呼びます。
+  // 部品に渡した値は、渡した時点の内容のままです。関数を渡すと、部品を描くたびに呼ばれます。
+  // placeholder は、t() の結果が選択中の言語で変わるので関数にしています。
   const state = {
-    body: SAMPLE,
     md: MD.createUiMdEditor({
-      value: (s) => s.body,
+      value: SAMPLE,
       placeholder: () => t('Write Markdown…', { ja: 'Markdown を書いてください…' }),
-      wrapperClass: 'example-md-editor',
-      oninput: (ev) => {
-        app.body = ev.target.value;
-      },
+      class: 'example-md-editor',
     }),
   };
 
@@ -199,16 +190,16 @@
             ');',
           ].join('\n'),
         ),
-        U.uiCodePre({ obj: { characters: s.body.length, lines: s.body.split('\n').length } }),
+        U.uiCodePre({ obj: { characters: s.md.value.length, lines: s.md.value.split('\n').length } }),
       ),
 
       // ── ricdom/md-editor ──
-      // The editor takes the same settings as a textarea: value in, oninput out (they were given
-      // above, where the editor was made). s.md() draws it. The preview next to it is uiMdPre given
-      // the same string, so the two always agree. uiGrid puts them side by side when there is room
-      // for two columns of 280px, and stacks them when there is not.
-      // エディタの指定は textarea と同じです: value で渡し、oninput で受け取ります (上でエディタを作るときに渡しました)。
-      // s.md() でエディタを描きます。隣のプレビューは、同じ文字列を渡した uiMdPre なので、両者はいつも一致します。
+      // s.md() draws the editor (its settings were given above, where it was made), and s.md.value is
+      // the text in it now. The preview next to it is uiMdPre given that text, so the two always
+      // agree. uiGrid puts them side by side when there is room for two columns of 280px, and stacks
+      // them when there is not.
+      // s.md() でエディタを描きます (設定は、上でエディタを作るときに渡しました)。s.md.value が、いまの本文です。
+      // 隣のプレビューは、その本文を渡した uiMdPre なので、両者はいつも一致します。
       // uiGrid は、280px の列が 2 つ入る幅があれば横に並べ、無ければ縦に積みます。
       h2({ class: 'section' }, 'ricdom/md-editor'),
       p(
@@ -224,7 +215,7 @@
         // minWidth: 0 lets a wide table or code block scroll inside the panel instead of
         // widening the column.
         // minWidth: 0 を付けると、幅の広い表やコードブロックが列を押し広げず、パネルの中でスクロールします。
-        U.uiPanel({ style: { minWidth: 0, overflowX: 'auto' } }, U.uiMdPre(s.body)),
+        U.uiPanel({ style: { minWidth: 0, overflowX: 'auto' } }, U.uiMdPre(s.md.value)),
       ),
     ),
   );

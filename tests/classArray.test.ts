@@ -52,10 +52,10 @@ describe('class の配列の中の false / null / undefined は取り除かれ�
     expect(app.querySelector('#b')!.className).toBe('ric-button wide');
   });
 
-  it('md-editor の wrapperClass も同じ', () => {
+  it('md-editor の class も同じ (外の箱に付く)', () => {
     const app = setupApp();
     const open = false as boolean;
-    const handle = createApp('#app', { ed: createUiMdEditor({ wrapperClass: ['note', open && 'open'] }) }, (s) => s.ed());
+    const handle = createApp('#app', { ed: createUiMdEditor({ class: ['note', open && 'open'] }) }, (s) => s.ed());
     handle.renderNow();
     expect(app.querySelector('.ric-md-editor')!.className).toBe('ric-md-editor note');
   });

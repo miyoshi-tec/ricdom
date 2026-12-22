@@ -9,6 +9,7 @@
 // アプリが変えたときは 'api')。key が 'api' の項目は、アプリが変えたときと区別できなかった。
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { createUiMdEditor } from '../../src/mdEditor/index.js';
 import { createUiAccordion } from '../../src/ui/accordion.js';
 import { uiButton } from '../../src/ui/button.js';
 import { createDialog } from '../../src/ui/dialog.js';
@@ -41,7 +42,7 @@ const press = (el: Element | null | undefined): void => {
 };
 
 describe("アプリのコードが変えたとき: どの部品でも detail は { reason: 'api' }", () => {
-  it('dialog / menu / popover / tabs / accordion / splitter / tweakPanel', async () => {
+  it('dialog / menu / popover / tabs / accordion / splitter / tweakPanel / mdEditor', async () => {
     setupApp();
     const seen: unknown[][] = [];
     const on = (name: string) => (...a: unknown[]) => seen.push([name, ...a]);
@@ -56,9 +57,10 @@ describe("アプリのコードが変えたとき: どの部品でも detail は
         acc: createUiAccordion({ items: ITEMS, onValueChange: on('acc') }),
         split: createUiSplitter({ side: 's', onSizeChange: on('size'), onOpenChange: on('split') }, 'm'),
         panel: createUiTweakPanel({ data: (s) => s.params, onOpenFoldersChange: on('panel') }),
+        md: createUiMdEditor({ onValueChange: on('md') }),
       },
       // dialog・menu・popover は画面に場所が無いので render では呼ばない (2.0.0-alpha.48)
-      (s) => [s.tabs(), s.acc(), s.split(), s.panel()],
+      (s) => [s.tabs(), s.acc(), s.split(), s.panel(), s.md()],
     );
     await flush();
     app.dlg.open = true;
@@ -74,6 +76,7 @@ describe("アプリのコードが変えたとき: どの部品でも detail は
     app.split.size = 300;
     app.split.open = false;
     app.panel.openFolders = ['f'];
+    app.md.value = '# a';
     expect(seen).toEqual([
       ['dlg', true, { reason: 'api' }],
       ['menu', true, { reason: 'user' }],
@@ -85,6 +88,7 @@ describe("アプリのコードが変えたとき: どの部品でも detail は
       ['size', 300, { reason: 'api' }],
       ['split', false, { reason: 'api' }],
       ['panel', ['f'], { reason: 'api' }],
+      ['md', '# a', { reason: 'api' }],
     ]);
   });
 });

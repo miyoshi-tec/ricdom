@@ -398,8 +398,8 @@ read like an object:
 | | You write | What happens |
 |---|---|---|
 | Make | `createDialog(props, ...children)`, in the state | The component starts with these settings and this content. Props that are required are required here (the types say which) |
-| Draw | `s.tabs()`, inside `render`, where it shows on the page | Returns the node to put in the tree, from what the component holds. Only a `createUi…` component has a place on the page; a `create…` one is not called in `render` |
-| Change | `s.dlg.open = true`, outside `render` (an event handler, a timer, a `fetch` callback) | The prop is stored and the component asks for a new draw. Several props at once: `Object.assign(s.dlg, { title: 'About', open: true })`. `s.dlg.children = [...]` replaces the content, and an empty array empties it. Calling the component with props outside `render` (`s.dlg({ open: true })`) still does the same and is deprecated: the development build warns once for each component (since `2.0.0-alpha.51`), and `2.0.0` removes it |
+| Draw | `s.tabs()`, inside `render`, where it shows on the page | Returns the node to put in the tree, from what the component holds. Settings given to this call count for this draw only. Only a `createUi…` component has a place on the page; a `create…` one is not called in `render` |
+| Change | `s.dlg.open = true`, outside `render` (an event handler, a timer, a `fetch` callback) | The prop is stored and the component asks for a new draw. Several props at once: `Object.assign(s.dlg, { title: 'About', open: true })`. `s.dlg.children = [...]` replaces the content, and an empty array empties it. Calling the component with props outside `render` (`s.dlg({ open: true })`) logs an error and changes nothing (since `2.0.0-alpha.57`) |
 | Read | `s.dlg.open`, `s.tabs.value` | What it holds now |
 
 ```js
@@ -434,10 +434,11 @@ you gave, and the values it changes by itself (those with an `onXChange`: `open`
 component has a default for it: give the props you want to read. The copy is shallow: an array in
 it is the component's own array, so do not change it in place.
 
-Props given to the drawing call (`s.tabs({ … })` inside `render`) are merged first and then it
-draws. That is for a component drawn at several places (see "One component at several places"
-below); for everything else, give the settings when you make it and draw with `s.x()` where it
-shows on the page.
+**Calling draws, assigning changes.** Props given to the drawing call (`s.tabs({ … })` inside
+`render`) count for that draw, at that place; the component does not keep them, and `s.tabs.value`
+reads what it holds, not what a draw was given. That is for a component drawn at several places
+(see "One component at several places" below); for everything else, give the settings when you
+make it and draw with `s.x()` where it shows on the page.
 
 One-time operations are methods, and their arguments belong to that one call:
 `s.toast.show(message, { variant, duration })` / `s.toast.clear()`, `s.menu.openAt(pointOrElement)`,
@@ -527,8 +528,8 @@ returns a part of it.)
 | `items: [{ key, label, children }]` | a list of sections | tabs, accordion |
 
 Attributes and DOM events keep their HTML names (`class`, `disabled`, `aria-label`, `onclick`).
-`createToast` has one prop, `closeLabel`, and the methods `show()` and `clear()` (closes every message shown). `createUiMdEditor` uses `value` and
-`oninput`, the names of a `<textarea>`.
+`createToast` has one prop, `closeLabel`, and the methods `show()` and `clear()` (closes every message shown). `createUiMdEditor` has
+`value` and `onValueChange`, like tabs.
 
 ### One component at several places
 
@@ -538,8 +539,10 @@ One component is one place, with two exceptions:
   serves every button: `s.tip({ content: 'Save' }, saveButton)`,
   `s.tip({ content: 'Print' }, printButton)`.
 - **A collapse box** used for many rows needs a `key` for each place:
-  `s.box({ key: row.id, open: row.open }, content)`. Give the same set of props at every
-  place: a prop you leave out keeps the value from the place drawn before it.
+  `s.box({ key: row.id, open: row.open }, content)`.
+
+What you give at one place does not reach the others. A prop you leave out is the one given in
+`createUi…({ … })`, or the default.
 
 ### Common mistakes
 
@@ -551,9 +554,9 @@ Each of these runs without an exception, so it helps to know them. The developme
   `(s) => 'Hello ' + s.name`. Nothing can warn about this one, because a value is a legitimate
   choice.
 - **Passing `open` / `value` / `size` as a plain value at every draw** (`s.tabs({ value: 'a' })`
-  inside `render`) overwrites, at every draw, what the user changed: the tab jumps back. Give
-  the first value when you make the component. To let the app's state decide, give a function
-  and the matching `onXChange` when you make it (rule 4).
+  inside `render`) puts the app in charge of it: the component calls `onValueChange` and does not
+  move by itself, so the tab stays where it is. Give the first value when you make the component. To
+  let the app's state decide, give a function and the matching `onXChange` when you make it (rule 4).
 - **A function given to an attribute or property of a tag or of a `ui…` function is not
   called** *(dev warning)*. `uiButton({ disabled: (s) => s.busy }, 'Save')` sets nothing. "A
   function is called at every draw" is a rule of the `create…` components only. In a tree, write
@@ -1167,7 +1170,7 @@ to be found by inspection, not by running the app):
 ## 10. Markdown-colored textarea
 
 `ricdom/md-editor` is a separate, opt-in subpath — importing `ricdom/ui` alone never pulls
-it in. It gives you `createUiMdEditor`, which behaves exactly like `uiTextarea` (§4) but
+it in. It gives you `createUiMdEditor`, a `uiTextarea` (§4) that
 colors the Markdown syntax as you type, VS Code-style:
 
 ```js
@@ -1179,22 +1182,23 @@ const app = createApp(
   '#app',
   {
     body: '# Notes\n\nWrite **Markdown** here.',
-    md: createUiMdEditor({ value: (s) => s.body, oninput: (ev) => { app.body = ev.target.value; } }),
+    md: createUiMdEditor({ value: (s) => s.body, onValueChange: (next) => { app.body = next; } }),
   },
   (s) => s.md(),
 );
 ```
 
 It keeps a state of its own, so it goes in the app's state like the components of chapter 5.
-`value` is a function because it follows the state; `oninput` is a handler, so it writes
-through `app`.
+Here the text is in `body`: `value` is a function because it follows the state, and
+`onValueChange` writes through `app`. Without them the component holds the text itself:
+`createUiMdEditor({ value: '# Notes' })`, then read or assign `app.md.value`.
 
 The element you actually get in the DOM is a real `<textarea>` — `ref`, `onkeydown`,
 `autoResize`, everything from §4 still works unchanged, because the textarea itself sits
 on top with transparent text, and a colored `<pre>` mirror behind it shows the text (see
 [SPEC.md §13](SPEC.md#13-ricdommd-editor-opt-in-subpath) for the mechanism and every FACT).
-Pass `highlight: 'none'` to fall back to a plain, undecorated `uiTextarea` — useful for a
-"plain text mode" toggle.
+`class` and `style` go to the box around it. Pass `highlight: 'none'` for no colors — useful
+for a "plain text mode" toggle.
 
 With the IIFE build (no bundler), load it as a third `<script>` tag alongside the core and
 `ricdom/ui`:

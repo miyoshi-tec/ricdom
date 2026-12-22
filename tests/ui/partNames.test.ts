@@ -44,8 +44,7 @@ const typeText = (p: ts.Symbol): string => (p.declarations![0] as ts.PropertySig
 const STATES = ['open', 'value', 'size', 'openFolders'];
 // 値はあるが、通知が無いもの。
 //   collapseBox の open: 利用者の操作では変わらない (アプリが渡すだけ)
-//   mdEditor の value: <textarea> の value そのもの。入力は、textarea と同じ oninput で受ける
-const NO_NOTICE = ['createUiCollapseBox.open', 'createUiMdEditor.value'];
+const NO_NOTICE = ['createUiCollapseBox.open'];
 
 describe('状態を持つ部品の名前の規則', () => {
   it('前提: 全部の部品を読めている', () => {

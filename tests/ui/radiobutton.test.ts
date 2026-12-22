@@ -72,12 +72,12 @@ describe('uiRadiobutton', () => {
     expect(node.children[0]!.children[1].children).toEqual([icon, ' List']);
   });
 
-  it('per-option の追加キー (title/data-*/id/class) が各選択肢の label に転送される', () => {
-    const node = uiRadiobutton({ name: 'x', options: [{ value: 'a', label: 'A', title: '説明', class: 'extra', 'data-x': '1' }] }) as unknown as TestRadiogroupNode;
+  it('選択肢ごとの属性はその input に、class と style は label に付く (uiCheckbox と同じ規則)', () => {
+    const node = uiRadiobutton({ name: 'x', options: [{ value: 'a', label: 'A', title: '説明', class: 'extra', style: { color: 'red' }, 'data-x': '1' }] }) as unknown as TestRadiogroupNode;
     const opt = node.children[0]!;
-    expect(opt.title).toBe('説明');
-    expect(opt.class).toBe('ric-radio extra');
-    expect(opt['data-x']).toBe('1');
+    expect([opt.class, opt.style, opt.title, opt['data-x']]).toEqual(['ric-radio extra', { color: 'red' }, undefined, undefined]);
+    expect(opt.children[0]).toMatchObject({ title: '説明', 'data-x': '1' });
+    expect(opt.children[0]).not.toHaveProperty('class');
   });
 
   it('隔離契約: onchange は各選択肢の内部 input にのみ付く (外側 label には漏れない)', () => {
@@ -97,6 +97,7 @@ describe('uiRadiobutton', () => {
   it('rest スプレッドで id/class 等は外側 div (ric-radiogroup) に付く', () => {
     const node = uiRadiobutton({ name: 'x', options: [], id: 'grp', class: 'extra' }) as unknown as TestRadiogroupNode;
     expect(node.id).toBe('grp');
+    expect(node.role).toBe('radiogroup');
     expect(node.class).toBe('ric-radiogroup extra');
   });
 });

@@ -970,15 +970,27 @@ of failing silently.
 | | You write | What happens |
 |---|---|---|
 | make | `createDialog({ title: 'Confirm' }, 'Really?')` | The part starts with these props and children. Required props (`items` of tabs) are given here |
-| change | `s.dlg.open = true`, outside `render` | The prop is stored and a render is requested. `s.dlg.children = [...]` replaces the children, also with an empty array. A call with props outside `render`, `s.dlg({ open: true })`, does the same and returns `null`. That call is deprecated since `2.0.0-alpha.50`: the development build warns once for each component since `2.0.0-alpha.51`, and `2.0.0` removes it |
-| draw | `s.tabs()`, inside `render`, where the part shows on the page | Returns the node to place in the tree. Props and children given here are merged first, as in a change, without a call to `onXChange` and without an extra render. A part with no place on the page is not called (below) |
+| change | `s.dlg.open = true`, outside `render` | The prop is stored and a render is requested. It stays until the next assignment. `s.dlg.children = [...]` replaces the children, also with an empty array |
+| draw | `s.tabs()`, inside `render`, where the part shows on the page | Returns the node to place in the tree. Props and children given here are used for this draw, at this place, and nowhere else: the part does not keep them. A part with no place on the page is not called (below) |
 | read | `s.dlg.open` | The prop the part holds now |
 
 "Outside `render`" means an event handler, a timer, a promise, or module code after `createApp`
 — through `s` in a handler written inside `render`, through `app` elsewhere.
 
-- **Props stay until you change them**, settings and state alike. A `title` given once is used by
-  every later draw.
+- **Drawing never changes what a part holds** (`2.0.0-alpha.57`). What is drawn is, in this order:
+  the value given to the call in `render`, the value the part holds, the default. A prop that the
+  next draw leaves out is back to the value the part holds; `undefined` is the same as leaving it
+  out, as for the `ui…` functions, and `null` is a value. `s.tabs.variant` reads the value the part
+  holds, never the one given to a draw. Until `2.0.0-alpha.56` a prop or child given in `render` was
+  stored and stayed for later draws, also at the other places of the same part.
+- **What the part holds stays until you assign**, settings and state alike. A `title` given once is
+  used by every later draw.
+- **A call with props or children where nothing is drawn is an error and changes nothing**
+  (`2.0.0-alpha.57`): outside `render` (`s.dlg({ open: true })` in a handler, logged at every call),
+  and in `render` for a part that has no place on the page (logged once per part). Both builds log
+  `a createDialog() component was called with props or children outside render. Nothing changes. To
+  change it, assign: s.key.prop = …`. Until `2.0.0-alpha.56` such a call changed the part (deprecated
+  since `2.0.0-alpha.50`). A call without arguments outside `render` does nothing.
 - **The name says whether `render` calls a part** (`2.0.0-alpha.48`). A `createUi…` part
   (tabs, accordion, collapse box, splitter, scroll pane, tweak panel, tooltip, Markdown editor)
   shows in a place on the page, so `render` calls it there, as it writes `uiButton(…)` where the
@@ -989,27 +1001,27 @@ of failing silently.
   render the app asks each registered part for its portal content (`renderPortal`), and that is
   where a dialog or menu calls its function props and children, notices that it should open or
   start to close, and binds its keys. The development build logs one `console.warn` per part when
-  `render` calls one (`render calls a createDialog() component that has no place on the page`); the
-  call still works as a change (props given there are merged) and draws nothing. Until
+  `render` calls one (`render calls a createDialog() component that has no place on the page`), and the
+  call draws nothing. Until
   `2.0.0-alpha.47` the names did not say this: a dialog, popup or dropdown could take a `trigger`
   button and was then called where the button went, and a dialog or popup had to be called at every
   render also without `trigger` (a dialog that was not called did not open, a popup opened with
   `openAt()` showed an empty body). `trigger` was removed in `2.0.0-alpha.48` (§10.3.1a).
 - **Children are replaced when you write a child argument, even an empty one** (`2.0.0-alpha.47`).
   `s.box(items)` with `items = []`, `s.box(null)`, `s.box({ children: [] })` and
-  `s.box.children = []` leave the part empty. Writing none (`s.box()`, `s.box({ open: true })`)
-  keeps the children it has. A spread of an empty array writes none: `s.box(...[])` is `s.box()`, so
-  for content whose number of children can reach zero pass the array (`s.box(items)`) or a function
-  (`s.box((s) => items)`). Until `2.0.0-alpha.46` an empty child argument and `children = []` were
-  ignored silently, and the previous children stayed.
+  `s.box.children = []` give no children. Writing none (`s.box()`, `s.box({ open: true })`) draws the
+  children the part holds. A spread of an empty array writes none: `s.pane(...rows)` with no rows is
+  `s.pane()`, which draws the children given when the part was made or assigned — none, if there
+  were none. Until `2.0.0-alpha.56` it drew the children of the previous draw, so the rows that
+  were removed stayed on the page. Until `2.0.0-alpha.46` an empty child argument and
+  `children = []` were ignored silently.
 - **Props are read and written like the properties of an object** (`2.0.0-alpha.46`). Assigning
-  a prop (`s.dlg.open = true`, `s.tabs.value = 'about'`) is a change, exactly like calling the part
-  with it; `delete s.dlg.width` removes a prop, so the part uses its default again. So `bind…()`
+  a prop (`s.dlg.open = true`, `s.tabs.value = 'about'`) is a change; `delete s.dlg.width` removes a prop, so the part uses its default again. So `bind…()`
   works on a part as on any object: `bindSelect(s.tabs, 'value', { options })`,
   `bindSelect(s.theme, 'palette', { options })`.
 - **A wrong name is reported, whichever way it is given.** Assigning a name the part does not have
-  (`s.dlg.opne = true`) or a value of the wrong shape logs the same `console.warn` as passing it in
-  a call (development build, FACT below); the value is stored, as in a call. Assigning to a method
+  (`s.dlg.opne = true`) or a value of the wrong shape logs the same `console.warn` as giving it to
+  `createDialog(…)` or to a draw (development build, FACT below); the value is stored. Assigning to a method
   (`s.menu.openAt = …`) logs `console.error` and changes nothing.
 - **Names are looked up in this order**: the part's methods (`openAt`, `show`, …), then its props.
   A part is a function, but its own `name` and `length` are hidden: `s.ed.name` is the `name` prop
@@ -1017,29 +1029,28 @@ of failing silently.
   keeps it so.
 - **A prop is there only when given — except the values the part changes by itself.** Those are
   the props with an `onXChange` (rule 4): `open` of dialog, menu, popover and splitter, `size` of
-  splitter, `value` of tabs and accordion, `openFolders` of the tweak panel. They are there from the
+  splitter, `value` of tabs, accordion and md editor, `openFolders` of the tweak panel. They are there from the
   moment the part is made, with their default: after `createDialog()`, `open` is `false`; after
   `createUiSplitter()`, `size` is `240`; after `createUiTabs({ items })`, `value` is the key of the first
   item. Every other prop is `undefined` until given, even when the part has a default for it: after
   `createTheme()`, `palette` is `undefined` and the theme draws with `'light'`; after
   `createUiCollapseBox()`, `open` is `undefined` and the box is closed. Not given and `''` are
-  different: `''` is a value that was given. Tabs whose `items` is a function need the state to
-  know the first item, so their `value` is `undefined` until the first draw (the same when `items`
-  is empty).
+  different: `''` is a value that was given. The default is worked out each time it is read, not
+  stored: as long as nothing has chosen a tab, `value` is the key of the item that is first now.
+  Tabs whose `items` is a function need the state to know the first item, so their `value` is
+  `undefined` until the part is registered with an app (the same when `items` is empty, and when
+  `items` is given only in `render`, because the part does not hold it).
 - **Several props at once: `Object.assign`.** Outside `render`,
   `Object.assign(s.dlg, { title: 'Saved', open: true })` gives one draw at the next frame
   (requests for a draw are merged, §4), and one `onXChange` for each value that changed. It
   assigns one prop after the other, so an `onOpenChange` called for `open` sees the props that
-  are written before `open` (here `title`) and not the ones after it. The deprecated call
-  (`s.dlg({ open: true, title: 'Saved' })`) stores every prop first, then calls the handlers;
-  that is the only difference. Inside `render`, a call draws the part and an assignment is a
-  change that requests another draw — like an assignment to the state in `render`, do not write
-  it there.
-- **A value given at every draw is applied at every draw.** `s.tabs({ value: s.tab })` in `render`
-  puts `s.tab` back on each render, so a click on another tab shows nothing unless
-  `onValueChange` writes `s.tab`. Give `value: (s) => s.tab` (rule 3) when making the part
-  instead, and keep draw-time props for a part drawn at several places (§10.3, tooltip and
-  collapse box).
+  are written before `open` (here `title`) and not the ones after it. An assignment in `render`
+  requests another draw, like an assignment to the state there: do not write it there.
+- **A value given in `render` belongs to the app.** `s.tabs({ value: s.tab })` shows `s.tab` at
+  every draw, so a click on another tab shows nothing unless `onValueChange` writes `s.tab`. The
+  part does not store the user's choice then (rule 4), exactly as with `value: (s) => s.tab`
+  (rule 3) given when making the part. Use the call for a part drawn at several places (§10.3,
+  tooltip and collapse box), and `(s) => …` for the others.
 - `createToast(props?)` holds one prop, `closeLabel`, and is used through `toast.show(…)` (§10.3).
   Until `2.0.0-alpha.49` it took no arguments and the development build warned if given any.
 - **One-time operations are methods**, and their arguments count for that call only:
@@ -1051,8 +1062,8 @@ of failing silently.
 
 `{ ...s.dlg }`, `Object.keys(s.dlg)` and `for…in` follow one rule for every part:
 
-- **What is listed**: the props the part holds — those given (when made, called, assigned, or
-  given at a draw), and the values the part changes by itself (`open`, `size`, `value`,
+- **What is listed**: the props the part holds — those given when it was made and those assigned,
+  not the ones given to a draw — and the values the part changes by itself (`open`, `size`, `value`,
   `openFolders`; rule 2), which are there even when not given. Nothing else: a prop that was not
   given is not listed, even when the part has a default for it (`createTheme()` lists nothing). A
   prop given as `''` is listed as `''`; `delete s.dlg.width` takes it out again. `children` and
@@ -1074,9 +1085,8 @@ of failing silently.
   `JSON.stringify(app)` leaves the parts out ("Saving the state" below). Make the JSON of a part
   from its snapshot: `JSON.stringify({ ...s.theme })`.
 - `createUiMdEditor` and `createUiScrollPane` take the attributes of a `<textarea>` and a `<div>`
-  (§13, §10.3): they list what was given. `value` of an md editor is the value of its
-  `<textarea>`, which the user and the app change (`oninput`), not the part: it is listed only
-  when given. As in `uiTextarea`, a `value` that is not given is drawn as `''`.
+  (§13, §10.3): they list what was given. `value` of an md editor is there from the start, like
+  `value` of tabs (`2.0.0-alpha.57`; before, only when given).
 
 ### Rule 3: a value stays as given; a function follows the app's state
 
@@ -1117,7 +1127,18 @@ A click on a tab, `Escape` in a dialog, a drag of a splitter: the part stores th
 its prop, asks for a render, and calls the handler named after the prop — `onOpenChange`,
 `onValueChange`, `onSizeChange`, `onOpenFoldersChange`. `next` is always the complete next value.
 Without a handler the part simply works; the handler is for copying the value into your state
-or reacting to it.
+or reacting to it. When the app gives the value, the part only calls the handler:
+
+| | The part holds the value | The value is given in `render`, or is a function |
+|---|---|---|
+| the user changes it | stored, `onXChange` | not stored, `onXChange` only |
+| your code assigns it (`s.tabs.value = 'b'`) | stored, `onXChange` | stored, `onXChange`. A place that is given the value in `render` still draws the given one |
+| your code reads it (`s.tabs.value`) | the value held | the value held (a function is called) |
+| the next draw does not give it | – | the value held is drawn again |
+
+An `onXChange` given in `render` belongs to its place as well: the handler of the place the user
+acted at is called. An assignment has no place; it calls the one given last in the latest render,
+or else the one the part holds.
 
 - **The second argument is always an object, `detail`, and `detail.reason` says what changed
   the value**: `'api'` for your code, `'user'` for the user. Every `onXChange` of every part
@@ -1136,14 +1157,14 @@ or reacting to it.
   in many ways that an app does not tell apart, and reports `'user'` for all of them — also
   when it closes because another menu opened.
 - **A change by your code calls the same handler**: `app.tabs.value = 'about'` calls
-  `onValueChange('about', { reason: 'api' })`. This happens for a change outside `render` whose
-  new value differs from the old one by `!==` (an array with the same content is a different
-  value) and is not a function. A menu or popover does not open from `open: true` (it opens at a
+  `onValueChange('about', { reason: 'api' })`. This happens when the new value differs by `!==` from
+  the one the part held, or from the one given in `render`, and is not a function (an array with the
+  same content is a different value). A menu or popover does not open from `open: true` (it opens at a
   place, with `openAt()`, which reports `(true, { reason: 'user' })`).
 - **A prop given as a function is not overwritten.** With `open: (s) => s.show` the part calls
   `onOpenChange(false, { reason: 'escape' })` and leaves the function in place: the dialog closes when the
   handler writes `s.show = false`, and stays open if it does not. This is how an app decides
-  about a change itself (confirm before closing, limit a size). Giving a value outside `render`
+  about a change itself (confirm before closing, limit a size). Assigning a value
   (`s.dlg.open = true`) replaces the function by that value.
 
 ### Saving the state
@@ -1215,8 +1236,7 @@ The same word means the same thing in every part. A test reads the names off the
 - **The values a part holds are `open`, `value`, `size` and `openFolders`, and `palette` and
   `style` of a theme.** A value the part changes itself, on a user action, has its
   `onXChange`. `open` of a collapse box and the two values of a theme are changed only by your
-  code, so they have none. `value` of the md editor is the `value` of a `<textarea>`; input is
-  received with `oninput`, the HTML name, as for `uiTextarea`.
+  code, so they have none.
 - **`open` always means one `true`/`false`.** Where several things can be open the value is an
   array under another name: `value` of an accordion, `openFolders` of a tweak panel.
 - **There is no `defaultX`.** The first value is the `x` given to `create…()`.
@@ -1227,7 +1247,7 @@ The same word means the same thing in every part. A test reads the names off the
 
 In TypeScript a wrong name or a wrong value is a compile error. In plain JavaScript nothing would
 tell you. The development build logs one `console.warn` per part and name, whether the prop is
-given when the part is made, changed (by a call or an assignment) or drawn:
+given when the part is made, assigned or drawn:
 
 - a prop the part does not have, with the list of those it has;
 - a value of the wrong shape (`value: 'a'` for an accordion instead of `['a']`); a function is
@@ -1239,10 +1259,6 @@ given when the part is made, changed (by a call or an assignment) or drawn:
 - `render` calling a part that has no place on the page: `createDialog`, `createMenu`,
   `createPopover`, `createToast`, `createTheme` (§6, rule 2, `2.0.0-alpha.48`. It replaces the warning, from
   `2.0.0-alpha.45`, about a dialog, popup or dropdown that was open in a render that did not draw it);
-- a part that is changed by calling it outside `render` (`s.dlg({ open: true })`), once for
-  each part, with the assignment to write instead (`2.0.0-alpha.51`; the call is deprecated,
-  §6 rule 2). A call without props or children changes nothing and is not reported; a part that
-  is not registered with an app gets the "not registered" error instead;
 - an option `createApp` does not have (§5, `2.0.0-alpha.45`);
 - a `value` or `checked` passed to `bind…()`, which reads these from the state (until
   `2.0.0-alpha.48` also an event handler of the same name; it is now called, §10.3).
@@ -1854,11 +1870,11 @@ the accessibility contract, which is FACT that is easy to miss by reading types 
 | `uiButton(props?, ...children)` | `variant`: `'default' \| 'primary' \| 'ghost' \| 'link'` (`'link'` restored from v1 in 2.0.0-alpha.8, pilots 5-7/App-B — no background, no border and no padding above and below, for a text-like button, e.g. breadcrumbs/inline links; its text is the accent color made readable, §8). A button is as large as its text (§8): for a smaller one write `style: { fontSize: '.85em' }`. `size` (`'sm' \| 'md' \| 'lg'`) was removed in `2.0.0-alpha.55`; a development build reports it once (§8). While pressed, its content sinks 1px and its box stays (§10.1 "pressed" FACT). Rest-spread contract (§10.5) |
 | `uiInput(props)` | Text input, controlled. For a value that is only shown, write `readonly: true` as in HTML: the text keeps its full contrast and can be selected and copied. `disabled: true` draws the control at 45% opacity (all disabled controls, `2.0.0-alpha.55`) and takes it out of the `Tab` order. `value` is always emitted (even `''`) so it participates in `FORCE_REAPPLY`/the editing guard |
 | `uiTextarea(props)` | `autoResize?: { minRows?, maxRows? }` grows/shrinks height to content, clamped, with overflow scrolling past `maxRows`. The height follows the value however it changes — typing, an assignment from state, a long initial `value` (`2.0.0-alpha.36`; FACT below). **IME note**: a controlled textarea can have its value overwritten mid-composition before IME confirmation — consider driving updates from `onchange` instead of `oninput` for CJK-heavy input |
-| `uiCheckbox(props?, ...children)` | Renders `<label><input type=checkbox>…</label>`; `checked`/`onchange` are isolated to the inner `<input>` (rest props go on the outer `<label>`) |
-| `uiRadiobutton(props)` | `options: (string \| { value, label, ...attrs })[]` (`label` defaults to `value`). Per-option extra attributes are forwarded to that option's `<label>`. The browser treats radios with the same `name` as one group, so give every independent group its own `name`; when two groups share one, only one of them shows its selection, and a development build reports it (`2.0.0-alpha.56`). `bindRadiobutton` without a `name` makes one that is unique to the object and the key (`kind-1`; `kind` before `2.0.0-alpha.56`): pass `name` when a form or a test uses it |
+| `uiCheckbox(props?, ...children)` | Renders `<label><input type=checkbox>…</label>`; `checked`/`onchange` are isolated to the inner `<input>` (rest props too, §10.5) |
+| `uiRadiobutton(props)` | `options: (string \| { value, label, disabled, ...attrs })[]` (`label` defaults to `value`). The outer `<div>` has `role="radiogroup"`, so an `aria-label` or `aria-labelledby` you pass names the group (`2.0.0-alpha.57`). Where the attributes and handlers go, also those of one option: §10.5. The browser treats radios with the same `name` as one group, so give every independent group its own `name`; when two groups share one, only one of them shows its selection, and a development build reports it (`2.0.0-alpha.56`). `bindRadiobutton` without a `name` makes one that is unique to the object and the key (`kind-1`; `kind` before `2.0.0-alpha.56`): pass `name` when a form or a test uses it |
 | `uiSelect(props)` | Native `<select>`; `options: (string \| { value, label })[]` (`label` defaults to `value`), optional non-selectable `placeholder` option. A long selected label is cut with "…" on one line (FACT below) |
 | `uiRange(props)` | Slider + live value display; a vertical mouse wheel over the control steps the value by `step`, except while it is disabled (also by a `<fieldset disabled>`), when the page scrolls as usual (`2.0.0-alpha.56`). `oninput` receives the native event for a drag or key press, but **for a wheel step it receives a minimal object `{ target }`** (there is no native `input` event to forward) — read `ev.target` only; it is the real `<input>` |
-| `uiColor(props)` | Accepts and emits either `#rrggbb` hex or `rgba(r,g,b,a)`, auto-detected from `value`; rgba mode adds an alpha slider. In rgba mode `oninput` receives a minimal object `{ target: { value } }` carrying the combined `rgba(...)` string (two native inputs make one value) — read `ev.target.value` only |
+| `uiColor(props)` | Accepts and emits either `#rrggbb` hex or `rgba(r,g,b,a)`, auto-detected from `value`; rgba mode adds an alpha slider. In rgba mode `oninput` and `onchange` of either field receive a minimal object `{ target: { name, value } }` with the combined `rgba(...)` string (two native inputs make one value) — read `ev.target.value` only. With a `name`, a form submits one value, the same string as `value` (`2.0.0-alpha.57`; until then `onchange` got the raw value of the field that changed) |
 | `uiSeparator(props)` | `<hr>` |
 | `uiProgress(props?, ...children)` | Progress bar: `value` 0–1 (omit for indeterminate), `label`, children (detail line), `action`. FACT below (`2.0.0-alpha.33`) |
 | `uiText(props?, ...children)` | `variant`: `'default' \| 'muted' \| 'title' (h2) \| 'label' (<label>)` |
@@ -1874,7 +1890,7 @@ binding. A handler of the same name in `props` is called after the new value is 
 (`2.0.0-alpha.49`; until then it was ignored with a warning): `oninput` for `bindInput`,
 `bindTextarea`, `bindRange` and `bindColor`, `onchange` for `bindCheckbox`, `bindSelect` and
 `bindRadiobutton`. It gets the same argument as the `ui…` function's handler (for `bindRange` on
-a wheel step, `{ target }`; for `bindColor` in rgba mode, `{ target: { value } }`). It cannot stop the value from
+a wheel step, `{ target }`; for `bindColor` in rgba mode, `{ target: { name, value } }`). It cannot stop the value from
 being stored; to check or convert a value first, use the `ui…` function. A state change in that
 handler joins the same scheduled redraw. If it changes the same key again, the state holds what
 the handler wrote, but a focused field keeps showing what was typed (FACT: the editing guard).
@@ -2323,10 +2339,9 @@ uiRow(
 - **The tooltip remembers `content` and `placement` per place.** Places are numbered in the order
   they are drawn in one render (`data-ricdom-tooltip-site` on the wrapper), and the hint that
   appears uses the props of the place the pointer or focus is at. No `key` is needed.
-- **A prop left out at one place is the one the previous place gave**, because the props of a
-  part are one set (§6, rule 2): without `placement: 'top'` at the first place of the example,
-  that target would get `'bottom'` from the second render on, the value the last place gave in
-  the render before. Give the same set of props, and the child, at every place.
+- **A prop left out at one place is the one the part holds**, given in `createUiTooltip({ … })`, or
+  the default (`2.0.0-alpha.57`, §6, rule 2). Until `2.0.0-alpha.56` it was the one the place drawn
+  before had given.
 - **A collapse box at several places needs `key`** (§10.3.3): `s.box({ key: id, open: … }, …)`.
   The key gives each place its own `id` (`s.box.idFor(key)`, for `aria-controls`), and the order
   of the places may change (a list is sorted, a row is removed), so the draw order cannot
@@ -2853,16 +2868,37 @@ also for every partial name while a reply is streamed (`` ```js `` passes throug
 `2.0.0-alpha.37`; in `2.0.0-alpha.36` and before, its mirror still wrote that error on the
 first render and on every keystroke while the text held a fence in an unknown language.
 
-### 10.5 Rest-spread contract
+### 10.5 Where the props go
 
-Every stateless control/layout/text component that accepts arbitrary extra props (id,
-`data-*`, `aria-*`, event handlers, etc.) spreads them onto the returned node in this
-order: `...rest` first, then the component's computed `tag`/`class`/`data-ricdom-role`
-(and, where the component wraps an inner element like `uiCheckbox`'s `<input>`, the
-props that belong to that inner element are isolated and never merged into `rest`, so a
-caller cannot accidentally shadow them). Passing `class` through `rest` extends rather
-than replaces the component's base class (`mergeClass`), while any other computed field
-you might collide with (`data-ricdom-role`, …) always wins over what you pass. `tag` is not a
+**Attributes and handlers go to the element the user operates; `class`, `style` and `key` go to the
+outermost element** (`2.0.0-alpha.57`). For most components that is one element. These have an
+element around the field:
+
+| Component | Attributes and handlers | `class`, `style`, `key` |
+|---|---|---|
+| `uiCheckbox`, `uiRange`, `uiColor` | the `<input>` | the box around it |
+| `uiColor` with an `rgba(…)` value | attributes: the color field. Handlers: both fields. `name`: a hidden field that holds the whole color. The alpha field is named after your `aria-label` + ` α` | the box around it |
+| `createUiMdEditor` | the `<textarea>` | the box around it, also with `highlight: 'none'` |
+| `uiRadiobutton` | handlers, `name` and `disabled`: every `<input>`. Other attributes: the `role="radiogroup"` box, which is what they describe (`aria-label` names the group) | the `role="radiogroup"` box |
+| one option of `uiRadiobutton` | the `<input>` of that option | the `<label>` of that option |
+
+So `aria-label`, `id`, `name`, `required`, `onfocus` and `onclick` work on a checkbox as on an
+`<input>`, a click on its text calls `onclick` once, and `ref` gives the `<input>`. Until
+`2.0.0-alpha.56` they went to the outer element: `aria-label` did not name the field, `name` was not
+submitted, and `onclick` ran twice for a click on the text.
+
+- When a group of radio buttons and one of its options both have the same handler, both are called,
+  the group's first. An option can be `disabled` by itself; a disabled group disables all of them.
+- `hidden` and `inert` are attributes, so they affect the field only. To hide the whole component,
+  do not draw it.
+- A click on the text of a checkbox is a click on its `<label>`, which the browser follows with a
+  click on the `<input>`. `ev.stopPropagation()` in `onclick` stops the second one only; the first
+  still reaches the elements around the checkbox, as with any `<label>`. To keep a row's `onclick`
+  out of it, put the checkbox in an element that stops the click:
+  `div({ onclick: (ev) => ev.stopPropagation() }, uiCheckbox(…))`.
+
+What the component itself decides always wins over what you pass (`type`, `data-ricdom-role`, …).
+Your `class` is added to the component's own (`mergeClass`). `tag` is not a
 prop: an object with a string `tag` is an element node (§1.1).
 In TypeScript, the props of a component are its own props plus `AttrsOf<K>` (§1.3) of the element
 that receives the extra props: `UiButtonProps` has the attributes of a `<button>`, `UiPanelProps`
@@ -3122,13 +3158,12 @@ notice comment when it holds at least one icon from Feather or Lucide, bundled o
 
 ## 13. `ricdom/md-editor` (opt-in subpath)
 
-`createUiMdEditor()` is a "`uiTextarea` with Markdown syntax colors" — the DOM element the
-consumer touches is a real `<textarea>` with the exact same contract as `uiTextarea`
-(§10.1): every prop `uiTextarea` accepts, plus `ref`, `class`, `style`,
-`onkeydown`/`onpaste`/`ondrop`/`ondragover`, `spellcheck`, and `autoResize`, lands on that
-same `<textarea>` — `app.refs.get(ref)` resolves to it, `app.refs.get(ref)?.focus()` works unchanged,
+`createUiMdEditor()` is a "`uiTextarea` with Markdown syntax colors". The element the user types in
+is a real `<textarea>`: every attribute and event you give (`ref`, `placeholder`, `onkeydown`,
+`onpaste`, `ondrop`, `spellcheck`, …) and `autoResize` land on it, `app.refs.get(ref)` resolves to it,
 and the caret, IME composition, undo history, spellcheck, and screen-reader behavior are
-all the browser's native textarea behavior, untouched.
+all the browser's native textarea behavior, untouched. `class` and `style` go to the box around it
+(§10.5).
 
 Added as a **separate subpath** (`import { createUiMdEditor } from 'ricdom/md-editor'`), not
 as part of `ricdom/ui` — a consumer who never imports it pays nothing: `ricdom/ui`'s own
@@ -3147,20 +3182,24 @@ It is a part like `createUiScrollPane` — place it on the first level of the ap
 const app = createApp(
   '#app',
   {
-    body: '# Title',
-    md: createUiMdEditor({
-      value: (s) => s.body,
-      oninput: (ev) => { app.body = ev.target.value; },
-    }),
+    md: createUiMdEditor({ value: '# Title' }),
   },
   (s) => s.md(),
 );
+
+app.md.value;          // the text now
+app.md.value = '';     // changes it
 ```
 
-- **`value` and `oninput` are the HTML names, as for `uiTextarea`.** The editor has no
-  `onValueChange` and does not write its `value` prop itself: the text the user typed is in the
-  `<textarea>` (`ev.target.value`), your `oninput` copies it into the state, and
-  `value: (s) => s.body` shows the state at every draw (§6, rule 3).
+- **`value` belongs to the part, like `value` of tabs** (`2.0.0-alpha.57`): what the user types is
+  stored in it, and `onValueChange(next, { reason })` reports it (`'user'`, or `'api'` for an
+  assignment, §6, rule 4). To keep the text in your state instead:
+  `value: (s) => s.body, onValueChange: (next) => { app.body = next; }`. `oninput` is still an event
+  of the `<textarea>`; it is called after `value` has changed. Until `2.0.0-alpha.56` the part did
+  not store the text, and `oninput` had to copy it into the state.
+- **While the field has the focus, a render does not write its text** (§2, the editing guard), so an
+  assignment to `value` shows when the focus leaves, as in `uiTextarea`. This is also why a render
+  during an IME composition does not break it.
 - It takes no children. Props it does not know go to the `<textarea>`, so an unknown name is
   not reported by the development build (§6).
 - **One editor per document, number not known in advance**: use computed keys,
@@ -3169,75 +3208,55 @@ const app = createApp(
 
 ### Mechanism: a transparent textarea over a colored mirror
 
-The rendered tree (when `highlight` is not `'none'` and the value is under the size cap,
-see below) is:
+The rendered tree is as follows. The mirror is there when `highlight` is not `'none'` and the value
+is under the size cap (see below):
 
 ```
-div.ric-md-editor[data-ricdom-role=md-editor][data-ricdom-md-editor-id]
-├── pre.ric-md-editor__mirror[data-ricdom-role=md-editor-mirror][aria-hidden=true][island]
-└── textarea.ric-textarea.ric-md-editor__input[data-ricdom-role=textarea]  (+ your class)
+div.ric-md-editor[data-ricdom-role=md-editor][data-ricdom-md-editor-id]  (+ your class and style)
+├── textarea.ric-textarea.ric-md-editor__input[data-ricdom-role=textarea]  (+ your attributes)
+└── pre.ric-md-editor__mirror[data-ricdom-role=md-editor-mirror][aria-hidden=true][island]
 ```
 
-The `<pre>` mirror sits behind the `<textarea>` (absolute-positioned, `z-index: 0`) and
-renders the same text with `<span class="ric-md-*">` wrapping each colored region; the
-`<textarea>` itself is styled `color: transparent; caret-color: <fg>` (`z-index: 1`) so
-only its caret and native selection highlight are visible — the colored text you see is
-entirely the mirror underneath. The mirror is `island: true`, so `ricdom`'s own diff/patch
+The `<pre>` mirror sits behind the `<textarea>` (absolute-positioned; the `<textarea>` has
+`z-index: 1`) and renders the same text with `<span class="ric-md-*">` wrapping each colored
+region. While there is a mirror, the text and the background of the `<textarea>` are transparent
+(`-webkit-text-fill-color`), so only its caret and native selection highlight are visible — the
+colored text you see is entirely the mirror underneath. The mirror is `island: true`, so `ricdom`'s own diff/patch
 never touches its children; `createUiMdEditor` owns and rebuilds that DOM directly.
 
 ### Props table (in addition to every `uiTextarea` prop)
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `highlight` | `'markdown' \| 'none'` | Default `'markdown'`. `'none'` falls back to plain `uiTextarea` — see the FACT below |
+| `value` | `string` | Default `''`. The text (above) |
+| `onValueChange` | `(next, { reason }) => void` | Called when `value` changes |
+| `highlight` | `'markdown' \| 'none'` | Default `'markdown'`. `'none'`: no colors — see the FACT below |
 | `maxHighlightLength` | `number` | Default `200_000`. Longer texts are not colored — see the FACT below |
-| `wrapperClass` | `ClassValue` | *(2.0.0-alpha.17)* Merged into the wrapper `div.ric-md-editor`'s `class` (`mergeClass('ric-md-editor', wrapperClass)`) — **not** the `<textarea>`'s. Requested by App-C (追報 4) so a consumer can size the wrapper as a flex item without reaching into `.ric-md-editor` from outside. Dropped silently when there is no wrapper (`highlight: 'none'` or the size-cap fallback, next section) |
-| `wrapperStyle` | `StyleValue` | *(2.0.0-alpha.17)* Same target and same fallback behavior as `wrapperClass`, applied as the wrapper's inline `style` instead of its `class` |
 
-The wrapper's `display` is `flex; flex-direction: column` (changed from `block` in
-2.0.0-alpha.17 — see the `Changed` entry in `CHANGELOG.md`'s alpha.17 section for why), and
-the `<textarea>` itself is not forced to `flex: 1` — `rows`/`autoResize` still determine its
-own height inside the column exactly as before. A consumer who wants the textarea to fill
-the wrapper sets `wrapperStyle: { height: '240px' }` (or any sizing that gives the wrapper a
-definite height) plus the textarea's own `style: { height: '100%' }` (an ordinary
-`uiTextarea` prop, passed straight through in `rest`).
+`wrapperClass` and `wrapperStyle` were removed in `2.0.0-alpha.57`: `class` and `style` do what they
+did. CSS for the `<textarea>` itself is written from the box: `.my-editor textarea { … }`.
 
-The wrapper's **stable selector is `[data-ricdom-role="md-editor"]`** (§11) — like every
-other `data-ricdom-role`, it exists precisely so CSS/E2E code doesn't have to depend on
-class names, which are not a contract (`wrapperClass`'s own value least of all, since it's
-consumer-supplied). Prefer the role selector, or your own `wrapperClass`, over assuming
-`.ric-md-editor` will always be present or named that.
+The box is a flex column. Without a height of its own it is as high as the `<textarea>` (`rows`,
+`autoResize`); with one (`style: { height: '240px' }`, or as a flex item) the `<textarea>` fills it.
 
-### FACT: `highlight: 'none'` is byte-for-byte identical to `uiTextarea`
+### FACT: without colors there is no mirror, and nothing else changes
 
-An editor made with `createUiMdEditor({ ...props, highlight: 'none' })` draws exactly `uiTextarea(rest)`
-(`rest` = every prop except `highlight`, `maxHighlightLength`, `wrapperClass` and
-`wrapperStyle`) — no wrapper `<div>`, no mirror, nothing added.
-This is the deliberate escape hatch: a consumer that wants to conditionally disable
-highlighting (e.g. a "plain text mode" toggle) gets the identical DOM shape either way, so
-nothing else in the surrounding layout needs to change. A consequence: `wrapperClass` and
-`wrapperStyle` (previous section) are dropped along with the rest of the wrapper — a
-consumer who wrote CSS against the wrapper (`wrapperClass`'s value, or
-`[data-ricdom-role="md-editor"]`) loses that wrapper entirely when switching to `'none'`,
-by design. Layout CSS that must keep working in both modes belongs on the `<textarea>`'s
-own `class`/`style` (the ordinary `uiTextarea` props, `rest`-forwarded either way), not on
-the wrapper.
+With `highlight: 'none'`, and while `value` is longer than `maxHighlightLength` (default `200_000`),
+the mirror is not drawn and the text of the `<textarea>` is not transparent. The box, your `class`
+and `style`, and the `<textarea>` element are the same, so the focus, the caret and a composition
+survive when a text grows past the limit or an app switches `highlight` (`2.0.0-alpha.57`; until then
+both drew a bare `uiTextarea` without the box, a new element).
 
-### FACT: oversized documents fall back to the same plain path automatically
-
-If `value.length` exceeds `maxHighlightLength` (default `200_000`), the same `uiTextarea(rest)` plain path is used for that render,
-regardless of the `highlight` prop — tokenizing and rebuilding a mirror DOM for an
-extremely large document is O(document size) work done synchronously on every keystroke, so
-this cap exists to keep large-document editing responsive rather than to limit what
-`uiTextarea` itself can hold (a plain `uiTextarea` has no such cap).
+The limit is there because tokenizing the text and rebuilding the mirror is O(document size) work
+done synchronously on every keystroke.
 
 ### Sync triggers
 
 The mirror is kept in sync with the textarea's value, scroll position, and layout at these
 points:
 
-- **`input`**: rebuilds the mirror synchronously from `event.target.value`, before calling
-  your own `oninput` (if given).
+- **`input`**: rebuilds the mirror synchronously from `event.target.value`, then stores `value`
+  and calls `onValueChange`, then your own `oninput` (if given).
 - **`compositionend`**: rebuilds the mirror again as a safety net. Not strictly required for
   Chromium (which already fires `input` events during IME composition, so the mirror
   already tracks composing text) — see the IME FACT below. Wired via

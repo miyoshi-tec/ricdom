@@ -36,18 +36,17 @@ import { uiTextarea, type UiTextareaProps } from './textarea.js';
  */
 type KeyOfType<S, T> = { [K in keyof S]-?: Exclude<S[K], undefined> extends T ? K : never }[keyof S];
 
-// 値は bind が state から読むので、渡しても使わない。型では書けないが、JavaScript では書けて無言で消えていた
+// 値は bind が state から読むので、渡しても使わない (bindCheckbox の value は、フォームで送る値なので使う)。型では書けないが、JavaScript では書けて無言で消えていた
 // (2.0.0-alpha.43、設計書 §68)。名前ごとに 1 回だけ知らせる。
 const toldBind = /* @__PURE__ */ new Set<string>();
 const checkBind: (name: string, options: object) => void = /* @__PURE__ */ (() => {
   if (typeof __RICDOM_DEV__ === 'boolean' && !__RICDOM_DEV__) return () => {};
   return (name, options) => {
     if (!isDevMode()) return;
-    for (const key of ['value', 'checked']) {
-      if (!(key in options) || toldBind.has(name + key)) continue;
-      toldBind.add(name + key);
-      console.warn(`ricdom: "${key}" given to ${name} is not used. ${name} reads it from the state.`);
-    }
+    const key = name === 'bindCheckbox' ? 'checked' : 'value';
+    if (!(key in options) || toldBind.has(name)) return;
+    toldBind.add(name);
+    console.warn(`ricdom: "${key}" given to ${name} is not used. ${name} reads it from the state.`);
   };
 })();
 

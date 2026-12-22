@@ -9,16 +9,20 @@
 //                 [slider α] 下段 — 横幅を丸ごと使えるようにするための 2 段組
 //   CSS 側で flex-direction を切り替える (.ric-color--rgba 修飾子)。
 //
-// rest スプレッド契約 (v1 A15 継承): rest は外側のラッパー <div class="ric-color"> に付く。
-// oninput/value は内部 <input> に掛ける必要があるため rest には入れない (隔離契約)。
+// 属性とイベントは <input> に、class と style は外の箱 <div class="ric-color"> に付ける (checkbox.ts のファイル先頭)。
+// rgba では欄が 2 つ (色と透明度) あるので、次のように分ける (2.0.0-alpha.57):
+//   - 属性 (id・aria-*・title・autofocus など) は色の欄。id は 1 つにしか付けられず、<label for> が指すのも 1 つだから
+//   - イベントは両方の欄。どちらを動かしても、離れても届く。oninput と onchange が受け取る target.value は、いつも色全体の
+//     rgba(…)。欄の値をそのまま渡すと、色の欄は透明度の無い #rrggbb、透明度の欄は「0.5」になり、state に入れると色が壊れる
+//   - name は隠した欄 1 つ。フォームで送られるのは、渡した value と同じ形の rgba(…) が 1 つ (色の欄に付けると透明度が抜ける)
+//   - 透明度の欄の読み上げの名前は、渡した aria-label に「α」を足した物 (無ければ「α」。横に見えている文字と同じ)
 
 import type { AttrsOf, RicNode } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 import { div, input, span } from './internal/tags.js';
 
-// 隔離契約 (どの props が内部の input に付くか) はファイル先頭のコメント参照。
-/** 外側の `<div>` の属性とイベント + 次の props (これらと oninput は内部の input に付く) */
-export interface UiColorProps extends AttrsOf<'div'> {
+/** `<input>` の属性とイベント + 次の props (class と style だけは、外側の `<div>` に付く) */
+export interface UiColorProps extends Omit<AttrsOf<'input'>, 'type'> {
   value?: string;
   disabled?: boolean;
 }
@@ -50,72 +54,53 @@ const hexToRgb = (hex: string): { r: number; g: number; b: number } => ({
   b: parseInt(hex.slice(5, 7), 16),
 });
 
-const fakeEvent = (value: string): Event => ({ target: { value } }) as unknown as Event;
-
 /**
  * カラーピッカー (hex または rgba(r,g,b,a) を自動判定)。状態を持たない純粋関数。
  *   uiColor({ value: s.color, oninput: (ev) => { s.color = ev.target.value; } })
  */
-export const uiColor = ({ value = '#000000', disabled = false, class: extraClass, oninput, ...rest }: UiColorProps = {}): RicNode => {
+export const uiColor = ({ value = '#000000', disabled = false, class: extraClass, style, key, ...rest }: UiColorProps = {}): RicNode => {
   const current = String(value);
   const rgba = parseRgba(current);
-  const isRgba = rgba !== null;
+  const hex = isHex6(current) ? current.trim() : rgba ? rgbToHex(rgba.r, rgba.g, rgba.b) : '#000000';
+  const off = disabled ? { disabled: true } : {};
+  const picker = (attrs: object): RicNode => input({ ...attrs, type: 'color', class: 'ric-color__picker', value: hex, ...off });
+  const box = (kind: string, ...children: RicNode[]): RicNode =>
+    div({ key, style, class: mergeClass(kind, extraClass), 'data-ricdom-role': UI_ROLE.color }, children);
 
-  const pickerVal = isHex6(current) ? current.trim() : rgba ? rgbToHex(rgba.r, rgba.g, rgba.b) : '#000000';
-  const alphaVal = rgba ? rgba.a : 1;
+  if (!rgba) return box('ric-color', picker(rest), span({ class: 'ric-color__value' }, current || '—'));
 
-  const onColor = !oninput
-    ? undefined
-    : (ev: Event) => {
-        if (isRgba) {
-          const { r, g, b } = hexToRgb((ev.target as HTMLInputElement).value);
-          oninput(fakeEvent(`rgba(${r},${g},${b},${alphaVal})`));
-        } else {
-          oninput(ev);
-        }
-      };
-
-  const onAlpha =
-    !oninput || !isRgba
-      ? undefined
-      : (ev: Event) => {
-          const a = Math.max(0, Math.min(1, parseFloat((ev.target as HTMLInputElement).value) || 0));
-          const { r, g, b } = hexToRgb(pickerVal);
-          oninput(fakeEvent(`rgba(${r},${g},${b},${a})`));
-        };
-
-  const pickerNode = input({
-    type: 'color',
-    class: 'ric-color__picker',
-    value: pickerVal,
-    ...(disabled ? { disabled: true } : {}),
-    ...(onColor ? { oninput: onColor } : {}),
-  });
-
-  if (!isRgba) {
-    return div(
-      { ...rest, class: mergeClass('ric-color', extraClass), 'data-ricdom-role': UI_ROLE.color },
-      pickerNode,
-      span({ class: 'ric-color__value' }, current || '—'),
+  // 1 つの欄に付ける on…。oninput と onchange には、欄の値から作った色全体を渡す
+  const { name, ...attrs } = rest;
+  const events = (whole: (field: string) => string): object =>
+    Object.fromEntries(
+      Object.entries(rest)
+        .filter(([k]) => k.startsWith('on'))
+        .map(([k, fn]) => [k, fn && /^on(input|change)$/.test(k) ? (ev: Event) => (fn as (ev: unknown) => void)({ target: { name, value: whole((ev.target as HTMLInputElement).value) } }) : fn]),
     );
-  }
+  const color = (of: string, a: number): string => {
+    const { r, g, b } = hexToRgb(of);
+    return `rgba(${r},${g},${b},${a})`;
+  };
+  const label = attrs['aria-label'];
 
-  return div(
-    { ...rest, class: mergeClass('ric-color ric-color--rgba', extraClass), 'data-ricdom-role': UI_ROLE.color },
-    pickerNode,
+  return box(
+    'ric-color ric-color--rgba',
+    picker({ ...attrs, ...events((v) => color(v, rgba.a)) }),
     div(
       { class: 'ric-color__alpha-row' },
       input({
+        ...events((v) => color(hex, Math.max(0, Math.min(1, parseFloat(v) || 0)))),
+        'aria-label': label ? `${label} α` : 'α',
         type: 'range',
         class: 'ric-color__alpha',
         min: '0',
         max: '1',
         step: '0.01',
-        value: String(alphaVal),
-        ...(disabled ? { disabled: true } : {}),
-        ...(onAlpha ? { oninput: onAlpha } : {}),
+        value: String(rgba.a),
+        ...off,
       }),
-      span({ class: 'ric-color__value' }, `α${alphaVal.toFixed(2)}`),
+      span({ class: 'ric-color__value' }, `α${rgba.a.toFixed(2)}`),
     ),
+    name ? input({ type: 'hidden', name, form: attrs.form, value: current, ...off }) : null,
   );
 };

@@ -334,7 +334,7 @@ createApp('#app', {
 | When | You write | What happens |
 |---|---|---|
 | make | `createDialog(props, ...children)` | required props must be given here |
-| draw, inside `render`, where it shows on the page | `s.tabs()`: `createUi…` components only | returns the node |
+| draw, inside `render`, where it shows on the page | `s.tabs()`: `createUi…` components only | returns the node. Props and children given here count for this draw at this place only; the component does not keep them |
 | change, outside `render` (handlers, timers, after `await`) | `s.rename.open = true` | the app draws again. The children are changed the same way: `s.rename.children = […]` replaces them, also with an empty array |
 | read | `s.rename.open` | what it has now. A prop given as a function `(s) => …` reads as its value |
 
@@ -375,7 +375,7 @@ The same names in every component:
 | `items: [{ key, label, children }]` | sections | tabs, accordion |
 | children | the main content | all that have content |
 
-- Do not give `open`, `value` or `size` as a plain value inside `render` (`s.tabs({ value: 'list' })` at every draw): it overwrites the user's choice at every draw.
+- Do not give `open`, `value` or `size` as a plain value inside `render` (`s.tabs({ value: 'list' })` at every draw): the app is then in charge of the value, and a click only calls `onValueChange`.
 - One-time actions are methods, not props: `s.toast.show(…)`, `s.menu.openAt(…)`, `s.pane.scrollToBottom()`.
 - `JSON.stringify(app)` leaves the components out, so saving the state works as before. To save what a component holds, save `{ ...app.theme }` and load it with `Object.assign(app.theme, saved)`.
 - Functions as values are a rule of `create…` components only. Plain elements and `ui…` functions are called inside `render` and take values: `uiButton({ disabled: s.busy })`, not `disabled: (s) => s.busy`.
@@ -426,7 +426,7 @@ The same names in every component:
 Conventions:
 
 - "plus every attribute and event of `<x>`" means that `id`, `class`, `style`, `key`, `ref`, `data-*`, `aria-*`, `onclick`, … are accepted and go to that element. Your `class` is added to the component's own.
-- `uiCheckbox`, `uiRadiobutton`, `uiRange` and `uiColor` have an element around the `<input>`, and these attributes go to the outer one. An `aria-label` there does not name the input. Give a slider or color picker its name with a label around it: `label('Volume', bindRange(s, 'volume'))`.
+- `uiCheckbox`, `uiRange`, `uiColor` and `createUiMdEditor` have a box around the field: `class`, `style` and `key` go to the box, everything else (`id`, `aria-label`, `ref`, `name`, `onclick`, …) to the field itself. `uiRadiobutton` has several fields: handlers go to each of them, the other attributes to the box, a `role="radiogroup"` (`aria-label` names the group); one option takes attributes like a checkbox. Give a slider or color picker its name with a label around it, `label('Volume', bindRange(s, 'volume'))`, or with `aria-label`.
 - `uiInput`, `uiTextarea` and `uiSelect` are the `<input>`, `<textarea>` and `<select>` themselves, so `id` with `uiText({ variant: 'label', for: id }, …)` names them.
 - A component with "children" takes the content as arguments. The others take props only.
 - In the types of the `create…` components, every prop except the `on…` handlers, and every child, can also be a function `(s) => …` that returns that type (§6, rule 3). It is called at every draw. The content of a closed component is not drawn and its functions are not called (§8.3, closed content).
@@ -531,7 +531,7 @@ uiCol(
 );
 ```
 
-`bind…` reads `value` (`checked`) from the state and stores the new value on `oninput` (`onchange` for `bindCheckbox`, `bindSelect`, `bindRadiobutton`). **A handler of the same name that you pass is called after that, with the state already new.** All other props go through (`id`, `ref`, `onkeydown`). A `value` or `checked` you pass is not used. `bindInput` always writes a string, also for `type: 'number'`; convert it when you use it.
+`bind…` reads `value` (`checked`) from the state and stores the new value on `oninput` (`onchange` for `bindCheckbox`, `bindSelect`, `bindRadiobutton`). **A handler of the same name that you pass is called after that, with the state already new.** All other props go through (`id`, `ref`, `onkeydown`). A `value` you pass (`checked` for `bindCheckbox`) is not used. `bindInput` always writes a string, also for `type: 'number'`; convert it when you use it.
 
 To do something more on a change, pass the handler:
 
@@ -567,14 +567,14 @@ uiInput({
 `UiCheckboxProps`:
 - `checked?: boolean` (default `false`)
 - `disabled?: boolean` (default `false`)
-- plus every attribute and event of `<label>`
+- plus every attribute and event of `<input>`
 
 **`uiRadiobutton(props)`**: `onchange: (ev) => … ev.target.value`.
 
 `UiRadiobuttonProps`:
 - `name: string` — must be different for every group on the page. `bindRadiobutton` makes one if you leave it out
 - `value?: string` — the chosen value
-- `options?: readonly (string | UiRadiobuttonOption)[]` — strings, or `UiRadiobuttonOption` = `{ value, label? }`
+- `options?: readonly (string | UiRadiobuttonOption)[]` — strings, or `UiRadiobuttonOption` = `{ value, label?, disabled? }` plus the attributes and events of `<input>`
 - `disabled?: boolean` (default `false`)
 - plus every attribute and event of `<div>`
 
@@ -593,14 +593,14 @@ uiInput({
 - `max?: number` (default `100`)
 - `step?: number` (default `1`)
 - `disabled?: boolean` (default `false`)
-- plus every attribute and event of `<div>`
+- plus every attribute and event of `<input>`
 
 **`uiColor(props?)`**: a color picker; with an alpha slider if `value` is `rgba(…)`. `oninput: (ev) => … ev.target.value`.
 
 `UiColorProps`:
 - `value?: string` (default `'#000000'`) — `'#rrggbb'` or `'rgba(r,g,b,a)'`
 - `disabled?: boolean` (default `false`)
-- plus every attribute and event of `<div>`
+- plus every attribute and event of `<input>`
 
 **`uiIcon(descriptor, props?)`**: see §8.5.
 
@@ -679,7 +679,7 @@ createApp('#app', { tip: createUiTooltip() }, (s) => uiRow(
 ));
 ```
 
-Give the same set of props at each place: a prop that you leave out keeps the value from the place before.
+What you give in `render` counts for that draw at that place. A prop that you leave out is the one given in `createUiTooltip({ … })`, or the default.
 
 ### 8.4 Menu and popover
 
@@ -791,7 +791,7 @@ With a bundler, `import { plus } from 'ricdom/icons'`. It exports: `arrowDown`, 
 
 `TabsProps`:
 - `items: TabItem[]` — `TabItem` = `{ key, label, children? }`; `children` can be a function `(s) => …`
-- `value?: string` — the key of the current tab. Default: the first item (readable as `s.tabs.value` from the start; when `items` is a function, after the first draw)
+- `value?: string` — the key of the current tab. Default: the first item (readable as `s.tabs.value` from the start; when `items` is a function, once the tabs are in the state of an app)
 - `onValueChange?: (next: string, detail: { reason: 'user' | 'api' }) => void`
 - `variant?: 'line' | 'pill'` (default `'line'`)
 
@@ -938,20 +938,19 @@ const app = createApp('#app', { editing: false, title: '' }, (s) => div(
 ));
 ```
 
-**`createUiMdEditor(props?)`** (`ricdom/md-editor`, global `ricdomMdEditor`): a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. `value` and `oninput` are those of a textarea. `tokenizeMarkdown(text)` is the function behind it and returns one flat array of `MdToken`.
+**`createUiMdEditor(props?)`** (`ricdom/md-editor`, global `ricdomMdEditor`): a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. It holds the text itself: read and assign `s.md.value`. To keep the text in your state, give `value: (s) => s.text` and `onValueChange`. Attributes go to the `<textarea>`, `class` and `style` to the box around it. `tokenizeMarkdown(text)` is the function behind it and returns one flat array of `MdToken`.
 
 `MdEditorProps`:
-- `value?: string`
+- `value?: string` (default `''`) — the text
+- `onValueChange?: (next: string, detail: { reason: 'user' | 'api' }) => void`
 - `highlight?: 'markdown' | 'none'` (default `'markdown'`)
 - `maxHighlightLength?: number` (default `200000`) — longer texts are not colored
-- `wrapperClass?: ClassValue` — for the element around the textarea
-- `wrapperStyle?: StyleValue`
 - `autoResize?: UiTextareaAutoResize` — as in `uiTextarea`
 
 ```js
 const app = createApp('#app', {
   text: '# Title',
-  md: createUiMdEditor({ value: (s) => s.text, oninput: (ev) => { app.text = ev.target.value; }, autoResize: { minRows: 8 } }),
+  md: createUiMdEditor({ value: (s) => s.text, onValueChange: (next) => { app.text = next; }, autoResize: { minRows: 8 } }),
 }, (s) => div(s.md()));
 ```
 
@@ -1885,7 +1884,7 @@ await browser.close();
 | `render calls a …() component that has no place on the page` | `render` calls a `create…` component (dialog, menu, popover, toast, theme). Remove the call: give props and content when you make it; open a dialog with `s.x.open = true`, a menu or popover with `s.x.openAt(button)` |
 | `…() opens at a place: use s.key.openAt(…)` | `open = true` was given to a menu or popover. Open it with `s.x.openAt(e.currentTarget)` |
 | `one …() component is in two apps` | make one component per app |
-| `…component was called outside render to change it` | `s.dlg({ open: true })` in a handler: deprecated, `2.0.0` removes it. Assign: `s.dlg.open = true`, `Object.assign(s.dlg, { title, open: true })`, `s.dlg.children = […]` |
+| `…component was called with props or children …. Nothing changes.` | calling draws, assigning changes: `s.dlg({ open: true })` in a handler, or a dialog, menu, popover, toast or theme called in `render`, does nothing. Assign: `s.dlg.open = true`, `Object.assign(s.dlg, { title, open: true })`, `s.dlg.children = […]` |
 | `ricdom is … and ricdom/ui is …. Load the same version of both files.` | the two `<script>` URLs have different versions. Write the same `ricdom@2.0.0-alpha.56` in both, and in the stylesheet URL |
 | `open of …() must be true or false, not a function` | a function was given as `open` of a menu or popover |
 | components without styles | `ricdom-ui.css` is missing. Without colors only: there is no `createTheme` in the state |
