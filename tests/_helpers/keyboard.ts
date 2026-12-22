@@ -26,6 +26,9 @@ const known = new Map<SpaceKind, boolean>();
  * この種類の要素が、Space を押している間 :active になるか。一時的な要素にフォーカスを置いて Space を押し、
  * :active を見て離す (離すと押したことになるが、要素はすぐ外す)。種類ごとに 1 回だけ調べる。
  * 部品の CSS を読まない素の要素で調べるので、ricdom の規則の結果ではなく、ブラウザの機能を見る。
+ * キーが要素に届いた (keydown が来た) ときの結果だけを使う: Firefox では、並んで走るほかのファイルがマウスを使うと、
+ * キーがこのページに届かないことがある。2026-12-22 の CI で、届かなかった 1 回を「:active にならない」と覚えて、
+ * ラジオのテストが逆の側を確かめて落ちた。
  */
 export const spaceMakesActive = async (kind: SpaceKind): Promise<boolean> => {
   const hit = known.get(kind);
@@ -34,18 +37,25 @@ export const spaceMakesActive = async (kind: SpaceKind): Promise<boolean> => {
   if (el instanceof HTMLInputElement) el.type = kind;
   el.style.cssText = 'position: fixed; top: 0; left: 0;';
   document.body.appendChild(el);
+  let arrived = false;
   let active = false;
+  el.addEventListener('keydown', () => {
+    arrived = true;
+  });
   try {
-    el.focus();
-    await commands.keyDown(' ');
-    try {
-      active = el.matches(':active');
-    } finally {
-      await commands.keyUp(' ');
+    for (let i = 0; i < 5 && !arrived; i++) {
+      el.focus();
+      await commands.keyDown(' ');
+      try {
+        active = el.matches(':active');
+      } finally {
+        await commands.keyUp(' ');
+      }
     }
   } finally {
     el.remove();
   }
+  if (!arrived) throw new Error('spaceMakesActive: Space が 5 回とも要素に届かなかった');
   known.set(kind, active);
   return active;
 };
