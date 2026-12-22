@@ -22,7 +22,6 @@ import { createToast } from '../../src/ui/toast.js';
 import { createUiTooltip } from '../../src/ui/tooltip.js';
 import { flush, openOne, settled } from '../_helpers/dom.js';
 import { parkPointer } from '../_helpers/pointer.js';
-import { withWindowFocus } from '../_helpers/windowFocus.js';
 
 injectStyles(document);
 
@@ -37,11 +36,8 @@ const setup = (): void => {
   document.body.innerHTML = '<div id="app"></div><div id="app2"></div>';
   applyTheme(document.body, { palette: 'light' });
 };
-const unmountAll = (): void => {
-  for (const app of mounted.splice(0)) app.unmount();
-};
 afterEach(async () => {
-  unmountAll();
+  for (const app of mounted.splice(0)) app.unmount();
   vi.restoreAllMocks();
   await parkPointer();
 });
@@ -138,13 +134,13 @@ describe('実ブラウザ: dialog の中から開いた物は、dialog の前に
     });
   }
 
-  it('tooltip: dialog の前に出る。toast は、dialog・menu・tooltip より前に出る', () => withWindowFocus(async () => {
+  it('tooltip: dialog の前に出る。toast は、dialog・menu・tooltip より前に出る', async () => {
     setup();
     const app = mount('#app', {
       toast: createToast(),
       tip: createUiTooltip(),
       menu: createMenu(btn('i1')),
-      dlg: createDialog({ title: 'D' }, (s: any) => [s.tip({ content: 'hint', placement: 'bottom' }, btn('q')), box()]),
+      dlg: createDialog({ title: 'D' }, (s: any) => [btn('first'), s.tip({ content: 'hint', placement: 'bottom' }, btn('q')), box()]),
     });
     await open(app, 'dlg');
     app.toast.show('saved', { duration: 0 });
@@ -152,7 +148,9 @@ describe('実ブラウザ: dialog の中から開いた物は、dialog の前に
     const r = document.querySelector('.ric-toast__item')!.getBoundingClientRect();
     app.menu.openAt({ x: r.x + 5, y: r.y - 5 }); // toast に重ねて開く
     await wait();
-    await userEvent.hover($('q')); // tooltip は、出したときに開いているどれよりも前 (初期フォーカスで一度出ている。載せると出し直す)
+    // tooltip は、出したときに開いているどれよりも前。フォーカスの無いボタンに載せる: Firefox の試験環境ではマウスを
+    // 動かすと文書がフォーカスを失い、載せたボタンにフォーカスがあると、その focusout で tooltip が消える
+    await userEvent.hover($('q'));
     await wait();
     const tip = await settled(() => document.querySelector<HTMLElement>('.ric-tooltip__popup--open'));
     tip.style.pointerEvents = 'auto'; // ふだんは素通しなので、重なりを見るために受けるようにする
@@ -162,7 +160,7 @@ describe('実ブラウザ: dialog の中から開いた物は、dialog の前に
     expect(z('.ric-tooltip__popup')).toBeGreaterThan(z('.ric-popup__body'));
     expect(z('.ric-toast__container')).toBeGreaterThan(z('.ric-tooltip__popup'));
     expect(isFront(document.querySelector('.ric-toast__item')!)).toBe(true);
-  }, unmountAll));
+  });
 });
 
 describe('実ブラウザ: dialog を重ねる', () => {
@@ -576,7 +574,7 @@ describe('実ブラウザ: 端の場合', () => {
     expect(isFront(document.querySelector('.ric-toast__item')!)).toBe(true);
   });
 
-  it('ポインタを載せて出た tooltip のボタンを押して dialog を開くと、tooltip は幕の前に残らない', () => withWindowFocus(async () => {
+  it('ポインタを載せて出た tooltip のボタンを押して dialog を開くと、tooltip は幕の前に残らない', async () => {
     setup();
     document.getElementById('app')!.style.padding = '60px';
     const app = mount('#app', { tip: createUiTooltip(), dlg: createDialog({ title: 'D' }, btn('d1')) }, (s) => s.tip({ content: 'hint' }, btn('t', () => { s.dlg.open = true; })));
@@ -591,5 +589,5 @@ describe('実ブラウザ: 端の場合', () => {
       tip.style.pointerEvents = 'auto';
       expect(isFront(tip)).toBe(false);
     }
-  }, unmountAll));
+  });
 });
