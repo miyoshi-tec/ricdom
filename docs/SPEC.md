@@ -695,8 +695,9 @@ single render.
   `render`), ricdom draws 10 times in a row, then leaves the rest to the next frame and warns in
   the development build.
 - `app.nextRender()` returns a `Promise<void>` that resolves once the **next scheduled
-  render actually completes**. If no render is currently scheduled, the promise never
-  resolves — it observes a pending render, it does not force one. Use it in tests/E2E code
+  render actually completes**. If no render is currently scheduled, the promise waits until
+  there is one — it observes a render, it does not force one. `app.unmount()` ends it too, and a
+  call after `unmount()` ends soon (`2.0.0-alpha.56`; before, both waited forever). Use it in tests/E2E code
   that needs to await "the DOM has caught up with a state change I just made," not as a
   general-purpose "wait a tick."
 
@@ -834,6 +835,12 @@ own container inside that element (§7).
 - Afterwards the handle still stores what you assign (`app.count = 1` is kept), but nothing
   renders, `renderNow()` does nothing, and calling a part logs the "not registered" error of §6.
 - A new `createApp` on the same `target` works.
+- **Called while the app is drawing** (in `render`, in a function given to a component, or in a
+  `blur` that the drawing caused), `unmount()` takes effect when that drawing ends, and leaves the
+  same as any other `unmount()` (`2.0.0-alpha.56`; before, the rest of the drawing put elements,
+  listeners and theme attributes back). A tree that `render` returns after calling it is not drawn.
+  A `createApp` on the same `target` before that is done starts drawing right after it, in the same
+  task; until then the new handle only stores what you assign.
 - It also removes the passive `touchstart` listener that `createApp` put on `target` (and, with
   `portalTo`, on the app's container) so that iOS applies `:active` (`2.0.0-alpha.55`, §10.1,
   pressed parts).
@@ -1177,7 +1184,8 @@ createMenu({ closeOnSelect: false }, uiButton('Rename'), uiButton('Delete'))
 - **The main content is the children. A second place for content has a name and stays a prop**:
   `actions` of a dialog, `side` of a splitter, `content` of a
   tooltip, `label` and `action` of a progress bar. So do lists of data: `items` of tabs and
-  accordion, `options` of a select.
+  accordion, `options` of a select. In an entry of `items`, `label` and `children` can be a function
+  `(s) => …`, called when the component is drawn (`label` since `2.0.0-alpha.56`).
 - Components without a main content (`uiInput`, `uiSelect`, tabs, accordion, …) take props only;
   passing a child to them is a type error.
 - A function that needs some data first takes it in front, and follows the convention after that:
@@ -1320,9 +1328,9 @@ floating component is registered with the app (put in the state), the portal get
   whatever its `z-index`.
 - **What does not change**: the portal stays where it is in the DOM, so it still inherits the
   theme's CSS variables and `color` from the app; a dialog still makes the portal's siblings
-  `inert`; focus order, `Escape`, outside-click dismissal and the `toast > dialog >
-  menu/popover/tooltip` z-index order inside the portal are exactly as before. The Popover
-  API's own behaviors (light dismiss, `Escape`) do not apply to `popover="manual"`.
+  `inert`; focus order, `Escape`, outside-click dismissal and the order of the floating components
+  among themselves (next FACT) do not depend on the top layer. The Popover API's own behaviors
+  (light dismiss, `Escape`) do not apply to `popover="manual"`.
 - **Why not native `<dialog>.showModal()`**: a modal `<dialog>` makes everything outside
   itself `inert`, including a popover or menu opened from inside the dialog (those render
   into the same portal, outside the dialog element) — they would show but not take clicks.
@@ -1334,9 +1342,10 @@ floating component is registered with the app (put in the state), the portal get
   chose where it lives, and a `popover` attribute would apply the user-agent popover styles
   to your element.
 - **Several apps on one page**: each app's portal enters the top layer when its first floating
-  component is registered, and a later entry is drawn above an earlier one. Two apps
-  showing modal dialogs at the same time therefore stack by that order, not by which dialog
-  opened last. Re-examine if a consumer reports this.
+  component is registered. When floating components of different apps are open together, the portal
+  of the front one is raised, so the order is the one of the next FACT across apps too
+  (`2.0.0-alpha.56`). The toasts of the other apps are then behind it. Elements given as `portalTo`
+  are not raised: between them the page's own stacking decides.
 - **No Popover API** (jsdom, browsers before 2024): nothing is lifted and the behavior is the
   one described in the containing-block FACT under §10.3.
 - **Before `2.0.0-alpha.26`** (and in v1), the portal was an ordinary element inside `target`.
@@ -1344,6 +1353,28 @@ floating component is registered with the app (put in the state), the portal get
   screen (reported against the docs site: a dialog opened from a `backdrop-filter` nav bar
   resolved `top: 50%` against the 52px bar), and toasts lost to any page element with a
   higher `z-index`.
+
+### FACT: the floating component opened last is in front and gets the keys (`2.0.0-alpha.56`)
+
+One rule for `createDialog`, `createMenu` and `createPopover`, whatever their kind, their place in
+the state, and the app they belong to:
+
+- **Order**: they stack in the order they were opened. Two opened by the same render stack in the
+  order of the state. One that is closed and opened again comes to the front.
+- **Keys**: only the front one receives them, so one `Escape` closes one component. Keys pressed
+  while an input method is composing (`isComposing`) belong to the input method: `Escape` cancels
+  the composition and closes nothing.
+- **`Tab`** cycles inside the front dialog together with a menu or popover opened above it.
+  The page behind stays `inert` until the last dialog closes.
+- **Focus**: each one returns the focus to where it was when it opened. If a component closes before
+  something that was opened from inside it, the latter returns the focus to where the closed one
+  would have.
+- **A tooltip** is above everything that is open when it appears; what opens later covers it.
+  **Toasts** are in front of all of these within their app.
+- The order is a `z-index` in the element's `style`, so a class rule needs `!important` to change it.
+- Up to `2.0.0-alpha.55` the order was fixed by kind (dialog over menu, popover and tooltip) and every
+  open component received every key: a menu opened from a dialog was hidden behind it, and one
+  `Escape` closed both.
 
 ### One portal per app
 
@@ -1611,8 +1642,8 @@ because the cost of `backdrop-filter` grows with the number of elements using it
 opaque surface in the text color and are not blurred (`2.0.0-alpha.55`).
 
 **`prefers-reduced-transparency`** is a media query in `ricdom-ui.css` (`2.0.0-alpha.55`): when the
-setting is on, `glass`/`glass-dark` drop the blur and use opaque `--ric-color-control` and
-`--ric-color-border`, and the page follows a change of the setting at once. Up to `2.0.0-alpha.54`
+setting is on, `glass`/`glass-dark` drop the blur and use opaque `--ric-color-bg` (since
+`2.0.0-alpha.56`), `--ric-color-control` and `--ric-color-border`, and the page follows a change of the setting at once. Up to `2.0.0-alpha.54`
 the setting was read once, when the theme was applied.
 
 **Contrast (`2.0.0-alpha.22`).** On the worst wallpaper — white behind `glass-dark`, black behind
@@ -1759,7 +1790,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 ricdom is in alpha, so the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
@@ -1821,12 +1852,12 @@ the accessibility contract, which is FACT that is easy to miss by reading types 
 | Component | Notes |
 |---|---|
 | `uiButton(props?, ...children)` | `variant`: `'default' \| 'primary' \| 'ghost' \| 'link'` (`'link'` restored from v1 in 2.0.0-alpha.8, pilots 5-7/App-B — no background, no border and no padding above and below, for a text-like button, e.g. breadcrumbs/inline links; its text is the accent color made readable, §8). A button is as large as its text (§8): for a smaller one write `style: { fontSize: '.85em' }`. `size` (`'sm' \| 'md' \| 'lg'`) was removed in `2.0.0-alpha.55`; a development build reports it once (§8). While pressed, its content sinks 1px and its box stays (§10.1 "pressed" FACT). Rest-spread contract (§10.5) |
-| `uiInput(props)` | Text input, controlled. `value` is always emitted (even `''`) so it participates in `FORCE_REAPPLY`/the editing guard |
+| `uiInput(props)` | Text input, controlled. For a value that is only shown, write `readonly: true` as in HTML: the text keeps its full contrast and can be selected and copied. `disabled: true` draws the control at 45% opacity (all disabled controls, `2.0.0-alpha.55`) and takes it out of the `Tab` order. `value` is always emitted (even `''`) so it participates in `FORCE_REAPPLY`/the editing guard |
 | `uiTextarea(props)` | `autoResize?: { minRows?, maxRows? }` grows/shrinks height to content, clamped, with overflow scrolling past `maxRows`. The height follows the value however it changes — typing, an assignment from state, a long initial `value` (`2.0.0-alpha.36`; FACT below). **IME note**: a controlled textarea can have its value overwritten mid-composition before IME confirmation — consider driving updates from `onchange` instead of `oninput` for CJK-heavy input |
 | `uiCheckbox(props?, ...children)` | Renders `<label><input type=checkbox>…</label>`; `checked`/`onchange` are isolated to the inner `<input>` (rest props go on the outer `<label>`) |
-| `uiRadiobutton(props)` | `options: (string \| { value, label, ...attrs })[]` (`label` defaults to `value`). Per-option extra attributes are forwarded to that option's `<label>`. **Known browser constraint**: `name` groups radios natively — give every independent group its own `name`, or they will merge |
+| `uiRadiobutton(props)` | `options: (string \| { value, label, ...attrs })[]` (`label` defaults to `value`). Per-option extra attributes are forwarded to that option's `<label>`. The browser treats radios with the same `name` as one group, so give every independent group its own `name`; when two groups share one, only one of them shows its selection, and a development build reports it (`2.0.0-alpha.56`). `bindRadiobutton` without a `name` makes one that is unique to the object and the key (`kind-1`; `kind` before `2.0.0-alpha.56`): pass `name` when a form or a test uses it |
 | `uiSelect(props)` | Native `<select>`; `options: (string \| { value, label })[]` (`label` defaults to `value`), optional non-selectable `placeholder` option. A long selected label is cut with "…" on one line (FACT below) |
-| `uiRange(props)` | Slider + live value display; mouse wheel over the control steps the value by `step`. `oninput` receives the native event for a drag or key press, but **for a wheel step it receives a minimal object `{ target: { value } }`** (there is no native `input` event to forward) — read `ev.target.value` only |
+| `uiRange(props)` | Slider + live value display; a vertical mouse wheel over the control steps the value by `step`, except while it is disabled (also by a `<fieldset disabled>`), when the page scrolls as usual (`2.0.0-alpha.56`). `oninput` receives the native event for a drag or key press, but **for a wheel step it receives a minimal object `{ target }`** (there is no native `input` event to forward) — read `ev.target` only; it is the real `<input>` |
 | `uiColor(props)` | Accepts and emits either `#rrggbb` hex or `rgba(r,g,b,a)`, auto-detected from `value`; rgba mode adds an alpha slider. In rgba mode `oninput` receives a minimal object `{ target: { value } }` carrying the combined `rgba(...)` string (two native inputs make one value) — read `ev.target.value` only |
 | `uiSeparator(props)` | `<hr>` |
 | `uiProgress(props?, ...children)` | Progress bar: `value` 0–1 (omit for indeterminate), `label`, children (detail line), `action`. FACT below (`2.0.0-alpha.33`) |
@@ -1843,7 +1874,7 @@ binding. A handler of the same name in `props` is called after the new value is 
 (`2.0.0-alpha.49`; until then it was ignored with a warning): `oninput` for `bindInput`,
 `bindTextarea`, `bindRange` and `bindColor`, `onchange` for `bindCheckbox`, `bindSelect` and
 `bindRadiobutton`. It gets the same argument as the `ui…` function's handler (for `bindRange` on
-a wheel step and `bindColor` in rgba mode, `{ target: { value } }`). It cannot stop the value from
+a wheel step, `{ target }`; for `bindColor` in rgba mode, `{ target: { value } }`). It cannot stop the value from
 being stored; to check or convert a value first, use the `ui…` function. A state change in that
 handler joins the same scheduled redraw. If it changes the same key again, the state holds what
 the handler wrote, but a focused field keeps showing what was typed (FACT: the editing guard).
@@ -2960,6 +2991,24 @@ is the one exception to the usual row shape: because `uiCheckbox` renders its ow
 (every other row type does) — the role/key attributes are still present on its container.
 A row inside a folder that was never opened is not in the page (`2.0.0-alpha.54`); open the
 folder (and its parent folders) first.
+
+#### FACT: when a number row writes to `data` (2.0.0-alpha.56)
+
+- `data` changes only when the user types: every readable number that is typed goes into `data`
+  at once, also one outside `min` / `max`. When the user then leaves the field, the value is put
+  inside `min` / `max`. Touching a field without typing never changes the value.
+- On leaving, the field shows the current value of `data`. So an empty field or a lone `-` goes
+  back to the last number that was typed, and a row without a `set` shows its computed value.
+- A value that is not a finite number (`undefined`, `null`, `NaN`, `''`) shows as an empty field,
+  not as `0`.
+- Going to another window or tab, or out of the `<iframe>`, is not leaving the field: nothing is
+  written, and typing goes on where it was. (The browser sends a `blur` then too, but
+  `document.activeElement` is still the field. A handler of your own that commits on `blur` needs
+  the same check.)
+- Rows have a `key` made from their path, so a row that appears or disappears while the user is
+  typing does not move the typing into another row.
+- If the field disappears while the user is in it (its row goes away, `unmount`), the last number
+  typed stays in `data` as it was typed, also outside `min` / `max`.
 
 ---
 

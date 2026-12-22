@@ -53,14 +53,14 @@
 <body>
 <!--
   17 Board game: reversi, with stones that turn over.
-  1. The board is one array of 64 numbers in the state. A move assigns a new array.
+  1. The board is one array of 64 numbers in the state. A move writes the changed squares in place.
   2. ricdom keeps the 64 squares in the page and only changes their classes, so plain CSS transitions
      animate the stones. No animation code is needed.
   3. The next move has to wait until the stones have stopped. The script asks the browser which
      animations are running and waits for them, instead of repeating the CSS durations in a timer.
 
   17 ボードゲーム: 石が裏返るリバーシです。
-  1. 盤面は、state にある 64 個の数の配列 1 つです。手を打つと、新しい配列を代入します。
+  1. 盤面は、state にある 64 個の数の配列 1 つです。手を打つと、変わるマスだけを直接書き換えます。
   2. ricdom は 64 個のマスをページに残したまま、class だけを変えます。そのため、ふつうの CSS の
      transition だけで石が動きます。アニメーションのためのコードは要りません。
   3. 次の手は、石が止まるまで待つ必要があります。スクリプトは、CSS の時間をタイマーに書き写すのではなく、
@@ -163,13 +163,11 @@
     const flips = flipsFor(app.board, at, player);
     if (app.busy || flips.length === 0) return;
 
-    // The next board is built first and assigned in one go. Writing the squares in place
-    // (`app.board[i] = player`) would be noticed too. All these assignments together cause one redraw.
-    // 次の盤面を先に作り、まとめて代入します。マスをその場で書く (`app.board[i] = player`) のでも、
-    // ricdom は気づきます。ここの代入は、まとめて 1 回の描き直しになります。
-    const board = [...app.board];
-    for (const i of [at, ...flips]) board[i] = player;
-    app.board = board;
+    // The board is one flat array on the first level of the state, so a square can be written in place,
+    // without copying the board. All these assignments together cause one redraw.
+    // 盤面は state の 1 段目に置いた 1 本の配列なので、盤面を写さずに、マスをその場で書けます。
+    // ここの代入は、まとめて 1 回の描き直しになります。
+    for (const i of [at, ...flips]) app.board[i] = player;
     app.last = { at, flips };
     app.hover = -1;
     app.busy = true;
@@ -181,7 +179,7 @@
     // 次は相手の番です。相手に打てる所が無ければ、同じ側がもう一度打ちます。
     // どちらにも無ければ、終局です。
     const other = 3 - player;
-    const next = [other, player].find((p) => movesFor(board, p).length > 0) ?? 0;
+    const next = [other, player].find((p) => movesFor(app.board, p).length > 0) ?? 0;
     app.passed = next === player ? other : 0;
     app.turn = next;
     app.busy = false;

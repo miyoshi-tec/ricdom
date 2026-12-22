@@ -22,7 +22,7 @@
   Plain HTML for readers that do not run JavaScript (AI tools that only fetch the HTML, search
   engines, text browsers): what ricdom is, the current version, the smallest example, and direct
   links to the documents as Markdown. The app below shows the same things, and reads the two
-  examples in "Get started" from the <pre>s here, so the code is written once. The second example
+  examples in "Get started" and the instruction for an AI from the <pre>s here, so each is written once. The second example
   is the first one of llms.txt (tests/docsCdnVersion.test.ts compares them).
   The version appears six times in this block; tests/docsCdnVersion.test.ts fails when one of
   them is not the version in package.json.
@@ -31,7 +31,7 @@
   <h1>ricdom</h1>
   <p>ricdom is a small JavaScript UI library for web pages and Electron apps. You build the UI from plain functions and objects and assign to state; the real DOM updates. There is no build step, the core is about 5.3 KB gzipped, and it is MIT licensed.</p>
   <p lang="ja">ricdom は、Web ページと Electron アプリのための小さな JavaScript の UI ライブラリです。UI を普通の関数とオブジェクトで組み立て、state に代入すると、実 DOM が更新されます。</p>
-  <p>ricdom 2 is in alpha: the current release is <code>2.0.0-alpha.55</code>, and the API can still change before 2.0.0.</p>
+  <p>ricdom 2 is in alpha: the current release is <code>2.0.0-alpha.56</code>, and the API can still change before 2.0.0.</p>
   <h2>Get started</h2>
   <p>Save this as an <code>.html</code> file and open it in a browser. Press <strong>+</strong> and <code>0</code> becomes <code>1</code>. There is nothing to install and nothing to build.</p>
   <pre><code>&lt;!doctype html&gt;
@@ -39,7 +39,7 @@
 &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
 &lt;title&gt;Counter&lt;/title&gt;
 &lt;div id="app"&gt;&lt;/div&gt;
-&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   const { button, div, output } = ricdom.tags;
 
@@ -53,11 +53,11 @@
   <pre><code>&lt;!doctype html&gt;
 &lt;meta charset="utf-8"&gt;
 &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
-&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css"&gt;
+&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css"&gt;
 &lt;style&gt;body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; }&lt;/style&gt;
 &lt;div id="app"&gt;&lt;/div&gt;
-&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"&gt;&lt;/script&gt;
-&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.iife.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   const { createApp, tags } = ricdom;
   const { bindInput, createTheme, createToast, uiButton, uiPanel, uiRow } = ricdomUI;
@@ -66,7 +66,7 @@
     uiRow(
       bindInput(s, 'text', { 'aria-label': 'New item' }),
       uiButton({ variant: 'primary', onclick: () =&gt; {
-        s.items = [...s.items, { id: Date.now(), text: s.text }];
+        s.items.push({ id: Date.now(), text: s.text });
         s.text = '';
         s.toast.show('Added');
       } }, 'Add'),
@@ -76,9 +76,22 @@
 &lt;/script&gt;</code></pre>
   <p>These pages load the development build, which warns in the console about common mistakes. When you publish, add <code>.min</code> to the two file names: <code>ricdom.iife.min.js</code> and <code>ricdom-ui.iife.min.js</code>.</p>
   <p>With a bundler, install the package and import it: <code>npm install ricdom@alpha</code>, then <code>import { createApp } from 'ricdom'</code>.</p>
+  <h2>Have an AI write the app</h2>
+  <p>Give this instruction to an AI, and write what you want at the end.</p>
+  <pre id="ai-en">Make an app that runs as one HTML file, with ricdom (a JavaScript UI library).
+First read https://miyoshi-tec.github.io/ricdom/llms.txt and write only in the ways it describes. If you cannot open it, tell me; do not guess.
+Before you write a component or CSS of your own, check whether ricdom/ui already has it.
+When the app is finished, tell me which components you used, and what the document did not make clear.
+What to make: </pre>
+  <pre id="ai-ja" lang="ja">ricdom (JavaScript の UI ライブラリ) を使って、1 つの HTML ファイルで動くアプリを作ってください。
+最初に https://miyoshi-tec.github.io/ricdom/llms.txt を読み、そこに書いてある書き方だけを使ってください。開けないときは、推測で書かずに、そう教えてください。
+自分で部品や CSS を書く前に、ricdom/ui に同じ物が無いか確かめてください。
+できあがったら、どの部品を使ったかと、資料で分からなかった点を教えてください。
+作ってほしい物: </pre>
   <h2>Documents</h2>
   <ul>
-    <li><a href="llms-full.txt">llms-full.txt</a>: for AI tools. Everything needed to write an app, in one file</li>
+    <li><a href="llms.txt">llms.txt</a>: for AI tools, read this first. The rules, all components and two complete apps, short enough to read in one go</li>
+    <li><a href="llms-full.txt">llms-full.txt</a>: for AI tools. Every prop and more examples. Long: many tools read only its beginning</li>
     <li><a href="docs/TUTORIAL.md">Tutorial (English, Markdown)</a>: from the first button to data binding</li>
     <li><a href="docs/TUTORIAL.ja.md" lang="ja" hreflang="ja">チュートリアル (日本語、Markdown)</a></li>
     <li><a href="docs/GUIDE.md">Guide (English, Markdown)</a>: loading ricdom, components, themes, Electron, moving from v1</li>
@@ -101,7 +114,7 @@
 <script src="examples/_nav.js"></script>
 <script>
   const U = ricdomUI;
-  const { a, div, h1, h2, li, output, p, section, small, strong, ul } = ricdom.tags;
+  const { a, div, h1, h2, li, output, p, pre, section, small, strong, ul } = ricdom.tags;
   const { t, addDict, onLangChange } = ricdomI18n;
 
   addDict('ja', {
@@ -125,6 +138,14 @@
       'ricdom/ui の部品とテーマを使うときは、そのスタイルシートとスクリプトも読み込みます。グローバルは ricdom と ricdomUI の 2 つです。このページは、項目を足していくリストです。',
     'These pages load the development build, which warns in the console about common mistakes. When you publish, add .min to the two file names: ricdom.iife.min.js and ricdom-ui.iife.min.js.':
       'この 2 つのページは開発用のファイルを読み込んでいて、よくある間違いをコンソールに知らせます。公開するときは、2 つのファイル名に .min を足します: ricdom.iife.min.js と ricdom-ui.iife.min.js。',
+    'Have an AI write the app': 'AI にアプリを作らせる',
+    'Copy this instruction, give it to an AI, and write what you want at the end.': 'この指示文をコピーして AI に渡し、最後に作ってほしい物を書いてください。',
+    'Copy the instruction': '指示文をコピー',
+    'Copy it with the document': '資料の全文つきでコピー',
+    'The second button is for an AI that cannot open web pages: it adds the text of llms.txt, about 12,000 characters.':
+      '2 つ目のボタンは、Web ページを開けない AI のためのものです。指示文に llms.txt の全文 (約 12,000 字) を足します。',
+    'Copied': 'コピーしました',
+    'Could not copy to the clipboard': 'クリップボードにコピーできませんでした',
     'With a bundler, install the package and import it.': 'バンドラーを使う場合は、パッケージを入れて import します。',
     'Not sure which one to use?': 'どちらを使うか迷ったら:',
     'Which way to load ricdom (guide)': '読み込み方の選び方 (ガイド、英語)',
@@ -153,9 +174,34 @@
   // carries one copy of it.
   const [QUICK_START, UI_START] = [...document.querySelectorAll('.site-static pre')].map((pre) => pre.textContent);
 
+  // The instruction for an AI, in the language of the page. The copy with the document holds the text of llms.txt
+  // itself, so its second line points at that text instead of the URL, and what to make stays at the very end.
+  const { getLang } = ricdomI18n;
+  const instruction = () => document.querySelector(getLang() === 'ja' ? '#ai-ja' : '#ai-en').textContent;
+  const withDocument = (doc) => {
+    const lines = instruction().split('\n');
+    lines[1] = t('Write only in the ways that the document below describes. If it does not cover something, tell me; do not guess.', {
+      ja: '下の資料に書いてある書き方だけを使ってください。資料に無いことは、推測で書かずに、そう教えてください。',
+    });
+    return [...lines.slice(0, -1), '', '----- llms.txt -----', doc.trim(), '--------------------', '', lines.at(-1)].join('\n');
+  };
+  // Read before a button is pressed: some browsers allow a copy only directly after the press.
+  let llmsText = null;
+  fetch('llms.txt').then((res) => (res.ok ? res.text() : null)).then((text) => { llmsText = text; }).catch(() => {});
+
+  const copy = async (text) => {
+    try {
+      if (!text) throw new Error('nothing to copy');
+      await navigator.clipboard.writeText(text);
+      app.toast.show(t('Copied'), { variant: 'success' });
+    } catch {
+      app.toast.show(t('Could not copy to the clipboard'), { variant: 'error' });
+    }
+  };
+
   const link = (href, label, sub) => li(a({ href }, strong(t(label)), small(t(sub))));
 
-  const app = ricdom.createApp('#app', { count: 0 }, (s) => div(
+  const app = ricdom.createApp('#app', { count: 0, toast: U.createToast() }, (s) => div(
     h1('ricdom'),
     p({ class: 'site-lede' }, t('Build UI from plain functions and objects. Assign to state. The real DOM updates.')),
     // ricdom.version is the version of the bundle this page loaded.
@@ -199,6 +245,17 @@
         ' ',
         a({ href: 'guide.html#which-way-to-load-ricdom' }, t('Which way to load ricdom (guide)')),
       ),
+    ),
+    section(
+      { class: 'site-start', id: 'ai' },
+      h2(t('Have an AI write the app')),
+      p(t('Copy this instruction, give it to an AI, and write what you want at the end.')),
+      pre({ class: 'site-prompt' }, instruction()),
+      U.uiRow(
+        U.uiButton({ variant: 'primary', onclick: () => copy(instruction()) }, t('Copy the instruction')),
+        U.uiButton({ onclick: () => copy(llmsText && withDocument(llmsText)) }, t('Copy it with the document')),
+      ),
+      p(t('The second button is for an AI that cannot open web pages: it adds the text of llms.txt, about 12,000 characters.')),
     ),
     ul(
       { class: 'site-links' },

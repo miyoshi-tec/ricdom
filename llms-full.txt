@@ -1,15 +1,15 @@
-# ricdom 2.0.0-alpha.55: complete reference for code generation
+# ricdom 2.0.0-alpha.56: complete reference for code generation
 
 > ricdom is a small JavaScript UI library for web pages and Electron apps. You build the UI with plain functions, `f(props?, ...children)`, and change it by assigning to state. No build step is needed: one HTML file with two `<script>` tags is a complete app. `ricdom/ui` adds ready-made accessible components and themes.
 
-This file is enough to write an app. You do not need the source code or other documents. It describes version 2.0.0-alpha.55 only. ricdom is in alpha and the API can change before 2.0.0, so always use the exact version in URLs. This text stays at `https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/llms-full.txt`. Do not combine it with a document, a search result or code for another version: names changed between the alpha versions.
+This file is enough to write an app. You do not need the source code or other documents. It describes version 2.0.0-alpha.56 only. ricdom is in alpha and the API can change before 2.0.0, so always use the exact version in URLs. This text stays at `https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/llms-full.txt`. Do not combine it with a document, a search result or code for another version: names changed between the alpha versions.
 
 ## 1. Rules to follow
 
 1. Load ricdom from the CDN with the URLs in §2. Never paste the library's code into the HTML.
 2. Use only the public API described in this file. Do not guess other names, and do not use internals that you find in the source code. ricdom is not React, Vue or VanJS: there is no JSX, `h()`, `useState`, `ref()`, `van.state`, `className`, `onClick` or `htmlFor`.
 3. Everything is called the same way: `f(props?, ...children)`. Content goes in the arguments, not in a `children` prop.
-4. Change the screen only by assigning to state, through the `s` that `render` receives or the `app` that `createApp` returns. Assign a **new** array or object for anything below the second level (§4).
+4. Change the screen only by assigning to state, through the `s` that `render` receives or the `app` that `createApp` returns. Change an object or array on the first level in place (`s.items.push(x)`, `s.board[i] = 1`), without copying it. One level deeper, assign the entry again (`s.items[i] = { ...s.items[i], done: true }`) (§4).
 5. The name says how to use a component. `ui…`: a function, called in `render` where it shows. `create…` (`createDialog`, `createMenu`, `createPopover`, `createToast`, `createTheme`): put it on the first level of the state, with its settings and content (`{ dlg: createDialog({ title: 'Rename' }, …) }`); it has no place on the page, so `render` never calls it. `createUi…` (`createUiTabs`, `createUiSplitter`, `createUiTooltip`, …): put it on the first level of the state, and call it in `render` where it shows (`s.tabs()`). A button of yours opens a dialog (`s.dlg.open = true`) or a menu or popover (`s.menu.openAt(e.currentTarget)`). Props are read and written like an object's: `s.dlg.open = true` in a handler, `s.dlg.open` to read (§6).
 6. For ordinary UI (buttons, forms, dialogs, tabs, menus, layout) use `ricdom/ui` and its theme before writing HTML and CSS of your own. Write your own elements for what is special to the app: a game board, a chart, a drawing.
 7. Give every item of a list that can change a stable, unique `key`.
@@ -27,7 +27,7 @@ This file is enough to write an app. You do not need the source code or other do
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Starter</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css">
 <style>
   /* your own CSS comes after ricdom-ui.css */
   body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; }
@@ -36,8 +36,8 @@ This file is enough to write an app. You do not need the source code or other do
 </head>
 <body>
 <main id="app"></main>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.iife.js"></script>
 <script>
   const { createApp, component, tags } = ricdom;
   const { createTheme, createToast, bindInput, uiButton, uiPanel, uiRow, uiText } = ricdomUI;
@@ -56,7 +56,7 @@ This file is enough to write an app. You do not need the source code or other do
 
 Start from this page. Order: the stylesheet, then your CSS; `ricdom.iife.js`, then `ricdom-ui.iife.js`, then your script at the end of `<body>`.
 
-| File under `https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/` | Global | Contents |
+| File under `https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/` | Global | Contents |
 |---|---|---|
 | `ricdom.iife.js` | `ricdom` | the core. Enough by itself if you write all elements and CSS yourself |
 | `ricdom-ui.iife.js` | `ricdomUI` | components and themes |
@@ -65,13 +65,13 @@ Start from this page. Order: the stylesheet, then your CSS; `ricdom.iife.js`, th
 
 - These files are the development build: the same behaviour as the production build, plus warnings in the console about common mistakes. Every message starts with `ricdom: `; §13 lists them. Write and test with these files until the console shows no `ricdom: ` message.
 - To publish, add `.min` to each script name: `ricdom.iife.min.js` (5.3 KB gzipped), `ricdom-ui.iife.min.js` (27 KB gzipped), `ricdom-md-editor.iife.min.js`. Nothing else changes. The `.min` files do not print the warnings.
-- Always write `ricdom@2.0.0-alpha.55` in the URL. During the alpha `ricdom@2` does not resolve, and `ricdom@latest` would change under your app.
+- Always write `ricdom@2.0.0-alpha.56` in the URL. During the alpha `ricdom@2` does not resolve, and `ricdom@latest` would change under your app.
 - `ricdom/icons` has no `<script>` build. Copy the icon data you need from §8.5.
 
 ### With a bundler or ES modules
 
 ```sh
-npm install --save-exact ricdom@2.0.0-alpha.55
+npm install --save-exact ricdom@2.0.0-alpha.56
 ```
 
 ```js
@@ -82,7 +82,7 @@ import { plus, trash2 } from 'ricdom/icons';
 // and once, in an entry file that your bundler handles: import 'ricdom/ui.css';
 ```
 
-The globals and the modules have the same members. Without a bundler, `https://esm.sh/ricdom@2.0.0-alpha.55` works as a module URL. For an app that must run offline (Electron, kiosk), or when the CDN cannot be reached where you test, copy the files out of `node_modules/ricdom/dist/` and load them with relative paths. The GitHub repository does not contain `dist/`: in a clone, run `npm ci && npm run build` first.
+The globals and the modules have the same members. Without a bundler, `https://esm.sh/ricdom@2.0.0-alpha.56` works as a module URL. For an app that must run offline (Electron, kiosk), or when the CDN cannot be reached where you test, copy the files out of `node_modules/ricdom/dist/` and load them with relative paths. The GitHub repository does not contain `dist/`: in a clone, run `npm ci && npm run build` first.
 
 ### Facts
 
@@ -197,7 +197,10 @@ The common updates (`crypto.randomUUID()` exists only on https, localhost and `f
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
 s.items.push({ id: newId(), title: 'New', done: false });                         // add
 s.items = s.items.filter((it) => it.id !== id);                                  // remove
-s.items = s.items.map((it) => (it.id === id ? { ...it, title: 'x' } : it));       // change one
+const i = s.items.findIndex((it) => it.id === id);
+s.items[i] = { ...s.items[i], title: 'x' };                                       // change one
+s.items.splice(i, 1);                                                             // remove by index
+s.board[2 * 8 + 3] = 1;                                                           // a board of 8 columns as one flat array: row 2, column 3
 s.items.sort((x, y) => x.title.localeCompare(y.title));                          // sort
 Object.assign(s, { page: 'home', error: null });                                  // several at once
 ```
@@ -297,7 +300,7 @@ The returned `App` is the state plus these members. Do not use their names as st
 |---|---|
 | `app.refs` | `ReadonlyMap<string, Element>` of the elements with a `ref` |
 | `app.renderNow()` | draws now, synchronously. For measuring right after a change. Called while the app is drawing (from an event the drawing caused, such as a blur), it draws right after that drawing ends, not inside it |
-| `app.nextRender()` | a promise for the next scheduled draw. It never resolves if none is scheduled |
+| `app.nextRender()` | a promise for the next draw. If none is scheduled, it waits until there is one; `unmount()` ends it too |
 | `app.render` | assign a new render function to replace the screen |
 | `app.unmount()` | stops the app, disposes its components and removes what it drew from the page |
 
@@ -383,7 +386,7 @@ The same names in every component:
 |---|---|
 | `tags` | the tag functions (§3) |
 | `component(render)` | makes a component (§3) |
-| `version` | `'2.0.0-alpha.55'`. `ricdomUI.version` must be the same |
+| `version` | `'2.0.0-alpha.56'`. `ricdomUI.version` must be the same |
 | `createNoopApp()` | returns an app object that does nothing. For tests |
 
 
@@ -546,7 +549,8 @@ The handler cannot stop the value from being stored. For anything else (an item 
 uiInput({
   type: 'number',
   value: it.price,
-  oninput: (ev) => { s.items = s.items.map((x) => (x.id === it.id ? { ...x, price: Number(ev.target.value) } : x)); },
+  // an empty field is '' and Number('') is 0, so say what an empty field means
+  oninput: (ev) => { const i = s.items.findIndex((x) => x.id === it.id); s.items[i] = { ...s.items[i], price: ev.target.value === '' ? null : Number(ev.target.value) }; },
 });
 ```
 
@@ -568,7 +572,7 @@ uiInput({
 **`uiRadiobutton(props)`**: `onchange: (ev) => … ev.target.value`.
 
 `UiRadiobuttonProps`:
-- `name: string` — must be different for every group on the page
+- `name: string` — must be different for every group on the page. `bindRadiobutton` makes one if you leave it out
 - `value?: string` — the chosen value
 - `options?: readonly (string | UiRadiobuttonOption)[]` — strings, or `UiRadiobuttonOption` = `{ value, label? }`
 - `disabled?: boolean` (default `false`)
@@ -744,7 +748,7 @@ createApp('#app', {
 
 ### 8.5 Icons
 
-`uiIcon(descriptor, props?)` draws an icon in the color and size of the text around it. A descriptor (`IconDescriptor`) is data: `{ p, v?, s? }` = path or paths, viewBox, stroke width. **Do not invent path data.** Use these, the names exported by `ricdom/icons`, or `npx --package=ricdom@2.0.0-alpha.55 ricdom-icon <lucide-name>`, or use a text character.
+`uiIcon(descriptor, props?)` draws an icon in the color and size of the text around it. A descriptor (`IconDescriptor`) is data: `{ p, v?, s? }` = path or paths, viewBox, stroke width. **Do not invent path data.** Use these, the names exported by `ricdom/icons`, or `npx --package=ricdom@2.0.0-alpha.56 ricdom-icon <lucide-name>`, or use a text character.
 
 `UiIconOptions`:
 - `size?: number | string` — width, and the least height. Without it: 1em wide, one line high (as high as the text of a button)
@@ -934,7 +938,7 @@ const app = createApp('#app', { editing: false, title: '' }, (s) => div(
 ));
 ```
 
-**`createUiMdEditor(props?)`** (`ricdom/md-editor`, global `ricdomMdEditor`): a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. `value` and `oninput` are those of a textarea. `tokenizeMarkdown(text)` is the function behind it and returns an array of lines of `MdToken`.
+**`createUiMdEditor(props?)`** (`ricdom/md-editor`, global `ricdomMdEditor`): a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. `value` and `oninput` are those of a textarea. `tokenizeMarkdown(text)` is the function behind it and returns one flat array of `MdToken`.
 
 `MdEditorProps`:
 - `value?: string`
@@ -1020,6 +1024,40 @@ Use the variables in your own CSS, so that it follows the theme:
 
 The components bring roles, focus handling and keys with them. You add: a label for every field (`uiText({ variant: 'label', for: 'id' }, …)` or `aria-label`), `aria-label` on icon-only buttons, real `button` elements for everything clickable, `role="alert"` for error messages, and `alt` for images. In an app that is not in English, also `closeLabel` for each dialog and for the toast (their ✕ is announced as "Close"). For shortcuts use `window.addEventListener('keydown', …)` once, outside `render`.
 
+### More than one language
+
+ricdom has no translation function; the rules of §6 are enough. A `create…` or `createUi…` component keeps what you give it, so give it functions `(s) => text`. `ui…` and `bind…` are called at every draw, so give them the text itself. Then one assignment, `s.lang = 'ja'`, changes everything on the screen, and an open dialog stays open.
+
+```js
+const words = {
+  en: { rename: 'Rename', name: 'File name', ok: 'OK', close: 'Close', list: 'List' },
+  ja: { rename: '名前を変える', name: 'ファイル名', ok: '決定', close: '閉じる', list: '一覧' },
+};
+const t = (key) => (s) => words[s.lang][key]; // t('ok') is a function (s) => text
+
+createApp('#app', {
+  lang: 'en',
+  name: 'a.txt',
+  dlg: createDialog(
+    { title: t('rename'), closeLabel: t('close') },          // kept in the state: the function
+    (s) => bindInput(s, 'name', { 'aria-label': t('name')(s) }), // called in a draw: the text
+  ),
+  tabs: createUiTabs({ items: [{ key: 'list', label: t('list') }] }),
+}, (s) => uiRow(
+  s.tabs(),
+  uiButton({ onclick: () => { s.dlg.open = true; } }, t('rename')(s)),
+  bindSelect(s, 'lang', {
+    'aria-label': 'Language',
+    options: [{ value: 'en', label: 'English' }, { value: 'ja', label: '日本語' }],
+    onchange: () => { document.documentElement.lang = s.lang; },
+  }),
+));
+```
+
+- In a list of settings that has no functions inside (`options`, `actions`, the `keys` of the tweak panel), make the whole prop a function: `actions: (s) => [uiButton(t('ok')(s))]`.
+- Put `lang` on `<html>` (or on the element of the app). On an element that `render` returns it does not reach dialogs, menus and toasts, which are drawn outside it.
+- A toast keeps the text it was shown with.
+
 ## 10. SVG and animation
 
 SVG works like HTML. An `svg` tag switches to SVG, so never use `document.createElementNS`.
@@ -1066,7 +1104,7 @@ ricdom has no animation API. The state says what is on the screen; CSS and the b
 | follow the pointer | Assign the position to the state in `onpointermove`, with `transition: none` while dragging (`class: { chip: true, dragging: s.dragging }`). Arrow keys do the same |
 | a simulation, a game | A `requestAnimationFrame` loop that assigns to the state. Add the elapsed time instead of counting frames, so that pausing and slow frames do no harm. Keep the frame id outside the state and cancel it when you stop. For hundreds of moving things use a `canvas` island |
 
-Each use, as a small app with its code: [sample 18](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.55/examples/18-animation.html).
+Each use, as a small app with its code: [sample 18](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.56/examples/18-animation.html).
 
 **Going on after the motion** (the next turn of a board game, removing a row that has left): do not repeat the CSS durations in a timer. Draw, then wait for the animations that the browser is running:
 
@@ -1183,7 +1221,7 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -1206,7 +1244,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>To-do list</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css">
 <style>
   body { margin: 0; font-family: system-ui, sans-serif; }
   /* The theme paints #app, so #app fills the page; the padding centers the content. */
@@ -1216,8 +1254,8 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <main id="app"></main>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.iife.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { bindInput, createUiTabs, createTheme, uiButton, uiCheckbox, uiCol, uiPanel, uiProgress, uiRow, uiText } = ricdomUI;
@@ -1239,17 +1277,24 @@ Each one is a whole file. Save it as `.html` and open it.
     }),
   };
 
-  // Every change replaces the array, then saves it.
-  const setItems = (s, items) => { s.items = items; localStorage.setItem(KEY, JSON.stringify(items)); };
+  const save = (s) => localStorage.setItem(KEY, JSON.stringify(s.items));
   const add = (s) => {
     const text = s.draft.trim();
     if (!text) return;
-    setItems(s, [...s.items, { id: newId(), text, done: false }]);
+    s.items.push({ id: newId(), text, done: false });
+    save(s);
     s.draft = '';
     app.refs.get('draft').value = ''; // the field has focus, so the state does not overwrite it
   };
-  const toggle = (s, id) => setItems(s, s.items.map((it) => (it.id === id ? { ...it, done: !it.done } : it)));
-  const remove = (s, id) => setItems(s, s.items.filter((it) => it.id !== id));
+  const toggle = (s, id) => {
+    const i = s.items.findIndex((it) => it.id === id);
+    s.items[i] = { ...s.items[i], done: !s.items[i].done }; // one level deeper: assign the entry again
+    save(s);
+  };
+  const remove = (s, id) => {
+    s.items = s.items.filter((it) => it.id !== id);
+    save(s);
+  };
 
   const row = (s, it) => uiRow(
     { key: it.id, style: { justifyContent: 'space-between' } },
@@ -1289,7 +1334,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Form with a confirmation dialog</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css">
 <style>
   body { margin: 0; font-family: system-ui, sans-serif; }
   /* The theme paints #app, so #app fills the page; the padding centers the content. */
@@ -1299,8 +1344,8 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <main id="app"></main>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.iife.js"></script>
 <script>
   const { component, createApp, tags } = ricdom;
   const {
@@ -1399,7 +1444,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Themes and a responsive layout</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css">
 <style>
   body { margin: 0; font-family: system-ui, sans-serif; }
   /* The theme paints #app, so #app fills the page. */
@@ -1410,8 +1455,8 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.iife.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { bindCheckbox, bindSelect, createTheme, palettes, uiButton, uiCol, uiGrid, uiPanel, uiText } = ricdomUI;
@@ -1477,7 +1522,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Animation</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css">
 <style>
   body { margin: 0; font-family: system-ui, sans-serif; }
   /* The theme paints #app, so #app fills the page; the padding centers the content. */
@@ -1490,8 +1535,8 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <main id="app"></main>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.iife.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { createTheme, uiButton, uiCol, uiRow, uiText } = ricdomUI;
@@ -1544,7 +1589,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JSON editor</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css">
 <style>
   body { margin: 0; font-family: system-ui, sans-serif; }
   /* The theme paints #app, so #app fills the page; the padding centers the content. */
@@ -1557,8 +1602,8 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.iife.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { createTheme, uiButton, uiCheckbox, uiCol, uiGrid, uiInput, uiPanel, uiRow, uiText, uiTextarea } = ricdomUI;
@@ -1639,7 +1684,7 @@ Each one is a whole file. Save it as `.html` and open it.
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SVG editor</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css">
 <style>
   body { margin: 0; font-family: system-ui, sans-serif; }
   /* The theme paints #app, so #app fills the page; the padding centers the content. */
@@ -1653,8 +1698,8 @@ Each one is a whole file. Save it as `.html` and open it.
 </head>
 <body>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.iife.js"></script>
 <script>
   const { createApp, tags } = ricdom;
   const { createTheme, createUiTweakPanel, uiButton, uiCol, uiRow, uiText } = ricdomUI;
@@ -1750,14 +1795,15 @@ Each one is a whole file. Save it as `.html` and open it.
 </html>
 ```
 
-Larger samples of this version, with comments: [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.55/examples/14-json-editor.html), [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.55/examples/15-ai-chat.html), [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.55/examples/16-svg-editor.html), [board game](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.55/examples/17-board-game.html), [animation, one small app per use](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.55/examples/18-animation.html).
+Larger samples of this version, with comments: [JSON editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.56/examples/14-json-editor.html), [AI chat](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.56/examples/15-ai-chat.html), [SVG editor](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.56/examples/16-svg-editor.html), [board game](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.56/examples/17-board-game.html), [animation, one small app per use](https://raw.githubusercontent.com/miyoshi-tec/ricdom/v2.0.0-alpha.56/examples/18-animation.html).
 
 ## 13. Common mistakes, and checking the result
 
 ```js
 // WRONG                                             // RIGHT
-s.items[0].done = true;                              s.items[0] = { ...s.items[0], done: true };
-s.grid[r][c] = 1;                                    s.grid[r] = s.grid[r].map((v, j) => (j === c ? 1 : v));   // rows: two levels in
+s.items = [...s.items, x];                           s.items.push(x);                   // draws too, but the copy is not needed
+s.items[0].done = true;                              s.items[0] = { ...s.items[0], done: true };   // two levels in
+s.grid[r][c] = 1;                                    s.board[r * COLS + c] = 1;         // rows are two levels in: use one flat array
 ul(items.map(li))                                    ul(items.map((x) => li(x)))        // map also passes the index and the array
 uiButton({ children: ['OK'] })                       uiButton('OK')
 uiButton('OK', { onclick })                          uiButton({ onclick }, 'OK')        // props come first
@@ -1794,7 +1840,7 @@ Also wrong:
 
 Do not report that an app works because the code looks right. Open it, and check in this order:
 
-1. **Loaded**: no failed request in the network panel; `ricdom.version` and `ricdomUI.version` both give `2.0.0-alpha.55`.
+1. **Loaded**: no failed request in the network panel; `ricdom.version` and `ricdomUI.version` both give `2.0.0-alpha.56`.
 2. **Started**: `document.querySelector('#app').children.length > 0`, and no error or warning in the console. The files without `.min` (§2) print the `ricdom: ` warnings (a prop that does not exist, two siblings with the same key); the `.min` files do not. Switch to the `.min` files to publish, when the console shows no `ricdom: ` message.
 3. **State → screen, events**: click and type, and look at the text that should change.
 4. **Focus**: type several letters into each field. If the focus is lost after one letter, the field is built again: give it a stable `key`.
@@ -1830,7 +1876,8 @@ await browser.close();
 | `ricdom is not defined`, `ricdomUI is not defined` | a script did not load, or your script runs before it. Check the URL, the version and the order |
 | `target "…" was not found` | no element matches the selector: the `id` is missing |
 | `two siblings have the same key` | two siblings have the same `key` |
-| `a node has no tag` | an object that is not a node was used as a child, for example props after the first argument |
+| `a child of <div> is …, and is not shown`, `what render returned is …, and is not shown` | the value is not a node. The message says what arrived and the fix: props that are not the first argument, an object of data (pass one of its values), a node written with `type` instead of `tag`, a function or a component that is not called, a Promise, `true` |
+| `render returned undefined, and nothing is shown` | `render` has a body in braces and no `return` |
 | `.map(li) also passes the index and the array…` | write `.map((x) => li(x))` |
 | `attribute "…" received a function` | a function was given to something that is not an event, for example `click:` instead of `onclick:`. A misspelled `onclik:` gives no message |
 | `… has no prop "…"` | a prop that the component does not have; the message lists the right ones |
@@ -1839,7 +1886,7 @@ await browser.close();
 | `…() opens at a place: use s.key.openAt(…)` | `open = true` was given to a menu or popover. Open it with `s.x.openAt(e.currentTarget)` |
 | `one …() component is in two apps` | make one component per app |
 | `…component was called outside render to change it` | `s.dlg({ open: true })` in a handler: deprecated, `2.0.0` removes it. Assign: `s.dlg.open = true`, `Object.assign(s.dlg, { title, open: true })`, `s.dlg.children = […]` |
-| `ricdom is … and ricdom/ui is …. Load the same version of both files.` | the two `<script>` URLs have different versions. Write the same `ricdom@2.0.0-alpha.55` in both, and in the stylesheet URL |
+| `ricdom is … and ricdom/ui is …. Load the same version of both files.` | the two `<script>` URLs have different versions. Write the same `ricdom@2.0.0-alpha.56` in both, and in the stylesheet URL |
 | `open of …() must be true or false, not a function` | a function was given as `open` of a menu or popover |
 | components without styles | `ricdom-ui.css` is missing. Without colors only: there is no `createTheme` in the state |
 | `uiMdPre and uiCodePre highlight the syntax when window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |

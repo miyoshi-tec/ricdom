@@ -14,7 +14,7 @@ This file is enough to write an app. You do not need the source code or other do
 1. Load ricdom from the CDN with the URLs in §2. Never paste the library's code into the HTML.
 2. Use only the public API described in this file. Do not guess other names, and do not use internals that you find in the source code. ricdom is not React, Vue or VanJS: there is no JSX, `h()`, `useState`, `ref()`, `van.state`, `className`, `onClick` or `htmlFor`.
 3. Everything is called the same way: `f(props?, ...children)`. Content goes in the arguments, not in a `children` prop.
-4. Change the screen only by assigning to state, through the `s` that `render` receives or the `app` that `createApp` returns. Assign a **new** array or object for anything below the second level (§4).
+4. Change the screen only by assigning to state, through the `s` that `render` receives or the `app` that `createApp` returns. Change an object or array on the first level in place (`s.items.push(x)`, `s.board[i] = 1`), without copying it. One level deeper, assign the entry again (`s.items[i] = { ...s.items[i], done: true }`) (§4).
 5. The name says how to use a component. `ui…`: a function, called in `render` where it shows. `create…` (`createDialog`, `createMenu`, `createPopover`, `createToast`, `createTheme`): put it on the first level of the state, with its settings and content (`{ dlg: createDialog({ title: 'Rename' }, …) }`); it has no place on the page, so `render` never calls it. `createUi…` (`createUiTabs`, `createUiSplitter`, `createUiTooltip`, …): put it on the first level of the state, and call it in `render` where it shows (`s.tabs()`). A button of yours opens a dialog (`s.dlg.open = true`) or a menu or popover (`s.menu.openAt(e.currentTarget)`). Props are read and written like an object's: `s.dlg.open = true` in a handler, `s.dlg.open` to read (§6).
 6. For ordinary UI (buttons, forms, dialogs, tabs, menus, layout) use `ricdom/ui` and its theme before writing HTML and CSS of your own. Write your own elements for what is special to the app: a game board, a chart, a drawing.
 7. Give every item of a list that can change a stable, unique `key`.
@@ -202,7 +202,10 @@ The common updates (`crypto.randomUUID()` exists only on https, localhost and `f
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
 s.items.push({ id: newId(), title: 'New', done: false });                         // add
 s.items = s.items.filter((it) => it.id !== id);                                  // remove
-s.items = s.items.map((it) => (it.id === id ? { ...it, title: 'x' } : it));       // change one
+const i = s.items.findIndex((it) => it.id === id);
+s.items[i] = { ...s.items[i], title: 'x' };                                       // change one
+s.items.splice(i, 1);                                                             // remove by index
+s.board[2 * 8 + 3] = 1;                                                           // a board of 8 columns as one flat array: row 2, column 3
 s.items.sort((x, y) => x.title.localeCompare(y.title));                          // sort
 Object.assign(s, { page: 'home', error: null });                                  // several at once
 ```
@@ -303,7 +306,7 @@ The returned `App` is the state plus these members. Do not use their names as st
 |---|---|
 | `app.refs` | `ReadonlyMap<string, Element>` of the elements with a `ref` |
 | `app.renderNow()` | draws now, synchronously. For measuring right after a change. Called while the app is drawing (from an event the drawing caused, such as a blur), it draws right after that drawing ends, not inside it |
-| `app.nextRender()` | a promise for the next scheduled draw. It never resolves if none is scheduled |
+| `app.nextRender()` | a promise for the next draw. If none is scheduled, it waits until there is one; `unmount()` ends it too |
 | `app.render` | assign a new render function to replace the screen |
 | `app.unmount()` | stops the app, disposes its components and removes what it drew from the page |
 
@@ -552,7 +555,8 @@ The handler cannot stop the value from being stored. For anything else (an item 
 uiInput({
   type: 'number',
   value: it.price,
-  oninput: (ev) => { s.items = s.items.map((x) => (x.id === it.id ? { ...x, price: Number(ev.target.value) } : x)); },
+  // an empty field is '' and Number('') is 0, so say what an empty field means
+  oninput: (ev) => { const i = s.items.findIndex((x) => x.id === it.id); s.items[i] = { ...s.items[i], price: ev.target.value === '' ? null : Number(ev.target.value) }; },
 });
 ```
 
@@ -574,7 +578,7 @@ disabled [=false]:
 **`uiRadiobutton(props)`**: `onchange: (ev) => … ev.target.value`.
 
 :::type UiRadiobuttonProps
-name: must be different for every group on the page
+name: must be different for every group on the page. `bindRadiobutton` makes one if you leave it out
 value: the chosen value
 options: strings, or `UiRadiobuttonOption` = `{ value, label? }`
 disabled [=false]:
@@ -939,7 +943,7 @@ const app = createApp('#app', { editing: false, title: '' }, (s) => div(
 ));
 ```
 
-**`createUiMdEditor(props?)`** (`ricdom/md-editor`, global `ricdomMdEditor`): a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. `value` and `oninput` are those of a textarea. `tokenizeMarkdown(text)` is the function behind it and returns an array of lines of `MdToken`.
+**`createUiMdEditor(props?)`** (`ricdom/md-editor`, global `ricdomMdEditor`): a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. `value` and `oninput` are those of a textarea. `tokenizeMarkdown(text)` is the function behind it and returns one flat array of `MdToken`.
 
 :::type MdEditorProps
 value:
@@ -1026,6 +1030,40 @@ Use the variables in your own CSS, so that it follows the theme:
 ### Keyboard and accessibility
 
 The components bring roles, focus handling and keys with them. You add: a label for every field (`uiText({ variant: 'label', for: 'id' }, …)` or `aria-label`), `aria-label` on icon-only buttons, real `button` elements for everything clickable, `role="alert"` for error messages, and `alt` for images. In an app that is not in English, also `closeLabel` for each dialog and for the toast (their ✕ is announced as "Close"). For shortcuts use `window.addEventListener('keydown', …)` once, outside `render`.
+
+### More than one language
+
+ricdom has no translation function; the rules of §6 are enough. A `create…` or `createUi…` component keeps what you give it, so give it functions `(s) => text`. `ui…` and `bind…` are called at every draw, so give them the text itself. Then one assignment, `s.lang = 'ja'`, changes everything on the screen, and an open dialog stays open.
+
+```js
+const words = {
+  en: { rename: 'Rename', name: 'File name', ok: 'OK', close: 'Close', list: 'List' },
+  ja: { rename: '名前を変える', name: 'ファイル名', ok: '決定', close: '閉じる', list: '一覧' },
+};
+const t = (key) => (s) => words[s.lang][key]; // t('ok') is a function (s) => text
+
+createApp('#app', {
+  lang: 'en',
+  name: 'a.txt',
+  dlg: createDialog(
+    { title: t('rename'), closeLabel: t('close') },          // kept in the state: the function
+    (s) => bindInput(s, 'name', { 'aria-label': t('name')(s) }), // called in a draw: the text
+  ),
+  tabs: createUiTabs({ items: [{ key: 'list', label: t('list') }] }),
+}, (s) => uiRow(
+  s.tabs(),
+  uiButton({ onclick: () => { s.dlg.open = true; } }, t('rename')(s)),
+  bindSelect(s, 'lang', {
+    'aria-label': 'Language',
+    options: [{ value: 'en', label: 'English' }, { value: 'ja', label: '日本語' }],
+    onchange: () => { document.documentElement.lang = s.lang; },
+  }),
+));
+```
+
+- In a list of settings that has no functions inside (`options`, `actions`, the `keys` of the tweak panel), make the whole prop a function: `actions: (s) => [uiButton(t('ok')(s))]`.
+- Put `lang` on `<html>` (or on the element of the app). On an element that `render` returns it does not reach dialogs, menus and toasts, which are drawn outside it.
+- A toast keeps the text it was shown with.
 
 ## 10. SVG and animation
 
@@ -1226,8 +1264,9 @@ Larger samples of this version, with comments: [JSON editor](https://raw.githubu
 
 ```js wrong
 // WRONG                                             // RIGHT
-s.items[0].done = true;                              s.items[0] = { ...s.items[0], done: true };
-s.grid[r][c] = 1;                                    s.grid[r] = s.grid[r].map((v, j) => (j === c ? 1 : v));   // rows: two levels in
+s.items = [...s.items, x];                           s.items.push(x);                   // draws too, but the copy is not needed
+s.items[0].done = true;                              s.items[0] = { ...s.items[0], done: true };   // two levels in
+s.grid[r][c] = 1;                                    s.board[r * COLS + c] = 1;         // rows are two levels in: use one flat array
 ul(items.map(li))                                    ul(items.map((x) => li(x)))        // map also passes the index and the array
 uiButton({ children: ['OK'] })                       uiButton('OK')
 uiButton('OK', { onclick })                          uiButton({ onclick }, 'OK')        // props come first
@@ -1300,7 +1339,8 @@ await browser.close();
 | `ricdom is not defined`, `ricdomUI is not defined` | a script did not load, or your script runs before it. Check the URL, the version and the order |
 | `target "…" was not found` | no element matches the selector: the `id` is missing |
 | `two siblings have the same key` | two siblings have the same `key` |
-| `a node has no tag` | an object that is not a node was used as a child, for example props after the first argument |
+| `a child of <div> is …, and is not shown`, `what render returned is …, and is not shown` | the value is not a node. The message says what arrived and the fix: props that are not the first argument, an object of data (pass one of its values), a node written with `type` instead of `tag`, a function or a component that is not called, a Promise, `true` |
+| `render returned undefined, and nothing is shown` | `render` has a body in braces and no `return` |
 | `.map(li) also passes the index and the array…` | write `.map((x) => li(x))` |
 | `attribute "…" received a function` | a function was given to something that is not an event, for example `click:` instead of `onclick:`. A misspelled `onclik:` gives no message |
 | `… has no prop "…"` | a prop that the component does not have; the message lists the right ones |

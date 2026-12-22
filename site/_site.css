@@ -16,7 +16,7 @@ a { color: var(--ric-color-accent); }
    No --ric-* tokens here: without JavaScript no theme is applied, so they would be empty. */
 .js .site-static { display: none; }
 .site-static { line-height: 1.6; }
-.site-static pre { overflow: auto; padding: 12px; border: 1px solid #8884; border-radius: 6px; font-size: 0.85rem; }
+.site-static pre { overflow: auto; white-space: pre-wrap; padding: 12px; border: 1px solid #8884; border-radius: 6px; font-size: 0.85rem; }
 
 /* Landing page */
 .site-alpha { margin-bottom: 1.5rem; }
@@ -31,6 +31,9 @@ a { color: var(--ric-color-accent); }
 .site-links a:hover { border-color: var(--ric-color-accent); }
 .site-links small { display: block; color: var(--ric-color-fg-muted); font-weight: normal; margin-top: 2px; }
 .site-code { margin: 0 0 1.5rem; }
+
+.site-prompt { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 0.75rem; padding: 12px 16px; border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius); background: color-mix(in srgb, var(--ric-color-control) 70%, transparent); font: inherit; font-size: 0.9rem; }
+#ai { scroll-margin-top: 64px; }
 
 /* Document pages (tutorial / spec) */
 .doc-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }

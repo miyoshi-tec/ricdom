@@ -40,7 +40,7 @@ One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
 <script>
   const { div } = ricdom.tags;
 
@@ -60,7 +60,7 @@ which has that code removed. The same pair exists for `ricdom-ui` and `ricdom-md
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
 (`import { createApp, tags } from 'ricdom'`). Native ES modules work without a bundler too, from
-`https://esm.sh/ricdom@2.0.0-alpha.55`.
+`https://esm.sh/ricdom@2.0.0-alpha.56`.
 
 For an app that has to work offline, or that should not depend on a CDN, keep your own copy
 of the files: see [Which way to load ricdom](#which-way-to-load-ricdom) below.
@@ -90,7 +90,7 @@ down, should carry its own copy.
 `node_modules/ricdom/dist/`:
 
 ```sh
-npm install --save-dev --save-exact ricdom@2.0.0-alpha.55
+npm install --save-dev --save-exact ricdom@2.0.0-alpha.56
 ```
 
 | File | What it is |
@@ -119,7 +119,7 @@ Then point `<script src>` and `<link href>` at your copies.
 **An Electron app without a bundler** can also skip the copy and point at the package
 directly (`<script src="../node_modules/ricdom/dist/ricdom.iife.js">`, and `.iife.min.js` in the
 app you package). In that case put
-ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.55`): packagers such as
+ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.56`): packagers such as
 electron-builder leave `devDependencies` out of the app.
 
 To run the sample pages in `examples/`, get the source and build it once: see the
@@ -277,9 +277,9 @@ warning is for.
 two-way case. Add the UI package:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.iife.js"></script>
 ```
 
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
@@ -929,7 +929,7 @@ createDialog(
 ```
 
 **Every component that keeps a state works this way.** The component holds `open`, `value` or
-`size`; you change it with `s.x.open = …` (or `s.x({ … })`) and read it as `s.x.open`; `onOpenChange` /
+`size`; you change it with `s.x.open = …` and read it as `s.x.open`; `onOpenChange` /
 `onValueChange` / `onSizeChange` tell you when it changes; and a function in its place lets
 your app's state decide (chapter 5, and
 [SPEC.md §6](SPEC.md#6-parts-and-the-component-contract)).
@@ -1018,6 +1018,49 @@ createApp(
 To keep the open sections in your own state (to save them with the rest of the state, say),
 give `value: (s) => s.sections` and `onValueChange: (next) => { app.sections = next; }`, as
 for the tabs in chapter 5.
+
+### An app in more than one language
+
+ricdom has no translation function, because rule 3 of chapter 5 is enough: a component in the
+state keeps what you give it, so give it functions; `ui…` and `bind…` are called at every draw,
+so give them the text itself. Then `s.lang = 'ja'` changes every text on the screen, and a dialog
+that is open stays open, with what was typed in it.
+
+```js
+const words = {
+  en: { rename: 'Rename', name: 'File name', ok: 'OK', close: 'Close', list: 'List' },
+  ja: { rename: '名前を変える', name: 'ファイル名', ok: '決定', close: '閉じる', list: '一覧' },
+};
+const t = (key) => (s) => words[s.lang][key]; // t('ok') is a function (s) => text
+
+createApp('#app', {
+  lang: 'en',
+  name: 'a.txt',
+  dlg: createDialog(
+    { title: t('rename'), closeLabel: t('close') },          // kept in the state: the function
+    (s) => bindInput(s, 'name', { 'aria-label': t('name')(s) }), // called in a draw: the text
+  ),
+  tabs: createUiTabs({ items: [{ key: 'list', label: t('list') }] }),
+}, (s) => uiRow(
+  s.tabs(),
+  uiButton({ onclick: () => { s.dlg.open = true; } }, t('rename')(s)),
+  bindSelect(s, 'lang', {
+    'aria-label': 'Language',
+    options: [{ value: 'en', label: 'English' }, { value: 'ja', label: '日本語' }],
+    onchange: () => { document.documentElement.lang = s.lang; },
+  }),
+));
+```
+
+Where a setting is a list whose entries take no functions (`options`, `actions`, the `keys` of
+the tweak panel), make the whole setting a function: `actions: (s) => [uiButton(t('ok')(s))]`.
+A toast keeps the text it was shown with.
+
+Put the `lang` attribute on `<html>`, or on the element the app is mounted on. On an element that
+`render` returns, it does not reach dialogs, menus and toasts: they are drawn outside that element.
+Languages written from right to left are not fully covered yet: the splitter and the arrow keys of
+the tabs work the wrong way round, and the text of a select can lie under its arrow. The splitter's
+collapse button is announced in English ("Collapse" / "Expand") in every language.
 
 ---
 
@@ -1157,10 +1200,10 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 `ricdom/ui`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-md-editor.iife.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-md-editor.iife.js"></script>
 ```
 
 `ricdomMdEditor.createUiMdEditor` is then available as its own global — see

@@ -25,10 +25,12 @@ and the [7 themes](https://miyoshi-tec.github.io/ricdom/examples/08-themes.html)
 - **Try it in your own HTML** → [Quick start](#quick-start), right below.
 - **Add it to an existing app** → [Which way to load ricdom](docs/GUIDE.md#which-way-to-load-ricdom)
   in the guide, then [Two rules to know first](#two-rules-to-know-first).
-- **Have an AI write the app** → give it <https://miyoshi-tec.github.io/ricdom/llms-full.txt> together with
-  your idea. That one file has every function, every component and complete examples. That URL always has
-  the latest version; the text fixed to one version is at
-  <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/llms-full.txt>.
+- **Have an AI write the app** → copy the instruction from [the site](https://miyoshi-tec.github.io/ricdom/#ai),
+  or give it <https://miyoshi-tec.github.io/ricdom/llms.txt> together with your idea. That page has the rules,
+  all components and two complete apps, and is short enough for an AI to read in one go.
+  [llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-full.txt) adds every prop, but many AI tools read
+  only its beginning. Both always describe the latest version; the text fixed to one version is at
+  <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/llms.txt>.
 - **Move an app from RicDOM v1** → v2 is not source-compatible with v1. The
   [guide](docs/GUIDE.md) notes what differs from v1 where it matters, and
   [CHANGELOG.md](CHANGELOG.md) lists every change. v1 and v2 side by side:
@@ -45,7 +47,7 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Counter</title>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -64,10 +66,10 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hello</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css">
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.55/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.iife.js"></script>
 <script>
   const { bindInput, createDialog, createTheme, uiButton, uiRow } = ricdomUI;
 
@@ -102,7 +104,7 @@ const { button, div, output } = tags;
 Native ES modules work without a bundler too:
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.55';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.56';
 ```
 
 **ricdom is in alpha, so write the full version** in a CDN URL, as above. A range such as
@@ -261,6 +263,6 @@ popover, which opens below that button.
 - [examples/](examples/) — 18 numbered sample pages. Build ricdom once ([From source](#from-source)); after that
   each page opens straight from your clone with no further build. On GitHub these links show
   the page source, not the running page — open `examples/index.html` from your clone.
-- [llms-full.txt](llms-full.txt) — everything an AI needs to write an app, in one file; [llms.txt](llms.txt) is the short entry
+- [llms.txt](llms.txt) — what an AI needs to write an ordinary app; [llms-full.txt](llms-full.txt) adds every prop and more examples
 - [CHANGELOG.md](CHANGELOG.md) — release history
 - [CONTRIBUTING.md](CONTRIBUTING.md) — developing ricdom itself

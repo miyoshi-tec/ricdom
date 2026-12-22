@@ -37,17 +37,24 @@
     }),
   };
 
-  // Every change replaces the array, then saves it.
-  const setItems = (s, items) => { s.items = items; localStorage.setItem(KEY, JSON.stringify(items)); };
+  const save = (s) => localStorage.setItem(KEY, JSON.stringify(s.items));
   const add = (s) => {
     const text = s.draft.trim();
     if (!text) return;
-    setItems(s, [...s.items, { id: newId(), text, done: false }]);
+    s.items.push({ id: newId(), text, done: false });
+    save(s);
     s.draft = '';
     app.refs.get('draft').value = ''; // the field has focus, so the state does not overwrite it
   };
-  const toggle = (s, id) => setItems(s, s.items.map((it) => (it.id === id ? { ...it, done: !it.done } : it)));
-  const remove = (s, id) => setItems(s, s.items.filter((it) => it.id !== id));
+  const toggle = (s, id) => {
+    const i = s.items.findIndex((it) => it.id === id);
+    s.items[i] = { ...s.items[i], done: !s.items[i].done }; // one level deeper: assign the entry again
+    save(s);
+  };
+  const remove = (s, id) => {
+    s.items = s.items.filter((it) => it.id !== id);
+    save(s);
+  };
 
   const row = (s, it) => uiRow(
     { key: it.id, style: { justifyContent: 'space-between' } },

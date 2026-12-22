@@ -5,6 +5,78 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.56] — number fields, stacked dialogs and radio groups corrected; messages say what to fix
+
+### Who needs to change code
+
+Most apps: nothing. Check these if they apply:
+
+- **CSS or tests that count on the `z-index` of a dialog, menu, popover or tooltip.** It is now
+  written in the element's `style` and depends on the order of opening (it was 501, 500 and 401 in
+  the CSS). A class rule that changes it needs `!important`.
+- **Code that reads the default `name` of `bindRadiobutton`** (`input[name="kind"]`, `FormData`). It
+  was the key, `kind`; it is now different for each object and key, such as `kind-1`. Give `name`
+  when the page needs a fixed one.
+- **Tests that look for `a node has no tag` in the console.** The message is replaced (see "Changed").
+
+### Fixed
+
+- **A number row of `createUiTweakPanel` no longer changes the value when the user only looks at it.**
+  Leaving the field, or switching to another window while it had the focus, wrote the number back
+  from the text of the field: a value the app had changed meanwhile was overwritten, and digits that
+  the field did not show were lost. The panel now writes to `data` only when the user types, or when
+  a typed value is brought into `min` and `max` on leaving. `uiInput` and `bindInput` did not have
+  this fault.
+- **Dialogs, menus and popovers that are open together stack in the order they were opened**, and
+  only the front one receives keys. A menu opened from a dialog was hidden behind it; one `Escape`
+  closed everything; the lower dialog pulled `Tab` back; closing one of two dialogs made the page
+  behind usable again. This holds across the apps of one page too (SPEC §7).
+- **`Escape` pressed to cancel an input method's composition** (Japanese, Chinese, …) no longer closes
+  the dialog, menu, popover or tooltip.
+- **`Tab` no longer leaves a dialog whose last control is a radio group.**
+- **`app.unmount()` called while the app is drawing** no longer leaves elements, listeners or theme
+  attributes on the page. `app.nextRender()` ends when the app is unmounted (it waited forever).
+- **Two `bindRadiobutton` groups for the same key of different objects** (rows of a list, two apps) no
+  longer act as one group in which only one selection shows.
+- **The mouse wheel over `bindRange` / `uiRange`**: a horizontal wheel does not change the value, and a
+  slider disabled by a `<fieldset disabled>` lets the page scroll.
+- **`glass` and `glass-dark` with the "reduce transparency" setting of the OS**: dialogs, menus and
+  toasts are opaque again. `2.0.0-alpha.55` removed the blur only, and the page showed through.
+- **The focus ring** of accordion headers, tweak panel folders and the splitter divider is drawn
+  inside the element; its sides were cut off (`2.0.0-alpha.55`).
+- **The collapse button of a splitter** is at least 20 × 40px again with 14px text; in `2.0.0-alpha.55`
+  it was 15 × 27px, small for a finger.
+- `style` given as a string works on `uiIcon` and `uiScrollPane`, as on every other component.
+- A component used as text (`${s.tabs}`) no longer throws.
+
+### Changed
+
+- **The message for a child that is not a node says what arrived, where, and the fix**, once:
+  ``ricdom: a child of <div> is an object { class } without a tag, and is not shown. Props go first: f(props, …children). …``
+  It covers objects without a tag, `type` instead of `tag`, functions, components that are not
+  called, Promises and `true`. The production build says `ricdom: a child is not a node`.
+- **`render` that returns `undefined` because `return` is missing** is reported (development build).
+- Two radio groups with the same `name`, and a function as the `label` or `value` of an option, are
+  reported (development build).
+
+### Added
+
+- `label` of a tabs or accordion item can be a function `(s) => …`, like `children`, so it can follow
+  the language of the app.
+
+### Documentation
+
+- `llms.txt` is at most 12,000 characters, so tools that cut long pages still get all of it, and it
+  shows direct updates of arrays on the first level of the state (`s.items.push(…)`,
+  `s.board[i] = 1`). `llms-full.txt` and the guide have a section on apps in several languages.
+- The site has two buttons that copy a request for an AI assistant: the instruction only, and the
+  instruction with the text of `llms.txt`.
+
+### Size
+
+Gzip, bytes: `ricdom.iife.min.js` 5,626 → 5,764, `ricdom-ui.iife.min.js` 24,287 → 25,041,
+`ricdom-ui.css` 5,948 → 5,969, `ricdom-md-editor.iife.min.js` 5,927 → 5,953.
+
 ## [2.0.0-alpha.55] — the CSS is rebuilt: sizes come from the text, a theme is `{ palette, style }`, pressed controls sink 1px
 
 ### Who needs to change code

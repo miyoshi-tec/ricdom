@@ -155,6 +155,11 @@ for (const [file, text] of Object.entries(outputs)) {
   if (/\{\{|^:::/m.test(text)) errors.push(`${file}: 置き換わっていない印が残っている`);
 }
 
+// llms.txt は、AI の道具が 1 回で読み切れる長さに保つ。約 12,300 字の llms.txt は読めて、llms-full.txt は約 11,000〜15,000 字の
+// 所で切れた (2026-12、設計書 §88)。足すときは、ほかを削るか llms-full.md に書く
+const LLMS_LIMIT = 12_000;
+if (outputs['llms.txt'].length > LLMS_LIMIT) errors.push(`llms.txt が ${outputs['llms.txt'].length} 字。${LLMS_LIMIT} 字までにする`);
+
 if (errors.length) {
   console.error(`[build-llms] ${errors.length} 件の食い違い。書き出さない:\n  ${[...new Set(errors)].join('\n  ')}`);
   process.exit(1);
