@@ -2,8 +2,12 @@
 //
 // 状態を持つ部品は、アプリの state の 1 段目に置かれて初めて host ({ notify, portal, roots, app, rendering }) を
 // 受け取る。置かれていない部品を描くと「初回だけ console.error し、何も描画しない」。
-// 作る・変える・描くを同じ `f(props?, ...children)` で受ける仕組み (guard.part) も、ここの 1 か所。
-// 設計書 §70。
+// 作る・描くを同じ `f(props?, ...children)` で受ける仕組み (guard.part) も、ここの 1 か所。設計書 §70。
+//
+// 原則 (2.0.0-alpha.57): 描画によって、部品が持っている物は書き換わらない。規則は 2 つ。
+//   - 呼ぶ = 描く。渡した指定と子は、その描画の、その場所だけで使う (次に省けば、持っている物に戻る)
+//   - 代入 = 変える。代入した値は、次に代入するまで残る
+// 描く値は「渡した値 → 持っている値 → 部品の既定」の順に、最初にあった物。決めるのは下の pick の 1 か所。
 
 // パッケージ内部では相対パスでコア (`ricdom`) を参照する (self-reference は npm link 等が
 // 無いと解決できないため。公開後の consumer は `import type { Host } from 'ricdom'` を使う)。
@@ -19,7 +23,7 @@ export type { Host };
 export type Lazy<T> = T | ((s: any) => T);
 
 // `onXChange(next, detail)` の 2 番目の引数は、どの部品でも同じ形のオブジェクト (設計書 §70.13)。
-// - `reason`: 何が変えたか。'api' = アプリのコードが `s.x({ … })` で変えた。'user' = 利用者の操作。
+// - `reason`: 何が変えたか。'api' = アプリのコードが代入で変えた。'user' = 利用者の操作。
 //   dialog は開き方・閉じ方が何通りもあるので、'user' の代わりに、使ったものの名前が入る
 //   ('close-button' / 'escape' / 'overlay')。
 // - どの項目かは、名前の付いた欄で渡す (accordion の `key`、tweakPanel の `path`)。利用者の操作のときだけ入る。
@@ -30,12 +34,13 @@ type Given<P, V extends keyof P = never> = { [K in keyof P]: K extends `on${stri
 type Kid<C> = Arg<C> | ((s: any) => Arg<C>);
 
 /**
- * 状態を持つ部品の型。作る・変える・描くを、同じ `f(props?, ...children)` で書く。
+ * 状態を持つ部品の型。作る・描くを、同じ `f(props?, ...children)` で書き、変えるのは代入。
  *   作る: createX(props, ...children)   必須の指定は、ここで渡す
- *   変える: part(props, ...children)     render の外で呼ぶ。渡した指定だけが変わり、子は渡したときだけ入れ替わる
- *   子の引数を書いたら、それが新しい子 (空の配列や null でも)。書かなければ (part()、part(props))、前の子のまま
- *   描く: part()                         render の中で呼ぶ (指定を渡すと、変えてから描く)
- * 指定は、ふつうのオブジェクトと同じように読み書きもできる (設計書 §72): part.open = true は part({ open: true }) と同じ。
+ *   描く: part(props?, ...children)      render の中で呼ぶ。渡した指定と子は、その描画のその場所だけで使う。
+ *         渡さなかった物と、undefined を渡した指定は、部品が持っている物。子の引数を書いたら、空の配列や null でも、それが子
+ *   変える: part.open = true             次に代入するまで残る。子は part.children = […]
+ *   読む: part.open                      部品が持っている値 (描くときに渡した値ではない)
+ * render の外で指定や子を渡して呼ぶと、エラーを出して何も変えない (2.0.0-alpha.57。設計書 §72・§80)。
  * C は受け取る子の型で、省略 (never) なら子を取らない部品。
  */
 export type Component<P, C = never, V extends keyof P = never> = {
@@ -58,37 +63,44 @@ export interface ComponentLifecycle {
   renderPortal?(): RicNode;
 }
 
+/** 描くときに渡された指定。子の引数を書いたら children も入る。描いた場所ごとの物で、部品には残さない */
+export type PlaceProps = Record<string, any>;
+
 export interface AttachGuard {
   readonly host: Host | null;
-  /** 部品が持っている指定。作るとき・変えるとき・描くときに渡したものを、ここに重ねていく */
+  /** 部品が持っている指定: 作るときに渡した物と、代入した物。描画では書き換えない */
   readonly props: Record<string, any>;
+  /** 部品が自分で変える値の既定。持っている値が無いときに、読むたびに決める (createPartValue が入れる) */
+  readonly defaults: Record<string, () => unknown>;
   attach: (host: Host) => void;
   dispose: () => void;
   /** host が無ければ (= 登録されていなければ) 初回だけ console.error して null を返す */
   ensure: () => Host | null;
+  /** 今の値: 渡した値 → 持っている値 → 部品の既定。関数で渡した物は、アプリの state で呼ぶ (on… は呼ばない) */
+  pick: (name: string, given?: PlaceProps) => unknown;
   /**
-   * 今の指定と子を、アプリの state で今の値にする (関数で渡したものを呼ぶ。on… は呼ばない)。
+   * 描くのに使う指定と子を、アプリの state で今の値にする (関数で渡したものを呼ぶ。on… は呼ばない)。
    * その場で描く関数 (part) と、浮かぶ層に描く renderPortal の両方が使う。浮かぶ部品 (dialog・menu・popover) は、
    * 描くたびの仕事を renderPortal で行うので、render の中で呼ばれなくても動く (2.0.0-alpha.48、設計書 §77)
    */
-  view: (h: Host) => [props: Record<string, unknown>, children: RicNode[]];
+  view: (h: Host, given?: PlaceProps) => [props: Record<string, unknown>, children: RicNode[]];
   /** 子を今の値にする。子を lazy にした部品が、開いているときだけ呼ぶ (閉じている間は中身の関数を呼ばない) */
-  kids: (h: Host) => RicNode[];
+  kids: (h: Host, given?: PlaceProps) => RicNode[];
+  /** 値が変わったことを onXChange に知らせる。given は、操作した場所を描いたときの指定 (代入のときは省く) */
+  tell: (name: string, next: unknown, detail: object, given?: PlaceProps) => void;
   /**
-   * 画面に場所の無い部品が render の中で呼ばれたら、開発用のビルドで 1 回だけ知らせる (2.0.0-alpha.48、設計書 §77)。
-   * render で呼ぶのは、画面のその場所に何かが出る部品だけ (uiButton と同じ)。how は、代わりにどう書くか
-   */
-  noPlace: (how: string) => void;
-  /**
-   * 描く関数を、部品の本体にする。登録の確認・props と子の分け方・指定の検査・指定を持つことを
+   * 描く関数を、部品の本体にする。登録の確認・props と子の分け方・指定の検査を
    * ここでまとめて行い、attach / dispose の既定も付ける。検査の表 (known) は開発用のビルドでだけ渡す。
+   * 描く関数の最後の引数 given は、この場所で渡された指定 (createPartValue と kids に渡す)。
+   *
+   * 画面に場所の無い部品 (dialog・menu・popover・toast・theme) は、描く関数の代わりに「代わりにどう書くか」の文を渡す
+   * (開発用のビルドでだけ。製品用は false)。render で呼ぶのは、画面のその場所に何かが出る部品だけ (uiButton と同じ、
+   * 設計書 §77) なので、render の中で呼ばれたら 1 回知らせる。指定を渡していたらエラー (製品用も) で、何も変えない
    */
-  part: <I extends ComponentLifecycle, P extends object>(known: PropShapes<P> | false, render: (props: P, children: RicNode[], host: Host) => RicNode) => I;
-  /**
-   * 指定を変える。render の外で部品を呼んだときと、プロパティに代入したときの、共通の入口 (設計書 §72)。
-   * 渡した指定を重ね、子は渡したときだけ入れ替え、値が変わった指定の onXChange に知らせて ({ reason: 'api' })、描き直しを頼む。
-   */
-  update: (patch: Record<string, unknown>, children?: unknown[]) => void; // children を渡したら (空の配列でも) 入れ替える
+  part: <I extends ComponentLifecycle, P extends object>(
+    known: PropShapes<P> | false,
+    render: ((props: P, children: RicNode[], host: Host, given: PlaceProps) => RicNode) | string | false,
+  ) => I;
   /**
    * 部品を、指定をプロパティとして読み書きできる形にして返す (設計書 §72)。部品を作る関数の最後に 1 回呼ぶ。
    * メソッド (attach・dispose・renderPortal・openAt・show など) は、ここまでに本体に付けておく。
@@ -162,45 +174,53 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
   let warned = false;
   const { topLayer = false, args } = options;
   const lazy = new Set(options.lazy);
+  // 部品が持っている指定と子。書き換えるのは、作るとき・代入・利用者の操作だけ (描画では書き換えない)
   const stored: Record<string, any> = Object.create(null); // 原型なし: `k in stored` が toString などに当たらない (`${s.tabs}` が例外になっていた)
   let kids: unknown[] = [];
+  const defaults: Record<string, () => unknown> = Object.create(null); // 原型が無い理由は stored と同じ
+  // 今の回の描画で渡された指定を、描いた場所の全部で合わせた物。代入の知らせ (onXChange) を、render で渡された関数に
+  // 届けるためだけに使う。描く値には使わない (描く値は場所ごとの given)。
+  // 1 回の描画の中で何か所にも描かれるので、描くたびに入れ替えると、後の場所が on… を渡さないだけで届かなくなる。
+  // 描き直されていない間 (閉じた dialog の中で止まっている、など) は、最後に描いた回の物のまま
+  let drawn: PlaceProps = {};
+  let passDone = true;
   // 指定の検査の表 (開発用のビルドでだけ入る)。part() が受け取る
   let known: Record<string, PropShape> | false = (bakedDevMode ?? isDevMode()) && {};
   const told = new Set<string>();
   const check = (props: Record<string, unknown>, children: unknown[]): void => {
     if ((bakedDevMode ?? isDevMode()) && known) checkProps(componentName, children.length && !known.children ? { ...props, children } : props, known, told);
   };
-  // 作るとき・変えるとき・描くときで、同じ受け取り方をする: 渡された指定を重ね、子は渡されたときだけ入れ替える。
-  // 「渡した」は子の引数を書いたこと (空の配列や null でも)。component() は子を平らにして見えない値を除くので、
-  // 部品が受け取った children が空でも、渡さなかったのか空を渡したのかは分からない。呼んだときの引数で決める (gave)。
-  // 2.0.0-alpha.46 までは children.length で決めていて、s.x([])・s.x(null)・s.x.children = [] が黙って前の子を残した (設計書 §76)
-  const take = (props: Record<string, unknown>, children: unknown[], gave: boolean): null => {
-    check(props, children);
-    Object.assign(stored, props);
-    if (gave) kids = children;
-    return null;
+  const isOn = (k: string): boolean => k.startsWith('on');
+  const has = (k: string): boolean => k in stored || k in defaults;
+  const orDefault = (k: string, v: unknown): unknown => v ?? (k in defaults ? defaults[k]!() : v);
+  const pick = (k: string, given: PlaceProps = stored): unknown => {
+    const v = k in given ? given[k] : stored[k];
+    return orDefault(k, typeof v === 'function' && !isOn(k) && host ? v(host.app) : v);
   };
-  let toldNoPlace = false;
   // 関数で渡された指定と子を、ここで呼ぶ (on… は呼ばない)
-  const view = (h: Host): [Record<string, unknown>, RicNode[]] => {
+  const view = (h: Host, given: PlaceProps = {}): [Record<string, unknown>, RicNode[]] => {
     const props: Record<string, unknown> = {};
-    for (const k in stored) props[k] = k.startsWith('on') || lazy.has(k) ? stored[k] : now(stored[k], h);
-    return [props, lazy.has('children') ? [] : kidsOf(h)];
+    for (const k in { ...stored, ...given }) if (k !== 'children') props[k] = lazy.has(k) ? (k in given ? given : stored)[k] : pick(k, given);
+    return [props, lazy.has('children') ? [] : kidsOf(h, given)];
   };
-  const kidsOf = (h: Host): RicNode[] => kids.map((c) => now(c, h)).flat(Infinity as 1).filter((c) => c != null && c !== false) as RicNode[];
+  const kidsOf = (h: Host, given: PlaceProps = {}): RicNode[] =>
+    ((given.children ?? kids) as unknown[]).map((c) => now(c, h)).flat(Infinity as 1).filter((c) => c != null && c !== false) as RicNode[];
+  const tell = (k: string, next: unknown, detail: object, given = drawn): void => {
+    if (k in drawn) drawn[k] = next; // 次に描くまで、知らせた値を「アプリが持っている値」とみなす (下の set の比べ方)
+    const name = `on${k[0]!.toUpperCase()}${k.slice(1)}Change`;
+    (given[name] ?? stored[name])?.(next, detail);
+  };
+  let refused = false;
   const guard: AttachGuard = {
     get host() {
       return host;
     },
     props: stored,
+    defaults,
+    pick,
     view,
     kids: kidsOf,
-    noPlace: (how) => {
-      if ((bakedDevMode ?? isDevMode()) && host?.rendering && !toldNoPlace) {
-        toldNoPlace = true;
-        console.warn(`ricdom: render calls a ${componentName}() component that has no place on the page. Do not call it in render; ${how}`);
-      }
-    },
+    tell,
     attach: (h: Host) => {
       if (host && host.app !== h.app) console.error(`ricdom: one ${componentName}() component is in two apps. Make one for each app.`);
       host = h;
@@ -210,6 +230,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
     },
     dispose: () => {
       host = null;
+      drawn = {};
     },
     ensure: () => {
       if (host) {
@@ -228,64 +249,74 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
       }
       return null;
     },
-    part: <I extends ComponentLifecycle, P extends object>(table: PropShapes<P> | false, render: (props: P, children: RicNode[], host: Host) => RicNode): I => {
+    part: <I extends ComponentLifecycle, P extends object>(
+      table: PropShapes<P> | false,
+      render: ((props: P, children: RicNode[], host: Host, given: PlaceProps) => RicNode) | string | false,
+    ): I => {
       known = table as Record<string, PropShape> | false;
+      // 子を渡したかは、子の引数を書いたこと (空の配列や null でも)。component() は子を平らにして見えない値を除くので、
+      // 部品が受け取った children が空でも、渡さなかったのか空を渡したのかは分からない。呼んだときの引数で決める (設計書 §76)
       let gave = false; // 今の呼び出しで子の引数を書いたか (下の inst が、component() に渡す前に数える)
-      const call = component<any, unknown>((props, children) => {
-        // render の外で呼ばれた = 変えるだけ。プロパティへの代入と同じ入口 (update) を通る。
-        // この書き方は廃止予定 (2.0.0-alpha.50)。開発用のビルドは、部品ごとに 1 回、代入での書き方を知らせる。
-        // 2.0.0 でこの分岐ごと削除する (設計書 §80)。何も渡さない呼び出しは、変える物が無いので知らせない。
-        // アプリに置いていない部品は、render の中か外か分からない。そちらは下の update が「置いていない」と知らせる
-        // この if の中では const / let を宣言しない: 宣言があると、本番用のビルドで esbuild が if (false) の中身を
-        // 消さずに残す (実測で ricdom-ui.iife.min.js が gzip +170 バイト)。宣言が無ければ、文ごと消える。
-        // 「知らせた」の印 '()' は、指定の検査と同じ told に入れる (指定の名前と重ならない文字列。変数や定数を増やすと本番用に残る)
-        if (!guard.host?.rendering) {
-          if ((bakedDevMode ?? isDevMode()) && guard.host && !told.has('()') && (gave || Object.keys(props).length)) {
+      const call = component<any, unknown>((given, children) => {
+        const h = guard.ensure(); // 毎回の描画で、portal を最前面の層に上げ直す (topLayer の部品)
+        if (!h) return null;
+        // undefined を渡した指定は、渡していないのと同じ (ui… の部品の引数の既定と同じ)。null は渡した値
+        for (const k in given) if (given[k] === undefined) delete given[k];
+        if (!h.rendering || typeof render !== 'function') {
+          // 呼ぶ = 描く。描く所でなければ、渡された物は使わない。黙って捨てずに知らせる (開発用と製品用の両方)。
+          // render の中は描くたびに通るので 1 回だけ。何も渡さない呼び出しは、render の外では何も起きない
+          if (gave || Object.keys(given).length) {
+            if (!h.rendering || !refused)
+              console.error(
+                `ricdom: a ${componentName}() component was called with props or children ${h.rendering ? 'in render, but it has no place on the page' : 'outside render'}. Nothing changes. To change it, assign: s.key.prop = …`,
+              );
+            refused ||= h.rendering;
+          } else if ((bakedDevMode ?? isDevMode()) && h.rendering && !told.has('()')) {
+            // この if の中では const / let を宣言しない: 宣言があると、製品用のビルドで esbuild が中身を消さずに残す。
+            // 「知らせた」の印 '()' は、指定の検査と同じ told に入れる (指定の名前と重ならない文字列)
             told.add('()');
-            console.warn(
-              `ricdom: a ${componentName}() component was called outside render to change it. This form is deprecated and 2.0.0 removes it. Assign instead: ${
-                Object.keys(props).length + (gave ? 1 : 0) > 1
-                  ? `Object.assign(s.key, { ${[...Object.keys(props).map((k) => `${k}: …`), ...(gave ? ['children: […]'] : [])].join(', ')} })`
-                  : gave
-                    ? 's.key.children = […]'
-                    : `s.key.${Object.keys(props)[0]} = …`
-              }`,
-            );
+            console.warn(`ricdom: render calls a ${componentName}() component that has no place on the page. Do not call it in render; ${render as string}`);
           }
-          guard.update(props, gave ? children : undefined);
           return null;
         }
-        take(props, children, gave);
-        const h = guard.ensure()!; // 毎回の描画で、portal を最前面の層に上げ直す (topLayer の部品)
-        const [p, c] = view(h);
-        return render(p as P, c, h);
+        check(given, children);
+        if (gave) given.children = children;
+        if (passDone) {
+          // この回で最初に描いた場所。回の終わりは、描画を呼んだ処理の終わり (tooltip.ts の場所の数え方と同じ)
+          passDone = false;
+          drawn = {};
+          queueMicrotask(() => {
+            passDone = true;
+          });
+        }
+        Object.assign(drawn, given);
+        const [p, c] = view(h, given);
+        return render(p as P, c, h, given);
       }) as (...a: unknown[]) => unknown;
       const inst = ((...a: unknown[]) => {
         gave = gaveChildren(a);
         return call(...a);
       }) as unknown as I;
-      if (args?.length) (component<any, unknown>((p, c) => take(p, c, gaveChildren(args))) as (...a: unknown[]) => unknown)(...args); // createX(props, ...children)
+      // createX(props, ...children)
+      if (args?.length)
+        (component<any, unknown>((props, children) => {
+          check(props, children);
+          Object.assign(stored, props);
+          if (gaveChildren(args)) kids = children;
+          return null;
+        }) as (...a: unknown[]) => unknown)(...args);
       inst.attach = guard.attach;
       inst.dispose = guard.dispose;
       return inst;
     },
-    update: (patch, children) => {
-      const before = { ...stored };
-      take(patch, children ?? [], children !== undefined);
-      const h = guard.ensure(); // 登録されていなければ、初回だけ知らせる (指定は持っておく)
-      if (!h) return;
-      // 値が変わったら onXChange にも知らせる (利用者の操作で変わったときと同じ。理由は 'api')。
-      for (const k in patch) if (before[k] !== stored[k] && typeof stored[k] !== 'function') stored[`on${k[0]!.toUpperCase()}${k.slice(1)}Change`]?.(stored[k], { reason: 'api' });
-      h.notify();
-    },
     // 指定をプロパティとして読み書きする (設計書 §72)。部品は関数なので、名前の重なりを次の順で決める:
     //   1. 部品のメソッド (本体に付けた関数: attach・dispose・renderPortal・openAt・show など): 読める。代入は知らせて無視
-    //   2. 指定 (stored): 読み書きできる。代入は update と同じ (部品を呼んだときと同じ)。delete で消せる。
+    //   2. 指定 (stored): 読み書きできる。読むのは、いつも部品が持っている値 (描くときに渡した値ではない)。delete で消せる。
     //      関数で渡した指定 (on… 以外) は、読むとアプリの state で呼んだ値になる (render が見る値と同じ)。アプリに置く前は関数のまま
     //   3. 関数がもともと持つ name・length は見せない (指定の name と取り違えないため。無ければ undefined)
     //   4. それ以外 (call・bind・Symbol など) は関数のまま
     // スナップショット ({ ...part }・Object.keys・for…in) は、どの部品でも同じ規則 (設計書 §72.4):
-    //   - 並ぶのは、部品が持っている指定: 渡した指定と、部品の値 (渡さなくても既定の値で入っている)。children とメソッドは並ばない
+    //   - 並ぶのは、部品が持っている指定: 渡した指定と、部品が自分で変える値 (渡さなくても既定の値で並ぶ)。children とメソッドは並ばない
     //   - 値は、読んだときと同じ (関数で渡した指定は state で呼んだ値。on… は関数のまま)
     //   - 浅いコピー (配列やオブジェクトは、部品が持っているものそのもの)
     // 部品は関数なので、JSON.stringify(part) は undefined、JSON.stringify(app) からは抜ける (JavaScript の関数と同じ)。
@@ -293,20 +324,36 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
     // 書くと部品がただのオブジェクトに置き換わって外れる (設計書 §70.6 の「保存しても困らない」が崩れる)。JSON は { ...part } から作る。
     expose: <I extends object>(inst: I): I => {
       const own = (t: object, k: string): boolean => Object.prototype.hasOwnProperty.call(t, k) && k !== 'name' && k !== 'length';
-      const read = (k: string): unknown => (typeof stored[k] === 'function' && !k.startsWith('on') && guard.host ? stored[k](guard.host.app) : stored[k]);
+      // 代入: 持っている値を変え、値が変わったら onXChange に知らせて (利用者の操作で変わったときと同じ。理由は 'api')、
+      // 描き直しを頼む。render で値を渡している間は、見た目は渡した値のまま。持っている値が同じでも、渡されている値と
+      // 違えば知らせる (値を持っているアプリに「この値にする」が届かないと、代入が黙って効かない)
+      const assign = (k: string, v: unknown): void => {
+        const was = orDefault(k, stored[k]);
+        if (k === 'children') check({}, (kids = Array.isArray(v) ? v : [v]));
+        else {
+          check({ [k]: v }, []);
+          stored[k] = v;
+        }
+        const h = guard.ensure(); // 登録されていなければ、初回だけ知らせる (指定は持っておく)
+        if (!h) return;
+        if (k !== 'children' && typeof stored[k] !== 'function') {
+          const next = pick(k);
+          if (next !== was || next !== pick(k, drawn)) tell(k, next, { reason: 'api' });
+        }
+        h.notify();
+      };
       return new Proxy(inst, {
         get: (t, k) => {
           if (typeof k !== 'string') return Reflect.get(t, k);
           if (own(t, k)) return (t as Record<string, unknown>)[k];
           if (k === 'children') return kids;
-          if (k in stored || k === 'name' || k === 'length') return read(k);
+          if (has(k) || k === 'name' || k === 'length') return pick(k);
           return Reflect.get(t, k);
         },
         set: (t, k, v) => {
           if (typeof k !== 'string') return Reflect.set(t, k, v);
           if (own(t, k)) console.error(`ricdom: ${k} of ${componentName} is a method; it cannot be assigned.`);
-          else if (k === 'children') guard.update({}, Array.isArray(v) ? v : [v]);
-          else guard.update({ [k]: v });
+          else assign(k, v);
           return true;
         },
         deleteProperty: (_t, k) => {
@@ -316,9 +363,9 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
           }
           return true;
         },
-        has: (t, k) => (typeof k === 'string' && k in stored) || Reflect.has(t, k),
-        ownKeys: () => Object.keys(stored),
-        getOwnPropertyDescriptor: (_t, k) => (typeof k === 'string' && k in stored ? { value: read(k), writable: true, enumerable: true, configurable: true } : undefined),
+        has: (t, k) => (typeof k === 'string' && has(k)) || Reflect.has(t, k),
+        ownKeys: () => Object.keys({ ...stored, ...defaults }),
+        getOwnPropertyDescriptor: (_t, k) => (typeof k === 'string' && has(k) ? { value: pick(k), writable: true, enumerable: true, configurable: true } : undefined),
       });
     },
   };
@@ -340,31 +387,29 @@ const gaveChildren = (args: unknown[]): boolean => {
 export const now = <T>(v: Lazy<T>, host: Host): T => (typeof v === 'function' ? (v as (s: unknown) => T)(host.app) : v);
 
 // ── 部品の値 (open / value / size) ──
-// 値は、部品が持っている指定 (guard.props) の中にある。利用者の操作で変わったら書き換えて描き直し、
-// onXChange(next, …) で知らせる。指定が関数のとき (アプリの state から決まる値) は書き換えず、知らせるだけ。
+// 部品が自分で変える値。描いた場所ごとに 1 つ作る (createPartValue(…)(given))。イベントの関数はこれを閉じ込めて、操作した
+// 場所の値と on… を使う (1 つの部品を 2 か所に描いて、片方にだけ値を渡しても、混ざらない)。
+//   - 値を渡していない場所: 利用者の操作で、部品が持っている値を変えて描き直す
+//   - 値を渡した場所: 部品が持っている値は変えず、onXChange で知らせるだけ。関数で持っている値 (アプリの state から決まる) も同じ
 export interface PartValue<T> {
-  /** 毎 render 呼ぶ。今の値を返す。まだ値が無ければ fallback に決める (既定が項目から決まる tabs 用) */
-  read(fallback?: T): T;
+  /** 今の値 (渡した値 → 持っている値 → 部品の既定) */
   get(): T;
   /** 利用者の操作による変更。detail は onXChange の 2 番目の引数に足す欄 (reason を渡さなければ 'user') */
   change(next: T, detail?: object): void;
 }
 
-export const createPartValue = <T>(guard: AttachGuard, name: string, initial?: T): PartValue<T> => {
-  const p = guard.props;
-  // 既定値は、作った時から props にある (描く前に s.x.open を読んでも、既定が読める)
-  if (initial !== undefined) p[name] ??= initial;
-  const get = (): T => (typeof p[name] === 'function' ? p[name](guard.host?.app) : p[name]) ?? (initial as T);
-  return {
-    read: (fallback) => {
-      p[name] ??= fallback ?? initial;
-      return get();
-    },
-    get,
+/** fallback は部品の既定。読むたびに決めるので、何も書き込まない (渡さなくても {...part} に並び、描く前から読める) */
+export const createPartValue = <T>(guard: AttachGuard, name: string, fallback: () => T): ((given?: PlaceProps) => PartValue<T>) => {
+  guard.defaults[name] = fallback;
+  return (given = {}) => ({
+    get: () => guard.pick(name, given) as T,
     change: (next, detail) => {
-      if (typeof p[name] !== 'function') p[name] = next;
+      // 渡された値は、次に描くまでの間だけ書き換える: 描画を待たずに続けて操作したとき (矢印キーの連打など)、
+      // 前の操作の続きから数える。描き直せば、アプリが渡した値になる
+      const from = name in given ? given : guard.props;
+      if (typeof from[name] !== 'function') from[name] = next;
       guard.host?.notify();
-      p[`on${name[0]!.toUpperCase()}${name.slice(1)}Change`]?.(next, { reason: 'user', ...detail });
+      guard.tell(name, next, { reason: 'user', ...detail }, given);
     },
-  };
+  });
 };

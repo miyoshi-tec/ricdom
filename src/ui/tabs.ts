@@ -52,7 +52,20 @@ let nextTabsId = 0;
 export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (...args: unknown[]) => {
   const id = ++nextTabsId;
   const guard: AttachGuard = createAttachGuard('createUiTabs', { args });
-  const value = createPartValue<string>(guard, 'value'); // 既定は先頭の項目 (下で決める)
+  // value の既定は先頭の項目。読むたびに決めるので、項目が替われば、選んでいない間は新しい先頭になる。
+  // 項目を関数で渡したときは、アプリの state で呼ぶ (置く前は undefined)。その関数が s.tabs.value を読むと、また
+  // ここに来て終わらなくなるので、決めている途中は undefined を返す
+  let asking = false;
+  const valueAt = createPartValue<string | undefined>(guard, 'value', () => {
+    const { items } = guard.props;
+    if (asking || (typeof items === 'function' && !guard.host)) return undefined;
+    asking = true;
+    try {
+      return (guard.pick('items') as TabItem[] | undefined)?.[0]?.key;
+    } finally {
+      asking = false;
+    }
+  });
 
   const tablistMarker = `ricdom-tabs-${id}`;
   const tabId = (key: string): string => `ricdom-tabs-${id}-${encodeURIComponent(key)}-tab`;
@@ -64,18 +77,17 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
     return bar ? Array.from(bar.querySelectorAll<HTMLElement>(`[data-ricdom-role="${UI_ROLE.tabsTab}"]`)) : [];
   };
 
-  const inst = guard.part<TabsInstance, TabsProps>((bakedDevMode ?? isDevMode()) && { items: 'items', value: 'string', onValueChange: 'function', variant: 'string' }, (props, _children, host) => {
+  const inst = guard.part<TabsInstance, TabsProps>((bakedDevMode ?? isDevMode()) && { items: 'items', value: 'string', onValueChange: 'function', variant: 'string' }, (props, _children, host, given) => {
     const { items = [], variant = 'line' } = props;
     // パネル無しモード (2.0.0-alpha.2、v1 parity — セグメントコントロール用途)。
     // 全 item に children が無ければ tabpanel 自体を描かず、aria-controls も省略する。
     // 1 つでも children があれば (undefined でない item が 1 つでもあれば) 従来どおり。
     const hasAnyPanel = items.some((it) => it.children !== undefined);
 
-    const select = (key: string): void => value.change(key);
+    const select = (key: string): void => valueAt(given).change(key);
 
-    // 値が無い・items に無いときは先頭を出す (state が空でも壊れないため、v1 継承)
-    const wanted = value.read(items[0]?.key);
-    const activeKey = items.some((it) => it.key === wanted) ? wanted : (items[0]?.key ?? null);
+    // 値が無い・items に無いときは、この場所の先頭を出す (state が空でも壊れないため、v1 継承)
+    const activeKey = items.some((it) => it.key === props.value) ? props.value! : (items[0]?.key ?? null);
 
     const moveFocus = (fromKey: string, delta: number): void => {
       const idx = items.findIndex((it) => it.key === fromKey);
@@ -166,8 +178,5 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
     );
   });
 
-  // 既定の value (先頭の項目) は、項目が配列なら作った時に決める (s.tabs.value を、描く前から読める)。
-  // 項目が関数のときは state が要るので、最初の描画で決まる (上の value.read)。
-  if (Array.isArray(guard.props.items) && guard.props.items[0]) guard.props.value ??= guard.props.items[0].key;
   return guard.expose(inst);
 };

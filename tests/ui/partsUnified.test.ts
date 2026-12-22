@@ -1,13 +1,12 @@
-// 状態を持つ部品は、作る・変える・描くを同じ形 f(props?, ...children) で書く。
+// 状態を持つ部品は、作る・描くを同じ形 f(props?, ...children) で書き、変えるのは代入。
 //   作る:   createX(props?, ...children)   渡したものが、最初の指定と子になる
-//   変える: part(props?, ...children)      render の外で呼ぶ。指定を重ね、描き直しを頼む。null を返す
-//   描く:   part(props?, ...children)      render の中で呼ぶ。指定を重ねてから、ノードを返す
-//   読む:   part.title / { ...part }       部品が今持っている指定 (プロパティで読む。tests/ui/partAssign.test.ts)
+//   描く:   part(props?, ...children)      render の中で呼ぶ。渡した指定と子は、その描画のその場所だけ (partPlaces.test.ts)
+//   変える: part.title = …                 次に代入するまで残る (partAssign.test.ts)。render の外で呼ぶのは間違い (callOutsideRender.test.ts)
+//   読む:   part.title / { ...part }       部品が今持っている指定 (プロパティで読む。partAssign.test.ts)
 // 登録 (state に置く) は partsInState.test.ts、指定の検査は partProps.test.ts。
 // 描くのは、その場所に出る部品 (createUi…) だけ。dialog・menu・popover は画面に場所の無い部品で、render では呼ばない
-// (2.0.0-alpha.48、tests/ui/partsNoPlace.test.ts)。呼んで指定を渡す書き方も動くので、下の 2 つのテストだけがそれを見る
-// (「描くときに渡した指定と子は残る」「知らない名前の指定」。どちらも「render で呼ばなくてよい」の警告を確かめる)。
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// (2.0.0-alpha.48、tests/ui/partsNoPlace.test.ts)。
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiAccordion } from '../../src/ui/accordion.js';
 import { createUiCollapseBox } from '../../src/ui/collapseBox.js';
@@ -18,7 +17,7 @@ import { createUiScrollPane } from '../../src/ui/scrollPane.js';
 import { createUiSplitter } from '../../src/ui/splitter.js';
 import { createUiTabs } from '../../src/ui/tabs.js';
 import { createUiTooltip } from '../../src/ui/tooltip.js';
-import { allowCallToChange, captureConsole } from '../_helpers/console.js';
+import { captureConsole } from '../_helpers/console.js';
 import { flush, pressKey, setupApp } from '../_helpers/dom.js';
 
 const title = (): string | undefined => document.querySelector('.ric-dialog__title')?.textContent ?? undefined;
@@ -62,49 +61,37 @@ describe('作る: createX(props?, ...children)', () => {
   });
 });
 
-// 廃止予定の書き方 (2.0.0-alpha.50)。開発用のビルドは 1 回知らせる (callToChangeDeprecated.test.ts)。
-// 2.0.0 で削除するまで、動きは代入と同じ。代入での変更は partAssign.test.ts
-describe('変える: render の外で part(props?, ...children)', () => {
-  beforeEach(allowCallToChange);
-
-  it('渡した指定だけが変わり、渡さなかった指定と子はそのまま。戻り値は null', () => {
-    setupApp();
-    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true, width: 300 }, '本文') }, () => null);
-    expect(app.dlg({ title: '新しい題' })).toBeNull();
-    app.renderNow();
-    expect(title()).toBe('新しい題');
-    expect(body()).toBe('本文'); // 子を渡していないので、前の子のまま
-    expect({ ...app.dlg }).toMatchObject({ title: '新しい題', open: true, width: 300 });
-  });
-
-  it('子を渡すと、前の子と入れ替わる (足されない)', () => {
-    setupApp();
-    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true }, '前の本文', '前の本文 2') }, () => null);
-    expect(app.dlg('新しい本文')).toBeNull();
-    app.renderNow();
-    expect(body()).toBe('新しい本文');
-    expect(title()).toBe('題'); // 指定はそのまま
-
-    app.dlg({ title: '題 2' }, ['a', 'b']); // 指定と子を一緒に
-    app.renderNow();
-    expect(title()).toBe('題 2');
-    expect(body()).toBe('ab');
-  });
-
-  it('その場では描かず、描き直しを頼む', async () => {
+describe('変える: 代入', () => {
+  it('代入した指定だけが変わり、ほかの指定と子はそのまま。その場では描かず、描き直しを頼む', async () => {
     setupApp();
     let draws = 0;
-    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true }, '本文') }, () => {
+    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true, width: 300 }, '本文') }, () => {
       draws += 1;
       return null;
     });
     const before = draws;
-    app.dlg({ title: '新しい題' });
+    app.dlg.title = '新しい題';
     expect(draws).toBe(before);
     expect(title()).toBe('題');
     await flush(300);
     expect(draws).toBe(before + 1);
     expect(title()).toBe('新しい題');
+    expect(body()).toBe('本文');
+    expect({ ...app.dlg }).toMatchObject({ title: '新しい題', open: true, width: 300 });
+  });
+
+  it('children に代入すると、前の子と入れ替わる (足されない)', () => {
+    setupApp();
+    const app = createApp('#app', { dlg: createDialog({ title: '題', open: true }, '前の本文', '前の本文 2') }, () => null);
+    app.dlg.children = ['新しい本文'];
+    app.renderNow();
+    expect(body()).toBe('新しい本文');
+    expect(title()).toBe('題'); // 指定はそのまま
+
+    Object.assign(app.dlg, { title: '題 2', children: ['a', 'b'] }); // 指定と子を一緒に
+    app.renderNow();
+    expect(title()).toBe('題 2');
+    expect(body()).toBe('ab');
   });
 
   it('値が変わると、onXChange(next, { reason: "api" }) が来る。変わらなければ来ない', () => {
@@ -121,16 +108,16 @@ describe('変える: render の外で part(props?, ...children)', () => {
       },
       (s) => [s.tabs(), s.acc(), s.split()],
     );
-    app.dlg({ open: false }); // 今と同じ値
-    app.tabs({ value: 'a' });
-    app.split({ open: true, size: 240 });
+    app.dlg.open = false; // 今と同じ値
+    app.tabs.value = 'a';
+    Object.assign(app.split, { open: true, size: 240 });
     expect(seen).toEqual([]);
 
-    app.dlg({ open: true });
-    app.tabs({ value: 'b' });
-    app.acc({ value: ['b'] });
-    app.split({ size: 300 });
-    app.split({ open: false });
+    app.dlg.open = true;
+    app.tabs.value = 'b';
+    app.acc.value = ['b'];
+    app.split.size = 300;
+    app.split.open = false;
     expect(seen).toEqual([
       ['dlg.open', true, { reason: 'api' }],
       ['tabs.value', 'b', { reason: 'api' }],
@@ -139,7 +126,7 @@ describe('変える: render の外で part(props?, ...children)', () => {
       ['split.open', false, { reason: 'api' }],
     ]);
 
-    app.dlg({ title: '題 2' }); // 値ではない指定では来ない
+    app.dlg.title = '題 2'; // 値ではない指定では来ない
     expect(seen.length).toBe(5);
     app.renderNow();
     expect(panel()).toBe('body b');
@@ -247,7 +234,7 @@ describe('描く: render の中で part(props?, ...children)', () => {
     expect(app.tabs()).toBeNull();
   });
 
-  it('指定を渡すと、重ねてから描く。onXChange は呼ばず、余分な描き直しも頼まない', async () => {
+  it('指定を渡すと、その値で描く。部品は覚えず、onXChange は呼ばず、余分な描き直しも頼まない', async () => {
     setupApp();
     let draws = 0;
     const onValueChange = vi.fn();
@@ -260,23 +247,23 @@ describe('描く: render の中で part(props?, ...children)', () => {
     app.tab = 'b';
     await flush(300);
     expect(panel()).toBe('body b');
-    expect(app.tabs.value).toBe('b'); // 描くときに渡した指定も、部品が持つ
+    expect(app.tabs.value).toBe('a'); // 読めるのは、部品が持っている値 (既定の先頭の項目)
     expect(onValueChange).not.toHaveBeenCalled();
     expect(draws).toBe(before + 1);
   });
 
-  it('描くときに渡した指定と子は残る (次に何も渡さずに描いても同じ)', () => {
-    // dialog は画面に場所の無い部品。render で呼んで指定を渡しても同じ受け取り方をし、開発用のビルドは「呼ばなくてよい」と 1 回知らせる
-    const warn = captureConsole('warn');
-    setupApp();
+  it('描くときに渡した指定と子は残らない (次に何も渡さずに描くと、持っている物に戻る)', () => {
+    const root = setupApp();
     let first = true;
-    const app = createApp('#app', { dlg: createDialog() }, (s) => (first ? s.dlg({ title: '題', open: true }, '本文') : s.dlg()));
-    expect(title()).toBe('題');
+    const app = createApp('#app', { pane: createUiScrollPane({ title: '持っている' }, '持っている子') }, (s) => (first ? s.pane({ title: '渡した', class: 'x' }, '渡した子') : s.pane()));
+    const seen = (): unknown[] => {
+      const pane = root.querySelector('.ric-scroll-pane')!;
+      return [pane.getAttribute('title'), pane.classList.contains('x'), pane.textContent];
+    };
+    expect(seen()).toEqual(['渡した', true, '渡した子']);
     first = false;
     app.renderNow();
-    expect(title()).toBe('題');
-    expect(body()).toBe('本文');
-    expect(warn.messages()).toEqual([expect.stringContaining('ricdom: render calls a createDialog() component that has no place on the page.')]);
+    expect(seen()).toEqual(['持っている', false, '持っている子']);
   });
 });
 
@@ -420,38 +407,33 @@ describe('知らない名前の指定', () => {
     const dlg = createDialog(loose({ titel: '題' }));
     expect(warn.messages()).toEqual(['ricdom: createDialog has no prop "titel". Available: title, actions, open, onOpenChange, width, returnFocus, closeLabel, children']);
 
-    // 描くとき: dialog を render で呼んで渡す。指定の検査は同じで、「render で呼ばなくてよい」(設計書 §77) も 1 回出る
-    const app = createApp('#app', { dlg }, (s) => s.dlg(loose({ onClose: () => {} })));
+    const app = createApp('#app', { dlg, tabs: createUiTabs({ items: TABS }) }, (s) => s.tabs(loose({ active: 'a' })));
     Object.assign(app.dlg, { defaultOpen: true });
     app.renderNow();
     expect(warn.messages().map((m) => m.slice(0, m.indexOf('. ')))).toEqual([
       'ricdom: createDialog has no prop "titel"',
-      'ricdom: createDialog has no prop "onClose"',
-      'ricdom: render calls a createDialog() component that has no place on the page',
+      'ricdom: createUiTabs has no prop "active"',
       'ricdom: createDialog has no prop "defaultOpen"',
     ]);
   });
 });
 
 describe('1 つの部品を 1 回の描画で 2 か所に描く', () => {
-  // 部品が持つ指定は 1 組。どの場所で渡した指定と子も、同じ 1 組に重なる。
-  // なので、場所ごとに、頼りにする指定と子を全部渡す。
+  // 場所ごとに渡した指定と子は、その場所だけで使う。渡さなかった物は、部品が持っている物 (混ざらないことの表は partPlaces.test.ts)
 
-  it('tooltip: 渡さなかった指定と子は、前の場所で渡したものになる', async () => {
+  it('tooltip: 渡さなかった指定と子は、前の場所の物ではなく、部品が持っている物になる', async () => {
     const root = setupApp();
-    const app = createApp('#app', { tip: createUiTooltip({ content: '' }) }, (s) => [
+    const app = createApp('#app', { tip: createUiTooltip({ content: '', placement: 'right' }, '持っている子') }, (s) => [
       s.tip({ content: 'A の説明', placement: 'left' }, { tag: 'button', children: ['A'] }),
       s.tip({ content: 'B の説明' }), // placement も子も渡さない
     ]);
     const spans = root.querySelectorAll('.ric-tooltip');
-    expect(spans.length).toBe(2);
-    expect(spans[1]!.textContent).toBe('A'); // 子は、前の場所のもの
+    expect(Array.from(spans).map((el) => el.textContent)).toEqual(['A', '持っている子']);
 
     spans[1]!.dispatchEvent(new Event('mouseenter'));
     await flush();
-    // jsdom では 'auto' なら下に出る。左に出たのは、前の場所の placement: 'left' が残っているから
-    expect(root.querySelector('[role="tooltip"]')!.className).toContain('ric-tooltip__popup--left');
-    expect(app.tip.placement).toBe('left');
+    expect(root.querySelector('[role="tooltip"]')!.className).toContain('ric-tooltip__popup--right');
+    expect(app.tip.placement).toBe('right');
   });
 
   it('tooltip: 場所ごとに全部渡せば、それぞれの子と placement で描かれる', async () => {
@@ -473,15 +455,15 @@ describe('1 つの部品を 1 回の描画で 2 か所に描く', () => {
     expect(root.querySelector('[role="tooltip"]')!.textContent).toBe('説明');
   });
 
-  it('collapseBox: 渡さなかった open と子は、前の場所で渡したものになる', () => {
+  it('collapseBox: 渡さなかった open と子は、前の場所の物ではなく、部品が持っている物になる', () => {
     const root = setupApp();
     createApp('#app', { box: createUiCollapseBox() }, (s) => [
       s.box({ key: 'a', open: true }, 'A の中身'),
       s.box({ key: 'b' }), // open も子も渡さない
     ]);
     const boxes = root.querySelectorAll('.ric-collapse-box');
-    expect(boxes.length).toBe(2); // b も開いている
-    expect(Array.from(boxes).map((el) => el.textContent)).toEqual(['A の中身', 'A の中身']);
+    expect(Array.from(boxes).map((el) => el.textContent)).toEqual(['A の中身', '']);
+    expect(Array.from(boxes).map((el) => el.hasAttribute('inert'))).toEqual([false, true]);
   });
 
   it('collapseBox: 場所ごとに全部渡せば、key ごとに別々に開閉する', () => {

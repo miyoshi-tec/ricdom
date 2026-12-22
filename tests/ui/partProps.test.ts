@@ -1,10 +1,10 @@
 // 指定の検査 (設計書 §68): JavaScript から使うと型検査が無いので、知らない名前・違う形の値を、
-// 開発用のビルドで知らせる。作るとき・render の外で変えるとき・描くときの、どこで渡しても同じ。
+// 開発用のビルドで知らせる。作るとき・代入で変えるとき・描くときの、どこで渡しても同じ。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiMdEditor } from '../../src/mdEditor/index.js';
 import * as ui from '../../src/ui/index.js';
-import { CALL_TO_CHANGE, captureConsole, type CapturedConsole } from '../_helpers/console.js';
+import { captureConsole, type CapturedConsole } from '../_helpers/console.js';
 import { setupApp } from '../_helpers/dom.js';
 
 type Loose = (...args: unknown[]) => any;
@@ -15,32 +15,24 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 const messages = (): string[] => warn.messages();
-// 画面に場所の無い部品 (設計書 §77)。render では呼ばない。呼んで指定を渡しても同じ検査を通り、
-// 開発用のビルドが「render で呼ばなくてよい」と 1 回知らせる (その警告そのものは partsNoPlace.test.ts が見る)
+// 画面に場所の無い部品 (設計書 §77)。render では呼ばない (指定を渡して呼ぶとエラー。callOutsideRender.test.ts) ので、「描くとき」は無い
 const NO_PLACE_PARTS = new Set<unknown>([ui.createDialog, ui.createMenu, ui.createPopover, ui.createToast, ui.createTheme]);
-const NO_PLACE = 'has no place on the page';
-/**
- * 部品を 1 つ作って描き、その間に出た警告を返す。指定は、渡す場面 (when) で渡す。
- * 画面に場所の無い部品を「描くとき」で使うと「render で呼ばなくてよい」の警告も 1 回出る。それはここで確かめて、返す中には入れない
- */
 type When = '作るとき' | '変えるとき' | '描くとき';
+/** 部品を 1 つ作って描き、その間に出た警告を返す。指定 (と子) は、渡す場面 (when) で渡す */
 const use = (when: When, create: unknown, ...args: unknown[]): string[] => {
   warn.clear();
   setupApp();
-  const noPlace = NO_PLACE_PARTS.has(create);
   const part = (create as Loose)(...(when === '作るとき' ? args : [])) as Loose;
-  const app = createApp('#app', { part }, (s) => (when === '描くとき' ? s.part(...args) : noPlace ? null : s.part()));
-  if (when === '変えるとき') for (let i = 0; i < 2; i++) app.part(...args);
+  const app = createApp('#app', { part }, (s) => (when === '描くとき' ? s.part(...args) : NO_PLACE_PARTS.has(create) ? null : s.part()));
+  const [props, ...children] = args;
+  if (when === '変えるとき') for (let i = 0; i < 2; i++) Object.assign(app.part, props, children.length ? { children } : {});
   app.renderNow(); // 2 回描いても (2 回変えても)、同じことは 1 回しか言わない
   app.unmount();
-  const got = messages();
-  expect(got.filter((m) => m.includes(NO_PLACE)).length).toBe(noPlace && when === '描くとき' ? 1 : 0);
-  // 「変えるとき」は、廃止予定の書き方 (部品を呼ぶ) で渡している。その知らせも 1 回出る (callToChangeDeprecated.test.ts が見る)
-  expect(got.filter((m) => m.includes(CALL_TO_CHANGE)).length).toBe(when === '変えるとき' ? 1 : 0);
-  return got.filter((m) => !m.includes(NO_PLACE) && !m.includes(CALL_TO_CHANGE));
+  return messages();
 };
 const draw = (create: unknown, ...args: unknown[]): string[] => use('描くとき', create, ...args);
 const WHEN: When[] = ['作るとき', '変えるとき', '描くとき'];
+const whens = (create: unknown): When[] => WHEN.filter((when) => when !== '描くとき' || !NO_PLACE_PARTS.has(create));
 
 describe('知らない名前', () => {
   const cases: [string, unknown, object][] = [
@@ -54,7 +46,7 @@ describe('知らない名前', () => {
     ['createUiSplitter', ui.createUiSplitter, { collapsed: true }],
     ['createUiTweakPanel', ui.createUiTweakPanel, { data: {}, onToggle: () => {} }],
   ];
-  it.each(cases.flatMap(([name, create, props]) => WHEN.map((when) => [name, when, create, props] as const)))('%s (%s): 名前と、使える名前の一覧を 1 回だけ出す', (name, when, create, props) => {
+  it.each(cases.flatMap(([name, create, props]) => whens(create).map((when) => [name, when, create, props] as const)))('%s (%s): 名前と、使える名前の一覧を 1 回だけ出す', (name, when, create, props) => {
     const key = Object.keys(props).pop()!;
     const got = use(when, create, props);
     expect(got.length).toBe(1);
@@ -79,7 +71,7 @@ describe('知らない名前', () => {
     ['createPopover', ui.createPopover, { trigger: 'x' }],
   ] as [string, unknown, object][])('%s: 無くなった名前 %o も、知らない名前として知らせる', (name, create, props) => {
     const key = Object.keys(props).pop()!;
-    expect(draw(create, props)).toEqual([expect.stringContaining(`${name} has no prop "${key}"`)]);
+    expect(use('作るとき', create, props)).toEqual([expect.stringContaining(`${name} has no prop "${key}"`)]);
   });
 
   it.each(WHEN)('子を取らない部品に子を渡したときも知らせる (%s)', (when) => {
@@ -87,7 +79,7 @@ describe('知らない名前', () => {
   });
 
   it('値が undefined なら言わない (条件で外した指定)', () => {
-    expect(draw(ui.createDialog, { title: 't', onClose: undefined })).toEqual([]);
+    for (const when of WHEN) expect(use(when, ui.createUiTabs, { items: [], active: undefined })).toEqual([]);
   });
 
   it('createUiTweakPanel の keys の中も見る', () => {
@@ -108,8 +100,7 @@ describe('値の形', () => {
     ['items の古いキー', ui.createUiAccordion, { items: [{ id: 'a', title: 'A' }] }, '"items" of createUiAccordion must be an array of { key, label, children }'],
     ['大きさに文字列', ui.createUiSplitter, { size: '240px' }, '"size" of createUiSplitter must be a number'],
   ] as [string, unknown, object, string][])('%s', (_name, create, props, expected) => {
-    expect(draw(create, props).join('\n')).toContain(expected);
-    expect(use('作るとき', create, props).join('\n')).toContain(expected);
+    for (const when of whens(create)) expect(use(when, create, props).join('\n')).toContain(expected);
   });
 
   it('関数で渡した値は、形を見ない (描くときに呼ばれる値)', () => {

@@ -1,19 +1,19 @@
 // 部品の指定は、ふつうのオブジェクトと同じように読み書きできる (設計書 §72)。
 //   読む:   s.dlg.open
-//   変える: s.dlg.open = true   (s.dlg({ open: true }) と同じ入口を通る)
+//   変える: s.dlg.open = true   (部品を変える書き方は、これ 1 つ。2.0.0-alpha.57)
 //   消す:   delete s.dlg.width
 // メソッド (openAt・show など) と、関数がもともと持つ name・length は、指定と取り違えない。
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { bindSelect } from '../../src/ui/bind.js';
-import { createDialog, type DialogInstance } from '../../src/ui/dialog.js';
+import { createDialog } from '../../src/ui/dialog.js';
 import { createMenu } from '../../src/ui/menu.js';
 import { createUiTabs } from '../../src/ui/tabs.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
 import * as ui from '../../src/ui/index.js';
 const { createUiAccordion, createUiCollapseBox, createPopover, createUiScrollPane, createUiSplitter, createTheme, createUiTooltip, createUiTweakPanel } = ui;
-import { allowCallToChange, captureConsole } from '../_helpers/console.js';
+import { captureConsole } from '../_helpers/console.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 
 const dialogEl = (): Element | null => document.querySelector('[role="dialog"]');
@@ -68,7 +68,7 @@ describe('読む', () => {
 });
 
 describe('変える', () => {
-  it('代入は、部品を呼んだときと同じ: 描き直し、値が変わったら onXChange に知らせる (reason は api)', () => {
+  it('代入すると、描き直し、値が変わったら onXChange に知らせる (reason は api)', () => {
     setupApp();
     const onOpenChange = vi.fn();
     const app = createApp('#app', { dlg: createDialog({ title: '題', onOpenChange }, '本文') }, () => null);
@@ -79,8 +79,7 @@ describe('変える', () => {
     expect(onOpenChange).toHaveBeenCalledWith(true, { reason: 'api' });
     app.dlg.open = true; // 同じ値なら知らせない
     expect(onOpenChange).toHaveBeenCalledTimes(1);
-    allowCallToChange();
-    app.dlg({ open: false }); // 呼んでも同じ (廃止予定の書き方)
+    app.dlg.open = false;
     expect(onOpenChange).toHaveBeenLastCalledWith(false, { reason: 'api' });
   });
 
@@ -265,53 +264,25 @@ describe('写しは浅いコピー', () => {
   });
 });
 
-// Object.assign(part, { a, b }) と part({ a, b }) (render の外) の違い
-describe('Object.assign と、部品を呼ぶ一括の変更', () => {
-  const make = () => {
+describe('Object.assign: いくつかの指定を一緒に変える', () => {
+  it('描き直しは次の描画の 1 回にまとまる。知らせは、1 つ入れるごとに来る (その時点では、後の指定はまだ前のまま)', async () => {
     setupApp();
     const seen: string[] = [];
     let draws = 0;
     const app = createApp('#app', {
-      dlg: createDialog({
-        title: 'old',
-        // 知らせの中で、ほかの指定がもう変わっているかを見る
-        onOpenChange: (next: boolean) => { seen.push(`${next}:${app.dlg.title}`); },
-      }),
+      dlg: createDialog({ title: 'old', onOpenChange: (next: boolean) => { seen.push(`${next}:${app.dlg.title}`); } }),
     }, () => {
       draws++;
       return null;
     });
-    return { app, seen, draws: () => draws };
-  };
-
-  beforeEach(allowCallToChange); // 部品を呼ぶ書き方は廃止予定。2.0.0 で、この比較ごと消す
-
-  it('どちらも、描き直しは次の描画の 1 回にまとまり、onOpenChange は 1 回', async () => {
-    for (const change of [
-      (d: DialogInstance) => d({ open: true, title: 'new' }),
-      (d: DialogInstance) => Object.assign(d, { open: true, title: 'new' }),
-    ]) {
-      const { app, seen, draws } = make();
-      await flush();
-      const before = draws();
-      change(app.dlg);
-      expect(draws()).toBe(before); // その場では描かない
-      await flush();
-      expect(draws()).toBe(before + 1);
-      expect(seen).toHaveLength(1);
-      expect({ ...app.dlg }).toMatchObject({ open: true, title: 'new' });
-      app.unmount();
-    }
-  });
-
-  it('違いは知らせの時点: 呼ぶと全部を入れてから知らせ、Object.assign は 1 つ入れるごとに知らせる', async () => {
-    const a = make();
-    a.app.dlg({ open: true, title: 'new' });
-    expect(a.seen).toEqual(['true:new']); // title も入ったあと
-    a.app.unmount();
-    const b = make();
-    Object.assign(b.app.dlg, { open: true, title: 'new' });
-    expect(b.seen).toEqual(['true:old']); // open の知らせの時点では、title はまだ前のまま
-    b.app.unmount();
+    await flush();
+    const before = draws;
+    Object.assign(app.dlg, { open: true, title: 'new' });
+    expect(draws).toBe(before); // その場では描かない
+    await flush();
+    expect(draws).toBe(before + 1);
+    expect(seen).toEqual(['true:old']);
+    expect({ ...app.dlg }).toMatchObject({ open: true, title: 'new' });
+    app.unmount();
   });
 });

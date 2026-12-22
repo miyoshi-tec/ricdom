@@ -134,8 +134,8 @@ describe('createUiSplitter: 描くたびに open を渡す (アプリが状態�
     split!.open = false; // render の外からの変更も onOpenChange に届く
     expect(calls).toEqual([false, false]);
     await flush();
-    // アプリが open を変えない限り見た目は変わらない (次の描画で、渡した値に戻る)
-    expect(split!.open).toBe(true);
+    // 代入は部品が持っている値を変える。アプリが open を渡している間、見た目は渡した値のまま
+    expect(split!.open).toBe(false);
     expect(app.querySelector('.ric-splitter')!.className).not.toContain('ric-splitter--collapsed');
 
     handle.nav = false;
@@ -145,19 +145,19 @@ describe('createUiSplitter: 描くたびに open を渡す (アプリが状態�
 });
 
 describe('createUiSplitter: 大きさ', () => {
-  it('size は minSize / maxSize に収めて描く (props.size は渡した値のまま)', async () => {
+  it('size は minSize / maxSize に収めて描く (部品の size は代入した値のまま)', async () => {
     const app = setupApp();
     let split: ReturnType<typeof createUiSplitter>;
     const state = { size: 500 };
     const handle = createApp('#app', state, (s) => (split ? split({ size: s.size, minSize: 50, maxSize: 200 }) : null));
-    split = place(handle, createUiSplitter());
+    split = place(handle, createUiSplitter({ size: 700 }));
     await flush();
 
     const side = () => app.querySelector('.ric-splitter__side') as HTMLElement;
     const divider = () => app.querySelector('.ric-splitter__divider')!;
     expect(side().style.flexBasis).toBe('200px');
     expect(divider().getAttribute('aria-valuenow')).toBe('200');
-    expect(split!.size).toBe(500);
+    expect(split!.size).toBe(700); // 描くときに渡した値ではなく、部品が持っている値
     handle.size = 10;
     await flush();
     expect(side().style.flexBasis).toBe('50px');
@@ -165,7 +165,6 @@ describe('createUiSplitter: 大きさ', () => {
     handle.size = 120;
     await flush();
     expect(side().style.flexBasis).toBe('120px');
-    expect(split!.size).toBe(120);
   });
 
   it('矢印キー: 部品が大きさを持てば変わり、描くたびに size を渡していれば onSizeChange だけが呼ばれる', async () => {
@@ -183,7 +182,7 @@ describe('createUiSplitter: 大きさ', () => {
     await flush();
     expect(calls).toEqual([110, 110]);
     expect(own!.size).toBe(110);
-    expect(held!.size).toBe(100);
+    expect(held!.size).toBe(240); // 部品が持っている値 (既定) は変わらない
     const dividers = app.querySelectorAll('.ric-splitter__divider');
     expect(dividers[0]!.getAttribute('aria-valuenow')).toBe('110');
     expect(dividers[1]!.getAttribute('aria-valuenow')).toBe('100');

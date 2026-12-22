@@ -95,17 +95,17 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     await flush();
 
     // フォーカス不可能なラベル (span) 相当の要素から開くケースの再現: 開く直前に
-    // 「たまたまフォーカスされていた無関係な要素」(数値入力等) がある状態で (dlg({ open: true })) する。
+    // 「たまたまフォーカスされていた無関係な要素」(数値入力等) がある状態で開く。
     const unrelated = app.querySelector('#unrelated') as HTMLInputElement;
     unrelated.focus();
     expect(document.activeElement).toBe(unrelated);
 
-    dlg({ open: true, returnFocus: false });
+    Object.assign(dlg, { open: true, returnFocus: false });
     await dialogOpened();
     expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
     expect(document.activeElement).not.toBe(unrelated); // 開いた時点でダイアログ内へ移動済み
 
-    (dlg({ open: false }));
+    dlg.open = false;
     await dialogClosed();
     expect(app.querySelector('[role="dialog"]:not([inert])')).toBeNull();
     // 復帰しない = 無関係な要素 (unrelated) へは絶対に戻らない。ダイアログの DOM が
@@ -125,11 +125,11 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     const target = app.querySelector('#explicit-target') as HTMLElement;
     unrelated.focus();
 
-    dlg({ open: true, returnFocus: target });
+    Object.assign(dlg, { open: true, returnFocus: target });
     await dialogOpened();
     expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
 
-    (dlg({ open: false }));
+    dlg.open = false;
     await dialogClosed();
     expect(document.activeElement).toBe(target);
   });
@@ -145,10 +145,10 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     const target = app.querySelector('#explicit-target') as HTMLElement;
     unrelated.focus();
 
-    dlg({ open: true, returnFocus: target });
+    Object.assign(dlg, { open: true, returnFocus: target });
     await dialogOpened();
     expect(dlg.returnFocus).toBe(target); // 開いている間は持っている
-    dlg({ open: false });
+    dlg.open = false;
     await dialogClosed();
     expect(document.activeElement).toBe(target);
     expect(dlg.returnFocus).toBeUndefined(); // 使ったら忘れる
@@ -156,9 +156,9 @@ describe('実ブラウザ: createDialog の focus trap', () => {
 
     // 次は returnFocus を渡さずに開く: 前の要素ではなく、開く直前にフォーカスのあった要素へ戻る
     unrelated.focus();
-    dlg({ open: true });
+    dlg.open = true;
     await dialogOpened();
-    dlg({ open: false });
+    dlg.open = false;
     await dialogClosed();
     expect(document.activeElement).toBe(unrelated);
   });
@@ -170,9 +170,9 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     const unrelated = app.querySelector('#unrelated') as HTMLInputElement;
     for (let i = 0; i < 2; i++) {
       unrelated.focus();
-      dlg({ open: true });
+      dlg.open = true;
       await dialogOpened();
-      dlg({ open: false });
+      dlg.open = false;
       await dialogClosed();
       expect(dlg.returnFocus).toBe(false);
       expect(document.activeElement).toBe(document.body);
@@ -195,9 +195,9 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     expect(gone.isConnected).toBe(false);
 
     unrelated.focus();
-    dlg({ open: true, returnFocus: gone });
+    Object.assign(dlg, { open: true, returnFocus: gone });
     await dialogOpened();
-    dlg({ open: false });
+    dlg.open = false;
     await dialogClosed();
     expect(document.activeElement).toBe(unrelated);
     expect(dlg.returnFocus).toBeUndefined(); // 無視した要素も、閉じたら忘れる
@@ -215,12 +215,12 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     const unrelated = app.querySelector('#unrelated') as HTMLInputElement;
     const row = app.querySelector('#row-button') as HTMLElement;
     unrelated.focus();
-    dlg({ open: true, returnFocus: row });
+    Object.assign(dlg, { open: true, returnFocus: row });
     await dialogOpened();
     handle.row = false; // 開いている間に、行が消える
     handle.renderNow();
     expect(row.isConnected).toBe(false);
-    dlg({ open: false });
+    dlg.open = false;
     await dialogClosed();
     expect(document.activeElement).toBe(unrelated);
     expect(dlg.returnFocus).toBeUndefined();
@@ -231,9 +231,9 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     await flush();
 
     (app.querySelector('#unrelated') as HTMLInputElement).focus();
-    dlg({ open: true });
+    dlg.open = true;
     await dialogOpened();
-    dlg({ open: false, returnFocus: app.querySelector('#target')! });
+    Object.assign(dlg, { open: false, returnFocus: app.querySelector('#target')! });
     await dialogClosed();
     expect(document.activeElement).toBe(app.querySelector('#target'));
   });
@@ -328,9 +328,9 @@ describe('実ブラウザ: createDialog の focus trap', () => {
     const unrelated = app.querySelector('#unrelated') as HTMLInputElement;
     unrelated.focus();
 
-    (dlg({ open: true }));
+    dlg.open = true;
     await dialogOpened();
-    (dlg({ open: false }));
+    dlg.open = false;
     await dialogClosed();
     expect(document.activeElement).toBe(unrelated);
   });

@@ -134,7 +134,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
   const titleId = `ricdom-dialog-title-${id}`;
   const bodyId = `ricdom-dialog-body-${id}`;
   const guard: AttachGuard = createAttachGuard('createDialog', { topLayer: true, args, lazy: ['children'] });
-  const openValue = createPartValue(guard, 'open', false);
+  const openValue = createPartValue(guard, 'open', () => false)();
 
   // entered: 開く処理 (背景の inert・初期フォーカス) を済ませたか。openValue との差を renderPortal で見て、
   // 開く・閉じるの処理をする。状態を部品が持つときも、アプリが持つときも、同じ 1 本の経路を通る。
@@ -277,14 +277,10 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     z: BASE_Z,
   };
 
-  // 画面に場所が無い (本体は portal に出る)。render で呼ばれたら、開発用のビルドで知らせる
+  // 画面に場所が無い (本体は portal に出る)。描く関数の代わりに、代わりにどう書くかを渡す
   const inst = guard.part<DialogInstance, DialogProps>(
     (bakedDevMode ?? isDevMode()) && { title: 'any', actions: 'array', open: 'boolean', onOpenChange: 'function', width: 'any', returnFocus: 'any', closeLabel: 'string', children: 'any' },
-    () => {
-      // 式の形にすると、製品用のビルドで文ごと消える
-      (bakedDevMode ?? isDevMode()) && guard.noPlace('give its props and content when you make it, and open it with s.key.open = true from your button.');
-      return null;
-    },
+    (bakedDevMode ?? isDevMode()) && 'give its props and content when you make it, and open it with s.key.open = true from your button.',
   );
 
   inst.renderPortal = (): RicNode => {
@@ -297,7 +293,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     const width = props.width;
     returnFocusLast = props.returnFocus;
 
-    const open = openValue.read();
+    const open = openValue.get();
     if (open && !entered) enter();
     if (!open && entered) leave();
     if (open) pushLayer(layer);

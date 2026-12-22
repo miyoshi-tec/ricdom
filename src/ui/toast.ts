@@ -52,7 +52,7 @@ export interface ToastProps {
   closeLabel?: string;
 }
 
-/** 画面に場所が無いので、render では呼ばない (呼ぶと、開発用のビルドが知らせる。何も描かない) */
+/** 画面に場所が無いので、render では呼ばない (呼んでも何も描かない) */
 export interface ToastInstance extends Component<ToastProps> {
   show: (msg: string, options?: ToastShowOptions) => void;
   /** 出ている toast を全部、✕ と同じ形で閉じる (閉じる動きのあと外れる)。閉じる途中の物はそのまま (2.0.0-alpha.54) */
@@ -96,11 +96,10 @@ export const createToast: (...args: CreateArgs<ToastProps>) => ToastInstance = (
     guard.host?.notify();
   };
 
-  const inst = guard.part<ToastInstance, ToastProps>((bakedDevMode ?? isDevMode()) && { closeLabel: 'string' }, () => {
-    // 開発用のビルドだけ (式の形にすると、製品用のビルドで文ごと消える)
-    (bakedDevMode ?? isDevMode()) && guard.noPlace('show a message with s.key.show(text).');
-    return null;
-  });
+  const inst = guard.part<ToastInstance, ToastProps>(
+    (bakedDevMode ?? isDevMode()) && { closeLabel: 'string' },
+    (bakedDevMode ?? isDevMode()) && 'show a message with s.key.show(text).', // 描く関数の代わりに、代わりにどう書くか
+  );
 
   inst.renderPortal = (): RicNode => {
     if (!guard.host || items.length === 0) return null;

@@ -69,12 +69,12 @@ export const createPopover: (...args: CreateArgs<PopoverProps, RicNode, 'open'>)
 
   menu.bindOpen(guard.props);
 
-  // 画面に場所が無い (開く場所は openAt で渡す)。中身と、リスナーの付け外しは renderPortal で行う
-  const inst = guard.part<PopoverInstance, PopoverProps>((bakedDevMode ?? isDevMode()) && { open: 'boolean', onOpenChange: 'function', children: 'any' }, () => {
-    // render で呼ばれたら、開発用のビルドで知らせる (式の形にすると、製品用のビルドで文ごと消える)
-    (bakedDevMode ?? isDevMode()) && guard.noPlace('give its content when you make it (a function (s) => content follows the state), and open it with s.key.openAt(element) from your button.');
-    return null;
-  });
+  // 画面に場所が無い (開く場所は openAt で渡す)。中身と、リスナーの付け外しは renderPortal で行う。
+  // 描く関数の代わりに、代わりにどう書くかを渡す
+  const inst = guard.part<PopoverInstance, PopoverProps>(
+    (bakedDevMode ?? isDevMode()) && { open: 'boolean', onOpenChange: 'function', children: 'any' },
+    (bakedDevMode ?? isDevMode()) && 'give its content when you make it (a function (s) => content follows the state), and open it with s.key.openAt(element) from your button.',
+  );
 
   inst.renderPortal = (): RicNode => {
     const h = guard.ensure();

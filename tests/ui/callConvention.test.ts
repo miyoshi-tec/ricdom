@@ -4,7 +4,7 @@ import { createApp } from '../../src/app.js';
 import * as ui from '../../src/ui/index.js';
 import { createUiMdEditor } from '../../src/mdEditor/index.js';
 import { warnHljsMissing } from '../../src/ui/internal/hljs.js';
-import { allowCallToChange, captureConsole } from '../_helpers/console.js';
+import { captureConsole } from '../_helpers/console.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 import type { RicNode } from '../../src/types.js';
 
@@ -68,17 +68,13 @@ describe('子を取る、状態を持つ部品', () => {
     'props の中の children': (p, props) => p({ ...props, children: [{ tag: 'b', children: ['abc'] }] }),
   };
   const pairs = (names: string[]) => names.flatMap((c) => Object.keys(forms).map((f) => [c, f] as const));
-  // 画面に場所の無い部品も、render で呼んで子を渡せば同じ受け取り方をする (動きは変わらない)。
-  // そのとき開発用のビルドは「render で呼ばなくてよい」と 1 回知らせる (tests/ui/partsNoPlace.test.ts)
-  it.each(pairs(Object.keys(cases)))('%s: 描くときに %s', async (name, form) => {
-    const warn = captureConsole('warn');
+  // 画面に場所の無い部品は、描くときに子を渡せない (エラー。tests/ui/callOutsideRender.test.ts)
+  it.each(pairs(Object.keys(cases).filter((name) => !cases[name]!.open)))('%s: 描くときに %s', async (name, form) => {
     setupApp();
-    const { create, props, open } = cases[name]!;
+    const { create, props } = cases[name]!;
     const app = createApp('#app', { part: create() as AnyFn }, (s) => forms[form]!(s.part, props) as RicNode);
-    open?.(app.part as never);
     await flush();
     expect(document.querySelector('#app b')?.textContent).toBe('abc');
-    expect(warn.messages()).toEqual(open ? [expect.stringContaining(`ricdom: render calls a ${name}() component that has no place on the page.`)] : []);
     app.unmount();
   });
 
@@ -92,13 +88,11 @@ describe('子を取る、状態を持つ部品', () => {
     app.unmount();
   });
 
-  // 廃止予定の書き方 (2.0.0 で削除)。それまでは、作るとき・描くときと同じ受け取り方をする
-  it.each(pairs(Object.keys(cases)))('%s: render の外で変えるときに %s', async (name, form) => {
-    allowCallToChange();
+  it.each(Object.keys(cases))('%s: children に代入して変える', async (name) => {
     setupApp();
     const { create, props, open } = cases[name]!;
     const app = createApp('#app', { part: create(props, '前の子') as AnyFn }, (s) => (open ? null : (s.part() as RicNode)));
-    expect(forms[form]!(app.part, {})).toBeNull(); // render の外では、変えるだけで何も返さない
+    (app.part as unknown as { children: unknown }).children = [{ tag: 'b', children: ['abc'] }];
     open?.(app.part as never);
     await flush();
     expect(document.querySelector('#app b')?.textContent).toBe('abc');
@@ -175,7 +169,7 @@ describe('型テスト: 部品の props', () => {
       ui.createPopover({ open: (s) => !!s.on });
       // @ts-expect-error -- 変えるときも同じ
       ui.createPopover()({ open: () => true });
-      // 指定は、プロパティに代入しても変えられる (dlg({ open: true }) と同じ)
+      // 変えるのは、プロパティへの代入
       dlg.open = true;
       // @ts-expect-error -- open() は無い
       dlg.open();

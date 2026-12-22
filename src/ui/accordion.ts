@@ -59,21 +59,23 @@ let nextAccordionId = 0;
 export const createUiAccordion: (...args: CreateArgs<AccordionProps>) => AccordionInstance = (...args: unknown[]) => {
   const fid = ++nextAccordionId;
   const guard: AttachGuard = createAttachGuard('createUiAccordion', { args });
-  const openValue = createPartValue<string[]>(guard, 'value', []);
+  const none: string[] = []; // 既定。部品ごとに 1 つ (読むたびに同じ配列を返す)
+  const valueAt = createPartValue<string[]>(guard, 'value', () => none);
 
   const headerId = (id: string): string => `ricdom-accordion-${fid}-${encodeURIComponent(id)}-header`;
   const panelId = (id: string): string => `ricdom-accordion-${fid}-${encodeURIComponent(id)}-panel`;
 
-  const inst = guard.part<AccordionInstance, AccordionProps>((bakedDevMode ?? isDevMode()) && { items: 'items', multi: 'boolean', value: 'array', onValueChange: 'function' }, (props, _children, host) => {
+  const inst = guard.part<AccordionInstance, AccordionProps>((bakedDevMode ?? isDevMode()) && { items: 'items', multi: 'boolean', value: 'array', onValueChange: 'function' }, (props, _children, host, given) => {
     const { items = [], multi = true } = props;
-    const open = openValue.read(); // 開いている項目の key の配列 (tabs と同じ value)
+    const here = valueAt(given);
+    const open = here.get(); // 開いている項目の key の配列 (tabs と同じ value)
 
     return div(
       { class: 'ric-accordion', 'data-ricdom-role': UI_ROLE.accordion },
-      items.map(({ key, label, children: given }) => {
+      items.map(({ key, label, children: content }) => {
         const isItemOpen = open.includes(key);
         // 中身は、開いているときだけ作る。閉じている間は島にして、最後に開いていたときの中身のまま止める (§85.4)
-        const itemChildren = isItemOpen ? now(given, host) : null;
+        const itemChildren = isItemOpen ? now(content, host) : null;
         return div(
           { class: 'ric-accordion__item', 'data-ricdom-role': UI_ROLE.accordionItem },
           button(
@@ -85,8 +87,8 @@ export const createUiAccordion: (...args: CreateArgs<AccordionProps>) => Accordi
               'aria-controls': panelId(key),
               // multi: false は、押したパネル以外をすべて閉じる
               onclick: () => {
-                const now = openValue.get();
-                openValue.change(now.includes(key) ? now.filter((k) => k !== key) : multi ? [...now, key] : [key], { key });
+                const now = here.get();
+                here.change(now.includes(key) ? now.filter((k) => k !== key) : multi ? [...now, key] : [key], { key });
               },
             },
             span({ class: 'ric-accordion__title', 'data-ricdom-role': UI_ROLE.accordionTitle }, now(label, host)),

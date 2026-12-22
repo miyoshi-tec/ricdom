@@ -179,12 +179,8 @@ export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => Me
 
   const inst = guard.part<MenuInstance, MenuProps>(
     (bakedDevMode ?? isDevMode()) && { closeOnSelect: 'boolean', open: 'boolean', onOpenChange: 'function', children: 'any' },
-    () => {
-      // 画面に場所が無い (開く場所は openAt で渡す)。render で呼ばれたら、開発用のビルドで知らせる
-      // (式の形にすると、製品用のビルドで文ごと消える)
-      (bakedDevMode ?? isDevMode()) && guard.noPlace('give its items when you make it (a function (s) => items follows the state), and open it with s.key.openAt(element) from your button.');
-      return null;
-    },
+    // 画面に場所が無い (開く場所は openAt で渡す)。描く関数の代わりに、代わりにどう書くかを渡す
+    (bakedDevMode ?? isDevMode()) && 'give its items when you make it (a function (s) => items follows the state), and open it with s.key.openAt(element) from your button.',
   );
 
   inst.renderPortal = (): RicNode => {

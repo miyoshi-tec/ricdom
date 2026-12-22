@@ -590,16 +590,16 @@ let nextFactoryId = 0;
 export const createUiTweakPanel: (...args: CreateArgs<TweakPanelProps>) => TweakPanelInstance = (...args: unknown[]) => {
   const fid = ++nextFactoryId;
   const guard: AttachGuard = createAttachGuard('createUiTweakPanel', { args });
-  const openValue = createPartValue<string[]>(guard, 'openFolders', []);
+  const none: string[] = []; // 既定。部品ごとに 1 つ (読むたびに同じ配列を返す)
+  const openFoldersAt = createPartValue<string[]>(guard, 'openFolders', () => none);
   const told = new Map<string, Set<string>>();
 
   const known: PropShapes<TweakPanelProps> | false = (bakedDevMode ?? isDevMode()) && {
     title: 'any', data: 'any', keys: 'any', rows: 'array', width: 'any', style: 'any', class: 'any', openFolders: 'array', onOpenFoldersChange: 'function',
   };
-  const inst = guard.part<TweakPanelInstance, TweakPanelProps>(known, (props) => {
+  const inst = guard.part<TweakPanelInstance, TweakPanelProps>(known, (props, _children, _host, given) => {
     const { title, data, keys = {}, rows = [], width, style, class: extraClass } = props;
-    openValue.read();
-    const ctx: FolderCtx = { fid, open: openValue, notify: () => guard.host?.notify(), told };
+    const ctx: FolderCtx = { fid, open: openFoldersAt(given), notify: () => guard.host?.notify(), told };
 
     // data 省略でも keys だけで get 行を宣言できる (パイロット移行の報告 #1)。
     const autoRows = data || Object.keys(keys).length > 0 ? buildRows(data ?? {}, keys, '', ctx) : [];

@@ -1,6 +1,7 @@
 // render の中で呼ぶのは、画面のその場所に何かが出る部品だけ (2.0.0-alpha.48、設計書 §77)。
 // 画面に場所の無い部品 (dialog・menu・popover・toast・theme) は、render で呼ばなくても動く。
-// 呼ぶと、開発用のビルドが「呼ばなくてよい」と 1 回だけ知らせる (動きは変わらない)。
+// 呼ぶと、開発用のビルドが「呼ばなくてよい」と 1 回だけ知らせる (動きは変わらない)。指定や子を渡して呼ぶと、
+// 開発用と製品用の両方でエラーになり、何も変えない (callOutsideRender.test.ts)。
 // その場所に出る部品は、名前に Ui が付く (createUiTabs など。alpha.47 までは createTabs など)。
 // 開くボタン (trigger) は alpha.48 で廃止した。開くボタンはアプリが書き、dialog は s.dlg.open = true、
 // menu と popover は s.key.openAt(ev.currentTarget) で開く。

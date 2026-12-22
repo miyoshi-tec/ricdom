@@ -835,7 +835,7 @@ describe('createUiTweakPanel: folder の openFolders / onOpenFoldersChange', () 
     expect(calls).toEqual([[['outer', 'other'], 'other']]);
     // アプリが渡す値を変えない限り表示は変わらない
     expect(header('other').getAttribute('aria-expanded')).toBe('false');
-    expect(tweak!.openFolders).toEqual(['outer']);
+    expect(tweak!.openFolders).toEqual([]); // 部品が持っている値 (既定) は変わらない
 
     // 開いている folder のクリックは、その folder の path が抜ける
     header('outer').click();
@@ -843,12 +843,12 @@ describe('createUiTweakPanel: folder の openFolders / onOpenFoldersChange', () 
     expect(calls[1]).toEqual([[], 'outer']);
     expect(header('outer').getAttribute('aria-expanded')).toBe('true');
 
-    // 渡す値を差し替えると反映される。props.openFolders も渡した値になる
+    // 渡す値を差し替えると反映される
     open = ['outer', 'other', 'outer.inner'];
     handle.renderNow();
     expect(header('other').getAttribute('aria-expanded')).toBe('true');
     expect(header('outer.inner').getAttribute('aria-expanded')).toBe('true');
-    expect(tweak!.openFolders).toEqual(['outer', 'other', 'outer.inner']);
+    expect(tweak!.openFolders).toEqual([]);
   });
 
   it('描くたびに渡す openFolders は、作るときに渡した openFolders より優先される', async () => {
@@ -858,7 +858,7 @@ describe('createUiTweakPanel: folder の openFolders / onOpenFoldersChange', () 
     const handle = createApp('#app', {}, () => (tweak ? tweak({ data, openFolders: [] }) : null));
     tweak = place(handle, createUiTweakPanel({ openFolders: ['nested'] }));
     await flush();
-    expect(tweak!.openFolders).toEqual([]);
+    expect(tweak!.openFolders).toEqual(['nested']); // 描いても、作るときに渡した値は残っている
     expect((app.querySelector('.ric-tweak-folder__header') as HTMLElement).getAttribute('aria-expanded')).toBe('false');
     expect(app.querySelector('.ric-tweak-folder__body')!.hasAttribute('inert')).toBe(true);
   });

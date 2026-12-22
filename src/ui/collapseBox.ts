@@ -22,7 +22,7 @@
 // 使い方:
 //   置く: createApp('#app', { box: createUiCollapseBox({ open: false }, ...中身) }, …)
 //   描く: s.box()   変える: s.box.open = true
-//   複数 (1 つの部品を行ごとに使う): 描くときに key と open と中身を毎回渡す
+//   複数 (1 つの部品を行ごとに使う): 描くときに、その行の key と open と中身を渡す (渡した物は、その場所だけで使う)
 //     ul(rows.map((r) => s.box({ key: r.id, open: !r.removed }, row(r))))
 
 import type { RicNode } from '../types.js';
@@ -59,7 +59,7 @@ export const createUiCollapseBox: (...args: CreateArgs<CollapseBoxProps, RicNode
   const guard: AttachGuard = createAttachGuard('createUiCollapseBox', { args, lazy: ['children'] });
   const idFor = (key = '_default'): string => `ricdom-collapse-box-${fid}-${encodeURIComponent(key)}`;
 
-  const inst = guard.part<CollapseBoxInstance, CollapseBoxProps>((bakedDevMode ?? isDevMode()) && { key: 'any', open: 'boolean', id: 'string', direction: 'string', children: 'any' }, (props, _children, host) => {
+  const inst = guard.part<CollapseBoxInstance, CollapseBoxProps>((bakedDevMode ?? isDevMode()) && { key: 'any', open: 'boolean', id: 'string', direction: 'string', children: 'any' }, (props, _children, host, given) => {
     const { key = '_default', open = false, id, direction = 'vertical' } = props;
     return div(
       {
@@ -76,7 +76,7 @@ export const createUiCollapseBox: (...args: CreateArgs<CollapseBoxProps, RicNode
         inert: !open,
       },
       // 中身は、開いているときだけ作る。閉じている間は島にして、最後に開いていたときの中身のまま止める (§85.4)
-      div({ class: 'ric-collapse-box__inner', ...(open ? {} : { island: true as const }) }, open ? guard.kids(host) : []),
+      div({ class: 'ric-collapse-box__inner', ...(open ? {} : { island: true as const }) }, open ? guard.kids(host, given) : []),
     );
   });
 

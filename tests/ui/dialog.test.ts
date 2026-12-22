@@ -136,69 +136,41 @@ describe('createDialog: サブパーツの data-ricdom-role (2.0.0-alpha.2、§1
   });
 });
 
-// 2.0.0-alpha.48 から、dialog は render で呼ばなくてよい部品 (アプリが状態を持つなら、作るときに open: (s) => s.show と
-// 関数で渡す。tests/ui/partsNoPlace.test.ts と partsUnified.test.ts)。render で呼んで指定を渡す書き方も動きは変わらず、
-// 開発用のビルドが「呼ばなくてよい」と 1 回知らせる。ここは、その書き方でしか起きない動き (描くたびに渡した値が勝つ) を見る
-describe('createDialog: 描くたびに open を渡す (アプリが状態を持つ)', () => {
+// dialog は render で呼ばない部品なので、アプリが状態を持つなら、作るときに open: (s) => s.show と関数で渡す
+// (tests/ui/partsNoPlace.test.ts。render で呼んで渡すとエラー: callOutsideRender.test.ts)
+describe('createDialog: アプリが値を持つ (open を関数で渡す)', () => {
   it('open で開閉し、onOpenChange に次の値と reason が渡る', async () => {
-    const warn = captureConsole('warn');
     const app = setupApp();
     const calls: [boolean, string][] = [];
-    let dlg: ReturnType<typeof createDialog>;
-    const state = { show: true };
-    const handle = createApp('#app', state, (s) =>
-      dlg
-        ? dlg({
-            open: s.show,
-            onOpenChange: (next, { reason }) => {
-              calls.push([next, reason]);
-              s.show = next;
-            },
-            title: 't',
-          })
-        : null,
-    );
-    dlg = place(handle, createDialog());
+    const dlg = createDialog({
+      title: 't',
+      open: (s: { show: boolean }) => s.show,
+      onOpenChange: (next, { reason }) => {
+        calls.push([next, reason]);
+        handle.show = next;
+      },
+    });
+    const handle = createApp('#app', { show: true, dlg }, () => null);
     await flush();
-
-    const dialogEl = app.querySelector('[role="dialog"]:not([inert])');
-    expect(dialogEl).not.toBeNull();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
 
     app.querySelector('.ric-dialog__close')!.dispatchEvent(new Event('click', { bubbles: true }));
     await flush();
     expect(calls).toEqual([[false, 'close-button']]);
-    expect(warn.messages().length).toBe(1);
-    expect(noPlaceWarnings(warn.messages())).toBe(1);
-    warn.restore();
+    expect(app.querySelector('[role="dialog"]:not([inert])')).toBeNull();
   });
 
-  it('render の外で open を変えても、onOpenChange が来るだけで、次の描画で渡している値に戻る', async () => {
-    const warn = captureConsole('warn');
+  it('アプリが変えなければ、利用者が閉じても開いたまま。onOpenChange だけが来る', async () => {
     const app = setupApp();
     const calls: [boolean, string][] = [];
-    let dlg: ReturnType<typeof createDialog>;
-    const handle = createApp('#app', { show: false }, (s) => (dlg ? dlg({ title: 't', open: s.show, onOpenChange: (next, d) => calls.push([next, d.reason]) }) : null));
-    dlg = place(handle, createDialog());
+    const dlg = createDialog({ title: 't', open: (s: { show: boolean }) => s.show, onOpenChange: (next, d) => calls.push([next, d.reason]) });
+    createApp('#app', { show: true, dlg }, () => null);
     await flush();
-    dlg!.open = false; // 値が変わらないので何も起きない
-    expect(calls).toEqual([]);
-    dlg!.open = true;
+    app.querySelector('.ric-dialog__close')!.dispatchEvent(new Event('click', { bubbles: true }));
     await flush();
-    expect(calls).toEqual([[true, 'api']]);
-    expect(dlg!.open).toBe(false); // アプリが変えなければ開かない
-    expect(app.querySelector('[role="dialog"]:not([inert])')).toBeNull();
-    handle.show = true;
-    await flush();
-    expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
-    dlg!.open = false;
-    expect(calls[1]).toEqual([false, 'api']);
-    await flush();
-    expect(dlg!.open).toBe(true); // アプリが変えなければ閉じない
-    expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
-    expect(app.querySelector('.ric-dialog--open')).not.toBeNull(); // 閉じてもいない
-    expect(warn.messages().length).toBe(1);
-    expect(noPlaceWarnings(warn.messages())).toBe(1);
-    warn.restore();
+    expect(calls).toEqual([[false, 'close-button']]);
+    expect(dlg.open).toBe(true);
+    expect(app.querySelector('.ric-dialog--open:not([inert])')).not.toBeNull();
   });
 });
 
@@ -214,17 +186,12 @@ describe('createDialog: 背景の inert (2.0.0-alpha.43)', () => {
     expect(inert()).toBe(true);
   });
 
-  it('最初の描画から開いていても (描くときに open: true)、背景は inert になる', async () => {
-    // render で呼んで open を渡す書き方 (動きは同じで、開発用のビルドが「呼ばなくてよい」と 1 回知らせる)
-    const warn = captureConsole('warn');
+  it('最初の描画から開いていても (open を関数で渡す)、背景は inert になる', async () => {
     setupApp();
-    createApp('#app', { dlg: createDialog({ title: 't' }) }, (s) => [page, s.dlg({ open: true })]);
+    createApp('#app', { show: true, dlg: createDialog({ title: 't', open: (s: { show: boolean }) => s.show }) }, () => page);
     await flush(50);
     expect(document.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
     expect(inert()).toBe(true);
-    expect(warn.messages().length).toBe(1);
-    expect(noPlaceWarnings(warn.messages())).toBe(1);
-    warn.restore();
   });
 
   it('閉じてすぐ開き直して閉じても、背景の inert が残らない', async () => {

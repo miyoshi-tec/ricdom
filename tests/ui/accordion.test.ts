@@ -188,7 +188,7 @@ describe('createUiAccordion: 描くたびに value を渡す (アプリが状態
     const headers = () => Array.from(app.querySelectorAll('.ric-accordion__header')) as HTMLElement[];
     expect(headers()[0]!.getAttribute('aria-expanded')).toBe('true');
     expect(headers()[1]!.getAttribute('aria-expanded')).toBe('false');
-    expect(acc!.value).toEqual(['a']);
+    expect(acc!.value).toEqual([]); // 読めるのは、部品が持っている値
 
     headers()[1]!.click();
     await flush();

@@ -155,12 +155,11 @@ export const createTheme: (...args: CreateArgs<ThemeProps>) => ThemeInstance = (
       applyTheme(el, opts);
     }
   };
-  // 画面に場所が無い (アプリのマウント先と浮かぶ層に当たる)。render の中で呼ばれたら、開発用のビルドが知らせる
-  const inst = guard.part<ThemeInstance, ThemeProps>((bakedDevMode ?? isDevMode()) && { palette: 'string', style: 'any' }, () => {
-    // 開発用のビルドだけ (式の形にすると、製品用のビルドで文ごと消える)
-    (bakedDevMode ?? isDevMode()) && guard.noPlace('change it with s.key.palette = … (it themes the app wherever it is).');
-    return null;
-  });
+  // 画面に場所が無い (アプリのマウント先と浮かぶ層に当たる)。描く関数の代わりに、代わりにどう書くかを渡す
+  const inst = guard.part<ThemeInstance, ThemeProps>(
+    (bakedDevMode ?? isDevMode()) && { palette: 'string', style: 'any' },
+    (bakedDevMode ?? isDevMode()) && 'change it with s.key.palette = … (it themes the app wherever it is).',
+  );
   // 渡していない指定は持たない (描くときの既定は light)。既定の値で最初から入っているのは、
   // 部品が自分で変えて onXChange で知らせる値だけ (dialog の open など、設計書 §72.4)。テーマは自分では変わらない
   inst.attach = (host) => {

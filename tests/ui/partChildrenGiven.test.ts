@@ -1,5 +1,5 @@
-// 状態を持つ部品の子: 子の引数を書いたら、それが新しい子 (空の配列・null でも)。書かなければ、前の子のまま
-// (2.0.0-alpha.47、設計書 §76、App-B の報告)。
+// 状態を持つ部品の子: 子の引数を書いたら、それが子 (空の配列・null でも)。書かなければ、部品が持っている子
+// (2.0.0-alpha.47、設計書 §76、App-B の報告)。描くときに渡した子は、その描画のその場所だけ (2.0.0-alpha.57)。
 //
 // 前は、部品が受け取る前に子を平らにして見えない値を除いていたので、「子を渡さなかった」と「空の子を
 // 渡した」を区別できなかった。`s.box([])`、`s.box(null)`、`s.box.children = []` は、どれも黙って前の子を
@@ -7,7 +7,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiCollapseBox, createMenu } from '../../src/ui/index.js';
-import { allowCallToChange } from '../_helpers/console.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 import type { RicNode } from '../../src/types.js';
 
@@ -41,7 +40,7 @@ describe('描くときに渡す子', () => {
     expect(el.textContent).toBe('');
   });
 
-  it('子を書かなければ、前の子のまま: s.box()、s.box(props)、s.box(undefined)', async () => {
+  it('子を書かなければ、部品が持っている子: s.box()、s.box(props)、s.box(undefined)', async () => {
     const el = setupApp();
     const app = createApp(el, { n: 0, box: createUiCollapseBox({ open: true }, span('made')) }, (s) =>
       s.n === 0 ? s.box() : s.n === 1 ? s.box({ open: true }) : s.box(undefined),
@@ -56,14 +55,17 @@ describe('描くときに渡す子', () => {
     expect(el.textContent).toBe('made');
   });
 
-  it('展開 (...items) で 0 個になると、子を書かなかったのと同じ (前の子のまま)。JavaScript では区別できない', async () => {
+  it('展開 (...items) で 0 個になると、子を書かなかったのと同じ = 部品が持っている子。前の描画の子は残らない', async () => {
     const el = setupApp();
-    const app = createApp(el, { items: ['a'], box: createUiCollapseBox({ open: true }) }, (s) => s.box(...s.items.map(span)));
+    const app = createApp(el, { items: ['a'], box: createUiCollapseBox({ open: true }), made: createUiCollapseBox({ open: true }, span('made')) }, (s) => [
+      s.box(...s.items.map(span)), s.made(...s.items.map(span)),
+    ]);
     await flush();
-    expect(el.textContent).toBe('a');
+    const texts = (): (string | null)[] => [...el.querySelectorAll('.ric-collapse-box')].map((b) => b.textContent);
+    expect(texts()).toEqual(['a', 'a']);
     app.items = [];
     await flush();
-    expect(el.textContent).toBe('a');
+    expect(texts()).toEqual(['', 'made']);
   });
 
   it('props の中の children も、渡した子: s.box({ children: [] })', async () => {
@@ -79,7 +81,7 @@ describe('描くときに渡す子', () => {
   });
 });
 
-describe('render の外で渡す子', () => {
+describe('作るときの子と、代入した子', () => {
   it('s.box.children = [] で中身が空になる', async () => {
     const el = setupApp();
     const app = createApp(el, { box: createUiCollapseBox({ open: true }) }, (s) => s.box());
@@ -91,23 +93,15 @@ describe('render の外で渡す子', () => {
     expect(el.textContent).toBe('');
   });
 
-  it('s.box([]) と s.box({}, []) で中身が空になる。s.box({ open: true }) では子は変わらない', async () => {
+  it('s.box.open = true では子は変わらない。children への代入は、配列でなくてもよい', async () => {
     const el = setupApp();
-    const app = createApp(el, { box: createUiCollapseBox({ open: true }, span('x')) }, (s) => s.box());
-    await flush();
-    allowCallToChange(); // 部品を呼んで変える書き方は廃止予定 (2.0.0 で削除)。それまでは、子の受け取り方は代入と同じ
-    app.box({ open: true });
+    const app = createApp(el, { box: createUiCollapseBox({ open: false }, span('x')) }, (s) => s.box());
+    app.box.open = true;
     await flush();
     expect(el.textContent).toBe('x');
-    app.box([]);
-    await flush();
-    expect(el.textContent).toBe('');
-    app.box(span('y'));
+    app.box.children = span('y') as never;
     await flush();
     expect(el.textContent).toBe('y');
-    app.box({}, []);
-    await flush();
-    expect(el.textContent).toBe('');
   });
 
   it('作るときに空の配列を渡しても、ふつうに作れる', async () => {
