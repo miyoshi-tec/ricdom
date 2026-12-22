@@ -43,7 +43,7 @@ describe('ricdom-ui.css: 大きさを指定した箱は border-box', () => {
   it('前提: 走査が機能している (規則が十分にあり、既知の規則を拾えている)', () => {
     expect(rules.length).toBeGreaterThan(150);
     expect(borderBoxSelectors.has('.ric-input')).toBe(true);
-    expect(borderBoxSelectors.has('.ric-popup__body')).toBe(true);
+    expect(borderBoxSelectors.has('.ric-menu')).toBe(true);
   });
 
   it('寸法と padding / 枠線を同じ規則で指定しているセレクタは、box-sizing: border-box を持つ', () => {

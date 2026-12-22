@@ -25,7 +25,6 @@ interface TestRangeValueSpan {
 interface TestRangeNode {
   tag: string;
   class: string;
-  'data-ricdom-role'?: string;
   children: [TestRangeInputNode, TestRangeValueSpan];
   [key: string]: unknown;
 }
@@ -35,7 +34,6 @@ describe('uiRange', () => {
     const node = uiRange() as unknown as TestRangeNode;
     expect(node.tag).toBe('div');
     expect(node.class).toBe('ric-range');
-    expect(node['data-ricdom-role']).toBe('range');
     const [input, span] = node.children;
     expect(input.tag).toBe('input');
     expect(input.type).toBe('range');

@@ -53,7 +53,7 @@
 import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
 import { type AttachGuard, type Component, checkProps, type CreateArgs, createAttachGuard, createPartValue, type PartValue, type PropShapes } from './internal/component.js';
 import { styleToObject } from '../normalize.js';
-import { bakedDevMode, isDevMode, UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
 import { uiIcon } from './icon.js';
 import { uiInput } from './input.js';
 import { uiRange } from './range.js';
@@ -78,10 +78,10 @@ const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 const RGBA_COLOR_RE = /^rgba?\s*\(/;
 
 /** 値から推論されるコントロールの種別。 */
-export type TweakInferredType = 'checkbox' | 'number' | 'color' | 'text' | 'folder' | 'json';
+type TweakInferredType = 'checkbox' | 'number' | 'color' | 'text' | 'folder' | 'json';
 
 // v1 の infer_type に当たる。
-/** 行の type 明示指定が無いとき、値から UI コントロール種別を推論する。 */
+/** 行の type 明示指定が無いとき、値から UI コントロール種別を推論する (公開しない。2.0.0-alpha.57 まで公開していた)。 */
 export const inferTweakType = (value: unknown): TweakInferredType => {
   if (typeof value === 'boolean') return 'checkbox';
   if (typeof value === 'number') return 'number';
@@ -110,7 +110,7 @@ export type TweakRowType = 'number' | 'range' | 'checkbox' | 'text' | 'select' |
 export interface TweakKeyOverride {
   /** 表示ラベル (省略時はプロパティ名) */
   label?: string;
-  /** leaf 行の種別を明示指定 (省略時は inferTweakType) */
+  /** leaf 行の種別を明示指定 (省略時は値から決まる) */
   type?: TweakRowType;
   min?: number;
   max?: number;
@@ -127,7 +127,7 @@ export interface TweakKeyOverride {
    * 開閉矢印の間に出す要約 (例: 中身の現在値 `'M2.5 / 24T'`)。開くと消える。幅が足りなければ
    * ラベルは全文を保ち、要約が省略記号 (…) で切れる。装飾的な重複情報なので `aria-hidden="true"`
    * (スクリーンリーダー/ヘッダのアクセシブル名には含まれない)。文字列か RicNode。
-   * `null`/`undefined`/空文字なら何も出さない。`data-ricdom-role="tweak-folder-summary"`。
+   * `null`/`undefined`/空文字なら何も出さない。クラスは `ric-tweak-folder__summary`。
    */
   summary?: string | RicNode;
   /** folder の子プロパティに対する再帰的な上書き */
@@ -204,13 +204,7 @@ interface RowArgs {
 // text/select/radiobutton/color/計算値、全ての行コンテナに付与する。checkbox 行だけは
 // uiCheckbox 自体が <label> を内蔵するため row 側にラベル span が無い (JSDoc/SPEC 明記)。
 //
-// **role 棚卸しでの見送り (#2、2.0.0-alpha.8)**: `.ric-tweak-row__label` / `.ric-tweak-folder__label` /
-// `.ric-tweak-row__json` / 出所不明にならない `<legend>` は role を追加しなかった。
-// dialog/toast/tweak パネルのタイトルと違い、これらは「行/folder ごとに繰り返される
-// 装飾的サブパーツ」で、親の行/folder 自体が既に一意なフック (`[data-ricdom-tweak-key="..."]`
-// または `data-ricdom-role="tweak-folder"`) を持つため、`[data-ricdom-tweak-key="x"]
-// .ric-tweak-row__label` のようにクラスセレクタと組み合わせれば十分掴める。全 leaf row に
-// role を増やすと粒度が細かすぎて一貫性の割に得るものが小さいと判断した。
+// 行の中の名前などは `[data-ricdom-tweak-key="x"] .ric-tweak-row__label` のように、クラスと組み合わせて指せる。
 //
 // 行の key (2.0.0-alpha.56): 打っている途中に、前の行が増減することがある (打った数で `keys` の行を出し分けるなど)。
 // 行を位置で照合すると、フォーカスのある欄がとなりの行の欄に変わり、続けて打った数が別の値に入った。
@@ -218,7 +212,6 @@ interface RowArgs {
 const rowKey = (path: string): string => `ricdom-tweak:${path}`;
 const rowHookAttrs = (path: string): Record<string, string> => ({
   key: rowKey(path),
-  'data-ricdom-role': UI_ROLE.tweakRow,
   'data-ricdom-tweak-key': path,
 });
 
@@ -441,7 +434,6 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
     {
       key: rowKey(path),
       class: 'ric-tweak-folder',
-      'data-ricdom-role': UI_ROLE.tweakFolder,
       // leaf 行と同じ安定フック (dot 連結のキー鎖。alpha.23 で folder にも付与)。
       'data-ricdom-tweak-key': path,
     },
@@ -449,7 +441,6 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
       {
         type: 'button',
         class: `ric-tweak-folder__header${isOpen ? ' ric-tweak-folder__header--open' : ''}`,
-        'data-ricdom-role': UI_ROLE.tweakFolderHeader,
         id: headerId,
         'aria-expanded': isOpen ? 'true' : 'false',
         'aria-controls': bodyId,
@@ -461,14 +452,13 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
       span({ class: 'ric-tweak-folder__label' }, label),
       // 閉じている間だけ出す要約 (装飾的な重複情報なので aria-hidden)。
       ...(showSummary
-        ? [span({ class: 'ric-tweak-folder__summary', 'data-ricdom-role': UI_ROLE.tweakFolderSummary, 'aria-hidden': 'true' }, summary)]
+        ? [span({ class: 'ric-tweak-folder__summary', 'aria-hidden': 'true' }, summary)]
         : []),
       uiIcon(CHEVRON_DOWN, { size: '1em', class: 'ric-tweak-folder__arrow' }),
     ),
     div(
       {
         class: `ric-tweak-folder__body${isOpen ? ' ric-tweak-folder__body--open' : ''}`,
-        'data-ricdom-role': UI_ROLE.tweakFolderBody,
         id: bodyId,
         role: 'region',
         'aria-labelledby': headerId,
@@ -612,15 +602,14 @@ export const createUiTweakPanel: (...args: CreateArgs<TweakPanelProps>) => Tweak
 
     return div(
       {
-        class: mergeClass('ric-tweak', extraClass),
-        'data-ricdom-role': UI_ROLE.tweakPanel,
+        class: mergeClass('ric-tweak-panel', extraClass),
         // range のドラッグ中にネイティブ DnD が始まるのを抑止 (v1 継承)
         ondragstart: (ev: DragEvent) => {
           ev.preventDefault();
         },
         ...(Object.keys(mergedStyle).length ? { style: mergedStyle } : {}),
       },
-      ...(title != null ? [div({ key: 'ricdom-tweak', class: 'ric-tweak__title', 'data-ricdom-role': UI_ROLE.tweakTitle }, title)] : []),
+      ...(title != null ? [div({ key: 'ricdom-tweak', class: 'ric-tweak-panel__title' }, title)] : []),
       ...autoRows,
       ...rows,
     );

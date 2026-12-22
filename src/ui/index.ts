@@ -15,7 +15,6 @@ export const version: string = typeof __RICDOM_VERSION__ === 'string' ? __RICDOM
 export { applyTheme, createTheme, palettes } from './theme.js';
 export type { ThemeName, ThemeProps, ThemeInstance } from './theme.js';
 
-export { buildStylesheet } from './cssTemplates.js';
 export { injectStyles } from './injectStyles.js';
 
 export { uiButton } from './button.js';
@@ -109,7 +108,7 @@ export { createPopover } from './popover.js';
 export type { PopoverProps, PopoverInstance } from './popover.js';
 
 // ── パラメータ調整パネル ──
-export { createUiTweakPanel, inferTweakType } from './tweakPanel.js';
-export type { TweakPanelProps, TweakPanelInstance, TweakKeyOverride, TweakKeys, TweakRowType, TweakInferredType } from './tweakPanel.js';
+export { createUiTweakPanel } from './tweakPanel.js';
+export type { TweakPanelProps, TweakPanelInstance, TweakKeyOverride, TweakKeys, TweakRowType } from './tweakPanel.js';
 
 export type { Component, Host } from './internal/component.js';

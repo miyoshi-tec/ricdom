@@ -141,7 +141,7 @@ describe('実ブラウザ: createUiTooltip はフォーカスでも出る (2.0.0
   it('unmount すると、フォーカスが動いてもツールチップは出ない (document のリスナーを外している)', async () => {
     const { handle } = await mount();
     handle.unmount();
-    document.body.innerHTML = '<span class="ric-tooltip" data-ricdom-role="tooltip-trigger"><button id="t2">x</button></span>';
+    document.body.innerHTML = '<span class="ric-tooltip"><button id="t2">x</button></span>';
     document.getElementById('t2')!.focus();
     await new Promise((r) => setTimeout(r, 100));
     expect(popup()).toBeNull();

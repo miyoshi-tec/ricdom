@@ -55,7 +55,7 @@ describe('injectStyles', () => {
     expect(css).toContain('.ric-button');
     expect(css).toContain('.ric-input');
     expect(css).toContain('.ric-dialog');
-    expect(css).toContain('.ric-popup__body');
+    expect(css).toContain('.ric-menu');
     expect(css).toContain('.ric-toast__item');
     expect(css).toContain('.ric-tooltip__popup');
   });

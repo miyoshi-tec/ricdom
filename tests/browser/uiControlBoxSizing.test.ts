@@ -85,14 +85,14 @@ describe('実ブラウザ: width:100% の部品は border-box で親からはみ
         children: [
           uiButton('OK'),
           // popup の項目は consumer が渡す任意要素 (div のこともある) に class が付く
-          { tag: 'div', class: 'ric-popup__item', children: ['item'] },
+          { tag: 'div', class: 'ric-menu__item', children: ['item'] },
           { tag: 'button', class: 'ric-accordion__header', children: ['A'] },
           { tag: 'button', class: 'ric-tweak-folder__header', children: ['F'] },
         ],
       }));
       await flush();
 
-      for (const sel of ['.ric-button', '.ric-popup__item', '.ric-accordion__header', '.ric-tweak-folder__header']) {
+      for (const sel of ['.ric-button', '.ric-menu__item', '.ric-accordion__header', '.ric-tweak-folder__header']) {
         const el = app.querySelector(sel) as HTMLElement;
         expect(getComputedStyle(el).boxSizing, `${sel} box-sizing`).toBe('border-box');
         expect(el.getBoundingClientRect().width, `${sel} の外形幅`).toBeLessThanOrEqual(CONTAINER_W + 0.01);

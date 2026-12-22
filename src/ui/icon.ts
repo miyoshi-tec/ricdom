@@ -34,7 +34,7 @@
 
 import { styleToObject } from '../normalize.js';
 import type { AttrsOf, RicNode } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 // descriptor の型は `ricdom/icons` の `IconDescriptor` を type-only import してそのまま使う
 // (旧 `UiIconDescriptor` は構造的に同一の重複定義だったため一本化、docs/API_AUDIT.ja.md 参照)。
 // ricdom/ui はコアと同様に icons へも実行時依存を持たない — import type なので esbuild の
@@ -85,7 +85,6 @@ export const uiIcon = (descriptor: IconDescriptor = {}, opts: UiIconOptions = {}
           }
         : {}),
       class: mergeClass(spin ? 'ric-icon ric-icon--spin' : 'ric-icon', cls),
-      'data-ricdom-role': UI_ROLE.icon,
       // 幅と flex で潰れないことは inline style でも持たせる。ricdom-ui.css が読み込まれていない環境でも、幅 1em
       // (高さは viewBox の縦横比から 1em) になり、SVG の既定の 300×150 に広がらない (v1 踏襲)。
       // 高さは inline に書かない (2.0.0-alpha.55、CSS の B 案): CSS の .ric-icon が高さを 1 行 (1lh) にし、アイコンだけのボタンが

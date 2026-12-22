@@ -11,7 +11,7 @@ import { injectStyles } from '../../src/ui/injectStyles.js';
 import { captureConsole } from '../_helpers/console.js';
 import { flush, hiddenAfterMotion, setupApp, until } from '../_helpers/dom.js';
 
-// CSS を読み込んでおく (`.ric-popup__body { position: fixed }` が無いと、
+// CSS を読み込んでおく (`.ric-menu { position: fixed }` が無いと、
 // 位置計算で入れる top/left の inline style が効かない — position:static のままだと
 // top/left は無視される、という CSS の基礎仕様どおりの挙動)。
 injectStyles(document);
@@ -191,7 +191,7 @@ describe('実ブラウザ: createMenu', () => {
     const buildAndMeasure = async (openerStyle: { left?: string; right?: string }): Promise<{ width: number; right: number }> => {
       // 項目は `.ric-button` ではなく plain な div にする — `.ric-button` は
       // `white-space: nowrap` を持つため、折り返し可能な長文での再現条件 (available
-      // width が狭いと折り返されて過小に測られる) が成り立たない。`.ric-popup__item`
+      // width が狭いと折り返されて過小に測られる) が成り立たない。`.ric-menu__item`
       // 自体には white-space 指定が無いので既定 (normal、折り返し可) のまま使える。
       const { app, opener } = mountMenu({ tag: 'div', children: [LONG_TEXT] });
       await flush();
@@ -230,7 +230,7 @@ describe('実ブラウザ: createMenu', () => {
     expect(actual.right).toBeLessThanOrEqual(window.innerWidth - 8 + 1);
   });
 
-  it('アイコン+テキストの menu 項目は中心 y が一致する (2.0.0-alpha.2、.ric-popup__item の align-items 修正)', async () => {
+  it('アイコン+テキストの menu 項目は中心 y が一致する (2.0.0-alpha.2、.ric-menu__item の align-items 修正)', async () => {
     const { app, opener } = mountMenu({
       tag: 'button',
       class: 'ric-button',
@@ -399,7 +399,7 @@ describe('実ブラウザ: createMenu のメニューが項目選択で閉じる
 });
 
 // light dismiss (#A、2.0.0-alpha.12、パイロット第 10 号・App-F からの報告)。
-// alpha.11 以前は `.ric-popup__overlay` (viewport 全面、pointer-events:auto + onclick) が
+// alpha.11 以前は `.ric-menu__overlay` (viewport 全面、pointer-events:auto + onclick) が
 // 外側クリックを吸っていたため、「開いたまま別のボタンを押す」操作は「閉じるだけ」に
 // なり、実ユーザー・Playwright の actionability 待ち双方で「1 回目のクリックは効かない」
 // 問題になっていた。ここでは userEvent.click (実マウスイベント列 = pointerdown を含む) を

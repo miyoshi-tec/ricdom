@@ -47,7 +47,7 @@ const KINDS: Kind[] = [
   },
   {
     name: 'splitter の open', key: 'open', on: 'onOpenChange', base: {}, make: ui.createUiSplitter as Any, a: true, b: false,
-    operate: (p) => click(p.querySelector('.ric-splitter__collapse-btn')),
+    operate: (p) => click(p.querySelector('.ric-splitter__toggle')),
     shown: (p) => !p.querySelector('.ric-splitter--collapsed'),
   },
   {

@@ -121,7 +121,7 @@ describe('実ブラウザ: dialog の中から開いた物は、dialog の前に
       $('page').focus();
       await open(app, 'dlg');
       await userEvent.click($('p'));
-      await settled(() => openOne('[data-ricdom-role="dropdown"]'));
+      await settled(() => openOne('.ric-popover'));
       expect([isFront($('q1')), isFront($('q2'))]).toEqual([true, true]);
       await userEvent.click($('q1'));
       expect(picked).toEqual(['q1']);
@@ -160,9 +160,9 @@ describe('実ブラウザ: dialog の中から開いた物は、dialog の前に
     tip.style.pointerEvents = 'auto'; // ふだんは素通しなので、重なりを見るために受けるようにする
     expect(isFront(tip)).toBe(true);
     const z = (sel: string): number => Number(getComputedStyle(document.querySelector(sel)!).zIndex);
-    expect(z('.ric-popup__body')).toBeGreaterThan(z('.ric-dialog'));
-    expect(z('.ric-tooltip__popup')).toBeGreaterThan(z('.ric-popup__body'));
-    expect(z('.ric-toast__container')).toBeGreaterThan(z('.ric-tooltip__popup'));
+    expect(z('.ric-menu')).toBeGreaterThan(z('.ric-dialog'));
+    expect(z('.ric-tooltip__popup')).toBeGreaterThan(z('.ric-menu'));
+    expect(z('.ric-toast')).toBeGreaterThan(z('.ric-tooltip__popup'));
     expect(isFront(document.querySelector('.ric-toast__item')!)).toBe(true);
   });
 
@@ -212,7 +212,7 @@ describe('実ブラウザ: dialog を重ねる', () => {
       expect(isFront(dialogOf('c1'))).toBe(true);
       const e = dialogOf('e1').getBoundingClientRect();
       const corner = document.elementFromPoint(e.x + 6, e.y + 6)!; // confirm より大きい edit の、はみ出した角
-      expect(corner.getAttribute('data-ricdom-role')).toBe('dialog-overlay');
+      expect(corner.className).toContain('ric-dialog__overlay');
       expect(corner.nextElementSibling, 'confirm の幕').toBe(dialogOf('c1'));
     });
 
@@ -293,7 +293,7 @@ describe('実ブラウザ: menu・popover の中から dialog を開く', () => 
     const openDialog = async (): Promise<void> => {
       $('p').focus();
       await key('Enter');
-      await settled(() => openOne('[data-ricdom-role="dropdown"]'));
+      await settled(() => openOne('.ric-popover'));
       $('q1').focus();
       await key('Enter');
       await wait();

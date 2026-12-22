@@ -14,7 +14,6 @@ interface TestSelectNode {
   class: string;
   value: string;
   disabled?: boolean;
-  'data-ricdom-role'?: string;
   onchange?: (ev: unknown) => void;
   children: unknown[];
   [key: string]: unknown;
@@ -28,7 +27,6 @@ describe('uiSelect', () => {
     const node = uiSelect({ value: 'b', options: ['a', 'b', 'c'] }) as unknown as TestSelectNode;
     expect(node.tag).toBe('select');
     expect(node.class).toBe('ric-select');
-    expect(node['data-ricdom-role']).toBe('select');
     expect(node.value).toBe('b');
     expect(optionsOf(node).map((o) => o.value)).toEqual(['a', 'b', 'c']);
     expect(optionsOf(node)[1]!.children).toEqual(['b']);

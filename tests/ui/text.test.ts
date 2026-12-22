@@ -7,7 +7,6 @@ interface TestTextNode {
   tag: string;
   class: string;
   style?: Record<string, unknown>;
-  'data-ricdom-role'?: string;
   children: unknown[];
   [key: string]: unknown;
 }
@@ -17,7 +16,6 @@ describe('uiText', () => {
     const node = uiText('hi') as unknown as TestTextNode;
     expect(node.tag).toBe('span');
     expect(node.class).toBe('ric-text');
-    expect(node['data-ricdom-role']).toBe('text');
     expect(node.children).toEqual(['hi']);
   });
 

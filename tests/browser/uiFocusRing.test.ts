@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/index.js';
-import { createUiAccordion, createUiSplitter, createUiTabs, createUiTweakPanel, injectStyles, uiButton } from '../../src/ui/index.js';
+import { createUiAccordion, createUiSplitter, createUiTabs, createUiTweakPanel, injectStyles, uiButton, uiRow } from '../../src/ui/index.js';
 import { flush } from '../_helpers/dom.js';
 
 let app: { unmount: () => void } | undefined;
@@ -47,12 +47,31 @@ describe('実ブラウザ: フォーカスの枠が切れない', () => {
     expect(seen).toEqual({ 'ric-accordion__header': 0, 'ric-tweak-folder__header': 0, 'ric-tabs__tab': 0, 'ric-splitter__divider': 0 });
   });
 
+  // 線の規則は「class の先頭が ric- の要素」(2.0.0-alpha.57。それまでは data-ricdom-role の付いた要素)。
+  // 部品のクラスは、アプリの class を渡しても先頭にある
+  it('tabindex を渡した部品にも付く。アプリの要素には付かない (ブラウザの既定のまま)', async () => {
+    injectStyles(document);
+    document.body.innerHTML = '<div id="app" style="padding: 20px"></div>';
+    app = createApp('#app', {}, () => [uiButton({ id: 'first' }, 'x'), uiRow({ id: 'row', class: 'mine', tabIndex: 0 }, 'a'), { tag: 'div', id: 'own', class: 'mine', tabIndex: 0, children: ['b'] }] as never) as never;
+    await flush();
+    document.getElementById('first')!.focus();
+    await userEvent.keyboard('{Shift}');
+    const ring = (id: string): string => {
+      const el = document.getElementById(id)!;
+      el.focus();
+      const c = getComputedStyle(el);
+      return `${c.outlineStyle} ${c.outlineWidth} ${c.outlineOffset}`;
+    };
+    expect(ring('row')).toBe('solid 2px 1px');
+    expect(ring('own')).not.toBe('solid 2px 1px');
+  });
+
   it('仕切りのたたむボタンは、文字 14px のとき 20 × 40px 以上 (指で押せる大きさ。alpha.54 と同じ)', async () => {
     injectStyles(document);
     document.body.innerHTML = '<div id="app" style="font-size: 14px; height: 200px"></div>';
     app = createApp('#app', { split: createUiSplitter({ side: 'side' } as never, 'main') }, (s: any) => s.split() as never) as never;
     await flush();
-    const r = document.querySelector('.ric-splitter__collapse-btn')!.getBoundingClientRect();
+    const r = document.querySelector('.ric-splitter__toggle')!.getBoundingClientRect();
     expect(r.width).toBeGreaterThanOrEqual(20);
     expect(r.height).toBeGreaterThanOrEqual(40);
   });

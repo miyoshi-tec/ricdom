@@ -123,7 +123,7 @@ export const computeAnchoredLeft = (rect: { left: number; right: number }, measu
  * 実測 render (`visibility: hidden` で一瞬だけ本体を描画し `offsetWidth`/`offsetHeight` を
  * 読む段階) 専用の仮 left 位置 (2.0.0-alpha.5、#14 バグ修正)。
  *
- * 経緯: popup (トリガー経路・openAt 経路) / dropdown はいずれも、実測 render の間
+ * 経緯: menu (開くボタン経路・openAt 経路) / popover はいずれも、実測 render の間
  * `left: rect.left` (または openAt の `left: x`) のまま本体を置いていた。本体は
  * `position: fixed` + 幅未指定 (shrink-to-fit) なので、その時点で使える横幅は
  * `innerWidth - rect.left` に制限される。トリガーが viewport 右端に近いと、本来

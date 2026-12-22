@@ -20,7 +20,6 @@ interface TestSvgNode {
   'stroke-linecap'?: string;
   'stroke-linejoin'?: string;
   class: string;
-  'data-ricdom-role'?: string;
   style: Record<string, unknown>;
   role?: string;
   'aria-label'?: string;
@@ -39,7 +38,7 @@ describe('uiIcon', () => {
     expect(node['stroke-width']).toBe(2);
     expect(node['aria-hidden']).toBe('true');
     expect(node.role).toBeUndefined();
-    expect(node['data-ricdom-role']).toBe('icon');
+    expect(node.class).toBe('ric-icon');
   });
 
   it('descriptor.p の文字列を単一 path に変換する', () => {

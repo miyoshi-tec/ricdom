@@ -31,7 +31,7 @@ describe('createToast: role/aria-live', () => {
     expect(item.getAttribute('role')).toBe('status');
     expect(item.getAttribute('aria-live')).toBe('polite');
     expect(item.textContent).toContain('保存しました');
-    expect(app.querySelector('.ric-toast__container')!.getAttribute('data-ricdom-role')).toBe('toast'); // portal ルートの安定セレクタ
+    expect(app.querySelector('.ric-toast')).not.toBeNull(); // portal ルートの安定セレクタ
   });
 
   it('variant: error の toast は role="alert" + aria-live="assertive"', async () => {
@@ -94,7 +94,7 @@ describe('createToast: role/aria-live', () => {
     expect(app.querySelector('.ric-toast__item')).toBeNull();
   });
 
-  it('item/close に data-ricdom-role が付く (2.0.0-alpha.2、§14 方針の拡張)', async () => {
+  it('item/close にクラスが付く', async () => {
     const app = setupApp();
     const handle = createApp('#app', {}, () => ({ tag: 'div' }));
     const toast = place(handle, createToast());
@@ -103,8 +103,8 @@ describe('createToast: role/aria-live', () => {
     toast.show('通知');
     await flush();
 
-    expect(app.querySelector('.ric-toast__item')!.getAttribute('data-ricdom-role')).toBe('toast-item');
-    expect(app.querySelector('.ric-toast__close')!.getAttribute('data-ricdom-role')).toBe('toast-close');
+    expect(app.querySelector('.ric-toast__item')).not.toBeNull();
+    expect(app.querySelector('.ric-toast__close')).not.toBeNull();
   });
 });
 

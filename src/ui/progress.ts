@@ -30,7 +30,7 @@
 
 import { component } from '../tags.js';
 import type { AttrsOf, RicNode } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { div, span } from './internal/tags.js';
 
 /** 外側の `<div>` の属性とイベント + 次の props。子は棒の下に出す補足 (経過時間など)。読み上げの対象にしないので、毎秒書き換えてよい */
@@ -93,7 +93,7 @@ export const uiProgress = /* @__PURE__ */ component<UiProgressProps>(({ value, l
       : null;
 
   return div(
-    { ...rest, class: mergeClass('ric-progress', extraClass), 'data-ricdom-role': UI_ROLE.progress },
+    { ...rest, class: mergeClass('ric-progress', extraClass) },
     head,
     track,
     foot,

@@ -114,7 +114,7 @@ describe('描画の途中に呼ばれた renderNow() は、その描画が終わ
         app.part.openAt(opener);
         app.renderNow();
         await flush();
-        const field = document.querySelector('.ric-popup__body .field, .ric-dropdown__body .field') as HTMLInputElement;
+        const field = document.querySelector('.ric-menu .field, .ric-popover .field') as HTMLInputElement;
         field.focus();
         await until(() => document.activeElement === field, '欄にフォーカス');
         app.log = [];

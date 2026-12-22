@@ -14,7 +14,7 @@
 import { component } from '../tags.js';
 import type { AttrsOf, StyleValue } from '../types.js';
 import { hljsKnows, warnHljsMissing } from './internal/hljs.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { code, pre } from './internal/tags.js';
 
 /** `<pre>` の属性とイベント + 次の props。子は文字列 */
@@ -61,7 +61,6 @@ export const uiCodePre = /* @__PURE__ */ component<UiCodePreProps, string>(({ ob
     {
       ...rest,
       class: mergeClass('ric-code-pre', extraClass),
-      'data-ricdom-role': UI_ROLE.codePre,
       ...(Object.keys(mergedStyle).length ? { style: mergedStyle } : {}),
     },
     codeNode,

@@ -27,7 +27,6 @@ describe('uiProgress', () => {
     const node = uiProgress({ value: 0.42, label: 'けいさん中' }) as unknown as TestNode;
     expect(node.tag).toBe('div');
     expect(node.class).toBe('ric-progress');
-    expect(node['data-ricdom-role']).toBe('progress');
 
     const track = find(node, 'ric-progress__track')!;
     expect(track.role).toBe('progressbar');

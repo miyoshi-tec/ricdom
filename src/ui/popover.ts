@@ -27,7 +27,7 @@
 //   閉じる: s.filter.open = false。画面に場所が無いので render では呼ばない。
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, type Host } from './internal/component.js';
-import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { registerExclusive, unregisterExclusive } from './internal/exclusiveRegistry.js';
 import { createFloatingMenu, type OpenAtPoint } from './internal/floatingMenu.js';
 import { div } from './internal/tags.js';
@@ -58,10 +58,10 @@ let nextPopoverId = 0;
  */
 export const createPopover: (...args: CreateArgs<PopoverProps, RicNode, 'open'>) => PopoverInstance = (...args: unknown[]) => {
   const id = ++nextPopoverId;
-  const bodyMarker = `ricdom-dropdown-${id}`;
+  const bodyMarker = `ricdom-popover-${id}`;
   const guard: AttachGuard = createAttachGuard('createPopover', { topLayer: true, args, lazy: ['children'] });
 
-  const getBodyEl = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-ricdom-dropdown-id="${bodyMarker}"]`));
+  const getBodyEl = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-ricdom-popover-id="${bodyMarker}"]`));
 
   // 開閉の状態・外側の操作で閉じる処理・実測して置く処理・openAt は createMenu と共有する
   // (internal/floatingMenu.ts)。要素で開くときは、本体をその要素の幅より狭くしない。
@@ -83,15 +83,14 @@ export const createPopover: (...args: CreateArgs<PopoverProps, RicNode, 'open'>)
     const open = menu.isOpen();
     // 閉じていても描く (2.0.0-alpha.53、設計書 §85)。閉じた本体は inert で、CSS が隠す (閉じる動きのあと display: none)
     return [
-      // overlay は視覚・role 用に残すが pointer-events: none (cssTemplates.ts) で onclick は持たない。
+      // overlay はアプリが見た目を付けられるように残すが pointer-events: none (cssTemplates.ts) で onclick は持たない。
       // 外側クリックで閉じる処理は floatingMenu.ts が document で受ける (2.0.0-alpha.12)。
-      div({ class: `ric-popup__overlay${open ? ' ric-popup__overlay--open' : ''}`, 'data-ricdom-role': UI_ROLE.popupOverlay }),
+      div({ class: `ric-popover__overlay${open ? ' ric-popover__overlay--open' : ''}` }),
       div(
         {
-          class: `ric-dropdown__body ric-popup__body--${menu.dir()}${open ? ' ric-popup__body--open' : ''}`,
+          class: `ric-popover ric-popover--${menu.dir()}${open ? ' ric-popover--open' : ''}`,
           inert: !open,
-          'data-ricdom-role': UI_ROLE.dropdown,
-          'data-ricdom-dropdown-id': bodyMarker,
+          'data-ricdom-popover-id': bodyMarker,
           style: menu.bodyStyle(),
           // 中身は、開いているときだけ作る。閉じている間は島にして、最後に開いていたときの中身のまま止める (§85.4)
           ...(open ? {} : { island: true as const }),

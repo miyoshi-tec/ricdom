@@ -30,7 +30,6 @@ interface TestRadioSpanNode {
 interface TestRadiogroupNode {
   tag: string;
   class: string;
-  'data-ricdom-role'?: string;
   children: TestRadioLabelNode[];
   [key: string]: unknown;
 }
@@ -40,7 +39,6 @@ describe('uiRadiobutton', () => {
     const node = uiRadiobutton({ name: 'role', value: 'editor', options: ['viewer', 'editor', 'admin'] }) as unknown as TestRadiogroupNode;
     expect(node.tag).toBe('div');
     expect(node.class).toBe('ric-radiogroup');
-    expect(node['data-ricdom-role']).toBe('radiogroup');
     expect(node.children.length).toBe(3);
     const editor = node.children[1]!;
     expect(editor.children[0].value).toBe('editor');

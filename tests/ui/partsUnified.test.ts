@@ -163,7 +163,7 @@ describe('変える: 代入', () => {
 describe('menu と popover の open (開閉は部品が持つ)', () => {
   const cases = [
     ['createMenu', createMenu, '[role="menu"]:not([inert])'],
-    ['createPopover', createPopover, '.ric-dropdown__body:not([inert])'],
+    ['createPopover', createPopover, '.ric-popover:not([inert])'],
   ] as const;
 
   // アプリが書く開くボタン (2.0.0-alpha.48 で trigger を廃止。設計書 §77)

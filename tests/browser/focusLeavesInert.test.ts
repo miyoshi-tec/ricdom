@@ -91,7 +91,7 @@ const KINDS: Kind[] = [
     render: () => span('main'),
     setOpen: (app, v) => { if (v) app.part.openAt({ x: 20, y: 20 }); else app.part.open = false; },
     setValue: (app, v) => { app.name = v; },
-    field: (r) => r.querySelector('.ric-popup__body input'),
+    field: (r) => r.querySelector('.ric-menu input'),
   },
   {
     name: 'popover',
@@ -99,7 +99,7 @@ const KINDS: Kind[] = [
     render: () => span('main'),
     setOpen: (app, v) => { if (v) app.part.openAt({ x: 20, y: 20 }); else app.part.open = false; },
     setValue: (app, v) => { app.name = v; },
-    field: (r) => r.querySelector('.ric-dropdown__body input'),
+    field: (r) => r.querySelector('.ric-popover input'),
   },
   {
     name: 'dialog',

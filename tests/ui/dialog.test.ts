@@ -57,7 +57,7 @@ describe('createDialog: 部品が開閉を持つ', () => {
     const describedBy = dialogEl.getAttribute('aria-describedby')!;
     expect(document.getElementById(describedBy)!.textContent).toBe('本文');
     expect(dlg.open).toBe(true);
-    expect(dialogEl.getAttribute('data-ricdom-role')).toBe('dialog'); // portal ルートの安定セレクタ
+    expect(dialogEl.classList.contains('ric-dialog')).toBe(true);
   });
 
   it('render の外で dlg.open = false と書くと閉じ、Esc ハンドラも解除される', async () => {
@@ -119,8 +119,25 @@ describe('createDialog: 開くボタンはアプリが書く (2.0.0-alpha.48 で
   // trigger を渡したとき (知らない名前として知らせ、何も描かない) は tests/ui/partsNoPlace.test.ts が dialog・menu・popover をまとめて見る
 });
 
-describe('createDialog: サブパーツの data-ricdom-role (2.0.0-alpha.2、§14 方針の拡張)', () => {
-  it('overlay/header/body/footer/close にそれぞれの role が付く', async () => {
+describe('createDialog: 開いたときのフォーカスは、部品のフッターと ✕ を探す', () => {
+  // 部品が自分の要素をクラスで探すと、同じクラスを付けたアプリの要素を先に拾う (2.0.0-alpha.57)
+  it.each([
+    ['actions があれば、その中のボタン', [{ tag: 'button', id: 'ok', children: ['OK'] }], 'ok'],
+    ['無ければ、見出しの ✕', [], ''],
+  ])('アプリが見出しと本文の要素に同じクラスを付けていても、%s', async (_n, actions, id) => {
+    const app = setupApp();
+    const handle = createApp('#app', {}, () => null);
+    const title = { tag: 'span', children: [{ tag: 'i', class: 'ric-dialog__close', children: ['T'] }] };
+    const dlg = place(handle, createDialog({ title, actions } as never, { tag: 'div', class: 'ric-dialog__footer', children: ['本文の中の、アプリの枠'] }));
+    await flush();
+    dlg.open = true;
+    await flush();
+    expect(document.activeElement).toBe(id ? app.querySelector(`#${id}`) : app.querySelector('[aria-label="Close"]'));
+  });
+});
+
+describe('createDialog: 中の要素のクラス', () => {
+  it('overlay/header/body/footer/close にそれぞれのクラスが付く', async () => {
     const app = setupApp();
     const handle = createApp('#app', {}, () => null);
     const dlg = place(handle, createDialog({ title: 't', actions: [{ tag: 'button', children: ['OK'] }] }, '本文'));
@@ -128,11 +145,11 @@ describe('createDialog: サブパーツの data-ricdom-role (2.0.0-alpha.2、§1
     dlg.open = true;
     await flush();
 
-    expect(app.querySelector('.ric-dialog__overlay')!.getAttribute('data-ricdom-role')).toBe('dialog-overlay');
-    expect(app.querySelector('.ric-dialog__header')!.getAttribute('data-ricdom-role')).toBe('dialog-header');
-    expect(app.querySelector('.ric-dialog__body')!.getAttribute('data-ricdom-role')).toBe('dialog-body');
-    expect(app.querySelector('.ric-dialog__footer')!.getAttribute('data-ricdom-role')).toBe('dialog-footer');
-    expect(app.querySelector('.ric-dialog__close')!.getAttribute('data-ricdom-role')).toBe('dialog-close');
+    expect(app.querySelector('.ric-dialog__overlay')).not.toBeNull();
+    expect(app.querySelector('.ric-dialog__header')).not.toBeNull();
+    expect(app.querySelector('.ric-dialog__body')).not.toBeNull();
+    expect(app.querySelector('.ric-dialog__footer')).not.toBeNull();
+    expect(app.querySelector('.ric-dialog__close')).not.toBeNull();
   });
 });
 

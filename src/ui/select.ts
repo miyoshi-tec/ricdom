@@ -4,7 +4,8 @@
 // ドロップダウンの見た目をテーマ色で統一する (Chrome 135+)。ネイティブ <select> なので
 // キーボード操作・アクセシビリティ・モバイル対応はブラウザが提供する。
 //
-// options: string[] または { value, label }[] を受け付ける。placeholder: 先頭に「未選択」
+// options: string[] または { value, label, …<option> の属性 }[] を受け付ける (2.0.0-alpha.57。それまで disabled や title は
+// 黙って捨てていた)。placeholder: 先頭に「未選択」
 // オプション (選択不可) を追加する。
 //
 // v1 は selected を `selected: 1/0` の numeric 変換で個別 option に付与していた
@@ -14,10 +15,11 @@
 // value を渡すだけでよい (設計書「options、value/option 構築順はコアが解決済み」)。
 
 import type { AttrsOf, RicNode } from '../types.js';
-import { isDevMode, UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { isDevMode, mergeClass } from './internal/pureHelpers.js';
 import { button, option, select } from './internal/tags.js';
 
-export interface UiSelectOption {
+/** 選択肢の `<option>` の属性とイベント + 次の props (選ばれている値は、`uiSelect` の `value` で渡す) */
+export interface UiSelectOption extends Omit<AttrsOf<'option'>, 'value' | 'label' | 'selected'> {
   value: string;
   label?: string | number;
 }
@@ -60,8 +62,8 @@ export const uiSelect = ({ value = '', options = [], placeholder, disabled = fal
   const optionNodes: RicNode[] = [
     ...(placeholder ? [option({ value: '', disabled: true }, placeholder)] : []),
     ...options.map((opt) => {
-      const { value: v, label: l } = normalizeOption(opt);
-      return option({ value: String(v) }, String(l));
+      const { value: v, label: l, ...attrs } = normalizeOption(opt);
+      return option({ ...attrs, value: String(v) }, String(l));
     }),
   ];
 
@@ -88,7 +90,6 @@ export const uiSelect = ({ value = '', options = [], placeholder, disabled = fal
     {
       ...rest,
       class: mergeClass('ric-select', extraClass),
-      'data-ricdom-role': UI_ROLE.select,
       value,
       ...(onchange ? { onchange } : {}),
       ...(disabled ? { disabled: true } : {}),

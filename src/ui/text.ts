@@ -11,7 +11,7 @@
 
 import { component } from '../tags.js';
 import type { AttrsOf } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { h2, label, span } from './internal/tags.js';
 
 export type UiTextVariant = 'default' | 'muted' | 'title' | 'label';
@@ -32,5 +32,5 @@ export const uiText = /* @__PURE__ */ component<UiTextProps>(({ variant = 'defau
   const tag = (TAG_OF[variant] ?? span) as typeof label;
   const baseClass = variant !== 'default' ? `ric-text ric-text--${variant}` : 'ric-text';
 
-  return tag({ ...rest, class: mergeClass(baseClass, extraClass), 'data-ricdom-role': UI_ROLE.text }, children);
+  return tag({ ...rest, class: mergeClass(baseClass, extraClass) }, children);
 });

@@ -153,8 +153,8 @@ describe('実ブラウザ: ブラウザ既定のスタイルに見た目を預�
     for (const sel of [
       'textarea.ric-textarea', '.ric-md-editor textarea', 'select.ric-select', 'input.ric-input[type="number"]',
       'input[type="checkbox"]', 'input[type="radio"]', 'input[type="range"]', 'input[type="color"]',
-      '.ric-accordion__header', '.ric-tabs__tab', '.ric-splitter__collapse-btn', '.ric-dialog__close', '.ric-toast__close',
-      '.ric-tweak-row', '[data-ricdom-role="popup"]:not([inert]) button',
+      '.ric-accordion__header', '.ric-tabs__tab', '.ric-splitter__toggle', '.ric-dialog__close', '.ric-toast__close',
+      '.ric-tweak-row', '.ric-menu:not([inert]) button',
     ]) {
       expect(document.querySelector(sel), `${sel} が描画されている`).not.toBeNull();
     }

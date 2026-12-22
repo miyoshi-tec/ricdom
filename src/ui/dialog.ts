@@ -40,7 +40,7 @@
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue } from './internal/component.js';
 import { BASE_Z, type Layer, pushLayer, removeLayer } from './internal/layerStack.js';
-import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
 /** 利用者が dialog を開いた・閉じたときに使ったもの (`onOpenChange` の `detail.reason`。アプリが変えたときは `'api'`) */
@@ -201,13 +201,14 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
       bodyFirst.focus();
       return;
     }
-    const footerEl = root.querySelector<HTMLElement>(`[data-ricdom-role="${UI_ROLE.dialogFooter}"]`);
+    // 自分の子だけを見る: アプリが本文や見出しの中の要素に、同じクラスを付けていることがある
+    const footerEl = root.querySelector<HTMLElement>(':scope > .ric-dialog__footer');
     const footerFirst = footerEl ? getFocusables(footerEl)[0] : undefined;
     if (footerFirst) {
       footerFirst.focus();
       return;
     }
-    const closeEl = root.querySelector<HTMLElement>('.ric-dialog__close');
+    const closeEl = root.querySelector<HTMLElement>(':scope > .ric-dialog__header > .ric-dialog__close');
     (closeEl ?? root).focus();
   };
 
@@ -304,7 +305,6 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     return [
       div({
         class: `ric-dialog__overlay${open ? ' ric-dialog__overlay--open' : ''}`,
-        'data-ricdom-role': UI_ROLE.dialogOverlay,
         inert: !open,
         style: { zIndex: String(layer.z) }, // 本体と同じ番号。本体のすぐ前に書くので、本体のすぐ後ろ (= 下の dialog より前) に出る
         onclick: () => requestClose('overlay'),
@@ -318,19 +318,18 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
           'aria-labelledby': titleId,
           'aria-describedby': bodyId,
           tabIndex: -1,
-          'data-ricdom-role': UI_ROLE.dialog,
           'data-ricdom-dialog-id': dialogRoleAttr,
           // width を渡すと、その幅ちょうど (画面の 90% まで)。CSS の幅の下限 (22em) と上限 (60ch) は、渡した幅には掛けない
           // (2.0.0-alpha.55、CSS の B 案。中身で幅が決まる既定の形の、下限と上限)
           style: { zIndex: String(layer.z), ...(width != null ? { width: `min(${typeof width === 'number' ? `${width}px` : width}, 90vw)`, minWidth: 0, maxWidth: 'none' } : {}) },
         },
         div(
-          { class: 'ric-dialog__header', 'data-ricdom-role': UI_ROLE.dialogHeader },
-          span({ class: 'ric-dialog__title', id: titleId, 'data-ricdom-role': UI_ROLE.dialogTitle }, title),
-          button({ class: 'ric-dialog__close', 'data-ricdom-role': UI_ROLE.dialogClose, 'aria-label': props.closeLabel ?? 'Close', onclick: () => requestClose('close-button') }, '✕'),
+          { class: 'ric-dialog__header' },
+          span({ class: 'ric-dialog__title', id: titleId }, title),
+          button({ class: 'ric-dialog__close', 'aria-label': props.closeLabel ?? 'Close', onclick: () => requestClose('close-button') }, '✕'),
         ),
-        div({ class: 'ric-dialog__body', id: bodyId, 'data-ricdom-role': UI_ROLE.dialogBody, ...(open ? {} : { island: true as const }) }, open ? guard.kids(h) : []),
-        actions.length ? div({ class: 'ric-dialog__footer', 'data-ricdom-role': UI_ROLE.dialogFooter }, actions) : null,
+        div({ class: 'ric-dialog__body', id: bodyId, ...(open ? {} : { island: true as const }) }, open ? guard.kids(h) : []),
+        actions.length ? div({ class: 'ric-dialog__footer' }, actions) : null,
       ),
     ];
   };

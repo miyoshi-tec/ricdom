@@ -24,11 +24,10 @@ afterEach(() => {
 });
 
 describe('uiMdPre: 基本構造', () => {
-  it('data-ricdom-role="md-pre" が付いた div にブロックが並ぶ', () => {
+  it('.ric-md-pre の付いた div にブロックが並ぶ', () => {
     const node = render('text');
     expect(node.tag).toBe('div');
     expect(node.class).toBe('ric-md-pre');
-    expect(node['data-ricdom-role']).toBe('md-pre');
   });
 
   it('children (複数文字列) は改行で連結してからパースされる', () => {

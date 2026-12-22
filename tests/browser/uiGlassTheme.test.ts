@@ -64,7 +64,7 @@ const menuBackdropFilter = async (theme: ThemeName): Promise<string> => {
   await flush();
   await userEvent.click(app.querySelector('button')!);
   await flush(150);
-  return getComputedStyle(document.querySelector('.ric-popup__body')!).backdropFilter;
+  return getComputedStyle(document.querySelector('.ric-menu')!).backdropFilter;
 };
 
 const toastBackdropFilter = async (theme: ThemeName): Promise<string> => {
@@ -97,7 +97,7 @@ const popoverBackdropFilter = async (theme: ThemeName): Promise<string> => {
   await flush();
   await userEvent.click(app.querySelector('button')!);
   await flush(100);
-  return getComputedStyle(document.querySelector('.ric-dropdown__body')!).backdropFilter;
+  return getComputedStyle(document.querySelector('.ric-popover')!).backdropFilter;
 };
 
 const panelBackdropFilter = async (theme: ThemeName): Promise<string> => {

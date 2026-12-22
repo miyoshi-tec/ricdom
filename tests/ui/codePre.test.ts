@@ -15,7 +15,6 @@ interface TestPreNode {
   tag: string;
   class: string;
   style?: Record<string, unknown>;
-  'data-ricdom-role'?: string;
   children: [TestCodeNode];
   [key: string]: unknown;
 }
@@ -38,7 +37,6 @@ describe('uiCodePre', () => {
     const node = uiCodePre('const x = 1;') as unknown as TestPreNode;
     expect(node.tag).toBe('pre');
     expect(node.class).toBe('ric-code-pre');
-    expect(node['data-ricdom-role']).toBe('code-pre');
     expect(node.children[0].children).toEqual(['const x = 1;']);
   });
 

@@ -202,6 +202,21 @@ v1 は 5 か月・46 リリース・社内 11 アプリの実戦で API が磨�
 - **checkbox の `onclick` で `stopPropagation()` しても、文字を押すと外の行に 1 回届く**: `<label>` を押すとブラウザが欄の click を作るため。素の HTML と同じなので、部品では変えない。
 - **一緒に直した**: マウスを乗せると mdEditor の文字が消える (乗せたときの地の色が、写しを隠していた)。highlight.js のテーマの余白が二重になる (alpha.55 で規則を落とした)。1 つのエディタを 2 か所に描くと 2 か所目が真っ白。
 
+### 89.3 名前はクラスだけ。約束する名前は一覧に載せる
+
+- **決定 (オーナー)**: 「外側のクラス名と `data-ricdom-role` の両方を保証する必要があるかは、再検討してください」「クラス名とrole名の統一に賛成です」、案 A (クラスだけ) を採用。部品の `data-ricdom-role` は廃止、`portal` と `styles` は残す。
+- **なぜクラスか**: 1 つの要素に 2 つの名前があり、`tooltip` は role では吹き出し、クラスでは対象を包む要素だった。種類と状態 (primary・open) は role には無く、結局クラスも要る。
+- **規則**: いちばん外は `.ric-<関数の名前>`、中は `__名前`、種類と状態は `--名前`。`createMenu` は `.ric-popup__body` ではなく `.ric-menu`。例外は `uiRadiobutton` の 1 つ (まとまりと 1 つずつの 2 つの要素なので `ric-radiogroup` と `ric-radio`)。tweak の行とフォルダは `ric-tweak-row`・`ric-tweak-folder` のまま: それ自体が 1 つのまとまりで、アプリが同じ見た目の行を自分で作る使い方がある。
+- **約束する名前は SPEC §11 の表だけ**。`tests/ui/publicClasses.test.ts` が、クラスを使わずに要素を探して確かめるので、名前を変えると落ちる。`…-inner` と `ric-md-pre__*` は内部 (`.自分のクラス .ric-accordion__body > *`、`.ric-md-pre table` で同じ事ができる)。
+- **部品は、自分の要素をクラスだけで探さない**: アプリの要素が同じクラスを持つことがある (dialog の中に別の `.ric-dialog__footer` など)。直下の子だけを見る。
+- **フォーカスの枠**は `:where([class^="ric-"])`。部品のクラスは必ず先頭に付く (`mergeClass`)。
+
+### 89.4 公開をやめた関数: `buildStylesheet`・`createNoopApp`・`inferTweakType`
+
+- どれも、アプリでの利用が 0 件。`buildStylesheet` は `ricdom/ui.css` と同じ中身の別の入口、`inferTweakType` は調整パネルの中の判断をのぞくだけ、`createNoopApp` は createApp が失敗したときに返す物。
+- **2026-12-17 の「害が無いから残す」を変えた理由**: 利用を調べたら 0 件だった。正式版のあとは、公開した関数はやめられない。
+- **再検討の条件**: ファイルを読めない所で CSS の文字列が要る、という実際の依頼が来たとき。
+
 ## 88. 正式版の前の不具合・警告・AI 向け資料 = 2.0.0-alpha.56 (2026-12-22)
 
 ### 88.1 きっかけと決めたこと

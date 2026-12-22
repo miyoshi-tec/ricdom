@@ -60,7 +60,6 @@ describe('createUiCollapseBox: 基本の開閉', () => {
     expect(el.className).toBe('ric-collapse-box ric-collapse-box--open');
     expect(el.hasAttribute('inert')).toBe(false);
     expect(el.getAttribute('data-ricdom-visible')).toBe('true');
-    expect(el.getAttribute('data-ricdom-role')).toBe('collapse-box');
     expect(el.textContent).toBe('本文');
   });
 

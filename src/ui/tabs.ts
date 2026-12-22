@@ -19,7 +19,7 @@
 
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now } from './internal/component.js';
-import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { button, div } from './internal/tags.js';
 
 export interface TabItem {
@@ -74,7 +74,7 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
   const getTabButtons = (): HTMLElement[] => {
     if (typeof document === 'undefined') return [];
     const bar = document.querySelector(`[data-ricdom-tabs-id="${tablistMarker}"]`);
-    return bar ? Array.from(bar.querySelectorAll<HTMLElement>(`[data-ricdom-role="${UI_ROLE.tabsTab}"]`)) : [];
+    return bar ? Array.from(bar.querySelectorAll<HTMLElement>(':scope > .ric-tabs__tab')) : [];
   };
 
   const inst = guard.part<TabsInstance, TabsProps>((bakedDevMode ?? isDevMode()) && { items: 'items', value: 'string', onValueChange: 'function', variant: 'string' }, (props, _children, host, given) => {
@@ -131,7 +131,6 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
     const tabBar = div(
       {
         class: 'ric-tabs__bar',
-        'data-ricdom-role': UI_ROLE.tabsBar,
         'data-ricdom-tabs-id': tablistMarker,
         role: 'tablist',
       },
@@ -140,7 +139,6 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
         return button(
           {
             class: `ric-tabs__tab${isActive ? ' ric-tabs__tab--active' : ''}`,
-            'data-ricdom-role': UI_ROLE.tabsTab,
             id: tabId(item.key),
             role: 'tab',
             'aria-selected': isActive ? 'true' : 'false',
@@ -161,7 +159,6 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
       ? div(
         {
           class: 'ric-tabs__panel',
-          'data-ricdom-role': UI_ROLE.tabsPanel,
           id: panelId,
           role: 'tabpanel',
           'aria-labelledby': activeKey ? tabId(activeKey) : undefined,
@@ -172,7 +169,7 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
       : null;
 
     return div(
-      { class: `ric-tabs${variant !== 'line' ? ` ric-tabs--${variant}` : ''}`, 'data-ricdom-role': UI_ROLE.tabs },
+      { class: `ric-tabs${variant !== 'line' ? ` ric-tabs--${variant}` : ''}` },
       tabBar,
       panel,
     );

@@ -100,18 +100,15 @@ describe('createUiMdEditor: DOM 構造・role', () => {
 
     const wrapper = app.querySelector('.ric-md-editor') as HTMLElement;
     expect(wrapper).not.toBeNull();
-    expect(wrapper.getAttribute('data-ricdom-role')).toBe('md-editor');
     expect(wrapper.hasAttribute('data-ricdom-md-editor-id')).toBe(true);
 
     const mirror = wrapper.querySelector('pre') as HTMLElement;
     expect(mirror).not.toBeNull();
     expect(mirror.className).toBe('ric-md-editor__mirror');
-    expect(mirror.getAttribute('data-ricdom-role')).toBe('md-editor-mirror');
     expect(mirror.getAttribute('aria-hidden')).toBe('true');
 
     const textarea = wrapper.querySelector('textarea') as HTMLTextAreaElement;
     expect(textarea).not.toBeNull();
-    expect(textarea.getAttribute('data-ricdom-role')).toBe('textarea');
     expect(textarea.className).toBe('ric-textarea ric-md-editor__input');
   });
 

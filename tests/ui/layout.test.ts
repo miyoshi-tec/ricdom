@@ -13,7 +13,6 @@ interface TestNode {
   class: string;
   style?: Record<string, unknown>;
   inert?: boolean;
-  'data-ricdom-role'?: string;
   children: unknown[];
   [key: string]: unknown;
 }
@@ -23,7 +22,6 @@ describe('uiCol', () => {
     const node = uiCol('a') as unknown as TestNode;
     expect(node.tag).toBe('div');
     expect(node.class).toBe('ric-col');
-    expect(node['data-ricdom-role']).toBe('col');
     expect(node.children).toEqual(['a']);
   });
 
@@ -55,7 +53,6 @@ describe('uiRow', () => {
     const node = uiRow('a') as unknown as TestNode;
     expect(node.tag).toBe('div');
     expect(node.class).toBe('ric-row');
-    expect(node['data-ricdom-role']).toBe('row');
   });
 
   it('style を渡すと透過され、無指定なら省略される', () => {
@@ -82,7 +79,6 @@ describe('uiGrid', () => {
     const node = uiGrid('a') as unknown as TestNode;
     expect(node.tag).toBe('div');
     expect(node.class).toBe('ric-grid');
-    expect(node['data-ricdom-role']).toBe('grid');
     expect('style' in node).toBe(false);
   });
 
@@ -119,7 +115,6 @@ describe('uiPanel', () => {
     const node = uiPanel('a') as unknown as TestNode;
     expect(node.tag).toBe('section');
     expect(node.class).toBe('ric-panel');
-    expect(node['data-ricdom-role']).toBe('panel');
     expect('inert' in node).toBe(false);
   });
 

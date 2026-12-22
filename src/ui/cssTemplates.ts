@@ -108,9 +108,12 @@ const THEME_CSS = (): string => `
 // チェックボックスとラジオも同じ箱 (枠は透明) にして、マウスを乗せたときにボタンと同じ形で地が出るようにする。
 // 新しい部品が <button> などを自前のクラスで描くときは、最初のセレクタに足すこと (書体の受け継ぎの漏れは
 // tests/browser/uiControlFont.test.ts の全数走査が落ちて分かる。2.0.0-alpha.24・29)。
-// メニューの項目 (.ric-popup__item) はふつうアプリが書いた uiButton。メニューの中では地と枠を持たない (alpha.54 と同じ見え方)。
+// メニューの項目 (.ric-menu__item) はふつうアプリが書いた uiButton。メニューの中では地と枠を持たない (alpha.54 と同じ見え方)。
 // アプリが div などを項目にしたときもボタンと同じ箱になるよう、項目のクラスもボタンの規則に並べる (alpha.54 と同じ。
 // tests/browser/uiControlBoxSizing.test.ts)。
+// キーボードのフォーカスの線 ([class^="ric-"]): 部品の要素は、部品のクラスがいつも class の先頭にある (mergeClass)。フォーカスを
+// 受ける要素だけを並べないのは、uiRow や uiPanel に tabindex を渡したときも同じ線にするため (alpha.56 までの
+// [data-ricdom-role] と同じ範囲。2.0.0-alpha.57 で role をやめた。設計書 §89)。
 // 変化の時間は --ric-duration の半分。余白は transition しない (押したときの 1px は PRESS_CSS。上下の余白に --ric-press が入る)。
 // 日付と時刻の入力欄は、中の部品がブラウザの既定の余白を持つので消す (消さないと 2px 高くなる)。
 // Linux の WebKit (2026-12-20 の CI、alpha.55) では、日付と時刻の入力欄がほかの部品より 2px 高かった (44px)。値を包む箱
@@ -124,7 +127,7 @@ const THEME_CSS = (): string => `
 // 部品が inline の変数 (--ric-textarea-min-rows / -max-rows) で渡す。上限を渡さなければ var() が無効になり上限なし。
 // field-sizing の無いブラウザは textarea.ts の input での計算が働く。
 const CONTROL_CSS = (): string => `
-.ric-button, .ric-popup__item, .ric-input, .ric-select, .ric-textarea, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__collapse-btn, .ric-color__picker, .ric-checkbox, .ric-radio {
+.ric-button, .ric-menu__item, .ric-input, .ric-select, .ric-textarea, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__toggle, .ric-color__picker, .ric-checkbox, .ric-radio {
   box-sizing: border-box;
   margin: 0;
   font: inherit;
@@ -138,16 +141,16 @@ const CONTROL_CSS = (): string => `
   background: var(--ric-color-control);
   transition: background-color calc(var(--ric-duration) / 2) var(--ric-easing), border-color calc(var(--ric-duration) / 2) var(--ric-easing), color calc(var(--ric-duration) / 2) var(--ric-easing);
 }
-.ric-button, .ric-popup__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-select, .ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__collapse-btn {
+.ric-button, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-select, .ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__toggle {
   display: inline-flex; align-items: center; justify-content: center; gap: .4em;
   cursor: pointer; user-select: none;
 }
 .ric-button { font-weight: 500; white-space: nowrap; }
-.ric-button--ghost, .ric-button--link, .ric-popup__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-checkbox, .ric-radio { background: none; border-color: transparent; }
+.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-checkbox, .ric-radio { background: none; border-color: transparent; }
 .ric-button--link { padding-block: 0; border-block-width: calc(1px + var(--ric-press)) calc(1px - var(--ric-press)); font-weight: inherit; }
 .ric-dialog__close, .ric-toast__close { padding: calc(var(--ric-space) / 2 + min(var(--ric-press), var(--ric-space) / 2)) calc(var(--ric-space) / 2) calc(var(--ric-space) / 2 - min(var(--ric-press), var(--ric-space) / 2)); min-inline-size: calc(1lh + var(--ric-space) + 2px); color: var(--ric-color-fg-muted); }
 :is(.ric-button, .ric-input, .ric-select, .ric-textarea, .ric-color__picker):disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-panel[inert] { opacity: .45; cursor: not-allowed; }
-:where([data-ricdom-role]):focus-visible, :where(.ric-checkbox, .ric-radio, .ric-range, .ric-color) input:focus-visible { outline: 2px solid var(--ric-color-accent); outline-offset: 1px; }
+:where([class^="ric-"]):focus-visible, :where(.ric-checkbox, .ric-radio, .ric-range, .ric-color) input:focus-visible { outline: 2px solid var(--ric-color-accent); outline-offset: 1px; }
 :is(.ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__divider):focus-visible { outline-offset: -2px; }
 :is(.ric-input, .ric-textarea)::placeholder { color: var(--ric-color-fg-muted); opacity: 1; }
 .ric-input::-webkit-datetime-edit, .ric-input::-webkit-datetime-edit-fields-wrapper { padding-block: 0; }
@@ -156,7 +159,7 @@ const CONTROL_CSS = (): string => `
 .ric-input, .ric-select, .ric-textarea { inline-size: 100%; }
 .ric-textarea { display: block; resize: vertical; }
 .ric-textarea--auto { field-sizing: content; resize: none; overflow-y: auto; min-block-size: calc(var(--ric-textarea-min-rows, 1) * 1lh + 2 * var(--ric-space) + 2px); max-block-size: calc(var(--ric-textarea-max-rows) * 1lh + 2 * var(--ric-space) + 2px); }
-.ric-popup__item { justify-content: start; inline-size: 100%; }`;
+.ric-menu__item { justify-content: start; inline-size: 100%; }`;
 
 // ── 強調の色 (ACCENT_CSS) ──
 // 1. 強調の色の地 (主ボタン・ピルのいまのタブ・select の選んだ項目・splitter のたたむボタンに乗せたとき) の上の文字は、
@@ -182,7 +185,7 @@ const CONTROL_CSS = (): string => `
 // 強調の色で書く文字は強調の色のまま (alpha.54 までと同じ)。無いと値が無効になり文字色を受け継いで読めなくなる。
 // この代わりの値は、古いブラウザで動かして確かめていない (この PC に無い)。
 const ACCENT_CSS = (): string => `
-.ric-button--primary, .ric-tabs--pill .ric-tabs__tab--active, .ric-select option:checked, .ric-splitter__collapse-btn:hover {
+.ric-button--primary, .ric-tabs--pill .ric-tabs__tab--active, .ric-select option:checked, .ric-splitter__toggle:hover {
   background-color: var(--ric-color-accent); border-color: transparent;
   color: var(--ric-color-accent-fg, color(from var(--ric-color-accent) xyz-d65 clamp(0, (.179 - y) * 999, .9505) clamp(0, (.179 - y) * 999, 1) clamp(0, (.179 - y) * 999, 1.089)));
 }
@@ -193,7 +196,7 @@ const ACCENT_CSS = (): string => `
   color: color(from var(--ric-color-accent) xyz-d65 calc(x * min(1, .115 / y)) calc(y * min(1, .115 / y)) calc(z * min(1, .115 / y)));
 }
 @supports not (color: color(from red xyz-d65 clamp(0, (.179 - y) * 999, .9505) y z)) {
-  .ric-button--primary, .ric-tabs--pill .ric-tabs__tab--active, .ric-select option:checked, .ric-splitter__collapse-btn:hover { color: var(--ric-color-accent-fg, #fff); }
+  .ric-button--primary, .ric-tabs--pill .ric-tabs__tab--active, .ric-select option:checked, .ric-splitter__toggle:hover { color: var(--ric-color-accent-fg, #fff); }
   .ric-button--link, .ric-tabs__tab--active, .ric-md-pre__link, .ric-md-link, .ric-md-heading { color: var(--ric-color-accent); }
   .ric-tooltip__popup { color: var(--ric-color-bg); }
 }`;
@@ -209,10 +212,10 @@ const ACCENT_CSS = (): string => `
 //   3. 主ボタン: 上の文字の色 (白か黒) を混ぜる。乗せて 14%、押して 24%。白い文字なら明るく、黒い文字なら暗くなる
 //      (オーナー決定「白い文字の主ボタンは押すと明るくなる」)。
 const HOVER_CSS = (): string => `
-:is(.ric-button--ghost, .ric-button--link, .ric-popup__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-tweak-row, .ric-checkbox, .ric-radio, .ric-select option):hover:not(:disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-tabs__tab--active, .ric-button--primary, :checked) { background-color: color-mix(in srgb, currentColor 10%, transparent); }
-:is(.ric-button--ghost, .ric-button--link, .ric-popup__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-checkbox, .ric-radio, .ric-select option):active:not(:disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-tabs__tab--active, .ric-button--primary) { background-color: color-mix(in srgb, currentColor 18%, transparent); }
-:is(.ric-button:not(.ric-button--ghost, .ric-button--link, .ric-button--primary, .ric-popup__item), .ric-input, .ric-select, .ric-textarea, .ric-color__picker):hover:not(:disabled) { background-color: color-mix(in srgb, currentColor 8%, var(--ric-color-control)); border-color: var(--ric-color-fg-muted); }
-.ric-button:not(.ric-button--ghost, .ric-button--link, .ric-button--primary, .ric-popup__item):active:not(:disabled) { background-color: color-mix(in srgb, currentColor 16%, var(--ric-color-control)); }
+:is(.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-tweak-row, .ric-checkbox, .ric-radio, .ric-select option):hover:not(:disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-tabs__tab--active, .ric-button--primary, :checked) { background-color: color-mix(in srgb, currentColor 10%, transparent); }
+:is(.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-checkbox, .ric-radio, .ric-select option):active:not(:disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-tabs__tab--active, .ric-button--primary) { background-color: color-mix(in srgb, currentColor 18%, transparent); }
+:is(.ric-button:not(.ric-button--ghost, .ric-button--link, .ric-button--primary, .ric-menu__item), .ric-input, .ric-select, .ric-textarea, .ric-color__picker):hover:not(:disabled) { background-color: color-mix(in srgb, currentColor 8%, var(--ric-color-control)); border-color: var(--ric-color-fg-muted); }
+.ric-button:not(.ric-button--ghost, .ric-button--link, .ric-button--primary, .ric-menu__item):active:not(:disabled) { background-color: color-mix(in srgb, currentColor 16%, var(--ric-color-control)); }
 .ric-button--primary:hover:not(:disabled) { background-color: color-mix(in srgb, currentColor 14%, var(--ric-color-accent)); }
 .ric-button--primary:active:not(:disabled) { background-color: color-mix(in srgb, currentColor 24%, var(--ric-color-accent)); }`;
 
@@ -256,9 +259,9 @@ const HOVER_CSS = (): string => `
 //     (src/app.ts、2.0.0-alpha.55、オーナー決定「iPhone・iPadへの対応は案aで進めてください」)。Android の Chrome などは、
 //     触れている間 :active を付ける。
 const PRESS_CSS = (): string => `
-:is(.ric-button, .ric-popup__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__collapse-btn, .ric-select, .ric-select option, .ric-color__picker, .ric-checkbox, .ric-radio):active:not(:disabled, [aria-disabled="true"], .ric-checkbox--disabled, .ric-radio--disabled) { --ric-press: 1px; }
+:is(.ric-button, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__toggle, .ric-select, .ric-select option, .ric-color__picker, .ric-checkbox, .ric-radio):active:not(:disabled, [aria-disabled="true"], .ric-checkbox--disabled, .ric-radio--disabled) { --ric-press: 1px; }
 :is(.ric-checkbox, .ric-radio):has(> input:active:not(:disabled)) { --ric-press: 1px; }
-.ric-splitter__collapse-btn > * { translate: 0 var(--ric-press); }`;
+.ric-splitter__toggle > * { translate: 0 var(--ric-press); }`;
 
 // ── select (SELECT_CSS) ──
 // 矢印は地の絵で描く (ブラウザごとに形と高さが違う ::picker-icon の代わり。どのブラウザでも同じ高さになる)。
@@ -340,7 +343,7 @@ const LAYOUT_CSS = (): string => `
 .ric-icon { flex: none; inline-size: 1em; block-size: 1lh; vertical-align: top; }
 @keyframes ric-spin { to { rotate: 360deg; } }
 .ric-icon--spin { animation: ric-spin 1.4s linear infinite; }
-.ric-separator, .ric-popup__sep, .ric-md-pre__hr { align-self: stretch; margin: 0; border: 0; border-block-start: 1px solid var(--ric-color-border); }
+.ric-separator, .ric-menu__sep, .ric-md-pre__hr { align-self: stretch; margin: 0; border: 0; border-block-start: 1px solid var(--ric-color-border); }
 .ric-row, .ric-col, .ric-grid, .ric-panel { display: flex; gap: calc(var(--ric-space) * 2); min-inline-size: 0; }
 .ric-row, .ric-panel--row { flex-wrap: wrap; align-items: center; }
 .ric-col, .ric-panel { flex-direction: column; }
@@ -348,7 +351,7 @@ const LAYOUT_CSS = (): string => `
 .ric-grid { display: grid; }
 .ric-row > :is(.ric-input, .ric-range, .ric-color, .ric-progress) { flex: 1 1 8em; min-inline-size: 0; }
 .ric-row > .ric-select { inline-size: auto; }
-.ric-panel, .ric-tweak, .ric-accordion { box-sizing: border-box; border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius); background: var(--ric-color-control); -webkit-backdrop-filter: var(--ric-blur); backdrop-filter: var(--ric-blur); }
+.ric-panel, .ric-tweak-panel, .ric-accordion { box-sizing: border-box; border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius); background: var(--ric-color-control); -webkit-backdrop-filter: var(--ric-blur); backdrop-filter: var(--ric-blur); }
 .ric-panel { padding: calc(var(--ric-space) * 2); }
 .ric-progress { display: flex; flex-direction: column; gap: calc(var(--ric-space) / 2); min-inline-size: 0; line-height: 1.5; }
 .ric-progress__head, .ric-progress__foot { display: flex; align-items: center; gap: var(--ric-space); }
@@ -391,10 +394,10 @@ const TABS_CSS = (): string => `
 // ダイアログ: 幅と高さは中身で決まる (上限と下限だけ。width を渡すと dialog.ts が inline で上書きする)。真ん中に置くのは、
 // 左上を画面の真ん中にして自分の大きさの半分だけ戻す形 (inset: 0 + margin: auto + block-size: fit-content は、WebKit 26 で
 // fit-content が効かず、画面の高さいっぱいに伸びた)。幅は max-content を上限で切る。
-// メニューの幕は見た目を持たない要素 (pointer-events: none)。外側を押したら閉じる判定は floatingMenu.ts の pointerdown (2.0.0-alpha.12)。
+// メニューとポップオーバーの幕は見た目を持たない要素 (pointer-events: none)。外側を押したら閉じる判定は floatingMenu.ts の pointerdown (2.0.0-alpha.12)。
 // ツールチップは文字の色を地にする。その上の文字は、強調の地と同じ式で白か黒。位置は translate で、動きは scale (別のプロパティ)。
 const FLOAT_CSS = (): string => `
-.ric-dialog, .ric-popup__body, .ric-dropdown__body, .ric-toast__item, .ric-tooltip__popup {
+.ric-dialog, .ric-menu, .ric-popover, .ric-toast__item, .ric-tooltip__popup {
   box-sizing: border-box;
   position: fixed;
   background: var(--ric-color-bg); color: var(--ric-color-fg);
@@ -403,13 +406,13 @@ const FLOAT_CSS = (): string => `
   padding: var(--ric-space);
   transition: opacity var(--ric-duration) var(--ric-easing), scale var(--ric-duration) var(--ric-easing), display var(--ric-duration) allow-discrete;
 }
-.ric-dialog, .ric-dialog__overlay, .ric-popup__overlay, .ric-popup__body, .ric-dropdown__body, .ric-tooltip__popup { display: none; opacity: 0; }
-.ric-dialog, .ric-popup__body, .ric-dropdown__body, .ric-tooltip__popup, .ric-toast__item--out { scale: .96; }
-.ric-dialog--open, .ric-popup__body--open, .ric-tooltip__popup--open { display: grid; opacity: 1; scale: none; }
-.ric-dialog__overlay--open, .ric-popup__overlay--open { display: block; opacity: 1; }
+.ric-dialog, .ric-dialog__overlay, .ric-menu__overlay, .ric-popover__overlay, .ric-menu, .ric-popover, .ric-tooltip__popup { display: none; opacity: 0; }
+.ric-dialog, .ric-menu, .ric-popover, .ric-tooltip__popup, .ric-toast__item--out { scale: .96; }
+.ric-dialog--open, .ric-menu--open, .ric-popover--open, .ric-tooltip__popup--open { display: grid; opacity: 1; scale: none; }
+.ric-dialog__overlay--open, .ric-menu__overlay--open, .ric-popover__overlay--open { display: block; opacity: 1; }
 .ric-toast__item--out { opacity: 0; }
 @starting-style {
-  .ric-dialog--open, .ric-popup__body--open, .ric-tooltip__popup--open, .ric-toast__item { opacity: 0; scale: .96; }
+  .ric-dialog--open, .ric-menu--open, .ric-popover--open, .ric-tooltip__popup--open, .ric-toast__item { opacity: 0; scale: .96; }
   .ric-dialog__overlay--open { opacity: 0; }
 }
 .ric-dialog__overlay { position: fixed; inset: 0; background: rgb(0 0 0 / .3); transition: opacity var(--ric-duration) var(--ric-easing), display var(--ric-duration) allow-discrete; }
@@ -422,10 +425,10 @@ const FLOAT_CSS = (): string => `
 .ric-dialog__header { display: flex; align-items: center; justify-content: space-between; gap: var(--ric-space); }
 .ric-dialog__title { font-weight: 700; }
 .ric-dialog__footer { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--ric-space); }
-.ric-popup__overlay { position: fixed; inset: 0; z-index: 401; pointer-events: none; }
-.ric-popup__body, .ric-dropdown__body { min-inline-size: 10em; padding: calc(var(--ric-space) / 2); overflow: auto; }
-.ric-dropdown__body { padding: var(--ric-space) calc(var(--ric-space) * 2); }
-.ric-toast__container { position: fixed; inset: auto 1.5em 1.5em auto; z-index: 600; display: grid; gap: var(--ric-space); justify-items: end; pointer-events: none; }
+.ric-menu__overlay, .ric-popover__overlay { position: fixed; inset: 0; z-index: 401; pointer-events: none; }
+.ric-menu, .ric-popover { min-inline-size: 10em; padding: calc(var(--ric-space) / 2); overflow: auto; }
+.ric-popover { padding: var(--ric-space) calc(var(--ric-space) * 2); }
+.ric-toast { position: fixed; inset: auto 1.5em 1.5em auto; z-index: 600; display: grid; gap: var(--ric-space); justify-items: end; pointer-events: none; }
 .ric-toast__item { position: static; display: flex; align-items: center; gap: var(--ric-space); max-inline-size: min(40ch, 90vw); padding-inline-start: calc(var(--ric-space) * 2); pointer-events: auto; }
 .ric-toast__msg { flex: 1; line-height: 1.5; }
 .ric-toast__item--success { border-inline-start: 3px solid var(--ric-color-success); }
@@ -498,12 +501,12 @@ const PANE_CSS = (): string => `
 .ric-splitter--vertical > .ric-splitter__divider { cursor: row-resize; inline-size: auto; }
 .ric-splitter--collapsed > .ric-splitter__divider { cursor: pointer; }
 .ric-splitter__divider:hover, .ric-splitter__divider--dragging { background: var(--ric-color-accent); }
-.ric-splitter__collapse-btn { position: absolute; padding: 1.25em 0; min-inline-size: 2.05em; border-radius: 9em; background-color: var(--ric-color-bg); font-size: .7em; color: var(--ric-color-fg-muted); opacity: 0; transition: opacity var(--ric-duration), background-color calc(var(--ric-duration) / 2), color calc(var(--ric-duration) / 2); }
-.ric-splitter--vertical > .ric-splitter__divider > .ric-splitter__collapse-btn { padding: 0 1.25em; min-block-size: 2.05em; }
-.ric-splitter:hover > .ric-splitter__divider > .ric-splitter__collapse-btn, .ric-splitter__collapse-btn:focus-visible { opacity: 1; }
+.ric-splitter__toggle { position: absolute; padding: 1.25em 0; min-inline-size: 2.05em; border-radius: 9em; background-color: var(--ric-color-bg); font-size: .7em; color: var(--ric-color-fg-muted); opacity: 0; transition: opacity var(--ric-duration), background-color calc(var(--ric-duration) / 2), color calc(var(--ric-duration) / 2); }
+.ric-splitter--vertical > .ric-splitter__divider > .ric-splitter__toggle { padding: 0 1.25em; min-block-size: 2.05em; }
+.ric-splitter:hover > .ric-splitter__divider > .ric-splitter__toggle, .ric-splitter__toggle:focus-visible { opacity: 1; }
 .ric-scroll-pane { min-block-size: 0; scrollbar-width: thin; }
-.ric-tweak { display: flex; flex-direction: column; overflow: hidden; --ric-space: .25em; line-height: 1.5; }
-.ric-tweak__title { padding: calc(var(--ric-space) * 2) calc(var(--ric-space) * 3); font-weight: 700; border-block-end: 1px solid var(--ric-color-border); }
+.ric-tweak-panel { display: flex; flex-direction: column; overflow: hidden; --ric-space: .25em; line-height: 1.5; }
+.ric-tweak-panel__title { padding: calc(var(--ric-space) * 2) calc(var(--ric-space) * 3); font-weight: 700; border-block-end: 1px solid var(--ric-color-border); }
 .ric-tweak-row { display: flex; align-items: center; gap: calc(var(--ric-space) * 2); margin: 0; border: 0; padding: var(--ric-space) calc(var(--ric-space) * 3); min-inline-size: 0; }
 .ric-tweak-row__label { flex: none; inline-size: 6.5em; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ric-tweak-row > :is(.ric-input, .ric-range, .ric-select, .ric-color, .ric-radiogroup, .ric-tweak-row__json) { flex: 1; min-inline-size: 0; }

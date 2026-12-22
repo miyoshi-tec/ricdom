@@ -16,7 +16,7 @@
 
 import { component } from '../tags.js';
 import type { AttrsOf } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { input, label, span } from './internal/tags.js';
 
 /** `<input>` の属性とイベント + 次の props (class と style だけは、外側の `<label>` に付く) */
@@ -32,7 +32,7 @@ export interface UiCheckboxProps extends Omit<AttrsOf<'input'>, 'type'> {
 export const uiCheckbox = /* @__PURE__ */ component<UiCheckboxProps>(({ checked = false, disabled = false, class: extraClass, style, key, ...rest }, children) => {
   const baseClass = disabled ? 'ric-checkbox ric-checkbox--disabled' : 'ric-checkbox';
   return label(
-    { key, style, class: mergeClass(baseClass, extraClass), 'data-ricdom-role': UI_ROLE.checkbox },
+    { key, style, class: mergeClass(baseClass, extraClass) },
     input({ ...rest, type: 'checkbox', checked, ...(disabled ? { disabled: true } : {}) }),
     // ラベルテキストがある場合は span で包む
     ...(children.length ? [span(children)] : []),

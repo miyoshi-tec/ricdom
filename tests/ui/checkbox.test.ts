@@ -17,7 +17,6 @@ interface TestSpanNode {
 interface TestLabelNode {
   tag: string;
   class: string;
-  'data-ricdom-role'?: string;
   checked?: boolean;
   onchange?: (ev: unknown) => void;
   children: [TestInputNode, TestSpanNode?];
@@ -29,7 +28,6 @@ describe('uiCheckbox', () => {
     const node = uiCheckbox() as unknown as TestLabelNode;
     expect(node.tag).toBe('label');
     expect(node.class).toBe('ric-checkbox');
-    expect(node['data-ricdom-role']).toBe('checkbox');
     const input = node.children[0];
     expect(input.tag).toBe('input');
     expect(input.type).toBe('checkbox');

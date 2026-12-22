@@ -393,7 +393,6 @@ The same names in every component:
 | `tags` | the tag functions (§3) |
 | `component(render)` | makes a component (§3) |
 | `version` | `'{{version}}'`. `ricdomUI.version` must be the same |
-| `createNoopApp()` | returns an app object that does nothing. For tests |
 
 
 ## 7. Which component for what
@@ -437,7 +436,7 @@ Conventions:
 - A component with "children" takes the content as arguments. The others take props only.
 - In the types of the `create…` components, every prop except the `on…` handlers, and every child, can also be a function `(s) => …` that returns that type (§6, rule 3). It is called at every draw. The content of a closed component is not drawn and its functions are not called (§8.3, closed content).
 - A value prop always needs its handler, as with plain inputs.
-- Every component root has a stable `data-ricdom-role` (`button`, `dialog`, `tabs-tab`, …) for tests and CSS.
+- For CSS and tests, the outermost element of a component has the class `.ric-` + its name (`uiButton` → `.ric-button`, `createUiTweakPanel` → `.ric-tweak-panel`, `createMenu` → `.ric-menu`); inside it `__name` (`.ric-dialog__title`, `.ric-tabs__tab`, `.ric-toast__item`), kinds and states `--name` (`.ric-button--primary`, `.ric-dialog--open`, `.ric-tabs__tab--active`). SPEC.md §11 lists them all.
 
 ### 8.1 Layout and text
 
@@ -587,7 +586,7 @@ disabled [=false]:
 **`uiSelect(props?)`**: `value` is a string; `onchange: (ev) => … ev.target.value`.
 
 :::type UiSelectProps
-options: strings, or `UiSelectOption` = `{ value, label? }`
+options: strings, or `UiSelectOption` = `{ value, label?, disabled? }` plus the attributes of `<option>`
 placeholder: shown while `value` is `''`; cannot be chosen
 :::
 
@@ -701,7 +700,7 @@ createApp('#app', {
   dirty: false,
   menu: createMenu(
     uiButton({ variant: 'ghost', onclick: save }, 'Save'),
-    div({ role: 'separator', class: 'ric-popup__sep' }),
+    div({ role: 'separator', class: 'ric-menu__sep' }),
     (s) => uiButton({ variant: 'ghost', disabled: !s.dirty, onclick: save }, 'Save as…'),
   ),
 }, (s) => uiRow(
@@ -892,7 +891,7 @@ createApp('#app', {
 }, (s) => div(s.pane()));
 ```
 
-**`createUiTweakPanel(props)`**: a form made from an object. It writes the changes back into `data` and draws again. Booleans become checkboxes, numbers number fields, colors color pickers, other strings text fields, nested objects folders. (`inferTweakType(value)` tells which: `TweakInferredType` = {{union TweakInferredType}}.)
+**`createUiTweakPanel(props)`**: a form made from an object. It writes the changes back into `data` and draws again. Booleans become checkboxes, numbers number fields, colors color pickers, other strings text fields, nested objects folders.
 
 :::type TweakPanelProps
 title:
@@ -965,7 +964,6 @@ const app = createApp('#app', {
 | Name | Meaning |
 |---|---|
 | `injectStyles(doc?)` | adds the component styles to the page. Only if you cannot use the `<link>` |
-| `buildStylesheet()` | returns the stylesheet as a string, for build tools |
 | `Component<P, C>`, `Host`, `Part` | types for writing your own stateful component: a function with `attach(host)` and, if needed, `dispose()` and `renderPortal()`. Put on the first level of the state, the app calls `attach`. `host.notify()` requests a draw; `host.rendering` is `true` while `render` runs. The types of the components are `DialogInstance`, `TabsInstance`, `ThemeInstance`, `AccordionInstance`, `PopoverInstance`, `SplitterInstance`, `TooltipInstance`, `TweakPanelInstance`, `MdEditorInstance`, … |
 
 ## 9. Design and layout

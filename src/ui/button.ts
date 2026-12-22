@@ -10,7 +10,7 @@
 
 import { component } from '../tags.js';
 import type { AttrsOf } from '../types.js';
-import { UI_ROLE, bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
 import { button } from './internal/tags.js';
 
 // 'link' は v1 (ric_ui/control/ui_button.js) の正式 variant の復活 (App-B からの報告、
@@ -47,7 +47,6 @@ export const uiButton = /* @__PURE__ */ component<UiButtonProps>(({ variant = 'd
     {
       ...rest,
       class: mergeClass(variant === 'default' ? 'ric-button' : `ric-button ric-button--${variant}`, extraClass),
-      'data-ricdom-role': UI_ROLE.button,
       ...(disabled ? { disabled } : {}), // 値をそのまま渡す (関数など、true でない値はコアが知らせる)
     },
     children,

@@ -131,10 +131,10 @@ describe('menu と popover は、render で呼ばなくても openAt で開け�
     await flush();
     app.pop.openAt({ x: 10, y: 10 });
     await flush();
-    expect(text('.ric-dropdown__body:not([inert])')).toBe('N-1');
+    expect(text('.ric-popover:not([inert])')).toBe('N-1');
     app.n = 2;
     await flush();
-    expect(text('.ric-dropdown__body:not([inert])')).toBe('N-2');
+    expect(text('.ric-popover:not([inert])')).toBe('N-2');
     expect(noPlace()).toEqual([]);
   });
 });
@@ -142,7 +142,7 @@ describe('menu と popover は、render で呼ばなくても openAt で開け�
 describe('menu と popover の open = true は何もせず、知らせる (開く場所が要る)', () => {
   const cases = [
     ['createMenu', createMenu, '[role="menu"]:not([inert])'],
-    ['createPopover', createPopover, '.ric-dropdown__body:not([inert])'],
+    ['createPopover', createPopover, '.ric-popover:not([inert])'],
   ] as const;
 
   it.each(cases)('%s: open = true では開かない。アプリのボタンの openAt(ボタン) で開き、同じボタンでもう一度で閉じる', async (name, create, bodySelector) => {

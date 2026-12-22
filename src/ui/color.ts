@@ -18,7 +18,7 @@
 //   - 透明度の欄の読み上げの名前は、渡した aria-label に「α」を足した物 (無ければ「α」。横に見えている文字と同じ)
 
 import type { AttrsOf, RicNode } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { div, input, span } from './internal/tags.js';
 
 /** `<input>` の属性とイベント + 次の props (class と style だけは、外側の `<div>` に付く) */
@@ -65,7 +65,7 @@ export const uiColor = ({ value = '#000000', disabled = false, class: extraClass
   const off = disabled ? { disabled: true } : {};
   const picker = (attrs: object): RicNode => input({ ...attrs, type: 'color', class: 'ric-color__picker', value: hex, ...off });
   const box = (kind: string, ...children: RicNode[]): RicNode =>
-    div({ key, style, class: mergeClass(kind, extraClass), 'data-ricdom-role': UI_ROLE.color }, children);
+    div({ key, style, class: mergeClass(kind, extraClass) }, children);
 
   if (!rgba) return box('ric-color', picker(rest), span({ class: 'ric-color__value' }, current || '—'));
 

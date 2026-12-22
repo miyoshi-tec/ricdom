@@ -50,11 +50,11 @@ describe('浮かぶ部品の中身に入れた部品も描かれる', () => {
     } as any, () => span('main'));
     app.menu.openAt({ x: 10, y: 10 });
     await flush();
-    expect(document.querySelector('.ric-popup__body')!.textContent).toContain('in-box');
+    expect(document.querySelector('.ric-menu')!.textContent).toContain('in-box');
     app.menu.open = false;
     app.pop.openAt({ x: 10, y: 10 });
     await flush();
-    expect(document.querySelector('.ric-dropdown__body')!.textContent).toContain('in-tab');
+    expect(document.querySelector('.ric-popover')!.textContent).toContain('in-tab');
     expect(warn.messages()).toEqual([]);
   });
 });
@@ -70,7 +70,7 @@ describe('tooltip を、dialog の中と外の両方で使う', () => {
       const app: any = createApp('#app', state, (s: any) => s.tip({ content: 'in-main' }, tags.button({ id: 'a' }, 'A')));
       app.dlg.open = true;
       await flush();
-      const wrap = (id: string): Element => document.getElementById(id)!.closest('[data-ricdom-role="tooltip-trigger"]')!;
+      const wrap = (id: string): Element => document.getElementById(id)!.closest('.ric-tooltip')!;
       const shown = (): string | null | undefined => document.querySelector('.ric-tooltip__popup--open')?.textContent;
       wrap('b').dispatchEvent(new Event('mouseenter'));
       await flush();

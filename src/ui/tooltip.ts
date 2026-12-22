@@ -13,7 +13,7 @@
 
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
-import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { frontZ } from './internal/layerStack.js';
 import { type Pos, posToStyle } from './internal/popupPosition.js';
 import { div, span } from './internal/tags.js';
@@ -160,10 +160,6 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
     return span(
       {
         class: 'ric-tooltip',
-        // 役割の棚卸しで追加 (#2、2.0.0-alpha.8):
-        // ホバー/フォーカス対象のトリガーそのものと、portal 側に出る本体 (tooltip role) を
-        // CSS/E2E から別々に掴めるようにする。
-        'data-ricdom-role': UI_ROLE.tooltipTrigger,
         // document の focusin / focusout が「この tooltip の中か」を判定するためのマーカー
         'data-ricdom-tooltip-id': marker,
         [SITE_ATTR]: siteNo,
@@ -193,7 +189,6 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
         class: `ric-tooltip__popup ric-tooltip__popup--${dir}${isOpen ? ' ric-tooltip__popup--open' : ''}`,
         id: tooltipId,
         role: 'tooltip',
-        'data-ricdom-role': UI_ROLE.tooltip,
         style: { ...posToStyle(pos), zIndex: String(z) },
       },
       typeof content === 'string' ? span(content) : content,

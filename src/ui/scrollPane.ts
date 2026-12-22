@@ -10,7 +10,7 @@
 //     `scrollToBottom()`/`scrollToTop()` は host.notify() 経由で強制スクロールを予約する
 //     (v1 の safe_notify 相当)。
 //   - DOM 要素の特定は v1 の `data-ric-sp` + querySelector と同じ考え方だが、
-//     `data-ricdom-role` (UI_ROLE.scrollPane、E2E/CSS の安定セレクタ) とは別に
+//     クラス `.ric-scroll-pane` とは別に
 //     `data-ricdom-scroll-pane-id` (複数インスタンス識別用、menu.ts の bodyMarker と
 //     同じ二層構成) を持たせる。
 //
@@ -22,7 +22,7 @@
 import { styleToObject } from '../normalize.js';
 import type { AttrsOf, RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { div } from './internal/tags.js';
 
 export type ScrollPaneFollow = 'bottom' | 'top' | 'none';
@@ -160,7 +160,6 @@ export const createUiScrollPane: (...args: CreateArgs<ScrollPaneProps, RicNode>)
       {
         ...rest,
         class: mergeClass('ric-scroll-pane', extraClass),
-        'data-ricdom-role': UI_ROLE.scrollPane,
         'data-ricdom-scroll-pane-id': String(id),
         style: { ...styleToObject(style), overflowY: 'auto' },
         // 端から離れたかを見る (上のコメント)。利用者が渡した onscroll も呼ぶ。

@@ -25,7 +25,7 @@
 
 import type { ClassValue, RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, type Host } from './internal/component.js';
-import { bakedDevMode, isDevMode, mergeClass, UI_ROLE } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
 import { registerExclusive, unregisterExclusive } from './internal/exclusiveRegistry.js';
 import { createFloatingMenu, type OpenAtPoint } from './internal/floatingMenu.js';
 import { div } from './internal/tags.js';
@@ -70,7 +70,7 @@ export interface MenuInstance extends Component<MenuProps, RicNode, 'open'> {
   openAt(point: OpenAtPoint | Element | EventTarget | null): void;
 }
 
-let nextPopupId = 0;
+let nextMenuId = 0;
 
 // #10 (menuitem の活性化で閉じる) のための依存。
 /** wrapMenuItem に渡す「閉じる」側の依存。close は closeAndRestoreFocus を渡す。 */
@@ -94,7 +94,7 @@ const wrapMenuItem = (node: RicNode, opts: WrapMenuItemOptions): RicNode => {
   const el = node as unknown as Record<string, unknown>;
   const role = (el.role as string | undefined) ?? 'menuitem';
   // 項目ではない子 (区切り線の role="separator"、role="group"/"none" 等) は何も付けずに素通しする
-  // (2.0.0-alpha.28、App-B の報告)。以前は popup-item の role・tabIndex・.ric-popup__item を一律に
+  // (2.0.0-alpha.28、App-B の報告)。以前は項目の印・tabIndex・.ric-menu__item を一律に
   // 付けていたため、矢印キーで区切り線にフォーカスが止まり、区切り線に項目の枠線・ホバー色が乗っていた。
   if (!MENU_ITEM_ROLES.has(role)) return node;
   // menuitem の活性化 (click) で閉じる (#10、APG menu button パターン)。項目の onclick を
@@ -118,11 +118,7 @@ const wrapMenuItem = (node: RicNode, opts: WrapMenuItemOptions): RicNode => {
     ...el,
     role,
     tabIndex: -1,
-    // getMenuItems() (矢印キー/Home/End のフォーカス移動) が問い合わせる安定セレクタ。
-    // これが無いと handleMenuKey が常に items.length===0 で無反応になる (実ブラウザ
-    // テストで発見・修正)。
-    'data-ricdom-role': UI_ROLE.popupItem,
-    class: mergeClass('ric-popup__item', el.class as ClassValue | undefined),
+    class: mergeClass('ric-menu__item', el.class as ClassValue | undefined),
     onclick,
   } as unknown as RicNode;
 };
@@ -134,16 +130,18 @@ const wrapMenuItem = (node: RicNode, opts: WrapMenuItemOptions): RicNode => {
  *     { 'aria-haspopup': 'menu', 'aria-expanded': String(s.menu.open), onclick: (ev) => s.menu.openAt(ev.currentTarget) }, '⋯'))
  */
 export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => MenuInstance = (...args: unknown[]) => {
-  const id = ++nextPopupId;
-  const bodyMarker = `ricdom-popup-${id}`;
+  const id = ++nextMenuId;
+  const bodyMarker = `ricdom-menu-${id}`;
   const guard: AttachGuard = createAttachGuard('createMenu', { topLayer: true, args, lazy: ['children'] });
 
-  const getBodyEl = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-ricdom-popup-id="${bodyMarker}"]`));
+  const getBodyEl = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-ricdom-menu-id="${bodyMarker}"]`));
 
   const getMenuItems = (): HTMLElement[] => {
     const body = getBodyEl();
     if (!body) return [];
-    return Array.from(body.querySelectorAll<HTMLElement>(`[data-ricdom-role="${UI_ROLE.popupItem}"]`));
+    // 本体の子のうち、wrapMenuItem が項目にした物 (role が menuitem で始まる)。クラスで探すと、アプリが見た目を借りて
+    // .ric-menu__item を付けた項目でない子 (見出しなど) や、項目の中の要素も拾う
+    return Array.from(body.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]'));
   };
 
   // メニューの中のキー操作 (矢印・Home・End)。Escape は共有の本体が受ける。
@@ -193,17 +191,16 @@ export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => Me
     const open = menu.isOpen();
     // 閉じていても描く (2.0.0-alpha.53、設計書 §85)。閉じた本体は inert で、CSS が隠す (閉じる動きのあと display: none)
     return [
-      // overlay は視覚・role (popup-overlay) 用に残すが pointer-events: none にして onclick は
+      // overlay はアプリが見た目を付けられるように残すが、pointer-events: none にして onclick は
       // 持たない (CSS 側、cssTemplates.ts)。外側クリックで閉じる処理と下の要素へのクリックの透過は
       // floatingMenu.ts が document で受ける (2.0.0-alpha.12)。
-      div({ class: `ric-popup__overlay${open ? ' ric-popup__overlay--open' : ''}`, 'data-ricdom-role': UI_ROLE.popupOverlay }),
+      div({ class: `ric-menu__overlay${open ? ' ric-menu__overlay--open' : ''}` }),
       div(
         {
-          class: `ric-popup__body ric-popup__body--${menu.dir()}${open ? ' ric-popup__body--open' : ''}`,
+          class: `ric-menu ric-menu--${menu.dir()}${open ? ' ric-menu--open' : ''}`,
           inert: !open,
           role: 'menu',
-          'data-ricdom-role': UI_ROLE.popup,
-          'data-ricdom-popup-id': bodyMarker,
+          'data-ricdom-menu-id': bodyMarker,
           style: menu.bodyStyle(),
           // 中身は、開いているときだけ作る。閉じている間は島にして、最後に開いていたときの中身のまま止める (§85.4)
           ...(open ? {} : { island: true as const }),

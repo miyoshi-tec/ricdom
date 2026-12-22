@@ -58,7 +58,7 @@ const mountRows = () => {
 };
 
 // 開いているメニューの矩形 (閉じたメニューも文書に残り inert。2.0.0-alpha.53、設計書 §85)
-const menuRect = (): DOMRect | null => document.querySelector('[data-ricdom-role="popup"]:not([inert])')?.getBoundingClientRect() ?? null;
+const menuRect = (): DOMRect | null => document.querySelector('.ric-menu:not([inert])')?.getBoundingClientRect() ?? null;
 
 describe('実ブラウザ: createMenu で行ごとの「…」メニュー (2.0.0-alpha.27)', () => {
   it('メニューは画面に何も描かない (ボタンは 3 行の「…」だけ)', async () => {

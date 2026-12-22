@@ -9,7 +9,7 @@
 //   (b) 本体の computed position が fixed (該当する要素で)
 //   (c) target を `display:flex; flex-direction:column; height:100vh` のコンテナにして
 //       開いても、target 内の兄弟コンテンツの rect が開く前後で変わらない
-//       (#9 の再現条件そのもの — `.ric-dropdown__body` に position:fixed が無いと、
+//       (#9 の再現条件そのもの — `.ric-popover` に position:fixed が無いと、
 //       portal 内の本体が通常フローの高さを持ち、同じ flex 列に並ぶ兄弟を押し込んでいた)
 // 基準の要素に合わせて開く部品 (menu/popover はアプリのボタンから openAt で、tooltip はホバーした要素)
 // は、本体がその要素から妥当な距離 (ここでは 32px) にあることも確認する。dialog は開くボタンはあるが
@@ -81,7 +81,7 @@ const mountFloating = (part: ReturnType<typeof createMenu> | ReturnType<typeof c
 const CASES: PortalCase[] = [
   {
     name: 'createMenu',
-    bodySelector: '[data-ricdom-role="popup"]',
+    bodySelector: '.ric-menu',
     hasAnchorTrigger: true,
     build: async () => {
       const app = makeFlexColumnTarget();
@@ -99,7 +99,7 @@ const CASES: PortalCase[] = [
   },
   {
     name: 'createPopover',
-    bodySelector: '[data-ricdom-role="dropdown"]',
+    bodySelector: '.ric-popover',
     hasAnchorTrigger: true,
     build: async () => {
       const app = makeFlexColumnTarget();
@@ -117,7 +117,7 @@ const CASES: PortalCase[] = [
   },
   {
     name: 'createUiTooltip',
-    bodySelector: '[data-ricdom-role="tooltip"]',
+    bodySelector: '.ric-tooltip__popup',
     hasAnchorTrigger: true,
     build: async () => {
       const app = makeFlexColumnTarget();
@@ -145,7 +145,7 @@ const CASES: PortalCase[] = [
   },
   {
     name: 'createToast',
-    bodySelector: '[data-ricdom-role="toast"]',
+    bodySelector: '.ric-toast',
     // toast はトリガー要素を持たない (どこからでも toast.show() で queue に積む通知 UI)。
     hasAnchorTrigger: false,
     build: async () => {
@@ -165,7 +165,7 @@ const CASES: PortalCase[] = [
   },
   {
     name: 'createDialog',
-    bodySelector: '[data-ricdom-role="dialog"]',
+    bodySelector: '.ric-dialog',
     // dialog は viewport 中央に固定表示される設計で、開くボタンの隣に anchor されるわけ
     // ではない (menu/popover/tooltip と違い位置計算そのものが無い) ため、距離チェックは
     // 対象外とする。
@@ -218,7 +218,7 @@ const measureBody = (app: HTMLElement, bodySelector: string): { width: number; r
 const WIDTH_CASES: WidthCase[] = [
   {
     name: 'createMenu (openAt(要素) の経路)',
-    bodySelector: '[data-ricdom-role="popup"]',
+    bodySelector: '.ric-menu',
     build: async (openerStyle) => {
       const app = setupApp();
       // `.ric-button` は white-space:nowrap を持つため使わない (uiMenu.test.ts と同じ理由)。
@@ -227,12 +227,12 @@ const WIDTH_CASES: WidthCase[] = [
       Object.assign(opener.style, { position: 'fixed', top: '50px' }, openerStyle);
       opener.click();
       await flush(100);
-      return measureBody(app, '[data-ricdom-role="popup"]');
+      return measureBody(app, '.ric-menu');
     },
   },
   {
     name: 'createPopover',
-    bodySelector: '[data-ricdom-role="dropdown"]',
+    bodySelector: '.ric-popover',
     build: async (openerStyle) => {
       const app = setupApp();
       const { opener } = mountFloating(createPopover({ tag: 'div', children: [LONG_TEXT] }), '選択肢', false);
@@ -240,7 +240,7 @@ const WIDTH_CASES: WidthCase[] = [
       Object.assign(opener.style, { position: 'fixed', top: '50px' }, openerStyle);
       opener.click();
       await flush(100);
-      return measureBody(app, '[data-ricdom-role="dropdown"]');
+      return measureBody(app, '.ric-popover');
     },
   },
 ];

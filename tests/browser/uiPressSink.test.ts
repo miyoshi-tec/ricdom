@@ -166,7 +166,7 @@ const PARTS: Part[] = [
   ['ピルのタブ', '.ric-tabs--pill .ric-tabs__tab'],
   ['アコーディオンの見出し', '.ric-accordion__header'],
   ['調整パネルのフォルダの見出し', '.ric-tweak-folder__header'],
-  ['splitter のたたむボタン', '.ric-splitter__collapse-btn'],
+  ['splitter のたたむボタン', '.ric-splitter__toggle'],
   ['メニューの項目', '#menuItem', (app) => app.menu.openAt({ x: 300, y: 300 })],
   ['dialog の ✕', '.ric-dialog__close', (app) => { app.dlg.open = true; }],
   ['toast の ✕', '.ric-toast__close', (app) => app.toast.show('知らせ', { duration: 0 })],

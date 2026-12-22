@@ -34,7 +34,7 @@ describe('style を文字列で渡しても描ける (タグの関数と同じ�
   it('createUiScrollPane (関数で渡した値と、代入した値)', () => {
     const el = setupApp();
     const app = createApp(el, { p: createUiScrollPane({ style: (() => 'color: red') as never }, 'x') }, (s) => s.p());
-    const pane = el.querySelector('[data-ricdom-role="scroll-pane"]') as HTMLElement;
+    const pane = el.querySelector('.ric-scroll-pane') as HTMLElement;
     expect([pane.style.color, pane.style.overflowY]).toEqual(['red', 'auto']);
     app.p.style = 'color: blue' as never;
     app.renderNow();
@@ -44,7 +44,7 @@ describe('style を文字列で渡しても描ける (タグの関数と同じ�
   it('createUiTweakPanel (作るときの値は前から動いた。関数で渡した値と、代入した値)', () => {
     const el = setupApp();
     const app = createApp(el, { p: createUiTweakPanel({ width: 200, style: (() => 'color: red') as never }) }, (s) => s.p());
-    const panel = el.querySelector('.ric-tweak') as HTMLElement;
+    const panel = el.querySelector('.ric-tweak-panel') as HTMLElement;
     expect([panel.style.color, panel.style.width]).toEqual(['red', '200px']);
     app.p.style = 'color: blue' as never;
     app.renderNow();

@@ -117,7 +117,7 @@ const build = (file) =>
     .replace(/^\{\{include (\S+)\}\}$/gm, (_, path) => read(`docs/llms/${path}`).trimEnd())
     .replace(/^:::type (\w+)\n([\s\S]*?)^:::$/gm, (_, name, body) => typeBlock(name, body))
     .replace(/\{\{union (\w+)\}\}/g, (_, name) => {
-      if (!isUnionAlias(types.get(name))) errors.push(`{{union ${name}}}: 選択肢の型ではない`);
+      if (!isUnionAlias(types.get(name))) return errors.push(`{{union ${name}}}: 公開している選択肢の型ではない`) && '';
       documentedTypes.add(name);
       return declaredText(types.get(name));
     })

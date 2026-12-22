@@ -6,7 +6,7 @@
 // `el.value = ''` が確実に走るよう、FORCE_REAPPLY 対象キーであることを尊重する)。
 
 import type { AttrsOf, RicNode } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { input } from './internal/tags.js';
 
 /** `<input>` の属性とイベント */
@@ -20,7 +20,6 @@ export const uiInput = ({ placeholder, value = '', type = 'text', disabled = fal
   input({
     ...rest,
     class: mergeClass('ric-input', extraClass),
-    'data-ricdom-role': UI_ROLE.input,
     type,
     value, // 常に含める (空文字でも FORCE_REAPPLY で反映されるよう)
     ...(placeholder ? { placeholder } : {}),

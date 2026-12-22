@@ -291,7 +291,7 @@ describe('createUiTweakPanel: Tier3 (rows にカスタム RicNode)', () => {
     expect(custom).not.toBeNull();
     expect(custom!.textContent).toBe('custom');
     // 自動行の後ろに位置する
-    const children = Array.from(app.querySelector('.ric-tweak')!.children);
+    const children = Array.from(app.querySelector('.ric-tweak-panel')!.children);
     expect(children[children.length - 1]!.className).toBe('my-custom-row');
   });
 
@@ -302,7 +302,7 @@ describe('createUiTweakPanel: Tier3 (rows にカスタム RicNode)', () => {
     tweak = place(handle, createUiTweakPanel());
     await flush();
 
-    expect(app.querySelector('.ric-tweak__title')!.textContent).toBe('T');
+    expect(app.querySelector('.ric-tweak-panel__title')!.textContent).toBe('T');
     expect(app.querySelector('span')!.textContent).toBe('x');
   });
 });
@@ -314,7 +314,7 @@ describe('createUiTweakPanel: width', () => {
     const handle = createApp('#app', {}, () => (tweak ? tweak({ width: 240 }) : null));
     tweak = place(handle, createUiTweakPanel());
     await flush();
-    expect((app.querySelector('.ric-tweak') as HTMLElement).style.width).toBe('240px');
+    expect((app.querySelector('.ric-tweak-panel') as HTMLElement).style.width).toBe('240px');
   });
 });
 
@@ -521,7 +521,7 @@ describe('createUiTweakPanel: keys の get/set (計算値の行、data に無い
     tweak = place(handle, createUiTweakPanel());
     await flush();
 
-    expect(app.querySelector('.ric-tweak')).not.toBeNull();
+    expect(app.querySelector('.ric-tweak-panel')).not.toBeNull();
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
   });
@@ -555,8 +555,8 @@ describe('createUiTweakPanel: folder override の rows (Tier3 の folder 版)', 
   });
 });
 
-describe('createUiTweakPanel: leaf row の安定フック (data-ricdom-role="tweak-row" + data-ricdom-tweak-key)', () => {
-  it('各行種別のコンテナに role/key 属性が付く', async () => {
+describe('createUiTweakPanel: leaf row の安定フック (.ric-tweak-row + data-ricdom-tweak-key)', () => {
+  it('各行種別のコンテナにクラスと key 属性が付く', async () => {
     const app = setupApp();
     let tweak: ReturnType<typeof createUiTweakPanel>;
     const data = {
@@ -579,7 +579,7 @@ describe('createUiTweakPanel: leaf row の安定フック (data-ricdom-role="twe
     tweak = place(handle, createUiTweakPanel());
     await flush();
 
-    const rows = app.querySelectorAll('[data-ricdom-role="tweak-row"]');
+    const rows = app.querySelectorAll('.ric-tweak-row');
     // num(range) / flag(checkbox) / name(text) / tint(color) の 4 行 (mode は data に無いので出ない)
     expect(rows.length).toBe(4);
     const keys = Array.from(rows).map((el) => el.getAttribute('data-ricdom-tweak-key'));
@@ -594,7 +594,7 @@ describe('createUiTweakPanel: leaf row の安定フック (data-ricdom-role="twe
     tweak = place(handle, createUiTweakPanel());
     await flush();
 
-    const row = app.querySelector('[data-ricdom-role="tweak-row"]') as HTMLElement;
+    const row = app.querySelector('.ric-tweak-row') as HTMLElement;
     expect(row.getAttribute('data-ricdom-tweak-key')).toBe('flag');
     expect(row.querySelector('.ric-tweak-row__label')).toBeNull();
   });
@@ -607,7 +607,7 @@ describe('createUiTweakPanel: leaf row の安定フック (data-ricdom-role="twe
     tweak = place(handle, createUiTweakPanel({ openFolders: ['outer'] }));
     await flush();
 
-    const row = app.querySelector('[data-ricdom-role="tweak-row"]') as HTMLElement;
+    const row = app.querySelector('.ric-tweak-row') as HTMLElement;
     expect(row.getAttribute('data-ricdom-tweak-key')).toBe('outer.inner');
   });
 
@@ -619,7 +619,7 @@ describe('createUiTweakPanel: leaf row の安定フック (data-ricdom-role="twe
     tweak = place(handle, createUiTweakPanel());
     await flush();
 
-    const rows = app.querySelectorAll('[data-ricdom-role="tweak-row"]');
+    const rows = app.querySelectorAll('.ric-tweak-row');
     const keys = Array.from(rows).map((el) => el.getAttribute('data-ricdom-tweak-key'));
     expect(keys).toContain('computed');
   });
@@ -676,7 +676,7 @@ describe('createUiTweakPanel: folder の summary (閉じている間だけ、alp
   };
   const summaryEl = (app: HTMLElement) => app.querySelector('.ric-tweak-folder__summary') as HTMLElement | null;
 
-  it('文字列の summary は閉じている間だけ出る (aria-hidden + role)。開くと消え、閉じると戻る', async () => {
+  it('文字列の summary は閉じている間だけ出る (aria-hidden)。開くと消え、閉じると戻る', async () => {
     const { app } = await mount('M2.5 / 24T');
     const header = app.querySelector('.ric-tweak-folder__header') as HTMLElement;
 
@@ -684,7 +684,6 @@ describe('createUiTweakPanel: folder の summary (閉じている間だけ、alp
     expect(el).not.toBeNull();
     expect(el.textContent).toBe('M2.5 / 24T');
     expect(el.getAttribute('aria-hidden')).toBe('true');
-    expect(el.getAttribute('data-ricdom-role')).toBe('tweak-folder-summary');
     // ヘッダ内の並びは label → summary → arrow
     const kids = Array.from(header.children).map((c) => c.getAttribute('class') ?? '');
     expect(kids[0]).toContain('ric-tweak-folder__label');
@@ -730,11 +729,11 @@ describe('createUiTweakPanel: folder に data-ricdom-tweak-key (alpha.23)', () =
     tweak = place(handle, createUiTweakPanel({ openFolders: ['a'] }));
     await flush();
 
-    const folders = Array.from(app.querySelectorAll('[data-ricdom-role="tweak-folder"]'));
+    const folders = Array.from(app.querySelectorAll('.ric-tweak-folder'));
     expect(folders.map((f) => f.getAttribute('data-ricdom-tweak-key'))).toEqual(['a', 'a.b']);
     expect(folders[0]!.classList.contains('ric-tweak-folder')).toBe(true);
     // leaf 行は従来どおり (folder と同じ属性で取れるが role で区別できる)
-    expect(app.querySelector('[data-ricdom-role="tweak-row"][data-ricdom-tweak-key="top"]')).not.toBeNull();
+    expect(app.querySelector('.ric-tweak-row[data-ricdom-tweak-key="top"]')).not.toBeNull();
   });
 });
 

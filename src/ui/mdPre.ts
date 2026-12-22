@@ -40,7 +40,7 @@
 import { component } from '../tags.js';
 import type { AttrsOf, RicElementNode, RicNode, StyleValue } from '../types.js';
 import { hljsKnows, warnHljsMissing } from './internal/hljs.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { a, blockquote, code as codeTag, div, em, hr, img, li, ol, p, pre, strong, table, tbody, td, th, thead as theadTag, tr, ul } from './internal/tags.js';
 
 export type MdTransformText = (text: string) => (RicNode | string)[] | string;
@@ -341,7 +341,7 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
  */
 export const uiMdPre = /* @__PURE__ */ component<UiMdPreProps, string>(({ transformText, transformImageSrc, class: extraClass, ...rest }, children) =>
   div(
-    { ...rest, class: mergeClass('ric-md-pre', extraClass), 'data-ricdom-role': UI_ROLE.mdPre },
+    { ...rest, class: mergeClass('ric-md-pre', extraClass) },
     parseBlocks(children.join('\n'), transformText, transformImageSrc),
   ),
 );

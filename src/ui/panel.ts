@@ -18,7 +18,7 @@
 
 import { component } from '../tags.js';
 import type { AttrsOf } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { section } from './internal/tags.js';
 
 export type UiPanelLayout = 'col' | 'row';
@@ -40,7 +40,6 @@ export const uiPanel = /* @__PURE__ */ component<UiPanelProps>(({ layout = 'col'
     {
       ...rest,
       class: mergeClass(baseClass, extraClass),
-      'data-ricdom-role': UI_ROLE.panel,
       // inert: クリック・Tab フォーカス・テキスト選択を子孫すべてで無効化 (v1 踏襲)
       ...(disabled ? { inert: true } : {}),
     },

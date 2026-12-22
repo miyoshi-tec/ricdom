@@ -59,10 +59,10 @@ describe('createMenu: アプリの開くボタンから openAt で開く (2.0.0-
 
     const body = app.querySelector('[role="menu"]:not([inert])');
     expect(body).not.toBeNull();
-    expect(body!.getAttribute('data-ricdom-role')).toBe('popup'); // portal ルートの安定セレクタ
+    expect(body!.classList.contains('ric-menu')).toBe(true);
     const items = app.querySelectorAll('[role="menuitem"]');
     expect(items.length).toBe(2);
-    expect(items[0]!.className).toContain('ric-popup__item');
+    expect(items[0]!.className).toContain('ric-menu__item');
     expect(items[0]!.getAttribute('tabindex')).toBe('-1');
     expect(opener().getAttribute('aria-expanded')).toBe('true');
   });
@@ -124,13 +124,13 @@ describe('createMenu: アプリの開くボタンから openAt で開く (2.0.0-
 });
 
 describe('createMenu: menu 項目の class 正規化 (2.0.0-alpha.2)', () => {
-  it('配列形の class が握りつぶされず ric-popup__item と連結される', async () => {
+  it('配列形の class が握りつぶされず ric-menu__item と連結される', async () => {
     const { app, opener } = await mountMenu({ tag: 'button', class: ['foo', 'bar'], children: ['A'] });
     opener().click();
     await opened();
 
     const item = app.querySelector('[role="menuitem"]')!;
-    expect(item.className).toContain('ric-popup__item');
+    expect(item.className).toContain('ric-menu__item');
     expect(item.className).toContain('foo');
     expect(item.className).toContain('bar');
   });
@@ -141,19 +141,39 @@ describe('createMenu: menu 項目の class 正規化 (2.0.0-alpha.2)', () => {
     await opened();
 
     const item = app.querySelector('[role="menuitem"]')!;
-    expect(item.className).toContain('ric-popup__item');
+    expect(item.className).toContain('ric-menu__item');
     expect(item.className).toContain('active');
     expect(item.className).not.toContain('hidden');
   });
 });
 
-describe('createMenu: portal サブパーツの data-ricdom-role (2.0.0-alpha.2、§14 方針の拡張)', () => {
-  it('overlay に data-ricdom-role="popup-overlay" が付く', async () => {
+describe('createMenu: 矢印キーの行き先は、部品が項目にした物だけ', () => {
+  // role の属性をやめて、部品が自分の要素をクラスで探すと、同じクラスを付けたアプリの要素を拾う (2.0.0-alpha.57)
+  it('アプリが .ric-menu__item を付けた見出しや、項目の中の要素では止まらない', async () => {
+    const { app, opener } = await mountMenu(
+      { tag: 'div', role: 'presentation', class: 'ric-menu__item', id: 'heading', tabIndex: -1, children: ['見出し'] },
+      { tag: 'button', id: 'a', children: [{ tag: 'span', class: 'ric-menu__item', tabIndex: -1, children: ['A'] }] },
+      { tag: 'button', id: 'b', children: ['B'] },
+    );
+    opener().click();
+    await opened();
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+      seen.push(document.activeElement!.id);
+    }
+    expect(app.querySelectorAll('.ric-menu__item').length).toBe(4);
+    expect(seen).toEqual(['a', 'b', 'a']);
+  });
+});
+
+describe('createMenu: 幕のクラス', () => {
+  it('overlay に .ric-menu__overlay が付く', async () => {
     const { app, opener } = await mountMenu();
     opener().click();
     await opened();
 
-    expect(app.querySelector('.ric-popup__overlay')!.getAttribute('data-ricdom-role')).toBe('popup-overlay');
+    expect(app.querySelector('.ric-menu__overlay')).not.toBeNull();
   });
 });
 

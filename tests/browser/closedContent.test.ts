@@ -73,13 +73,13 @@ const KINDS: Kind[] = [
     make: () => ({ parts: { part: createPopover((s: any) => view(s)) }, render: () => span('main') }),
     // menu と popover は、開く場所を openAt で渡す (open = true では開かない)
     setOpen: (app, v) => { if (v) app.part.openAt({ x: 20, y: 20 }); else app.part.open = false; },
-    content: (r) => r.querySelector('.ric-dropdown__body'),
+    content: (r) => r.querySelector('.ric-popover'),
   },
   {
     name: 'menu',
     make: () => ({ parts: { part: createMenu((s: any) => menuView(s)) }, render: () => span('main') }),
     setOpen: (app, v) => { if (v) app.part.openAt({ x: 20, y: 20 }); else app.part.open = false; },
-    content: (r) => r.querySelector('.ric-popup__body'),
+    content: (r) => r.querySelector('.ric-menu'),
   },
   {
     name: 'collapseBox',

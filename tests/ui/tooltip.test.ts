@@ -56,7 +56,7 @@ describe('createUiTooltip: aria-describedby / 表示', () => {
     await flush();
     const popup = app.querySelector('.ric-tooltip__popup--open');
     expect(popup).not.toBeNull();
-    expect(popup!.getAttribute('data-ricdom-role')).toBe('tooltip'); // portal ルートの安定セレクタ
+    expect(popup!.getAttribute('role')).toBe('tooltip');
 
     trigger.dispatchEvent(new Event('mouseleave'));
     await flush();

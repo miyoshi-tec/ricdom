@@ -39,16 +39,16 @@ let slow: HTMLStyleElement;
 beforeAll(() => {
   slow = document.createElement('style');
   // 閉じた本体の transition だけ長くする (transition の長さは、変わったあとのスタイルの値が使われる)
-  slow.textContent = '.ric-popup__body:not(.ric-popup__body--open), .ric-dropdown__body:not(.ric-popup__body--open) { transition-duration: 5s !important; }';
+  slow.textContent = '.ric-menu:not(.ric-menu--open), .ric-popover:not(.ric-popover--open) { transition-duration: 5s !important; }';
   document.head.appendChild(slow);
 });
 afterAll(() => slow.remove());
 
-const popupBody = (): HTMLElement | null => document.querySelector('[data-ricdom-role="popup"]');
-const dropdownBody = (): HTMLElement | null => document.querySelector('[data-ricdom-role="dropdown"]');
+const popupBody = (): HTMLElement | null => document.querySelector('.ric-menu');
+const dropdownBody = (): HTMLElement | null => document.querySelector('.ric-popover');
 // 閉じる動きのあいだ: 閉じている (開いた印が無く、inert) が、まだ隠れていない
 const isClosingNow = (el: HTMLElement | null): boolean =>
-  !!el && !el.classList.contains('ric-popup__body--open') && el.inert && getComputedStyle(el).display !== 'none';
+  !!el && !/--open/.test(el.className) && el.inert && getComputedStyle(el).display !== 'none';
 
 // 行の「…」からメニューを開き、「名前変更」を選ぶと入力欄が出る (App-B と同じ流れ)。
 const mountRenameRow = () => {
@@ -79,7 +79,7 @@ const mountRenameRow = () => {
 const startRename = async (): Promise<HTMLInputElement> => {
   await flush();
   await userEvent.click(document.getElementById('more')!);
-  await settled(() => openOne('[data-ricdom-role="popup"]'));
+  await settled(() => openOne('.ric-menu'));
   await userEvent.click(document.getElementById('item-rename')!);
   await until(() => document.getElementById('rename') !== null, '入力欄が出る');
   const input = document.getElementById('rename') as HTMLInputElement;
@@ -160,7 +160,7 @@ describe.runIf(DISPLAY_TRANSITIONS)('実ブラウザ: 閉じる動きのあい�
     await flush();
 
     await userEvent.click(app.querySelector('.opener')!);
-    await settled(() => openOne('[data-ricdom-role="dropdown"]'));
+    await settled(() => openOne('.ric-popover'));
     const elsewhere = document.getElementById('elsewhere') as HTMLInputElement;
     elsewhere.focus();
     handle.dd.open = false;
@@ -187,7 +187,7 @@ describe('実ブラウザ: display を transition しないとき、menu と pop
   const startRenameAtOnce = async (): Promise<HTMLInputElement> => {
     await flush();
     await userEvent.click(document.getElementById('more')!);
-    await settled(() => openOne('[data-ricdom-role="popup"]'));
+    await settled(() => openOne('.ric-menu'));
     await userEvent.click(document.getElementById('item-rename')!);
     await until(() => document.getElementById('rename') !== null, '入力欄が出る');
     expect(hiddenNow(popupBody()), '閉じた描画で、もう隠れている (inert で display: none)').toBe(true);
@@ -233,7 +233,7 @@ describe('実ブラウザ: display を transition しないとき、menu と pop
     }));
     await flush();
     await userEvent.click(app.querySelector('.opener')!);
-    await settled(() => openOne('[data-ricdom-role="dropdown"]'));
+    await settled(() => openOne('.ric-popover'));
     const elsewhere = document.getElementById('elsewhere') as HTMLInputElement;
     elsewhere.focus();
     handle.dd.open = false;

@@ -4,7 +4,7 @@
 // rest スプレッド契約 (v1 A15 継承): id/data-*/aria-*/style 等の任意属性を透過する。
 
 import type { AttrsOf, RicNode } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { hr } from './internal/tags.js';
 
 /** `<hr>` の属性とイベント */
@@ -15,4 +15,4 @@ export type UiSeparatorProps = AttrsOf<'hr'>;
  *   uiSeparator()
  */
 export const uiSeparator = ({ class: extraClass, ...rest }: UiSeparatorProps = {}): RicNode =>
-  hr({ ...rest, class: mergeClass('ric-separator', extraClass), 'data-ricdom-role': UI_ROLE.separator });
+  hr({ ...rest, class: mergeClass('ric-separator', extraClass) });

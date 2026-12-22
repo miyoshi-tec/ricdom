@@ -90,7 +90,7 @@ describe('実ブラウザ: フォームコントロールはページの書体�
   // dialog・toast の ✕) が UA 既定の Arial のまま残っていた。部品の一覧を手で持つと次の部品で
   // また漏れるので、「ricdom-ui が描いたフォーム要素はすべて」をページ全体の走査で確かめる。
   // 2.0.0-alpha.48 で menu / popover (当時の popup / dropdown) の開くボタン (trigger) を廃止したので、
-  // 前提の一覧から `[data-ricdom-role="dropdown-trigger"]` を外した。開くボタンはアプリが書くもので
+  // 前提の一覧から開くボタンを外した。開くボタンはアプリが書くもので
   // (ここでは uiButton)、部品が描くボタンではない。実際のページと同じく、アプリの開くボタンとして置いておく。
   it('ricdom-ui が描く文字入りのフォーム要素は、部品を問わずすべてページの書体になる (portal 内も含む)', async () => {
     const app = setupApp();
@@ -138,7 +138,7 @@ describe('実ブラウザ: フォームコントロールはページの書体�
       // 前提: 見落としやすい部品が実際に描かれている (描かれていなければ走査が空振りする)
       for (const sel of [
         '.ric-accordion__header', '.ric-tabs__tab',
-        '.ric-splitter__collapse-btn', '.ric-dialog__close', '.ric-toast__close',
+        '.ric-splitter__toggle', '.ric-dialog__close', '.ric-toast__close',
         '.ric-tweak-folder__header', '.ric-tweak-folder__label', '.ric-tweak-folder__summary',
       ]) {
         expect(document.querySelector(sel), `${sel} が描画されている`).not.toBeNull();

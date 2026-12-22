@@ -18,7 +18,7 @@
 
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now, type PropShapes } from './internal/component.js';
-import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
 export type SplitterPlacement = 'left' | 'right' | 'top' | 'bottom';
@@ -91,8 +91,9 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
     // touch-action: none (ブラウザがスクロールに使わない)。alpha.46 までは mouse events だけで、指では動かなかった
     const handlePointerDown = (ev: PointerEvent): void => {
       if (ev.button !== 0) return; // マウスの左ボタン (指・ペンも 0) だけ
-      // 折り畳みボタンのクリックはドラッグ開始させない (ボタン側の onclick に任せる)
-      if ((ev.target as HTMLElement).closest('.ric-splitter__collapse-btn')) return;
+      // 折り畳みボタンのクリックはドラッグ開始させない (ボタン側の onclick に任せる)。仕切りの中にあるのはそのボタンだけなので、
+      // 仕切り自身に来たかで分かる
+      if (ev.target !== ev.currentTarget) return;
       if (!open.get()) return; // 折り畳み中はドラッグ無効 (展開は onclick で行う)
 
       ev.preventDefault();
@@ -163,7 +164,6 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
     const sidePanel = div(
       {
         class: `ric-splitter__side${isCollapsed ? ' ric-splitter__side--collapsed' : ''}`,
-        'data-ricdom-role': UI_ROLE.splitterSide,
         inert: isCollapsed,
         style: { flexShrink: 0, flexBasis: `${isCollapsed ? 0 : currentSize}px`, overflow: isCollapsed ? 'hidden' : 'auto' },
         // たたんだ側の中身は作らない。島にして、最後に開いていたときの中身のまま止める (§85.4。スクロール位置も残る)
@@ -176,7 +176,6 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
     const divider = div(
       {
         class: 'ric-splitter__divider',
-        'data-ricdom-role': UI_ROLE.splitterDivider,
         role: 'separator',
         'aria-orientation': isHorizontal ? 'vertical' : 'horizontal',
         'aria-valuenow': valueNow,
@@ -189,7 +188,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
         onclick: isCollapsed
           ? (ev: MouseEvent) => {
               // 折り畳みボタン由来のバブルはスキップ (二重トグル防止、v1 継承)
-              if (!(ev.target as HTMLElement).closest('.ric-splitter__collapse-btn')) toggle();
+              if (ev.target === ev.currentTarget) toggle();
             }
           : undefined,
       },
@@ -197,8 +196,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
         ? [
             button(
               {
-                class: 'ric-splitter__collapse-btn',
-                'data-ricdom-role': UI_ROLE.splitterToggle,
+                class: 'ric-splitter__toggle',
                 'aria-label': isCollapsed ? 'Expand' : 'Collapse',
                 onclick: toggle,
               },
@@ -213,7 +211,6 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
     const mainPanel = div(
       {
         class: 'ric-splitter__main',
-        'data-ricdom-role': UI_ROLE.splitterMain,
         style: { flex: 1, overflow: 'auto', minWidth: 0, minHeight: 0 },
       },
       mainChildren,
@@ -225,7 +222,6 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
     return div(
       {
         class: `ric-splitter ric-splitter--${isHorizontal ? 'horizontal' : 'vertical'}${isCollapsed ? ' ric-splitter--collapsed' : ''}`,
-        'data-ricdom-role': UI_ROLE.splitter,
         style: { display: 'flex', flexDirection: isHorizontal ? 'row' : 'column', width: '100%', height: '100%', overflow: 'hidden' },
       },
       children,

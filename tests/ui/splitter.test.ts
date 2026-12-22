@@ -75,12 +75,12 @@ describe('createUiSplitter: 構造 / ARIA (placement="left" 既定)', () => {
     const handle = createApp('#app', {}, () => (split ? split({ collapsible: false }) : null));
     split = place(handle, createUiSplitter());
     await flush();
-    expect(app.querySelector('.ric-splitter__collapse-btn')).toBeNull();
+    expect(app.querySelector('.ric-splitter__toggle')).toBeNull();
   });
 });
 
 describe('createUiSplitter: 部品が開閉を持つ', () => {
-  it('collapse-btn クリックで toggle し、collapsed クラスが付く', async () => {
+  it('toggle クリックで toggle し、collapsed クラスが付く', async () => {
     const app = setupApp();
     let split: ReturnType<typeof createUiSplitter>;
     const handle = createApp('#app', {}, () => (split ? split({}) : null));
@@ -88,7 +88,7 @@ describe('createUiSplitter: 部品が開閉を持つ', () => {
     await flush();
 
     expect(split!.open).toBe(true);
-    (app.querySelector('.ric-splitter__collapse-btn') as HTMLElement).click();
+    (app.querySelector('.ric-splitter__toggle') as HTMLElement).click();
     await flush();
     expect(split!.open).toBe(false);
     expect(app.querySelector('.ric-splitter')!.className).toContain('ric-splitter--collapsed');
@@ -127,7 +127,7 @@ describe('createUiSplitter: 描くたびに open を渡す (アプリが状態�
     split = place(handle, createUiSplitter());
     await flush();
 
-    (app.querySelector('.ric-splitter__collapse-btn') as HTMLElement).click();
+    (app.querySelector('.ric-splitter__toggle') as HTMLElement).click();
     await flush();
     expect(calls).toEqual([false]);
     expect(split!.open).toBe(true);

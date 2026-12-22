@@ -27,7 +27,7 @@
 
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
-import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { div } from './internal/tags.js';
 
 export type CollapseBoxDirection = 'vertical' | 'horizontal' | 'both';
@@ -70,7 +70,6 @@ export const createUiCollapseBox: (...args: CreateArgs<CollapseBoxProps, RicNode
         key: props.key,
         id: id ?? idFor(key),
         class: `ric-collapse-box${direction !== 'vertical' ? ` ric-collapse-box--${direction}` : ''}${open ? ' ric-collapse-box--open' : ''}`,
-        'data-ricdom-role': UI_ROLE.collapseBox,
         // 論理的な開閉 (v1 v0.3.22〜継承)。閉じる動きのあいだも "false"
         'data-ricdom-visible': open ? 'true' : 'false',
         inert: !open,

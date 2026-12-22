@@ -6,7 +6,6 @@ import { uiSeparator } from '../../src/ui/separator.js';
 interface TestHrNode {
   tag: string;
   class: string;
-  'data-ricdom-role'?: string;
   [key: string]: unknown;
 }
 
@@ -15,7 +14,6 @@ describe('uiSeparator', () => {
     const node = uiSeparator() as unknown as TestHrNode;
     expect(node.tag).toBe('hr');
     expect(node.class).toBe('ric-separator');
-    expect(node['data-ricdom-role']).toBe('separator');
   });
 
   it('rest スプレッドで id/data-* 等を透過し、class は連結される', () => {

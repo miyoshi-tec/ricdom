@@ -6,7 +6,7 @@
 // 属性とイベントは <input> に、class と style は外の箱 <div class="ric-range"> に付ける (checkbox.ts のファイル先頭)。
 
 import type { AttrsOf, RicNode } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { div, input, span } from './internal/tags.js';
 
 /** `<input>` の属性とイベント + 次の props (class と style だけは、外側の `<div>` に付く) */
@@ -40,7 +40,7 @@ export const uiRange = ({ value = 0, min = 0, max = 100, step = 1, disabled = fa
   };
 
   return div(
-    { key, style, class: mergeClass('ric-range', extraClass), 'data-ricdom-role': UI_ROLE.range },
+    { key, style, class: mergeClass('ric-range', extraClass) },
     input({
       ...rest,
       type: 'range',

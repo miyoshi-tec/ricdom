@@ -5,7 +5,7 @@
 // 自分自身は `position: fixed` で画面に置く。ところが CSS 仕様上、祖先に transform /
 // filter / backdrop-filter / contain / will-change 等があると、子孫の `position: fixed` は
 // viewport ではなくその祖先を基準にする。アプリを磨りガラスのナビバーや transform の箱の
-// 中にマウントすると、dialog が画面外にずれ、幕が画面を覆わず、popup がトリガーから離れた
+// 中にマウントすると、dialog が画面外にずれ、幕が画面を覆わず、menu が開いたボタンから離れた
 // (オーナー報告 2026-10-09。v1 も dialog は同じ構造で、popup/tooltip だけ祖先を探して座標を
 // 補正していた)。
 //

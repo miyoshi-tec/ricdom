@@ -21,7 +21,7 @@
 
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now } from './internal/component.js';
-import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { uiIcon } from './icon.js';
 import { button, div, span } from './internal/tags.js';
 
@@ -71,17 +71,16 @@ export const createUiAccordion: (...args: CreateArgs<AccordionProps>) => Accordi
     const open = here.get(); // 開いている項目の key の配列 (tabs と同じ value)
 
     return div(
-      { class: 'ric-accordion', 'data-ricdom-role': UI_ROLE.accordion },
+      { class: 'ric-accordion' },
       items.map(({ key, label, children: content }) => {
         const isItemOpen = open.includes(key);
         // 中身は、開いているときだけ作る。閉じている間は島にして、最後に開いていたときの中身のまま止める (§85.4)
         const itemChildren = isItemOpen ? now(content, host) : null;
         return div(
-          { class: 'ric-accordion__item', 'data-ricdom-role': UI_ROLE.accordionItem },
+          { class: 'ric-accordion__item' },
           button(
             {
               class: `ric-accordion__header${isItemOpen ? ' ric-accordion__header--open' : ''}`,
-              'data-ricdom-role': UI_ROLE.accordionHeader,
               id: headerId(key),
               'aria-expanded': isItemOpen ? 'true' : 'false',
               'aria-controls': panelId(key),
@@ -91,16 +90,13 @@ export const createUiAccordion: (...args: CreateArgs<AccordionProps>) => Accordi
                 here.change(now.includes(key) ? now.filter((k) => k !== key) : multi ? [...now, key] : [key], { key });
               },
             },
-            span({ class: 'ric-accordion__title', 'data-ricdom-role': UI_ROLE.accordionTitle }, now(label, host)),
+            span({ class: 'ric-accordion__title' }, now(label, host)),
             // 開閉インジケータ: uiIcon の chevron。header--open のとき CSS で 180° 回転。
-            // uiIcon は data-ricdom-role を常に 'icon' で確定させる (icon.ts 参照) ため、
-            // ここに 'data-ricdom-role' を渡しても反映されない — 渡さない (dead prop を作らない)。
             uiIcon(CHEVRON_DOWN, { size: '1em', class: 'ric-accordion__arrow' }),
           ),
           div(
             {
               class: `ric-accordion__body${isItemOpen ? ' ric-accordion__body--open' : ''}`,
-              'data-ricdom-role': UI_ROLE.accordionBody,
               id: panelId(key),
               role: 'region',
               'aria-labelledby': headerId(key),

@@ -56,7 +56,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
       await flush();
       await waitAnim();
 
-      const card = document.querySelector('[data-ricdom-role="dialog"]')!.getBoundingClientRect();
+      const card = document.querySelector('.ric-dialog')!.getBoundingClientRect();
       const overlay = document.querySelector('.ric-dialog__overlay')!.getBoundingClientRect();
       expect(card.top).toBeGreaterThanOrEqual(0);
       expect(card.bottom).toBeLessThanOrEqual(innerHeight);
@@ -83,7 +83,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
     await userEvent.click(opener);
     await flush(150); // rAF 実測フェーズ
     const t = opener.getBoundingClientRect();
-    const p = document.querySelector('[data-ricdom-role="popup"]')!.getBoundingClientRect();
+    const p = document.querySelector('.ric-menu')!.getBoundingClientRect();
     // 修正前は transform の箱 (top 300px) を基準に top が解決され、ボタンより約 300px 下に出た
     expect(p.top).toBeGreaterThanOrEqual(t.bottom - 1);
     expect(p.top - t.bottom).toBeLessThan(20);

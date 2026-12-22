@@ -24,7 +24,7 @@
 
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
-import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
 // 見た目の種類。'error' は、読み上げの役割も alert になる (ほかは status)
@@ -112,7 +112,7 @@ export const createToast: (...args: CreateArgs<ToastProps>) => ToastInstance = (
       }
     }
     return div(
-      { class: 'ric-toast__container', 'data-ricdom-role': UI_ROLE.toast },
+      { class: 'ric-toast' },
       items.map((item) => div(
         {
           key: item.id,
@@ -120,11 +120,10 @@ export const createToast: (...args: CreateArgs<ToastProps>) => ToastInstance = (
           inert: item.closing,
           role: item.variant === 'error' ? 'alert' : 'status',
           'aria-live': item.variant === 'error' ? 'assertive' : 'polite',
-          'data-ricdom-role': UI_ROLE.toastItem,
           'data-ricdom-toast-id': marker(item),
         },
-        span({ class: 'ric-toast__msg', 'data-ricdom-role': UI_ROLE.toastMsg }, item.msg),
-        button({ class: 'ric-toast__close', 'data-ricdom-role': UI_ROLE.toastClose, 'aria-label': closeLabel, onclick: () => beginClose(item) }, '✕'),
+        span({ class: 'ric-toast__msg' }, item.msg),
+        button({ class: 'ric-toast__close', 'aria-label': closeLabel, onclick: () => beginClose(item) }, '✕'),
       )),
     );
   };

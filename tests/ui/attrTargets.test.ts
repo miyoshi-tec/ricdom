@@ -1,6 +1,7 @@
 // 属性とイベントは操作する要素に、class と style は外の箱に付く (2.0.0-alpha.57)。
 // 箱と操作する要素が同じ部品 (uiInput など) も、同じ表で見る。bind… と createUiMdEditor も同じ。
 // 欄が複数の uiRadiobutton は、イベントはすべての欄に、属性は外の箱 (role="radiogroup") に付く。選択肢 1 つずつは uiCheckbox と同じ。
+// uiSelect の選択肢に書いた物は、その <option> に付く (2.0.0-alpha.57。それまで value と label のほかは黙って捨てていた)。
 // 読み上げの名前・<label for>・フォームの送信は、実ブラウザの tests/browser/attrTargets.test.ts。
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
@@ -9,7 +10,7 @@ import * as ui from '../../src/ui/index.js';
 import { flush, setupApp } from '../_helpers/dom.js';
 
 type Any = any;
-const state = (): Any => ({ on: false, n: 1, t: 'a', c: '#112233', md: createUiMdEditor() });
+const state = (): Any => ({ on: false, n: 1, t: 'a', c: '#112233', md: createUiMdEditor(), tweak: ui.createUiTweakPanel() });
 
 // [名前, 描く関数, 操作する要素, 外の箱]
 const PARTS: [string, (s: Any, p: Any) => Any, string, string][] = [
@@ -29,7 +30,15 @@ const PARTS: [string, (s: Any, p: Any) => Any, string, string][] = [
   ['uiButton', (_s, p) => ui.uiButton(p, 'x'), 'button', '.ric-button'],
 ];
 // 選択肢の箱は、グループの箱の中にある (key は下の別のテスト)
-const OPTION: (typeof PARTS)[number] = ['uiRadiobutton の選択肢', (_s, p) => ui.uiRadiobutton({ name: 'n', options: [{ value: 'a', ...p }] }), 'input', '.ric-radio'];
+const tweakRow = (type: string) => (s: Any, p: Any) => s.tweak({ data: { t: 'a' }, keys: { t: { type, options: [{ value: 'b', ...p }] } } });
+const OPTIONS: typeof PARTS = [
+  ['uiRadiobutton の選択肢', (_s, p) => ui.uiRadiobutton({ name: 'n', options: [{ value: 'a', ...p }] }), 'input', '.ric-radio'],
+  ['bindRadiobutton の選択肢', (s, p) => ui.bindRadiobutton(s, 't', { options: [{ value: 'b', ...p }] }), 'input', '.ric-radio'],
+  ['createUiTweakPanel の radiobutton の選択肢', tweakRow('radiobutton'), 'input', '.ric-radio'],
+  ['uiSelect の選択肢', (_s, p) => ui.uiSelect({ options: [{ value: 'a', ...p }] }), 'option', 'option'],
+  ['bindSelect の選択肢', (s, p) => ui.bindSelect(s, 't', { options: [{ value: 'b', ...p }] }), 'option', 'option'],
+  ['createUiTweakPanel の select の選択肢', tweakRow('select'), 'option', 'option'],
+];
 
 const mount = (draw: (s: Any) => Any) => {
   const root = setupApp();
@@ -38,11 +47,11 @@ const mount = (draw: (s: Any) => Any) => {
 };
 
 describe('属性とイベントは操作する要素に、class と style は外の箱に', () => {
-  it.each([...PARTS, OPTION])('%s: 属性', (_n, draw, field, box) => {
+  it.each([...PARTS, ...OPTIONS])('%s: 属性', (_n, draw, field, box) => {
     const { app, root } = mount((s) => draw(s, { id: 'x', title: 't', 'aria-label': '名前', 'data-k': 'v', tabindex: 3, autofocus: true, required: true, ref: 'r', class: 'c', style: { width: '9px' } }));
     const f = root.querySelector(field)!;
     const b = root.querySelector<HTMLElement>(box)!;
-    expect(b.parentElement!.matches('#app, .ric-radiogroup')).toBe(true); // 外の箱
+    expect(b.parentElement!.matches('#app, .ric-radiogroup, select')).toBe(true); // 外の箱
     expect(['id', 'title', 'aria-label', 'data-k', 'tabindex', 'autofocus', 'required'].map((n) => f.getAttribute(n))).toEqual(['x', 't', '名前', 'v', '3', '', '']);
     expect(app.refs.get('r')).toBe(f);
     expect(b.classList.contains('c')).toBe(true);
@@ -53,7 +62,7 @@ describe('属性とイベントは操作する要素に、class と style は外
     expect((f as HTMLElement).style.width).toBe('');
   });
 
-  it.each([...PARTS, OPTION])('%s: イベントは、操作する要素に来た物で 1 回ずつ呼ばれる', (_n, draw, field) => {
+  it.each([...PARTS, ...OPTIONS])('%s: イベントは、操作する要素に来た物で 1 回ずつ呼ばれる', (_n, draw, field) => {
     const on = Object.fromEntries(['focus', 'blur', 'keydown', 'click', 'wheel', 'input', 'change'].map((t) => [`on${t}`, vi.fn()]));
     const { root } = mount((s) => draw(s, on));
     const f = root.querySelector<HTMLInputElement>(field)!;
@@ -204,6 +213,43 @@ describe('uiRadiobutton: 欄が複数なので、イベントはすべての欄�
   });
 });
 
+describe('uiSelect の選択肢ごとの指定', () => {
+  const draw = (draws: () => Any): HTMLOptionElement[] => {
+    mount(draws);
+    return [...document.querySelectorAll('option')];
+  };
+
+  it('disabled・title・class・data-* が <option> に付く。書かない選択肢と、文字だけの選択肢には何も付かない', () => {
+    const options = draw(() => ui.uiSelect({ value: 'a', options: ['a', { value: 'b', label: 'B', disabled: true, title: '在庫なし', class: ['x', false], 'data-k': 1 }, { value: 'c' }] }));
+    expect(options.map((o) => [o.text, Object.fromEntries([...o.attributes].map((x) => [x.name, x.value]))])).toEqual([
+      ['a', { value: 'a' }],
+      ['B', { value: 'b', disabled: '', title: '在庫なし', class: 'x', 'data-k': '1' }],
+      ['c', { value: 'c' }],
+    ]);
+  });
+
+  it('placeholder の選択肢は変わらない (先頭、空の値、選べない)', () => {
+    const [first] = draw(() => ui.uiSelect({ placeholder: '選ぶ', options: [{ value: 'a', title: 't' }] }));
+    expect(first!.outerHTML).toBe('<option value="" disabled="">選ぶ</option>');
+    expect(first!.selected).toBe(true);
+  });
+
+  it('選ばれている値は、uiSelect の value が決める (選択肢に selected を書いても、value が勝つ)', () => {
+    const [a, b] = draw(() => ui.uiSelect({ value: 'a', options: ['a', { value: 'b', selected: true } as Any] }));
+    expect([a!.selected, b!.selected]).toEqual([true, false]);
+  });
+
+  it('key を渡すと、並べ替えで要素ごと動く', async () => {
+    const root = setupApp();
+    const app = createApp('#app', { list: ['a', 'b'] }, (s: Any) => ui.uiSelect({ value: 'a', options: s.list.map((k: string) => ({ value: k, key: k })) })) as Any;
+    const [a] = root.querySelectorAll('option');
+    app.list = ['b', 'a'];
+    await flush();
+    expect(root.querySelectorAll('option')[1]).toBe(a);
+    expect(root.querySelector('select')!.value).toBe('a');
+  });
+});
+
 it('型: 操作する要素の属性を書ける。type は部品が決める', () => {
   void (() => {
     ui.uiCheckbox({ required: true, name: 'a', value: 'yes', 'data-x': 1 }, 'x');
@@ -214,6 +260,13 @@ it('型: 操作する要素の属性を書ける。type は部品が決める', 
     ui.uiRadiobutton({ name: 'n', options: [{ value: 'a', name: 'm' }] });
     // @ts-expect-error 選ばれている値は、グループの value で渡す
     ui.uiRadiobutton({ name: 'n', options: [{ value: 'a', checked: true }] });
+    ui.uiSelect({ options: [{ value: 'a', label: 1, disabled: true, title: 't', class: ['x'], 'data-x': 1, onclick: () => {} }] });
+    ui.bindSelect({ v: 'a' }, 'v', { options: [{ value: 'a', disabled: true }] });
+    ui.createUiTweakPanel({ data: { v: 'a' }, keys: { v: { type: 'select', options: [{ value: 'a', disabled: true }] } } });
+    // @ts-expect-error 選ばれている値は、uiSelect の value で渡す
+    ui.uiSelect({ options: [{ value: 'a', selected: true }] });
+    // @ts-expect-error 知らない名前
+    ui.uiSelect({ options: [{ value: 'a', dsabled: true }] });
     // @ts-expect-error type は部品が決める
     ui.uiCheckbox({ type: 'radio' }, 'x');
     // @ts-expect-error 知らない名前

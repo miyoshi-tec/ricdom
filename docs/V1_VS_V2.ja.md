@@ -72,7 +72,7 @@ AI 向けの文書 ([llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-fu
 | スケジューラ | rAF + 200ms バックストップ (v0.3.36〜) | 同じ (継承) |
 | `render_now` / `next_render` | あり | **`renderNow()` / `nextRender()`** (契約は同じ) |
 | エラー時 | `NOOP_PROXY` (型は `any` 相当) | **型付きの NOOP App** |
-| 安定セレクタ | `data-ric-role` | **`data-ricdom-role`** (全部品 + portal ルート) |
+| 安定セレクタ | `data-ric-role` | **クラス名** (`.ric-button`、`.ric-dialog__title` など。一覧は SPEC §11) |
 | 実行時の文 | 日本語 | **英語**、先頭は `ricdom: ` (alpha.46) |
 
 ## 部品・スタイル

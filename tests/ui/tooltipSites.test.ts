@@ -18,7 +18,7 @@ describe('createUiTooltip: 1 つの部品を何か所にも描く', () => {
         s.tip({ content: 'コピー', placement: 'right' }, { tag: 'button', id: 'copy', children: ['Copy'] }),
       ],
     }));
-    const wrap = (id: string): Element => app.querySelector(`#${id}`)!.closest('[data-ricdom-role="tooltip-trigger"]')!;
+    const wrap = (id: string): Element => app.querySelector(`#${id}`)!.closest('.ric-tooltip')!;
     return { app, wrap };
   };
 

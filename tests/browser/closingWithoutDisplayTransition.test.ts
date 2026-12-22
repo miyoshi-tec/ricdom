@@ -91,7 +91,7 @@ describe('display を transition しないとき、閉じた描画でその場�
     );
     await flush();
     const anchor = root.querySelector('#anchor') as HTMLElement;
-    const body = (): HTMLElement => document.querySelector(kind === 'menu' ? '[data-ricdom-role="popup"]' : '[data-ricdom-role="dropdown"]') as HTMLElement;
+    const body = (): HTMLElement => document.querySelector(kind === 'menu' ? '.ric-menu' : '.ric-popover') as HTMLElement;
     app.m.openAt(anchor);
     app.renderNow();
     expect(shown(body())).toBe(true);

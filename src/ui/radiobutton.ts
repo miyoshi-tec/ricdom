@@ -25,7 +25,7 @@
 //   (下の checkSameName。2.0.0-alpha.56)。
 
 import type { AttrsOf, RicNode } from '../types.js';
-import { isDevMode, UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { isDevMode, mergeClass } from './internal/pureHelpers.js';
 import { div, input, label as labelTag, span } from './internal/tags.js';
 import { checkOptions } from './select.js';
 
@@ -119,7 +119,7 @@ export const uiRadiobutton = ({ name, value = '', options = [], disabled = false
   });
 
   return div(
-    { role: 'radiogroup', ...attrs, class: mergeClass('ric-radiogroup', extraClass), 'data-ricdom-role': UI_ROLE.radiogroup },
+    { role: 'radiogroup', ...attrs, class: mergeClass('ric-radiogroup', extraClass) },
     radioNodes,
   );
 };

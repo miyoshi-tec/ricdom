@@ -20,9 +20,10 @@ differently, that is noted only when it helps someone migrating — this is not 
 - [8. Themes](#8-themes)
 - [9. CSS distribution](#9-css-distribution)
 - [10. Components](#10-components)
-- [11. `data-ricdom-role` registry](#11-data-ricdom-role-registry)
+- [11. Class names](#11-class-names)
 - [12. Icons](#12-icons)
 - [13. `ricdom/md-editor` (opt-in subpath)](#13-ricdommd-editor-opt-in-subpath)
+- [14. What stays compatible](#14-what-stays-compatible)
 
 ---
 
@@ -1872,7 +1873,7 @@ the accessibility contract, which is FACT that is easy to miss by reading types 
 | `uiTextarea(props)` | `autoResize?: { minRows?, maxRows? }` grows/shrinks height to content, clamped, with overflow scrolling past `maxRows`. The height follows the value however it changes — typing, an assignment from state, a long initial `value` (`2.0.0-alpha.36`; FACT below). **IME note**: a controlled textarea can have its value overwritten mid-composition before IME confirmation — consider driving updates from `onchange` instead of `oninput` for CJK-heavy input |
 | `uiCheckbox(props?, ...children)` | Renders `<label><input type=checkbox>…</label>`; `checked`/`onchange` are isolated to the inner `<input>` (rest props too, §10.5) |
 | `uiRadiobutton(props)` | `options: (string \| { value, label, disabled, ...attrs })[]` (`label` defaults to `value`). The outer `<div>` has `role="radiogroup"`, so an `aria-label` or `aria-labelledby` you pass names the group (`2.0.0-alpha.57`). Where the attributes and handlers go, also those of one option: §10.5. The browser treats radios with the same `name` as one group, so give every independent group its own `name`; when two groups share one, only one of them shows its selection, and a development build reports it (`2.0.0-alpha.56`). `bindRadiobutton` without a `name` makes one that is unique to the object and the key (`kind-1`; `kind` before `2.0.0-alpha.56`): pass `name` when a form or a test uses it |
-| `uiSelect(props)` | Native `<select>`; `options: (string \| { value, label })[]` (`label` defaults to `value`), optional non-selectable `placeholder` option. A long selected label is cut with "…" on one line (FACT below) |
+| `uiSelect(props)` | Native `<select>`; `options: (string \| { value, label, disabled, ...attrs })[]` (`label` defaults to `value`; the other props are attributes of that `<option>`, `2.0.0-alpha.57`), optional non-selectable `placeholder` option. A long selected label is cut with "…" on one line (FACT below) |
 | `uiRange(props)` | Slider + live value display; a vertical mouse wheel over the control steps the value by `step`, except while it is disabled (also by a `<fieldset disabled>`), when the page scrolls as usual (`2.0.0-alpha.56`). `oninput` receives the native event for a drag or key press, but **for a wheel step it receives a minimal object `{ target }`** (there is no native `input` event to forward) — read `ev.target` only; it is the real `<input>` |
 | `uiColor(props)` | Accepts and emits either `#rrggbb` hex or `rgba(r,g,b,a)`, auto-detected from `value`; rgba mode adds an alpha slider. In rgba mode `oninput` and `onchange` of either field receive a minimal object `{ target: { name, value } }` with the combined `rgba(...)` string (two native inputs make one value) — read `ev.target.value` only. With a `name`, a form submits one value, the same string as `value` (`2.0.0-alpha.57`; until then `onchange` got the raw value of the field that changed) |
 | `uiSeparator(props)` | `<hr>` |
@@ -1919,7 +1920,7 @@ right in the same render whenever the value changes — typing, a value assigned
 `.ric-button`, `.ric-input`, `.ric-textarea` and `.ric-select` all carry
 `font-family: inherit; font-size: 1em`, and so does every other native form element ricdom-ui
 draws text in: the `<button>`s of `.ric-accordion__header`, `.ric-tabs__tab`,
-`.ric-splitter__collapse-btn`, `.ric-dialog__close`,
+`.ric-splitter__toggle`, `.ric-dialog__close`,
 `.ric-toast__close` and `.ric-tweak-folder__header` (whose label and summary inherit from it)
 carry `font-family: inherit` with their own `font-size`. ricdom-ui never chooses a typeface:
 set `font-family` once on `<body>` (or on the element you theme) and every control
@@ -2003,7 +2004,7 @@ values that were only the user-agent default. What it changed:
 
 ### FACT: controls that stretch to `width: 100%` are `border-box` (`2.0.0-alpha.25`)
 
-`.ric-input`, `.ric-textarea`, `.ric-select`, `.ric-button`, `.ric-popup__item`,
+`.ric-input`, `.ric-textarea`, `.ric-select`, `.ric-button`, `.ric-menu__item`,
 `.ric-accordion__header` and `.ric-tweak-folder__header` declare `box-sizing: border-box`.
 A full-width control's outer box is exactly its container's content width: padding and the
 1px border sit *inside* the 100%, never outside it.
@@ -2078,7 +2079,7 @@ control (§8; up to `2.0.0-alpha.54`, `--ric-control-h`). The opened list is not
   its own, target the text box: `.ric-select selectedcontent { … }`.
   The one page rule that still gets through is one that is itself `!important`, at least as
   specific as `.ric-select > button` (0,1,1), and loaded after `ricdom-ui.css` — for example
-  `[data-ricdom-role="dialog-footer"] button { font-size: 1.05em !important; }`. A select placed
+  `.ric-dialog__footer button { font-size: 1.05em !important; }`. A select placed
   where such a rule matches shows its text at that size. Narrow the page rule so it leaves the
   select's button out: `… button:not(.ric-select > button) { … }`.
 - **A click in the opened list happens inside the `<select>`, even where the list is drawn
@@ -2194,7 +2195,7 @@ pressed parts: `uiRange` and the splitter's divider (they are dragged), fields (
 All of these are parts: place them on the first level of the app's state (§6). They do not wait
 for the end of an animation (`2.0.0-alpha.53`). A closed dialog, menu, popover or tooltip stays in
 the page: the render that closes it drops its `--open` class (`ric-dialog--open`,
-`ric-popup__body--open`, `ric-tooltip__popup--open`) and puts `inert` on the closed dialog, menu
+`ric-menu--open`, `ric-popover--open`, `ric-tooltip__popup--open`) and puts `inert` on the closed dialog, menu
 and popover, so they take no focus, no click and no key and are not read out. The CSS
 (`transition` with `display … allow-discrete`, and `@starting-style`) animates the change and
 hides the element when the animation ends. The state is settled in that render, so opening and
@@ -2235,7 +2236,7 @@ setting on, every part opens and closes without moving, and so does an app's own
 | Component | ARIA / a11y contract |
 |---|---|
 | `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside (plain DOM order, unaffected by the above); `Escape` closes and returns focus to the element that had it when the dialog opened; every sibling of the portal is set `inert` while open. Props: `title`, `actions`, `open`, `onOpenChange(next, detail)`, `width`, `returnFocus`, `closeLabel`; the children are the body. `closeLabel` is the `aria-label` of the ✕ button (default `'Close'`, `2.0.0-alpha.50`; until then it was fixed). It has no place on the page: `render` does not call it, and a button of the app opens it with `s.dlg.open = true` (§6, rule 2; `trigger` was removed in `2.0.0-alpha.48`, §10.3.1a). The button that opens it needs no ARIA attribute. `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code. `s.dlg.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
-| `createMenu(props?, ...children)` | `role="menu"` menu, a list of commands (named `createPopup` until `2.0.0-alpha.47`). It has no place on the page: `render` does not call it, and the app's button opens it with `s.menu.openAt(button)`. That button carries `aria-haspopup="menu"` + `aria-expanded`, written by the app (the menu button pattern of the APG); every menu child is auto-wrapped with `role="menuitem"`, its `class` merged (not replaced) with `.ric-popup__item`. `ArrowUp`/`ArrowDown`/`Home`/`End` move focus among items; `Escape` closes and restores focus to the element it opened from. Activating a menuitem (click; for a `<button>` item, `Enter`/`Space` fire a native click) closes the menu and returns focus there too (APG menu button pattern) — set `closeOnSelect: false` to opt out (checkbox-style menus); a `disabled: true`/`aria-disabled="true"` item, or one whose `role` was overridden away from `'menuitem'` (e.g. a separator), never triggers this regardless of `closeOnSelect` (§10.3.1d). `openAt(element)` opens it under that element (above it when it does not fit below and there is more room above), and the same element again closes it; one menu serves a "⋯" button on every row (§10.3.1f, `2.0.0-alpha.27`). `openAt({x,y} \| MouseEvent)` opens at a point — the same close-on-select behavior applies to menus opened this way. `open` takes `true`/`false` only and reads as the menu's state at that moment; `s.menu.open = false` closes it, `s.menu.open = true` does nothing (it needs a place; the development build warns); `onOpenChange(next)` reports every opening and closing (FACT below). Menu-open state is exclusive with `createPopover` within the same app (opening one closes any other open menu or popover) |
+| `createMenu(props?, ...children)` | `role="menu"` menu, a list of commands (named `createPopup` until `2.0.0-alpha.47`). It has no place on the page: `render` does not call it, and the app's button opens it with `s.menu.openAt(button)`. That button carries `aria-haspopup="menu"` + `aria-expanded`, written by the app (the menu button pattern of the APG); every menu child is auto-wrapped with `role="menuitem"`, its `class` merged (not replaced) with `.ric-menu__item`. `ArrowUp`/`ArrowDown`/`Home`/`End` move focus among items; `Escape` closes and restores focus to the element it opened from. Activating a menuitem (click; for a `<button>` item, `Enter`/`Space` fire a native click) closes the menu and returns focus there too (APG menu button pattern) — set `closeOnSelect: false` to opt out (checkbox-style menus); a `disabled: true`/`aria-disabled="true"` item, or one whose `role` was overridden away from `'menuitem'` (e.g. a separator), never triggers this regardless of `closeOnSelect` (§10.3.1d). `openAt(element)` opens it under that element (above it when it does not fit below and there is more room above), and the same element again closes it; one menu serves a "⋯" button on every row (§10.3.1f, `2.0.0-alpha.27`). `openAt({x,y} \| MouseEvent)` opens at a point — the same close-on-select behavior applies to menus opened this way. `open` takes `true`/`false` only and reads as the menu's state at that moment; `s.menu.open = false` closes it, `s.menu.open = true` does nothing (it needs a place; the development build warns); `onOpenChange(next)` reports every opening and closing (FACT below). Menu-open state is exclusive with `createPopover` within the same app (opening one closes any other open menu or popover) |
 | `createToast(props?)` | One prop: `closeLabel`, the `aria-label` of the ✕ button of every message (default `'Close'`, `2.0.0-alpha.50`; until then `createToast()` took no arguments). `toast.show(msg, { variant, duration })` queues a notification; `variant` is `'default' \| 'success' \| 'error' \| 'warning' \| 'info'`; `variant: 'error'` renders `role="alert"`/`aria-live="assertive"`, everything else `role="status"`/`aria-live="polite"`. `duration` is in ms (default 3000); `duration: 0` disables auto-dismiss (manual close only). `toast.clear()` (`2.0.0-alpha.54`) closes every message that is shown the way its ✕ does: the message gets `ric-toast__item--out` and `inert` in the next render and is taken out of the page when its animations finish; a message already closing is left as it is, and one shown after `clear()` in the same task stays. No argument and no return value; there is no way to close one message alone (the development build warns when `clear` gets an argument). With the focus on a message's ✕, the focus leaves it as it does when the ✕ is pressed (FACT: the editing guard, §2: the focus in an element that becomes `inert` is released at the end of the render; it goes to `<body>`). Never steals focus |
 | `createUiTooltip(props?, ...children)` | Props: `content` (what the hint shows), `placement`; the children are the target. `aria-describedby` is put on the **first element child** (the element that takes focus; a value you set there is kept and the tooltip id appended), or on the wrapper `<span>` when the children are text only. Shown on hover or when focus enters the wrapper (keyboard `Tab` included), dismissed when focus leaves, on mouseleave, and on `Escape` — also when it was shown by hover alone. FACT below (`2.0.0-alpha.36`). `placement: 'auto' \| 'top' \| 'bottom' \| 'right' \| 'left'`, `'auto'` picks a side that fits the viewport. One tooltip part serves any number of targets (FACT below) |
 | `createPopover(props?, ...children)` | Generic popover, not a menu (named `createDropdown` until `2.0.0-alpha.47`): a click inside does not close it; body content's semantics are entirely up to you. It has no place on the page and opens like a menu: `openAt(element)` under the app's button (the same button closes it), or `openAt(point)`. The app's button carries `aria-expanded`. Opened from an element, the body is never narrower than that element, nor than 160px. `open` and `onOpenChange(next)` as for `createMenu`. Shares `openAt`, position-flip logic and the exclusive-open registry with `createMenu` |
@@ -2573,20 +2574,20 @@ original `onclick` first, then closes.
 - **A child whose `role` is not an item role is not an item at all** (`2.0.0-alpha.28`). Children
   are menu items when their `role` is omitted (it becomes `'menuitem'`) or is `'menuitem'`,
   `'menuitemcheckbox'` or `'menuitemradio'`. Any other `role` — a divider
-  `div({ role: 'separator', class: 'ric-popup__sep' })`, a `'group'`, `'none'` — is passed
-  through untouched: no `data-ricdom-role="popup-item"`, no `tabIndex`, no `.ric-popup__item`.
+  `div({ role: 'separator', class: 'ric-menu__sep' })`, a `'group'`, `'none'` — is passed
+  through untouched: no `tabIndex`, no `.ric-menu__item`.
   Arrow keys / Home / End therefore skip it, and it keeps its own look. Before this release
   every child got those three, so focus stopped on dividers and dividers picked up the item
   border and hover color (an app reported overriding them by hand).
 
 ### 10.3.1e FACT: `createMenu`/`createPopover` light dismiss (2.0.0-alpha.12)
 
-Both close on an outside `pointerdown` — and, unlike a click landing on `.ric-popup__overlay`
+Both close on an outside `pointerdown` — and, unlike a click landing on the overlay
 in earlier versions, that same pointerdown/click is **not** consumed: it reaches whatever
 element is actually under the pointer. This mirrors HTML's `popover="auto"` light-dismiss
 behavior rather than a modal backdrop.
 
-- The overlay element (`.ric-popup__overlay`, role `popup-overlay`) is still rendered while
+- The overlay element (`.ric-menu__overlay`, `.ric-popover__overlay`) is still rendered while
   open — CSS/E2E selectors that target it for styling or visibility keep working — but it is
   `pointer-events: none` and carries no `onclick`; it exists purely as a visual/role marker,
   not a click target. Before 2.0.0-alpha.12 it was `pointer-events: auto` (the default) with
@@ -2690,7 +2691,7 @@ them in the wrong place:
   it 8px inside the viewport on the chosen side and scrolls internally (`overflow-y: auto`), so
   every item stays reachable. Before `2.0.0-alpha.28` it overflowed the viewport (in a 100px-tall
   window, 6 of 7 items of an upward theme menu were above the top edge).
-- **The 8px is measured to the outer edge.** `.ric-popup__body` and `.ric-dropdown__body` are
+- **The 8px is measured to the outer edge.** `.ric-menu` and `.ric-popover` are
   `box-sizing: border-box`, so `max-height` (and their `min-width: 160px`) include padding and
   border. In `2.0.0-alpha.28`–`30` they were `content-box`: the limited body was taller than its
   `max-height` by its padding and border and ended past the viewport edge (popup 2px, dropdown
@@ -2897,7 +2898,7 @@ submitted, and `onclick` ran twice for a click on the text.
   out of it, put the checkbox in an element that stops the click:
   `div({ onclick: (ev) => ev.stopPropagation() }, uiCheckbox(…))`.
 
-What the component itself decides always wins over what you pass (`type`, `data-ricdom-role`, …).
+What the component itself decides always wins over what you pass (`type`, `checked`, …).
 Your `class` is added to the component's own (`mergeClass`). `tag` is not a
 prop: an object with a string `tag` is an element node (§1.1).
 In TypeScript, the props of a component are its own props plus `AttrsOf<K>` (§1.3) of the element
@@ -2974,14 +2975,14 @@ which would have to replace `inert` for the closed state) rather than reverting 
 
 A folder-shaped `keys` entry may carry `summary?: string | RicNode`. While the folder is
 **closed**, the header renders it between the label and the chevron:
-`<span class="ric-tweak-folder__summary" data-ricdom-role="tweak-folder-summary" aria-hidden="true">`.
+`<span class="ric-tweak-folder__summary" aria-hidden="true">`.
 It is not rendered while the folder is open, nor when `summary` is `null`/`undefined`/`''`;
 on a leaf row (a non-folder `keys` entry) it is ignored. Layout: the label keeps its natural
 width, and the summary takes all the remaining header width left-aligned (`white-space:
 nowrap`, `overflow: hidden`, `text-overflow: ellipsis`), so a long summary is clipped with an
 ellipsis while the label and the chevron stay fully visible. It is `aria-hidden` because it
 duplicates information that is available once the folder is opened — it does not become part of
-the header button's accessible name. The role `tweak-folder-summary` is registered in §11.
+the header button's accessible name.
 The header, with its summary, is drawn with the state of every draw also while the folder is
 closed (the rows are not, §10.3 closed content).
 
@@ -3008,17 +3009,17 @@ reads the array.
 
 #### FACT: every folder carries `data-ricdom-tweak-key` (2.0.0-alpha.23)
 
-The folder container (`div.ric-tweak-folder`, `data-ricdom-role="tweak-folder"`) now carries
+The folder container (`div.ric-tweak-folder`) now carries
 `data-ricdom-tweak-key="<path>"` with the same dot-joined key chain as a leaf row
 (`"outer.inner"` for a folder nested one level deep) — and the same path `openFolders`/`onOpenFoldersChange`
-use. A folder and a leaf row can be told apart by `data-ricdom-role` (`tweak-folder` vs
-`tweak-row`); `[data-ricdom-tweak-key="x"] > .ric-tweak-folder__header` reaches a folder's
+use. A folder and a leaf row can be told apart by their class (`ric-tweak-folder` vs
+`ric-tweak-row`); `[data-ricdom-tweak-key="x"] > .ric-tweak-folder__header` reaches a folder's
 header. A folder nested in a folder that was never opened is not in the page (`2.0.0-alpha.54`).
 
-#### FACT: every leaf row carries `data-ricdom-role="tweak-row"` + `data-ricdom-tweak-key`
+#### FACT: every leaf row is a `.ric-tweak-row` with `data-ricdom-tweak-key`
 
 Every leaf row (number/range/checkbox/text/select/radiobutton/color, and the `get`/`set`
-computed rows above) has its outer container marked `data-ricdom-role="tweak-row"` and
+computed rows above) has its outer container marked with the class `ric-tweak-row` and
 `data-ricdom-tweak-key="<path>"`, where `<path>` is the dot-joined key chain from the
 panel's root (`"outer.inner"` for a property nested one folder deep) — a stable hook for
 E2E tests or custom CSS that doesn't depend on row order or DOM structure. The checkbox row
@@ -3048,60 +3049,51 @@ folder (and its parent folders) first.
 
 ---
 
-## 11. `data-ricdom-role` registry
+## 11. Class names
 
-Every `ricdom/ui` component's rendered root (and several internal parts) carries a
-`data-ricdom-role` attribute for stable E2E/CSS targeting that does not depend on class
-names or DOM structure. Portal-root elements of dialog/menu/toast/tooltip/popover carry
-this too. The roles of the menu and the popover keep their earlier names, `popup` and `dropdown`,
-as their CSS classes do (`2.0.0-alpha.48` renamed the functions only). As of 2.0.0-alpha.2 this
-extends to sub-parts of the portal-mounted components, not just their root:
+**The outermost element of a component has the class `.ric-<name>`**, where the name is that of the
+function without `ui`, `createUi` or `create`: `uiButton` → `.ric-button`, `createUiTweakPanel` →
+`.ric-tweak-panel`, `createMenu` → `.ric-menu`. An element inside it is `__name`; a kind or a state is
+`--name`. (`uiRadiobutton` is two elements: the group `.ric-radiogroup` and one `.ric-radio` for each
+option.)
 
-`button` `input` `textarea` `checkbox` `radiogroup` `select` `range` `color` `separator` `progress`
-`text` `icon` `col` `row` `grid` `panel` `md-pre` `code-pre` — `dialog` `dialog-overlay`
-`dialog-header` `dialog-title` `dialog-body` `dialog-footer` `dialog-close` `popup`
-`popup-overlay` `popup-item` `toast` `toast-item` `toast-msg`
-`toast-close` `tooltip` `tooltip-trigger` `dropdown` —
-`scroll-pane` `splitter` `splitter-side` `splitter-main` `splitter-divider`
-`splitter-toggle` `collapse-box` `accordion` `accordion-item` `accordion-header`
-`accordion-body` `accordion-title` `tabs` `tabs-bar` `tabs-tab` `tabs-panel`
-— `tweak-panel` `tweak-title` `tweak-folder` `tweak-folder-header` `tweak-folder-body`
-`tweak-row` `tweak-folder-summary` (§10.6) — `md-editor` `md-editor-mirror` (§13, `ricdom/md-editor`; the
-`<textarea>` inside it keeps the plain `textarea` role, unchanged).
+The names in this table are part of the API: CSS and tests can rely on them, and a change is listed in
+the changelog as breaking.
 
-`popup-overlay` is shared by `createMenu` and `createPopover` — both use the same
-`.ric-popup__overlay` element and role. Dialog's sub-part roles map onto its existing CSS
-classes one-to-one: `dialog-overlay` → `.ric-dialog__overlay`, `dialog-header` →
-`.ric-dialog__header`, `dialog-title` → `.ric-dialog__title`, `dialog-body` →
-`.ric-dialog__body`, `dialog-footer` → `.ric-dialog__footer`, `dialog-close` →
-`.ric-dialog__close`. `dialog-trigger` (`2.0.0-alpha.45`), `popup-trigger` and `dropdown-trigger`
-were on the buttons the parts drew from `trigger`; they went away with `trigger` in
-`2.0.0-alpha.48` (§10.3.1a). The buttons that open these parts are the app's, with the roles the
-app gives them (a `uiButton` carries `button`).
+| Component | Classes |
+|---|---|
+| `uiButton` | `ric-button` (`--primary` `--ghost` `--link`) |
+| `uiInput`, `uiTextarea`, `uiSelect`, `uiColor`, `uiSeparator`, `uiProgress` | `ric-input`, `ric-textarea`, `ric-select`, `ric-color`, `ric-separator`, `ric-progress` |
+| `uiCheckbox` | `ric-checkbox` (`--disabled`) |
+| `uiRadiobutton` | `ric-radiogroup`; each option `ric-radio` (`--disabled`), `ric-radio__label` |
+| `uiRange` | `ric-range`, `ric-range__value` |
+| `uiText`, `uiIcon` | `ric-text` (`--muted` `--title` `--label`), `ric-icon` (`--spin`) |
+| `uiCol`, `uiRow`, `uiGrid`, `uiPanel` | `ric-col`, `ric-row`, `ric-grid`, `ric-panel` (`--row`) |
+| `uiMdPre`, `uiCodePre` | `ric-md-pre`, `ric-code-pre` |
+| `createUiScrollPane`, `createUiCollapseBox` | `ric-scroll-pane`, `ric-collapse-box` (`--open` `--horizontal` `--both`) |
+| `createUiSplitter` | `ric-splitter` (`--horizontal` `--vertical` `--collapsed`), `__side` (`--collapsed`), `__main`, `__divider`, `__toggle` |
+| `createUiTabs` | `ric-tabs` (`--pill`), `__bar`, `__tab` (`--active`), `__panel` |
+| `createUiAccordion` | `ric-accordion`, `__item`, `__header` (`--open`), `__title`, `__body` (`--open`) |
+| `createUiTweakPanel` | `ric-tweak-panel`, `ric-tweak-panel__title`; a row `ric-tweak-row`, `ric-tweak-row__label`; a folder `ric-tweak-folder`, `__header` (`--open`), `__label`, `__summary`, `__body` (`--open`) |
+| `createUiMdEditor` | `ric-md-editor`, `__input` (the `<textarea>`), `__mirror` |
+| `createUiTooltip` | `ric-tooltip` (around the target), `ric-tooltip__popup` (`--open`), the hint |
+| `createDialog` | `ric-dialog` (`--open`), `__overlay` (`--open`), `__header`, `__title`, `__close`, `__body`, `__footer` |
+| `createMenu` | `ric-menu` (`--open`), `__overlay` (`--open`), `__item`; `ric-menu__sep` is for your own separator (§10.3.1d) |
+| `createPopover` | `ric-popover` (`--open`), `__overlay` (`--open`) |
+| `createToast` | `ric-toast` (around all messages), `__item` (`--success` `--warning` `--info` `--error`), `__msg`, `__close` |
 
-**Sub-part role audit (2.0.0-alpha.8, pilots 5-7 = App-C / App-B / App-I, three Electron apps migrating at once)**: the popup's trigger button then got
-`popup-trigger` (it had `aria-haspopup="menu"` but, unlike the dropdown's
-`dropdown-trigger`, no role; both were removed with `trigger` in `2.0.0-alpha.48`). `createUiTooltip`'s hover/focus
-wrapper (`.ric-tooltip`, the target — not the floating `tooltip` popup) now carries
-`tooltip-trigger`, for the same reason. `createToast`'s per-item message text
-(`.ric-toast__msg`) now carries `toast-msg`, so it can be targeted separately from the
-whole item (`toast-item`) or its close button (`toast-close`). `createUiTweakPanel`'s
-optional `title` (`.ric-tweak__title`) now carries `tweak-title`.
-
-**Deliberately not roled** (same audit): the per-row label spans/legends inside
-`createUiTweakPanel` rows and folders (`.ric-tweak-row__label`, `.ric-tweak-folder__label`)
-and the JSON-fallback preview (`.ric-tweak-row__json`). Unlike the roots above, these
-repeat once per row/folder and the row/folder container already carries a unique hook
-(`data-ricdom-tweak-key` on the row, `tweak-folder` role on the folder) — combine that with
-the class name (e.g. `[data-ricdom-tweak-key="x"] .ric-tweak-row__label`) instead. Also not
-roled: plain unclassed wrapper `<span>`s used purely to group text (e.g. `createUiTooltip`'s
-default string-content wrapper) — they carry no `ric-*`
-class in the first place, so they were out of scope for this audit (which only looked at
-elements that already have a `ric-*` class but no role).
-
-The core library itself uses `data-ricdom-role="portal"` for the auto-generated portal
-sentinel (§7) and `data-ricdom-ref` (a different attribute) for `ref`-registered elements
-(§5).
+- **Everything else is internal** and can change in any release: classes that are not in the table
+  (`…__body-inner`, `ric-md-pre__…`, `ric-md-…`), how the elements are nested, `z-index` numbers.
+  Reach the content of a part by its HTML element (`.ric-md-pre table`), and give your own `class` to
+  what you style often.
+- The prefixes `ric-` (classes), `--ric-` (CSS variables) and `data-ricdom-` (attributes) are reserved
+  for ricdom.
+- **Attributes that are part of the API**: `data-ricdom-role="portal"` on the container of the floating
+  parts (§7) and `data-ricdom-role="styles"` on the injected `<style>` (§9), `data-ricdom-theme` (§8),
+  `data-ricdom-tweak-key` (§10.6). Until `2.0.0-alpha.56` every component also carried a
+  `data-ricdom-role` (`button`, `dialog-title`, …), a second name for the same element, sometimes a
+  different one (`tooltip` was the hint, `.ric-tooltip` is the element around the target). The
+  changelog of `2.0.0-alpha.57` has the table from roles to classes.
 
 ---
 
@@ -3212,9 +3204,9 @@ The rendered tree is as follows. The mirror is there when `highlight` is not `'n
 is under the size cap (see below):
 
 ```
-div.ric-md-editor[data-ricdom-role=md-editor][data-ricdom-md-editor-id]  (+ your class and style)
-├── textarea.ric-textarea.ric-md-editor__input[data-ricdom-role=textarea]  (+ your attributes)
-└── pre.ric-md-editor__mirror[data-ricdom-role=md-editor-mirror][aria-hidden=true][island]
+div.ric-md-editor[data-ricdom-md-editor-id]  (+ your class and style)
+├── textarea.ric-textarea.ric-md-editor__input  (+ your attributes)
+└── pre.ric-md-editor__mirror[aria-hidden=true][island]
 ```
 
 The `<pre>` mirror sits behind the `<textarea>` (absolute-positioned; the `<textarea>` has
@@ -3379,3 +3371,21 @@ headings and links are the accent color made readable (§8), `**strong**` and `*
 palette had eight `--ric-md-*` variables (`--ric-md-heading`, `--ric-md-emphasis`, `--ric-md-link`,
 `--ric-md-url`, `--ric-md-code-bg`, `--ric-md-quote`, `--ric-md-marker`, `--ric-md-meta`); they are
 gone.
+
+---
+
+## 14. What stays compatible
+
+From `2.0.0` on, a change to one of these is a breaking change (a new major version):
+
+- the import paths `ricdom`, `ricdom/ui`, `ricdom/ui.css`, `ricdom/md-editor` and `ricdom/icons`,
+  the functions and types they export, and the props, methods and events of the components;
+- the files that a page loads from `dist/`: `ricdom.iife.min.js`, `ricdom-ui.iife.min.js`,
+  `ricdom-md-editor.iife.min.js` (and the same names without `.min`, the development builds) and
+  `ricdom-ui.css`, and the globals `ricdom`, `ricdomUI` and `ricdomMdEditor`;
+- the names and the meaning of the CSS variables and of the palettes in §8;
+- the class names and the attributes listed in §11.
+
+Not covered: everything marked internal in §11, the exact colors, spacing and sizes of the default
+look, the wording of warnings, and the size of the files. Code that relies on an error the
+development build reports is not covered either.

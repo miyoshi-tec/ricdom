@@ -2,6 +2,6 @@
 import { expect, it } from 'vitest';
 import * as core from '../src/index.js';
 
-it('ricdom が公開する値は 5 個だけ', () => {
-  expect(Object.keys(core).sort()).toEqual(['component', 'createApp', 'createNoopApp', 'tags', 'version']);
+it('ricdom が公開する値は 4 個だけ', () => {
+  expect(Object.keys(core).sort()).toEqual(['component', 'createApp', 'tags', 'version']);
 });

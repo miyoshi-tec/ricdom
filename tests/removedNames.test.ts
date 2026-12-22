@@ -6,6 +6,7 @@
 //   - createApp の options の setup (知らない名前として知らせる) → tests/createAppOptions.test.ts
 //   - 部品の指定 trigger・defaultOpen など (知らない名前として知らせる) → tests/ui/partProps.test.ts、tests/ui/partsNoPlace.test.ts
 import { describe, expect, it } from 'vitest';
+import * as coreEntry from '../src/index.js';
 import * as mdEditorEntry from '../src/mdEditor/index.js';
 import * as uiEntry from '../src/ui/index.js';
 
@@ -24,10 +25,18 @@ describe('公開口から外した名前', () => {
     ['createScrollPane', 'createUiScrollPane'],
     ['createTweakPanel', 'createUiTweakPanel'],
     ['createTooltip', 'createUiTooltip'],
+    // 2.0.0-alpha.57 (設計書 §89): 使っているアプリが無く、中身は ricdom/ui.css と同じだった
+    ['buildStylesheet', 'ricdom/ui.css を読む。別の文書に入れるなら injectStyles(doc)'],
+    // 2.0.0-alpha.57: 調整パネルの中だけの判断。欄の種類は keys で指定できる
+    ['inferTweakType', 'keys: { x: { type } }'],
   ];
 
   it.each(GONE_FROM_UI)('ricdom/ui は %s を出さない (今は %s)', (name) => {
     expect(name in uiEntry).toBe(false);
+  });
+
+  it('ricdom は createNoopApp を出さない (createApp が失敗したときに返す物としては残っている。tests/noopApp.test.ts)', () => {
+    expect('createNoopApp' in coreEntry).toBe(false);
   });
 
   it('ricdom/md-editor は createMdEditor を出さない (今は createUiMdEditor)', () => {

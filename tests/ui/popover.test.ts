@@ -52,11 +52,10 @@ describe('createPopover: 開閉 (openAt、2.0.0-alpha.48)', () => {
     await opened();
 
     expect(opener().getAttribute('aria-expanded')).toBe('true');
-    const body = app.querySelector('.ric-dropdown__body:not([inert])');
+    const body = app.querySelector('.ric-popover:not([inert])');
     expect(body).not.toBeNull();
     expect(body!.textContent).toBe('中身');
     expect(body!.getAttribute('role')).toBeNull();
-    expect(body!.getAttribute('data-ricdom-role')).toBe('dropdown'); // portal ルートの安定セレクタ
     expect(pop.open).toBe(true);
   });
 
@@ -70,7 +69,7 @@ describe('createPopover: 開閉 (openAt、2.0.0-alpha.48)', () => {
     expect(pop.open).toBe(false); // 閉じ始めたら false
     expect(document.activeElement).toBe(opener());
     await flush();
-    expect(app.querySelector('.ric-dropdown__body:not([inert])')).toBeNull();
+    expect(app.querySelector('.ric-popover:not([inert])')).toBeNull();
     expect(opener().getAttribute('aria-expanded')).toBe('false');
     // もう一度押すと、また開く
     opener().click();
@@ -82,7 +81,7 @@ describe('createPopover: 開閉 (openAt、2.0.0-alpha.48)', () => {
     pop.openAt({ x: 10, y: 20 });
     await opened();
     expect(pop.open).toBe(true);
-    expect(app.querySelector('.ric-dropdown__body:not([inert])')!.textContent).toBe('中身');
+    expect(app.querySelector('.ric-popover:not([inert])')!.textContent).toBe('中身');
   });
 
   it('s.pop.open = false で閉じる', async () => {
@@ -94,7 +93,7 @@ describe('createPopover: 開閉 (openAt、2.0.0-alpha.48)', () => {
     pop.open = false;
     await flush();
     expect(pop.open).toBe(false);
-    expect(app.querySelector('.ric-dropdown__body:not([inert])')).toBeNull();
+    expect(app.querySelector('.ric-popover:not([inert])')).toBeNull();
   });
 
   it('Esc で閉じ、開いたボタンへフォーカスを戻す', async () => {
@@ -104,10 +103,10 @@ describe('createPopover: 開閉 (openAt、2.0.0-alpha.48)', () => {
     pressKey(document, 'Escape');
     expect(pop.open).toBe(false); // 閉じ始めたら false (2.0.0-alpha.43)。本体はアニメーションの間だけ残る
     expect(document.activeElement).toBe(opener());
-    expect(app.querySelector('.ric-dropdown__body:not([inert])')).not.toBeNull();
+    expect(app.querySelector('.ric-popover:not([inert])')).not.toBeNull();
     await flush();
     expect(pop.open).toBe(false);
-    expect(app.querySelector('.ric-dropdown__body:not([inert])')).toBeNull();
+    expect(app.querySelector('.ric-popover:not([inert])')).toBeNull();
   });
 
   it('外側の pointerdown で閉じる。開いたボタンの上では閉じない', async () => {
@@ -120,12 +119,12 @@ describe('createPopover: 開閉 (openAt、2.0.0-alpha.48)', () => {
     expect(pop.open).toBe(false);
   });
 
-  it('overlay に data-ricdom-role="popup-overlay" が付く (createMenu と共有、2.0.0-alpha.2)', async () => {
+  it('overlay に .ric-popover__overlay が付く (2.0.0-alpha.57 で createMenu と分けた)', async () => {
     const { app, opener } = await mountPopover('中身');
     opener().click();
     await opened();
 
-    expect(app.querySelector('.ric-popup__overlay')!.getAttribute('data-ricdom-role')).toBe('popup-overlay');
+    expect(app.querySelector('.ric-popover__overlay')).not.toBeNull();
   });
 });
 
@@ -147,7 +146,7 @@ describe('createPopover: 排他制御 (host.app 単位、menu と共有)', () =>
     expect(handle.pop.open).toBe(true);
     expect(handle.menu.open).toBe(false);
     await new Promise((r) => setTimeout(r, 750)); // アニメーションが無くても、時間で片付く
-    expect(app.querySelector('.ric-popup__body:not([inert])')).toBeNull();
+    expect(app.querySelector('.ric-menu:not([inert])')).toBeNull();
   });
 
   it('別 app の popover は互いに影響しない', async () => {

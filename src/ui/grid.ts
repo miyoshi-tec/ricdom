@@ -15,7 +15,7 @@
 
 import { component } from '../tags.js';
 import type { AttrsOf, StyleValue } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { div } from './internal/tags.js';
 
 /** `<div>` の属性とイベント + 次の props */
@@ -47,7 +47,6 @@ export const uiGrid = /* @__PURE__ */ component<UiGridProps>(({ columns, rows, g
     {
       ...rest,
       class: mergeClass('ric-grid', extraClass),
-      'data-ricdom-role': UI_ROLE.grid,
       ...(Object.keys(finalStyle).length ? { style: finalStyle } : {}),
     },
     children,

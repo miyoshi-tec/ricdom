@@ -25,9 +25,9 @@ describe('tree shaking', () => {
     for (const other of ['ric-checkbox', 'ric-code-pre', 'ric-md-pre', 'ric-progress', 'ric-panel', 'ric-grid', 'ric-dialog', '"blockquote"', '"fieldset"']) expect(code).not.toContain(other);
   });
 
-  it('CSS の文字列が入るのは、CSS を配る 2 つの関数だけ (ほかは、どれを 1 つ import しても入らない)', () => {
+  it('CSS の文字列が入るのは、injectStyles だけ (ほかは、どれを 1 つ import しても入らない)', () => {
     const withCss = (from: string, names: string[]): string[] => names.filter((name) => bundle(from, name).includes('display: '));
-    expect(withCss('ui/index.ts', Object.keys(ui)).sort()).toEqual(['buildStylesheet', 'injectStyles']);
+    expect(withCss('ui/index.ts', Object.keys(ui)).sort()).toEqual(['injectStyles']);
     expect(withCss('mdEditor/index.ts', Object.keys(mdEditor))).toEqual([]);
   });
 

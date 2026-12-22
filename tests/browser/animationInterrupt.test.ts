@@ -222,7 +222,7 @@ const mountFloating = (kind: 'menu' | 'popover', duration: string) => {
   const app = createApp('#app', { m: part }, (s) =>
     uiButton({ id: 'anchor', onclick: (ev: MouseEvent) => s.m.openAt(ev.currentTarget as Element) }, '…'),
   );
-  const body = (): HTMLElement | null => document.querySelector(kind === 'menu' ? '[data-ricdom-role="popup"]' : '[data-ricdom-role="dropdown"]');
+  const body = (): HTMLElement | null => document.querySelector(kind === 'menu' ? '.ric-menu' : '.ric-popover');
   const anchor = (): HTMLElement => root.querySelector('#anchor') as HTMLElement;
   return { root, app, body, anchor };
 };
@@ -297,7 +297,7 @@ const mountToast = (duration: string) => {
   const root = setupApp();
   root.style.setProperty('--ric-duration', duration);
   const app = createApp('#app', { toast: createToast() }, () => 'page');
-  const items = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('[data-ricdom-role="toast-item"]'));
+  const items = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.ric-toast__item'));
   const closeAll = (): void => items().forEach((el) => (el.querySelector('button') as HTMLButtonElement).click());
   return { root, app, items, closeAll };
 };
@@ -411,7 +411,7 @@ const mountBox = (duration: string) => {
   const root = setupApp();
   root.style.setProperty('--ric-duration', duration);
   const app = createApp('#app', { box: createUiCollapseBox(div3()) }, (s) => s.box());
-  const box = (): HTMLElement | null => document.querySelector('[data-ricdom-role="collapse-box"]');
+  const box = (): HTMLElement | null => document.querySelector('.ric-collapse-box');
   return { root, app, box };
 };
 function div3() {
@@ -501,7 +501,7 @@ describe('splitter: 連打と時間 0 と長い動き', () => {
     const root = setupApp();
     root.style.cssText = `--ric-duration: ${duration}; height: 300px; width: 600px;`;
     const app = createApp('#app', { sp: createUiSplitter({ side: [uiInput({ 'aria-label': 'side' })] }, 'main') }, (s) => s.sp());
-    const side = (): HTMLElement => document.querySelector('[data-ricdom-role="splitter-side"]') as HTMLElement;
+    const side = (): HTMLElement => document.querySelector('.ric-splitter__side') as HTMLElement;
     return { root, app, side };
   };
 

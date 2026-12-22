@@ -11,7 +11,6 @@ interface TestTextareaNode {
   placeholder?: string;
   disabled?: boolean;
   maxlength?: number;
-  'data-ricdom-role'?: string;
   oninput?: (ev: unknown) => void;
   onkeydown?: (ev: unknown) => void;
   [key: string]: unknown;
@@ -26,9 +25,9 @@ describe('uiTextarea', () => {
     expect(node.value).toBe('');
   });
 
-  it('data-ricdom-role="textarea" が付与される', () => {
+  it('.ric-textarea が付く', () => {
     const node = uiTextarea() as unknown as TestTextareaNode;
-    expect(node['data-ricdom-role']).toBe('textarea');
+    expect(node.class).toBe('ric-textarea');
   });
 
   it('rest スプレッドで onchange/id 等を透過しつつ、基底 class は保たれる', () => {

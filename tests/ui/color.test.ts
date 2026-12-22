@@ -19,7 +19,6 @@ interface TestValueSpan {
 interface TestColorNode {
   tag: string;
   class: string;
-  'data-ricdom-role'?: string;
   children: [TestPickerNode, TestValueSpan] | [TestPickerNode, { tag: string; class: string; children: [Record<string, unknown>, TestValueSpan] }];
   [key: string]: unknown;
 }
@@ -29,7 +28,6 @@ describe('uiColor: hex モード', () => {
     const node = uiColor() as unknown as TestColorNode;
     expect(node.tag).toBe('div');
     expect(node.class).toBe('ric-color');
-    expect(node['data-ricdom-role']).toBe('color');
     const picker = node.children[0] as TestPickerNode;
     expect(picker.type).toBe('color');
     expect(picker.value).toBe('#000000');

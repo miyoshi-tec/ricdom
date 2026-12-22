@@ -14,7 +14,7 @@
 
 import { styleToObject } from '../normalize.js';
 import type { AttrsOf, RicNode, StyleValue } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { textarea } from './internal/tags.js';
 
 export interface UiTextareaAutoResize {
@@ -106,7 +106,6 @@ export const uiTextarea = ({
     ...rest,
     ...(autoStyle ? { style: autoStyle } : {}),
     class: mergeClass(autoResize ? 'ric-textarea ric-textarea--auto' : 'ric-textarea', extraClass),
-    'data-ricdom-role': UI_ROLE.textarea,
     rows: autoResize ? (autoResize.minRows ?? 1) : rows,
     value, // 常に含める (FORCE_REAPPLY 対象キーとして反映されるよう)
     ...(placeholder ? { placeholder } : {}),

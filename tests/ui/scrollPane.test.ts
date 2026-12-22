@@ -35,7 +35,6 @@ describe('createUiScrollPane: 構造', () => {
     expect(el).not.toBeNull();
     expect(el.style.overflowY).toBe('auto');
     expect(el.hasAttribute('data-ricdom-scroll-pane-id')).toBe(true);
-    expect(el.getAttribute('data-ricdom-role')).toBe('scroll-pane');
     expect(el.children.length).toBe(2);
   });
 

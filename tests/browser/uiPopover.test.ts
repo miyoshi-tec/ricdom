@@ -17,7 +17,7 @@ import { flush, settled, setupApp, until } from '../_helpers/dom.js';
 injectStyles(document);
 
 // 開いている本体。閉じた本体も文書に残り、inert で、閉じる動きのあと隠れる (2.0.0-alpha.53、設計書 §85)
-const body = (): HTMLElement | null => document.querySelector('[data-ricdom-role="dropdown"]:not([inert])');
+const body = (): HTMLElement | null => document.querySelector('.ric-popover:not([inert])');
 
 // popover を state の 1 段目に置き、アプリが書く開くボタン (.opener) を描く。
 // layout は、開くボタンの周りに置くもの (ボタンを画面の下へ押し下げる、など)。省略するとボタンだけ
@@ -37,7 +37,7 @@ describe('実ブラウザ: createPopover', () => {
 
     await userEvent.click(opener);
     await flush(100); // rAF 実測フェーズ
-    expect(app.querySelector('.ric-dropdown__body')!.className).toContain('ric-popup__body--below');
+    expect(app.querySelector('.ric-popover')!.className).toContain('ric-popover--below');
   });
 
   it('viewport 下端付近のボタンから開くと above 方向に開く (flip)', async () => {
@@ -51,8 +51,8 @@ describe('実ブラウザ: createPopover', () => {
     await userEvent.click(opener);
     await flush(100); // rAF 実測フェーズ
 
-    const b = app.querySelector('.ric-dropdown__body')!;
-    expect(b.className).toContain('ric-popup__body--above');
+    const b = app.querySelector('.ric-popover')!;
+    expect(b.className).toContain('ric-popover--above');
     // above 方向では top ではなく bottom で位置決めしている (viewport をはみ出さない)
     expect((b as HTMLElement).style.top).toBe('');
     expect((b as HTMLElement).style.bottom).not.toBe('');
@@ -68,7 +68,7 @@ describe('実ブラウザ: createPopover', () => {
     await userEvent.click(opener);
     await flush(100);
 
-    const b = app.querySelector('.ric-dropdown__body') as HTMLElement;
+    const b = app.querySelector('.ric-popover') as HTMLElement;
     expect(parseFloat(getComputedStyle(b).minWidth)).toBeCloseTo(Math.max(160, openerWidth), 0);
     expect(openerWidth > 160, '前提: 片方は狭く、片方は広い').toBe(label !== '⚙');
   });
@@ -82,7 +82,7 @@ describe('実ブラウザ: createPopover', () => {
   // ほぼ viewport 全幅にする (popupPosition.ts の measuringLeft)。
   it('viewport 右端に密着したボタンから開いても、実測幅が本来幅より狭くならない (2.0.0-alpha.5、#14 バグ修正)', async () => {
     // 折り返し可能な単語区切りを含む長文 1 行。自然幅 (折り返しなしで収まる幅) は
-    // 160px (.ric-popup__body の min-width) より十分広いが、viewport 幅よりは十分狭い —
+    // 160px (.ric-menu の min-width) より十分広いが、viewport 幅よりは十分狭い —
     // 「本来幅が innerWidth − rect.left より広い」再現条件を単語区切りで作る。
     const LONG_TEXT = 'Alpha bravo charlie delta echo';
 
@@ -92,7 +92,7 @@ describe('実ブラウザ: createPopover', () => {
       Object.assign(opener.style, { position: 'fixed', top: '50px' }, openerStyle);
       opener.click();
       await flush(100); // rAF 実測フェーズ + 再描画を待つ
-      const b = app.querySelector('.ric-dropdown__body') as HTMLElement;
+      const b = app.querySelector('.ric-popover') as HTMLElement;
       // offsetWidth/rect は数値としてここで確定させる (次の buildAndMeasure が
       // setupApp() で DOM を丸ごと差し替えるため、要素参照のまま後段で読むと
       // detached 状態の offsetWidth=0 を拾ってしまう)。
@@ -125,7 +125,7 @@ describe('実ブラウザ: createPopover の openAt(ボタン) (2.0.0-alpha.48)'
     await userEvent.click(opener);
     const b = await settled(body);
     const br = b.getBoundingClientRect();
-    expect(b.className).toContain('ric-popup__body--below');
+    expect(b.className).toContain('ric-popover--below');
     expect(br.top, 'ボタンの下端より下').toBeGreaterThanOrEqual(r.bottom);
     expect(br.top - r.bottom, 'ボタンの直下 (間隔は小さい)').toBeLessThan(10);
     expect(parseFloat(getComputedStyle(b).minWidth)).toBeGreaterThanOrEqual(r.width - 0.5);

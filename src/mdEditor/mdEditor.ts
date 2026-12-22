@@ -42,7 +42,7 @@ import { type AttachGuard, checkProps, type Component, type CreateArgs, createAt
 // 場合にプレーン色になるのが既定の想定挙動であり、md-editor では警告を出さない設計指示)。
 import type { HljsLike } from '../ui/internal/hljs.js';
 import { hljsKnows } from '../ui/internal/hljs.js';
-import { bakedDevMode, isDevMode, UI_ROLE, mergeClass } from '../ui/internal/pureHelpers.js';
+import { bakedDevMode, isDevMode, mergeClass } from '../ui/internal/pureHelpers.js';
 import { uiTextarea, type UiTextareaProps } from '../ui/textarea.js';
 import { tokenizeMarkdown } from './tokenizer.js';
 import { div, pre } from '../ui/internal/tags.js';
@@ -307,10 +307,10 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
     });
 
     const colored = highlight !== 'none' && value.length <= maxHighlightLength;
-    const mirrorNode: RicElementNode | null = !colored ? null : pre({ class: 'ric-md-editor__mirror', 'data-ricdom-role': UI_ROLE.mdEditorMirror, 'aria-hidden': 'true', island: true });
+    const mirrorNode: RicElementNode | null = !colored ? null : pre({ class: 'ric-md-editor__mirror', 'aria-hidden': 'true', island: true });
 
     return div(
-      { key, style, class: mergeClass('ric-md-editor', extraClass), 'data-ricdom-role': UI_ROLE.mdEditor, 'data-ricdom-md-editor-id': String(id) },
+      { key, style, class: mergeClass('ric-md-editor', extraClass), 'data-ricdom-md-editor-id': String(id) },
       textareaNode,
       mirrorNode,
     );

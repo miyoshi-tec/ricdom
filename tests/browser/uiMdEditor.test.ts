@@ -317,7 +317,10 @@ describe('実ブラウザ: createUiMdEditor', () => {
     const textarea = app.querySelector('textarea')!;
     textarea.focus();
     textarea.setSelectionRange(100, 100);
-    textarea.scrollTop = 200;
+    // カーソルの行 (line 13) を、見える範囲の 2 行目に置く。範囲の外だと、Firefox は打ったときにカーソルの所まで動かす
+    textarea.scrollTop = 12 * parseFloat(getComputedStyle(textarea).lineHeight);
+    const top = textarea.scrollTop;
+    expect(top).toBeGreaterThan(100);
     const typeAt = async (insert: string, from: number, to: number): Promise<void> => {
       textarea.setRangeText(insert, from, to, 'end');
       textarea.dispatchEvent(new InputEvent('input', { bubbles: true }));
@@ -329,7 +332,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     expect(state()).toEqual([true, 101, 0, false]);
     await typeAt('', 100, 101); // 戻る
     expect(state()).toEqual([true, 100, 1, true]);
-    expectScrollTop(textarea, 200, '欄の位置');
+    expectScrollTop(textarea, top, '欄の位置');
     expectScrollTop(app.querySelector('pre')!, textarea.scrollTop, '作り直した写しも同じ位置');
   });
 

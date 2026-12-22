@@ -12,7 +12,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/index.js';
 import * as ui from '../../src/ui/index.js';
-import { applyTheme, bindSelect, buildStylesheet, createTheme, palettes } from '../../src/ui/index.js';
+import { buildStylesheet } from '../../src/ui/cssTemplates.js';
+import { applyTheme, bindSelect, createTheme, palettes } from '../../src/ui/index.js';
 
 afterEach(() => {
   document.body.innerHTML = '';

@@ -5,7 +5,7 @@
 
 import { component } from '../tags.js';
 import type { AttrsOf, StyleValue } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { div } from './internal/tags.js';
 
 /** `<div>` の属性とイベント + 次の props */
@@ -30,7 +30,6 @@ export const uiRow = /* @__PURE__ */ component<UiRowProps>(({ style, gap, class:
     {
       ...rest,
       class: mergeClass('ric-row', extraClass),
-      'data-ricdom-role': UI_ROLE.row,
       ...(finalStyle ? { style: finalStyle } : {}),
     },
     children,

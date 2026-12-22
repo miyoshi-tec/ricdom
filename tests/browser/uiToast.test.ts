@@ -60,7 +60,7 @@ describe('実ブラウザ: createToast の clear (2.0.0-alpha.54)', () => {
     const root = setupApp();
     root.style.setProperty('--ric-duration', duration);
     const app = createApp('#app', { toast: createToast() }, () => ({ tag: 'button', id: 'page-btn', children: ['page'] }));
-    const items = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('[data-ricdom-role="toast-item"]'));
+    const items = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>('.ric-toast__item'));
     const msg = (el: HTMLElement): string => el.querySelector('.ric-toast__msg')!.textContent ?? '';
     const open = (): string[] => items().filter((el) => !el.classList.contains('ric-toast__item--out')).map(msg);
     const closing = (): string[] => items().filter((el) => el.classList.contains('ric-toast__item--out')).map(msg);

@@ -12,7 +12,7 @@
 // package.json.version と一致することを検証できるように)。
 export const version: string = typeof __RICDOM_VERSION__ === 'string' ? __RICDOM_VERSION__ : '0.0.0-dev';
 
-export { createApp, createNoopApp } from './app.js';
+export { createApp } from './app.js';
 export { tags, component } from './tags.js';
 
 export type { RicNode, RicElementNode, App, RenderFn, Part, Host, CreateAppOptions, ClassValue, StyleValue, AttrsOf, KnownTag } from './types.js';
