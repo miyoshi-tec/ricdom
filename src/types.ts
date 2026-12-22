@@ -283,7 +283,7 @@ export type App<S extends object> = S & {
   /** 保留中の描画があればキャンセルして同期的に即描画する */
   renderNow(): void;
   // v1 の next_render 契約継承、設計書 §3.3。
-  /** 次に完了する render を待つ Promise。render 予約が無ければ resolve しない。 */
+  /** 次に完了する render を待つ Promise。render 予約が無ければ、次の描画まで待つ。unmount() でも終わる */
   nextRender(): Promise<void>;
   /** インスタンスを破棄し、以降の再描画・タイマーを止める */
   unmount(): void;

@@ -14,6 +14,7 @@
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
+import { frontZ } from './internal/layerStack.js';
 import { type Pos, posToStyle } from './internal/popupPosition.js';
 import { div, span } from './internal/tags.js';
 
@@ -44,6 +45,7 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
 
   let isOpen = false;
   let pos: Pos = {};
+  let z = frontZ(); // 前後の順。出すたびに決める (internal/layerStack.ts)
   let dir: 'top' | 'bottom' | 'right' | 'left' = 'top';
   // 1 つの部品を何か所にも描ける: 場所ごとの content と placement を、描いた順の番号で覚える (設計書 §70.4)。
   // 番号は、描画の回ごとに 0 から振り直す。回の終わりは、renderPortal を呼んだ処理の終わり (microtask)。
@@ -86,6 +88,7 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
             ? { left: rect.right + GAP, top: cy }
             : { right: window.innerWidth - rect.left + GAP, top: cy };
     isOpen = true;
+    z = frontZ();
     syncEscape();
     guard.host?.notify();
   };
@@ -120,7 +123,7 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
     if (el && triggerOf(ev.relatedTarget) !== el) hide();
   };
   const handleEscape = (ev: KeyboardEvent): void => {
-    if (ev.key === 'Escape') hide();
+    if (ev.key === 'Escape' && !ev.isComposing) hide(); // 変換中の Escape は、変換の取り消し
   };
   let escapeBound = false;
   const syncEscape = (): void => {
@@ -191,7 +194,7 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
         id: tooltipId,
         role: 'tooltip',
         'data-ricdom-role': UI_ROLE.tooltip,
-        style: posToStyle(pos),
+        style: { ...posToStyle(pos), zIndex: String(z) },
       },
       typeof content === 'string' ? span(content) : content,
     );

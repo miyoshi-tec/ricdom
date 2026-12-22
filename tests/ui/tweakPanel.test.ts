@@ -395,26 +395,19 @@ describe('createUiTweakPanel: folder 開閉', () => {
   });
 });
 
-describe('createUiTweakPanel: radiobutton 行の name 既知制約 (v1 から移植)', () => {
-  it('同じ label の radiobutton 行を 2 つ置くと同じ name (= 同一グループ) になる', async () => {
+// 選択とキーの動きは tests/browser/radioGroups.test.ts
+describe('createUiTweakPanel: radiobutton 行の name は、パネルと path ごとに別 (2.0.0-alpha.56)', () => {
+  it('同じ label の行が、別の folder と別のパネルにあっても、name は重ならない', async () => {
     const app = setupApp();
-    let tweak: ReturnType<typeof createUiTweakPanel>;
-    const dataA = { mode: 'a' };
-    const dataB = { mode: 'b' };
-    const handle = createApp('#app', {}, () =>
-      tweak
-        ? [
-            tweak({ data: dataA, keys: { mode: { type: 'radiobutton', options: ['a', 'b'] } } }),
-            tweak({ data: dataB, keys: { mode: { type: 'radiobutton', options: ['a', 'b'] } } }),
-          ]
-        : null,
-    );
-    tweak = place(handle, createUiTweakPanel());
+    const kind = { label: '種類', type: 'radiobutton' as const, options: ['a', 'b'] };
+    const props = () => ({ data: { mode: 'a', sub: { mode: 'b' } }, keys: { mode: kind, sub: { keys: { mode: kind } } }, openFolders: ['sub'] });
+    createApp('#app', { left: createUiTweakPanel(props()), right: createUiTweakPanel(props()) }, (s) => [s.left(), s.right()]);
     await flush();
 
-    const names = new Set(Array.from(app.querySelectorAll('input[type="radio"]')).map((el) => (el as HTMLInputElement).name));
-    // 既知の制約: label が同じ ('mode') なので name も同じになり、1 グループに merge される
-    expect(names.size).toBe(1);
+    const radios = Array.from(app.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+    expect(radios.length).toBe(8);
+    expect(new Set(radios.map((el) => el.name)).size).toBe(4);
+    expect(radios.filter((el) => el.checked).map((el) => el.value)).toEqual(['a', 'b', 'a', 'b']);
   });
 });
 

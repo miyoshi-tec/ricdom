@@ -32,6 +32,7 @@
 //
 // 色は currentColor 固定 = CSS の color プロパティでテーマに追従する。
 
+import { styleToObject } from '../normalize.js';
 import type { AttrsOf, RicNode } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 // descriptor の型は `ricdom/icons` の `IconDescriptor` を type-only import してそのまま使う
@@ -89,7 +90,7 @@ export const uiIcon = (descriptor: IconDescriptor = {}, opts: UiIconOptions = {}
       // (高さは viewBox の縦横比から 1em) になり、SVG の既定の 300×150 に広がらない (v1 踏襲)。
       // 高さは inline に書かない (2.0.0-alpha.55、CSS の B 案): CSS の .ric-icon が高さを 1 行 (1lh) にし、アイコンだけのボタンが
       // 文字のボタンと同じ高さになる。alpha.54 までの height と verticalAlign: -0.125em は、この CSS と食い違うので無くした。
-      style: { flexShrink: 0, ...(optStyle ?? {}), width: sizeVal, ...(size != null ? { minHeight: sizeVal } : {}) },
+      style: { flexShrink: 0, ...styleToObject(optStyle), width: sizeVal, ...(size != null ? { minHeight: sizeVal } : {}) },
       ...(label != null ? { role: 'img', 'aria-label': label } : { 'aria-hidden': 'true' }),
     },
     paths.map((d) => path({ d })),

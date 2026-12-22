@@ -67,6 +67,16 @@ describe('buildStylesheet: 状態を持たない部品の規則を含む', () =>
     expect(css).toMatch(/\.ric-popup__item \{[^}]*justify-content: start/);
   });
 
+  // 2.0.0-alpha.56 (App-K・L の報告): ぼかしを消すなら、面の地は全部不透明にする (alpha.55 は --ric-color-bg が抜けていた)
+  it('透明効果を減らす設定では、glass・glass-dark の地の色がどれも不透明になる', () => {
+    const block = css.slice(css.indexOf('@media (prefers-reduced-transparency: reduce)'));
+    for (const name of ['glass', 'glass-dark']) {
+      const rule = block.match(new RegExp(`theme="${name}"\\]\\) \\{([^}]*)\\}`))![1]!;
+      expect(rule).toContain('--ric-blur: none');
+      for (const v of ['bg', 'control', 'border']) expect(rule).toMatch(new RegExp(`--ric-color-${v}: #[0-9a-f]{3,6};`));
+    }
+  });
+
   // 2.0.0-alpha.55: 変数の既定値は 1 か所 (:where(:root))。テーマの塗りとパレットは :where() で詳細度 0 (App-I #1、alpha.8)
   it('変数の既定値は :where(:root) に、テーマの塗りとパレットは :where() に書く (詳細度 0)', () => {
     expect(css).toContain(':where(:root) {');

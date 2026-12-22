@@ -13,6 +13,7 @@
 
 import type { App, CreateAppOptions, Host, RenderFn, RicElementNode, RicNode, Part } from './types.js';
 import { buildDomNode, holdFocus, patchChildren, takeInerted } from './dom.js';
+import { notNode, tellNoReturn } from './normalize.js';
 import { createRenderScheduler } from './scheduler.js';
 import { bakedDevMode, createReactiveState, isDevMode, toRaw } from './reactivity.js';
 
@@ -208,13 +209,19 @@ const PORTAL_SENTINEL: RicElementNode = {
 
 const isPortalSentinelEl = (el: Element): boolean => el.getAttribute('data-ricdom-role') === 'portal';
 
+// 片付けの終わっていないアプリの、マウント先 → 片付けのあとに描き始めるアプリ (2.0.0-alpha.56)。描画の途中に
+// unmount() して、その場で同じ要素に createApp() すると、古いアプリはまだ描いている途中で、テーマも部品も付いている。
+// 新しいアプリはここに並び、古いアプリの片付けが終わってから描き始める。古いアプリは、自分が描いた物だけを消す。
+const leaving = new WeakMap<Element, (() => void)[]>();
+
 const createResolvedApp = <S extends object>(
   targetEl: Element,
   state: S,
   initialRender: RenderFn<S>,
   options: CreateAppOptions | undefined,
 ): App<S> => {
-  let isDestroyed = false;
+  // unmount の段階: 0 = 動いている、1 = unmount() が呼ばれたが、描画の途中なのでまだ片付けていない、2 = 片付けた
+  let gone = 0;
   let currentRenderFn: RenderFn<S> = initialRender;
   const refsMap = new Map<string, Element>();
   const registeredParts = new Set<Part>();
@@ -253,10 +260,16 @@ const createResolvedApp = <S extends object>(
   let prevTargetChildren: RicNode[] = [];
   let prevPortalChildren: RicNode[] = [];
   let isFirstRender = true;
+  let isStarted = false; // 最初の state にある部品を登録したか (最初の描画の始めに登録する)
 
   // nextRender() 用の保留 Promise (呼ばれるまで作らない、v1 踏襲)
   let pendingResolve: (() => void) | null = null;
   let pendingPromise: Promise<void> | null = null;
+  const endWaiting = (): void => {
+    pendingResolve?.();
+    pendingResolve = null;
+    pendingPromise = null;
+  };
 
   // 2.0.0-alpha.2: portal 内 ref の 1 render 遅れ修正 (パイロット第 2 号の報告)。
   // 単一 root ではなく target + (portalTo 指定時のみ) 外部 portal を両方集める —
@@ -284,6 +297,7 @@ const createResolvedApp = <S extends object>(
   const collectPortalChildren = (): RicNode[] => {
     const out: RicNode[] = [];
     for (const part of registeredParts) {
+      if (gone) break; // unmount() のあとは、アプリの関数を呼ばない
       if (typeof part.renderPortal !== 'function') continue;
       let no = portalNumbers.get(part);
       if (no === undefined) portalNumbers.set(part, (no = ++portalCount));
@@ -300,11 +314,22 @@ const createResolvedApp = <S extends object>(
   let isRendering = false;
   // 1 回の描画 (render 関数 → target の patch → portal の patch → フォーカス → refs)。入口は下の doRender だけ
   const drawOnce = (): void => {
-    if (isDestroyed) return;
+    if (gone) return;
+    if (!isStarted) {
+      isStarted = true;
+      registerInitialParts();
+      if (gone) return; // 部品の登録の中 (テーマの palette の関数など) で unmount() が呼ばれた
+    }
 
     isRendering = true;
     let nextTree: RicNode;
     try { nextTree = currentRenderFn(appHandle); } finally { isRendering = false; }
+    if (gone) return; // render の中で unmount() が呼ばれた。返した木は描かない
+    // 条件を直接書くのは、tellNoReturn の本体を本番用に残さないため (tags.ts の createTag と同じ)
+    if (typeof __RICDOM_DEV__ === 'boolean' ? __RICDOM_DEV__ : isDevMode()) {
+      if (nextTree === undefined) tellNoReturn(currentRenderFn);
+      notNode(nextTree, '');
+    }
     const nextTargetChildren: RicNode[] = ownPortal ? [nextTree, PORTAL_SENTINEL] : [nextTree];
 
     if (isFirstRender) {
@@ -358,12 +383,7 @@ const createResolvedApp = <S extends object>(
     // `app.refs.get()` で取れなかった (パイロット第 2 号の報告、コアのバグ)。
     registerRefs();
 
-    if (pendingResolve) {
-      const resolve = pendingResolve;
-      pendingResolve = null;
-      pendingPromise = null;
-      resolve();
-    }
+    endWaiting();
 
     // この描画で inert を付けた要素の中にフォーカスがあれば外す (2.0.0-alpha.54、dom.ts の takeInerted の
     // 定義直前のコメント)。ブラウザが次のフレームですることを、次の描画より前にする。
@@ -385,7 +405,11 @@ const createResolvedApp = <S extends object>(
   // 呼ぶなど) と終わらないので、残りは次のフレームに回し、開発用のビルドで知らせる。止めずに次のフレームへ回すのは、
   // 頼まれた描画を捨てないため (次のフレームでまた最大 10 回描く。フレームの間に画面が更新されるので、固まらない)。
   // alpha.53 までは、入れ子に描き、終わらないときはスタックが尽きて例外になっていた。
-  let drawing = false;
+  //
+  // 描画の途中の unmount() も同じ (2.0.0-alpha.56): その場では印 (gone = 1) だけ付け、描画が終わったところ
+  // (例外で終わっても) で片付ける。その場で片付けていたときは、描画の残りが、描いた物・リスナー・テーマの属性を
+  // もう一度付けて、そのまま残った。最初の描画が始まるまでも、描画の途中と同じに扱う (true から始める)。
+  let drawing = true;
   let drawAgain = false;
   const doRender = (): void => {
     if (drawing) {
@@ -398,11 +422,12 @@ const createResolvedApp = <S extends object>(
       do {
         drawAgain = false;
         drawOnce();
-      } while (drawAgain && ++count < 10);
+      } while (drawAgain && !gone && ++count < 10);
     } finally {
       drawing = false;
+      if (gone === 1) tearDown();
     }
-    if (drawAgain) {
+    if (drawAgain && !gone) {
       drawAgain = false;
       (bakedDevMode ?? isDevMode()) && console.warn('ricdom: renderNow() was called during every drawing 10 times in a row. The next drawing waits for the next frame. Do not call renderNow() in render.');
       scheduleRender();
@@ -410,7 +435,7 @@ const createResolvedApp = <S extends object>(
   };
 
   const { scheduleRender, cancelPending } = createRenderScheduler(() => {
-    if (!isDestroyed) doRender();
+    if (!gone) doRender();
   });
 
   // state 本体は浅い Proxy でラップする (設計書 §3.3)。render はここには含まれない
@@ -420,12 +445,17 @@ const createResolvedApp = <S extends object>(
   // ── API 実装 ──────────────────────────────────────────────
 
   const apiRenderNow = (): void => {
-    if (isDestroyed) return;
+    if (gone) return;
     cancelPending(); // 保留中の rAF/バックストップを解除し、二重描画を防ぐ (v1 踏襲)
     doRender();
   };
 
+  // 予約が無いときに呼ぶと、次の描画まで待つ (描画のたびに呼び直して「描画のあとの処理」に使えるように、すぐには
+  // 終わらせない)。unmount のあとは描画が来ないので、待っているものも、あとから呼んだものも終わらせる
+  // (2.0.0-alpha.56)。あとから呼んだものを次の timer で終わらせるのは、呼び直す書き方が microtask だけで
+  // 回り続けて、ページを止めないため。
   const apiNextRender = (): Promise<void> => {
+    if (gone > 1) return new Promise((resolve) => setTimeout(resolve));
     if (!pendingPromise) {
       pendingPromise = new Promise<void>((resolve) => {
         pendingResolve = resolve;
@@ -440,7 +470,7 @@ const createResolvedApp = <S extends object>(
   // 部品に渡す notify。部品が深い場所に書いてから呼ぶことがある (tweakPanel のフォルダの中の値)。
   const partNotify = scheduleRender;
   const register = (part: Part): void => {
-    if (isDestroyed) return;
+    if (gone > 1 || !isStarted) return; // 描き始める前に置いた部品は、最初の描画の始めにまとめて登録する
     if (registeredParts.has(part)) return; // 二重登録は no-op (べき等)
     registeredParts.add(part);
     if (portalEl) {
@@ -482,19 +512,33 @@ const createResolvedApp = <S extends object>(
     pendingAttachParts.clear();
   };
 
+  const tearDown = (): void => {
+    gone = 2;
+    try {
+      cancelPending();
+      for (const part of registeredParts) part.dispose?.();
+      registeredParts.clear();
+      pendingAttachParts.clear();
+      refsMap.clear();
+      for (const el of roots) el.removeEventListener('touchstart', touchNoop);
+      // 描いたものを画面から消す。残すと、開いていた dialog の幕がページを覆ったまま、閉じる手段も無くなる
+      // (部品は、もう Escape もクリックも聞いていない)。portalTo の要素からは、このアプリの入れ物だけを外す。
+      portalBox?.remove();
+      patchChildren(prevTargetChildren, [], targetEl);
+      if (isStarted && isFirstRender) targetEl.innerHTML = ''; // 最初の描画の途中だった。描き終えたときと同じく、もとの中身は残さない
+    } finally {
+      endWaiting();
+      const next = leaving.get(targetEl);
+      leaving.delete(targetEl);
+      next?.forEach((start) => start());
+    }
+  };
+
   const apiUnmount = (): void => {
-    if (isDestroyed) return;
-    isDestroyed = true;
-    cancelPending();
-    for (const part of registeredParts) part.dispose?.();
-    registeredParts.clear();
-    pendingAttachParts.clear();
-    refsMap.clear();
-    for (const el of roots) el.removeEventListener('touchstart', touchNoop);
-    // 描いたものを画面から消す。残すと、開いていた dialog の幕がページを覆ったまま、閉じる手段も無くなる
-    // (部品は、もう Escape もクリックも聞いていない)。portalTo の要素からは、このアプリの入れ物だけを外す。
-    portalBox?.remove();
-    patchChildren(prevTargetChildren, [], targetEl);
+    if (gone) return;
+    gone = 1;
+    if (!leaving.has(targetEl)) leaving.set(targetEl, []);
+    if (!drawing) tearDown();
   };
 
   // ── インスタンスハンドル ────────────────────────────────────
@@ -544,12 +588,13 @@ const createResolvedApp = <S extends object>(
     },
   }) as App<S>;
 
-  // state の 1 段目に置かれた部品を、初回 render の前に登録する。
+  // state の 1 段目に置かれた部品を、初回 render の前に登録する (最初の drawOnce の始めに 1 回だけ呼ぶ)。
   // ownPortal は通常 PORTAL_SENTINEL 経由で初回 doRender() の中で初めて portalEl が確定する
   // (attach() もそれ以降) が、初回 render から部品を描くには、その前に portal が要る。
   // 部品があるときだけ、ここで前倒しして 1 回だけ作る (無ければ、今までどおり初回 render で作る)。
-  const initialParts = Object.values(state).map(toRaw).filter(isPart);
-  if (initialParts.length) {
+  const registerInitialParts = (): void => {
+    const initialParts = Object.values(state).map(toRaw).filter(isPart);
+    if (!initialParts.length) return;
     if (ownPortal && portalEl === null) {
       targetEl.innerHTML = ''; // 初回 doRender() 側の「初回だけクリア」を前倒しする
       isFirstRender = false;
@@ -562,10 +607,16 @@ const createResolvedApp = <S extends object>(
       prevTargetChildren = [PORTAL_SENTINEL];
     }
     initialParts.forEach(register);
-  }
+  };
 
-  // 生成時に同期初回描画する (v1 踏襲)
-  doRender();
+  // 生成時に同期初回描画する (v1 踏襲)。同じ要素のアプリが片付けの途中なら、終わってから描き始める
+  const start = (): void => {
+    drawing = false;
+    doRender();
+  };
+  const queue = leaving.get(targetEl);
+  if (queue) queue.push(start);
+  else start();
 
   return appHandle;
 };

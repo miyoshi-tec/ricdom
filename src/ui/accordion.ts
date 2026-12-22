@@ -32,8 +32,8 @@ const CHEVRON_DOWN = { p: 'm6 9 6 6 6-6' };
 export interface AccordionItem {
   key: string;
   // v1 継承の契約。
-  /** VDOM ノード可 (アイコン混在等) */
-  label: RicNode | RicNode[];
+  /** 見出し。VDOM ノード可 (アイコン混在等)。関数で渡すと、描くときに呼ばれる */
+  label: Lazy<RicNode | RicNode[]>;
   /** 中身。関数で渡すと、描くときに呼ばれる */
   children?: Lazy<RicNode | RicNode[]>;
 }
@@ -89,7 +89,7 @@ export const createUiAccordion: (...args: CreateArgs<AccordionProps>) => Accordi
                 openValue.change(now.includes(key) ? now.filter((k) => k !== key) : multi ? [...now, key] : [key], { key });
               },
             },
-            span({ class: 'ric-accordion__title', 'data-ricdom-role': UI_ROLE.accordionTitle }, label),
+            span({ class: 'ric-accordion__title', 'data-ricdom-role': UI_ROLE.accordionTitle }, now(label, host)),
             // 開閉インジケータ: uiIcon の chevron。header--open のとき CSS で 180° 回転。
             // uiIcon は data-ricdom-role を常に 'icon' で確定させる (icon.ts 参照) ため、
             // ここに 'data-ricdom-role' を渡しても反映されない — 渡さない (dead prop を作らない)。

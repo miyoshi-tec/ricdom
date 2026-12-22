@@ -3,6 +3,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { uiRange } from '../../src/ui/range.js';
 
+// ホイールの処理が触るのは value と matches(':disabled') だけ (disabled の欄の動きは tests/browser/uiRangeWheel.test.ts)
+const fakeInput = (value: string): HTMLInputElement => ({ value, matches: () => false }) as unknown as HTMLInputElement;
+
 interface TestRangeInputNode {
   tag: string;
   type: string;
@@ -56,20 +59,21 @@ describe('uiRange', () => {
     expect(node.children[0].disabled).toBe(true);
   });
 
-  it('onwheel: deltaY < 0 で 1 step 増加し、oninput を合成イベントで呼ぶ', () => {
+  it('onwheel: deltaY < 0 で 1 step 増加し、oninput に { target: input } を渡す', () => {
     const handler = vi.fn();
     const node = uiRange({ value: 5, step: 1, min: 0, max: 10, oninput: handler }) as unknown as TestRangeNode;
-    const target = { value: '5' } as unknown as HTMLInputElement;
+    const target = fakeInput('5');
     node.children[0].onwheel({ preventDefault: vi.fn(), deltaY: -10, target });
     expect(target.value).toBe('6');
-    expect(handler).toHaveBeenCalledWith({ target: { value: '6' } });
+    expect(handler).toHaveBeenCalledWith({ target });
   });
 
-  it('onwheel: deltaY > 0 で 1 step 減少し、max/min でクランプされる', () => {
-    const node = uiRange({ value: 0, step: 5, min: 0, max: 10 }) as unknown as TestRangeNode;
-    const target = { value: '0' } as unknown as HTMLInputElement;
+  // min / max に収めるのはブラウザ (tests/browser/uiRangeWheel.test.ts で見る)
+  it('onwheel: deltaY > 0 で 1 step 減少する', () => {
+    const node = uiRange({ value: 5, step: 5, min: 0, max: 10 }) as unknown as TestRangeNode;
+    const target = fakeInput('5');
     node.children[0].onwheel({ preventDefault: vi.fn(), deltaY: 10, target });
-    expect(target.value).toBe('0'); // min でクランプ
+    expect(target.value).toBe('0');
   });
 
   it('rest スプレッドで id/class 等は外側 div に付く', () => {

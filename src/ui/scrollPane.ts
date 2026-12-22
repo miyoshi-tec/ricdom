@@ -19,6 +19,7 @@
 //   描く: s.pane()
 //   強制的に端まで (例: ユーザー送信時): s.pane.scrollToBottom() / s.pane.scrollToTop()
 
+import { styleToObject } from '../normalize.js';
 import type { AttrsOf, RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
@@ -161,7 +162,7 @@ export const createUiScrollPane: (...args: CreateArgs<ScrollPaneProps, RicNode>)
         class: mergeClass('ric-scroll-pane', extraClass),
         'data-ricdom-role': UI_ROLE.scrollPane,
         'data-ricdom-scroll-pane-id': String(id),
-        style: { ...(style ?? {}), overflowY: 'auto' },
+        style: { ...styleToObject(style), overflowY: 'auto' },
         // 端から離れたかを見る (上のコメント)。利用者が渡した onscroll も呼ぶ。
         onscroll: (ev: Event) => {
           noteScroll(ev.currentTarget as HTMLElement);

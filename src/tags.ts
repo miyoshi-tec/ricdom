@@ -13,7 +13,7 @@
 //   - props の中に children があれば、先頭の子にする。型では書けないが、変数で渡したときや
 //     型検査の無い JavaScript から来る。捨てると無言で消えるので、捨てない
 
-import { styleToObject } from './normalize.js';
+import { notNode, styleToObject } from './normalize.js';
 import { bakedDevMode, isDevMode } from './reactivity.js';
 import type { AttrsOf, KnownTag, RicElementNode, RicNode } from './types.js';
 
@@ -62,7 +62,12 @@ export const component = <P extends { tag?: never; children?: never; [name: stri
 /** タグ 1 つ分の関数を作る (ricdom/ui の中ではこれを直接使う)。 */
 export const createTag = <K extends KnownTag>(tag: K): TagFn<K> =>
   // 子が無ければ children を付けない (ノードをデータとして書き出す・比べるときに、余分なキーを残さない)
-  component<AttrsOf<K>, RicNode, RicElementNode>((attrs, children) => ({ ...attrs, tag, ...(children.length ? { children } : {}) }) as unknown as RicElementNode) as TagFn<K>;
+  component<AttrsOf<K>, RicNode, RicElementNode>((attrs, children) => {
+    // ノードでない子は、呼んだ所で知らせる (文は normalize.ts の notNode)。条件をここに直接書くのは、ricdom/ui の本番用に
+    // notNode を残さないため: 別のファイルの bakedDevMode では、条件が消えるのが書き出しのときになり、関数の本体が残る
+    if (typeof __RICDOM_DEV__ === 'boolean' ? __RICDOM_DEV__ : isDevMode()) notNode(children, tag);
+    return { ...attrs, tag, ...(children.length ? { children } : {}) } as unknown as RicElementNode;
+  }) as TagFn<K>;
 
 export type TagFn<K extends KnownTag> = ComponentFn<AttrsOf<K>, RicNode, RicElementNode>;
 /** 名前に `-` のあるタグ (custom element) は、どの HTML 要素にもある属性を書ける。オブジェクトで書くときと同じ */

@@ -16,11 +16,13 @@
 //     基準要素を含む領域かページの scroll
 //   - 開き方: まず非表示で仮置きして実測し、次のフレームで向きと位置を決め直す
 //     (横は基準に揃えて画面内へ、縦は入らなければ反転、どちらにも入らなければ高さを制限)
-//   - document へのリスナーの付け外し (開いている間だけ付ける) と dispose
+//   - 外側の操作のリスナーの付け外し (開いている間だけ document に付ける) と dispose
+// キーと前後は、開いた順の列 (layerStack.ts) が決める。ここは、一番前にあるときのキーの処理だけを渡す。
 
 import type { Host } from './component.js';
 import { bakedDevMode, isDevMode } from './pureHelpers.js';
 import { closeOthers, type Exclusive } from './exclusiveRegistry.js';
+import { BASE_Z, type Layer, pushLayer, removeLayer } from './layerStack.js';
 import { clampLeft, computeAnchoredLeft, computeFlipDir, computeFlipDirAt, fitHeight, measuringLeft, type Pos, posToStyle, shouldCloseOnScroll } from './popupPosition.js';
 
 type FloatingDir = 'below' | 'above';
@@ -32,7 +34,7 @@ interface FloatingMenuOptions {
   bodyEl: () => HTMLElement | null;
   /** 部品の名前 (警告とエラーの文に使う。'createMenu' など)。 */
   name: string;
-  /** Escape 以外のキー (menu の矢印・Home・End)。開いている間だけ呼ばれる。 */
+  /** Escape と Tab 以外のキー (menu の矢印・Home・End)。一番前にある間だけ呼ばれる。 */
   onKey?: (ev: KeyboardEvent) => void;
   /** openAt(element) で開くときの指定 (popover の幅)。 */
   fromElement?: OpenFromElementOptions;
@@ -52,20 +54,20 @@ interface FloatingMenu {
   isOpen(): boolean;
   /** 本体のクラスに付ける向き。 */
   dir(): FloatingDir;
-  /** 本体の inline style (位置・高さの制限。実測中は visibility: hidden)。 */
+  /** 本体の inline style (位置・高さの制限・前後の順。実測中は visibility: hidden)。 */
   bodyStyle(): Record<string, string>;
   /** 同じ app の中で「1 つ開いたら他を閉じる」ための自分自身。registerExclusive に渡す。 */
   exclusiveSelf: Exclusive;
   /** 閉じて、開いた元の要素へフォーカスを戻す (Escape・項目の選択・同じ要素での openAt)。 */
   closeAndRestoreFocus(): void;
-  /** 毎 render 呼ぶ: 開いている間だけ document のリスナーを付ける。 */
+  /** 毎 render 呼ぶ: 開いていれば重なりの列に入れ、開いている間だけ document のリスナーを付ける。 */
   syncListeners(): void;
   /**
    * 部品の公開メソッド openAt。要素ならその下 (入らなければ上) に、点 ({ x, y } / マウスのイベント) なら
    * その点に開く。同じ要素で開いているときにもう一度呼ぶと閉じる。閉じたらその要素へフォーカスを戻す。
    */
   openAt(point: OpenAtPoint | Element | EventTarget | null): void;
-  /** リスナーを外す (部品の dispose から)。 */
+  /** 列から抜け、リスナーを外す (部品の dispose から)。 */
   dispose(): void;
   /** props.open を、メニューの開閉そのものにする: 読むと今の状態、false を渡すと閉じる。true には開く場所が無い (警告)。 */
   bindOpen(props: Record<string, unknown>): void;
@@ -90,9 +92,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   let isMeasuring = false;
   let dir: FloatingDir = 'below';
   let pos: Pos = {};
-  let keydownBound = false;
   let dismissBound = false;
-  let restoreFocusEl: HTMLElement | null = null;
   // openAt(element) の基準要素 = 本体をどの要素の矩形に合わせて置いたか (点で開いたときは null)。
   // この要素の上の pointerdown では閉じない。スクロールで閉じる判定の基準にもなる。閉じたら null に戻す。
   let anchorEl: HTMLElement | null = null;
@@ -105,13 +105,14 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     if (!isOpen) return;
     isOpen = false;
     anchorEl = null;
+    removeLayer(layer);
     if (!viaProps) options.onChange?.(false, 'user');
     notify();
   };
 
   const closeAndRestoreFocus = (): void => {
     close();
-    if (restoreFocusEl && typeof restoreFocusEl.focus === 'function') restoreFocusEl.focus();
+    layer.returnTo?.focus?.();
   };
 
   // アプリから閉じるとき (`s.menu.open = false`。下の bindOpen の set から呼ぶ): 本体の中のボタンから閉じる使い方では、
@@ -127,16 +128,14 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
 
   const exclusiveSelf: Exclusive = { close };
 
-  // 閉じたらキーを拾わない (2.0.0-alpha.40、App-B の報告、設計書 §62)。alpha.52 までは閉じる動きのあいだ
-  // 「閉じている途中」の状態があり、ここで見ていた。alpha.53 からは閉じた時点で isOpen が false になり、
-  // 次の描画 (syncListeners) でリスナーも外れる。それまでのあいだに届いたキーも、ここで弾く。
-  const handleKeydown = (ev: KeyboardEvent): void => {
-    if (!isOpen) return;
-    if (ev.key === 'Escape') {
-      closeAndRestoreFocus();
-      return;
-    }
-    options.onKey?.(ev);
+  // 重なりの列に入れる物。閉じたその場で列から抜けるので、閉じる動きのあいだはキーを拾わない
+  // (2.0.0-alpha.40、App-B の報告、設計書 §62)。
+  const layer: Layer = {
+    el: options.bodyEl,
+    host: options.host,
+    onKey: (ev) => (ev.key === 'Escape' ? closeAndRestoreFocus() : options.onKey?.(ev)),
+    returnTo: null,
+    z: BASE_Z,
   };
 
   // 外側の pointerdown で閉じる (light dismiss、2.0.0-alpha.12)。HTML の popover="auto" と同じく、
@@ -161,14 +160,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
 
   const syncListeners = (): void => {
     if (typeof document === 'undefined') return;
-    if (isOpen && !keydownBound) {
-      document.addEventListener('keydown', handleKeydown);
-      keydownBound = true;
-    }
-    if (!isOpen && keydownBound) {
-      document.removeEventListener('keydown', handleKeydown);
-      keydownBound = false;
-    }
+    if (isOpen) pushLayer(layer);
     if (isOpen && !dismissBound) {
       document.addEventListener('pointerdown', handleOutsidePointerDown, true);
       document.addEventListener('scroll', handleScroll, { capture: true, passive: true });
@@ -182,11 +174,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   };
 
   const dispose = (): void => {
-    if (typeof document === 'undefined') return;
-    if (keydownBound) {
-      document.removeEventListener('keydown', handleKeydown);
-      keydownBound = false;
-    }
+    removeLayer(layer);
     if (dismissBound) {
       document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
       document.removeEventListener('scroll', handleScroll, true);
@@ -225,6 +213,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     isMeasuring = canMeasure;
     if (!isOpen && !viaProps) options.onChange?.(true, 'user');
     isOpen = true;
+    removeLayer(layer); // 開いたまま別の場所へ開き直したときも、次の描画で一番前に入り直す
     notify();
     if (!canMeasure) return;
     requestAnimationFrame(() => {
@@ -250,7 +239,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   // 要素の矩形を基準に開く: 下端の直下に入らなければ上端の直上に反転し、横は要素に揃える。
   const openFromElement = (el: HTMLElement): void => {
     anchorEl = el;
-    restoreFocusEl = el;
+    layer.returnTo = el;
     const rect = el.getBoundingClientRect();
     const minWidth = !!options.fromElement?.minWidthFromElement;
     openMeasured(
@@ -262,7 +251,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   // 点を基準に開く。基準要素を持たないので、前回の openAt(element) の値は残さない。
   const openAtPoint = (x: number, y: number, restoreFocusTo: HTMLElement | null): void => {
     anchorEl = null;
-    restoreFocusEl = restoreFocusTo;
+    layer.returnTo = restoreFocusTo;
     openMeasured(
       (height) => computeFlipDirAt(y, height),
       (chosen, measuredW, measuredH) => posFromPoint(x, y, chosen, measuredW, measuredH),
@@ -318,7 +307,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
       });
     },
     dir: () => dir,
-    bodyStyle: () => ({ ...posToStyle(pos), ...(isMeasuring ? { visibility: 'hidden' } : {}) }),
+    bodyStyle: () => ({ ...posToStyle(pos), zIndex: String(layer.z), ...(isMeasuring ? { visibility: 'hidden' } : {}) }),
     exclusiveSelf,
     closeAndRestoreFocus,
     syncListeners,

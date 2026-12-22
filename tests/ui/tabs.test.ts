@@ -192,3 +192,19 @@ describe('createUiTabs: パネル無しモード (2.0.0-alpha.2、v1 parity — 
     expect(firstTab.hasAttribute('aria-controls')).toBe(true);
   });
 });
+
+describe('createUiTabs: items の label に関数', () => {
+  it('children と同じに、描くときに state を渡して呼ぶ (2.0.0-alpha.56。言語の切り替えで items ごと関数にしなくてよい)', () => {
+    const app = setupApp();
+    const handle = createApp(
+      '#app',
+      { lang: 'en', part: createUiTabs({ items: [{ key: 'a', label: (s: any) => (s.lang === 'ja' ? '設定' : 'Settings') }, { key: 'b', label: () => ['B', { tag: 'b', children: ['!'] }] }] }) },
+      (s) => s.part(),
+    );
+    const labels = (): string[] => [...app.querySelectorAll('.ric-tabs__tab')].map((el) => el.textContent!);
+    expect(labels()).toEqual(['Settings', 'B!']);
+    handle.lang = 'ja';
+    handle.renderNow();
+    expect(labels()).toEqual(['設定', 'B!']);
+  });
+});

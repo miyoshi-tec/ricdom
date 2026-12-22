@@ -12,15 +12,15 @@
 // 強制していたが、v2 のコアは checked を常にプロパティ代入するため (src/dom.ts の
 // DOM_PROPERTY_KEYS)、boolean をそのまま渡せば型で吸収される (uiCheckbox と同じ理由、B15 解消)。
 //
-// ⚠️ name の既知制約 (v1 bind_radiobutton.js の JSDoc を移植): name はブラウザが「同じ name の
-//   radio input を 1 グループとして扱う」ための識別子であり、RicDOM 側での回避策は無い。
-//   同一ページに独立した複数のラジオボタングループを置く場合は、name を必ず別々にすること
-//   (同じ name を共有すると、意図せず 1 つのグループとして連動してしまう — ブラウザネイティブの
-//   仕様であり、RicDOM 固有のバグではない)。
+// ⚠️ name: ブラウザは同じ name の radio input を 1 グループとして扱い、1 つしか選ばせない。独立したグループが同じ
+//   name だと、先に描いたグループの選択が画面から消える (state はそのまま)。name は必ず別々にすること。
+//   bindRadiobutton と tweakPanel は、重ならない name を自分で付ける。それでも重なったときは、開発用で知らせる
+//   (下の checkSameName。2.0.0-alpha.56)。
 
 import type { AttrsOf, RicNode } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { isDevMode, UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 import { div, input, label as labelTag, span } from './internal/tags.js';
+import { checkOptions } from './select.js';
 
 /** 選択肢の `<label>` の属性とイベント + 次の props */
 export interface UiRadiobuttonOption extends AttrsOf<'label'> {
@@ -51,12 +51,35 @@ const labelChildren = (l: RicNode | RicNode[] | undefined): RicNode[] => {
   return [String(l)];
 };
 
+// 開発用: 同じ name で同じ値の radio が、同じフォーム (またはどのフォームでもない所) に 2 つあれば、グループが重なって
+// いる。描く前には分からないので、描き終わってから (microtask) 文書を見る。値も見るのは、1 つのグループの選択肢を
+// 2 か所に分けて置く使い方 (値は重ならない) を咎めないため。name ごとに 1 回。
+const toldNames = /* @__PURE__ */ new Set<string>();
+const checkSameName: (name: string, options: NonNullable<UiRadiobuttonProps['options']>) => void = /* @__PURE__ */ (() => {
+  if (typeof __RICDOM_DEV__ === 'boolean' && !__RICDOM_DEV__) return () => {};
+  return (name, options) => {
+    if (!isDevMode() || typeof document === 'undefined' || !options.length || toldNames.has(name)) return;
+    const value = String(normalizeOption(options[0]!).value);
+    queueMicrotask(() => {
+      const same = [...document.getElementsByName(name)].filter((el): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'radio' && el.value === value);
+      if (toldNames.has(name) || new Set(same.map((el) => el.form)).size === same.length) return;
+      toldNames.add(name);
+      console.warn(
+        `ricdom: two radio groups have the same name "${name}". The browser treats them as one group, so only one of them shows its selection. ` +
+          `Give each its own name: uiRadiobutton({ name: 'left', … }), bindRadiobutton(s, 'kind', { name: 'left', … }).`,
+      );
+    });
+  };
+})();
+
 /**
  * ラジオボタングループ。状態を持たない純粋関数。
  *   uiRadiobutton({ name: 'role', value: s.role, options: ['viewer', 'editor'], onchange: (ev) => { s.role = ev.target.value; } })
  */
 export const uiRadiobutton = ({ name, value = '', options = [], disabled = false, class: extraClass, onchange, ...rest }: UiRadiobuttonProps): RicNode => {
   const strVal = String(value);
+  checkOptions('uiRadiobutton', options);
+  checkSameName(name, options);
 
   const radioNodes = options.map((opt) => {
     const { value: v, label: l, ...optRest } = normalizeOption(opt);
@@ -66,9 +89,11 @@ export const uiRadiobutton = ({ name, value = '', options = [], disabled = false
       { ...optRest, class: mergeClass(clsBase, optRest.class) },
       input({
         type: 'radio',
-        name,
         value: strV,
+        // checked は name より前に置く (属性はこの順に入る)。name が変わる描画で、まだ選ばれている古い方が先に新しい
+        // グループへ入ると、もう選んである新しい方の選択を、ブラウザが外してしまう。
         checked: strV === strVal,
+        name,
         ...(onchange ? { onchange } : {}),
         ...(disabled ? { disabled: true } : {}),
       }),

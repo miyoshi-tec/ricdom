@@ -35,7 +35,9 @@
 // 使わない。Chromium 121+ は標準のプロパティがあると無視するため。2.0.0-alpha.21)。scrollbar-width は受け継がれないので子孫にも書く。
 // すりガラス (glass・glass-dark) は、OS の「透明度を下げる」(prefers-reduced-transparency) で不透明にする。
 // alpha.54 までは applyTheme が呼ばれた時点の設定を 1 回だけ読んでいた。CSS なので、設定を変えるとその場で変わる。
-// --ric-color-bg (ページの地) には触らない: 透明なウィンドウでページの地を透明にしたアプリの選択を残すため。
+// --ric-color-bg も不透明にする (2.0.0-alpha.56、App-K・L の報告): dialog・menu・toast の地もこの色で、alpha.55 は変えて
+// いなかったので、ぼかしだけが消えて後ろの文字がそのまま透けた。値は alpha.54 と同じ。透明なウィンドウでこの変数や
+// background を自分で書いたアプリの選択は残る (この規則は :where() で詳細度 0 なので、アプリの指定が勝つ)。
 // glass-dark の面の地 (--ric-color-control) の濃さ .72 は、白い壁紙の上でも文字とのコントラスト比 4.5:1 以上にするため
 // (2.0.0-alpha.22、App-D 追報 2。試作 3 の .6 では 4.28:1 だった。tests/browser/uiGlassTheme.test.ts)。
 // 時間の書き方は ms でそろえる (aqua 600ms、cyber 80ms。資料と同じ書き方)。
@@ -95,8 +97,8 @@ const THEME_CSS = (): string => `
   background-image: linear-gradient(135deg, #0f172a, #312e81 50%, #134e4a);
 }
 @media (prefers-reduced-transparency: reduce) {
-  :where([data-ricdom-theme="glass"]) { --ric-blur: none; --ric-color-control: #f1f5f9; --ric-color-border: #cbd5e1; }
-  :where([data-ricdom-theme="glass-dark"]) { --ric-blur: none; --ric-color-control: #1e293b; --ric-color-border: #334155; }
+  :where([data-ricdom-theme="glass"]) { --ric-blur: none; --ric-color-bg: #fff; --ric-color-control: #f1f5f9; --ric-color-border: #cbd5e1; }
+  :where([data-ricdom-theme="glass-dark"]) { --ric-blur: none; --ric-color-bg: #0f172a; --ric-color-control: #1e293b; --ric-color-border: #334155; }
 }`;
 
 // ── 押す物・書く物 (CONTROL_CSS) ──
@@ -146,6 +148,7 @@ const CONTROL_CSS = (): string => `
 .ric-dialog__close, .ric-toast__close { padding: calc(var(--ric-space) / 2 + min(var(--ric-press), var(--ric-space) / 2)) calc(var(--ric-space) / 2) calc(var(--ric-space) / 2 - min(var(--ric-press), var(--ric-space) / 2)); min-inline-size: calc(1lh + var(--ric-space) + 2px); color: var(--ric-color-fg-muted); }
 :is(.ric-button, .ric-input, .ric-select, .ric-textarea, .ric-color__picker):disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-panel[inert] { opacity: .45; cursor: not-allowed; }
 :where([data-ricdom-role]):focus-visible, :where(.ric-checkbox, .ric-radio, .ric-range, .ric-color) input:focus-visible { outline: 2px solid var(--ric-color-accent); outline-offset: 1px; }
+:is(.ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__divider):focus-visible { outline-offset: -2px; }
 :is(.ric-input, .ric-textarea)::placeholder { color: var(--ric-color-fg-muted); opacity: 1; }
 .ric-input::-webkit-datetime-edit, .ric-input::-webkit-datetime-edit-fields-wrapper { padding-block: 0; }
 .ric-input::-webkit-calendar-picker-indicator { block-size: 1em; padding-block: 0; }
@@ -382,8 +385,9 @@ const TABS_CSS = (): string => `
 // 閉じた物は文書に残り、display: none で隠れる。開くと @starting-style から、閉じると display の transition (allow-discrete)
 // で、動きの終わりまで見えてから隠れる (設計書 §85)。display を transition しないブラウザ (Firefox) では、閉じるとその場で
 // 隠れる (§85.6)。toast は閉じた項目が自分の動きの終わりを待って外れる (toast.ts) ので、display を使わない。
-// z-index (App-E #1、2.0.0-alpha.9): toast 600 > dialog 501 (幕 500) > menu・popover・tooltip 401。portal 先がアプリの外の
-// 要素でも効くように、部品のクラスに持たせる。
+// z-index (2.0.0-alpha.56): dialog (幕も)・menu・popover・tooltip は、開いた順に増える番号 (401 から) を、部品が inline に
+// 書く (internal/layerStack.ts)。ここに書くのは、いつもそれより前に出る toast の 600 と、見た目を持たない menu・popover の
+// 幕の 401 だけ。
 // ダイアログ: 幅と高さは中身で決まる (上限と下限だけ。width を渡すと dialog.ts が inline で上書きする)。真ん中に置くのは、
 // 左上を画面の真ん中にして自分の大きさの半分だけ戻す形 (inset: 0 + margin: auto + block-size: fit-content は、WebKit 26 で
 // fit-content が効かず、画面の高さいっぱいに伸びた)。幅は max-content を上限で切る。
@@ -393,7 +397,6 @@ const FLOAT_CSS = (): string => `
 .ric-dialog, .ric-popup__body, .ric-dropdown__body, .ric-toast__item, .ric-tooltip__popup {
   box-sizing: border-box;
   position: fixed;
-  z-index: 401;
   background: var(--ric-color-bg); color: var(--ric-color-fg);
   border: 1px solid var(--ric-color-border); border-radius: var(--ric-radius);
   box-shadow: var(--ric-shadow); -webkit-backdrop-filter: var(--ric-blur); backdrop-filter: var(--ric-blur);
@@ -409,9 +412,9 @@ const FLOAT_CSS = (): string => `
   .ric-dialog--open, .ric-popup__body--open, .ric-tooltip__popup--open, .ric-toast__item { opacity: 0; scale: .96; }
   .ric-dialog__overlay--open { opacity: 0; }
 }
-.ric-dialog__overlay { position: fixed; inset: 0; z-index: 500; background: rgb(0 0 0 / .3); transition: opacity var(--ric-duration) var(--ric-easing), display var(--ric-duration) allow-discrete; }
+.ric-dialog__overlay { position: fixed; inset: 0; background: rgb(0 0 0 / .3); transition: opacity var(--ric-duration) var(--ric-easing), display var(--ric-duration) allow-discrete; }
 .ric-dialog {
-  z-index: 501; inset: 50% auto auto 50%; translate: -50% -50%; margin: 0;
+  inset: 50% auto auto 50%; translate: -50% -50%; margin: 0;
   inline-size: max-content; min-inline-size: min(22em, 90vw); max-inline-size: min(60ch, 90vw);
   max-block-size: 90vh; overflow: auto;
   gap: calc(var(--ric-space) * 2); padding: calc(var(--ric-space) * 2);
@@ -482,6 +485,7 @@ const OPEN_CSS = (): string => `
 // ── splitter とスクロール枠・調整パネル (PANE_CSS) ──
 // splitter のたたむ・開くは、部品が style に書く幅 (flex-basis) の transition。たたんだ横は visibility: hidden (§85)。
 // 仕切りの向きの規則は、直接の仕切りにだけ効かせる (外側の splitter の中の内側の splitter に漏れないよう >)。
+// たたむボタンの大きさは、文字が 14px のとき 20 × 40px 以上 (指で押すため。alpha.55 は 15 × 27px だった)。
 // たたむボタンは仕切りの真ん中 (仕切りが flex で中央に置く。absolute の静的な位置)。splitter に乗せたときだけ見える。
 // スクロール枠はスクロールバーの色だけ (動きは inline の overflow と JS)。
 // 調整パネル: 行は「名前 + 部品」。中の部品は小さく詰める (この中だけ --ric-space を変える)。
@@ -494,8 +498,8 @@ const PANE_CSS = (): string => `
 .ric-splitter--vertical > .ric-splitter__divider { cursor: row-resize; inline-size: auto; }
 .ric-splitter--collapsed > .ric-splitter__divider { cursor: pointer; }
 .ric-splitter__divider:hover, .ric-splitter__divider--dragging { background: var(--ric-color-accent); }
-.ric-splitter__collapse-btn { position: absolute; padding: var(--ric-space) 0; min-inline-size: 1lh; border-radius: 9em; background-color: var(--ric-color-bg); font-size: .7em; color: var(--ric-color-fg-muted); opacity: 0; transition: opacity var(--ric-duration), background-color calc(var(--ric-duration) / 2), color calc(var(--ric-duration) / 2); }
-.ric-splitter--vertical > .ric-splitter__divider > .ric-splitter__collapse-btn { padding: 0 var(--ric-space); }
+.ric-splitter__collapse-btn { position: absolute; padding: 1.25em 0; min-inline-size: 2.05em; border-radius: 9em; background-color: var(--ric-color-bg); font-size: .7em; color: var(--ric-color-fg-muted); opacity: 0; transition: opacity var(--ric-duration), background-color calc(var(--ric-duration) / 2), color calc(var(--ric-duration) / 2); }
+.ric-splitter--vertical > .ric-splitter__divider > .ric-splitter__collapse-btn { padding: 0 1.25em; min-block-size: 2.05em; }
 .ric-splitter:hover > .ric-splitter__divider > .ric-splitter__collapse-btn, .ric-splitter__collapse-btn:focus-visible { opacity: 1; }
 .ric-scroll-pane { min-block-size: 0; scrollbar-width: thin; }
 .ric-tweak { display: flex; flex-direction: column; overflow: hidden; --ric-space: .25em; line-height: 1.5; }

@@ -18,7 +18,7 @@
 // すべて inert になる。dialog の中から開いた popover / menu は同じ portal の「dialog の外」
 // に描画されるため、見えるのにクリックできなくなる。popover="manual" は top layer に入る
 // だけで inert も light dismiss も Escape も持たないので、既存の挙動 (自前の focus trap /
-// Escape / 外側クリック / z-index の序列 toast > dialog > menu/popover) を一切変えずに済む。
+// Escape / 外側クリック / 部品どうしの前後) を一切変えずに済む。
 //
 // 上げる対象は「自前 portal」だけ (`data-ricdom-role="portal"` を持つ要素)。`portalTo` で
 // consumer が渡した外部要素は consumer の配置の管理下にあるので触らない — popover 属性を
@@ -29,7 +29,11 @@
 // Popover API が無い環境 (jsdom、2024 年以前のブラウザ) では何もしない = 従来どおりの
 // fixed 配置にフォールバックする。
 
-type PopoverCapable = HTMLElement & { showPopover?: () => void };
+type PopoverCapable = HTMLElement & { showPopover?: () => void; hidePopover?: () => void };
+
+// portal を上げた順の番号。top layer の中の前後は上げた順なので、番号が一番大きい portal が一番前にある
+const shown = new WeakMap<Element, number>();
+let shownCount = 0;
 
 /**
  * 自前 portal を top layer に上げる。毎 render 呼んでよい (既に上がっていれば何もしない)。
@@ -45,7 +49,19 @@ export const promotePortalToTopLayer = (portal: Element | null | undefined): voi
   if (el.matches(':popover-open')) return;
   try {
     el.showPopover();
+    shown.set(el, ++shownCount);
   } catch {
     // 祖先が切り替わる瞬間などに InvalidStateError が出うる。次の render で再試行される。
   }
+};
+
+/**
+ * もう上がっている portal を、ほかのアプリの portal より前に出す (2.0.0-alpha.56、layerStack.ts)。top layer の中の
+ * 順を変える方法は、下げて上げ直すことだけ。続けて行うので、間に画面は更新されない (フォーカス・スクロールの位置・
+ * 開閉の動きは変わらない。tests/browser/floatingStack.test.ts で確かめている)。
+ */
+export const raisePortal = (portal: Element): void => {
+  if (!shown.has(portal) || shown.get(portal) === shownCount) return; // 上げていない (portalTo・非対応) か、もう一番前
+  if (portal.matches(':popover-open')) (portal as PopoverCapable).hidePopover?.();
+  promotePortalToTopLayer(portal);
 };

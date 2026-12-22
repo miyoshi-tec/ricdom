@@ -21,6 +21,12 @@ const dialogEl = (): Element | null => document.querySelector('[role="dialog"]')
 afterEach(() => vi.restoreAllMocks());
 
 describe('読む', () => {
+  it('文字の中に置いても例外にならない (2.0.0-alpha.56。それまでは toString を指定と取り違えて TypeError)', () => {
+    const handle = createApp(setupApp(), { tabs: createUiTabs({ items: [{ key: 'a', label: 'A' }] }) }, () => null);
+    expect(`${handle.tabs}`).toContain('function');
+    expect(Object.keys(handle.tabs)).toEqual(['items', 'value']);
+  });
+
   it('渡した指定を、部品のプロパティとして読める (描く前から)', () => {
     const dlg = createDialog({ title: '題', open: true, width: 300 }, '本文');
     expect(dlg.title).toBe('題');

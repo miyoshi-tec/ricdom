@@ -116,11 +116,11 @@ describe('bindRadiobutton', () => {
     children: { children: [TestNodeWithInput, unknown] }[];
   }
 
-  it('name の既定は key、value/checked が s[key] を反映する', () => {
+  it('name の既定は key とオブジェクトの番号、value/checked が s[key] を反映する', () => {
     const s = { role: 'editor' };
     const node = bindRadiobutton(s, 'role', { options: ['viewer', 'editor', 'admin'] }) as unknown as TestRadioNode;
     const editorInput = node.children[1]!.children[0];
-    expect(editorInput.name).toBe('role');
+    expect(editorInput.name).toMatch(/^role-\d+$/);
     expect(editorInput.value).toBe('editor');
     expect(editorInput.checked).toBe(true);
   });

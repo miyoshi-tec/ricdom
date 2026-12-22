@@ -169,10 +169,13 @@ describe('型テスト: tags と component (2.0.0-alpha.42、設計書 §65)', (
     div({ href: '/x' });
     // @ts-expect-error -- 子は引数で渡す
     div({ children: ['x'] });
+    const error = captureConsole('error'); // 型検査の無い JavaScript でも、下の 2 つは知らせる (tests/notNode.test.ts)
     // @ts-expect-error -- 子に関数は置けない
     div(() => 'x');
     // @ts-expect-error -- 属性は最初の引数だけ
     div('a', { class: 'x' });
+    error.restore();
+    expect(error.messages()).toHaveLength(2);
     // @ts-expect-error -- 存在しないタグ
     expect(tags.dvi).toBeTypeOf('function');
   });

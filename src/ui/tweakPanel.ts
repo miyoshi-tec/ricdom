@@ -28,13 +28,11 @@
 //     マーカーを一切持たない — 素直に `value` を渡すだけで、小数点を打っている最中に
 //     他の state 変更で再 render が走っても入力バッファは潰れない (設計書 §3.2 の
 //     「コアの規則への一般化」の実証、ブラウザテストで回帰させる)。
-//     blur 時の min/max clamp + `set()` 呼び出しは (表示の整形や確定値の書き戻しという)
-//     部品固有の責務なので、v1 同様この部品側に残す。
-//   - radiobutton 行の name: ブラウザは同じ `name` の radio input を 1 グループとして扱う
-//     ため、v1 は `'rtw_' + label` を name にしていた (同一 label の行が 2 つあると
-//     意図せず同じグループに merge される、既知の制約)。v2 も同じ理由でラベル文字列由来の
-//     name を使う (`ricdom-tweak-radio-${label}`) — 既知の制約もそのまま移植する
-//     (回避したい場合は override.label でラベルを変える)。
+//     欄を離れたときの min/max clamp と、欄の文字を値にそろえることは、部品固有の責務なので、この部品側に残す
+//     (規則は number 行の onblur のコメント)。
+//   - radiobutton 行の name: ブラウザは同じ `name` の radio input を 1 グループとして扱う。パネルの番号と path から
+//     作るので、行ごとに別のグループになる (2.0.0-alpha.56。それまでは v1 と同じくラベルから作っていて、別の folder や
+//     別のパネルに同じラベルの行があると、先の行の選択が画面から消えた)。
 //
 // 3 段階の使い方 (v1 継承):
 //   ① data だけ渡す      … 全自動 GUI 化 (値の型から UI コントロールを推論、inferTweakType)
@@ -54,6 +52,7 @@
 
 import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
 import { type AttachGuard, type Component, checkProps, type CreateArgs, createAttachGuard, createPartValue, type PartValue, type PropShapes } from './internal/component.js';
+import { styleToObject } from '../normalize.js';
 import { bakedDevMode, isDevMode, UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 import { uiIcon } from './icon.js';
 import { uiInput } from './input.js';
@@ -190,11 +189,15 @@ export interface TweakPanelInstance extends Component<TweakPanelProps> {
 interface RowArgs {
   label: string;
   value: unknown;
+  /** いまの値を読む。value は描いた時点の値なので、描いたあとに走る処理 (onblur) はこちらを使う */
+  read: () => unknown;
   set?: (v: unknown) => void;
   override?: TweakKeyOverride;
   // 安定フックはパイロット移行の報告 #2 で追加。
   /** dot 連結のキー鎖 (`data-ricdom-tweak-key` に出す安定フック) */
   path: string;
+  /** パネルの番号 (radiobutton 行の name に使う) */
+  fid: number;
 }
 
 // leaf row の安定フック (設計書「tweak の leaf row に安定フック」)。number/range/checkbox/
@@ -208,7 +211,13 @@ interface RowArgs {
 // または `data-ricdom-role="tweak-folder"`) を持つため、`[data-ricdom-tweak-key="x"]
 // .ric-tweak-row__label` のようにクラスセレクタと組み合わせれば十分掴める。全 leaf row に
 // role を増やすと粒度が細かすぎて一貫性の割に得るものが小さいと判断した。
+//
+// 行の key (2.0.0-alpha.56): 打っている途中に、前の行が増減することがある (打った数で `keys` の行を出し分けるなど)。
+// 行を位置で照合すると、フォーカスのある欄がとなりの行の欄に変わり、続けて打った数が別の値に入った。
+// key があれば、欄は自分の行と一緒に動く。利用者の `rows` の key と重ならないよう、頭に印を付ける。
+const rowKey = (path: string): string => `ricdom-tweak:${path}`;
 const rowHookAttrs = (path: string): Record<string, string> => ({
+  key: rowKey(path),
   'data-ricdom-role': UI_ROLE.tweakRow,
   'data-ricdom-tweak-key': path,
 });
@@ -220,7 +229,18 @@ const buildLabelRow = (labelText: string, control: RicNode, path: string): RicEl
     control,
   );
 
-const buildRow = ({ label, value, set, override, path }: RowArgs): RicNode => {
+// 数の行の値を数にする。数として読めない値 (undefined・null・空の文字列・数でない文字列) は NaN にする
+// (Number(null) と Number('') は 0 なので、そのまま使うと、値の無い行が 0 に見える)。
+const toNumber = (v: unknown): number => (v == null || v === '' ? NaN : Number(v));
+// 数の行の欄に出す文字。NaN と Infinity は空の欄 (type=number に入れられない)。
+const numberText = (v: unknown): string => {
+  const n = toNumber(v);
+  return Number.isFinite(n) ? String(n) : '';
+};
+// 利用者が打ち込んで、まだ離れていない数の欄。行はほかの値の変化でも描き直されるので、描き直しをまたいで覚える。
+const edited = /* @__PURE__ */ new WeakSet<EventTarget>();
+
+const buildRow = ({ label, value, read, set, override, path, fid }: RowArgs): RicNode => {
   const type: TweakInferredType | TweakRowType = override?.type ?? inferTweakType(value);
   const disabled = override?.disabled ?? false;
   const hasSet = typeof set === 'function';
@@ -245,33 +265,41 @@ const buildRow = ({ label, value, set, override, path }: RowArgs): RicNode => {
     const min = override?.min;
     const max = override?.max;
     const step = override?.step;
-    const numValue = typeof value === 'number' ? value : Number(value);
-    const baseline = Number.isFinite(numValue) ? numValue : 0;
     return buildLabelRow(
       label,
       uiInput({
         type: 'number',
-        value: Number.isFinite(numValue) ? String(numValue) : '',
+        value: numberText(value),
         disabled,
         ...(min != null ? { min: String(min) } : {}),
         ...(max != null ? { max: String(max) } : {}),
         ...(step != null ? { step: String(step) } : {}),
-        // blur 時: badInput 等の編集中残骸を直近の確定値へフォールバックし、min/max があれば
-        // clamp して確定値を書き戻す (controlled 表示への復帰。部品固有の責務、v1 継承)。
+        // 欄を離れたとき (2.0.0-alpha.56 で書き直した)。打った数は oninput がもう値に入れているので、ここでは
+        //   1. 利用者が打ったときだけ、いまの値を min / max に収める (触っただけの欄の値は変えない)
+        //   2. 欄の文字を、いまの値にそろえる (「-」や空の欄、set の無い計算値の行に打った字は、ここで値に戻る)
+        // 欄の文字から値を作り直さないこと。alpha.55 まではそうしていて、触っただけで undefined が min になったり、
+        // 打っている間にアプリが入れた値を古い数で上書きしたりした。比べる相手も、描いた時点の値ではなく、いまの値を読む
+        // (打ってすぐ、描き直しの前に離れると、描いた時点の値は古い)。
         onblur: (ev: Event) => {
           const target = ev.target as HTMLInputElement;
-          const parsed = parseFloat(target.value);
-          let finalV = Number.isNaN(parsed) ? baseline : parsed;
-          if (min != null && finalV < min) finalV = min;
-          if (max != null && finalV > max) finalV = max;
-          target.value = String(finalV);
-          if (hasSet && finalV !== baseline) set!(finalV);
+          // ウィンドウ (や iframe) ごと離れたときも blur は起きるが、activeElement はこの欄のまま。戻って続きを打つので、
+          // 何もしない (「1.」を「1」に直すと、続けて打った 5 が 15 になる)。shadow root の中では、document の
+          // activeElement は外の host なので、その root に聞く。
+          if ((target.getRootNode() as Document).activeElement === target) return;
+          if (edited.delete(target)) {
+            const n = toNumber(read());
+            if (max != null && n > max) set!(max);
+            else if (min != null && n < min) set!(min);
+          }
+          target.value = numberText(read());
         },
         ...(hasSet
           ? {
               oninput: (ev: Event) => {
-                const v = parseFloat((ev.target as HTMLInputElement).value);
-                if (!Number.isNaN(v)) set!(v);
+                const target = ev.target as HTMLInputElement;
+                edited.add(target);
+                const n = toNumber(target.value);
+                if (Number.isFinite(n)) set!(n + 0); // + 0: 「-0」は 0 にする (欄には 0 と出るのに、1 / 値 が -Infinity になる)
               },
             }
           : {}),
@@ -314,15 +342,11 @@ const buildRow = ({ label, value, set, override, path }: RowArgs): RicNode => {
   }
 
   if (type === 'radiobutton') {
-    // ⚠ name は label 由来 (v1 ric_ui/control/ui_radiobutton.js / ui_tweak.js の JSDoc を
-    //   移植): 同一ページに同じ label の radiobutton 行を 2 つ置くと、ブラウザの仕様上
-    //   同一 radio グループとして merge される (RicDOM 固有のバグではなく回避不能な
-    //   ブラウザ制約。回避したい場合は override.label でラベルを変える)。
     return fieldset(
       { class: 'ric-tweak-row ric-tweak-row--radiobutton', ...rowHookAttrs(path) },
       legend({ class: 'ric-tweak-row__label' }, label),
       uiRadiobutton({
-        name: `ricdom-tweak-radio-${label}`,
+        name: `ricdom-tweak-${fid}-${path}`,
         value: String(value ?? ''),
         // select と radiobutton で options の label 型 (string|number vs RicNode) が
         // 異なるため、tweak 側は共通の緩い型 (UiSelectOption) で受けて radiobutton には
@@ -414,6 +438,7 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
 
   return div(
     {
+      key: rowKey(path),
       class: 'ric-tweak-folder',
       'data-ricdom-role': UI_ROLE.tweakFolder,
       // leaf 行と同じ安定フック (dot 連結のキー鎖。alpha.23 で folder にも付与)。
@@ -502,13 +527,15 @@ const buildDataDrivenRow = (k: string, data: Record<string, unknown>, ov: TweakK
   const hasSetOverride = typeof ov?.set === 'function';
 
   if (hasGetOverride || hasSetOverride) {
-    const value = hasGetOverride ? safeGetOverrideValue(label, ov!.get!) : undefined;
+    const read = (): unknown => (hasGetOverride ? safeGetOverrideValue(label, ov!.get!) : undefined);
     return buildRow({
       label,
-      value,
+      value: read(),
+      read,
       set: hasSetOverride ? (val: unknown) => { safeSetOverrideValue(label, ov!.set!, val); ctx.notify(); } : undefined,
       override: ov,
       path,
+      fid: ctx.fid,
     });
   }
 
@@ -517,12 +544,14 @@ const buildDataDrivenRow = (k: string, data: Record<string, unknown>, ov: TweakK
   return buildRow({
     label,
     value: v,
+    read: () => data[k],
     set: (val: unknown) => {
       data[k] = val;
       ctx.notify();
     },
     override: ov,
     path,
+    fid: ctx.fid,
   });
 };
 
@@ -577,7 +606,7 @@ export const createUiTweakPanel: (...args: CreateArgs<TweakPanelProps>) => Tweak
 
     const mergedStyle: StyleValue = {
       ...(width != null ? { width: typeof width === 'number' ? `${width}px` : width } : {}),
-      ...(style ?? {}),
+      ...styleToObject(style),
     };
 
     return div(
@@ -590,7 +619,7 @@ export const createUiTweakPanel: (...args: CreateArgs<TweakPanelProps>) => Tweak
         },
         ...(Object.keys(mergedStyle).length ? { style: mergedStyle } : {}),
       },
-      ...(title != null ? [div({ class: 'ric-tweak__title', 'data-ricdom-role': UI_ROLE.tweakTitle }, title)] : []),
+      ...(title != null ? [div({ key: 'ricdom-tweak', class: 'ric-tweak__title', 'data-ricdom-role': UI_ROLE.tweakTitle }, title)] : []),
       ...autoRows,
       ...rows,
     );

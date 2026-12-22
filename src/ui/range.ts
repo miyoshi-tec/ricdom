@@ -26,14 +26,6 @@ export interface UiRangeProps extends AttrsOf<'div'> {
  */
 export const uiRange = ({ value = 0, min = 0, max = 100, step = 1, disabled = false, class: extraClass, oninput, ...rest }: UiRangeProps = {}): RicNode => {
   const stepNum = Number(step) || 1;
-  const minNum = Number(min);
-  const maxNum = Number(max);
-
-  const clamp = (v: number): number => Math.min(maxNum, Math.max(minNum, v));
-  const align = (v: number): number => {
-    const base = Number.isFinite(minNum) ? minNum : 0;
-    return Number((Math.round((v - base) / stepNum) * stepNum + base).toFixed(6));
-  };
 
   return div(
     { ...rest, class: mergeClass('ric-range', extraClass), 'data-ricdom-role': UI_ROLE.range },
@@ -46,13 +38,18 @@ export const uiRange = ({ value = 0, min = 0, max = 100, step = 1, disabled = fa
       ...(disabled ? { disabled: true } : {}),
       ...(oninput ? { oninput } : {}),
       onwheel: (ev: WheelEvent) => {
-        ev.preventDefault();
         const target = ev.target as HTMLInputElement;
-        const now = Number(target.value) || 0;
-        const delta = ev.deltaY < 0 ? stepNum : -stepNum;
-        const next = align(clamp(now + delta));
-        target.value = String(next);
-        oninput?.({ target: { value: String(next) } } as unknown as Event);
+        // 使えない欄は動かさず、ページをふつうにスクロールさせる (2.0.0-alpha.56)。ブラウザは、disabled の欄にも wheel を
+        // 送る。引数の disabled ではなく :disabled で見るのは、外の <fieldset disabled> で使えなくなった欄も同じだから。
+        // 横のホイール (deltaY が 0) も同じ。
+        if (!ev.deltaY || target.matches(':disabled')) return;
+        ev.preventDefault();
+        // min / max に収めることと、step の刻みにそろえることは、欄に入れたときにブラウザが行う (自分で丸めない:
+        // 2.0.0-alpha.55 までは小数 6 桁に丸めていて、step 1e-7 のような細かい刻みで別の値になった)。
+        target.value = String((Number(target.value) || 0) + (ev.deltaY < 0 ? stepNum : -stepNum));
+        // 渡すのは target だけの物 (Event ではない)。target は本物の input なので、valueAsNumber や name も読める
+        // (2.0.0-alpha.55 までは { value } だけで、valueAsNumber は undefined だった)。
+        oninput?.({ target } as unknown as Event);
       },
     }),
     span({ class: 'ric-range__value' }, String(value)),

@@ -19,6 +19,7 @@ import {
   isJsonEqual,
   normalizeChildren,
   normalizeNode,
+  notNode,
 } from './normalize.js';
 import { bakedDevMode, isDevMode } from './reactivity.js';
 
@@ -281,6 +282,7 @@ export const buildDomNode = (raw: RicNode, inheritedNamespace: string | null = n
 
   // 島 (island: true) は子孫を一切 build しない (設計書 §3.1)。
   if (!normalized.island) {
+    (bakedDevMode ?? isDevMode()) && notNode(normalized.children, normalized.tag); // オブジェクトで書いたノードの子
     for (const child of normalizeChildren(normalized.children)) {
       const childEl = buildDomNode(child, currentNamespace);
       if (childEl) el.appendChild(childEl);
@@ -452,6 +454,7 @@ const patchKids = (prev: NormalizedElement, next: NormalizedElement, el: Element
     if (!prev.island) drawnBeforeIsland.set(el, prev.children);
     return;
   }
+  (bakedDevMode ?? isDevMode()) && notNode(next.children, next.tag); // オブジェクトで書いたノードの子
   patchChildren(prev.island ? (drawnBeforeIsland.get(el) ?? []) : prev.children, next.children, el);
   if (prev.island) drawnBeforeIsland.delete(el);
 };

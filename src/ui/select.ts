@@ -14,7 +14,7 @@
 // value を渡すだけでよい (設計書「options、value/option 構築順はコアが解決済み」)。
 
 import type { AttrsOf, RicNode } from '../types.js';
-import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
+import { isDevMode, UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 import { button, option, select } from './internal/tags.js';
 
 export interface UiSelectOption {
@@ -32,11 +32,31 @@ export interface UiSelectProps extends AttrsOf<'select'> {
 // 2.0.0-alpha.30 までは String(undefined) で「undefined」と表示されていた)。
 const normalizeOption = (opt: string | UiSelectOption): UiSelectOption => (typeof opt === 'string' ? { value: opt, label: opt } : { ...opt, label: opt.label ?? opt.value });
 
+// 開発用: 選択肢の label (value) に関数を渡すと、関数のソースが文字として画面に出る。関数で書けるのは create… の
+// 指定そのものだけで、配列の中の 1 つずつではない (2.0.0-alpha.56 で知らせるようにした)。部品ごとに 1 回。
+// uiRadiobutton も使う。本番用では空の関数になる (bind.ts の checkBind と同じ形。呼ぶ側に `bakedDevMode ?? isDevMode()`
+// を置くだけだと、呼び出しは消えるが、この関数と文が本番用に残る。実測)。
+const toldOptions = /* @__PURE__ */ new Set<string>();
+export const checkOptions: (name: string, options: readonly unknown[]) => void = /* @__PURE__ */ (() => {
+  if (typeof __RICDOM_DEV__ === 'boolean' && !__RICDOM_DEV__) return () => {};
+  return (name, options) => {
+    if (!isDevMode() || toldOptions.has(name)) return;
+    const key = (['label', 'value'] as const).find((k) => options.some((opt) => typeof (opt as Record<string, unknown> | null)?.[k] === 'function'));
+    if (!key) return;
+    toldOptions.add(name);
+    console.warn(
+      `ricdom: "${key}" in the options of ${name} is a function, so the page shows its source code. Give the value itself: { value: 'a', label: t('a') }. ` +
+        'To make the texts follow the state in the props of a create… component, make the whole prop a function: keys: (s) => ({ … }).',
+    );
+  };
+})();
+
 /**
  * ネイティブ `<select>`。状態を持たない純粋関数 (双方向バインドは `bindSelect` 参照)。
  *   uiSelect({ value: s.role, options: ['viewer', 'editor', 'admin'] })
  */
 export const uiSelect = ({ value = '', options = [], placeholder, disabled = false, class: extraClass, onchange, ...rest }: UiSelectProps = {}): RicNode => {
+  checkOptions('uiSelect', options);
   const optionNodes: RicNode[] = [
     ...(placeholder ? [option({ value: '', disabled: true }, placeholder)] : []),
     ...options.map((opt) => {

@@ -16,7 +16,7 @@
 // v1 の bind_color / bind_radiobutton は当初対象外だった (設計書指定の 5 関数のみ移植)が、
 // v1→v2 パリティ一括監査 (docs/V1_PARITY_AUDIT.ja.md 表 #1) で「振り分け漏れ」と判定され、
 // 2.0.0-alpha.14 で bindRadiobutton / bindColor として追加移植した。
-// name 衝突の既知制約は uiRadiobutton 側の JSDoc に記載済み。
+// radio の name の決まりは uiRadiobutton のファイル先頭に書いた。
 
 import type { RicNode } from '../types.js';
 import { component } from '../tags.js';
@@ -141,16 +141,24 @@ export const bindRange = <S extends object, K extends KeyOfType<S, number>>(s: S
   });
 };
 
+// name の既定 (2.0.0-alpha.56): 渡されたオブジェクトごとの番号を付ける。alpha.55 までは key だけだったので、
+// `s.a.kind` と `s.b.kind`、行ごとの item、2 つのアプリの同じ key が 1 つのグループになり、先の選択が画面から消えた。
+// state の Proxy は同じ物にいつも同じ物を返す (reactivity.ts) ので、描き直しても番号は変わらない。オブジェクトを
+// 差し替えると番号も変わるが、選択もキーの動きも続く (uiRadiobutton が checked を name より先に入れる)。
+const objectIds = /* @__PURE__ */ new WeakMap<object, number>();
+let lastObjectId = 0;
+const radioName = (s: object, key: PropertyKey): string => {
+  if (!objectIds.has(s)) objectIds.set(s, ++lastObjectId);
+  return `${String(key)}-${objectIds.get(s)}`;
+};
+
 // v1 bind_radiobutton.js 継承、alpha.14 で追加移植 (経緯はファイル先頭のコメント参照)。
-// name の既定が key なのも v1 と同じ。
 /**
  * uiRadiobutton を state と双方向バインドする。
  *   bindRadiobutton(s, 'role', { options: ['viewer', 'editor', 'admin'] })
  *
- * name は既定で key を使う。同一ページに同じ key のグループを複数置く場合は
- * options.name で別名を指定する (ブラウザは name が同じ radio を 1 グループとして扱うため、
- * name を分けないと意図せず連動してしまう — uiRadiobutton の JSDoc の既知の制約と同じ)。
- * name は他の options より先に展開するので、options.name があればそちらが勝つ。
+ * name は省略すると、オブジェクトと key ごとに別の名前になる (`role-1`)。フォームとして送る名前が要るときと、
+ * 同じオブジェクトの同じ key を 2 か所に描くときは、options.name を渡す (ブラウザは同じ name の radio を 1 グループとして扱う)。
  */
 export const bindRadiobutton = <S extends object, K extends KeyOfType<S, string>>(
   s: S,
@@ -159,7 +167,7 @@ export const bindRadiobutton = <S extends object, K extends KeyOfType<S, string>
 ): RicNode => {
   checkBind('bindRadiobutton', options);
   return uiRadiobutton({
-    name: String(key),
+    name: radioName(s, key),
     ...options,
     value: (s[key] as unknown as string) ?? '',
     onchange: onEvent(s, key, readValue, options.onchange),

@@ -269,16 +269,16 @@ describe('bind…: 本物のイベントでない物が渡る場面', () => {
     expect(got).toEqual([{ value: 'rgba(255,0,0,0.5)', state: 'rgba(255,0,0,0.5)', isEvent: false }]);
   });
 
-  it('bindRange (ホイール): 関数に渡るのは { target: { value } } だけの物。state は数で先に入っている', () => {
+  it('bindRange (ホイール): 関数に渡るのは target (本物の input) だけの物。state は数で先に入っている', () => {
     const el = setupApp();
-    const got: { value: string; state: number; isEvent: boolean }[] = [];
+    const got: { value: string; state: number; isEvent: boolean; asNumber: number }[] = [];
     const app = createApp(el, { v: 10 }, (s) =>
       ui.bindRange(s, 'v', {
         min: 0,
         max: 100,
         step: 1,
         oninput: (ev: Event) => {
-          got.push({ value: (ev.target as HTMLInputElement).value, state: s.v, isEvent: ev instanceof Event });
+          got.push({ value: (ev.target as HTMLInputElement).value, state: s.v, isEvent: ev instanceof Event, asNumber: (ev.target as HTMLInputElement).valueAsNumber });
         },
       } as never),
     );
@@ -289,6 +289,7 @@ describe('bind…: 本物のイベントでない物が渡る場面', () => {
     expect(got.length).toBe(1);
     expect(got[0]!.state).toBe(app.v);
     expect(got[0]!.value).toBe(String(app.v));
+    expect(got[0]!.asNumber).toBe(app.v);
     expect(got[0]!.isEvent).toBe(false);
   });
 });

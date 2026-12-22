@@ -162,7 +162,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
   let warned = false;
   const { topLayer = false, args } = options;
   const lazy = new Set(options.lazy);
-  const stored: Record<string, any> = {};
+  const stored: Record<string, any> = Object.create(null); // 原型なし: `k in stored` が toString などに当たらない (`${s.tabs}` が例外になっていた)
   let kids: unknown[] = [];
   // 指定の検査の表 (開発用のビルドでだけ入る)。part() が受け取る
   let known: Record<string, PropShape> | false = (bakedDevMode ?? isDevMode()) && {};

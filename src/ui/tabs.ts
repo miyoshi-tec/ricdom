@@ -24,7 +24,8 @@ import { button, div } from './internal/tags.js';
 
 export interface TabItem {
   key: string;
-  label: RicNode | RicNode[];
+  /** 見出し。関数で渡すと、描くときに呼ばれる */
+  label: Lazy<RicNode | RicNode[]>;
   /** 中身。関数で渡すと、描くときに呼ばれる */
   children?: Lazy<RicNode | RicNode[]>;
 }
@@ -138,7 +139,7 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
             },
             onkeydown: (ev: KeyboardEvent) => handleKeydown(ev, item.key),
           },
-          item.label,
+          now(item.label, host),
         );
       }),
     );

@@ -26,18 +26,20 @@
 //   開くボタンはアプリが書く: uiButton({ onclick: () => { s.dlg.open = true; } }, '開く')
 //   (2.0.0-alpha.47 までの trigger は 2.0.0-alpha.48 で廃止。設計書 §77)
 //   アプリが値を持つ: createDialog({ title, open: (s) => s.show, onOpenChange: (next) => { app.show = next; } }, 本文)
-// 描くたびの仕事 (指定と子を今の値にする・開く/閉じるの始まり・Esc の登録) は renderPortal で行う。renderPortal は
+// 描くたびの仕事 (指定と子を今の値にする・開く/閉じるの始まり) は renderPortal で行う。renderPortal は
 // アプリが描くたびに、登録された全部の部品について呼ばれるので、render の中で呼ばれなくても動く
 // (2.0.0-alpha.48、設計書 §77。それまではその場で描く関数でしていたので、描かないと開かなかった)。
 //
 // 開閉と動き (2.0.0-alpha.53、設計書 §85): 閉じた dialog も文書に残し (inert)、隠すのはブラウザに任せる
 // (CSS の transition と display の allow-discrete)。開閉の処理 (背景の inert・初期フォーカス・戻り先・Esc) は、
 // state が変わった描画で済ませ、動きの終わりを待たない。動きの終わりを待つ処理と、時間切れの保険は無い。
+// ほかの dialog・menu・popover と重なったときの前後とキー (Escape・Tab) は、開いた順の列が決める (internal/layerStack.ts)。
 // ネイティブの <dialog>.showModal() は使わない: モーダルの dialog の外は操作できなくなり、dialog の中から開いた
 // menu (同じ portal の dialog の外に描く) が押せなくなる (topLayer.ts、Chromium と WebKit で確認)。
 
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue } from './internal/component.js';
+import { BASE_Z, type Layer, pushLayer, removeLayer } from './internal/layerStack.js';
 import { bakedDevMode, isDevMode, UI_ROLE } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
@@ -95,10 +97,23 @@ const isVisible = (el: HTMLElement): boolean => el.offsetParent !== null || el.g
 // tests/browser/ (実ブラウザ、レイアウトあり) でのみ検証できる。
 const hasLayoutEngine = (doc: Document | null): boolean => !!doc?.body && doc.body.getClientRects().length > 0;
 
+// 同じ組のラジオ。ブラウザの Tab は、組の中では 1 か所 (選んである物) にだけ止まる
+const sameRadios = (a: Element | null, b: Element): boolean => {
+  const [x, y] = [a as HTMLInputElement, b as HTMLInputElement];
+  return x?.type === 'radio' && y.type === 'radio' && !!x.name && x.name === y.name && x.form === y.form;
+};
+
 const getFocusables = (root: Element): HTMLElement[] => {
-  const all = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+  // tabindex="-1" の button など (menu の項目・tabs の選ばれていないタブ) は、セレクタの `button:not([disabled])` に当たるので、ここで除く
+  const all = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el, _, every) => el.tabIndex >= 0 && !every.some((o) => o !== el && (o as HTMLInputElement).checked && sameRadios(o, el)),
+  );
   return hasLayoutEngine(root.ownerDocument) ? all.filter(isVisible) : all;
 };
+
+// 背景を操作できなくする (inert)。dialog が重なっている間は、要素ごとに、いくつの dialog が inert にしているかを数え、
+// 最後の 1 つが閉じたときに外す (閉じる順は、開いた順の逆とは限らない)。
+const inertCount = new WeakMap<Element, number>();
 
 // フォーカスの戻り先 (パイロット移行の報告 #4、設計書 §70.3)。`returnFocus` が:
 //   - `false`   … 戻さない (設定なので、閉じたあとも残る)
@@ -125,9 +140,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
   // 開く・閉じるの処理をする。状態を部品が持つときも、アプリが持つときも、同じ 1 本の経路を通る。
   let entered = false;
   let returnFocusLast: false | Element | undefined;
-  let escBound = false;
   let inertedSiblings: Element[] = [];
-  let openerEl: HTMLElement | null = null; // 開く直前にフォーカスのあった要素
 
   const getDialogRootEl = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.querySelector(`[data-ricdom-dialog-id="${dialogRoleAttr}"]`));
 
@@ -138,12 +151,19 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
       if (!parent) return;
       // 足していく: 閉じている途中で開き直したとき、前に inert にした要素を忘れると戻せなくなる
       for (const el of Array.from(parent.children)) {
-        if (el === guard.host.portal || (el as HTMLElement).inert) continue;
+        const n = inertCount.get(el) ?? 0;
+        // n が 0 で inert な要素は、アプリが inert にした物。触らない
+        if (el === guard.host.portal || inertedSiblings.includes(el) || (!n && (el as HTMLElement).inert)) continue;
         (el as HTMLElement).inert = true;
+        inertCount.set(el, n + 1);
         inertedSiblings.push(el);
       }
     } else {
-      for (const el of inertedSiblings) (el as HTMLElement).inert = false;
+      for (const el of inertedSiblings) {
+        const n = inertCount.get(el)! - 1;
+        inertCount.set(el, n);
+        if (!n) (el as HTMLElement).inert = false;
+      }
       inertedSiblings = [];
     }
   };
@@ -198,7 +218,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     if (typeof document === 'undefined') return;
     const active = document.activeElement as HTMLElement | null;
     // フォーカスが dialog の中に残っていれば (閉じたときに戻す先が無かった)、その要素は戻り先にしない
-    if (!getDialogRootEl()?.contains(active)) openerEl = active;
+    if (!getDialogRootEl()?.contains(active)) layer.returnTo = active;
     entered = true;
     queueMicrotask(() => {
       if (!entered) return;
@@ -213,14 +233,16 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     // 戻り先は、閉じるときに決める: 渡された要素が文書にあればそこ、無ければ開く直前にフォーカスのあった要素。
     // (渡された要素が、開いている間に消えることがある。開いたあとで渡されることもある)
     const given = returnFocusLast;
-    const target = given === false ? null : given?.isConnected ? (given as HTMLElement) : openerEl?.isConnected ? openerEl : null;
+    const target = given === false ? null : given?.isConnected ? (given as HTMLElement) : layer.returnTo?.isConnected ? layer.returnTo : null;
     const active = typeof document === 'undefined' ? null : document.activeElement;
     const focusInside = !active || active === document.body || !!getDialogRootEl()?.contains(active);
     if (focusInside && typeof target?.focus === 'function') target.focus();
     // 戻せなかったとき (戻す先が無い・フォーカスを受けない要素だった) も、閉じた dialog の中にフォーカスは残らない:
     // この描画で dialog に inert が付き、描画が終わったところで app.ts が中のフォーカスを外す (dom.ts の takeInerted、
     // 2.0.0-alpha.54。alpha.53 はここで、描画の途中で外していた)
-    openerEl = null;
+    layer.returnTo = target;
+    removeLayer(layer); // この dialog の中から開いた物がまだ開いていれば、戻り先 (returnTo) を引き継ぐ
+    layer.returnTo = null;
     // 戻り先に渡された要素は、この 1 回で使い切る (次に開くときまで残さない)。false と関数は残る
     if (typeof guard.props.returnFocus === 'object') delete guard.props.returnFocus;
   };
@@ -229,32 +251,30 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     if (openValue.get()) openValue.change(false, { reason });
   };
 
-  const handleKeydown = (ev: KeyboardEvent): void => {
-    if (ev.key === 'Escape') {
-      requestClose('escape');
-      return;
-    }
-    if (ev.key !== 'Tab') return;
-    const root = getDialogRootEl();
-    if (!root) return;
-    const focusables = getFocusables(root);
-    if (focusables.length === 0) {
+  const layer: Layer = {
+    el: getDialogRootEl,
+    host: () => guard.host,
+    onKey: (ev) => {
+      if (ev.key === 'Escape') requestClose('escape');
+    },
+    // Tab は、この dialog と、その前に開いた menu・popover の中を回る (開いた順につないだ輪)。同じ部品の中に次が
+    // あるうちはブラウザに任せ、端まで来たら、次の部品の端へ移す
+    onTab: (ev, inside) => {
+      const groups = inside.map(getFocusables);
+      const active = document.activeElement;
+      const here = inside.findIndex((el) => el.contains(active));
+      const ahead = ev.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+      if (here >= 0 && groups[here]!.some((el) => active!.compareDocumentPosition(el) & ahead && !sameRadios(active, el))) return;
       ev.preventDefault();
-      root.focus();
-      return;
-    }
-    const first = focusables[0]!;
-    const last = focusables[focusables.length - 1]!;
-    const active = document.activeElement;
-    if (ev.shiftKey) {
-      if (active === first || !root.contains(active)) {
-        ev.preventDefault();
-        last.focus();
+      const count = groups.length;
+      for (let i = 1; i <= count; i++) {
+        const group = groups[ev.shiftKey ? (Math.max(here, 0) - i + count) % count : (here + i) % count]!;
+        if (group.length) return group[ev.shiftKey ? group.length - 1 : 0]!.focus();
       }
-    } else if (active === last || !root.contains(active)) {
-      ev.preventDefault();
-      first.focus();
-    }
+      inside[0]?.focus(); // Tab で止まる物が 1 つも無い: dialog 自身
+    },
+    returnTo: null, // 開く直前にフォーカスのあった要素
+    z: BASE_Z,
   };
 
   // 画面に場所が無い (本体は portal に出る)。render で呼ばれたら、開発用のビルドで知らせる
@@ -280,13 +300,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     const open = openValue.read();
     if (open && !entered) enter();
     if (!open && entered) leave();
-
-    // Esc は開いている間だけ聞く (閉じる動きのあいだも聞かない)
-    if (typeof document !== 'undefined' && open !== escBound) {
-      if (open) document.addEventListener('keydown', handleKeydown);
-      else document.removeEventListener('keydown', handleKeydown);
-      escBound = open;
-    }
+    if (open) pushLayer(layer);
 
     // 閉じていても描く。閉じた要素は inert (操作・フォーカス・読み上げの対象外) で、CSS が隠す。
     // 中身 (本文) は、初めて開いたときに作る。閉じている間は中身の関数を呼ばず、本文の箱を島にして、最後に開いていた
@@ -296,6 +310,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
         class: `ric-dialog__overlay${open ? ' ric-dialog__overlay--open' : ''}`,
         'data-ricdom-role': UI_ROLE.dialogOverlay,
         inert: !open,
+        style: { zIndex: String(layer.z) }, // 本体と同じ番号。本体のすぐ前に書くので、本体のすぐ後ろ (= 下の dialog より前) に出る
         onclick: () => requestClose('overlay'),
       }),
       div(
@@ -311,7 +326,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
           'data-ricdom-dialog-id': dialogRoleAttr,
           // width を渡すと、その幅ちょうど (画面の 90% まで)。CSS の幅の下限 (22em) と上限 (60ch) は、渡した幅には掛けない
           // (2.0.0-alpha.55、CSS の B 案。中身で幅が決まる既定の形の、下限と上限)
-          style: width != null ? { width: `min(${typeof width === 'number' ? `${width}px` : width}, 90vw)`, minWidth: 0, maxWidth: 'none' } : {},
+          style: { zIndex: String(layer.z), ...(width != null ? { width: `min(${typeof width === 'number' ? `${width}px` : width}, 90vw)`, minWidth: 0, maxWidth: 'none' } : {}) },
         },
         div(
           { class: 'ric-dialog__header', 'data-ricdom-role': UI_ROLE.dialogHeader },
@@ -325,10 +340,8 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
   };
 
   inst.dispose = (): void => {
-    if (escBound && typeof document !== 'undefined') {
-      document.removeEventListener('keydown', handleKeydown);
-      escBound = false;
-    }
+    entered = false; // 置き直されたら、開く処理からやり直す。開いた描画のすぐあとの処理 (enter の microtask) も止まる
+    removeLayer(layer);
     setInert(false);
     guard.dispose();
   };

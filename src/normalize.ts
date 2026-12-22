@@ -111,6 +111,72 @@ export interface NormalizedElement {
 
 export type NormalizedNode = NormalizedText | NormalizedInvisible | NormalizedElement;
 
+// =====================================================================
+// ノードでない子の知らせ (2.0.0-alpha.56)
+// =====================================================================
+//
+// 開発用のビルドは「何が来たか・どの要素の子か・直し方」を、本番用は短い 1 文を出す。調べる所は、早い順に 3 つ:
+//   - タグの関数を呼んだ所 (tags.ts の createTag)。console の呼び出しの列に、書いた人の行が入る
+//   - オブジェクトで書いたノードの子を描く所 (dom.ts の buildDomNode と patchKids)、render が返した物 (app.ts)
+//   - normalizeNode。上で見つからなかった残りと、本番用
+// 同じ文は 1 回。1 つの間違いは上の 1 か所だけで知らせる: 要素の名前つきで言った物は、名前なしでも「言った」に入れる。
+// コアと ricdom/ui は別の束になり、このファイルも 1 つずつ入るので、「言った」の印はページに 1 つ置く (Symbol.for)。
+// 条件を `bakedDevMode ?? isDevMode()` でなく、ここに直接書くのは、開発用の文を本番用に残さないため: 別のファイルの定数では、
+// 条件が決まるのが書き出しのときになり、esbuild が中身を残すことがある (実測でコアの本番用が gzip +792 バイト)。
+const told = (): Set<string> => ((globalThis as Record<symbol, unknown>)[Symbol.for('ricdom.told')] ??= new Set()) as Set<string>;
+
+const explain = (raw: unknown, parent?: string): void => {
+  if (Array.isArray(raw)) return raw.forEach((child) => explain(child, parent));
+  if (raw == null || raw === false || typeof raw === 'string' || typeof raw === 'number' || typeof (raw as { tag?: unknown }).tag === 'string') return;
+
+  let what = String(typeof raw === 'object' || typeof raw === 'function' ? '' : raw); // true など
+  let fix = 'A child is a string, a number, a node, an array of these, or null / undefined / false.';
+  const kind = Object.prototype.toString.call(raw).slice(8, -1);
+  if (typeof raw === 'function' && 'attach' in raw) {
+    // attach を持つ関数は、create… / createUi… で作った部品。どちらで作ったのかは、部品からは分からない
+    what = 'a component that is not called';
+    fix = 'Call a createUi… component where it is drawn: s.tabs(). A create… component (dialog, menu, popover, toast, theme) is not drawn in render: remove it.';
+  } else if (typeof raw === 'function') {
+    what = 'a function';
+    fix = "Pass the value, not a function: s.count, not (s) => s.count. Call a tag or a ui… function: span('a'), uiButton('OK').";
+  } else if (typeof raw === 'object' && kind !== 'Object') {
+    what = `an instance of ${kind}`;
+    if (kind === 'Promise') fix = 'await it in an event handler, and assign the result to the state.';
+  } else if (typeof raw === 'object' && 'tag' in raw) {
+    what = 'an object whose tag is not a string';
+    fix = "Write the name of the tag: { tag: 'div', children: […] }.";
+  } else if (typeof raw === 'object') {
+    const keys = Object.keys(raw);
+    what = keys.length ? `an object { ${keys.slice(0, 4).join(', ')} } without a tag` : 'an empty object {}';
+    fix = 'type' in raw && ('children' in raw || 'props' in raw)
+      ? "A node has tag, not type: { tag: 'p', children: […] }."
+      : 'Props go first: f(props, …children). To show data, pass one of its values: s.user.name.';
+  }
+
+  if (told().has(parent === undefined ? what : `${parent}: ${what}`)) return;
+  told().add(what).add(`${parent}: ${what}`);
+  console.error(`ricdom: ${parent ? `a child of <${parent}>` : parent === '' ? 'what render returned' : 'a child'} is ${what}, and is not shown. ${fix}`, raw);
+};
+/** 子に置けない値を知らせる。開発用は配列の中も調べる。parent は、子を持つ要素の名前 (空の文字列は、render が返した物) */
+export const notNode = (raw: unknown, parent?: string): void => {
+  if (typeof __RICDOM_DEV__ === 'boolean' ? __RICDOM_DEV__ : isDevMode()) explain(raw, parent);
+  else console.error('ricdom: a child is not a node');
+};
+
+/**
+ * render が undefined を返したとき (開発用だけ。本番用では、呼ぶ所ごと消える)、`return` の書き忘れなら 1 回知らせる。
+ * undefined になる正しい書き方 (`(s) => s.data && div(…)`、`if (!s.data) return;`) を責めないように、関数の文字列を見て、
+ * 波かっこの本体があり、中身が空でなく、`return` が 1 つも無いときだけにする (見分けられない形では黙る)。
+ */
+export const tellNoReturn = (render: unknown): void => {
+  const source = String(render);
+  const isExpression = /^(async\s*)?(\([^)]*\)|[\w$]+)\s*=>\s*[^\s{]/.test(source);
+  if (isExpression || /\breturn\b/.test(source) || /\{\s*\}$/.test(source)) return;
+  if (told().has('return')) return;
+  told().add('return');
+  console.error('ricdom: render returned undefined, and nothing is shown. Did you forget `return`? To show nothing, return null.');
+};
+
 const STRUCTURAL_KEYS = new Set(['tag', 'id', 'class', 'style', 'children', 'ref', 'key', 'island']);
 
 // v1 の normalize_ric_node 継承。
@@ -136,11 +202,9 @@ export const normalizeNode = (raw: RicNode): NormalizedNode => {
   // tag は型上必須 (設計書 §12)。TypeScript を経由しない
   // 利用側 (プレーン JS、any 経由) が型チェックをすり抜けて tag を欠いたノードを渡した
   // 場合、v1 のように無言で 'div' 扱いにはせず、console.error を出した上で不可視ノード
-  // として扱う (throw しない方針の継承)。
+  // として扱う (throw しない方針の継承)。文は notNode。
   if (typeof node.tag !== 'string') {
-    console.error(
-      'ricdom: a node has no tag (tag is required).\n' + "Example: { tag: 'div', children: [...] }",
-    );
+    notNode(raw);
     return { kind: 'invisible' };
   }
   const tag = node.tag;

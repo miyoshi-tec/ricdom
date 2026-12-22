@@ -12,6 +12,7 @@
 //   (コア側の編集中ガード (設計書 §3.2) は focus 中の value FORCE_REAPPLY を止めるが、
 //   IME 変換中に oninput 経由で state → value を書き戻す setState 自体は防げない)。
 
+import { styleToObject } from '../normalize.js';
 import type { AttrsOf, RicNode, StyleValue } from '../types.js';
 import { UI_ROLE, mergeClass } from './internal/pureHelpers.js';
 import { textarea } from './internal/tags.js';
@@ -97,7 +98,7 @@ export const uiTextarea = ({
     ? {
         '--ric-textarea-min-rows': autoResize.minRows ?? 1,
         ...(autoResize.maxRows != null ? { '--ric-textarea-max-rows': autoResize.maxRows } : {}),
-        ...(rest.style ?? {}),
+        ...styleToObject(rest.style),
       }
     : undefined;
 
