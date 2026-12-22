@@ -602,7 +602,7 @@ describe('実ブラウザ: 端の場合', () => {
     setup();
     document.getElementById('app')!.style.padding = '60px';
     const app = mount('#app', { tip: createUiTooltip(), dlg: createDialog({ title: 'D' }, btn('d1')) }, (s) => s.tip({ content: 'hint' }, btn('t', () => { s.dlg.open = true; })));
-    await userEvent.hover($('t'));
+    $('t').parentElement!.dispatchEvent(new MouseEvent('mouseenter')); // 本物のマウスで載せない理由は、上の tooltip のテストと同じ
     await settled(() => document.querySelector<HTMLElement>('.ric-tooltip__popup--open'));
     await userEvent.click($('t'));
     await wait();
