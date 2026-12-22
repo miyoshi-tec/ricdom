@@ -22,6 +22,7 @@ import { createToast } from '../../src/ui/toast.js';
 import { createUiTooltip } from '../../src/ui/tooltip.js';
 import { flush, openOne, settled } from '../_helpers/dom.js';
 import { parkPointer } from '../_helpers/pointer.js';
+import { withWindowFocus } from '../_helpers/windowFocus.js';
 
 injectStyles(document);
 
@@ -36,8 +37,11 @@ const setup = (): void => {
   document.body.innerHTML = '<div id="app"></div><div id="app2"></div>';
   applyTheme(document.body, { palette: 'light' });
 };
-afterEach(async () => {
+const unmountAll = (): void => {
   for (const app of mounted.splice(0)) app.unmount();
+};
+afterEach(async () => {
+  unmountAll();
   vi.restoreAllMocks();
   await parkPointer();
 });
@@ -134,7 +138,7 @@ describe('実ブラウザ: dialog の中から開いた物は、dialog の前に
     });
   }
 
-  it('tooltip: dialog の前に出る。toast は、dialog・menu・tooltip より前に出る', async () => {
+  it('tooltip: dialog の前に出る。toast は、dialog・menu・tooltip より前に出る', () => withWindowFocus(async () => {
     setup();
     const app = mount('#app', {
       toast: createToast(),
@@ -158,7 +162,7 @@ describe('実ブラウザ: dialog の中から開いた物は、dialog の前に
     expect(z('.ric-tooltip__popup')).toBeGreaterThan(z('.ric-popup__body'));
     expect(z('.ric-toast__container')).toBeGreaterThan(z('.ric-tooltip__popup'));
     expect(isFront(document.querySelector('.ric-toast__item')!)).toBe(true);
-  });
+  }, unmountAll));
 });
 
 describe('実ブラウザ: dialog を重ねる', () => {
@@ -340,6 +344,8 @@ describe('実ブラウザ: 2 つのアプリの部品が重なる', () => {
     const b = mount('#app2', { pop: createPopover(btn('q1')) });
     await open(a, 'one');
     dialogOf('a1').scrollTop = 40;
+    const scrolled = dialogOf('a1').scrollTop; // Firefox は画面の点に合わせた端数にする (39.8…)
+    expect(scrolled).toBeGreaterThan(30);
     const seen: string[] = [];
     $('a1').addEventListener('blur', () => seen.push('blur'));
     b.pop.openAt({ x: 5, y: 5 });
@@ -348,7 +354,7 @@ describe('実ブラウザ: 2 つのアプリの部品が重なる', () => {
     a.renderNow();
     expect(dialogOf('a1').getAnimations().length, '開く動きをやり直さない').toBe(0);
     await wait();
-    expect([isFront($('i1')), at(), dialogOf('a1').scrollTop, seen]).toEqual([true, 'a1', 40, []]);
+    expect([isFront($('i1')), at(), dialogOf('a1').scrollTop, seen]).toEqual([true, 'a1', scrolled, []]);
   });
 });
 
@@ -570,7 +576,7 @@ describe('実ブラウザ: 端の場合', () => {
     expect(isFront(document.querySelector('.ric-toast__item')!)).toBe(true);
   });
 
-  it('ポインタを載せて出た tooltip のボタンを押して dialog を開くと、tooltip は幕の前に残らない', async () => {
+  it('ポインタを載せて出た tooltip のボタンを押して dialog を開くと、tooltip は幕の前に残らない', () => withWindowFocus(async () => {
     setup();
     document.getElementById('app')!.style.padding = '60px';
     const app = mount('#app', { tip: createUiTooltip(), dlg: createDialog({ title: 'D' }, btn('d1')) }, (s) => s.tip({ content: 'hint' }, btn('t', () => { s.dlg.open = true; })));
@@ -585,5 +591,5 @@ describe('実ブラウザ: 端の場合', () => {
       tip.style.pointerEvents = 'auto';
       expect(isFront(tip)).toBe(false);
     }
-  });
+  }, unmountAll));
 });
