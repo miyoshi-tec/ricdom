@@ -43,7 +43,7 @@ const licenseBanner = `/*! ricdom ${pkgVersion} | MIT License | (c) 2026 Miyoshi
 //    → コアの IIFE (`ricdom`) を先に読む使い方を想定するが、型のみ依存のため
 //    バンドル的には自己完結する (external 指定は不要)。
 //  - dist/ricdom-ui.css は `npm run build` の postbuild (scripts/build-css.mjs) が
-//    ui の ESM ビルド (dist/ui.js の buildStylesheet()) から生成する (設計書 §4)。
+//    src/ui/cssTemplates.ts の buildStylesheet() から生成する (設計書 §4)。
 // dev/prod の分岐 (深い代入警告など、§3.3) は process.env.NODE_ENV を tsup の
 // define で差し替えることで実現する。production ビルド (このコマンド) では
 // 'production' を注入し、テスト実行時 (vitest) は素の process.env.NODE_ENV を使う。

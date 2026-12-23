@@ -1357,7 +1357,8 @@ floating component is registered with the app (put in the state), the portal get
   `[data-ricdom-role="portal"]:empty { display: none }` still hides it while empty.
 - **Only the auto portal is lifted.** An element you pass as `portalTo` is left alone: you
   chose where it lives, and a `popover` attribute would apply the user-agent popover styles
-  to your element.
+  to your element. ricdom recognizes its own portal by `data-ricdom-role="portal"`, an attribute that is
+  reserved for it (§11): an element of yours that carries it is lifted and styled like the auto portal.
 - **Several apps on one page**: each app's portal enters the top layer when its first floating
   component is registered. When floating components of different apps are open together, the portal
   of the front one is raised, so the order is the one of the next FACT across apps too
@@ -1554,7 +1555,7 @@ removes it.
 | `--ric-shadow` | `0 .3em 1.2em rgb(0 0 0 / .18)` | dialogs, menus, popovers, toasts, the opened list of a select |
 | `--ric-blur` | `none` | `backdrop-filter` of the floating surfaces, panels, the tweak panel, the accordion |
 | `--ric-color-border` | `color-mix(in srgb, currentColor 16%, transparent)` | lines and frames |
-| `--ric-color-fg-muted` | `color-mix(in srgb, currentColor 64%, transparent)` | secondary text, placeholders |
+| `--ric-color-fg-muted` | `color-mix(in srgb, currentColor 64%, transparent)` | secondary text, placeholders. Made from the text color of the element that uses it, so muted text inside muted text is fainter still (64% of 64%): give the inner one `color: inherit` |
 | `--ric-color-control` | `light-dark(#fff, color-mix(in srgb, currentColor 7%, transparent))` | the background of fields, default buttons, panels, the tweak panel, the accordion |
 | `--ric-color-accent-fg` | not set | the text on the accent color, when set (FACT below) |
 
