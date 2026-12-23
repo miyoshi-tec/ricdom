@@ -14,6 +14,7 @@
 import { type Arg, component } from '../../tags.js';
 import type { Host, RicNode } from '../../types.js';
 import { warnIfStylesMissing } from '../injectStyles.js';
+import { checkProps, type KnownProps, type PropShapes } from './checkProps.js';
 import { bakedDevMode, isDevMode } from './pureHelpers.js';
 import { promotePortalToTopLayer } from './topLayer.js';
 
@@ -108,47 +109,6 @@ export interface AttachGuard {
   expose: <I extends object>(inst: I) => I;
 }
 
-// ── 指定の検査 (2.0.0-alpha.43、設計書 §68) ──
-// JavaScript から使うと型検査が無く、知らない名前・違う形の値は何も言わずに無視されていた。
-// 表は `PropShapes<P>` で型と突き合わせるので、props を足して表に書き忘れると型エラーになる。
-
-/** 値の形。'any' は形を見ない */
-type PropShape = 'any' | 'boolean' | 'string' | 'number' | 'function' | 'array' | 'node' | 'items';
-/** 子を受け取る部品は children も書く */
-export type PropShapes<P> = { [K in keyof Required<P>]: PropShape } & { children?: 'any' };
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/** 知らない名前と、違う形の値を知らせる。同じことは部品ごとに 1 回だけ */
-// 製品用のビルド (__RICDOM_DEV__ が false) では空の関数にする。呼び出し側は `bakedDevMode ?? isDevMode()` で消えるが、
-// それは書き出しのときなので、別のファイルにある関数の中身は残る (実測で約 400 バイト)。ここはこのファイルの中だけで決まる。
-export const checkProps: (name: string, props: object, known: Record<string, PropShape>, told: Set<string>) => void = /* @__PURE__ */ (() => {
-  if (typeof __RICDOM_DEV__ === 'boolean' && !__RICDOM_DEV__) return () => {};
-  return (name, props, known, told) => {
-    const hints: Record<PropShape, string> = {
-      any: '', boolean: 'true or false', string: 'a string', number: 'a number', function: 'a function', array: 'an array',
-      node: 'a string or a node such as uiButton(…)', items: 'an array of { key, label, children }',
-    };
-    const fits = (v: unknown, shape: PropShape): boolean => {
-      if (shape === 'any' || v === null || typeof v === 'function') return true; // 関数は、描くときに呼ばれる値
-      if (shape === 'array') return Array.isArray(v);
-      if (shape === 'node') return !isObject(v) || typeof v.tag === 'string';
-      if (shape === 'items') return Array.isArray(v) && v.every((it) => isObject(it) && 'key' in it && Object.keys(it).every((k) => ['key', 'label', 'children'].includes(k)));
-      return typeof v === shape;
-    };
-    for (const [key, value] of Object.entries(props)) {
-      const shape = Object.keys(known).includes(key) ? known[key] : undefined;
-      if (value === undefined || told.has(key) || (shape && fits(value, shape))) continue;
-      told.add(key);
-      console.warn(
-        shape
-          ? `ricdom: "${key}" of ${name} must be ${hints[shape]}.`
-          : `ricdom: ${name} has no prop "${key}". Available: ${Object.keys(known).join(', ')}`,
-      );
-    }
-  };
-})();
-
 interface AttachGuardOptions {
   /**
    * portal に描画する浮遊部品 (dialog / menu / popover / toast / tooltip) は true。
@@ -185,7 +145,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
   let drawn: PlaceProps = {};
   let passDone = true;
   // 指定の検査の表 (開発用のビルドでだけ入る)。part() が受け取る
-  let known: Record<string, PropShape> | false = (bakedDevMode ?? isDevMode()) && {};
+  let known: KnownProps | false = (bakedDevMode ?? isDevMode()) && {};
   const told = new Set<string>();
   const check = (props: Record<string, unknown>, children: unknown[]): void => {
     if ((bakedDevMode ?? isDevMode()) && known) checkProps(componentName, children.length && !known.children ? { ...props, children } : props, known, told);
@@ -253,7 +213,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
       table: PropShapes<P> | false,
       render: ((props: P, children: RicNode[], host: Host, given: PlaceProps) => RicNode) | string | false,
     ): I => {
-      known = table as Record<string, PropShape> | false;
+      known = table as KnownProps | false;
       // 子を渡したかは、子の引数を書いたこと (空の配列や null でも)。component() は子を平らにして見えない値を除くので、
       // 部品が受け取った children が空でも、渡さなかったのか空を渡したのかは分からない。呼んだときの引数で決める (設計書 §76)
       let gave = false; // 今の呼び出しで子の引数を書いたか (下の inst が、component() に渡す前に数える)
@@ -291,6 +251,8 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
         }
         Object.assign(drawn, given);
         const [p, c] = view(h, given);
+        // 決まった値だけの指定は、関数で渡した物も、呼んだ値を見る (2.0.0-alpha.57)。ほかの指定は、上と作るとき・代入のときの検査だけ
+        if ((bakedDevMode ?? isDevMode()) && known) check(Object.fromEntries(Object.entries(p).filter(([k]) => typeof (known as KnownProps)[k] === 'object')), []);
         return render(p as P, c, h, given);
       }) as (...a: unknown[]) => unknown;
       const inst = ((...a: unknown[]) => {

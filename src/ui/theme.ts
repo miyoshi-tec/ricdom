@@ -41,8 +41,9 @@ type MissingPalette = Exclude<ThemeName, (typeof PALETTE_NAMES)[number]>;
 const paletteNamesComplete: MissingPalette extends never ? true : never = true;
 void paletteNamesComplete;
 
-/** `palette` に渡せる名前の一覧。選択欄の候補に使う: `bindSelect(s.theme, 'palette', { options: palettes })` */
-export const palettes: readonly ThemeName[] = PALETTE_NAMES;
+// 凍結する (2.0.0-alpha.57): 上の一覧そのもので、名前の検査も使う。書き換えられると、ページのほかのアプリの検査まで変わる
+/** `palette` に渡せる名前の一覧 (書き換えられない)。選択欄の候補に使う: `bindSelect(s.theme, 'palette', { options: palettes })` */
+export const palettes: readonly ThemeName[] = /* @__PURE__ */ Object.freeze(PALETTE_NAMES);
 
 // style のキーを、CSSStyleDeclaration の setProperty に渡せる名前にする (fontSize → font-size。--ric-* と kebab はそのまま)。
 // コアの style (dom.ts) は el.style[key] に書くが、ここでは !important を外す・前の値を覚えて戻すために、
@@ -157,7 +158,8 @@ export const createTheme: (...args: CreateArgs<ThemeProps>) => ThemeInstance = (
   };
   // 画面に場所が無い (アプリのマウント先と浮かぶ層に当たる)。描く関数の代わりに、代わりにどう書くかを渡す
   const inst = guard.part<ThemeInstance, ThemeProps>(
-    (bakedDevMode ?? isDevMode()) && { palette: 'string', style: 'any' },
+    // palette に値の一覧は書かない: 知らない名前は applyTheme が知らせる (テーマは描くたびに当てるので、文も回数も別)
+    (bakedDevMode ?? isDevMode()) && { palette: 'string' as never, style: 'any' },
     (bakedDevMode ?? isDevMode()) && 'change it with s.key.palette = … (it themes the app wherever it is).',
   );
   // 渡していない指定は持たない (描くときの既定は light)。既定の値で最初から入っているのは、

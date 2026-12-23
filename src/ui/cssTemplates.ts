@@ -209,15 +209,29 @@ const ACCENT_CSS = (): string => `
 //   1. ふだんの地が無い物: 乗せて 10%、押して 18%。
 //   2. 入力欄の地と枠を持つ物 (ふつうのボタン・入力欄・select・textarea・色): 地を 8% 濃く、枠を薄い文字の色に。
 //      ふつうのボタンは押して 16%。枠の無い物 (1) は地だけ (メニューの中で項目に枠が出ると重く見えるため)。
-//   3. 主ボタン: 上の文字の色 (白か黒) を混ぜる。乗せて 14%、押して 24%。白い文字なら明るく、黒い文字なら暗くなる
-//      (オーナー決定「白い文字の主ボタンは押すと明るくなる」)。
+//   3. 主ボタン: 文字と反対の色 (文字が白なら黒、黒なら白) を混ぜる。乗せて 18%、押して 32% (2.0.0-alpha.57)。押すほど
+//      文字が読みやすくなる。alpha.56 までは文字の色を 14%・24% 混ぜていて、light の文字とのコントラストが 5.17 → 4.03 → 3.38 に下がった。
+//      地がほとんど黒・ほとんど白で、文字との差が 12:1 より大きいときだけ、文字の色の側へ動かす (反対へは動かす余地が無く、
+//      黒い主ボタンは押しても色が変わらない)。差が 12:1 あれば、32% 混ぜても 4.5:1 を下回らない (強調の色 4913 色の計算で最小 4.59)。
+//      作り方: 文字の明るさ (WCAG の相対輝度) を x に、強調の色の明るさを y に入れた 1 色を作り (0.5 倍ずつになる)、
+//      (x - y) と「(max + .05) / (min + .05) が 12 より大きいか」の掛け算が、正なら白、負なら黒。文字の色は currentColor から
+//      読むので、--ric-color-accent-fg を白黒以外にしても、style で color を書いても、その色との差で決まる。
+//      相対色の中の currentColor を知らないブラウザは、alpha.56 までの色のまま。
+const AWAY = (percent: number): string => {
+  const pick = '(x - y) * (max(x, y) - 12 * min(x, y) - .275) * 1e6';
+  return `color-mix(in srgb, color(from color-mix(in xyz-d65, color(from currentColor xyz-d65 y 0 0), color(from var(--ric-color-accent) xyz-d65 0 y 0)) xyz-d65 clamp(0, ${pick}, .9505) clamp(0, ${pick}, 1) clamp(0, ${pick}, 1.089)) ${percent}%, var(--ric-color-accent))`;
+};
 const HOVER_CSS = (): string => `
 :is(.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-tweak-row, .ric-checkbox, .ric-radio, .ric-select option):hover:not(:disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-tabs__tab--active, .ric-button--primary, :checked) { background-color: color-mix(in srgb, currentColor 10%, transparent); }
 :is(.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-checkbox, .ric-radio, .ric-select option):active:not(:disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-tabs__tab--active, .ric-button--primary) { background-color: color-mix(in srgb, currentColor 18%, transparent); }
 :is(.ric-button:not(.ric-button--ghost, .ric-button--link, .ric-button--primary, .ric-menu__item), .ric-input, .ric-select, .ric-textarea, .ric-color__picker):hover:not(:disabled) { background-color: color-mix(in srgb, currentColor 8%, var(--ric-color-control)); border-color: var(--ric-color-fg-muted); }
 .ric-button:not(.ric-button--ghost, .ric-button--link, .ric-button--primary, .ric-menu__item):active:not(:disabled) { background-color: color-mix(in srgb, currentColor 16%, var(--ric-color-control)); }
 .ric-button--primary:hover:not(:disabled) { background-color: color-mix(in srgb, currentColor 14%, var(--ric-color-accent)); }
-.ric-button--primary:active:not(:disabled) { background-color: color-mix(in srgb, currentColor 24%, var(--ric-color-accent)); }`;
+.ric-button--primary:active:not(:disabled) { background-color: color-mix(in srgb, currentColor 24%, var(--ric-color-accent)); }
+@supports (color: color(from currentColor xyz-d65 x y z)) {
+  .ric-button--primary:hover:not(:disabled) { background-color: ${AWAY(18)}; }
+  .ric-button--primary:active:not(:disabled) { background-color: ${AWAY(32)}; }
+}`;
 
 // ── 押している間だけ 1px 沈む (PRESS_CSS) ──
 // オーナー決定 (2026-12-20)「ラジオボタン、チェックボックス、セレクト、タブ、メニューなど、押す操作をする部品は、
@@ -491,7 +505,10 @@ const OPEN_CSS = (): string => `
 // たたむボタンの大きさは、文字が 14px のとき 20 × 40px 以上 (指で押すため。alpha.55 は 15 × 27px だった)。
 // たたむボタンは仕切りの真ん中 (仕切りが flex で中央に置く。absolute の静的な位置)。splitter に乗せたときだけ見える。
 // スクロール枠はスクロールバーの色だけ (動きは inline の overflow と JS)。
-// 調整パネル: 行は「名前 + 部品」。中の部品は小さく詰める (この中だけ --ric-space を変える)。
+// 調整パネル: 行は「名前 + 部品」。中の部品は小さく詰める: 中の --ric-space は、パネルに届いた --ric-space の半分 (2.0.0-alpha.57。
+// alpha.56 までは .25em に固定で、テーマやまわりに書いた余白が中に届かなかった)。同じ要素の --ric-space からは半分を作れない
+// (自分を参照する変数は無効になる) ので、パネルで半分の値を --ric-tweak-space に入れ、直接の子 (題・行・フォルダ) がそれを
+// --ric-space にする。--ric-tweak-space は --ric-press と同じ、部品の中だけの変数 (アプリは書かない)。
 // チェックボックスの行は、チェックボックスの文字が名前を兼ねるので、ほかの行の名前と同じ大きさと色にする (alpha.54 と同じ)。
 const PANE_CSS = (): string => `
 .ric-splitter__side { flex: none; transition: flex-basis var(--ric-duration) var(--ric-easing), visibility var(--ric-duration); }
@@ -505,7 +522,8 @@ const PANE_CSS = (): string => `
 .ric-splitter--vertical > .ric-splitter__divider > .ric-splitter__toggle { padding: 0 1.25em; min-block-size: 2.05em; }
 .ric-splitter:hover > .ric-splitter__divider > .ric-splitter__toggle, .ric-splitter__toggle:focus-visible { opacity: 1; }
 .ric-scroll-pane { min-block-size: 0; scrollbar-width: thin; }
-.ric-tweak-panel { display: flex; flex-direction: column; overflow: hidden; --ric-space: .25em; line-height: 1.5; }
+.ric-tweak-panel { display: flex; flex-direction: column; overflow: hidden; --ric-tweak-space: calc(var(--ric-space) / 2); line-height: 1.5; }
+.ric-tweak-panel > * { --ric-space: var(--ric-tweak-space); }
 .ric-tweak-panel__title { padding: calc(var(--ric-space) * 2) calc(var(--ric-space) * 3); font-weight: 700; border-block-end: 1px solid var(--ric-color-border); }
 .ric-tweak-row { display: flex; align-items: center; gap: calc(var(--ric-space) * 2); margin: 0; border: 0; padding: var(--ric-space) calc(var(--ric-space) * 3); min-inline-size: 0; }
 .ric-tweak-row__label { flex: none; inline-size: 6.5em; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

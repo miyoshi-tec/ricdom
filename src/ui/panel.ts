@@ -18,7 +18,8 @@
 
 import { component } from '../tags.js';
 import type { AttrsOf } from '../types.js';
-import { mergeClass } from './internal/pureHelpers.js';
+import { checkProps, type Choices } from './internal/checkProps.js';
+import { bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
 import { section } from './internal/tags.js';
 
 export type UiPanelLayout = 'col' | 'row';
@@ -35,6 +36,9 @@ export interface UiPanelProps extends AttrsOf<'section'> {
  *   uiPanel({ layout: 'row' }, uiText('a'), uiText('b'))
  */
 export const uiPanel = /* @__PURE__ */ component<UiPanelProps>(({ layout = 'col', disabled = false, class: extraClass, ...rest }, children) => {
+  if (bakedDevMode ?? isDevMode()) {
+    checkProps('uiPanel', { layout }, { layout: { col: true, row: true } satisfies Choices<UiPanelLayout> });
+  }
   const baseClass = layout === 'row' ? 'ric-panel ric-panel--row' : 'ric-panel';
   return section(
     {

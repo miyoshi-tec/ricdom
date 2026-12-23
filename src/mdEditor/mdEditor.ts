@@ -36,7 +36,8 @@
 // (src/dom.ts の編集中ガード) ので、変換中の文字は壊れない。ミラーは island なので、描き直しは触らない。
 
 import type { RicElementNode } from '../types.js';
-import { type AttachGuard, checkProps, type Component, type CreateArgs, createAttachGuard, createPartValue } from '../ui/internal/component.js';
+import { checkProps, type Choices } from '../ui/internal/checkProps.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue } from '../ui/internal/component.js';
 // `HljsLike`/`declare global { interface Window { hljs?: HljsLike } }` は uiMdPre/uiCodePre と
 // 共有する定義 (src/ui/internal/hljs.ts)。ここでは warnHljsMissing は使わない (hljs が無い
 // 場合にプレーン色になるのが既定の想定挙動であり、md-editor では警告を出さない設計指示)。
@@ -273,12 +274,13 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
 
   // 知らない指定は <textarea> の属性になるので、検査の表は渡さない
   const inst = guard.part<MdEditorInstance, MdEditorProps>(false, (props, _children, _host, given) => {
-    // 2.0.0-alpha.57 で無くした指定だけは、ほかの部品の知らない指定と同じ文で知らせる (class と style が外の箱に付くので、要らなくなった)
+    // 2.0.0-alpha.57 で無くした指定 (class と style が外の箱に付くので、要らなくなった) と、値の決まった highlight だけは、
+    // ほかの部品と同じ文で知らせる
     if (bakedDevMode ?? isDevMode()) {
       checkProps(
         'createUiMdEditor',
-        Object.fromEntries(Object.entries(props).filter(([k]) => /^wrapper(Class|Style)$/.test(k))),
-        { value: 'any', onValueChange: 'any', highlight: 'any', maxHighlightLength: 'any', autoResize: 'any', class: 'any', style: 'any' },
+        Object.fromEntries(Object.entries(props).filter(([k]) => /^(highlight|wrapper(Class|Style))$/.test(k))),
+        { value: 'any', onValueChange: 'any', highlight: { markdown: true, none: true } satisfies Choices<NonNullable<MdEditorProps['highlight']>>, maxHighlightLength: 'any', autoResize: 'any', class: 'any', style: 'any' },
         told,
       );
     }

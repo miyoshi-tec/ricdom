@@ -31,6 +31,13 @@ describe('tree shaking', () => {
     expect(withCss('mdEditor/index.ts', Object.keys(mdEditor))).toEqual([]);
   });
 
+  // 2.0.0-alpha.57: palettes を凍結した。Object.freeze の呼び出しに /* @__PURE__ */ が無いと、使わないアプリにも残る
+  it('palettes は、使うアプリにだけ入る', () => {
+    expect(bundle('ui/index.ts', 'uiSeparator')).not.toContain('glass-dark');
+    expect(bundle('ui/index.ts', 'uiSeparator')).not.toContain('Object.freeze');
+    expect(bundle('ui/index.ts', 'palettes')).toContain('glass-dark');
+  });
+
   it('createApp だけを import すると、tags (Proxy) は入らない', () => {
     expect(bundle('index.ts', 'createApp')).not.toContain('toJSON');
   });

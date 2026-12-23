@@ -45,6 +45,49 @@ describe('bindInput', () => {
   });
 });
 
+// 2.0.0-alpha.57: 数の欄 (type: 'number' と 'range') は、state に数を入れる。alpha.56 までは文字列が入り、`s.age + 1` が '121' になった
+describe('bindInput: 数の欄', () => {
+  type Loose = (s: object, key: string, options: object) => TestNodeWithInput;
+  const bind = bindInput as unknown as Loose;
+
+  it.each([
+    [undefined, ''], [null, ''], [NaN, ''], ['', ''], [Infinity, ''], ['abc', ''],
+    [0, '0'], [-3, '-3'], [1.5, '1.5'], ['12', '12'],
+  ])('state が %o のとき、欄の文字は %o', (value, shown) => {
+    for (const type of ['number', 'range']) expect(bind({ v: value }, 'v', { type }).value).toBe(shown);
+  });
+
+  it.each([
+    ['12', 12], ['1.5', 1.5], ['-3', -3], ['1e2', 100], ['0', 0], ['-0', 0], ['', NaN],
+  ])('欄が %o になると、state は数の %d (空と書きかけは、欄の値が空の文字列なので NaN)', (typed, want) => {
+    for (const type of ['number', 'range']) {
+      const s: { v: unknown } = { v: 7 };
+      bind(s, 'v', { type }).oninput?.({ target: { value: typed } });
+      expect(s.v).toBe(want); // toBe は Object.is: NaN は NaN と同じ、文字列の '12' と -0 は落ちる
+    }
+  });
+
+  it('渡した oninput は、数が state に入ったあとで呼ばれる', () => {
+    const s = { age: 1 };
+    const seen: unknown[] = [];
+    const node = bindInput(s, 'age', { type: 'number', min: 0, oninput: () => seen.push(s.age) }) as unknown as TestNodeWithInput;
+    expect([node.type, node.min]).toEqual(['number', 0]);
+    node.oninput?.({ target: { value: '42' } });
+    node.oninput?.({ target: { value: '' } });
+    expect(seen).toEqual([42, NaN]);
+  });
+
+  it('ほかの type は、今までどおり文字列', () => {
+    for (const type of [undefined, 'text', 'date', 'tel', 'color']) {
+      const s: { v: unknown } = { v: '1' };
+      const node = bind(s, 'v', { type });
+      expect(node.value).toBe('1');
+      node.oninput?.({ target: { value: '12' } });
+      expect(s.v).toBe('12');
+    }
+  });
+});
+
 describe('bindTextarea', () => {
   it('value に s[key] が反映され、oninput で更新される', () => {
     const s = { memo: 'hello' };

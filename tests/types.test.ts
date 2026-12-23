@@ -8,6 +8,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { component, tags } from '../src/tags.js';
 import type { App, AttrsOf, RicElementNode, RicNode } from '../src/types.js';
+import { bindInput } from '../src/ui/bind.js';
 import { captureConsole } from './_helpers/console.js';
 import { setupApp } from './_helpers/dom.js';
 
@@ -258,5 +259,51 @@ describe('型テスト: SVG の属性 (2.0.0-alpha.42、設計書 §66)', () => 
     // @ts-expect-error -- HTML の要素に SVG の属性は書けない
     const d: RicElementNode = { tag: 'div', viewBox: '0 0 1 1' };
     expect([a, b, c, d]).toHaveLength(4);
+  });
+});
+
+describe('型テスト: bindInput は、state の項目の型と type の組み合わせを見る (2.0.0-alpha.57)', () => {
+  interface State { n: number; t: string; opt?: number; optText?: string; nul: number | null; either: number | string; on: boolean }
+  const s: State = { n: 1, t: 'a', nul: null, either: 1, on: true };
+
+  it('数の項目には type: number か range。省略可能・null のある数も通る', () => {
+    bindInput(s, 'n', { type: 'number', min: 0, max: 10, step: 1 });
+    bindInput(s, 'n', { type: 'range' });
+    bindInput(s, 'opt', { type: 'number' });
+    bindInput(s, 'nul', { type: 'number' });
+    expectTypeOf(bindInput(s, 'n', { type: 'number' })).toEqualTypeOf<RicNode>();
+  });
+
+  it('文字列の項目には type なし・text・date など', () => {
+    bindInput(s, 't');
+    bindInput(s, 't', { placeholder: 'p' });
+    bindInput(s, 't', { type: 'text' });
+    bindInput(s, 't', { type: 'date', oninput: (ev) => void ev });
+    bindInput(s, 'optText', { type: 'email' });
+  });
+
+  it('組み合わせが違うと型エラーになる', () => {
+    // @ts-expect-error -- type: 'number' は数を入れるので、文字列の項目には使えない
+    bindInput(s, 't', { type: 'number' });
+    // @ts-expect-error -- type: 'range' も同じ
+    bindInput(s, 't', { type: 'range' });
+    // @ts-expect-error -- type を省くと文字列を入れるので、数の項目には使えない
+    bindInput(s, 'n');
+    // @ts-expect-error -- type: 'text' も同じ
+    bindInput(s, 'n', { type: 'text' });
+    // @ts-expect-error -- 数か文字列かが決まらない項目
+    bindInput(s, 'either', { type: 'number' });
+    // @ts-expect-error -- 真偽値は bindCheckbox
+    bindInput(s, 'on');
+    // @ts-expect-error -- チェックボックスは値の持ち方が違う (bindCheckbox)
+    bindInput(s, 't', { type: 'checkbox' });
+    // @ts-expect-error -- 無い項目
+    bindInput(s, 'nope', { type: 'number' });
+  });
+
+  it('型の決まっていない state (any) でも書ける', () => {
+    const loose: any = { n: 1, t: 'a' };
+    bindInput(loose, 'n', { type: 'number' });
+    bindInput(loose, 't');
   });
 });

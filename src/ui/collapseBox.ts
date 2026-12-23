@@ -59,7 +59,7 @@ export const createUiCollapseBox: (...args: CreateArgs<CollapseBoxProps, RicNode
   const guard: AttachGuard = createAttachGuard('createUiCollapseBox', { args, lazy: ['children'] });
   const idFor = (key = '_default'): string => `ricdom-collapse-box-${fid}-${encodeURIComponent(key)}`;
 
-  const inst = guard.part<CollapseBoxInstance, CollapseBoxProps>((bakedDevMode ?? isDevMode()) && { key: 'any', open: 'boolean', id: 'string', direction: 'string', children: 'any' }, (props, _children, host, given) => {
+  const inst = guard.part<CollapseBoxInstance, CollapseBoxProps>((bakedDevMode ?? isDevMode()) && { key: 'any', open: 'boolean', id: 'string', direction: { vertical: true, horizontal: true, both: true }, children: 'any' }, (props, _children, host, given) => {
     const { key = '_default', open = false, id, direction = 'vertical' } = props;
     return div(
       {

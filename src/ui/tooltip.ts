@@ -148,7 +148,7 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
     return { children: next, onChild: true };
   };
 
-  const inst = guard.part<TooltipInstance, TooltipProps>((bakedDevMode ?? isDevMode()) && { content: 'any', placement: 'string', children: 'any' }, (props, children) => {
+  const inst = guard.part<TooltipInstance, TooltipProps>((bakedDevMode ?? isDevMode()) && { content: 'any', placement: { auto: true, top: true, bottom: true, right: true, left: true }, children: 'any' }, (props, children) => {
     if (passDone) {
       prevSites = sites;
       sites = [];

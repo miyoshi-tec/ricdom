@@ -51,9 +51,10 @@
 //   })
 
 import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
-import { type AttachGuard, type Component, checkProps, type CreateArgs, createAttachGuard, createPartValue, type PartValue, type PropShapes } from './internal/component.js';
+import { checkProps, type PropShapes } from './internal/checkProps.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type PartValue } from './internal/component.js';
 import { styleToObject } from '../normalize.js';
-import { bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode, mergeClass, numberText, toNumber } from './internal/pureHelpers.js';
 import { uiIcon } from './icon.js';
 import { uiInput } from './input.js';
 import { uiRange } from './range.js';
@@ -222,14 +223,6 @@ const buildLabelRow = (labelText: string, control: RicNode, path: string): RicEl
     control,
   );
 
-// 数の行の値を数にする。数として読めない値 (undefined・null・空の文字列・数でない文字列) は NaN にする
-// (Number(null) と Number('') は 0 なので、そのまま使うと、値の無い行が 0 に見える)。
-const toNumber = (v: unknown): number => (v == null || v === '' ? NaN : Number(v));
-// 数の行の欄に出す文字。NaN と Infinity は空の欄 (type=number に入れられない)。
-const numberText = (v: unknown): string => {
-  const n = toNumber(v);
-  return Number.isFinite(n) ? String(n) : '';
-};
 // 利用者が打ち込んで、まだ離れていない数の欄。行はほかの値の変化でも描き直されるので、描き直しをまたいで覚える。
 const edited = /* @__PURE__ */ new WeakSet<EventTarget>();
 
@@ -507,7 +500,7 @@ const buildDataDrivenRow = (k: string, data: Record<string, unknown>, ov: TweakK
       `createUiTweakPanel keys (${path})`,
       ov,
       {
-        label: 'any', type: 'string', min: 'number', max: 'number', step: 'number', options: 'array', disabled: 'boolean', placeholder: 'string', maxlength: 'number',
+        label: 'any', type: { number: true, range: true, checkbox: true, text: true, select: true, radiobutton: true, color: true }, min: 'number', max: 'number', step: 'number', options: 'array', disabled: 'boolean', placeholder: 'string', maxlength: 'number',
         summary: 'any', keys: 'any', rows: 'array', get: 'function', set: 'function',
       } satisfies PropShapes<TweakKeyOverride>,
       ctx.told.get(path) ?? ctx.told.set(path, new Set()).get(path)!,

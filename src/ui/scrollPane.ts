@@ -21,8 +21,9 @@
 
 import { styleToObject } from '../normalize.js';
 import type { AttrsOf, RicNode } from '../types.js';
+import { checkProps, type Choices } from './internal/checkProps.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
-import { mergeClass } from './internal/pureHelpers.js';
+import { bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
 import { div } from './internal/tags.js';
 
 export type ScrollPaneFollow = 'bottom' | 'top' | 'none';
@@ -139,8 +140,11 @@ export const createUiScrollPane: (...args: CreateArgs<ScrollPaneProps, RicNode>)
     if (typeof setTimeout !== 'undefined') applyBackstopId = setTimeout(run, 200);
   };
 
-  // 知らない指定は <div> の属性になるので、検査の表は渡さない
+  // 知らない指定は <div> の属性になるので、検査の表は渡さない。値の決まった follow だけを見る (2.0.0-alpha.57)
   const inst = guard.part<ScrollPaneInstance, ScrollPaneProps>(false, (props, children) => {
+    if (bakedDevMode ?? isDevMode()) {
+      checkProps('createUiScrollPane', { follow: props.follow }, { follow: { bottom: true, top: true, none: true } satisfies Choices<ScrollPaneFollow> });
+    }
     const { follow: nextFollow = 'bottom', threshold: nextThreshold = 50, class: extraClass, style, onscroll, ...rest } = props;
     if (nextFollow !== follow) userAway = false; // 追う端が変わったら、「離れた」の記録は意味を失う
     follow = nextFollow;

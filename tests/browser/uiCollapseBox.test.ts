@@ -13,9 +13,13 @@ import { flush, place, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
-// 有限の長さで動いている物が全部終わるまで待つ
-const motionDone = (): Promise<void> =>
-  until(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity), '動きが終わる');
+// 有限の長さで動いている物が全部終わるまで待ち、そのあと描画を 1 回待つ。遅い CI の WebKit では、動きが終わりになった
+// 時点で、箱がまだ最後の大きさになっていないことがあった (高さ 0 のはずが 0.09px。2026-12-23 の CI で 1 回)。
+// animationInterrupt.test.ts の allSettled と同じ待ち方
+const motionDone = async (): Promise<void> => {
+  await until(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity), '動きが終わる');
+  await flush();
+};
 
 describe('実ブラウザ: createUiCollapseBox', () => {
   it('開くと実 height (getBoundingClientRect) が content の自然サイズまで変化する。inline の height は使わない', async () => {

@@ -1490,7 +1490,8 @@ palettes: readonly ThemeName[];                      // the names that `palette`
 
 `palettes` is `['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark', 'auto']`, in this
 order. The list and the names in the warning for an unknown `palette` come from one list in the
-source, so they cannot differ.
+source, so they cannot differ. The array is frozen (`2.0.0-alpha.57`): to offer other names, make
+another one (`palettes.filter(…)`).
 
 A theme is a part (`2.0.0-alpha.46`). Placed in the state, it themes the app:
 
@@ -1549,7 +1550,7 @@ removes it.
 | `--ric-color-bg` | `light-dark(#f9fafb, #111318)` | the background of the themed element, and of dialogs, menus, popovers, toasts, the opened list of a select |
 | `--ric-color-accent` | `light-dark(#2563eb, #60a5fa)` | primary button, selected tab, focus ring, progress fill, checkbox and radio (`accent-color`), links |
 | `--ric-color-success` / `-warning` / `-danger` | `#22c55e` / `#f59e0b` / `#ef4444` | the edge of a toast of that variant (and `**strong**` in the md editor, `-warning`) |
-| `--ric-space` | `.5em` | the padding of controls; twice it between the items of rows, columns, grids and panels |
+| `--ric-space` | `.5em` | the padding of controls; twice it between the items of rows, columns, grids and panels. Inside `createUiTweakPanel` half of it is used (`2.0.0-alpha.57`; until then a fixed `.25em`, which a value on the theme did not change) |
 | `--ric-radius` | `.5em` | corners |
 | `--ric-duration` / `--ric-easing` | `.2s` / `ease` | every motion of the components (hover colors take half of it) |
 | `--ric-shadow` | `0 .3em 1.2em rgb(0 0 0 / .18)` | dialogs, menus, popovers, toasts, the opened list of a select |
@@ -1725,7 +1726,8 @@ is applied, naming the invalid value and the valid names; the theme draws with `
 the option never warns. An option `applyTheme` does not have (`theme`, the name up to
 `2.0.0-alpha.45`; `density`, `fontSize` and `vars`, up to `2.0.0-alpha.54`) is reported with the
 names it has (`palette, style`); on a `createTheme`, a wrong prop name is reported like on any
-part (§6). `uiButton` with `size` logs once per page: `ricdom: uiButton has no prop "size" …`,
+part (§6). Since `2.0.0-alpha.57` every prop that takes one of a few fixed values is checked the same
+way, once for each wrong value (the next FACT). `uiButton` with `size` logs once per page: `ricdom: uiButton has no prop "size" …`,
 with what to write instead. Like the other `ricdom/ui` warnings (all but the two that print in
 every build, §3), these are dev-build only. "Dev build" for `ricdom/ui` follows the same
 per-distribution-format rule as the core (§3, "Which build prints the development warnings"):
@@ -1733,6 +1735,22 @@ per-distribution-format rule as the core (§3, "Which build prints the developme
 by dead-code elimination (2.0.0-alpha.10), `dist/ricdom-ui.iife.js` always warns, ESM/CJS defer
 to the consumer's bundler's `process.env.NODE_ENV`, and a no-bundler ESM import falls back to dev
 mode.
+
+### FACT: a value that a prop does not have is reported (`2.0.0-alpha.57`)
+
+Some props take one of a few fixed strings. TypeScript checks them; in JavaScript another value
+(`uiButton({ variant: 'secondary' })`) used to draw the default look without a word. A development
+build now says
+
+`ricdom: "variant" of uiButton must be 'default', 'primary', 'ghost' or 'link', not "secondary".`
+
+The props are `variant` (`uiButton`, `uiText`, `createUiTabs`, `toast.show`), `layout` (`uiPanel`),
+`direction` (`createUiCollapseBox`), `follow` (`createUiScrollPane`), `placement` (`createUiSplitter`,
+`createUiTooltip`), `highlight` (`createUiMdEditor`) and the `type` of a row in `keys` of
+`createUiTweakPanel`; `palette` has the message above. `undefined` is "not given" and is not reported;
+`null` is. The component draws as before: only the message is new. The same value is reported once
+(for each component that you make; for `uiButton`, `uiText`, `uiPanel`, `createUiScrollPane` and
+`toast.show`, once on the page).
 
 ### FACT: `ricdom-ui.css` is a base layer — load it before app CSS (documented 2.0.0-alpha.15)
 
@@ -1808,7 +1826,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 ricdom is in alpha, so the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.56/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.57/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
@@ -1832,7 +1850,9 @@ strictly needs (e.g. `.ric-tabs__tab--active`). Two rules use `!important`:
 (§10.3, reduced motion). Up to `2.0.0-alpha.54` the items of a menu had
 `display: flex !important`. Overriding any other rule from your own
 stylesheet loaded after `ricdom-ui.css` (or after the `<style>` that `injectStyles()` inserts)
-needs no more specificity than the rule itself.
+needs no more specificity than the rule itself. The colors under the pointer and while pressed are
+stronger: a `background` that you give to a control with one class is replaced while the pointer is on
+it. Give the color for `:hover` and `:active` too, with a selector of four classes, or as `style`.
 
 ### FACT: the browsers that `ricdom-ui.css` needs (`2.0.0-alpha.55`)
 
@@ -1896,6 +1916,23 @@ a wheel step, `{ target }`; for `bindColor` in rgba mode, `{ target: { name, val
 being stored; to check or convert a value first, use the `ui…` function. A state change in that
 handler joins the same scheduled redraw. If it changes the same key again, the state holds what
 the handler wrote, but a focused field keeps showing what was typed (FACT: the editing guard).
+
+### FACT: `bindInput` with `type: 'number'` or `'range'` holds a number (`2.0.0-alpha.57`)
+
+The `type` in the call decides what `bindInput` writes into the state: a number for `'number'` and
+`'range'`, a string for every other type. TypeScript reports a `number` key without one of these
+two types, and a `string` key with one of them. Until `2.0.0-alpha.56` it was always a string.
+
+- **An empty or unfinished field (`-`, `1e`) is `NaN`**, not `0` and not the previous number: a sum
+  with it is `NaN`, so a missing entry cannot pass for a number. `Number.isNaN(s.age)` tells whether
+  it is filled in. In the other direction, `NaN`, `undefined`, `null`, `''` and text that is not a
+  number show an empty field.
+- **JSON has no `NaN`**: `JSON.stringify` writes it as `null`, and `null` counts as 0 in a sum. After
+  loading saved data the field is empty as before; the value is `null` until the user types.
+- `min`, `max` and `step` are the browser's: they limit the arrows and the form check, not what is
+  typed. The value in the state can be outside of them.
+- `createUiTweakPanel` differs: it adjusts values that always exist, so an empty or unfinished field
+  leaves the previous number in `data`.
 
 ### FACT: `uiTextarea` `autoResize` sizes the field with CSS (`2.0.0-alpha.36`)
 

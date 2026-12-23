@@ -20,7 +20,7 @@
 
 import type { RicNode } from '../types.js';
 import { component } from '../tags.js';
-import { isDevMode } from './internal/pureHelpers.js';
+import { isDevMode, numberText, toNumber } from './internal/pureHelpers.js';
 import { uiCheckbox, type UiCheckboxProps } from './checkbox.js';
 import { uiColor, type UiColorProps } from './color.js';
 import { uiInput, type UiInputProps } from './input.js';
@@ -35,6 +35,12 @@ import { uiTextarea, type UiTextareaProps } from './textarea.js';
  * 省略可能プロパティ (state の初期値未設定を表す実用上ありふれた形) も対象に含める。
  */
 type KeyOfType<S, T> = { [K in keyof S]-?: Exclude<S[K], undefined> extends T ? K : never }[keyof S];
+
+/** bindInput で、値が数になる type */
+type NumberType = 'number' | 'range';
+/** bindInput で、値が文字列になる type (checkbox・radio・file は値の持ち方が違うので、bindInput では使わない) */
+type TextType = 'text' | 'search' | 'email' | 'tel' | 'url' | 'password' | 'date' | 'time' | 'datetime-local' | 'month' | 'week' | 'color';
+type BindInputOptions<T> = Omit<UiInputProps, 'value' | 'type'> & T;
 
 // 値は bind が state から読むので、渡しても使わない (bindCheckbox の value は、フォームで送る値なので使う)。型では書けないが、JavaScript では書けて無言で消えていた
 // (2.0.0-alpha.43、設計書 §68)。名前ごとに 1 回だけ知らせる。
@@ -61,19 +67,28 @@ const onEvent =
   };
 const readValue = (t: HTMLInputElement): string => t.value;
 
+// 数の欄 (2.0.0-alpha.57): alpha.56 までは、どの type でも文字列を入れていて、数の state が 1 文字打つと文字列に変わった
+// (`s.age + 1` が '121')。いまは type: 'number' と 'range' が数を入れる。数として読めない間は、前の数を残さず NaN にする
+// (欄は空なのに、計算と保存が古い数のまま進むのを避ける)。調整パネルの数の行は「前の値のまま」で、ここと違う。
+// 打っている欄の文字は、コアの編集中ガード (src/dom.ts) が守る。+ 0 は「-0」を 0 にする (調整パネルの数の行と同じ)。
 /**
  * uiInput を state と双方向バインドする。
  *   bindInput(s, 'name', { placeholder: '名前を入力…' })
- *   bindInput(s, 'age',  { type: 'number' })
+ *   bindInput(s, 'age',  { type: 'number' })              // s.age は数。欄が空か書きかけ (「-」など) の間は NaN
  *   bindInput(s, 'q',    { oninput: () => search(s.q) })  // 渡した oninput は、state に入れたあとで呼ぶ
  */
-export const bindInput = <S extends object, K extends KeyOfType<S, string>>(s: S, key: K, options: Omit<UiInputProps, 'value'> = {}): RicNode => {
+export const bindInput = ((s: Record<PropertyKey, unknown>, key: PropertyKey, options: UiInputProps = {}): RicNode => {
   checkBind('bindInput', options);
+  const isNumber = options.type === 'number' || options.type === 'range';
   return uiInput({
     ...options,
-    value: (s[key] as unknown as string) ?? '',
-    oninput: onEvent(s, key, readValue, options.oninput),
+    value: isNumber ? numberText(s[key]) : ((s[key] as string) ?? ''),
+    oninput: onEvent(s, key, isNumber ? (t) => toNumber(t.value) + 0 : readValue, options.oninput),
   });
+}) as {
+  // state の項目の型と type の組み合わせが違うと、型エラーになる
+  <S extends object, K extends KeyOfType<S, number | null>>(s: S, key: K, options: BindInputOptions<{ type: NumberType }>): RicNode;
+  <S extends object, K extends KeyOfType<S, string>>(s: S, key: K, options?: BindInputOptions<{ type?: TextType }>): RicNode;
 };
 
 // IME 注意は v1 継承。

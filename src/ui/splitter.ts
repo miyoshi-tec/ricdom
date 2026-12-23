@@ -17,7 +17,8 @@
 //   アプリが値を持つ: createUiSplitter({ side: nav, open: (s) => s.nav, onOpenChange: (next) => { app.nav = next; } }, 本文)
 
 import type { RicNode } from '../types.js';
-import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now, type PropShapes } from './internal/component.js';
+import type { PropShapes } from './internal/checkProps.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now } from './internal/component.js';
 import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
@@ -69,7 +70,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
   // alpha.52 までは「動いている途中」の状態を持ち、transitionend と 700ms の保険で終えていた。
 
   const known: PropShapes<SplitterProps> | false = (bakedDevMode ?? isDevMode()) && {
-    side: 'any', placement: 'string', size: 'number', onSizeChange: 'function', minSize: 'number', maxSize: 'number',
+    side: 'any', placement: { left: true, right: true, top: true, bottom: true }, size: 'number', onSizeChange: 'function', minSize: 'number', maxSize: 'number',
     collapsible: 'boolean', open: 'boolean', onOpenChange: 'function', children: 'any',
   };
   const inst = guard.part<SplitterInstance, SplitterProps>(known, (props, mainChildren, host, given) => {

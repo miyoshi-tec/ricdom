@@ -11,7 +11,8 @@
 
 import { component } from '../tags.js';
 import type { AttrsOf } from '../types.js';
-import { mergeClass } from './internal/pureHelpers.js';
+import { checkProps, type Choices } from './internal/checkProps.js';
+import { bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
 import { h2, label, span } from './internal/tags.js';
 
 export type UiTextVariant = 'default' | 'muted' | 'title' | 'label';
@@ -29,6 +30,9 @@ export interface UiTextProps extends AttrsOf<'label'> {
  *   uiText({ variant: 'title' }, '見出し')
  */
 export const uiText = /* @__PURE__ */ component<UiTextProps>(({ variant = 'default', class: extraClass, ...rest }, children) => {
+  if (bakedDevMode ?? isDevMode()) {
+    checkProps('uiText', { variant }, { variant: { default: true, muted: true, title: true, label: true } satisfies Choices<UiTextVariant> });
+  }
   const tag = (TAG_OF[variant] ?? span) as typeof label;
   const baseClass = variant !== 'default' ? `ric-text ric-text--${variant}` : 'ric-text';
 

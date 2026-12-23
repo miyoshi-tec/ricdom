@@ -77,7 +77,7 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
     return bar ? Array.from(bar.querySelectorAll<HTMLElement>(':scope > .ric-tabs__tab')) : [];
   };
 
-  const inst = guard.part<TabsInstance, TabsProps>((bakedDevMode ?? isDevMode()) && { items: 'items', value: 'string', onValueChange: 'function', variant: 'string' }, (props, _children, host, given) => {
+  const inst = guard.part<TabsInstance, TabsProps>((bakedDevMode ?? isDevMode()) && { items: 'items', value: 'string', onValueChange: 'function', variant: { line: true, pill: true } }, (props, _children, host, given) => {
     const { items = [], variant = 'line' } = props;
     // パネル無しモード (2.0.0-alpha.2、v1 parity — セグメントコントロール用途)。
     // 全 item に children が無ければ tabpanel 自体を描かず、aria-controls も省略する。

@@ -526,7 +526,8 @@ A button has the size of its text, like every control: one-line controls side by
 ```js
 uiCol(
   bindInput(s, 'name', { placeholder: 'Name' }),                         // string
-  bindInput(s, 'birthday', { type: 'date' }),                            // string, also for number and date
+  bindInput(s, 'birthday', { type: 'date' }),                            // string
+  bindInput(s, 'age', { type: 'number', min: 0 }),                       // number; NaN while the field is empty
   bindTextarea(s, 'note', { autoResize: { minRows: 3, maxRows: 10 } }),  // string
   bindCheckbox(s, 'agree', 'I agree'),                                   // boolean; the label is a child
   bindSelect(s, 'size', { options: ['S', 'M', 'L'] }),                   // string
@@ -536,7 +537,7 @@ uiCol(
 );
 ```
 
-`bind…` reads `value` (`checked`) from the state and stores the new value on `oninput` (`onchange` for `bindCheckbox`, `bindSelect`, `bindRadiobutton`). **A handler of the same name that you pass is called after that, with the state already new.** All other props go through (`id`, `ref`, `onkeydown`). A `value` you pass (`checked` for `bindCheckbox`) is not used. `bindInput` always writes a string, also for `type: 'number'`; convert it when you use it.
+`bind…` reads `value` (`checked`) from the state and stores the new value on `oninput` (`onchange` for `bindCheckbox`, `bindSelect`, `bindRadiobutton`). **A handler of the same name that you pass is called after that, with the state already new.** All other props go through (`id`, `ref`, `onkeydown`). A `value` you pass (`checked` for `bindCheckbox`) is not used. `bindInput` writes a number for `type: 'number'` and `'range'`, and a string for every other type. An empty or unfinished number field is `NaN`: test it with `Number.isNaN(s.age)`, and start with `NaN` for an empty field. `JSON.stringify` writes `NaN` as `null`.
 
 To do something more on a change, pass the handler:
 
@@ -1005,7 +1006,7 @@ Use the variables in your own CSS, so that it follows the theme:
 | `--ric-color-border`, `--ric-radius`, `--ric-shadow` | frames |
 | `--ric-color-accent` | selection and main action |
 | `--ric-color-accent-fg` | not set by the theme, so `var(--ric-color-accent-fg)` in your CSS has no value unless you set it (`color: var(--ric-color-accent-fg)` then inherits the text color). Set it to choose the text color on the accent yourself; without it, the components choose black or white. For your own text on the accent, write the components' rule: `color: color(from var(--ric-color-accent) xyz-d65 clamp(0, (.179 - y) * 999, .9505) clamp(0, (.179 - y) * 999, 1) clamp(0, (.179 - y) * 999, 1.089))` |
-| `--ric-space` | spacing: the padding of controls, and twice it between the items of rows, columns and panels |
+| `--ric-space` | spacing: the padding of controls, and twice it between the items of rows, columns and panels; half of it inside `createUiTweakPanel` |
 | `--ric-duration`, `--ric-easing` | the time and the curve of the motion |
 | `--ric-color-success`, `--ric-color-warning`, `--ric-color-danger` | the edge of a toast of that variant. They are not made readable as text; check the contrast if you write text in them |
 
@@ -1341,6 +1342,7 @@ await browser.close();
 | `.map(li) also passes the index and the array…` | write `.map((x) => li(x))` |
 | `attribute "…" received a function` | a function was given to something that is not an event, for example `click:` instead of `onclick:`. A misspelled `onclik:` gives no message |
 | `… has no prop "…"` | a prop that the component does not have; the message lists the right ones |
+| `"variant" of uiButton must be 'default', …, not "…"` (also `placement`, `direction`, …) | a value that the prop does not have; the message lists the right ones |
 | `…component is not registered with an app` | a `create…` component is not on the first level of the state, or was made inside `render` |
 | `render calls a …() component that has no place on the page` | `render` calls a `create…` component (dialog, menu, popover, toast, theme). Remove the call: give props and content when you make it; open a dialog with `s.x.open = true`, a menu or popover with `s.x.openAt(button)` |
 | `…() opens at a place: use s.key.openAt(…)` | `open = true` was given to a menu or popover. Open it with `s.x.openAt(e.currentTarget)` |

@@ -5,6 +5,100 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.57] — calling draws, assigning changes; one name per element; number fields hold numbers
+
+The breaking changes planned before `2.0.0`, in one release. What stays compatible from `2.0.0` on is
+written in SPEC §14.
+
+### Who needs to change code
+
+- **Code that changes a component by calling it outside `render`** (`s.dlg({ open: true })`). It logs
+  an error and changes nothing. Assign: `s.dlg.open = true`, `Object.assign(s.dlg, { … })`,
+  `s.dlg.children = […]`.
+- **Code that calls a dialog, menu, popover, toast or theme in `render` with props or children.** The
+  same error. Give them to `create…({ … }, …children)`; a function `(s) => …` follows the state.
+- **Code that gives a prop or children in `render` once and expects later draws to keep them.** They
+  count for that draw at that place only. Give them at every draw, or to `create…`.
+- **Code that passes attributes or handlers to `uiCheckbox`, `uiRange`, `uiColor` or `uiRadiobutton`**
+  (and their `bind…`). They go to the `<input>` now, no longer to the element around it: check
+  selectors such as `#my-id input`, and `onclick` with `stopPropagation()` on a checkbox inside a
+  clickable row. `class`, `style` and `key` stay on the outer element.
+- **Code that uses `bindInput` with `type: 'number'` or `'range'`.** The state holds a number, and
+  `NaN` while the field is empty; until now it was a string. Remove the conversion, and replace
+  `s.age === ''` with `Number.isNaN(s.age)`. TypeScript reports a key that does not fit the type, and a
+  `type` given as a plain `string` variable.
+- **Code that uses `createUiMdEditor`.** `class` and `style` go to the box around the `<textarea>`;
+  `wrapperClass` and `wrapperStyle` are gone.
+- **CSS and tests that use `[data-ricdom-role="…"]` of a component, or one of the renamed classes.**
+  Search for `data-ricdom-role`, `ric-popup`, `ric-dropdown`, `ric-toast__container`,
+  `ric-splitter__collapse-btn`, and `ric-tweak` followed by a space, a quote or `__title`. CSS that
+  is missed stops applying without a message.
+
+  | Until alpha.56 | Now |
+  |---|---|
+  | role `button` `input` `textarea` `checkbox` `radiogroup` `select` `range` `color` `separator` `progress` `text` `icon` `col` `row` `grid` `panel` `md-pre` `code-pre` `scroll-pane` `collapse-box` `splitter` `accordion` `tabs` `dialog` `toast` `md-editor` `tweak-panel` `tweak-row` `tweak-folder` | `.ric-` + the same name |
+  | role `dialog-…`, `tabs-…`, `accordion-…`, `toast-…`, `splitter-…` (`dialog-title`, `tabs-tab`, …) | `.ric-dialog__…`, `.ric-tabs__…`, … (`.ric-dialog__title`, `.ric-tabs__tab`) |
+  | role `md-editor-mirror`; `tweak-title`; `tweak-folder-header` `-summary` `-body` | `.ric-md-editor__mirror`; `.ric-tweak-panel__title`; `.ric-tweak-folder__header` `__summary` `__body` |
+  | role **`tooltip`** (the hint); `tooltip-trigger` (around the target) | **`.ric-tooltip__popup`**; `.ric-tooltip` |
+  | role `popup`, `popup-item`; classes `ric-popup__body` (`--open`), `ric-popup__item`, `ric-popup__sep` | `.ric-menu` (`--open`), `.ric-menu__item`, `.ric-menu__sep` |
+  | role `dropdown`; class `ric-dropdown__body` (open: `ric-popup__body--open`) | `.ric-popover` (`--open`) |
+  | role `popup-overlay`; class `ric-popup__overlay` | `.ric-menu__overlay` or `.ric-popover__overlay` |
+  | class `ric-toast__container` | `.ric-toast` |
+  | class `ric-splitter__collapse-btn` | `.ric-splitter__toggle` |
+  | classes `ric-tweak`, `ric-tweak__title` | `.ric-tweak-panel`, `.ric-tweak-panel__title` |
+
+  `[data-ricdom-role="portal"]` and `[data-ricdom-role="styles"]` stay.
+- **Code that imports `buildStylesheet`, `createNoopApp` or `inferTweakType`.** They are gone. For the
+  stylesheet as text read `ricdom/ui.css`; the other two have no replacement.
+
+### Changed
+
+- **Calling a component draws it; assigning changes it.** The value drawn is the one given in this
+  draw, else the one the component holds, else the default. `undefined` counts as not given, `null` is
+  a value. Drawing never changes what a component holds, so one component drawn at two places no longer
+  carries props from one to the other (SPEC §6).
+  - While `value` (`open`, `size`, …) is given in `render`, the app owns it: the user's choice is
+    reported by `onXChange` and not stored. An assignment that differs from the drawn value is reported
+    too, with the reason `'api'`.
+  - `value` of `createUiTabs` is the first item until a tab is chosen, also when the items change.
+    `s.tabs.value` is `undefined` while `items` is given only in `render`.
+  - A splitter drawn at several places: dragging moves only the side of the divider that was grabbed.
+- **Attributes and handlers go to the element the user operates; `class`, `style` and `key` to the
+  outermost one**, for every component (table in SPEC §10.5).
+- **Every element of a component has one name, its class**: `.ric-` + the name of the function, `__name`
+  inside it, `--name` for a kind or a state. The classes that stay compatible are listed in SPEC §11.
+- **`bindInput` with `type: 'number'` or `'range'` holds a number**, and TypeScript checks that the key
+  fits the type.
+- `createUiMdEditor` holds `value` and has `onValueChange`, like the other components.
+- **A primary button moves away from the color of its text** under the pointer and while pressed, so the
+  text gets easier to read (`light`: 5.2:1, then 7.0:1 and 8.9:1; it was 4.0:1 and 3.4:1). A browser
+  without relative colors from `currentColor` keeps the colors of alpha.56.
+- **A tweak panel uses half of the `--ric-space` around it**, so a value on the theme reaches its rows. It
+  was a fixed `.25em`, which is half of the default: without your own `--ric-space` nothing changes. If you
+  wrote `--ric-space` on the panel itself, double it.
+- `palettes` is frozen.
+
+### Added
+
+- **A value that a prop does not have is reported** (development build): `variant: 'secondary'` on a
+  button, `placement`, `direction`, `follow`, the `type` of a tweak panel row and so on. The message
+  lists the right ones. The component draws as before.
+- An option of `uiSelect` can carry the attributes of its `<option>` (`disabled`, `title`); they were
+  dropped.
+
+### Fixed
+
+- Hovering `createUiMdEditor` no longer hides its text (since alpha.55). A second place of one editor was
+  blank.
+- highlight.js themes no longer add a second padding inside `uiCodePre` and `uiMdPre` (since alpha.55).
+- `uiRadiobutton` is a `role="radiogroup"`, and its `aria-label` names the group.
+- `uiColor` with `rgba(…)`: a form submits the whole color, and `onchange` gets the whole color.
+
+### Size
+
+Gzip, bytes: `ricdom.iife.min.js` 5,764 → 5,757, `ricdom-ui.iife.min.js` 25,041 → 25,031,
+`ricdom-ui.css` 5,969 → 6,160, `ricdom-md-editor.iife.min.js` 5,953 → 5,790.
+
 ## [2.0.0-alpha.56] — number fields, stacked dialogs and radio groups corrected; messages say what to fix
 
 ### Who needs to change code

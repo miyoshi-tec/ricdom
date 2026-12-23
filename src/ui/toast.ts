@@ -23,6 +23,7 @@
 // 画面が描かれていない間 (裏のタブなど) はブラウザが動きを進めないので、表示されてから外れる。
 
 import type { RicNode } from '../types.js';
+import { checkProps, type Choices } from './internal/checkProps.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
 import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
@@ -142,6 +143,9 @@ export const createToast: (...args: CreateArgs<ToastProps>) => ToastInstance = (
       Object.keys(options).forEach((key) => {
         if (key !== 'variant' && key !== 'duration') console.warn(`ricdom: show of createToast has no option "${key}". Available: variant, duration`);
       });
+    if (bakedDevMode ?? isDevMode()) {
+      checkProps('show of createToast', { variant: options.variant }, { variant: { default: true, success: true, error: true, warning: true, info: true } satisfies Choices<ToastVariant> });
+    }
     const { variant = 'default', duration = 3000 } = options;
     const item: ToastItem = { id: nextId++, msg, variant, closing: false, waiting: false };
     items.push(item);

@@ -68,3 +68,13 @@ export const mergeClass = (base: string, extra: ClassValue | undefined): string 
   const truthy = Object.keys(extra).filter((k) => extra[k]);
   return [base, ...truthy].join(' ');
 };
+
+// 数の欄 (調整パネルの数の行と、bindInput の type: 'number'・'range') が使う 2 つ (2.0.0-alpha.57 で tweakPanel.ts から移した)。
+// 数として読めない値 (undefined・null・空の文字列・数でない文字列) は NaN にする (Number(null) と Number('') は 0 なので、
+// そのまま使うと、値の無い欄が 0 に見える)。
+export const toNumber = (v: unknown): number => (v == null || v === '' ? NaN : Number(v));
+// 欄に出す文字。NaN と Infinity は空の欄 (type=number に入れられない)。
+export const numberText = (v: unknown): string => {
+  const n = toNumber(v);
+  return Number.isFinite(n) ? String(n) : '';
+};

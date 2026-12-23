@@ -59,6 +59,31 @@ describe('palettes', () => {
     app.unmount();
   });
 
+  // 2.0.0-alpha.57: 配っている一覧は、テーマの検査が使う配列そのもの。書き換えられると、ページのほかのアプリの検査まで変わる
+  it('書き換えられない (凍結してある)', () => {
+    expect(Object.isFrozen(palettes)).toBe(true);
+    expect(() => (palettes as string[]).push('neon')).toThrow(TypeError);
+    expect(() => (palettes as string[]).sort()).toThrow(TypeError);
+    expect(palettes.length).toBe(8);
+  });
+
+  it('state の 1 段目に置いても、読む・選択欄に渡す・写して入れ替える、ができる (1 段目の配列は追跡の Proxy になる)', () => {
+    document.body.innerHTML = '<div id="app"></div>';
+    const app = createApp('#app', { list: palettes, theme: createTheme({ palette: 'light' }) }, (s) => [
+      bindSelect(s.theme, 'palette', { options: s.list }),
+      { tag: 'ul', children: s.list.map((name) => ({ tag: 'li', children: [name] })) },
+    ]);
+    const shown = (): string[][] => ['option', 'li'].map((tag) => [...document.querySelectorAll(tag)].map((el) => el.textContent!));
+    expect(shown()).toEqual([[...palettes], [...palettes]]);
+    expect([app.list.length, app.list.indexOf('teal'), app.list.includes('auto'), [...app.list].length]).toEqual([8, 2, true, 8]);
+    expect(JSON.stringify(app.list)).toBe(JSON.stringify(palettes));
+    app.list = app.list.filter((name) => name !== 'auto');
+    app.renderNow();
+    expect(shown()).toEqual([palettes.slice(0, 7), palettes.slice(0, 7)]);
+    expect(palettes.length).toBe(8);
+    app.unmount();
+  });
+
   it('densities と fontSizes は無い', () => {
     expect(Object.keys(ui).filter((name) => /^(densities|fontSizes)$/.test(name))).toEqual([]);
   });

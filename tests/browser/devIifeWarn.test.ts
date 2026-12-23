@@ -141,6 +141,11 @@ describe('実ブラウザ (process 未定義): ui dev IIFE (ricdom-ui.iife.js) �
     expect(warnSpy.mock.calls.some((call) => String(call[0]).includes('theme: palette "md"'))).toBe(true);
     ricdomUI!.uiButton({ size: 'sm' }, 'x');
     expect(warnSpy.mock.calls.some((call) => String(call[0]).startsWith('ricdom: uiButton has no prop "size"'))).toBe(true);
+    // 2.0.0-alpha.57: 決まった値だけの指定に、知らない値 (同じ値は 1 回だけ)
+    for (let i = 0; i < 2; i++) ricdomUI!.uiButton({ variant: 'secondary' }, 'x');
+    expect(warnSpy.mock.calls.map((call) => String(call[0])).filter((m) => m.includes('"variant"'))).toEqual([
+      `ricdom: "variant" of uiButton must be 'default', 'primary', 'ghost' or 'link', not "secondary".`,
+    ]);
     warnSpy.mockRestore();
     el.remove();
   });
@@ -158,8 +163,19 @@ describe('実ブラウザ (process 未定義): ui dev IIFE (ricdom-ui.iife.js) �
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     ricdomUI!.applyTheme(el, { palette: 'md' });
     ricdomUI!.uiButton({ size: 'sm' }, 'x');
+    ricdomUI!.uiButton({ variant: 'secondary' }, 'x');
     expect(warnSpy).not.toHaveBeenCalled();
     warnSpy.mockRestore();
     el.remove();
   });
+});
+
+// 2.0.0-alpha.57: 指定の検査の文と、値の一覧が、製品用の 2 本に残っていないこと。開発用には入っている (探す文が古くなっていない)
+it.each(['ricdom-ui', 'ricdom-md-editor'])('dist/%s.iife.min.js に、指定の検査の文と値の一覧は入っていない', async (name) => {
+  const dev = await commands.readFile(`dist/${name}.iife.js`);
+  const min = await commands.readFile(`dist/${name}.iife.min.js`);
+  for (const text of ['must be ${', 'has no prop', 'true or false']) expect([text, dev.includes(text), min.includes(text)]).toEqual([text, true, false]);
+  const list = name === 'ricdom-ui' ? ['ghost', 'muted', 'col', 'pill', 'horizontal', 'bottom', 'warning', 'radiobutton'] : ['markdown'];
+  expect(list.filter((value) => new RegExp(`\\b${value}: true`).test(dev))).toEqual(list);
+  expect(list.filter((value) => new RegExp(`\\b${value}:(!0|true)`).test(min))).toEqual([]);
 });
