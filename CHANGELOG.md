@@ -13,8 +13,9 @@ Most apps: nothing. Check these if they apply:
 
 - **Code that gives `title` to `uiCheckbox`, `uiRange`, `uiColor`, an option of `uiRadiobutton` or
   `createUiMdEditor`** (and their `bind…`). It is on the outermost element, as up to `2.0.0-alpha.56`
-  (for `createUiMdEditor` this is new). Check selectors such as `input[title]`. A slider or color field that only
-  `title` named needs `aria-label`; a description for screen readers goes in `aria-description`.
+  (for `createUiMdEditor` this is new). Check selectors such as `input[title]`. A slider or color
+  field that only `title` named needs `aria-label`; a description for screen readers goes in
+  `aria-description`.
 - **CSS that gives a component its own `background` or `border-color`.** It now also applies under the
   pointer and while pressed, where the component's own color took over before. If you want a color
   change there, write `.my-button:hover { … }` and `.my-button:active { … }`; one class is enough.
@@ -35,10 +36,13 @@ Most apps: nothing. Check these if they apply:
 
 - The selected item of an open `uiSelect` keeps its accent background while it is pressed; its text
   could not be read (browsers with `appearance: base-select`).
+- Focus returns to the page when several floating components close in one draw. It was lost when an
+  item of a menu or popover, opened on something that takes no focus (a right click on text in a
+  dialog), also closed the dialog, and when two dialogs opened in quick succession closed together.
 
 ### Size
 
-Gzip, bytes: `ricdom.iife.min.js` 5,757 → 5,763, `ricdom-ui.iife.min.js` 25,031 → 25,077,
+Gzip, bytes: `ricdom.iife.min.js` 5,757 → 5,763, `ricdom-ui.iife.min.js` 25,031 → 25,109,
 `ricdom-ui.css` 6,160 → 6,175, `ricdom-md-editor.iife.min.js` 5,790 → 5,800.
 
 ## [2.0.0-alpha.57] — calling draws, assigning changes; one name per element; number fields hold numbers

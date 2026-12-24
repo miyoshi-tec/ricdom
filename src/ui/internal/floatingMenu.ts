@@ -22,7 +22,7 @@
 import { bakedDevMode, isDevMode } from '../../devMode.js';
 import type { Host } from './component.js';
 import { closeOthers, type Exclusive } from './exclusiveRegistry.js';
-import { BASE_Z, type Layer, pushLayer, removeLayer } from './layerStack.js';
+import { BASE_Z, focusBack, type Layer, pushLayer, removeLayer } from './layerStack.js';
 import { clampLeft, computeAnchoredLeft, computeFlipDir, computeFlipDirAt, fitHeight, measuringLeft, type Pos, posToStyle, shouldCloseOnScroll } from './popupPosition.js';
 
 type FloatingDir = 'below' | 'above';
@@ -112,7 +112,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
 
   const closeAndRestoreFocus = (): void => {
     close();
-    layer.returnTo?.focus?.();
+    focusBack(layer, layer.returnTo);
   };
 
   // アプリから閉じるとき (`s.menu.open = false`。下の bindOpen の set から呼ぶ): 本体の中のボタンから閉じる使い方では、

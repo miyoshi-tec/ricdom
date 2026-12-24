@@ -40,7 +40,7 @@
 import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue } from './internal/component.js';
-import { BASE_Z, type Layer, pushLayer, removeLayer } from './internal/layerStack.js';
+import { BASE_Z, focusBack, isStuck, type Layer, pushLayer, removeLayer } from './internal/layerStack.js';
 import { button, div, span } from './internal/tags.js';
 
 /** 利用者が dialog を開いた・閉じたときに使ったもの (`onOpenChange` の `detail.reason`。アプリが変えたときは `'api'`) */
@@ -120,7 +120,8 @@ const inertCount = new WeakMap<Element, number>();
 //   - `Element` … その要素へ戻す。次に閉じるときに 1 回使って忘れる。文書から外れていたら使わない
 //   - 未指定     … 開く直前にフォーカスのあった要素へ戻す (APG どおり)
 // 決めるのは閉じるとき (leave)。戻すのは、フォーカスが dialog の中か <body> にあるときだけ (ネイティブの
-// popover と同じ。閉じる前にアプリが別の場所へフォーカスを移していたら、それを奪わない)。
+// popover と同じ。閉じる前にアプリが別の場所へフォーカスを移していたら、それを奪わない)。一緒に閉じた部品が戻せずに
+// 残したフォーカス (layerStack.ts の stuck) は、dialog の中にある物と同じに扱う。
 
 /**
  * モーダルダイアログを作る。状態を持つため、state の 1 段目に置く。画面に場所が無いので render では呼ばない。
@@ -236,8 +237,8 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     const given = returnFocusLast;
     const target = given === false ? null : given?.isConnected ? (given as HTMLElement) : layer.returnTo?.isConnected ? layer.returnTo : null;
     const active = typeof document === 'undefined' ? null : document.activeElement;
-    const focusInside = !active || active === document.body || !!getDialogRootEl()?.contains(active);
-    if (focusInside && typeof target?.focus === 'function') target.focus();
+    const focusInside = !active || active === document.body || isStuck(active) || !!getDialogRootEl()?.contains(active);
+    if (focusInside && given !== false) focusBack(layer, target);
     // 戻せなかったとき (戻す先が無い・フォーカスを受けない要素だった) も、閉じた dialog の中にフォーカスは残らない:
     // この描画で dialog に inert が付き、描画が終わったところで app.ts が中のフォーカスを外す (dom.ts の takeInerted、
     // 2.0.0-alpha.54。alpha.53 はここで、描画の途中で外していた)

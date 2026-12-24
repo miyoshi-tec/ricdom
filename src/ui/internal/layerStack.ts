@@ -62,9 +62,22 @@ const raiseTop = (): void => {
   if (portal && layers.some((l) => l.host()?.portal !== portal)) raisePortal(portal);
 };
 
+// 閉じる部品が戻そうとして、中に残ったフォーカス (2.0.0-alpha.58)。戻り先がフォーカスを受けない要素だったときと、一度に
+// 閉じる別の dialog がまだ背景を inert にしているときに起きる。残ったフォーカスは、同じ描画であとから閉じる dialog が、
+// 自分の中にある物と同じに扱って戻す (だれも戻さなければ、描画の終わりに app.ts が外す)。
+let stuck: Element | null = null;
+export const isStuck = (el: Element | null): boolean => el === stuck;
+
+/** 閉じる部品から、戻り先へフォーカスを移す */
+export const focusBack = (layer: Layer, target: HTMLElement | null): void => {
+  target?.focus?.();
+  if (layer.el()?.contains(document.activeElement)) stuck = document.activeElement;
+};
+
 /** 列の一番前に入れる。開いている間、描くたびに呼んでよい (もう入っていれば何もしない) */
 export const pushLayer = (layer: Layer): void => {
   if (typeof document === 'undefined' || layers.includes(layer)) return;
+  stuck = null; // 閉じた部品を開き直すと、覚えた要素がまた使われる
   layer.z = frontZ() + 1;
   if (layers.push(layer) === 1) document.addEventListener('keydown', handleKeydown);
   raiseTop();

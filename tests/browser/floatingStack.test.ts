@@ -506,6 +506,93 @@ describe('実ブラウザ: 重なりの列に、古い物が残らない', () =>
   });
 });
 
+describe('実ブラウザ: 一度に閉じた部品のフォーカスは、最後に閉じた物が戻す', () => {
+  // 開いた dialog の中へフォーカスが移るのは、描画のすぐあとの microtask。その前に次を開くと、どちらの戻り先もページの
+  // ボタンになる。同じ描画で閉じるとき、先に閉じる物は、背景がまだ inert なので戻せない (state の順で先に閉じる)
+  const dialogs = (...names: string[]): Record<string, unknown> => Object.fromEntries(names.map((n) => [n, createDialog({ title: n }, btn(`${n}1`))]));
+  const openInTurn = async (app: AnyApp, ...groups: string[][]): Promise<void> => {
+    $('page').focus();
+    for (const names of groups) {
+      for (const n of names) app[n].open = true;
+      app.renderNow();
+    }
+    await Promise.resolve(); // 開く処理 (enter の microtask) が済むまで
+  };
+  const closeAll = (app: AnyApp, ...names: string[]): void => {
+    for (const n of names) app[n].open = false;
+    app.renderNow();
+  };
+
+  for (const [order, groups, last] of [
+    ['ab', [['b'], ['a']], 'a1'],
+    ['ba', [['b'], ['a']], 'a1'],
+    ['abc', [['a', 'c'], ['b']], 'b1'],
+    ['abc', [['c'], ['b'], ['a']], 'a1'],
+  ] as [string, string[][], string][]) {
+    it(`dialog: ${groups.map((g) => g.join('と')).join(' → ')} と続けて開き、一度に閉じると、ページへ戻る (state は ${order})`, async () => {
+      setup();
+      const app = mount('#app', dialogs(...order), () => btn('page'));
+      await openInTurn(app, ...groups);
+      expect(at()).toBe(last);
+      closeAll(app, ...order);
+      expect([at(), $('page').inert]).toEqual(['page', false]);
+    });
+  }
+
+  // 右クリックした所 (フォーカスを受けない要素) から開いた menu には、戻り先が無い
+  for (const [name, create] of [['menu', createMenu], ['popover', createPopover]] as const) {
+    for (const dialogFirst of [false, true]) {
+      it(`dialog の中の文字の所に開いた ${name} の項目で dialog も閉じると、ページへ戻る (state は ${dialogFirst ? 'dialog' : name} が先)`, async () => {
+        setup();
+        const dlg = createDialog({ title: 'D' }, [btn('d1'), { tag: 'span', id: 'text', children: ['text'] } as unknown as RicNode]);
+        const pop = create((s: any) => btn('i1', () => { s.dlg.open = false; s.pop.open = false; }));
+        const app = mount('#app', dialogFirst ? { dlg, pop } : { pop, dlg }, () => btn('page'));
+        await openInTurn(app, ['dlg']);
+        app.pop.openAt({ x: 40, y: 40, target: $('text') });
+        await settled(() => openOne(name === 'menu' ? '[role="menu"]' : '.ric-popover'));
+        $('i1').focus();
+        expect(at()).toBe('i1');
+        $('i1').click();
+        app.renderNow();
+        expect([app.dlg.open, app.pop.open, at()]).toEqual([false, false, 'page']);
+      });
+    }
+  }
+
+  it('アプリが dialog の外へ移したフォーカスは動かさない。戻さないと決めた dialog (returnFocus: false) の中からも動かさない', async () => {
+    setup();
+    $('app2').innerHTML = '<button id="other">other</button>';
+    const app = mount('#app', dialogs('a', 'b'), () => btn('page'));
+    await openInTurn(app, ['b'], ['a']);
+    $('other').focus();
+    closeAll(app, 'a', 'b');
+    expect(at()).toBe('other');
+    app.a.returnFocus = false;
+    await openInTurn(app, ['b'], ['a']);
+    expect(at()).toBe('a1');
+    closeAll(app, 'a', 'b');
+    expect(at()).toBe('body');
+  });
+
+  it('戻せないまま閉じた dialog を開き直したあと、下の dialog を閉じても、フォーカスを奪わない', async () => {
+    setup();
+    const app = mount('#app', dialogs('a', 'b'), () => btn('page'));
+    await openInTurn(app, ['b']);
+    app.a.returnFocus = $('page'); // b が開いている間は inert なので、戻せない
+    app.a.open = true;
+    app.renderNow();
+    await Promise.resolve();
+    closeAll(app, 'a');
+    expect(at()).toBe('body');
+    app.a.open = true;
+    app.renderNow();
+    await Promise.resolve();
+    expect(at()).toBe('a1');
+    closeAll(app, 'b');
+    expect(at()).toBe('a1');
+  });
+});
+
 describe('実ブラウザ: select を中に持つ dialog', () => {
   it('Tab は select も回り、矢印は select が受け、Escape は dialog を閉じる', async () => {
     setup();

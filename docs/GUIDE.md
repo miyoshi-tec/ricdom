@@ -287,7 +287,7 @@ it styles inputs, textareas, buttons and selects too (every control has
 `font-family: inherit; font-size: 1em`, so they follow your page's font — see SPEC §10.1;
 `.ric-select { width: 100% }`, …) at single-class specificity, so an app rule of the same
 specificity wins only if it comes later. That includes the colors under the pointer: a button with
-your own `background` keeps it there, and `.my-button:hover { … }` changes it (SPEC §10).
+your own `background` keeps it there, and `.my-button:hover { … }` changes it (SPEC §9).
 `injectStyles()` appends a `<style>` at the end of
 `<head>`, so if you use it instead of a `<link>`, call it before your own stylesheets load.
 
