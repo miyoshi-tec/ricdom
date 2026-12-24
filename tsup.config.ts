@@ -37,14 +37,14 @@ const licenseBanner = `/*! ricdom ${pkgVersion} | MIT License | (c) 2026 Miyoshi
 //  - コア IIFE (dist/ricdom.iife.min.js、グローバル名 `ricdom`)
 //    → `<script src>` 1 本で動くことの根拠 (G1)
 //  - ui: ESM (dist/ui.js) + CJS (dist/ui.cjs) + 型宣言。`ricdom/ui` サブパスの実体。
-//    コアへの依存は型のみ (RicNode/App/Host を import type するだけ) なので、
-//    実行時のバンドル依存関係は無い (最終報告に記載)。
+//    コアのうち使う物 (component・createTag・styleToObject と、それらが使う物) は、ビルドのときに
+//    ui の束に取り込む (md-editor も同じ)。だから、配布するファイルどうしの読み込みは無い。
 //  - ui IIFE (dist/ricdom-ui.iife.min.js、グローバル名 `ricdomUI`)
-//    → コアの IIFE (`ricdom`) を先に読む使い方を想定するが、型のみ依存のため
-//    バンドル的には自己完結する (external 指定は不要)。
+//    → コアの IIFE (`ricdom`) と一緒に使う (描くのはコア) が、使う物は束に取り込んであるので、
+//    読む順はどちらが先でもよい (external 指定は不要)。
 //  - dist/ricdom-ui.css は `npm run build` の postbuild (scripts/build-css.mjs) が
 //    src/ui/cssTemplates.ts の buildStylesheet() から生成する (設計書 §4)。
-// dev/prod の分岐 (深い代入警告など、§3.3) は process.env.NODE_ENV を tsup の
+// dev/prod の分岐 (開発用の知らせ) は process.env.NODE_ENV を tsup の
 // define で差し替えることで実現する。production ビルド (このコマンド) では
 // 'production' を注入し、テスト実行時 (vitest) は素の process.env.NODE_ENV を使う。
 // ソースマップ (.map) は、どの成果物にも出さない (2.0.0-alpha.39、npm への最初の公開の準備、設計書 §60)。
@@ -60,7 +60,7 @@ export default defineConfig([
     // ESM/CJS は npm 経由でバンドラーを使う consumer 向け。process.env.NODE_ENV は
     // ここでは固定しない (consumer 側の bundler (Vite/webpack 等) が自分の
     // NODE_ENV で置換するのが標準的な作法。React 等主要ライブラリも同じ扱い)。
-    // これにより dev ビルドの consumer では深い代入警告 (§3.3) が有効なまま届く。
+    // これにより dev ビルドの consumer では開発用の知らせが有効なまま届く。
     entry: { index: 'src/index.ts' },
     format: ['esm', 'cjs'],
     dts: true,
@@ -74,16 +74,16 @@ export default defineConfig([
   {
     // IIFE は「<script src> 1 本で動く」利用側ビルド不要デモ・配布用 (G1)。
     // CDN から素の状態で読み込まれる想定のため、ここだけ NODE_ENV='production' を
-    // 焼き込み、深い代入警告 (§3.3) 等の dev 専用コードを esbuild の dead-code
+    // 焼き込み、開発用の知らせなどの dev 専用コードを esbuild の dead-code
     // elimination で丸ごと削り、最小サイズにする。
     // 2.0.0-alpha.10 で判明した穴の修正: `process.env.NODE_ENV` の define だけでは
-    // isDevMode() (src/reactivity.ts) の `typeof process === 'undefined'` 等のガード節が
+    // isDevMode() (src/devMode.ts) の `typeof process === 'undefined'` 等のガード節が
     // 置換対象外のまま残り、`process` の無いブラウザでは production ビルドでも
     // isDevMode() が true になってしまっていた (dev 専用コードが DCE されない)。
     // `__RICDOM_DEV__` を `false` の リテラルとして define することで、
     // `typeof __RICDOM_DEV__ === 'boolean'` ごと esbuild が定数畳み込みし、
     // NODE_ENV 判定を含む分岐全体を dead-code elimination できるようにする
-    // (src/env.d.ts の型宣言、src/reactivity.ts のコメント参照)。
+    // (src/env.d.ts の型宣言、src/devMode.ts のコメント参照)。
     entry: { ricdom: 'src/index.ts' },
     format: ['iife'],
     globalName: 'ricdom',
@@ -115,20 +115,20 @@ export default defineConfig([
   },
   {
     // dev 版 IIFE (`dist/ricdom.iife.js`、2.0.0-alpha.10、統括決定): 上の production
-    // IIFE (`.iife.min.js`) は NODE_ENV='production' を静的注入するため、深い代入警告
+    // IIFE (`.iife.min.js`) は NODE_ENV='production' を静的注入するため、開発用の知らせ
     // (§3.3) 等の dev 専用コードが esbuild の dead-code elimination で最初から消えている
     // — 主要な配布形態である `<script> 1 行` では、これらの警告が仕組み上「最初から
     // 効かせようがない」ことを意味していた (V1_VS_V2 の「dev ビルドで警告」との整合が
     // 取れていなかった穴)。React の development/production ビルドと同じ発想で、
     // NODE_ENV を注入しない非 minify 版を別出力する。ブラウザには `process` グローバル
-    // が無いため、`isDevMode()` (src/reactivity.ts) の
+    // が無いため、`isDevMode()` (src/devMode.ts) の
     // `typeof process === 'undefined' → dev 扱い` 分岐が自然に true になり、警告が有効に
     // なる。production 版 (`.iife.min.js`) はコア gzip 天井の対象のまま変更しない —
     // この dev 版は天井の対象外 (配布はしても CDN 常用を想定しない、ローカル開発用)。
     // 2.0.0-alpha.10 で `__RICDOM_DEV__: 'true'` を明示 define する (統括決定)。
     // NODE_ENV を注入しないだけでは「`process` が実在し NODE_ENV が 'production' 以外」
     // という consumer 環境 (Electron レンダラー等) との判別しかできておらず、
-    // `__RICDOM_DEV__` 導入後の isDevMode() (src/reactivity.ts) は
+    // `__RICDOM_DEV__` 導入後の isDevMode() (src/devMode.ts) は
     // `typeof __RICDOM_DEV__ === 'boolean'` を最優先で見るため、ここで明示しないと
     // 未定義 → 結局 `process` の有無で分岐するフォールバックに落ちてしまい、
     // production 版 (`.iife.min.js`, `__RICDOM_DEV__: 'false'`) との対比が
@@ -153,7 +153,7 @@ export default defineConfig([
   {
     // ricdom/ui サブパスの ESM/CJS + 型宣言。コアと同じく consumer 側の bundler が
     // 自分の NODE_ENV で置換する (ui 側の dev-only warn = theme など も
-    // src/ui/internal/pureHelpers.ts の isDevMode 経由で同じ NODE_ENV を見る)。
+    // src/devMode.ts の isDevMode 経由で同じ NODE_ENV を見る)。
     entry: { ui: 'src/ui/index.ts' },
     format: ['esm', 'cjs'],
     dts: true,
@@ -166,11 +166,7 @@ export default defineConfig([
   },
   {
     // ricdomUI IIFE。`<script src>` 2 本 (ricdom → ricdom-ui) で部品が動くことの根拠。
-    // `__RICDOM_DEV__` は src/ui/internal/pureHelpers.ts の独自 isDevMode / bakedDevMode
-    // (コアの src/reactivity.ts と同じ規則の複製、ui はコアに実行時依存が無いため) が
-    // 見る。コア修正時は define だけ先に置いてあり ui 側の判定が未対応だったが、
-    // 同じ 2.0.0-alpha.10 内で ui 側の dev-only warn (theme など) も
-    // この define で DCE されるようになった。
+    // `__RICDOM_DEV__` は、コアと同じ src/devMode.ts が見る (dev-only warn が、この define で DCE される)。
     entry: { 'ricdom-ui': 'src/ui/index.ts' },
     format: ['iife'],
     globalName: 'ricdomUI',
@@ -214,9 +210,8 @@ export default defineConfig([
     // からの要望、2.0.0-alpha.16)。`ricdom/ui` の一部として ui.js には含めない —
     // createUiMdEditor/tokenizeMarkdown を必要としない既存 consumer の `ricdom/ui` バンドル
     // サイズに一切影響を与えないための独立サブパス (src/mdEditor/index.ts のヘッダコメント
-    // 参照)。src/ui/internal/* の値・型を import するが、実行時はそのままバンドルに
-    // インライン化されるだけで `ricdom/ui` への実行時依存にはならない (コアとの関係と同じ
-    // 「型のみ/インライン化のみ」の扱い)。
+    // 参照)。src/ui と コアのうち使う物 (uiTextarea、createAttachGuard、createTag など) は、ui と同じく
+    // ビルドのときにこの束に取り込むので、配布するファイルどうしの読み込みは無い。
     entry: { 'md-editor': 'src/mdEditor/index.ts' },
     format: ['esm', 'cjs'],
     dts: true,
@@ -253,7 +248,7 @@ export default defineConfig([
   {
     // dev 版 ricdomMdEditor IIFE。コア/ui の dev IIFE と同じ理由 (2.0.0-alpha.10 の
     // 統括決定を踏襲) — `process` の無いブラウザでも `__RICDOM_DEV__: 'true'` で
-    // dev-only 分岐 (src/ui/internal/pureHelpers.ts 経由の isDevMode) を無条件で有効にする。
+    // dev-only 分岐 (src/devMode.ts の isDevMode) を無条件で有効にする。
     entry: { 'ricdom-md-editor': 'src/mdEditor/index.ts' },
     format: ['iife'],
     globalName: 'ricdomMdEditor',

@@ -17,9 +17,9 @@
 //   描く: s.tabs()   変える: s.tabs.value = 'b'   読む: s.tabs.value
 //   アプリが値を持つ: createUiTabs({ items, value: (s) => s.tab, onValueChange: (next) => { app.tab = next; } })
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now } from './internal/component.js';
-import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { button, div } from './internal/tags.js';
 
 export interface TabItem {

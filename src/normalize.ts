@@ -10,7 +10,7 @@
 //     v2 では型上必須にし、実行時に tag 欠落なら console.error + 不可視扱いにする。
 //     設計書 §12)
 
-import { bakedDevMode, isDevMode } from './reactivity.js';
+import { bakedDevMode, isDevMode } from './devMode.js';
 import type { RicNode } from './types.js';
 
 // =====================================================================

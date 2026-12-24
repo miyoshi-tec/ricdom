@@ -8,10 +8,11 @@
 // rest から tag や class を渡しても基底クラスは保たれる
 // (rest を最後に置くと class: 'ric-button foo' が rest.class='foo' で上書きされてしまう)。
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import { component } from '../tags.js';
 import type { AttrsOf } from '../types.js';
 import { checkProps, type Choices } from './internal/checkProps.js';
-import { bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { button } from './internal/tags.js';
 
 // 'link' は v1 (ric_ui/control/ui_button.js) の正式 variant の復活 (App-B からの報告、

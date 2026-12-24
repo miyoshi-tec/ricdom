@@ -35,6 +35,7 @@
 // **日本語入力 (IME) の変換中**: 打つたびに値が変わって描き直しが走るが、フォーカスのある欄の value はコアが書かない
 // (src/dom.ts の編集中ガード) ので、変換中の文字は壊れない。ミラーは island なので、描き直しは触らない。
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { RicElementNode } from '../types.js';
 import { checkProps, type Choices } from '../ui/internal/checkProps.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue } from '../ui/internal/component.js';
@@ -43,7 +44,7 @@ import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, c
 // 場合にプレーン色になるのが既定の想定挙動であり、md-editor では警告を出さない設計指示)。
 import type { HljsLike } from '../ui/internal/hljs.js';
 import { hljsKnows } from '../ui/internal/hljs.js';
-import { bakedDevMode, isDevMode, mergeClass } from '../ui/internal/pureHelpers.js';
+import { mergeClass } from '../ui/internal/pureHelpers.js';
 import { uiTextarea, type UiTextareaProps } from '../ui/textarea.js';
 import { tokenizeMarkdown } from './tokenizer.js';
 import { div, pre } from '../ui/internal/tags.js';

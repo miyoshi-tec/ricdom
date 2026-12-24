@@ -19,8 +19,8 @@
 //   - 外側の操作のリスナーの付け外し (開いている間だけ document に付ける) と dispose
 // キーと前後は、開いた順の列 (layerStack.ts) が決める。ここは、一番前にあるときのキーの処理だけを渡す。
 
+import { bakedDevMode, isDevMode } from '../../devMode.js';
 import type { Host } from './component.js';
-import { bakedDevMode, isDevMode } from './pureHelpers.js';
 import { closeOthers, type Exclusive } from './exclusiveRegistry.js';
 import { BASE_Z, type Layer, pushLayer, removeLayer } from './layerStack.js';
 import { clampLeft, computeAnchoredLeft, computeFlipDir, computeFlipDirAt, fitHeight, measuringLeft, type Pos, posToStyle, shouldCloseOnScroll } from './popupPosition.js';

@@ -34,9 +34,7 @@ jobs:
       - name: Browser tests (Playwright/chromium)
         run: npm run test:browser
 
-      - name: Docs site i18n check (every t() key has a ja entry)
-        run: npm run check:i18n
-
+      # i18n の検査 (scripts/checkI18n.mjs) も、ここで走る (package.json の pretest:examples)。独立した手順にはしない
       - name: Examples + docs site smoke (Playwright/chromium)
         run: npm run test:examples
 
@@ -44,10 +42,8 @@ jobs:
       - name: AI documents check (llms.txt, Playwright/chromium)
         run: npm run check:llms
 
-      - name: Build
-        run: npm run build
-
-      # npm に公開する中身の検査 (exports の指す先がある / .map が混ざっていない / 版と配布タグの組み合わせ)
+      # npm に公開する中身の検査 (exports の指す先がある / .map が混ざっていない / 版と配布タグの組み合わせ)。
+      # 見る dist/ は、すぐ前の check:llms が始めにビルドした物 (precheck:llms の npm run build)。ここでもう一度はビルドしない
       - name: Package check
         run: npm run check:package
 

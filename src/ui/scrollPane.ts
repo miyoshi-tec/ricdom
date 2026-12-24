@@ -19,11 +19,12 @@
 //   描く: s.pane()
 //   強制的に端まで (例: ユーザー送信時): s.pane.scrollToBottom() / s.pane.scrollToTop()
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import { styleToObject } from '../normalize.js';
 import type { AttrsOf, RicNode } from '../types.js';
 import { checkProps, type Choices } from './internal/checkProps.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
-import { bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { div } from './internal/tags.js';
 
 export type ScrollPaneFollow = 'bottom' | 'top' | 'none';

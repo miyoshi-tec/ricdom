@@ -25,9 +25,9 @@
 //   複数 (1 つの部品を行ごとに使う): 描くときに、その行の key と open と中身を渡す (渡した物は、その場所だけで使う)
 //     ul(rows.map((r) => s.box({ key: r.id, open: !r.removed }, row(r))))
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
-import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { div } from './internal/tags.js';
 
 export type CollapseBoxDirection = 'vertical' | 'horizontal' | 'both';

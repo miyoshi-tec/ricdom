@@ -25,9 +25,9 @@
 //   置く: createApp('#app', { filter: createPopover(uiCheckbox('a'), uiCheckbox('b')) }, …)
 //   開く: アプリのボタンから s.filter.openAt(ev.currentTarget) (本体の幅は、そのボタンより狭くならない)。
 //   閉じる: s.filter.open = false。画面に場所が無いので render では呼ばない。
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, type Host } from './internal/component.js';
-import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { registerExclusive, unregisterExclusive } from './internal/exclusiveRegistry.js';
 import { createFloatingMenu, type OpenAtPoint } from './internal/floatingMenu.js';
 import { div } from './internal/tags.js';

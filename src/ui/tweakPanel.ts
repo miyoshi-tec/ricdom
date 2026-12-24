@@ -50,11 +50,12 @@
 //     width: 240,
 //   })
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { ClassValue, RicElementNode, RicNode, StyleValue } from '../types.js';
 import { checkProps, type PropShapes } from './internal/checkProps.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type PartValue } from './internal/component.js';
 import { styleToObject } from '../normalize.js';
-import { bakedDevMode, isDevMode, mergeClass, numberText, toNumber } from './internal/pureHelpers.js';
+import { mergeClass, numberText, toNumber } from './internal/pureHelpers.js';
 import { uiIcon } from './icon.js';
 import { uiInput } from './input.js';
 import { uiRange } from './range.js';

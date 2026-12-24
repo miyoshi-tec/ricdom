@@ -14,7 +14,7 @@
 //     型検査の無い JavaScript から来る。捨てると無言で消えるので、捨てない
 
 import { notNode, styleToObject } from './normalize.js';
-import { bakedDevMode, isDevMode } from './reactivity.js';
+import { bakedDevMode, isDevMode } from './devMode.js';
 import type { AttrsOf, KnownTag, RicElementNode, RicNode } from './types.js';
 
 export type Arg<C> = C | C[] | null | undefined | false;

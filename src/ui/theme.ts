@@ -13,11 +13,10 @@
 // 当て、`s.theme.palette = 'dark'` で変わり、アプリを外すと消える。`applyTheme(el, 同じ指定)` は、アプリの外の要素に当てるために残す。
 //
 // v1 (ric_ui/context.js の make_css_vars) からの違い: 文字列を返さず要素に直接当てる。`:root` は使わない (同じページの要素ごとに
-// 別のテーマを持てる、v1 踏襲)。無効なパレットの名前は黙って既定にせず知らせる (2.0.0-alpha.7。ricdom/ui はコアへの実行時の
-// 依存を持たないので、開発用かどうかは internal/pureHelpers.ts の複製で見る)。
+// 別のテーマを持てる、v1 踏襲)。無効なパレットの名前は黙って既定にせず知らせる (2.0.0-alpha.7)。
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import { type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
-import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import type { StyleValue } from '../types.js';
 
 export type ThemeName = 'light' | 'dark' | 'teal' | 'cyber' | 'aqua' | 'glass' | 'glass-dark' | 'auto';

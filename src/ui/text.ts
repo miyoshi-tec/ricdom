@@ -9,10 +9,11 @@
 //   'title'   → 見出し (太字、tag は h2)
 //   'label'   → ラベル (セミボールド、fg-muted 色、tag は label)
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import { component } from '../tags.js';
 import type { AttrsOf } from '../types.js';
 import { checkProps, type Choices } from './internal/checkProps.js';
-import { bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { h2, label, span } from './internal/tags.js';
 
 export type UiTextVariant = 'default' | 'muted' | 'title' | 'label';

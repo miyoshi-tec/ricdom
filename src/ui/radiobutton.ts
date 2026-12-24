@@ -24,8 +24,9 @@
 //   bindRadiobutton と tweakPanel は、重ならない name を自分で付ける。それでも重なったときは、開発用で知らせる
 //   (下の checkSameName。2.0.0-alpha.56)。
 
+import { isDevMode } from '../devMode.js';
 import type { AttrsOf, RicNode } from '../types.js';
-import { isDevMode, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { div, input, label as labelTag, span } from './internal/tags.js';
 import { checkOptions } from './select.js';
 

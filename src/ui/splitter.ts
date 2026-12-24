@@ -16,10 +16,10 @@
 //   描く: s.split()   変える: s.split.open = false   読む: s.split.size
 //   アプリが値を持つ: createUiSplitter({ side: nav, open: (s) => s.nav, onOpenChange: (next) => { app.nav = next; } }, 本文)
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { RicNode } from '../types.js';
 import type { PropShapes } from './internal/checkProps.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now } from './internal/component.js';
-import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
 export type SplitterPlacement = 'left' | 'right' | 'top' | 'bottom';

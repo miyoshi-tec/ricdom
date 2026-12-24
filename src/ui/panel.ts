@@ -16,10 +16,11 @@
 //     (設計書 §4) と揃えるため、CSS 側の `.ric-panel[inert]` セレクタで表現する
 //     (JS 側は inert 属性を付けるだけ)。
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import { component } from '../tags.js';
 import type { AttrsOf } from '../types.js';
 import { checkProps, type Choices } from './internal/checkProps.js';
-import { bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { section } from './internal/tags.js';
 
 export type UiPanelLayout = 'col' | 'row';

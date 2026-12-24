@@ -3,8 +3,8 @@
 // 1. 開発用だけの警告が、`process` の無いブラウザでも開発用でだけ出ること (2.0.0-alpha.10 の穴):
 //    `isDevMode()` は `typeof process === 'undefined' || …` の OR 連鎖で、tsup の `define` は
 //    `process.env.NODE_ENV` だけを置き換えていた。`process` の無い素のブラウザ (`<script>` で読む、主な配布の形)
-//    では `.iife.min.js` でも開発用と判定され、警告のコードも残っていた。対策 (src/reactivity.ts の
-//    isDevMode 定義直前のコメント): ビルド時の定数 `__RICDOM_DEV__` を `bakedDevMode` に焼き込み、
+//    では `.iife.min.js` でも開発用と判定され、警告のコードも残っていた。対策 (src/devMode.ts の
+//    コメント): ビルド時の定数 `__RICDOM_DEV__` を `bakedDevMode` に焼き込み、
 //    `.iife.min.js` では警告のコードごと消す。代表として、兄弟の key の重複の警告 (dom.ts) で確かめる。
 // 2. state から読んだ物と、state に入る物が、2 つのビルドで同じこと (2.0.0-alpha.49、設計書 §79)。
 //    alpha.48 までは開発用だけが 2 段目の値を警告用の Proxy で包んでいて、`indexOf`・`===`・structuredClone の
@@ -115,9 +115,8 @@ describe.each(['dist/ricdom.iife.js', 'dist/ricdom.iife.min.js'])('実ブラウ�
   });
 });
 
-// ricdom/ui 側の複製 (src/ui/internal/pureHelpers.ts の isDevMode/bakedDevMode) も
-// コアと同じ穴を抱えていたため、同じ規則で修正した (2.0.0-alpha.10)。当時の focusWhen/
-// theme/inlineMenu の警告のうち、`applyTheme` (無効なパレットの名前で warn) が最も単純に呼べるので代表としてテストする。
+// ricdom/ui の IIFE も、コアと同じ src/devMode.ts で見分ける (alpha.10 で同じ穴を直した)。束はコアと別なので、ここでも確かめる。
+// 知らせのうち、`applyTheme` (無効なパレットの名前で warn) が最も単純に呼べるので代表としてテストする。
 // 2.0.0-alpha.55: uiButton の size (廃止) の知らせも、開発用の IIFE だけが出す (製品用には知らせのコードが無い)。
 interface RicdomUiGlobal {
   applyTheme: (el: Element, opts: { palette?: string }) => void;

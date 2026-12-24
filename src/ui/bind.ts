@@ -18,9 +18,10 @@
 // 2.0.0-alpha.14 で bindRadiobutton / bindColor として追加移植した。
 // radio の name の決まりは uiRadiobutton のファイル先頭に書いた。
 
+import { isDevMode } from '../devMode.js';
 import type { RicNode } from '../types.js';
 import { component } from '../tags.js';
-import { isDevMode, numberText, toNumber } from './internal/pureHelpers.js';
+import { numberText, toNumber } from './internal/pureHelpers.js';
 import { uiCheckbox, type UiCheckboxProps } from './checkbox.js';
 import { uiColor, type UiColorProps } from './color.js';
 import { uiInput, type UiInputProps } from './input.js';

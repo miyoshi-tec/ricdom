@@ -22,10 +22,10 @@
 // 物だけ (子の動き・無限の動き・止めた動きは数えない)。終わったら、まだ閉じているかを見直してから外す。
 // 画面が描かれていない間 (裏のタブなど) はブラウザが動きを進めないので、表示されてから外れる。
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { RicNode } from '../types.js';
 import { checkProps, type Choices } from './internal/checkProps.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
-import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
 // 見た目の種類。'error' は、読み上げの役割も alert になる (ほかは status)

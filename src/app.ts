@@ -15,7 +15,8 @@ import type { App, CreateAppOptions, Host, RenderFn, RicElementNode, RicNode, Pa
 import { buildDomNode, holdFocus, patchChildren, takeInerted } from './dom.js';
 import { notNode, tellNoReturn } from './normalize.js';
 import { createRenderScheduler } from './scheduler.js';
-import { bakedDevMode, createReactiveState, isDevMode, toRaw } from './reactivity.js';
+import { bakedDevMode, isDevMode } from './devMode.js';
+import { createReactiveState, toRaw } from './reactivity.js';
 
 // =====================================================================
 // NOOP App (設計書 §3.6、v1 の NOOP_PROXY を型付きで再定義)

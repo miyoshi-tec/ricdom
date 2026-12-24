@@ -23,9 +23,10 @@
 //   (state に合わせるなら関数 (s) => 項目)。開くボタンの aria-haspopup="menu" と aria-expanded はアプリが書く
 // 描くたびの仕事 (子を今の値にする・リスナーの付け外し) は renderPortal で行う (2.0.0-alpha.48、設計書 §77)。
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { ClassValue, RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, type Host } from './internal/component.js';
-import { bakedDevMode, isDevMode, mergeClass } from './internal/pureHelpers.js';
+import { mergeClass } from './internal/pureHelpers.js';
 import { registerExclusive, unregisterExclusive } from './internal/exclusiveRegistry.js';
 import { createFloatingMenu, type OpenAtPoint } from './internal/floatingMenu.js';
 import { div } from './internal/tags.js';

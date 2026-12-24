@@ -11,11 +11,11 @@
 
 // パッケージ内部では相対パスでコア (`ricdom`) を参照する (self-reference は npm link 等が
 // 無いと解決できないため。公開後の consumer は `import type { Host } from 'ricdom'` を使う)。
+import { bakedDevMode, isDevMode } from '../../devMode.js';
 import { type Arg, component } from '../../tags.js';
 import type { Host, RicNode } from '../../types.js';
 import { warnIfStylesMissing } from '../injectStyles.js';
 import { checkProps, type KnownProps, type PropShapes } from './checkProps.js';
-import { bakedDevMode, isDevMode } from './pureHelpers.js';
 import { promotePortalToTopLayer } from './topLayer.js';
 
 export type { Host };

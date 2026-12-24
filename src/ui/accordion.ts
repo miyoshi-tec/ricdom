@@ -19,9 +19,9 @@
 //   描く: s.acc()   変える: s.acc.value = ['a', 'b']   読む: s.acc.value
 //   アプリが値を持つ: createUiAccordion({ items, value: (s) => s.sections, onValueChange: (next) => { app.sections = next; } })
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue, type Lazy, now } from './internal/component.js';
-import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { uiIcon } from './icon.js';
 import { button, div, span } from './internal/tags.js';
 

@@ -37,10 +37,10 @@
 // ネイティブの <dialog>.showModal() は使わない: モーダルの dialog の外は操作できなくなり、dialog の中から開いた
 // menu (同じ portal の dialog の外に描く) が押せなくなる (topLayer.ts、Chromium と WebKit で確認)。
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue } from './internal/component.js';
 import { BASE_Z, type Layer, pushLayer, removeLayer } from './internal/layerStack.js';
-import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { button, div, span } from './internal/tags.js';
 
 /** 利用者が dialog を開いた・閉じたときに使ったもの (`onOpenChange` の `detail.reason`。アプリが変えたときは `'api'`) */

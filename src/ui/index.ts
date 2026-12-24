@@ -2,14 +2,13 @@
 // 部品契約 + portal + テーマ + CSS 配布、状態を持たない部品 (control/layout/text) + bind* を提供する。
 //
 // IIFE ビルド (dist/ricdom-ui.iife.min.js) はここから globalName `ricdomUI` として
-// まとめてグローバルに公開される (tsup.config.ts 参照)。`ricdom` (コア) の後に
-// 読み込む想定 (型のみの参照であり、バンドル上の実行時依存は無い — 詳細は最終報告)。
+// まとめてグローバルに公開される (tsup.config.ts 参照)。コアのうち使う物 (component・createTag・styleToObject など) は
+// ビルドのときに ui の束に取り込むので、ui のファイルがコアのファイルを読み込むことは無い。
 
 // `version` export (v1→v2 パリティ一括監査 #3、2.0.0-alpha.14)。コア src/index.ts の
 // version と同じ理由・同じ仕組み (__RICDOM_VERSION__、tsup.config.ts / src/env.d.ts 参照)。
-// ui はコアに実行時依存が無いので、コア側の export を re-export せず同じ定数を独立に読む
-// (ui はコアと別々に import される場合がある — ricdomUI.version がコア読み込み無しでも
-// 単独で使えることを保証する)。
+// コアと ui は別々のファイルで配るので、同じ定数をここでも焼き込む (コアの export を re-export しない)。
+// コアを読み込まないページでも、ricdomUI.version を使える。
 export const version: string = typeof __RICDOM_VERSION__ === 'string' ? __RICDOM_VERSION__ : '0.0.0-dev';
 
 export { applyTheme, createTheme, palettes } from './theme.js';

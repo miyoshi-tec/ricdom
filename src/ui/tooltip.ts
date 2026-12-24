@@ -11,9 +11,9 @@
 //   render 内: s.tip({ content: 'ヒントテキスト' }, uiButton('?'))
 //   1 つの部品を何か所にも描ける。場所ごとに、そこで渡した content と placement が使われる。
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { RicNode } from '../types.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
-import { bakedDevMode, isDevMode } from './internal/pureHelpers.js';
 import { frontZ } from './internal/layerStack.js';
 import { type Pos, posToStyle } from './internal/popupPosition.js';
 import { div, span } from './internal/tags.js';

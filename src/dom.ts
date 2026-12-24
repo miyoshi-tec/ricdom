@@ -21,7 +21,7 @@ import {
   normalizeNode,
   notNode,
 } from './normalize.js';
-import { bakedDevMode, isDevMode } from './reactivity.js';
+import { bakedDevMode, isDevMode } from './devMode.js';
 
 // =====================================================================
 // 定数
@@ -184,8 +184,7 @@ const reapplySelectValue = (el: HTMLElement | SVGElement, normalized: Normalized
 // 汎用的に検知する。dev/prod 問わず「関数を stringify して属性に入れない」に
 // 統一する (壊れた属性値が DOM に残ること自体が望ましくないため)。
 // 同じ key への再 render での連続警告を防ぐため key 単位で dedupe する
-// (要素ごとではなくキー名だけで見る割り切り。isDevMode 定義直前のコメントの
-// 「小さな例外」と同じ扱い)。
+// (要素ごとではなくキー名だけで見る割り切り)。
 const warnedFunctionAttrKeys = new Set<string>();
 
 /** テスト用: 「同じ key につき 1 回だけ」警告する状態をリセットする */
@@ -209,8 +208,7 @@ export const _resetFunctionAttrWarningsForTest = (): void => {
 // で生死を判定する 1 パス構成で、後段の畳み込み結果を再度 tree-shaking にフィード
 // バックしない。dom.ts の重複 key 警告 (#13) は元から console.warn を分岐の中に直接
 // 書いていたため、この問題を最初から踏んでいなかった)。定数
-// (`bakedDevMode ?? isDevMode()`) を `&&` の左に置く規律は isDevMode 定義直前の
-// コメント参照。
+// (`bakedDevMode ?? isDevMode()`) を `&&` の左に置く決まりは devMode.ts。
 const applyPlainAttr = (el: Element, key: string, val: unknown): void => {
   if (typeof val === 'function') {
     if ((bakedDevMode ?? isDevMode()) && !warnedFunctionAttrKeys.has(key)) {
@@ -630,15 +628,7 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
     }
   });
 
-  // `isDevMode()` を直接条件に置かず `bakedDevMode ?? isDevMode()` にする理由は
-  // src/reactivity.ts の isDevMode 定義直前のコメント参照 (production ビルドで
-  // DCE を効かせるため。関数呼び出しをまたいだ定数伝播は esbuild が行わない)。
-  // **`&&` の左側に置くこと**: `hasDuplicateKey && (bakedDevMode ?? isDevMode())`
-  // のように定数側を右に置くと、esbuild は `bakedDevMode` を `false` に畳み込んだ後も
-  // 左の非定数 (`hasDuplicateKey`) をまたいだ `X && false → false` という再畳み込みを
-  // 行わず、`console.warn(...)` 呼び出しが物理的に残ってしまうことを実測で確認した
-  // (2.0.0-alpha.10)。定数側を左に置けば `false && X` は無条件に `false` へ畳み込まれ、
-  // 右側 (console.warn を含む) ごと dead-code elimination される。
+  // 定数を `hasDuplicateKey` より左に置く (右に置くと、本番用にこの知らせが残る。devMode.ts の決まり)。
   if ((bakedDevMode ?? isDevMode()) && hasDuplicateKey) {
     console.warn('ricdom: two siblings have the same key.');
   }

@@ -322,14 +322,15 @@ const SELECT_CSS = (): string => `
 // 行の高さはボタンと同じ式 (余白 + 行 1 つ)。印は 1em。
 // 色の入力: ブラウザの部品は中身から高さが決まらないので、ここだけ「行 1 つ + 余白 + 枠」と書く。
 const CHOICE_CSS = (): string => `
-.ric-checkbox, .ric-radio, .ric-range, .ric-color { display: inline-flex; align-items: center; gap: .4em; }
-.ric-range, .ric-color { padding-block: calc(var(--ric-space) + 1px); line-height: 1.5; line-height: round(1.5em, 1px); }
-.ric-checkbox, .ric-radio { cursor: pointer; user-select: none; }
+.ric-checkbox, .ric-radio, .ric-range, .ric-color { align-items: center; gap: .4em; }
+.ric-range, .ric-color { line-height: 1.5; line-height: round(1.5em, 1px); }
+.ric-checkbox, .ric-radio { display: inline-flex; cursor: pointer; user-select: none; }
 :is(.ric-checkbox, .ric-radio, .ric-range, .ric-color) input { font: inherit; margin: 0; accent-color: var(--ric-color-accent); }
 :is(.ric-checkbox, .ric-radio) > input { inline-size: 1em; block-size: 1em; flex: none; }
 .ric-radiogroup { display: flex; flex-wrap: wrap; gap: 0 var(--ric-space); }
 .ric-radio__label { display: inline-flex; align-items: center; gap: .4em; }
 .ric-range, .ric-color { display: flex; min-inline-size: 0; }
+.ric-range { padding-block: calc(var(--ric-space) + 1px); }
 .ric-range > input, .ric-color__alpha { flex: 1; min-inline-size: 0; block-size: 1lh; }
 .ric-range__value, .ric-color__value { min-inline-size: 3ch; text-align: end; color: var(--ric-color-fg-muted); font-variant-numeric: tabular-nums; }
 .ric-color { padding-block: 0; }
@@ -560,7 +561,7 @@ const MD_CSS = (): string => `
 .ric-md-pre :is(ul, ol) { padding-inline-start: 1.5em; }
 .ric-md-pre__quote { margin-inline: 0; padding-inline-start: 1em; border-inline-start: 3px solid var(--ric-color-border); color: var(--ric-color-fg-muted); }
 .ric-md-pre__quote > * { margin: 0; }
-.ric-md-pre__code, .ric-md-pre__fence, .ric-code-pre, .ric-md-code, .ric-md-fence { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: color-mix(in srgb, currentColor 8%, transparent); border-radius: calc(var(--ric-radius) / 2); }
+.ric-md-pre__code, .ric-md-pre__fence, .ric-code-pre { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: color-mix(in srgb, currentColor 8%, transparent); border-radius: calc(var(--ric-radius) / 2); }
 .ric-md-pre__code { padding: .1em .35em; }
 .ric-md-pre__fence, .ric-code-pre { box-sizing: border-box; margin: 0; padding: var(--ric-space) calc(var(--ric-space) * 2); overflow-x: auto; white-space: pre; line-height: 1.6; }
 :is(.ric-md-pre__fence, .ric-code-pre) > :is(code, .hljs) { display: block; font: inherit; background: none; padding: 0; overflow: visible; }
@@ -574,7 +575,7 @@ const MD_CSS = (): string => `
 .ric-md-editor .ric-md-editor__input.ric-textarea:has(+ .ric-md-editor__mirror) { background: none; -webkit-text-fill-color: transparent; transition-property: border-color; }
 .ric-md-editor__input:disabled + .ric-md-editor__mirror { opacity: .45; }
 .ric-md-editor .ric-md-editor__input::placeholder { -webkit-text-fill-color: currentColor; }
-.ric-md-code, .ric-md-fence { font: inherit; border-radius: 2px; }
+.ric-md-code, .ric-md-fence { font: inherit; background: color-mix(in srgb, currentColor 8%, transparent); border-radius: 2px; }
 .ric-md-marker, .ric-md-url, .ric-md-quote, .ric-md-meta, .ric-md-hr, .ric-md-fence-marker, .ric-md-strike { color: var(--ric-color-fg-muted); }
 .ric-md-strong, .ric-md-em { color: color-mix(in oklab, var(--ric-color-warning), currentColor 30%); }
 .ric-md-strong { text-shadow: 0 0 .6px currentColor; }
