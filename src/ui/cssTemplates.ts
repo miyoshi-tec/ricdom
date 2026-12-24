@@ -114,6 +114,9 @@ const THEME_CSS = (): string => `
 // キーボードのフォーカスの線 ([class^="ric-"]): 部品の要素は、部品のクラスがいつも class の先頭にある (mergeClass)。フォーカスを
 // 受ける要素だけを並べないのは、uiRow や uiPanel に tabindex を渡したときも同じ線にするため (alpha.56 までの
 // [data-ricdom-role] と同じ範囲。2.0.0-alpha.57 で role をやめた。設計書 §89)。
+// 使えない物の薄さ (:disabled の規則): スライダーは <input> だけを薄くし、横の値の文字は薄くしない (値は読む物)。uiRange の
+// <input> はクラスを持たないので .ric-range > :disabled と書く。:is(…) の中に .ric-range > input と書くと、並べた部品すべての
+// 規則が要素名の分だけ強くなり、アプリの .ric-button:disabled { … } が負ける (tests/browser/uiDisabledLook.test.ts)。
 // 変化の時間は --ric-duration の半分。余白は transition しない (押したときの 1px は PRESS_CSS。上下の余白に --ric-press が入る)。
 // splitter のたたむボタンのふだんの色をここに書くのは、乗せたときの色 (ACCENT_CSS) が同じ強さで、並ぶ順で決まるため (ほかの見た目は PANE_CSS)。
 // 日付と時刻の入力欄は、中の部品がブラウザの既定の余白を持つので消す (消さないと 2px 高くなる)。
@@ -151,7 +154,7 @@ const CONTROL_CSS = (): string => `
 .ric-button--link { padding-block: 0; border-block-width: calc(1px + var(--ric-press)) calc(1px - var(--ric-press)); font-weight: inherit; }
 .ric-dialog__close, .ric-toast__close { padding: calc(var(--ric-space) / 2 + min(var(--ric-press), var(--ric-space) / 2)) calc(var(--ric-space) / 2) calc(var(--ric-space) / 2 - min(var(--ric-press), var(--ric-space) / 2)); min-inline-size: calc(1lh + var(--ric-space) + 2px); color: var(--ric-color-fg-muted); }
 .ric-splitter__toggle { background-color: var(--ric-color-bg); color: var(--ric-color-fg-muted); }
-:is(.ric-button, .ric-input, .ric-select, .ric-textarea, .ric-color__picker):disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-panel[inert] { opacity: .45; cursor: not-allowed; }
+:is(.ric-button, .ric-input, .ric-select, .ric-textarea, .ric-color__picker, .ric-color__alpha):disabled, .ric-range > :disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-panel[inert] { opacity: .45; cursor: not-allowed; }
 :where([class^="ric-"]):focus-visible, :where(.ric-checkbox, .ric-radio, .ric-range, .ric-color) input:focus-visible { outline: 2px solid var(--ric-color-accent); outline-offset: 1px; }
 :is(.ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__divider):focus-visible { outline-offset: -2px; }
 :is(.ric-input, .ric-textarea)::placeholder { color: var(--ric-color-fg-muted); opacity: 1; }

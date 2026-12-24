@@ -118,71 +118,17 @@ const createAppImpl = <S extends object>(
   }
 
   const targetEl = resolveTargetElement(target);
-  if (targetEl) return createResolvedApp<S>(targetEl, state, render, options);
-
-  // target が (型上は妥当だが) 今この瞬間には見つからない。
-  // `<head>` 内 script などで body がまだパースされていない典型ケースだけを、
-  // DOMContentLoaded を 1 回だけ待って救う (v1 の 20 秒ポーリングは持たない、設計書 §12)。
-  if (typeof document !== 'undefined' && document.readyState === 'loading') {
-    return createDeferredApp<S>(target, state, render, options);
+  // `<head>` 内 script などで body がまだパースされていない間 (readyState が 'loading') だけは、見つからなくても
+  // アプリを作り、DOMContentLoaded を 1 回だけ待って探し直す (startApp の終わり。v1 の 20 秒ポーリングは持たない、設計書 §12)。
+  if (!targetEl && document.readyState !== 'loading') {
+    console.error(`ricdom: target "${String(target)}" was not found.`);
+    return createNoopApp<S>();
   }
-
-  console.error(`ricdom: target "${String(target)}" was not found.`);
-  return createNoopApp<S>();
+  return startApp<S>(target, targetEl, state, render, options);
 };
 
 // =====================================================================
-// target 未解決時の一時ハンドル (DOMContentLoaded を 1 回だけ待つ)
-// =====================================================================
-//
-// DOMContentLoaded 発火まで実 DOM が無いため、state の読み書きだけを素の object に対して
-// 許可する「間接 Proxy」を返す (get/set は常に最新の委譲先 (`inner`) に転送する)。
-// DOMContentLoaded 発火時に target が見つかれば、その時点までに行われた state の変更を
-// 引き継いだまま通常の App (createResolvedApp) に切り替わり、同期初回描画が走る。
-// 見つからなければ console.error を出し、以降は型付き NOOP として振る舞う。
-const createDeferredApp = <S extends object>(
-  target: string | Element,
-  bufferState: S,
-  render: RenderFn<S>,
-  options: CreateAppOptions | undefined,
-): App<S> => {
-  let inner: App<S> | null = null;
-
-  const finalize = (): void => {
-    if (inner) return; // 二重発火の防御 (once: true だが念のため)
-    const resolved = resolveTargetElement(target);
-    if (resolved) {
-      inner = createResolvedApp<S>(resolved, bufferState, render, options);
-    } else {
-      console.error(`ricdom: target "${String(target)}" was not found (also not after DOMContentLoaded).`);
-      inner = createNoopApp<S>();
-    }
-  };
-
-  document.addEventListener('DOMContentLoaded', finalize, { once: true });
-
-  return new Proxy(bufferState as Record<PropertyKey, unknown>, {
-    get(target_, prop, receiver) {
-      if (inner) return Reflect.get(inner as object, prop);
-      if (prop === 'render') return render;
-      if (prop === 'renderNow' || prop === 'unmount') return () => {}; // まだ描画対象が無い
-      if (prop === 'nextRender') return () => new Promise<void>(() => {}); // 解決するまで resolve しない
-      if (prop === 'refs') return new Map<string, Element>();
-      return Reflect.get(target_, prop, receiver);
-    },
-    set(target_, prop, value) {
-      if (inner) return Reflect.set(inner as object, prop, value);
-      return Reflect.set(target_, prop, value);
-    },
-    deleteProperty(target_, prop) {
-      if (inner) return Reflect.deleteProperty(inner as object, prop);
-      return Reflect.deleteProperty(target_, prop);
-    },
-  }) as App<S>;
-};
-
-// =====================================================================
-// 解決済み target からの本実装
+// アプリの本体
 // =====================================================================
 
 // portal の描画先を自前生成する場合、target 直下の末尾に置く「島」の目印ノード
@@ -215,13 +161,17 @@ const isPortalSentinelEl = (el: Element): boolean => el.getAttribute('data-ricdo
 // 新しいアプリはここに並び、古いアプリの片付けが終わってから描き始める。古いアプリは、自分が描いた物だけを消す。
 const leaving = new WeakMap<Element, (() => void)[]>();
 
-const createResolvedApp = <S extends object>(
-  targetEl: Element,
+// マウント先が見つかっていても (found)、まだ無くても、作る物は同じ。まだ無いアプリは「描き始める前」のまま待つので、
+// ハンドルの意味 (render の差し替え・予約名・unmount・nextRender・1 段目の追跡) は、描かれたアプリと同じになる。
+const startApp = <S extends object>(
+  selector: string | Element,
+  found: Element | null,
   state: S,
   initialRender: RenderFn<S>,
   options: CreateAppOptions | undefined,
 ): App<S> => {
-  // unmount の段階: 0 = 動いている、1 = unmount() が呼ばれたが、描画の途中なのでまだ片付けていない、2 = 片付けた
+  // unmount の段階: 0 = 動いている (描き始める前も)、1 = unmount() が呼ばれたが、描画の途中なのでまだ片付けていない、
+  // 2 = 片付けた、3 = 待っても target が見つからなかった (ハンドルは NOOP になる)
   let gone = 0;
   let currentRenderFn: RenderFn<S> = initialRender;
   const refsMap = new Map<string, Element>();
@@ -240,19 +190,16 @@ const createResolvedApp = <S extends object>(
   // 入れ物は箱を作らない (display: contents) ので、置き方は、要素の直下に描いたときと同じ。
   // 部品に渡す host.portal は、portalTo の要素のまま (dialog は、その兄弟を操作できなくする)。
   let portalBox: Element | null = null;
-  if (portalEl) {
-    portalBox = portalEl.appendChild(document.createElement('div'));
-    portalBox.setAttribute('style', 'display:contents');
-  }
-  // このアプリが描く場所 (host.roots)。自前の portal はマウント先の中にあるので、マウント先だけで足りる
-  const roots: readonly Element[] = portalBox ? [targetEl, portalBox] : [targetEl];
+  // マウント先と、このアプリが描く場所 (host.roots = マウント先と、portalTo の入れ物。自前の portal はマウント先の中にあるので、
+  // マウント先だけで足りる)。入れ物と下の touchstart の受け手も含めて、mount (この関数の終わり) で決まり、それまで roots は空
+  let targetEl: Element;
+  const roots: Element[] = [];
   // iOS の Safari は、触れた要素か祖先に touchstart の受け手が無いと :active を付けない (公開されている資料による。
   // iOS では確かめていない)。押している間の見た目 (ricdom-ui の 1px 沈む決まり、アプリの :active) が指でも出るように、
   // このアプリの描く場所に何もしない受け手を置く (2.0.0-alpha.55、オーナー決定。設計書 §87)。passive (スクロールを
   // 待たせない)、document には置かない (同じページのほかのアプリに関わらない)、unmount で外す。ricdom-ui を使わない
   // アプリにも置く: ui には、どのアプリも必ず通る「アプリごとの始まりと終わり」が無い (部品を登録しないアプリもある)。
   const touchNoop = (): void => {};
-  for (const el of roots) el.addEventListener('touchstart', touchNoop, { passive: true });
 
   // 「target 直下の children 配列」としての prev/next。ownPortal のときは
   // [mainTree, PORTAL_SENTINEL] の 2 要素、そうでなければ [mainTree] の 1 要素として扱う。
@@ -537,6 +484,12 @@ const createResolvedApp = <S extends object>(
 
   const apiUnmount = (): void => {
     if (gone) return;
+    if (!roots.length) {
+      // target を待っている間。まだ何も置いていないので、待つのをやめるだけでよい
+      document.removeEventListener('DOMContentLoaded', look);
+      gone = 2;
+      return endWaiting();
+    }
     gone = 1;
     if (!leaving.has(targetEl)) leaving.set(targetEl, []);
     if (!drawing) tearDown();
@@ -549,14 +502,16 @@ const createResolvedApp = <S extends object>(
 
   const appHandle = new Proxy(reactiveState, {
     get(target, prop, receiver) {
+      if (prop === 'nextRender') return apiNextRender; // NOOP になったあとも、待つ側が終わるように本物を返す
+      if (gone > 2) return NOOP_INSTANCE;
       if (prop === 'render') return currentRenderFn;
       if (prop === 'renderNow') return apiRenderNow;
-      if (prop === 'nextRender') return apiNextRender;
       if (prop === 'unmount') return apiUnmount;
       if (prop === 'refs') return refsMap;
       return Reflect.get(target, prop, receiver);
     },
     set(target, prop, value) {
+      if (gone > 2) return true;
       if (prop === 'render') {
         if (typeof value === 'function') {
           currentRenderFn = value as RenderFn<S>;
@@ -610,14 +565,38 @@ const createResolvedApp = <S extends object>(
     initialParts.forEach(register);
   };
 
-  // 生成時に同期初回描画する (v1 踏襲)。同じ要素のアプリが片付けの途中なら、終わってから描き始める
-  const start = (): void => {
-    drawing = false;
-    doRender();
+  // target の要素が決まったところで 1 回だけ呼ぶ。その場で同期に初回描画する (v1 踏襲)。同じ要素のアプリが
+  // 片付けの途中なら、終わってから描き始める
+  const mount = (el: Element): void => {
+    targetEl = el;
+    roots.push(el);
+    if (portalEl) {
+      portalBox = portalEl.appendChild(document.createElement('div'));
+      portalBox.setAttribute('style', 'display:contents');
+      roots.push(portalBox);
+    }
+    for (const root of roots) root.addEventListener('touchstart', touchNoop, { passive: true });
+    const start = (): void => {
+      drawing = false;
+      cancelPending(); // 描き始める前の変更が予約した描画は、この最初の描画に入る
+      doRender();
+    };
+    const queue = leaving.get(el);
+    if (queue) queue.push(start);
+    else start();
   };
-  const queue = leaving.get(targetEl);
-  if (queue) queue.push(start);
-  else start();
+
+  // DOMContentLoaded のあとで、もう一度だけ target を探す
+  const look = (): void => {
+    const el = resolveTargetElement(selector);
+    if (el) return mount(el);
+    console.error(`ricdom: target "${String(selector)}" was not found (also not after DOMContentLoaded).`);
+    gone = 3;
+    endWaiting();
+  };
+
+  if (found) mount(found);
+  else document.addEventListener('DOMContentLoaded', look, { once: true });
 
   return appHandle;
 };

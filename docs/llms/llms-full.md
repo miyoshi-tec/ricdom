@@ -65,11 +65,11 @@ Start from this page. Order: the stylesheet, then your CSS; `ricdom.iife.js`, th
 |---|---|---|
 | `ricdom.iife.js` | `ricdom` | the core. Enough by itself if you write all elements and CSS yourself |
 | `ricdom-ui.iife.js` | `ricdomUI` | components and themes |
-| `ricdom-ui.css` | | the styles of all components, 5.5 KB gzipped |
+| `ricdom-ui.css` | | the styles of all components, 6 KB gzipped |
 | `ricdom-md-editor.iife.js` | `ricdomMdEditor` | optional Markdown textarea (§8.6) |
 
 - These files are the development build: the same behaviour as the production build, plus warnings in the console about common mistakes. Every message starts with `ricdom: `; §13 lists them. Write and test with these files until the console shows no `ricdom: ` message.
-- To publish, add `.min` to each script name: `ricdom.iife.min.js` (5.3 KB gzipped), `ricdom-ui.iife.min.js` (27 KB gzipped), `ricdom-md-editor.iife.min.js`. Nothing else changes. The `.min` files do not print the warnings.
+- To publish, add `.min` to each script name: `ricdom.iife.min.js` (5.6 KB gzipped), `ricdom-ui.iife.min.js` (25 KB gzipped), `ricdom-md-editor.iife.min.js`. Nothing else changes. The `.min` files do not print the warnings.
 - Always write `ricdom@{{version}}` in the URL. During the alpha `ricdom@2` does not resolve, and `ricdom@latest` would change under your app.
 - `ricdom/icons` has no `<script>` build. Copy the icon data you need from §8.5.
 
@@ -180,7 +180,7 @@ const app = createApp('#app', { count: 0 }, (s) => div(s.count));
 app.count += 1; // draws again
 ```
 
-`createApp` draws once, synchronously, before it returns. After that, an assignment to the state schedules one draw of the whole app in the next frame; several assignments in a row make one draw. `s` in `render` and the returned `app` are the same state. Functions that run during a draw (`render`, and a `(s) => …` given to a component) use their `s`: the first draw happens inside `createApp`, before `app` exists. Functions that run later (events, timers, after `await`) may use either.
+`createApp` draws once, synchronously, before it returns. After that, an assignment to the state schedules one draw of the whole app in the next frame; several assignments in a row make one draw. `s` in `render` and the returned `app` are the same state; assigning to the object you passed in draws nothing. Functions that run during a draw (`render`, and a `(s) => …` given to a component) use their `s`: the first draw happens inside `createApp`, before `app` exists. Functions that run later (events, timers, after `await`) may use either.
 
 ### What causes a new draw
 

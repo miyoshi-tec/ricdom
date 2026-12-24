@@ -78,7 +78,7 @@ describe('uiButton', () => {
       expect(warn.messages()).toHaveLength(1);
       const [message] = warn.messages();
       expect(message).toMatch(/^ricdom: /);
-      expect(message).toContain('"size"');
+      expect(message).toContain('ricdom: uiButton has no prop "size". A button follows its font size:');
       expect(message).toContain("fontSize: '.85em'");
       expect(message).toContain("'--ric-space': '.25em'");
     });

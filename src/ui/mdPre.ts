@@ -29,9 +29,9 @@
 //                       プロセ (通常テキスト) のテキストノードだけに適用され、戻り値
 //                       (RicNode/string の配列、または string 単体) で置換される。
 //                       FACT: コードブロック/インラインコードには適用されない (リテラル性を
-//                       守るため)。例外を投げた場合は console.error を出し、元のテキストの
-//                       まま表示する (NOOP フォールバック)。戻り値への再帰適用はしない
-//                       (無限ループ対策、1 パスのみ)。
+//                       守るため)。文字列でも配列でもない物を返した場合/例外時は console.error を
+//                       出し、元のテキストのまま表示する (NOOP フォールバック)。戻り値への
+//                       再帰適用はしない (無限ループ対策、1 パスのみ)。
 //   transformImageSrc   (src, alt) => string   (任意)
 //                       `![alt](src)` の img 生成前に src を差し替えられる (相対パス →
 //                       カスタムプロトコル解決等)。string 以外を返した場合/例外時は
@@ -52,7 +52,7 @@ export interface UiMdPreProps extends AttrsOf<'div'> {
   transformImageSrc?: MdTransformImageSrc;
 }
 
-// transformText を安全に適用してノード配列へ push する。例外時は console.error + 元テキストのまま。
+// transformText を安全に適用してノード配列へ push する。文字列でも配列でもない戻り値と、例外のときは、console.error + 元テキストのまま。
 const pushProseText = (nodes: RicNode[], str: string, transformText: MdTransformText | undefined): void => {
   if (!str) return;
   if (typeof transformText !== 'function') {
@@ -63,7 +63,10 @@ const pushProseText = (nodes: RicNode[], str: string, transformText: MdTransform
     const result = transformText(str);
     if (typeof result === 'string') nodes.push(result);
     else if (Array.isArray(result)) nodes.push(...result);
-    else nodes.push(str);
+    else {
+      console.error('ricdom: transformText of uiMdPre must return a string or an array. The original text is shown.');
+      nodes.push(str);
+    }
   } catch (e) {
     console.error('ricdom: transformText of uiMdPre threw. The original text is shown.', e);
     nodes.push(str);

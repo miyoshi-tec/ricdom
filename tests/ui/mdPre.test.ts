@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { _resetHljsWarningForTest } from '../../src/ui/internal/hljs.js';
 import { uiMdPre, type UiMdPreProps } from '../../src/ui/mdPre.js';
+import { captureConsole } from '../_helpers/console.js';
 
 interface Node {
   tag: string;
@@ -180,6 +181,24 @@ describe('uiMdPre: transformText', () => {
     expect(p.children).toEqual(['plain text']);
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
+  });
+
+  // 知らせないと、return の書き忘れや要素を 1 つだけ返す間違いが、「置き換わらない」としか見えない
+  for (const env of ['development', 'production']) it(`文字列でも配列でもない物を返すと、毎回知らせて、元のテキストのまま (${env})`, () => {
+    vi.stubEnv('NODE_ENV', env);
+    const wrong: unknown[] = [undefined, null, 123, { tag: 'b', children: ['x'] }];
+    const error = captureConsole('error');
+    const nodes = wrong.map((value) => render('plain text', { transformText: () => value as string }));
+    error.restore();
+    expect(nodes.map((node) => (node.children[0] as Node).children)).toEqual(wrong.map(() => ['plain text']));
+    expect(error.messages()).toEqual(wrong.map(() => 'ricdom: transformText of uiMdPre must return a string or an array. The original text is shown.'));
+  });
+
+  it('空の文字列と空の配列は正しい戻り値 (何も出さない、という意味)。知らせない', () => {
+    for (const nothing of ['', []]) {
+      const p = render('plain text', { transformText: () => nothing }).children[0] as Node;
+      expect((p.children ?? []).join('')).toBe('');
+    }
   });
 
   it('戻り値の vnode に対して再帰適用されない (1 パスのみ)', () => {

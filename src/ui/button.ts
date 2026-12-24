@@ -42,7 +42,7 @@ export const uiButton = /* @__PURE__ */ component<UiButtonProps>(({ variant = 'd
   if ((bakedDevMode ?? isDevMode()) && !toldSize && 'size' in rest) {
     toldSize = true;
     console.warn(
-      `ricdom: uiButton has no prop "size" (removed in 2.0.0-alpha.55). A button follows its font size: write style: { fontSize: '.85em' } on the button, or style: { fontSize: '.85em', '--ric-space': '.25em' } on a row to make all its controls smaller.`,
+      `ricdom: uiButton has no prop "size". A button follows its font size: write style: { fontSize: '.85em' } on the button, or style: { fontSize: '.85em', '--ric-space': '.25em' } on a row to make all its controls smaller.`,
     );
   }
   if (bakedDevMode ?? isDevMode()) {

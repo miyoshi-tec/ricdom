@@ -40,7 +40,7 @@ One `<script>` tag is enough. Save this as `try.html` and open it in a browser:
 
 ```html
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom.iife.js"></script>
 <script>
   const { div } = ricdom.tags;
 
@@ -60,7 +60,7 @@ which has that code removed. The same pair exists for `ricdom-ui` and `ricdom-md
 
 With a bundler, install the package (`npm install ricdom@alpha`) and import it
 (`import { createApp, tags } from 'ricdom'`). Native ES modules work without a bundler too, from
-`https://esm.sh/ricdom@2.0.0-alpha.58`.
+`https://esm.sh/ricdom@2.0.0-alpha.59`.
 
 For an app that has to work offline, or that should not depend on a CDN, keep your own copy
 of the files: see [Which way to load ricdom](#which-way-to-load-ricdom) below.
@@ -90,7 +90,7 @@ down, should carry its own copy.
 `node_modules/ricdom/dist/`:
 
 ```sh
-npm install --save-dev --save-exact ricdom@2.0.0-alpha.58
+npm install --save-dev --save-exact ricdom@2.0.0-alpha.59
 ```
 
 | File | What it is |
@@ -119,7 +119,7 @@ Then point `<script src>` and `<link href>` at your copies.
 **An Electron app without a bundler** can also skip the copy and point at the package
 directly (`<script src="../node_modules/ricdom/dist/ricdom.iife.js">`, and `.iife.min.js` in the
 app you package). In that case put
-ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.58`): packagers such as
+ricdom in `dependencies` (`npm install --save-exact ricdom@2.0.0-alpha.59`): packagers such as
 electron-builder leave `devDependencies` out of the app.
 
 To run the sample pages in `examples/`, get the source and build it once: see the
@@ -248,11 +248,9 @@ app.user.address.city = 'z';    // ❌ not tracked (third level)
 app.items[0].done = true;       // ❌ not tracked (third level)
 ```
 
-An array follows the same rule as an object since `2.0.0-alpha.47`; before that, nothing inside
-an array was tracked. Elements read through the state are the objects you put there, so `indexOf`,
-`includes` and `===` work with them, in both builds. Nothing reports an assignment on the third
-level: it is plain JavaScript that does not reach ricdom (`2.0.0-alpha.49`; until then the
-development build warned, and returned the elements wrapped).
+An array follows the same rule as an object. Elements read through the state are the objects you
+put there, so `indexOf`, `includes` and `===` work with them, in both builds. Nothing reports an
+assignment on the third level: it is plain JavaScript that does not reach ricdom.
 
 To update something on the third level or deeper, shallow-copy the level that changed:
 
@@ -277,14 +275,14 @@ warning is for.
 two-way case. Add the UI package:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom-ui.iife.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom-ui.iife.js"></script>
 ```
 
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
 it styles inputs, textareas, buttons and selects too (every control has
-`font-family: inherit; font-size: 1em`, so they follow your page's font — see SPEC §10.1;
+`font: inherit`, so they follow your page's font — see SPEC §10.1;
 `.ric-select { width: 100% }`, …) at single-class specificity, so an app rule of the same
 specificity wins only if it comes later. That includes the colors under the pointer: a button with
 your own `background` keeps it there, and `.my-button:hover { … }` changes it (SPEC §9).
@@ -411,7 +409,7 @@ read like an object:
 |---|---|---|
 | Make | `createDialog(props, ...children)`, in the state | The component starts with these settings and this content. Props that are required are required here (the types say which) |
 | Draw | `s.tabs()`, inside `render`, where it shows on the page | Returns the node to put in the tree, from what the component holds. Settings given to this call count for this draw only. Only a `createUi…` component has a place on the page; a `create…` one is not called in `render` |
-| Change | `s.dlg.open = true`, outside `render` (an event handler, a timer, a `fetch` callback) | The prop is stored and the component asks for a new draw. Several props at once: `Object.assign(s.dlg, { title: 'About', open: true })`. `s.dlg.children = [...]` replaces the content, and an empty array empties it. Calling the component with props outside `render` (`s.dlg({ open: true })`) logs an error and changes nothing (since `2.0.0-alpha.57`) |
+| Change | `s.dlg.open = true`, outside `render` (an event handler, a timer, a `fetch` callback) | The prop is stored and the component asks for a new draw. Several props at once: `Object.assign(s.dlg, { title: 'About', open: true })`. `s.dlg.children = [...]` replaces the content, and an empty array empties it. Calling the component with props outside `render` (`s.dlg({ open: true })`) logs an error and changes nothing |
 | Read | `s.dlg.open`, `s.tabs.value` | What it holds now |
 
 ```js
@@ -651,9 +649,8 @@ createApp('#app', { theme: createTheme({ palette: 'auto' }) }, (s) => uiRow(
   padding is `--ric-space`. With the browser's 16px a one-line control is 42px high. For smaller
   controls: `style: { fontSize: '.85em', '--ric-space': '.25em' }` (on the theme, or on one `uiRow`).
   A tweak panel is packed twice as tight: it uses half of `--ric-space`.
-  One-line controls side by side are equally high. The size of `2.0.0-alpha.54` (14px text, 37px
-  controls) is `style: { fontSize: '0.875rem' }`; `'14px'` gives the same size without following
-  the page.
+  One-line controls side by side are equally high. For 14px text and 37px controls, write
+  `style: { fontSize: '0.875rem' }`; `'14px'` gives the same size without following the page.
 - To save the user's choice, save `{ ...app.theme }` and assign it back:
   `Object.assign(app.theme, saved)`.
 
@@ -702,7 +699,7 @@ typed array loses its contents or type, a `BigInt` or a circular reference throw
 
 ### Frosted glass over the desktop (Electron)
 
-`glass`/`glass-dark` (`2.0.0-alpha.18`) model Windows 11 Acrylic / iOS translucency:
+`glass`/`glass-dark` model Windows 11 Acrylic / iOS translucency:
 floating surfaces (dialog, menu, popover, toast, panel, the tweak panel) get a
 `backdrop-filter` blur via the `--ric-blur` variable, and controls (`uiInput` etc.)
 stay translucent without the blur itself — see SPEC.md §8 for which
@@ -742,7 +739,7 @@ stays as it is.
 This clears only the *page* background. Dialogs, menus, popovers and toasts are painted with
 `--ric-color-bg`, and `uiPanel`, the tweak panel and the fields with `--ric-color-control`, so they
 keep their translucent `glass`/`glass-dark` background and stay visible over whatever desktop shows
-through (App-D, #16, `2.0.0-alpha.20`). Do not set `--ric-color-bg` to `transparent` for this: the
+through. Do not set `--ric-color-bg` to `transparent` for this: the
 floating surfaces would become transparent too.
 
 The OS-level window material (`backgroundMaterial`/`vibrancy`/`transparent`) supplies the
@@ -754,13 +751,13 @@ floating surfaces is fine, hundreds of inputs would not be.
 
 `prefers-reduced-transparency` is a media query in `ricdom-ui.css`: when the setting is on,
 `glass`/`glass-dark` drop the blur and use opaque surfaces, and the page follows the setting when it
-changes (`2.0.0-alpha.55`; before that it was read once when the theme was applied).
+changes.
 
 Be honest about scope: this is a look, not a guarantee — your app still owns its own
 background wherever the window itself is transparent (e.g. behind content `glass`'s
 surfaces don't cover).
 
-### Frameless + `backgroundMaterial` and a real maximize (reported by App-B, pilot #6)
+### Frameless + `backgroundMaterial` and a real maximize
 
 On Electron 32 / Windows 11, a frameless (`frame: false`) window with `backgroundMaterial`
 set turns solid black the moment it's actually maximized — `win.maximize()`, Win+↑, a
@@ -821,9 +818,9 @@ scrim:
 createTheme({ palette: 'glass-dark', style: { background: 'rgba(15,23,42,0.35)' } })
 ```
 
-(As of `2.0.0-alpha.22` the bundled `glass`/`glass-dark` surface tokens already target AA
-contrast against a pure-white/pure-black wallpaper — see the contrast FACT in SPEC.md §8 —
-so this scrim is now for extra headroom or a specific known wallpaper, not a baseline fix.)
+(The bundled `glass`/`glass-dark` surface colors already target AA contrast against a
+pure-white/pure-black wallpaper — see the contrast FACT in SPEC.md §8 — so this scrim is for extra
+headroom or a specific known wallpaper.)
 
 ### Give containers with no background of their own a surface
 
@@ -857,8 +854,7 @@ If your app draws its own SVG (a chart, a gear outline, crosshairs), note that S
 *presentation attributes* such as `stroke="…"`/`fill="…"` do not accept `var(--ric-color-fg)`
 — the attribute value is parsed as a color, and the `var()` reference is invalid there.
 Give the element a class and set the color in CSS instead, where custom properties resolve
-normally (reported by the App-K pilot, which themes its crosshair lines this
-way across all seven themes):
+normally:
 
 ```css
 .gear-crosshair { stroke: var(--ric-color-fg-muted); }
@@ -870,9 +866,7 @@ line({ class: 'gear-crosshair', x1: 0, y1: -10, x2: 0, y2: 10 })
 
 Plain browser apps with no native window still get a complete `glass`/`glass-dark` — the
 gradient that the palette paints on the themed element (a `background-image`) is what the frost
-sits on, so the "transparent
-window" steps above simply don't apply (same pilot: a `file://`-opened static page, 7/7
-themes, no app-side workarounds).
+sits on, so the "transparent window" steps above simply don't apply.
 
 ---
 
@@ -950,7 +944,7 @@ createDialog(
 your app's state decide (chapter 5, and
 [SPEC.md §6](SPEC.md#6-parts-and-the-component-contract)).
 
-**A trap when the dialog body starts with an input (App-E, pilot 8)**: a dialog's default
+**A trap when the dialog body starts with an input**: a dialog's default
 initial focus (SPEC.md §10.3.1c) can land on the first focusable element in the body, so if
 that's a `textarea`/`input`/`select`, the editing guard (§2.4's FACT) is active from the
 moment the dialog opens — a button elsewhere in the dialog that writes that field's value
@@ -1166,7 +1160,7 @@ correct DOM) and then goes quietly wrong on the *next* render, when v2 diffs it 
 empty `children` and clears out whatever was there.
 
 Before migrating, grep the v1 codebase for the two shapes most likely to be relying on this
-implicit behavior (pilot 5-7 = App-B's report; this doesn't show up as an error, so it has
+implicit behavior (this doesn't show up as an error, so it has
 to be found by inspection, not by running the app):
 
 1. **Elements that carry only a `ref`, no `ctx`/`children`** — almost always a hand-off
@@ -1217,10 +1211,10 @@ With the IIFE build (no bundler), load it as a third `<script>` tag alongside th
 `ricdom/ui`:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom-ui.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom-md-editor.iife.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom-md-editor.iife.js"></script>
 ```
 
 `ricdomMdEditor.createUiMdEditor` is then available as its own global — see

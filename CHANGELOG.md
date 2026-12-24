@@ -5,6 +5,46 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.59] — an app made in `<head>` behaves like any other; small fixes
+
+### Who needs to change code
+
+Most apps: nothing. Check these if they apply:
+
+- **`transformText` of `uiMdPre` that returns neither a string nor an array** (`undefined` for "no
+  change", or one element). It now logs `console.error` for each text. Return the text itself, or put
+  the element in an array.
+- **CSS or tests that read `data-ricdom-visible` or `data-ricdom-tooltip-site`.** The attributes are
+  still there, but they are internal (SPEC §11). Use the `--open` classes.
+
+### Fixed
+
+- **An app whose target does not exist yet** (a `<script>` in `<head>`; `createApp` waits for
+  `DOMContentLoaded`) behaves like a drawn one while it waits. Until now a function assigned to
+  `app.render` was lost, `unmount()` did nothing and the app was drawn later, and
+  `await app.nextRender()` never ended. None of these was reported. Assigning to a reserved name
+  (`app.refs = …`) is now reported there too.
+- **A popover is never narrower than the element it opens from.** It was when that element was wider
+  than `10em` but at most 160px, for example a 150px button with 14px text. With text above 16px it
+  could also become narrower than its own minimum width of `10em`.
+- A disabled `uiRange`, and the alpha slider of `uiColor`, are dimmed like every other disabled
+  control. The number next to the slider is not dimmed.
+- `transformText` of `uiMdPre`: a wrong return value is reported (see above); it was ignored silently.
+
+### Documentation
+
+- SPEC and GUIDE say how things work now; what changed in which alpha is in this file only. About 40
+  statements in the SPEC that no longer matched the code are corrected.
+- SPEC §14: the command `ricdom-icon` is part of what stays compatible from `2.0.0` on.
+- The home page and `llms.txt` say that assigning to the object you passed to `createApp` draws
+  nothing: use what `createApp` returns.
+- The bundle sizes on the home page, in the tutorial and in `llms-full.txt` were out of date.
+
+### Size
+
+Gzip, bytes: `ricdom.iife.min.js` 5,763 → 5,718, `ricdom-ui.iife.min.js` 25,109 → 25,144,
+`ricdom-ui.css` 6,175 → 6,187, `ricdom-md-editor.iife.min.js` 5,800 (unchanged).
+
 ## [2.0.0-alpha.58] — `title` on the whole component; your colors stay under the pointer
 
 ### Who needs to change code

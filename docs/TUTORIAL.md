@@ -28,7 +28,7 @@ much easier. Even so, there was someone who felt it was "still far from comforta
 is me), and what came out of that feeling is JAVIS.js, and its third generation is ricdom.
 
 ricdom does not sell itself on being feature-rich. Quite the opposite: its selling point is being
-**simple and lightweight**. The core is about 5.3KB gzipped, and it asks for no build step on your
+**simple and lightweight**. The core is about 5.6KB gzipped, and it asks for no build step on your
 side. It runs with a single `<script>` tag.
 
 - **ricdom**: pronounced "rick-dom". It is short for **Real-time Control DOM**: a DOM that you
@@ -150,7 +150,7 @@ Now, let's look at some actual code.
 First, load ricdom. It takes one `<script>` tag. Your page needs no build.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom.iife.js"></script>
 ```
 
 (This loads the file from jsDelivr, a CDN that serves the files of the npm package. There is
@@ -819,9 +819,9 @@ lines. `createTheme()` is the theme, which decides the colors, spacing, corners 
 components (their size follows the text). It is a component too, and placed in the state, it themes the app.
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom-ui.iife.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom-ui.iife.js"></script>
 ```
 
 There are four rules.
@@ -996,4 +996,4 @@ of each point in ricdom (v2).
 | I want local CSS | The CSS is distributed as one file + the `--ric-*` CSS variables. A theme belongs to an app, `createTheme()` in its state (different themes can coexist on the same page) |
 
 The advantages (light, easy to use, fast because it updates the DOM directly) are carried over as
-they are. The core is about 5.3KB gzipped.
+they are. The core is about 5.6KB gzipped.

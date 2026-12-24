@@ -20,7 +20,7 @@ Web ブラウザで動く快適な UI を実装するには、HTML のタグを�
 (フレームワーク) がリリースされています。おかげで UI の実装はずいぶん楽になりました。それでも「まだまだ快適ではない」
 と感じた人がいまして (わたしですが)、そこから生まれたのが JAVIS.js であり、その 3 代目が ricdom です。
 
-ricdom は高機能が売りではありません。むしろ逆で、**シンプルで軽量**であることが売りです。コアは gzip で約 5.3KB、
+ricdom は高機能が売りではありません。むしろ逆で、**シンプルで軽量**であることが売りです。コアは gzip で約 5.6KB、
 利用者側にビルド工程を要求しません。`<script>` 1 本で動きます。
 
 - **ricdom**: 「りっくどむ」と読みます。**リアルタイムコントロール DOM** (Real-time Control DOM) の略です。
@@ -129,7 +129,7 @@ ricdom が扱うのは、このオブジェクトです。このオブジェク�
 まず、ricdom を読み込みます。`<script>` 1 本です。あなたのページにビルドは要りません。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom.iife.js"></script>
 ```
 
 (jsDelivr という CDN から読み込んでいます。npm のパッケージの中のファイルを、そのまま配っているサービスです。
@@ -745,9 +745,9 @@ ricdom.createApp('#app', {
 テーマです (部品の大きさは文字の大きさで決まります)。これも部品で、state に置くと、そのアプリにテーマが当たります。
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom-ui.css">
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom-ui.iife.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom-ui.css">
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom-ui.iife.js"></script>
 ```
 
 規則は 4 つです。
@@ -896,4 +896,4 @@ JAVIS の記事の末尾に、2024 年の振り返りメモがありました。
 | `bind()` が外せない | `app.unmount()` |
 | ローカル CSS がほしい | CSS は 1 枚配布 + `--ric-*` の CSS 変数。テーマはアプリごとに state の `createTheme()` で当てる (同一ページに別テーマが共存できる) |
 
-メリットの方 (軽い、使いやすい、直接 DOM を更新するので速い) は、そのまま引き継いでいます。コアは gzip 約 5.3KB です。
+メリットの方 (軽い、使いやすい、直接 DOM を更新するので速い) は、そのまま引き継いでいます。コアは gzip 約 5.6KB です。

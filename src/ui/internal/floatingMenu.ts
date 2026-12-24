@@ -186,14 +186,19 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   // 余白の位置に仮置きし、横幅の制約なしで測る (#14、2.0.0-alpha.5)。実測後は基準に揃えて
   // 画面内に収める。measuredH を渡すと、上下どちらにも入りきらないときに maxHeight で画面内に
   // 収める (2.0.0-alpha.28)。
-  const posFromRect = (rect: DOMRect, chosen: FloatingDir, minWidth: boolean, measuredW?: number, measuredH?: number): Pos => ({
-    top: chosen === 'below' ? rect.bottom + GAP : undefined,
-    bottom: chosen === 'above' ? window.innerHeight - rect.top + GAP : undefined,
-    left: measuredW === undefined ? measuringLeft() : computeAnchoredLeft(rect, measuredW),
-    // CSS の min-width (160px) より広いときだけ上書きする (アイコンだけの小さなボタンで、本体まで狭くしない)
-    ...(minWidth && rect.width > 160 ? { minWidth: rect.width } : {}),
-    maxHeight: measuredH === undefined ? undefined : fitHeight(chosen, chosen === 'below' ? rect.bottom + GAP : rect.top - GAP, measuredH),
-  });
+  // widen (popover): 測った本体が基準の要素より狭いときだけ、minWidth に要素の幅を書いて広げ、横の位置は広げたあとの幅で
+  // 決める。px の決まった数と比べないのは、CSS の最小の幅 (10em) が文字の大きさで変わり、アプリの CSS でも変えられるため。
+  // 要素のほうが狭いときは何も書かない (書くと CSS の最小の幅を打ち消し、本体がそれより狭くなる)。
+  const posFromRect = (rect: DOMRect, chosen: FloatingDir, widen: boolean, measuredW?: number, measuredH?: number): Pos => {
+    const minWidth = widen && measuredW !== undefined && measuredW < rect.width ? rect.width : undefined;
+    return {
+      top: chosen === 'below' ? rect.bottom + GAP : undefined,
+      bottom: chosen === 'above' ? window.innerHeight - rect.top + GAP : undefined,
+      left: measuredW === undefined ? measuringLeft() : computeAnchoredLeft(rect, minWidth ?? measuredW),
+      minWidth,
+      maxHeight: measuredH === undefined ? undefined : fitHeight(chosen, chosen === 'below' ? rect.bottom + GAP : rect.top - GAP, measuredH),
+    };
+  };
 
   const posFromPoint = (x: number, y: number, chosen: FloatingDir, measuredW?: number, measuredH?: number): Pos => ({
     top: chosen === 'below' ? y + GAP : undefined,
@@ -241,10 +246,10 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     anchorEl = el;
     layer.returnTo = el;
     const rect = el.getBoundingClientRect();
-    const minWidth = !!options.fromElement?.minWidthFromElement;
+    const widen = !!options.fromElement?.minWidthFromElement;
     openMeasured(
       (height) => computeFlipDir(rect, height),
-      (chosen, measuredW, measuredH) => posFromRect(rect, chosen, minWidth, measuredW, measuredH),
+      (chosen, measuredW, measuredH) => posFromRect(rect, chosen, widen, measuredW, measuredH),
     );
   };
 

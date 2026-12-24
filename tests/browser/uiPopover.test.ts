@@ -58,19 +58,56 @@ describe('実ブラウザ: createPopover', () => {
     expect((b as HTMLElement).style.bottom).not.toBe('');
   });
 
-  // 2.0.0-alpha.43: どのボタンでも同じ規則。CSS の最小幅 160px とボタンの幅の、広いほう
-  // (2.0.0-alpha.48 からは、openAt に渡した要素の幅)
-  for (const label of ['⚙', '本体の最小幅よりも幅の広い、長いラベルのボタンです']) it(`本体は開いたボタンより狭くならず、160px より狭くもならない (${label})`, async () => {
-    const { app, opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), label);
+  // どのボタンでも同じ規則。本体の幅は、CSS の最小の幅 (10em) と、openAt に渡した要素の幅の、広いほう (中身が短いとき)。
+  // 10em は文字の大きさで変わるので、テストも文字の大きさから計算する
+  const tenEm = (b: HTMLElement): number => parseFloat(getComputedStyle(b).fontSize) * 10;
+  for (const label of ['⚙', '本体の最小幅よりも幅の広い、長いラベルのボタンです']) it(`本体は開いたボタンより狭くならず、10em より狭くもならない (${label})`, async () => {
+    const { opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), label);
     await flush();
 
     const openerWidth = opener.getBoundingClientRect().width;
     await userEvent.click(opener);
-    await flush(100);
+    const b = await settled(body);
+    expect(b.getBoundingClientRect().width).toBeCloseTo(Math.max(tenEm(b), openerWidth), 0);
+    expect(openerWidth > tenEm(b), '前提: 片方は狭く、片方は広い').toBe(label !== '⚙');
+  });
 
-    const b = app.querySelector('.ric-popover') as HTMLElement;
-    expect(parseFloat(getComputedStyle(b).minWidth)).toBeCloseTo(Math.max(160, openerWidth), 0);
-    expect(openerWidth > 160, '前提: 片方は狭く、片方は広い').toBe(label !== '⚙');
+  // px の決まった数 (160) と比べていたときは、文字 14px の本体 (10em = 140px) が 150px のボタンより狭くなり、
+  // 文字 24px の本体 (10em = 240px) が 200px のボタンに合わせて 10em より狭くなった
+  for (const { font, button, expected } of [
+    { font: 14, button: 150, expected: 150 },
+    { font: 14, button: 130, expected: 140 },
+    { font: 24, button: 200, expected: 240 },
+    { font: 24, button: 260, expected: 260 },
+  ]) it(`文字 ${font}px・幅 ${button}px のボタンから開くと、本体の幅は ${expected}px`, async () => {
+    const { app, opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), '選択肢');
+    app.style.fontSize = `${font}px`;
+    opener.style.width = `${button}px`;
+    await userEvent.click(opener);
+    const b = await settled(body);
+    expect(b.getBoundingClientRect().width).toBeCloseTo(expected, 0);
+    expect(b.style.minWidth, 'ボタンのほうが広いときだけ書く').toBe(button === expected ? `${button}px` : '');
+  });
+
+  it('ボタンに合わせて広げたときも、画面の右端との間 (8px) が残る', async () => {
+    const { app, opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), '選択肢');
+    app.style.fontSize = '14px';
+    Object.assign(opener.style, { position: 'fixed', top: '50px', right: '0px', width: '150px' });
+    await userEvent.click(opener);
+    const r = (await settled(body)).getBoundingClientRect();
+    expect(r.width).toBeCloseTo(150, 0);
+    expect(r.right).toBeCloseTo(window.innerWidth - 8, 0);
+  });
+
+  it('アプリの CSS が決めた最小の幅は、ボタンのほうが狭ければそのまま効く', async () => {
+    const css = document.head.appendChild(document.createElement('style'));
+    css.textContent = '.ric-popover { min-width: 250px; }';
+    const { opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), '選択肢');
+    opener.style.width = '200px';
+    await userEvent.click(opener);
+    const { width } = (await settled(body)).getBoundingClientRect();
+    css.remove();
+    expect(width).toBeCloseTo(250, 0);
   });
 
   // #14 (2.0.0-alpha.5): 実測 render (visibility:hidden) の間、本体は `left: rect.left` の
@@ -82,7 +119,7 @@ describe('実ブラウザ: createPopover', () => {
   // ほぼ viewport 全幅にする (popupPosition.ts の measuringLeft)。
   it('viewport 右端に密着したボタンから開いても、実測幅が本来幅より狭くならない (2.0.0-alpha.5、#14 バグ修正)', async () => {
     // 折り返し可能な単語区切りを含む長文 1 行。自然幅 (折り返しなしで収まる幅) は
-    // 160px (.ric-menu の min-width) より十分広いが、viewport 幅よりは十分狭い —
+    // 10em (本体の最小の幅) より広いが、viewport 幅よりは十分狭い —
     // 「本来幅が innerWidth − rect.left より広い」再現条件を単語区切りで作る。
     const LONG_TEXT = 'Alpha bravo charlie delta echo';
 
@@ -114,21 +151,20 @@ describe('実ブラウザ: createPopover', () => {
 // アプリのボタンを渡すと、その下に開き、幅はそのボタンより狭くならず、同じボタンでもう一度押すと閉じて
 // フォーカスがそのボタンへ戻り、外側を押すと閉じる。
 describe('実ブラウザ: createPopover の openAt(ボタン) (2.0.0-alpha.48)', () => {
-  const WIDE_LABEL = '本体の最小幅 160px よりも幅の広い、長いラベルのボタン';
+  const WIDE_LABEL = '本体の最小の幅 (10em) よりも幅の広い、長いラベルのボタン';
 
-  it('ボタンの下に開き、本体の最小幅はボタンの幅以上 (ボタンが 160px より広いとき)', async () => {
+  it('ボタンの下に開き、本体の幅はボタンの幅以上 (ボタンが 10em より広いとき)', async () => {
     const { opener } = mountPopover(createPopover({ tag: 'div', children: ['項目'] }), WIDE_LABEL);
     await flush();
     const r = opener.getBoundingClientRect();
-    expect(r.width, '前提: ボタンは 160px より広い').toBeGreaterThan(160);
 
     await userEvent.click(opener);
     const b = await settled(body);
     const br = b.getBoundingClientRect();
+    expect(r.width, '前提: ボタンは 10em より広い').toBeGreaterThan(parseFloat(getComputedStyle(b).fontSize) * 10);
     expect(b.className).toContain('ric-popover--below');
     expect(br.top, 'ボタンの下端より下').toBeGreaterThanOrEqual(r.bottom);
     expect(br.top - r.bottom, 'ボタンの直下 (間隔は小さい)').toBeLessThan(10);
-    expect(parseFloat(getComputedStyle(b).minWidth)).toBeGreaterThanOrEqual(r.width - 0.5);
     expect(br.width).toBeGreaterThanOrEqual(r.width - 0.5);
   });
 
