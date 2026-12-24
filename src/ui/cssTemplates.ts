@@ -115,6 +115,7 @@ const THEME_CSS = (): string => `
 // 受ける要素だけを並べないのは、uiRow や uiPanel に tabindex を渡したときも同じ線にするため (alpha.56 までの
 // [data-ricdom-role] と同じ範囲。2.0.0-alpha.57 で role をやめた。設計書 §89)。
 // 変化の時間は --ric-duration の半分。余白は transition しない (押したときの 1px は PRESS_CSS。上下の余白に --ric-press が入る)。
+// splitter のたたむボタンのふだんの色をここに書くのは、乗せたときの色 (ACCENT_CSS) が同じ強さで、並ぶ順で決まるため (ほかの見た目は PANE_CSS)。
 // 日付と時刻の入力欄は、中の部品がブラウザの既定の余白を持つので消す (消さないと 2px 高くなる)。
 // Linux の WebKit (2026-12-20 の CI、alpha.55) では、日付と時刻の入力欄がほかの部品より 2px 高かった (44px)。値を包む箱
 // (::-webkit-date-and-time-value) が上下に 1px ずつの margin を持つため (WebKit の html.css の iOS 以外の規則。Windows の WebKit には日付の欄が無いので、ここでは見えない)。
@@ -149,6 +150,7 @@ const CONTROL_CSS = (): string => `
 .ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-checkbox, .ric-radio { background: none; border-color: transparent; }
 .ric-button--link { padding-block: 0; border-block-width: calc(1px + var(--ric-press)) calc(1px - var(--ric-press)); font-weight: inherit; }
 .ric-dialog__close, .ric-toast__close { padding: calc(var(--ric-space) / 2 + min(var(--ric-press), var(--ric-space) / 2)) calc(var(--ric-space) / 2) calc(var(--ric-space) / 2 - min(var(--ric-press), var(--ric-space) / 2)); min-inline-size: calc(1lh + var(--ric-space) + 2px); color: var(--ric-color-fg-muted); }
+.ric-splitter__toggle { background-color: var(--ric-color-bg); color: var(--ric-color-fg-muted); }
 :is(.ric-button, .ric-input, .ric-select, .ric-textarea, .ric-color__picker):disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-panel[inert] { opacity: .45; cursor: not-allowed; }
 :where([class^="ric-"]):focus-visible, :where(.ric-checkbox, .ric-radio, .ric-range, .ric-color) input:focus-visible { outline: 2px solid var(--ric-color-accent); outline-offset: 1px; }
 :is(.ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__divider):focus-visible { outline-offset: -2px; }
@@ -185,7 +187,7 @@ const CONTROL_CSS = (): string => `
 // 強調の色で書く文字は強調の色のまま (alpha.54 までと同じ)。無いと値が無効になり文字色を受け継いで読めなくなる。
 // この代わりの値は、古いブラウザで動かして確かめていない (この PC に無い)。
 const ACCENT_CSS = (): string => `
-.ric-button--primary, .ric-tabs--pill .ric-tabs__tab--active, .ric-select option:checked, .ric-splitter__toggle:hover {
+.ric-button--primary, .ric-tabs--pill .ric-tabs__tab--active, .ric-select option:checked, .ric-splitter__toggle:where(:hover) {
   background-color: var(--ric-color-accent); border-color: transparent;
   color: var(--ric-color-accent-fg, color(from var(--ric-color-accent) xyz-d65 clamp(0, (.179 - y) * 999, .9505) clamp(0, (.179 - y) * 999, 1) clamp(0, (.179 - y) * 999, 1.089)));
 }
@@ -196,16 +198,19 @@ const ACCENT_CSS = (): string => `
   color: color(from var(--ric-color-accent) xyz-d65 calc(x * min(1, .115 / y)) calc(y * min(1, .115 / y)) calc(z * min(1, .115 / y)));
 }
 @supports not (color: color(from red xyz-d65 clamp(0, (.179 - y) * 999, .9505) y z)) {
-  .ric-button--primary, .ric-tabs--pill .ric-tabs__tab--active, .ric-select option:checked, .ric-splitter__toggle:hover { color: var(--ric-color-accent-fg, #fff); }
+  .ric-button--primary, .ric-tabs--pill .ric-tabs__tab--active, .ric-select option:checked, .ric-splitter__toggle:where(:hover) { color: var(--ric-color-accent-fg, #fff); }
   .ric-button--link, .ric-tabs__tab--active, .ric-md-pre__link, .ric-md-link, .ric-md-heading { color: var(--ric-color-accent); }
   .ric-tooltip__popup { color: var(--ric-color-bg); }
 }`;
 
 // ── 押せる物の手ごたえ (HOVER_CSS) ──
 // マウスを乗せると地が少し濃く (暗い配色では明るく) なり、押すとさらに濃くなる。色はその場の文字色 (currentColor) と、
-// その部品のふだんの地から作る (新しい変数は無い)。選んである物 (いまのタブ・選んだ項目) は変えない。
-// 乗せた規則と押した規則は、並べる物をそろえる (:is() の詳細度は中で最も高い物 (.ric-select option) になるので、
-// 片方だけに入れると押した色が負ける)。
+// その部品のふだんの地から作る (新しい変数は無い)。選んである物 (いまのタブ・選んだ項目) は、乗せても押しても変えない。
+// 強さの決まり (2.0.0-alpha.58): 乗せたとき・押したときの色の規則は、ここに無い物 (splitter = ACCENT_CSS と PANE_CSS、タブの
+// 文字 = TABS_CSS) も含めて、すべてクラス 1 つの強さにする (条件は :where() に入れる)。後に読むアプリの `.my { background: … }` が、
+// 乗せても押しても残る。きっかけは、アプリが赤い地に白い文字を書いたボタンに乗せると、地だけが薄い色に変わって白い文字が
+// 消えたこと (tests/browser/uiHoverStrength.test.ts)。
+// ふだんの色の規則とも同じ強さなので、並ぶ順で決まる: ふだん → 乗せた → 押した の順に書く。
 //   1. ふだんの地が無い物: 乗せて 10%、押して 18%。
 //   2. 入力欄の地と枠を持つ物 (ふつうのボタン・入力欄・select・textarea・色): 地を 8% 濃く、枠を薄い文字の色に。
 //      ふつうのボタンは押して 16%。枠の無い物 (1) は地だけ (メニューの中で項目に枠が出ると重く見えるため)。
@@ -222,15 +227,15 @@ const AWAY = (percent: number): string => {
   return `color-mix(in srgb, color(from color-mix(in xyz-d65, color(from currentColor xyz-d65 y 0 0), color(from var(--ric-color-accent) xyz-d65 0 y 0)) xyz-d65 clamp(0, ${pick}, .9505) clamp(0, ${pick}, 1) clamp(0, ${pick}, 1.089)) ${percent}%, var(--ric-color-accent))`;
 };
 const HOVER_CSS = (): string => `
-:is(.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-tweak-row, .ric-checkbox, .ric-radio, .ric-select option):hover:not(:disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-tabs__tab--active, .ric-button--primary, :checked) { background-color: color-mix(in srgb, currentColor 10%, transparent); }
-:is(.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-checkbox, .ric-radio, .ric-select option):active:not(:disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-tabs__tab--active, .ric-button--primary) { background-color: color-mix(in srgb, currentColor 18%, transparent); }
-:is(.ric-button:not(.ric-button--ghost, .ric-button--link, .ric-button--primary, .ric-menu__item), .ric-input, .ric-select, .ric-textarea, .ric-color__picker):hover:not(:disabled) { background-color: color-mix(in srgb, currentColor 8%, var(--ric-color-control)); border-color: var(--ric-color-fg-muted); }
-.ric-button:not(.ric-button--ghost, .ric-button--link, .ric-button--primary, .ric-menu__item):active:not(:disabled) { background-color: color-mix(in srgb, currentColor 16%, var(--ric-color-control)); }
-.ric-button--primary:hover:not(:disabled) { background-color: color-mix(in srgb, currentColor 14%, var(--ric-color-accent)); }
-.ric-button--primary:active:not(:disabled) { background-color: color-mix(in srgb, currentColor 24%, var(--ric-color-accent)); }
+:is(.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-tweak-row, .ric-checkbox, .ric-radio, .ric-select :where(option)):where(:hover:not(:disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-tabs__tab--active, .ric-button--primary, :checked)) { background-color: color-mix(in srgb, currentColor 10%, transparent); }
+:is(.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-checkbox, .ric-radio, .ric-select :where(option)):where(:active:not(:disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-tabs__tab--active, .ric-button--primary, :checked)) { background-color: color-mix(in srgb, currentColor 18%, transparent); }
+:is(.ric-button:where(:not(.ric-button--ghost, .ric-button--link, .ric-button--primary, .ric-menu__item)), .ric-input, .ric-select, .ric-textarea, .ric-color__picker):where(:hover:not(:disabled)) { background-color: color-mix(in srgb, currentColor 8%, var(--ric-color-control)); border-color: var(--ric-color-fg-muted); }
+.ric-button:where(:not(.ric-button--ghost, .ric-button--link, .ric-button--primary, .ric-menu__item)):where(:active:not(:disabled)) { background-color: color-mix(in srgb, currentColor 16%, var(--ric-color-control)); }
+.ric-button--primary:where(:hover:not(:disabled)) { background-color: color-mix(in srgb, currentColor 14%, var(--ric-color-accent)); }
+.ric-button--primary:where(:active:not(:disabled)) { background-color: color-mix(in srgb, currentColor 24%, var(--ric-color-accent)); }
 @supports (color: color(from currentColor xyz-d65 x y z)) {
-  .ric-button--primary:hover:not(:disabled) { background-color: ${AWAY(18)}; }
-  .ric-button--primary:active:not(:disabled) { background-color: ${AWAY(32)}; }
+  .ric-button--primary:where(:hover:not(:disabled)) { background-color: ${AWAY(18)}; }
+  .ric-button--primary:where(:active:not(:disabled)) { background-color: ${AWAY(32)}; }
 }`;
 
 // ── 押している間だけ 1px 沈む (PRESS_CSS) ──
@@ -391,8 +396,8 @@ const TABS_CSS = (): string => `
 .ric-tabs { display: flex; flex-direction: column; gap: var(--ric-space); inline-size: 100%; }
 .ric-tabs__bar { display: flex; flex-wrap: wrap; box-shadow: inset 0 -1px var(--ric-color-border); }
 .ric-tabs__tab { white-space: nowrap; }
-.ric-tabs__tab:not(.ric-tabs__tab--active) { color: color-mix(in srgb, var(--ric-color-fg-muted) 70%, currentColor); }
-.ric-tabs__tab:hover:not(.ric-tabs__tab--active) { color: var(--ric-color-fg); }
+.ric-tabs__tab:where(:not(.ric-tabs__tab--active)) { color: color-mix(in srgb, var(--ric-color-fg-muted) 70%, currentColor); }
+.ric-tabs__tab:where(:hover:not(.ric-tabs__tab--active)) { color: var(--ric-color-fg); }
 .ric-tabs__tab--active { font-weight: 600; box-shadow: inset 0 -2px; border-end-start-radius: 0; border-end-end-radius: 0; }
 .ric-tabs__panel { flex: 1; min-block-size: 0; overflow: auto; }
 .ric-tabs--pill .ric-tabs__bar { align-self: start; gap: 2px; padding: 2px; border-radius: calc(var(--ric-radius) + 2px); background: color-mix(in srgb, currentColor 10%, transparent); box-shadow: none; }
@@ -518,8 +523,8 @@ const PANE_CSS = (): string => `
 .ric-splitter--horizontal > .ric-splitter__divider { cursor: col-resize; block-size: auto; }
 .ric-splitter--vertical > .ric-splitter__divider { cursor: row-resize; inline-size: auto; }
 .ric-splitter--collapsed > .ric-splitter__divider { cursor: pointer; }
-.ric-splitter__divider:hover, .ric-splitter__divider--dragging { background: var(--ric-color-accent); }
-.ric-splitter__toggle { position: absolute; padding: 1.25em 0; min-inline-size: 2.05em; border-radius: 9em; background-color: var(--ric-color-bg); font-size: .7em; color: var(--ric-color-fg-muted); opacity: 0; transition: opacity var(--ric-duration), background-color calc(var(--ric-duration) / 2), color calc(var(--ric-duration) / 2); }
+.ric-splitter__divider:where(:hover), .ric-splitter__divider--dragging { background: var(--ric-color-accent); }
+.ric-splitter__toggle { position: absolute; padding: 1.25em 0; min-inline-size: 2.05em; border-radius: 9em; font-size: .7em; opacity: 0; transition: opacity var(--ric-duration), background-color calc(var(--ric-duration) / 2), color calc(var(--ric-duration) / 2); }
 .ric-splitter--vertical > .ric-splitter__divider > .ric-splitter__toggle { padding: 0 1.25em; min-block-size: 2.05em; }
 .ric-splitter:hover > .ric-splitter__divider > .ric-splitter__toggle, .ric-splitter__toggle:focus-visible { opacity: 1; }
 .ric-scroll-pane { min-block-size: 0; scrollbar-width: thin; }
@@ -540,8 +545,8 @@ const PANE_CSS = (): string => `
 // Markdown エディタ (ricdom/md-editor の CSS もここ。CSS は 1 枚): 色を付けた写し (mirror) の上に、文字が透明な textarea を
 // 重ねる。文字は -webkit-text-fill-color で透明にする (color を透明にすると、文字色から作る線とカーソルも消えるため)。
 // 透明にするのは、写しがあるときだけ (:has。2.0.0-alpha.57)。写しを置かないとき (highlight: 'none' と、上限を超えた本文) は、
-// ふつうの textarea に見える。このセレクタの強さは、マウスを乗せたときの textarea の地 (HOVER_CSS) に勝つために
-// 要る (alpha.56 までは負けて、乗せると写しが隠れ、文字が消えた)。地を transition しないのは、薄れていく間、下の写しが隠れるため。
+// ふつうの textarea に見える。このセレクタの強さは、アプリが `.ric-textarea { background: … }` を書いても写しを隠さないため
+// (地が付くと、文字が透明なので何も見えなくなる)。地を transition しないのは、薄れていく間、下の写しが隠れるため。
 // 写しと textarea の折り返しが 1px でもずれるとカーソルと表示が食い違うので、トークンの色分けは color・background・
 // text-decoration・text-shadow・border-radius だけを使う (字の幅を変える font-weight などは使わない。太字は text-shadow の縁取り)。
 // `.ric-md-editor` を flex の縦並びにするのは、textarea の下にできる行の隙間をなくすため (2.0.0-alpha.17、App-C 追報 4)。

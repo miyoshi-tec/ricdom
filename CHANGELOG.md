@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.58] — `title` on the whole component; your colors stay under the pointer
+
+### Who needs to change code
+
+Most apps: nothing. Check these if they apply:
+
+- **Code that gives `title` to `uiCheckbox`, `uiRange`, `uiColor`, an option of `uiRadiobutton` or
+  `createUiMdEditor`** (and their `bind…`). It is on the outermost element, as up to `2.0.0-alpha.56`
+  (for `createUiMdEditor` this is new). Check selectors such as `input[title]`. A slider or color field that only
+  `title` named needs `aria-label`; a description for screen readers goes in `aria-description`.
+- **CSS that gives a component its own `background` or `border-color`.** It now also applies under the
+  pointer and while pressed, where the component's own color took over before. If you want a color
+  change there, write `.my-button:hover { … }` and `.my-button:active { … }`; one class is enough.
+  Selectors made longer to win over the component's hover color can be shortened.
+
+### Changed
+
+- **`title` goes to the outermost element, with `class`, `style` and `key`** (SPEC §10.5). On the
+  `<input>`, where `2.0.0-alpha.57` put it, the hint showed on the box or circle only and not on the
+  text, and it did not name a checkbox without text.
+- **The colors under the pointer and while pressed have the strength of one class**, like the other
+  rules of a component. They needed up to four, and a button with a red background and white text
+  turned white under the pointer. Controls without colors of your own look as before.
+  The text color of a tab that is not selected has this strength too, so a `color` you gave to
+  `.ric-tabs__tab` now applies.
+
+### Fixed
+
+- The selected item of an open `uiSelect` keeps its accent background while it is pressed; its text
+  could not be read (browsers with `appearance: base-select`).
+
+### Size
+
+Gzip, bytes: `ricdom.iife.min.js` 5,757 → 5,763, `ricdom-ui.iife.min.js` 25,031 → 25,077,
+`ricdom-ui.css` 6,160 → 6,175, `ricdom-md-editor.iife.min.js` 5,790 → 5,800.
+
 ## [2.0.0-alpha.57] — calling draws, assigning changes; one name per element; number fields hold numbers
 
 The breaking changes planned before `2.0.0`, in one release. What stays compatible from `2.0.0` on is

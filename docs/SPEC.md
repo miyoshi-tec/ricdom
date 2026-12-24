@@ -1826,7 +1826,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 ricdom is in alpha, so the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.57/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
@@ -1850,9 +1850,13 @@ strictly needs (e.g. `.ric-tabs__tab--active`). Two rules use `!important`:
 (§10.3, reduced motion). Up to `2.0.0-alpha.54` the items of a menu had
 `display: flex !important`. Overriding any other rule from your own
 stylesheet loaded after `ricdom-ui.css` (or after the `<style>` that `injectStyles()` inserts)
-needs no more specificity than the rule itself. The colors under the pointer and while pressed are
-stronger: a `background` that you give to a control with one class is replaced while the pointer is on
-it. Give the color for `:hover` and `:active` too, with a selector of four classes, or as `style`.
+needs no more specificity than the rule itself.
+
+The colors under the pointer and while pressed have the strength of one class too (`2.0.0-alpha.58`;
+until then they needed up to four classes). So a `background` that you give to a control with one class
+stays while the pointer is on it and while it is pressed, and the control then shows no color change of
+its own; it still moves down by 1px while pressed. For a color change, write it: `.danger:hover { … }`
+and `.danger:active { … }`, in this order.
 
 ### FACT: the browsers that `ricdom-ui.css` needs (`2.0.0-alpha.55`)
 
