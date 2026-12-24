@@ -40,9 +40,7 @@ type RicNode = string | number | null | false | undefined | RicElementNode | Ric
 
 - `string` / `number` render as a text node.
 - `null`, `false`, `undefined`, and empty arrays render as nothing (**invisible**). Arrays
-  are flattened at any depth, and their invisible members are dropped before diffing
-  (`2.0.0-alpha.42`; before, only one level was flattened and the elements of a deeper array
-  silently disappeared).
+  are flattened at any depth, and their invisible members are dropped before diffing.
 - `RicElementNode` is a discriminated union keyed by `tag`. For a known HTML/SVG tag name,
   the object's allowed attributes are inferred from `HTMLElementTagNameMap` /
   `SVGElementTagNameMap` (so `{ tag: 'input', value: '' }` type-checks and
@@ -59,7 +57,7 @@ type RicNode = string | number | null | false | undefined | RicElementNode | Ric
 | Key | Type | Meaning |
 |---|---|---|
 | `id` | `string` | DOM `id` |
-| `class` | `string \| (string \| false \| null \| undefined)[] \| Record<string, boolean>` | Concatenated / filtered into a class list. In an array, `false`, `null`, `undefined` and `''` are left out, so `['card', s.open && 'open']` works like `cond && node` in `children` (the type accepts this since `2.0.0-alpha.52`; the `ui…` components left out these values only from `2.0.0-alpha.52` on, before that they wrote a class named `false`) |
+| `class` | `string \| (string \| false \| null \| undefined)[] \| Record<string, boolean>` | Concatenated / filtered into a class list. In an array, `false`, `null`, `undefined` and `''` are left out, so `['card', s.open && 'open']` works like `cond && node` in `children`, also in the `ui…` components |
 | `style` | `Record<string, string \| number>` | Inline style. Write an object; see the FACT below for strings |
 | `children` | `RicNode \| RicNode[]` | Child nodes. v1 called this `ctx`; v2 always calls it `children` |
 | `island` | `true` (or omitted) | See [§2.5](#25-islands) |
@@ -79,7 +77,7 @@ div({ class: 'bar' }, 'Hello', button({ onclick: save }, 'Save'));
 // → { class: 'bar', tag: 'div', children: ['Hello', { onclick: save, tag: 'button', children: ['Save'] }] }
 ```
 
-Every function follows the **call convention** `f(props?, ...children)` (`2.0.0-alpha.42`):
+Every function follows the **call convention** `f(props?, ...children)`:
 
 - The first argument is the props when it is an object that is neither an array nor an element
   node (an object with a string `tag`). Otherwise there are no props, and every argument is a child.
@@ -125,9 +123,9 @@ card({ heading: 'Settings', id: 'settings' }, 'First', 'Second');
 ### 1.3 FACT: attribute types
 
 The attributes of a tag have **one** definition, `AttrsOf<K>` (exported). Element nodes, the tag
-functions and the props of `ricdom/ui` are all derived from it (`2.0.0-alpha.42`).
+functions and the props of `ricdom/ui` are all derived from it.
 
-- **Names are the ones written in HTML / SVG**: `for` (not `htmlFor`, which wrote a meaningless
+- **Names are the ones written in HTML / SVG**: `for` (not `htmlFor`, which writes a meaningless
   `htmlfor` attribute), `http-equiv`, `accept-charset`, `class`. HTML names are not case sensitive, so
   `readOnly` and `readonly` both type-check. SVG names are case sensitive: `viewBox` only.
 - **`aria-*` takes a string or a number, not a boolean.** A boolean toggles the presence of an
@@ -143,14 +141,14 @@ functions and the props of `ricdom/ui` are all derived from it (`2.0.0-alpha.42`
 - Event handlers are typed with the event of the DOM; `ev.target` stays `EventTarget | null`, as in
   the DOM itself.
 
-### FACT: a `style` string works, and the development build asks for an object (`2.0.0-alpha.43`)
+### FACT: a `style` string works, and the development build asks for an object
 
 The form of `style` is an object, and the TypeScript types accept nothing else. A string that reaches
 ricdom at run time (`style: 'color: red; margin-top: 4px'`, from JavaScript or from data) is turned into
 that object before anything else looks at it, in tag functions, in hand-written nodes and in the props of
-components. The development build then logs one `console.info` per page with the object it made, so that
-you can paste it. `!important` in such a string is dropped: an inline style already wins over every
-ordinary rule. Before `2.0.0-alpha.43` a string threw an exception in the browser.
+components. The development build then logs a `console.info` with the object it made, so that you can
+paste it: once on the page for each of `ricdom`, `ricdom/ui` and `ricdom/md-editor`. `!important` in
+such a string is dropped: an inline style already wins over every ordinary rule.
 
 ### FACT: empty object is not invisible
 
@@ -198,28 +196,26 @@ event types the browser itself exposes as an IDL event-handler attribute (`oncli
 merely creates an inert expando property; it is never invoked, and `ricdom` has no way to
 detect this at render time (the assignment itself never throws). Passing
 `oncompositionend` as a prop to any component is therefore silent dead code, in both v1
-and v2 — this was not a regression introduced by any specific release, just an inherent
-limitation of the "reassign a property every patch" mechanism.
+and v2 — an inherent limitation of the "reassign a property every patch" mechanism.
 
 Wire these events with `addEventListener` yourself instead, after the element exists —
 via `app.refs.get(name)` (§5) once a render has put the element there, or from inside a
-part (§6) that already holds a reference to its own DOM node. `ricdom/md-
-editor`'s `createUiMdEditor` (§13) is the in-tree example: it needs a `compositionend`
+part (§6) that already holds a reference to its own DOM node. `createUiMdEditor` of
+`ricdom/md-editor` (§13) is the in-tree example: it needs a `compositionend`
 safety net for its mirror sync and does so via `textarea.addEventListener('compositionend',
 handler)`, attached/detached whenever the observed `<textarea>` element changes (the same
 place its `ResizeObserver` is attached) — not via an `oncompositionend` prop.
 
-### FACT: a function value on a non-`on*` key is never applied (2.0.0-alpha.15; DOM properties `2.0.0-alpha.45`)
+### FACT: a function value on a non-`on*` key is never applied
 
 A key that does not match the event-handler pattern (`/^on[a-z]/`) but receives a `function`
 value is **never** written to the element — neither stringified into the DOM via
 `setAttribute`, nor assigned as a DOM property when the key is one of `DOM_PROPERTY_KEYS`
-(`disabled`, `value`, `checked`, …). Nothing is set, in the first build and in every patch
-(existing behavior for other values, e.g. `null`/`undefined`, is unaffected). This is a
-deliberate guard, not a stringification edge case: a function is never a meaningful HTML
-attribute value, and assigned to a property it would act as `true` (`el.disabled = fn`
-disables the button for good). A caller who reaches this path either mistyped an
-event-handler or component-prop name (the reported case: v1's snake_case
+(`disabled`, `value`, `checked`, …). Nothing is set, in the first build and in every patch.
+This is a deliberate guard, not a stringification edge case: a function is never a
+meaningful HTML attribute value, and assigned to a property it would act as `true`
+(`el.disabled = fn` disables the button for good). A caller who reaches this path either
+mistyped an event-handler or component-prop name (for example v1's snake_case
 `transform_image_src` instead of v2's camelCase `transformImageSrc`; note that
 `on_resize_end` also lands here, since it fails `/^on[a-z]/`), or expected the function to
 be called:
@@ -233,18 +229,14 @@ uiButton({ disabled: s.busy }, 'Save')          // write the value: render runs 
 the props and children of the `create…()` parts, not for plain elements, tag functions or the
 stateless `ui…` functions, which are called anew on every render anyway.
 
-In a dev build (`isDevMode()`/`bakedDevMode`; §3, "Which build prints the development
-warnings"), this fires
-`console.warn` once per key (deduped across renders, not per element) naming the
-offending key; the warning — and the `Set` tracking which keys have already warned — is
-dead-code-eliminated from production builds via the same `bakedDevMode ?? isDevMode()`
-convention as the rest of `src/dom.ts`.
+The development build (§3, "Which build prints the development warnings") prints a
+`console.warn` that names the key, once per key (not per element or per render); the
+production build prints nothing.
 
-### FACT: `on*` handling of `null`/`undefined` (v1→v2 parity audit #16)
+### FACT: `on*` handling of `null`/`undefined`
 
-An `on*` key's value that isn't a function is **not** simply "removed" the same way a
-plain attribute is — the exact behavior differs by phase, and (confirmed by reading both
-`src/dom.ts` and v1's `src/ricdom.js`) is **identical between v1 and v2** in both phases:
+An `on*` key whose value isn't a function leaves no handler on the element. How that
+happens differs by phase, and is the same as in v1:
 
 - **Initial build**: a `function` value assigns the handler property; `null` explicitly
   assigns `null` to the property; `undefined` is skipped entirely — the property is never
@@ -252,20 +244,14 @@ plain attribute is — the exact behavior differs by phase, and (confirmed by re
   observably the same at build time).
 - **Patch (re-render)**: every `on*` key present on the next node has its property
   unconditionally reassigned as `typeof val === 'function' ? val : null` — this means an
-  `undefined` value on a re-render **actively clears a previously assigned handler**,
-  unlike a plain attribute where `undefined` is treated the same as `null` (removed).
-  This is not new v2 behavior — v1's patch function (`_patch_attributes`) has the exact
-  same `el[key] = (typeof val === 'function') ? val : null;` line.
+  `undefined` value on a re-render, like `null`, **actively clears a previously assigned
+  handler**.
 - If an `on*` key is present on the previous node but absent from the next node entirely
-  (not just `undefined` — the key itself is gone), the handler is also nulled out (both
-  versions).
+  (not just `undefined` — the key itself is gone), the handler is also nulled out.
 
-Net effect: `onclick: undefined` and omitting `onclick` altogether behave the same on the
-very first render, but differ from `onclick: undefined` on a later render replacing an
-`onclick: fn` from an earlier one — the later render **does** clear the handler. This
-asymmetry exists in both v1 and v2, so no behavior change was needed; it is documented
-here because it was flagged as unconfirmed during the v1→v2 parity audit
-(`docs/V1_PARITY_AUDIT.ja.md` #16) and is easy to assume works like a plain attribute.
+Net effect: `onclick: undefined`, `onclick: null` and omitting `onclick` altogether mean the
+same, "no handler" — on the very first render, and on a later render that replaces an
+`onclick: fn` from an earlier one.
 
 ### 2.2 Key-based reconciliation
 
@@ -275,32 +261,32 @@ the whole sibling list is reconciled by key:
 - A next child with a `key` reuses the previous DOM node that had the same `key` **and the
   same tag** (regardless of position), and is attribute/child-patched in place. With the same
   `key` and another tag, the previous node is removed and a new one is built.
-- A next child without a `key` is matched against previous **unkeyed** siblings in order,
-  by same-tag/same-kind, first-available.
+- A next child without a `key` is compared with **one** previous sibling: the first **unkeyed**
+  one that is not reused yet. If that one is of the same kind (and has the same tag), it is
+  reused; if not, a new node is built, and the later unkeyed siblings are not searched.
 - Unmatched previous entries are removed from the DOM **first**; then the next children are put
   in order: unmatched next entries are built fresh and inserted at the correct position, and a
   reused node is moved only if it is not already there.
 
-#### FACT: which elements a render takes out of the document (`2.0.0-alpha.44`, `2.0.0-alpha.52`)
+#### FACT: which elements a render takes out of the document
 
 Moving a DOM node (`insertBefore`) takes it out of the document for a moment. The element stays
 the same object, but the browser resets what depends on being connected: the scroll position of
 the element and of everything in it goes back to 0, focus is dropped (ricdom puts it back, see
-the next FACT), a text composition (IME) in progress is committed, an `<iframe>` reloads, a CSS
-animation restarts and a CSS transition in progress jumps to its end.
+the FACT about keyboard focus below), a text composition (IME) in progress is committed, an
+`<iframe>` reloads, a CSS animation restarts and a CSS transition in progress jumps to its end.
 
-Since `2.0.0-alpha.52` a reused node is moved with `Element.moveBefore()` where the browser has
-it (Chrome 133, Firefox 144; not Safari as of 2026-12). That call moves the node without taking
-it out: measured in Chromium 140, the scroll position stays, an `<iframe>` does not reload, and
-CSS animations and transitions continue. Two cases are still moved with `insertBefore`, with
-the resets above:
+A reused node is moved with `Element.moveBefore()` where the browser has it (Chrome 133,
+Firefox 144; not Safari as of 2026-12). That call moves the node without taking it out: measured
+in Chromium 140, the scroll position stays, an `<iframe>` does not reload, and CSS animations and
+transitions continue. Two cases are moved with `insertBefore`, with the resets above:
 
 - a browser without `moveBefore`;
 - a node that contains the element with keyboard focus. In Chromium 140, `moveBefore` on such a
   node keeps the focus but loses the caret of an `input`/`textarea`: typing does nothing until
   the selection is set again (Chromium 156 keeps the caret; the versions in between were not
-  measured). So that one node goes the old way, and focus and caret come back as described in
-  the next FACT.
+  measured). So that one node is moved with `insertBefore`, and focus and caret come back as
+  described in the FACT about keyboard focus below.
 
 Not measured: `moveBefore` in Firefox, and a text composition (IME) in a node that is moved.
 
@@ -313,50 +299,43 @@ So it matters which nodes a render moves:
 | the same `key` gets another tag | none; that node is replaced by a new one |
 | any other reorder (a sort, a shuffle) | some of them; not always the smallest possible number |
 
-Up to `2.0.0-alpha.43` every sibling **after** a removed one was moved (the removed node was
-taken away last, and the others were moved in front of it one by one), and a sibling that moved
-towards the end made all the ones it passed move. A `<textarea>` below a message that disappears
-lost its scroll position and committed the composition. Also up to `2.0.0-alpha.43`, a keyed node
-was reused when the tag changed: the element kept its old tag and only got the new attributes
-and children.
-
 #### FACT: `key` must be unique among siblings
 
 `key` must be unique within a single sibling list (both in the previous and the next
 children array). A duplicate `key` is treated as **unkeyed** starting from its second
-occurrence: it is matched against previous unkeyed siblings in order, by same-tag/same-kind
-(the same rule as a key-less child, §2.2 above) — it does **not** get a fresh DOM node built
-on every render, but it also loses key-based identity (position-based reuse only). A first
-occurrence of a `key` that is genuinely new (not present in the previous list, and not a
-repeat within the current pass) is unaffected and is still built fresh as usual — duplicate
-handling never steals a DOM node from an unrelated, legitimately-new keyed sibling. In a
-dev build (`NODE_ENV !== 'production'`), a duplicate `key` triggers one `console.warn` per
-render (per parent element) identifying the problem; production builds stay silent (#13,
-fixed in 2.0.0-alpha.4 — this bug was inherited from v1's identically-named algorithm).
+occurrence: it follows the rule for a child without a `key` (§2.2 above) — it does **not**
+get a fresh DOM node built on every render, but it also loses key-based identity
+(position-based reuse only). A first occurrence of a `key` that is genuinely new (not
+present in the previous list, and not a repeat within the current pass) is unaffected and is
+built fresh as usual — duplicate handling never steals a DOM node from an unrelated,
+legitimately-new keyed sibling. The development build prints one `console.warn` per parent
+element each time a render patches a sibling list with a duplicate `key` — not when the list
+is first built, and not when it is equal to the previous one; the production build stays
+silent.
 
-#### FACT: a render keeps keyboard focus when it moves elements (`2.0.0-alpha.38`)
+#### FACT: a render keeps keyboard focus when it moves elements
 
-Reordering keyed siblings moves their DOM nodes with `insertBefore`, and a browser drops
-focus from an element when it (or an ancestor) is moved. Which nodes get moved depends on the
-reorder (see the FACT above; until `2.0.0-alpha.43` moving one row to the end moved every other
-row). So before `2.0.0-alpha.38` any reorder could send focus to `<body>` — after choosing "pin" in a row menu,
-or while typing in a list that re-sorts — even when the focused row had not logically moved.
+Reordering keyed siblings moves DOM nodes. The node that contains the focused element is moved
+with `insertBefore`, and a browser drops focus from an element when it (or an ancestor) is moved
+that way. Which nodes get moved depends on the reorder (see the FACT about moved elements above),
+so this can happen — after choosing "pin" in a row menu, or while typing in a list that
+re-sorts — even when the focused row has not logically moved.
 
-Each render now remembers `document.activeElement` before it patches and, after it has patched,
-focuses that element again (`focus({ preventScroll: true })`) when all of these hold:
+Each render therefore remembers `document.activeElement` before it patches and, after it has
+patched, focuses that element again (`focus({ preventScroll: true })`) when all of these hold:
 
 - focus is on `<body>` now (if the app or a component moved focus to another element during
   the render, that choice is kept);
 - it was on some other element before;
 - that element is still in the document (an element the render removed is not focused again,
-  and focus stays on `<body>` as before).
+  and focus stays on `<body>`).
 
 The text selection inside an `input`/`textarea` survives, because the element keeps it. The
 editing guard (§2.4) treats the remembered element as focused during the patch, so text the
 user is typing in a moved row is not overwritten by state. What is **not** kept is what the
 browser resets on a move regardless of focus: in the moved node an `<iframe>` reloads and a CSS
 animation restarts (the node with focus is moved with `insertBefore` in every browser, see the
-FACT above). The events of the move also still happen: in Chromium the element gets `blur` /
+FACT above). The events of the move also happen: in Chromium the element gets `blur` /
 `focusout` when it is moved (preceded by `change`, if it is an input with text typed since it
 got focus) and then `focus` / `focusin` when focus is put back. Handlers that act on `blur` or
 `change` (for example "commit on blur") run when their row is reordered.
@@ -384,24 +363,23 @@ subtree, but a dedicated walker still re-applies these five keys).
 
 While an `input`/`textarea`/`select` element **is** `document.activeElement`, its `value`
 is exempted from `FORCE_REAPPLY`. This prevents an unrelated state change elsewhere in the
-app from re-rendering and clobbering what the user is mid-typing (this was a real,
-user-visible bug in v1 that only had a local fix inside one widget; in v2 it is a core
-rule that applies everywhere). The exemption is scoped to `value` only — `checked`,
-`selected`, and scroll position are still force-reapplied, since drift there does not
-destroy in-progress keystrokes. Once the element loses focus, the next render re-syncs
-`value` normally. An element that had focus when the render began, and lost it only because
-the render moved it, still counts as focused for this rule (`2.0.0-alpha.38`, §2.2).
+app from re-rendering and clobbering what the user is mid-typing. It is a core rule that
+applies everywhere (v1 had it inside one widget only). The exemption is scoped to `value`
+only — `checked`, `selected`, and scroll position are still force-reapplied, since drift
+there does not destroy in-progress keystrokes. Once the element loses focus, the next render
+re-syncs `value` normally. An element that had focus when the render began, and lost it only
+because the render moved it, still counts as focused for this rule (§2.2).
 A render that puts `inert` on an element that contains the focused element calls `blur()` on it
-at the end of that render, after the page is updated (`2.0.0-alpha.54`, §10.3 closed content); only
-elements whose `inert` changed from the previous render are checked.
+at the end of that render, after the page is updated (§10.3 closed content); only elements whose
+`inert` changed from the previous render are checked.
 
-**Consequence for programmatic insertion while focused (App-C, one of pilots 5-7,
-2.0.0-alpha.8)**: because the guard makes the live DOM authoritative for `value` while an
-element is focused, a state-driven write to that element's `value` (e.g. pasting an image
-→ inserting Markdown, or a drag-and-drop handler that wants to splice text in) has no
-effect as long as focus stays there — the next render sees the guard and skips reapplying
-`value`, so nothing appears to happen. This isn't a bug to work around; it follows directly
-from the rule above. Do the insertion against the **element**, not the state — e.g.
+**Consequence for programmatic insertion while focused**: because the guard makes the live
+DOM authoritative for `value` while an element is focused, a state-driven write to that
+element's `value` (e.g. pasting an image → inserting Markdown, or a drag-and-drop handler
+that wants to splice text in) has no effect as long as focus stays there — the next render
+sees the guard and skips reapplying `value`, so nothing appears to happen. This isn't a bug
+to work around; it follows directly from the rule above. Do the insertion against the
+**element**, not the state — e.g.
 `el.setRangeText(text, start, end, 'end')` or `el.value = ...` plus restoring
 `el.selectionStart`/`el.selectionEnd` — and write the same resulting value into state at
 the same time, so state and DOM already agree. The guard will not clobber it on the next
@@ -409,10 +387,10 @@ render (it's exempting `value` precisely because the DOM is already right), and 
 element blurs, state and DOM must already match — there is no separate blur-time
 reconciliation step.
 
-**Interaction with dialog initial focus (App-E, pilot 8, 2.0.0-alpha.9)**: for a dialog whose
-body starts with a focusable `textarea`/`input`/`select`, §10.3.1c's default initial focus
-lands there the instant it opens, so this guard is already active from that first render —
-a state-driven write to that field's `value` is silently skipped until it loses focus.
+**Interaction with dialog initial focus**: for a dialog whose body starts with a focusable
+`textarea`/`input`/`select`, §10.3.1c's default initial focus lands there right after the
+render that opens it, so this guard is active from the next render on — a state-driven write
+to that field's `value` is silently skipped until it loses focus.
 
 ### 2.5 Islands
 
@@ -424,12 +402,11 @@ it for control of that subtree. v1 used *omitting* the `ctx` key as an implicit 
 signal; v2 requires the explicit `island: true` flag, because in a typed tree simply
 forgetting to write `children` would otherwise silently turn a node into an island.
 
-An element can stop and start being an island (`2.0.0-alpha.53`). While it is one, its children
-stay as ricdom last drew them, and the `children` given with `island: true` are not drawn. When it
-stops being one, ricdom compares the new children with the ones it drew before the element became
-an island; an element built as an island is compared with none. ricdom-ui's closed parts use this
-for their content (§10.3, closed content). Up to `2.0.0-alpha.52`, an element that stopped being
-an island was compared with the `children` given while it was one.
+An element can stop and start being an island. While it is one, its children stay as ricdom last
+drew them, and the `children` given with `island: true` are not drawn. When it stops being one,
+ricdom compares the new children with the ones it drew before the element became an island; an
+element built as an island is compared with none. ricdom-ui's closed parts use this for their
+content (§10.3, closed content).
 
 ### 2.6 `<select>`
 
@@ -437,17 +414,15 @@ Because a browser ignores a `<select>`'s `value` assignment until it has at leas
 `<option>` child, `value` is re-applied a second time immediately after all child
 `<option>` elements exist in the DOM — in **both** the build path (`buildDomNode`, after
 appending children) and the patch path (after `patchChildren` has grown or changed the
-option list, at both patch call sites — keyed and positional reconciliation). This matters specifically for a render
-that both adds new `<option>`s *and* points `value` at one of them in the same render: the
-patch path applies attributes before children, so the first `value` assignment is ignored
-(the option doesn't exist yet); without the post-`patchChildren` re-apply, the browser is
-left as if `value` had never been set at all (falling back to its own "select the first
-option" default, or staying on the previously selected option) — fixed in 2.0.0-alpha.15.
-Consumers never need to work around option/value construction order themselves, in either
-path. As with any other `value` write, this re-apply still honors the editing guard (§2.4):
-while the `<select>` is `document.activeElement`, it is not force-corrected.
+option list, in keyed and in positional reconciliation). This matters specifically for a
+render that both adds new `<option>`s *and* points `value` at one of them: the patch path
+applies attributes before children, so the first `value` assignment is ignored (the option
+doesn't exist yet), and it is the second one that selects the option. Consumers never need
+to work around option/value construction order themselves, in either path. As with any other
+`value` write, this re-apply still honors the editing guard (§2.4): while the `<select>` is
+`document.activeElement`, it is not force-corrected.
 
-**`<selectedcontent>` is kept current (`2.0.0-alpha.35`).** `<selectedcontent>` is the standard
+**`<selectedcontent>` is kept current.** `<selectedcontent>` is the standard
 HTML element into which the browser copies the content of the selected `<option>` (the content
 of the closed box of an `appearance: base-select` select; `uiSelect` uses it, §10.1). The
 browser copies when the selection changes and when `value`/`selectedIndex` is assigned — *not*
@@ -495,21 +470,19 @@ Every method that changes an array in place (`push`, `pop`, `shift`, `unshift`, 
 the state, because they assign through the same Proxy. Reading (`map`, `filter`, `indexOf`, `for…of`,
 `JSON.stringify` …) is not a change. The elements themselves are not wrapped: `s.users[0]` is the
 object you put there, so `indexOf`, `includes`, `===`, a `Set` or `Map` key and `structuredClone`
-work with it, in both builds (`2.0.0-alpha.49`; the FACT below).
+work with it, in both builds. `structuredClone(s.list)` itself throws, in both builds: `s.list` is
+the Proxy (see "handing data outside the app" below).
 
-Changed in `2.0.0-alpha.47`: until `2.0.0-alpha.46` an array placed directly in the state was the one
-exception, and nothing inside it was tracked (`s.list.push(x)` and `s.list[0] = x` rendered
-nothing). Code written for that rule renders the same as before: it assigned something tracked
-after changing an array (the canon below). Two things changed for it. Reading a large array placed
-directly in the state goes through the Proxy (about 70 ns more per element in Chromium, about 7 ms
-for 100,000 elements read once per render). And `structuredClone(s.list)` throws in the
-production build as well (the FACT below). Put a large array that the screen does not change in place under `ignore`, or one
-level deeper (`s.chart.points`), to read it at full speed. `Map`, `Set`, `Date`, DOM elements and other built-in objects
-are stored as they are: their methods work, and a change made through them is not tracked, so
-replace the value (`s.picked = new Set(s.picked).add(id)`). Until `2.0.0-alpha.41` calling a
-method of one, such as `s.picked.has(id)`, threw a `TypeError`. An instance of your own class is
-tracked like a plain object, one level deep. Assigning a property always schedules a render, also
-when the value is the same.
+Reading a large array placed directly in the state goes through the Proxy (about 70 ns more per
+element in Chromium, about 7 ms for 100,000 elements read once per render). Put a large array that
+the screen does not change in place under `ignore`, or one level deeper (`s.chart.points`), to read
+it at full speed.
+
+`Map`, `Set`, `Date`, DOM elements and other built-in objects are stored as they are: their methods
+work, and a change made through them is not tracked, so replace the value
+(`s.picked = new Set(s.picked).add(id)`). An instance of your own class is tracked like a plain
+object, one level deep. Assigning a property always schedules a render, also when the value is the
+same.
 
 ### Canon: shallow-copy replacement
 
@@ -517,29 +490,28 @@ To change something two or more levels deep, replace the shallow-copied parent:
 
 ```js
 app.user = { ...app.user, address: { ...app.user.address, city: 'x' } };
-app.users[i] = { ...app.users[i], name: 'x' };   // one row of a list (2.0.0-alpha.47)
+app.users[i] = { ...app.users[i], name: 'x' };   // one row of a list
 ```
 
-This is the canon for deep updates — there is no `watch()` /
-`effect()` helper, no deep-Proxy mode and no option to set the depth (an option was measured and
-not adopted in `2.0.0-alpha.47`: wrapping the elements of an array breaks `indexOf` and `===` on
-them). It keeps the reactivity system's cost bounded
-regardless of state shape, and keeps "why didn't this re-render" answerable by one rule.
+This is the canon for deep updates — there is no `watch()` / `effect()` helper, no deep-Proxy mode
+and no option to set the depth (wrapping the elements of an array would break `indexOf` and `===`
+on them). It keeps the reactivity system's cost bounded regardless of state shape, and keeps "why
+didn't this re-render" answerable by one rule.
 
-### FACT: every message starts with `ricdom: ` and is in English (`2.0.0-alpha.46`)
+### FACT: every message starts with `ricdom: ` and is in English
 
 Everything ricdom writes to the console starts with `ricdom: ` and is written in English, like
 the documents: the errors, which both builds print, and the warnings, which only the development
 build prints. Two warnings are the exception and print in every build: `ricdom-ui.css does not seem
-to be loaded` (§9) and the highlight.js hint of `uiMdPre` / `uiCodePre` (§10.4). A test or a log
-filter can pick ricdom's messages by that prefix. The wording of a
-message is not part of the API and can change between versions.
+to be loaded` (§9) and the highlight.js hint of `uiMdPre` / `uiCodePre` (§10.4). One error is
+printed by the development build only: `render returned undefined`. A test or a log filter can pick
+ricdom's messages by that prefix. The wording of a message is not part of the API: it can change
+between versions, and for a child that is not a node the production build prints a shorter one.
 
-Up to `2.0.0-alpha.45` most messages were in Japanese, and three prefixes were in use (`RicDOM:`,
-`RicDOM UI:`, `ricdom:`). The command line tool `ricdom-icon` and the errors thrown by
-`svgToDescriptor` (prefix `svgToDescriptor:`) are in English too.
+The command line tool `ricdom-icon` and the errors thrown by `svgToDescriptor` (prefix
+`svgToDescriptor:`) are in English too.
 
-### FACT: what you read and what you store (`2.0.0-alpha.49`)
+### FACT: what you read and what you store
 
 Two rules, the same in the development and the production build:
 
@@ -568,16 +540,9 @@ marks its data, a physics engine that moves its bodies) schedules a render on ev
 is given `s.x`, and one that writes while `render` runs makes the renders follow each other without
 end. Give it the plain object (next FACT).
 
-Changed in `2.0.0-alpha.49`: until then the development build returned what is below the first
-level wrapped in a second Proxy, to warn about an assignment there that no render followed
-(`…was not followed by a redraw in the same task`), and it unwrapped every assigned value, at every
-depth, back to the original objects. `s.users.indexOf(obj)`, `s.users[0] === obj` and
-`structuredClone(s.users[0])` therefore gave different results in the two builds, and an assignment
-in the development build took time in proportion to its size (47 ms for an array of 100,000
-objects). The production build replaced a Proxy by its original only when the Proxy itself was
-assigned (from `2.0.0-alpha.47`: `s.hist.push(s.cur)` stored `cur`, `[...s.hist, s.cur]` stored the
-Proxy). All of this is gone. An assignment below the first level is plain JavaScript that does not
-reach ricdom; the rule is the one at the top of this section.
+An assignment below the first level that does not go through such a Proxy is plain JavaScript: it
+does not reach ricdom, nothing renders, and neither build prints a warning. The rule is the one at
+the top of this section.
 
 ### FACT: handing data outside the app
 
@@ -615,39 +580,34 @@ state. `JSON.stringify(app)` works and leaves the parts out (§6, "saving the st
 
 The development build prints warnings (a prop that does not exist, two siblings with the same key,
 …); the production build prints none of them and does not contain their code (except the two in
-the FACT above). Which build counts as the development build depends on the distribution format
-(`2.0.0-alpha.10`, fixing a gap found while auditing the shipped `.iife.min.js`):
+the FACT above). Which build counts as the development build depends on the distribution format:
 
 - **`dist/ricdom.iife.min.js`** (the production `<script src>` build) has a build-time
   constant `__RICDOM_DEV__` statically inlined to `false`, which removes the warnings by
-  dead-code elimination — they cost nothing in the shipped bundle. Before
-  2.0.0-alpha.10, only `process.env.NODE_ENV` was inlined, but the surrounding
-  `typeof process === 'undefined'` guards were not — so in a plain browser with no
-  `process` global (the primary target of a `<script src>` build), those guards stayed true
-  at runtime and the warning code shipped active in "production" despite the intent.
+  dead-code elimination — they cost nothing in the shipped bundle.
 - **`dist/ricdom.iife.js`** (the dev `<script src>` build, alongside the minified one) has
   `__RICDOM_DEV__` inlined to `true`, so the warnings are always active — this is the build to
   use while you write a page with `<script>` tags, and the one the examples in the documents
-  load (`2.0.0-alpha.51`). To publish, add `.min` to the file name; the behaviour is the same.
-- **Two files of different versions** (`2.0.0-alpha.51`): when `ricdom.iife.js` or
-  `ricdom-ui.iife.js` is loaded, it compares `ricdom.version` with `ricdomUI.version` and, if
-  both are there and differ, warns once: `ricdom: ricdom is 2.0.0-alpha.50 and ricdom/ui is
-  2.0.0-alpha.51. Load the same version of both files.` The check runs in the file that is
-  loaded second. So two development files are reported in either order, and so is a development
-  file loaded after a `.min` file. Not reported: a `.min` file loaded after a development file,
-  and two `.min` files (the code is not in them). The ESM/CJS builds do not check: both come
-  from one package. `ricdom-md-editor` has no `version` and is not compared.
+  load. To publish, add `.min` to the file name; the behaviour is the same.
+- **Two files of different versions**: when `ricdom.iife.js` or `ricdom-ui.iife.js` is loaded, it
+  compares `ricdom.version` with `ricdomUI.version` and, if both are there and differ, warns once:
+  `ricdom: ricdom is 2.0.0 and ricdom/ui is 2.0.1. Load the same version of both files.` The check
+  runs in the file that is loaded second. So two development files are reported in either order,
+  and so is a development file loaded after a `.min` file. Not reported: a `.min` file loaded after
+  a development file, and two `.min` files (the code is not in them). The ESM/CJS builds do not
+  check: both come from one package. `ricdom-md-editor` has no `version` and is not compared.
 - **ESM/CJS** (the `import`/`require` entry points) do not inline `__RICDOM_DEV__`; they
   defer to whatever `process.env.NODE_ENV` your bundler (Vite, webpack, etc.) substitutes,
   matching the convention used by React and other major libraries.
-- Loading the ESM build directly with **no bundler** (a plain `<script type="module">` import
-  of `dist/index.js`, or from `esm.sh` or another CDN) has neither `__RICDOM_DEV__` nor a `process`
-  global, so it falls back to dev mode (warnings on) — the library treats "can't tell" as
+- Loading the ESM file itself with **no bundler** (a plain `<script type="module">` import of
+  `dist/index.js`, from your server or from jsDelivr or unpkg) has neither `__RICDOM_DEV__` nor a
+  `process` global, so it falls back to dev mode (warnings on) — the library treats "can't tell" as
   dev mode rather than silently hiding the problem.
+- A CDN that builds the module itself decides for you: `esm.sh` and jsDelivr's `/+esm` URLs serve a
+  production build, without the warnings. On `esm.sh`, `?dev` at the end of the URL gives the
+  development build.
 
-Reading and assigning cost the same in both builds (`2.0.0-alpha.49`). Until then every read below
-the first level went through a second Proxy in the development build (40,000 such reads took about
-24 ms with `.iife.js` and 9.5 ms with `.iife.min.js` in jsdom).
+Reading and assigning cost the same in both builds.
 
 ### `ignore`
 
@@ -691,27 +651,22 @@ single render.
   immediately**. Use it when you need "definitely rendered by the time this line returns"
   and don't care whether anything was actually pending. A `renderNow()` called while the app is
   drawing (from an event that the drawing caused, such as a `blur`) draws right after that drawing
-  ends, not inside it (`2.0.0-alpha.54`; up to `2.0.0-alpha.53` it drew inside it, and the page
-  could stay out of step with the state). If every drawing calls it again (a `renderNow()` in
-  `render`), ricdom draws 10 times in a row, then leaves the rest to the next frame and warns in
-  the development build.
+  ends, not inside it. If every drawing calls it again (a `renderNow()` in `render`), ricdom draws
+  10 times in a row, then leaves the rest to the next frame and warns in the development build.
 - `app.nextRender()` returns a `Promise<void>` that resolves once the **next scheduled
   render actually completes**. If no render is currently scheduled, the promise waits until
   there is one — it observes a render, it does not force one. `app.unmount()` ends it too, and a
-  call after `unmount()` ends soon (`2.0.0-alpha.56`; before, both waited forever). Use it in tests/E2E code
-  that needs to await "the DOM has caught up with a state change I just made," not as a
-  general-purpose "wait a tick."
+  call after `unmount()` ends soon. Use it in tests/E2E code that needs to await "the DOM has
+  caught up with a state change I just made," not as a general-purpose "wait a tick."
 
 ### FACT: hidden tabs throttle both halves of the backstop
 
-A hidden/backgrounded tab (or any document where `document.hasFocus() === false`) does not
-just stop `requestAnimationFrame` — most browsers also throttle `setTimeout` in that state,
-typically to no faster than about once per second. The 200ms backstop described above is
-still armed and will still eventually fire, but "eventually" can mean up to ~1s in a hidden
-tab, not 200ms. A test (or any code) that needs the DOM to reflect a state change
-immediately, regardless of tab visibility/focus, should call `app.renderNow()` rather than
-waiting on a timer — `nextRender()`/a bare `setTimeout` wait is not reliable under
-throttling.
+A hidden/backgrounded tab does not just stop `requestAnimationFrame` — most browsers also throttle
+`setTimeout` in that state, typically to no faster than about once per second. The 200ms backstop
+described above is still armed and will still eventually fire, but "eventually" can mean up to ~1s
+in a hidden tab, not 200ms. A test (or any code) that needs the DOM to reflect a state change
+immediately, regardless of tab visibility, should call `app.renderNow()` rather than waiting on a
+timer — `nextRender()`/a bare `setTimeout` wait is not reliable under throttling.
 
 ### FACT: the "2 rAF rule"
 
@@ -742,7 +697,7 @@ out of `state` lets `S` be inferred cleanly from the `state` argument, so the `s
 your `render` callback receives is fully typed with no manual type annotation and no
 self-referential generic. `portalTo` (§7) is the only option.
 
-### FACT: an option `createApp` does not have is reported (`2.0.0-alpha.45`)
+### FACT: an option `createApp` does not have is reported
 
 `options` is not passed on anywhere, so a name it does not have would do nothing at all. The
 development build logs one `console.warn` per such name, with the names that exist
@@ -750,13 +705,13 @@ development build logs one `console.warn` per such name, with the names that exi
 `createApp` logs `console.error` — in both builds — and uses the auto portal (§7); it does not
 throw.
 
-### FACT: parts in `state` are registered before the first render (`2.0.0-alpha.45`)
+### FACT: parts in `state` are registered before the first render
 
 A part (§6: a dialog, a toast, …) placed on the first level of `state` is registered **once,
 immediately before the first render** — after the app and its portal (§7) exist, but before
 `render` is called for the first time. The first `render` call can therefore draw it, and what
 it puts into the portal (a dialog made with `open: true`) is on the page when `createApp`
-returns — no placeholder branch, no second render:
+returns — no placeholder branch, no waiting for a second render:
 
 ```js
 const app = createApp(
@@ -781,10 +736,11 @@ appears with the next render. Parts are **not** registered when `createApp` retu
   and retries resolution then (this covers the common case of a `<script>` running in
   `<head>` before `<body>` has parsed). While waiting, the returned handle already behaves
   like a normal `App<S>` for reading/writing state (backed by a temporary Proxy over your
-  state object) — `render`, `renderNow()`/`unmount()` are no-ops and `nextRender()` never
-  resolves, until the target resolves. Parts in the state (§6) are registered at that moment,
-  including those assigned while waiting; until then they are unregistered parts, and calling
-  one logs the error described in §6.
+  state object), but `renderNow()` and `unmount()` do nothing, assigning `app.render` has no
+  effect (the `render` given to `createApp` is the one that draws), and a promise taken from
+  `nextRender()` never resolves, not even after the target resolves. Parts in the state (§6)
+  are registered when the target resolves, including those assigned while waiting; until then
+  they are unregistered parts, and calling one logs the error described in §6.
 - If the target still cannot be resolved (already past `DOMContentLoaded`, or resolution
   fails after waiting), `createApp` logs `console.error` and returns a **NOOP app**.
 
@@ -817,10 +773,10 @@ special behavior or logs `console.error` and refuses):
 
 **The reserved names are exactly these five**: `render`, `renderNow`, `nextRender`, `unmount`,
 `refs`. Assigning to one of the last four logs `console.error` and changes nothing; `delete` on any
-of the five is ignored. Every other name is an ordinary state key (`2.0.0-alpha.45`). The app
+of the five is ignored. Every other name is an ordinary state key. The app
 has no method for registering parts: a part is registered by placing it in the state (§6).
 
-### FACT: `unmount()` removes what the app drew (`2.0.0-alpha.45`)
+### FACT: `unmount()` removes what the app drew
 
 `app.unmount()` does four things, in this order: it cancels a scheduled render; calls `dispose()`
 on every part in the state (they stop listening on `document`, and a dialog gives the elements it
@@ -838,15 +794,13 @@ own container inside that element (§7).
 - A new `createApp` on the same `target` works.
 - **Called while the app is drawing** (in `render`, in a function given to a component, or in a
   `blur` that the drawing caused), `unmount()` takes effect when that drawing ends, and leaves the
-  same as any other `unmount()` (`2.0.0-alpha.56`; before, the rest of the drawing put elements,
-  listeners and theme attributes back). A tree that `render` returns after calling it is not drawn.
+  same as any other `unmount()`. A tree that `render` returns after calling it is not drawn.
   A `createApp` on the same `target` before that is done starts drawing right after it, in the same
   task; until then the new handle only stores what you assign.
 - It also removes the passive `touchstart` listener that `createApp` put on `target` (and, with
-  `portalTo`, on the app's container) so that iOS applies `:active` (`2.0.0-alpha.55`, §10.1,
-  pressed parts).
+  `portalTo`, on the app's container) so that iOS applies `:active` (§10.1, pressed parts).
 
-### FACT: `app.render = fn` is a sanctioned two-stage wiring pattern (2.0.0-alpha.8)
+### FACT: `app.render = fn` is a sanctioned two-stage wiring pattern
 
 Passing `() => null` as `createApp`'s third argument and reassigning `app.render` right
 after is not a workaround — it is the canon way to break a circular dependency between "the
@@ -888,9 +842,9 @@ A **part** is what a `create…()` function returns: `createDialog`, `createMenu
 `createTheme` (`ricdom/ui`, §8, §10.3 and §10.6) and `createUiMdEditor`
 (`ricdom/md-editor`, §13). A part keeps something between renders — whether it is open, which
 tab is selected, a scroll position, a timer, the theme — and may draw into the portal (§7). All
-of them follow the same four rules (`2.0.0-alpha.45`), and their props are read and written like
-the properties of an object (`2.0.0-alpha.46`), so what you learn from one holds for the others.
-A test reads the rules off the published types.
+of them follow the same four rules, and their props are read and written like the properties of an
+object, so what you learn from one holds for the others. A test reads the rules off the published
+types.
 
 ```js
 const app = createApp(
@@ -943,7 +897,7 @@ interface Host {
   portal: Element;                 // this app's portal element (§7)
   roots: readonly Element[];       // where this app draws: its target, and its own container inside `portalTo` (§7)
   app: App<any>;                   // the app the part was placed in
-  readonly rendering: boolean;     // true only while the app's render function is being called
+  readonly rendering: boolean;     // true only while the app draws (its render function, the parts' renderPortal)
 }
 ```
 
@@ -978,21 +932,19 @@ of failing silently.
 "Outside `render`" means an event handler, a timer, a promise, or module code after `createApp`
 — through `s` in a handler written inside `render`, through `app` elsewhere.
 
-- **Drawing never changes what a part holds** (`2.0.0-alpha.57`). What is drawn is, in this order:
-  the value given to the call in `render`, the value the part holds, the default. A prop that the
-  next draw leaves out is back to the value the part holds; `undefined` is the same as leaving it
-  out, as for the `ui…` functions, and `null` is a value. `s.tabs.variant` reads the value the part
-  holds, never the one given to a draw. Until `2.0.0-alpha.56` a prop or child given in `render` was
-  stored and stayed for later draws, also at the other places of the same part.
+- **Drawing never changes what a part holds.** What is drawn is, in this order: the value given to
+  the call in `render`, the value the part holds, the default. A prop that the next draw leaves out
+  is back to the value the part holds; `undefined` is the same as leaving it out, as for the `ui…`
+  functions, and `null` is a value. `s.tabs.variant` reads the value the part holds, never the one
+  given to a draw.
 - **What the part holds stays until you assign**, settings and state alike. A `title` given once is
   used by every later draw.
-- **A call with props or children where nothing is drawn is an error and changes nothing**
-  (`2.0.0-alpha.57`): outside `render` (`s.dlg({ open: true })` in a handler, logged at every call),
-  and in `render` for a part that has no place on the page (logged once per part). Both builds log
+- **A call with props or children where nothing is drawn is an error and changes nothing**: outside
+  `render` (`s.dlg({ open: true })` in a handler, logged at every call), and in `render` for a part
+  that has no place on the page (logged once per part). Both builds log
   `a createDialog() component was called with props or children outside render. Nothing changes. To
-  change it, assign: s.key.prop = …`. Until `2.0.0-alpha.56` such a call changed the part (deprecated
-  since `2.0.0-alpha.50`). A call without arguments outside `render` does nothing.
-- **The name says whether `render` calls a part** (`2.0.0-alpha.48`). A `createUi…` part
+  change it, assign: s.key.prop = …`. A call without arguments outside `render` does nothing.
+- **The name says whether `render` calls a part.** A `createUi…` part
   (tabs, accordion, collapse box, splitter, scroll pane, tweak panel, tooltip, Markdown editor)
   shows in a place on the page, so `render` calls it there, as it writes `uiButton(…)` where the
   button goes. A `create…` part without `Ui` (`createDialog`, `createMenu`, `createPopover`,
@@ -1003,23 +955,17 @@ of failing silently.
   where a dialog or menu calls its function props and children, notices that it should open or
   start to close, and binds its keys. The development build logs one `console.warn` per part when
   `render` calls one (`render calls a createDialog() component that has no place on the page`), and the
-  call draws nothing. Until
-  `2.0.0-alpha.47` the names did not say this: a dialog, popup or dropdown could take a `trigger`
-  button and was then called where the button went, and a dialog or popup had to be called at every
-  render also without `trigger` (a dialog that was not called did not open, a popup opened with
-  `openAt()` showed an empty body). `trigger` was removed in `2.0.0-alpha.48` (§10.3.1a).
-- **Children are replaced when you write a child argument, even an empty one** (`2.0.0-alpha.47`).
+  call draws nothing.
+- **Children are replaced when you write a child argument, even an empty one.**
   `s.box(items)` with `items = []`, `s.box(null)`, `s.box({ children: [] })` and
   `s.box.children = []` give no children. Writing none (`s.box()`, `s.box({ open: true })`) draws the
   children the part holds. A spread of an empty array writes none: `s.pane(...rows)` with no rows is
   `s.pane()`, which draws the children given when the part was made or assigned — none, if there
-  were none. Until `2.0.0-alpha.56` it drew the children of the previous draw, so the rows that
-  were removed stayed on the page. Until `2.0.0-alpha.46` an empty child argument and
-  `children = []` were ignored silently.
-- **Props are read and written like the properties of an object** (`2.0.0-alpha.46`). Assigning
-  a prop (`s.dlg.open = true`, `s.tabs.value = 'about'`) is a change; `delete s.dlg.width` removes a prop, so the part uses its default again. So `bind…()`
-  works on a part as on any object: `bindSelect(s.tabs, 'value', { options })`,
-  `bindSelect(s.theme, 'palette', { options })`.
+  were none.
+- **Props are read and written like the properties of an object.** Assigning a prop
+  (`s.dlg.open = true`, `s.tabs.value = 'about'`) is a change; `delete s.dlg.width` removes a prop, so
+  the part uses its default again. So `bind…()` works on a part as on any object:
+  `bindSelect(s.tabs, 'value', { options })`, `bindSelect(s.theme, 'palette', { options })`.
 - **A wrong name is reported, whichever way it is given.** Assigning a name the part does not have
   (`s.dlg.opne = true`) or a value of the wrong shape logs the same `console.warn` as giving it to
   `createDialog(…)` or to a draw (development build, FACT below); the value is stored. Assigning to a method
@@ -1053,13 +999,13 @@ of failing silently.
   (rule 3) given when making the part. Use the call for a part drawn at several places (§10.3,
   tooltip and collapse box), and `(s) => …` for the others.
 - `createToast(props?)` holds one prop, `closeLabel`, and is used through `toast.show(…)` (§10.3).
-  Until `2.0.0-alpha.49` it took no arguments and the development build warned if given any.
 - **One-time operations are methods**, and their arguments count for that call only:
-  `toast.show(message, options)`, `menu.openAt(pointOrElement)`, `popover.openAt(pointOrElement)`,
-  `scrollPane.scrollToBottom()` / `scrollToTop()`. There are no methods that read or change a
-  value the part holds (`open`, `value`, `size`, `openFolders`): that is the prop itself.
+  `toast.show(message, options)`, `toast.clear()`, `menu.openAt(pointOrElement)`,
+  `popover.openAt(pointOrElement)`, `scrollPane.scrollToBottom()` / `scrollToTop()`. There are no
+  methods that read or change a value the part holds (`open`, `value`, `size`, `openFolders`): that
+  is the prop itself.
 
-### A snapshot of a part: `{ ...s.dlg }` (`2.0.0-alpha.46`)
+### A snapshot of a part: `{ ...s.dlg }`
 
 `{ ...s.dlg }`, `Object.keys(s.dlg)` and `for…in` follow one rule for every part:
 
@@ -1087,18 +1033,16 @@ of failing silently.
   from its snapshot: `JSON.stringify({ ...s.theme })`.
 - `createUiMdEditor` and `createUiScrollPane` take the attributes of a `<textarea>` and a `<div>`
   (§13, §10.3): they list what was given. `value` of an md editor is there from the start, like
-  `value` of tabs (`2.0.0-alpha.57`; before, only when given).
+  `value` of tabs.
 
 ### Rule 3: a value stays as given; a function follows the app's state
 
 A prop or a child given as a value is what it was when you gave it. Given as a function
 `(s) => …`, it is called with the app on every draw, so it shows the state of that moment. A closed
-part does not call the functions of its content, and opening it draws the content with the state
-of that moment (§10.3, closed content; `2.0.0-alpha.53`). Up to `2.0.0-alpha.52` the content of a
-closed dialog was built at every draw and then not put in the page.
-Reading such a prop (`s.tabs.value`) calls the function too and gives the value for the state of
-that moment; the part keeps the function. Before the part is placed in an app there is no state
-to call it with, and reading gives the function.
+part does not call the functions of its content, and opening it draws the content with the state of
+that moment (§10.3, closed content). Reading such a prop (`s.tabs.value`) calls the function too and
+gives the value for the state of that moment; the part keeps the function. Before the part is placed
+in an app there is no state to call it with, and reading gives the function.
 
 ```js
 tabs: createUiTabs({
@@ -1112,8 +1056,8 @@ tabs: createUiTabs({
 ```
 
 - A function works for the children, for every prop except the `on…` handlers (a handler is a
-  function already, and is called when its event happens), and for the `children` of each entry
-  of `items` (tabs, accordion).
+  function already, and is called when its event happens), and for the `label` and the `children`
+  of each entry of `items` (tabs, accordion).
 - **A value that reads the state goes stale.** `createDialog({ title: 'Edit ' + state.name })`
   shows the name of the moment the dialog was made, for good; nothing warns, because a constant
   title is written the same way. Whatever reads the state is given as a function.
@@ -1151,7 +1095,7 @@ or else the one the part holds.
   | the user: tabs, splitter, menu, popover | `{ reason: 'user' }` |
   | the user: accordion | `{ reason: 'user', key }` — `key` of the header that was pressed |
   | the user: tweak panel | `{ reason: 'user', path }` — path of the folder that was pressed |
-  | the user: dialog | `{ reason }` — what was used: `'close-button'`, `'escape'`, `'overlay'` (`'trigger'` until `2.0.0-alpha.47`) |
+  | the user: dialog | `{ reason }` — what was used: `'close-button'`, `'escape'`, `'overlay'` |
 
   A dialog has several ways to be opened and closed and apps treat them differently (ignore the
   backdrop, confirm on `Escape`), so it names the way in place of `'user'`. A menu closes itself
@@ -1194,8 +1138,8 @@ Handlers are not affected, because nothing in the type depends on what a handler
 ### The call convention of components
 
 Every component is called as `f(props?, ...children)`, the convention of the tag functions (§1.1),
-whether it keeps state or not (`2.0.0-alpha.42`). For a part this one form makes it, changes it
-and draws it (rule 2 above):
+whether it keeps state or not. For a part this one form makes it and draws it; a change is an
+assignment (rule 2 above):
 
 ```js
 uiButton({ variant: 'primary' }, 'Save')
@@ -1207,15 +1151,15 @@ createMenu({ closeOnSelect: false }, uiButton('Rename'), uiButton('Delete'))
   `actions` of a dialog, `side` of a splitter, `content` of a
   tooltip, `label` and `action` of a progress bar. So do lists of data: `items` of tabs and
   accordion, `options` of a select. In an entry of `items`, `label` and `children` can be a function
-  `(s) => …`, called when the component is drawn (`label` since `2.0.0-alpha.56`).
+  `(s) => …`, called when the component is drawn.
 - Components without a main content (`uiInput`, `uiSelect`, tabs, accordion, …) take props only;
   passing a child to them is a type error.
 - A function that needs some data first takes it in front, and follows the convention after that:
   `uiIcon(descriptor, props?)`, `bindInput(s, key, props?)`, `bindCheckbox(s, key, props?, ...children)`.
-- Up to `2.0.0-alpha.41` the content was the `children` prop. In TypeScript that is now an error; at
-  run time such a call still shows the same content (§1.1).
+- The content is not a prop: `children` written inside the props is an error in TypeScript. At run
+  time such a call shows the same content (§1.1).
 
-### The names of parts (`2.0.0-alpha.45`)
+### The names of parts
 
 The same word means the same thing in every part. A test reads the names off the published types.
 
@@ -1244,7 +1188,7 @@ The same word means the same thing in every part. A test reads the names off the
 - **A part inside a part is passed as it is**: `actions: [uiButton({ variant: 'primary' }, 'OK')]`.
 - `createUiTooltip`, `createUiScrollPane` and `createToast` hold no value an app needs to read.
 
-### FACT: the development build reports settings that would be ignored (`2.0.0-alpha.43`)
+### FACT: the development build reports settings that would be ignored
 
 In TypeScript a wrong name or a wrong value is a compile error. In plain JavaScript nothing would
 tell you. The development build logs one `console.warn` per part and name, whether the prop is
@@ -1255,14 +1199,13 @@ given when the part is made, assigned or drawn:
   accepted wherever rule 3 allows one;
 - a child given to a part that takes none (tabs, accordion, tweak panel);
 - a function as `open` of a menu or popover, and `open = true` on them (they open at a place:
-  `openAt()`, `2.0.0-alpha.48`);
-- an option `toast.show()` does not have (`2.0.0-alpha.45`);
+  `openAt()`);
+- an option `toast.show()` does not have;
 - `render` calling a part that has no place on the page: `createDialog`, `createMenu`,
-  `createPopover`, `createToast`, `createTheme` (§6, rule 2, `2.0.0-alpha.48`. It replaces the warning, from
-  `2.0.0-alpha.45`, about a dialog, popup or dropdown that was open in a render that did not draw it);
-- an option `createApp` does not have (§5, `2.0.0-alpha.45`);
-- a `value` or `checked` passed to `bind…()`, which reads these from the state (until
-  `2.0.0-alpha.48` also an event handler of the same name; it is now called, §10.3).
+  `createPopover`, `createToast`, `createTheme` (§6, rule 2);
+- an option `createApp` does not have (§5);
+- a `value` passed to `bind…()` (to `bindCheckbox`, a `checked`), which reads it from the state. An
+  event handler passed to it is not ignored: it is called (§10.1).
 
 Components that pass extra props on to an element (§10.5), `createUiScrollPane` and `createUiMdEditor` cannot tell an
 unknown name from an attribute and do not report it. A prop whose value is `undefined` is not reported.
@@ -1302,7 +1245,7 @@ auto-generated one — useful for anchoring it to a specific place in the DOM re
 `target` itself lives. When `portalTo` is set, no portal element is added to `target`'s child
 list. `portalTo` takes an element, not a selector string (§5).
 
-### FACT: with `portalTo`, the app draws into a container of its own inside that element (`2.0.0-alpha.45`)
+### FACT: with `portalTo`, the app draws into a container of its own inside that element
 
 The app appends one `<div style="display:contents">` to the `portalTo` element and draws its
 portal content there. It never touches the element's other children.
@@ -1323,12 +1266,12 @@ portal content there. It never touches the element's other children.
   usable, and what should be blocked must be outside the element.
 - `ref`s inside the container are collected into `app.refs` like those of the auto portal (§5).
   Only the container is searched: refs that other apps draw into the same element are not
-  collected (`2.0.0-alpha.46`; before, the whole element was searched).
+  collected.
 - **The app's theme (`createTheme`, §8) is applied to the container too**, so what the app draws
-  there has the app's theme. The element itself is not themed (`2.0.0-alpha.46`). Together with
-  the target, the container is `Host.roots` (§6).
+  there has the app's theme. The element itself is not themed. Together with the target, the
+  container is `Host.roots` (§6).
 
-### FACT: the auto portal is lifted into the top layer, so floating surfaces ignore the app's ancestors (`2.0.0-alpha.26`)
+### FACT: the auto portal is lifted into the top layer, so floating surfaces ignore the app's ancestors
 
 Dialogs, menus, popovers, toasts and tooltips each place themselves with
 `position: fixed`. CSS resolves a fixed element against the viewport **unless** an ancestor
@@ -1353,26 +1296,21 @@ floating component is registered with the app (put in the state), the portal get
   into the same portal, outside the dialog element) — they would show but not take clicks.
 - **The portal is a 0×0 box** (`ricdom-ui.css` resets the popover user-agent styles with a
   zero-specificity `:where()` rule): it never intercepts pointer events, and its children,
-  which are all `position: fixed`, are not clipped (`overflow: visible`). The existing
-  `[data-ricdom-role="portal"]:empty { display: none }` still hides it while empty.
+  which are all `position: fixed`, are not clipped (`overflow: visible`). While it is empty,
+  `[data-ricdom-role="portal"]:empty { display: none }` hides it.
 - **Only the auto portal is lifted.** An element you pass as `portalTo` is left alone: you
   chose where it lives, and a `popover` attribute would apply the user-agent popover styles
   to your element. ricdom recognizes its own portal by `data-ricdom-role="portal"`, an attribute that is
   reserved for it (§11): an element of yours that carries it is lifted and styled like the auto portal.
 - **Several apps on one page**: each app's portal enters the top layer when its first floating
   component is registered. When floating components of different apps are open together, the portal
-  of the front one is raised, so the order is the one of the next FACT across apps too
-  (`2.0.0-alpha.56`). The toasts of the other apps are then behind it. Elements given as `portalTo`
-  are not raised: between them the page's own stacking decides.
+  of the front one is raised, so the order is the one of the next FACT across apps too. The toasts
+  of the other apps are then behind it. Elements given as `portalTo` are not raised: between them
+  the page's own stacking decides.
 - **No Popover API** (jsdom, browsers before 2024): nothing is lifted and the behavior is the
   one described in the containing-block FACT under §10.3.
-- **Before `2.0.0-alpha.26`** (and in v1), the portal was an ordinary element inside `target`.
-  Mounting an app inside an element with one of the properties above pushed its dialogs off
-  screen (reported against the docs site: a dialog opened from a `backdrop-filter` nav bar
-  resolved `top: 50%` against the 52px bar), and toasts lost to any page element with a
-  higher `z-index`.
 
-### FACT: the floating component opened last is in front and gets the keys (`2.0.0-alpha.56`)
+### FACT: the floating component opened last is in front and gets the keys
 
 One rule for `createDialog`, `createMenu` and `createPopover`, whatever their kind, their place in
 the state, and the app they belong to:
@@ -1390,9 +1328,6 @@ the state, and the app they belong to:
 - **A tooltip** is above everything that is open when it appears; what opens later covers it.
   **Toasts** are in front of all of these within their app.
 - The order is a `z-index` in the element's `style`, so a class rule needs `!important` to change it.
-- Up to `2.0.0-alpha.55` the order was fixed by kind (dialog over menu, popover and tooltip) and every
-  open component received every key: a menu opened from a dialog was hidden behind it, and one
-  `Escape` closed both.
 
 ### One portal per app
 
@@ -1401,7 +1336,7 @@ their `target`, or their own container inside the `portalTo` element (which seve
 share, FACT above). There is no global/shared portal registry, and one app never draws into,
 or removes, the portal content of another.
 
-### FACT: Electron — floating surfaces stay clickable over a draggable title bar (`2.0.0-alpha.28`)
+### FACT: Electron — floating surfaces stay clickable over a draggable title bar
 
 In a frameless Electron window, the title bar's `-webkit-app-region: drag` area belongs to the
 OS: a click there is taken as a window drag before the page sees it, even when a dialog, menu, popover,
@@ -1410,46 +1345,37 @@ the auto portal** `-webkit-app-region: no-drag` (a zero-specificity `:where()` r
 can override it). Floating surfaces over the title bar take clicks with no app CSS at all. The
 property means nothing outside Electron (and PWA window-controls-overlay windows).
 
-- **Changed in `2.0.0-alpha.28`.** Earlier versions of this FACT told you to add
-  `[data-ricdom-role="portal"] { -webkit-app-region: no-drag; }` and claimed the property was
-  "inherited independently of the box model". Both were wrong: `-webkit-app-region` is **not
-  inherited** (the popup body and its items computed `none` under a `no-drag` portal), and since
-  `2.0.0-alpha.26` the portal is a 0×0 box, so `no-drag` on the portal itself removed nothing
-  from the drag area. Measured by App-B in Electron 32 on Windows 11 with OS-level clicks
-  (`SendInput`): with the portal-only rule, a popup item over the title bar received no
-  `pointerdown`; with `no-drag` on the portal's descendants, it worked. If you added the old
-  one-line rule, it is harmless and can be removed.
+- **Why every element, and not the portal alone**: `-webkit-app-region` is **not inherited** (the
+  menu and its items compute `none` under a `no-drag` portal), and the portal is a 0×0 box, so
+  `no-drag` on the portal itself removes nothing from the drag area. Measured in Electron 32 on
+  Windows 11 with OS-level clicks (`SendInput`): with a rule on the portal only, a menu item over
+  the title bar received no `pointerdown`; with `no-drag` on the portal's descendants, it worked.
 - **Test with OS clicks, not CDP.** `Input.dispatchMouseEvent` (Playwright/CDP) injects events
   straight into the renderer and bypasses the OS hit test that implements drag regions, so a
   CDP-driven test passes with or without `no-drag`.
 - A menu that flips upward over the title bar also covers the window's minimize / maximize /
   close buttons while it is open; they work again once it closes.
 
-### FACT: Electron — hidden windows throttle both `requestAnimationFrame` and the `setTimeout` backstop (2.0.0-alpha.9)
+### FACT: Electron — hidden windows throttle both `requestAnimationFrame` and the `setTimeout` backstop
 
 When an Electron `BrowserWindow` is hidden (minimized, on an inactive workspace, or an
 off-screen/background window used for pre-rendering), `document.visibilityState` becomes
-`'hidden'` and Chromium stops firing `requestAnimationFrame` entirely — the same throttling
-a background browser tab gets. This is not unique to ricdom: the core scheduler's
-rAF-and-200ms-`setTimeout`-backstop double-up (§4) exists precisely because rAF can stop,
-and `createUiScrollPane`'s follow-scroll (2.0.0-alpha.9, §10) has the same
-rAF-or-200ms shape for the same reason. But in a hidden window, Chromium *also* clamps
-`setTimeout`/`setInterval` to fire no more than about once per second — so the backstop
-itself is throttled, not just rAF. The practical consequence: rendering (and with it a
-dialog, menu or popover opening or closing, which happens in the render that changes the
-state), a toast's auto-dismiss timer and `createUiScrollPane` catching up to newly-added
-content can lag up to roughly 1 second behind in a hidden Electron window, instead of the
-usual ~16ms (rAF) or 200ms (backstop) upper bound. This is confirmed unchanged from v1 (a
-pilot app ran the same scenario against v1 and v2 side by side and saw the same ~1s lag in
-both) — it is a Chromium/Electron platform behavior, not a ricdom regression.
+`'hidden'` and Chromium stops firing `requestAnimationFrame` entirely — the same throttling a
+background browser tab gets. This is not unique to ricdom: the core scheduler's
+rAF-and-200ms-`setTimeout`-backstop double-up (§4) exists precisely because rAF can stop, and
+`createUiScrollPane`'s follow-scroll (§10) has the same rAF-or-200ms shape for the same reason. But
+in a hidden window, Chromium *also* clamps `setTimeout`/`setInterval` to fire no more than about
+once per second — so the backstop itself is throttled, not just rAF. The practical consequence:
+rendering (and with it a dialog, menu or popover opening or closing, which happens in the render
+that changes the state), a toast's auto-dismiss timer and `createUiScrollPane` catching up to
+newly-added content can lag up to roughly 1 second behind in a hidden Electron window, instead of
+the usual ~16ms (rAF) or 200ms (backstop) upper bound. This is a Chromium/Electron platform
+behavior.
 
-From `2.0.0-alpha.53` the parts do not wait for the end of an animation and have no safety
-timer of their own (§10.3); only the core scheduler's backstop remains. A toast is the one
-part that waits: a closed toast is taken out of the page when the element's own animations
-finish. A hidden window does not run animations, so a toast that closes there is taken out
-when the window is shown again. Up to `2.0.0-alpha.52` the dialog, menu, popover and toast
-waited for `animationend` with a 700ms `setTimeout` backstop (`ANIMATION_FALLBACK_MS`), which
-was clamped the same way.
+The parts do not wait for the end of an animation and have no timer for it (§10.3). A toast is
+the one part that waits: a closed toast is taken out of the page when the element's own
+animations finish. A hidden window does not run animations, so a toast that closes there is
+taken out when the window is shown again.
 
 If your E2E tests drive a window that starts hidden, is backgrounded during the test, or
 runs against `nativeWindowOpen`/multiple `BrowserWindow`s where only one has focus, set
@@ -1457,7 +1383,7 @@ runs against `nativeWindowOpen`/multiple `BrowserWindow`s where only one has foc
 the throttling described above (both rAF and the `setTimeout` clamp) so timing in tests
 matches what a focused, visible window would do.
 
-### FACT: the portal element always exists, and can add to flex/grid gaps while empty (2.0.0-alpha.6)
+### FACT: the portal element always exists, and can add to flex/grid gaps while empty
 
 The auto-generated portal element (`[data-ricdom-role="portal"]`) is appended to `target`
 unconditionally, whether or not your app's state ever holds a part with `renderPortal()`. For
@@ -1485,15 +1411,15 @@ interface ThemeProps {
 }
 createTheme(props?: ThemeProps): ThemeInstance;      // a part: the theme of an app (§6)
 applyTheme(el: Element, opts?: ThemeProps): void;    // the same, on one element, once
-palettes: readonly ThemeName[];                      // the names that `palette` takes (`2.0.0-alpha.50`)
+palettes: readonly ThemeName[];                      // the names that `palette` takes
 ```
 
 `palettes` is `['light', 'dark', 'teal', 'cyber', 'aqua', 'glass', 'glass-dark', 'auto']`, in this
 order. The list and the names in the warning for an unknown `palette` come from one list in the
-source, so they cannot differ. The array is frozen (`2.0.0-alpha.57`): to offer other names, make
-another one (`palettes.filter(…)`).
+source, so they cannot differ. The array is frozen: to offer other names, make another one
+(`palettes.filter(…)`).
 
-A theme is a part (`2.0.0-alpha.46`). Placed in the state, it themes the app:
+A theme is a part. Placed in the state, it themes the app:
 
 ```js
 const app = createApp('#app', { theme: createTheme({ palette: 'light' }) }, (s) => [
@@ -1502,17 +1428,16 @@ const app = createApp('#app', { theme: createTheme({ palette: 'light' }) }, (s) 
 ]);
 ```
 
-A theme writes two things on an element (`2.0.0-alpha.55`): the attribute
+A theme writes two things on an element: the attribute
 `data-ricdom-theme="<palette>"`, and the keys of `style` as inline style (CSS variables and
 ordinary properties, camelCase or kebab-case). The values of each palette are rules in
 `ricdom-ui.css` that the attribute selects (`:where([data-ricdom-theme="teal"]) { … }`), and the
 defaults of every variable are in one rule, `:where(:root)`. There is no `:root` write and no
 global singleton theme: different elements on the same page — different apps, or nested
 containers — each carry their own theme, and CSS custom-property inheritance carries the values
-down to descendants normally. Up to `2.0.0-alpha.54` a theme wrote about 30 variables from tables
-in JavaScript as inline style.
+down to descendants normally.
 
-### FACT: `createTheme` themes the app's target, and the dialogs and menus of the app (`2.0.0-alpha.46`)
+### FACT: `createTheme` themes the app's target, and the dialogs and menus of the app
 
 - **Where**: the app's target element, and, with `portalTo`, the container the app draws into
   inside that element (§7) — `Host.roots`. The auto portal is inside the target, so dialogs,
@@ -1542,39 +1467,34 @@ in JavaScript as inline style.
 no app owns (a page shell, a nav bar). It is not a part: nothing calls it again and nothing
 removes it.
 
-### The variables (`2.0.0-alpha.55`)
+### The variables
 
 | Variable | Default | Read by |
 |---|---|---|
 | `--ric-color-fg` | `light-dark(#111827, #e5e7eb)` | the text of the themed element, dialogs, menus, toasts |
 | `--ric-color-bg` | `light-dark(#f9fafb, #111318)` | the background of the themed element, and of dialogs, menus, popovers, toasts, the opened list of a select |
-| `--ric-color-accent` | `light-dark(#2563eb, #60a5fa)` | primary button, selected tab, focus ring, progress fill, checkbox and radio (`accent-color`), links |
-| `--ric-color-success` / `-warning` / `-danger` | `#22c55e` / `#f59e0b` / `#ef4444` | the edge of a toast of that variant (and `**strong**` in the md editor, `-warning`) |
-| `--ric-space` | `.5em` | the padding of controls; twice it between the items of rows, columns, grids and panels. Inside `createUiTweakPanel` half of it is used (`2.0.0-alpha.57`; until then a fixed `.25em`, which a value on the theme did not change) |
+| `--ric-color-accent` | `light-dark(#2563eb, #60a5fa)` | primary button, selected tab, selected option of a select, focus ring, progress fill, checkbox, radio and range (`accent-color`), the splitter's divider under the pointer, the edge of an `info` toast, links |
+| `--ric-color-success` / `-warning` / `-danger` | `#22c55e` / `#f59e0b` / `#ef4444` | the edge of a `success` / `warning` / `error` toast (and `**strong**` and `*em*` in the md editor, `-warning`) |
+| `--ric-space` | `.5em` | the padding of controls; twice it between the items of rows, columns, grids and panels. Inside `createUiTweakPanel` half of it is used |
 | `--ric-radius` | `.5em` | corners |
 | `--ric-duration` / `--ric-easing` | `.2s` / `ease` | every motion of the components (hover colors take half of it) |
-| `--ric-shadow` | `0 .3em 1.2em rgb(0 0 0 / .18)` | dialogs, menus, popovers, toasts, the opened list of a select |
+| `--ric-shadow` | `0 .3em 1.2em rgb(0 0 0 / .18)` | dialogs, menus, popovers, toasts, tooltips, the opened list of a select |
 | `--ric-blur` | `none` | `backdrop-filter` of the floating surfaces, panels, the tweak panel, the accordion |
 | `--ric-color-border` | `color-mix(in srgb, currentColor 16%, transparent)` | lines and frames |
 | `--ric-color-fg-muted` | `color-mix(in srgb, currentColor 64%, transparent)` | secondary text, placeholders. Made from the text color of the element that uses it, so muted text inside muted text is fainter still (64% of 64%): give the inner one `color: inherit` |
 | `--ric-color-control` | `light-dark(#fff, color-mix(in srgb, currentColor 7%, transparent))` | the background of fields, default buttons, panels, the tweak panel, the accordion |
 | `--ric-color-accent-fg` | not set | the text on the accent color, when set (FACT below) |
 
-- The last four defaults are made from `currentColor`, which a custom property keeps unresolved:
+- The defaults of `--ric-color-border`, `--ric-color-fg-muted` and (in the dark color scheme)
+  `--ric-color-control` are made from `currentColor`, which a custom property keeps unresolved:
   they follow the text color of the element that uses them, wherever it is changed.
 - `light-dark()` picks by the `color-scheme` of the element that uses the value. Each palette sets
   `color-scheme` (`light`: light, teal, aqua, glass; `dark`: dark, cyber, glass-dark; `auto` and an
   element without a palette: `light dark`, which follows the operating system, live).
 - `light` and `dark` set only `color-scheme`. `teal`, `cyber`, `aqua`, `glass` and `glass-dark` set
   some of these variables and paint a background image (a gradient) on the themed element.
-- Up to `2.0.0-alpha.54` a theme wrote more variables, among them `--ric-gap`, `--ric-gap-md`,
-  `--ric-pad-x`, `--ric-pad-y`, `--ric-control-h`, `--ric-font-size`, `--ric-panel-bg`,
-  `--ric-popup-bg`, `--ric-popup-blur`, `--ric-panel-shadow`, `--ric-surface-blur`,
-  `--ric-tooltip-bg`, `--ric-tooltip-fg`, `--ric-code-bg`, `--ric-code-fg`, `--ric-scrollbar-thumb`,
-  `--ric-scrollbar-thumb-hover`, `--ric-progress-bar`, `--ric-progress-track`, `--ric-theme` and
-  eight `--ric-md-*`. They are gone and nothing reads them.
 
-### FACT: sizes come from the text (`2.0.0-alpha.55`)
+### FACT: sizes come from the text
 
 No control has a fixed height. A one-line control is `line-height` (`round(1.5em, 1px)`) plus
 `--ric-space` above and below plus a 1px border; its padding on the sides is `--ric-space` plus
@@ -1585,42 +1505,47 @@ browser's 16px, a one-line control is 42px high.
 
 A theme has no font size: the components take the font size of the page. Smaller controls are
 written with CSS: `style: { fontSize: '.85em', '--ric-space': '.25em' }` on a theme, a `uiRow`, a
-panel or any element (a row at 16px: 29px controls). Up to `2.0.0-alpha.54` a theme set 12 / 14 /
-16px (`fontSize`, 14px by default) and 36 / 28 / 22px control heights (`density`), and `uiButton` had
-`size`. `style: { fontSize: '0.875rem' }` on the theme gives the default size of alpha.54 (14px
-text, 37px controls) when the page has the browser's 16px.
+panel or any element (a row at 16px: 29px controls). `style: { fontSize: '0.875rem' }` on the theme
+gives 14px text and 37px controls when the page has the browser's 16px; `'14px'` gives the same size
+without following the page.
 
-### FACT: the text on the accent color is black or white (`2.0.0-alpha.55`)
+### FACT: the text on the accent color is black or white
 
 The text of a primary button, of the selected pill tab, of the selected option of a select and
 of the splitter's collapse button under the pointer is chosen where it is drawn from the accent
 color's luminance: white when the luminance is below 0.179, black otherwise (the point where both
 give the same contrast ratio). For 122 accent colors (oklch lightness .3–.9 × 12 hues, and 14 named
 colors), measured in Chromium and WebKit, the choice is always the one with the higher ratio, and the
-lowest ratio is 4.62:1 (`#767676`). With white text, as up to `2.0.0-alpha.54`, 70 of them were below
-4.5:1. The formula is written
-in each rule, not in a variable, so an accent color set by a CSS rule on an inner element gets
-its own text color there.
+lowest ratio is 4.62:1 (`#767676`). White text on all of them would leave 70 below 4.5:1. The formula
+is written in each rule, not in a variable, so an accent color set by a CSS rule on an inner element
+gets its own text color there.
 
 `--ric-color-accent-fg` is optional. When it is set — in a theme's `style`, or by a CSS rule on
 any element — it is inherited and used instead of the automatic color. It is not set by any
-palette. App CSS that paints its own text on the accent color can use the same rule the components
-use (the migration table below); when every supported browser has the standard `contrast-color()`
-(Chrome 147, Firefox 146, Safari 26 — public data, not run here), that one function gives the same choice.
+palette, so `color: var(--ric-color-accent-fg)` without a fallback inherits the text color. App CSS
+that paints its own text on the accent color can use the same rule the components use:
+
+```css
+color: var(--ric-color-accent-fg, color(from var(--ric-color-accent) xyz-d65
+  clamp(0, (.179 - y) * 999, .9505) clamp(0, (.179 - y) * 999, 1) clamp(0, (.179 - y) * 999, 1.089)));
+```
+
+When every supported browser has the standard `contrast-color()` (Chrome 147, Firefox 146,
+Safari 26 — public data, not run here), that one function gives the same choice.
 
 A browser without relative colors (`color(from …)`: Firefox before 128, Safari before 18) uses
 white, or `--ric-color-accent-fg` when set.
 
-### FACT: text in the accent color is made readable (`2.0.0-alpha.55`)
+### FACT: text in the accent color is made readable
 
 The text of a `link` button, of the selected underline tab, of links in `uiMdPre`, and of links
 and headings in the md editor uses the accent color, darkened (light color scheme) or lightened
 (dark color scheme) only as much as needed: in the light scheme its luminance is at most 0.15
 (5.25:1 on white), in the dark scheme at least 0.25 (5.3:1 on `#111318`). The hue stays. The
 default accents (`#2563eb`, `#60a5fa`) are already readable and stay the same within 2 of 255 per
-channel. For the 122 accent colors above, on the page background of `light`, `dark`, `teal`, `cyber`,
-`glass` and `glass-dark`, every link text is at least 4.5:1 (lowest 4.51:1); with the accent color as
-it is, as up to `2.0.0-alpha.54`, 59 to 76 of them were below. Inside `aqua`, whose background is
+channel. For the 122 accent colors above, on the page background of `light`, `dark`, `teal`,
+`cyber`, `glass` and `glass-dark`, every link text is at least 4.5:1 (lowest 4.51:1); with the
+accent color as it is, 59 to 76 of them would be below. Inside `aqua`, whose background is
 translucent over a gradient, the luminance is at most 0.115: over the darkest color of the gradient
 (`#7ab8e8`) the lowest is 4.69:1 (3.89:1 with 0.15). Browsers without relative colors use the accent
 color as it is.
@@ -1629,18 +1554,17 @@ The text of tabs that are not selected is `--ric-color-fg-muted` mixed 7:3 with 
 is at least 4.5:1 on the darkest background of every palette. `--ric-color-fg-muted` itself
 (secondary text, placeholders, quotes) is about 4.1:1 on the darkest part of `aqua`'s gradient.
 
-### FACT: a theme owns only the inline properties it wrote (`2.0.0-alpha.21`, changed in `2.0.0-alpha.55`)
+### FACT: a theme owns only the inline properties it wrote
 
 Applying a theme to the same element again removes the inline properties it wrote the last time
 that are not in the new `style`, and writes the new ones. Inline properties it did not write
 (`el.style.width`, `--app-accent`, any `--ric-*` you set yourself) are not touched.
 
-**`!important` (`2.0.0-alpha.54`).** A theme also replaces a property in its `style` that the
-element has with `!important`: it removes that property and writes the theme's value (without
-`!important`). Up to alpha.53, WebKit (Safari) kept the `!important` value while the theme was
-applied: WebKit does not change a custom property that has `!important` when
-`style.setProperty(key, value)` is called without a priority, while Chromium and Firefox replace
-it. ricdom's own `style` writes in a render (`style: { '--x': s.v }`) still use `setProperty`
+**`!important`.** A theme also replaces a property in its `style` that the element has with
+`!important`: it removes that property and writes the theme's value (without `!important`), so the
+result is the same in every browser: WebKit does not change a custom property that has `!important`
+when `style.setProperty(key, value)` is called without a priority, while Chromium and Firefox
+replace it. ricdom's own `style` writes in a render (`style: { '--x': s.v }`) use `setProperty`
 without a priority: they do not remove an `!important` that other code set on the same property
 of the same element. In WebKit that value stays; in Chromium and Firefox the render's value
 replaces it. ricdom itself never writes `!important`.
@@ -1651,21 +1575,20 @@ Because each palette sets the `color-scheme` CSS property, native browser chrome
 themed subtree — scrollbars, `<select>` dropdowns, checkboxes, date pickers — follows light/dark,
 without any ricdom-specific styling of those controls.
 
-### FACT: `glass`/`glass-dark` (frosted glass, `2.0.0-alpha.18`)
+### FACT: `glass`/`glass-dark` (frosted glass)
 
 `glass` and `glass-dark` set `--ric-blur` (`blur(24px) saturate(…)`), translucent
 `--ric-color-bg` and `--ric-color-control`, and a soft shadow with an inset highlight. Dialogs,
 menus, popovers, toasts, panels, the tweak panel and the accordion get the blur
 (`backdrop-filter: var(--ric-blur)`). Controls (`uiInput` …) stay translucent without the blur,
 because the cost of `backdrop-filter` grows with the number of elements using it. Tooltips are an
-opaque surface in the text color and are not blurred (`2.0.0-alpha.55`).
+opaque surface in the text color and are not blurred.
 
-**`prefers-reduced-transparency`** is a media query in `ricdom-ui.css` (`2.0.0-alpha.55`): when the
-setting is on, `glass`/`glass-dark` drop the blur and use opaque `--ric-color-bg` (since
-`2.0.0-alpha.56`), `--ric-color-control` and `--ric-color-border`, and the page follows a change of the setting at once. Up to `2.0.0-alpha.54`
-the setting was read once, when the theme was applied.
+**`prefers-reduced-transparency`** is a media query in `ricdom-ui.css`: when the setting is on,
+`glass`/`glass-dark` drop the blur and use opaque `--ric-color-bg`, `--ric-color-control` and
+`--ric-color-border`, and the page follows a change of the setting at once.
 
-**Contrast (`2.0.0-alpha.22`).** On the worst wallpaper — white behind `glass-dark`, black behind
+**Contrast.** On the worst wallpaper — white behind `glass-dark`, black behind
 `glass` — the text of panels and fields keeps 4.5:1 (`--ric-color-control` is
 `rgb(15 23 42 / .72)` in `glass-dark` and `rgb(255 255 255 / .55)` in `glass`;
 `tests/browser/uiGlassTheme.test.ts`).
@@ -1675,72 +1598,41 @@ the setting was read once, when the theme was applied.
 `style: { background: 'transparent' }` makes only the themed element transparent: the paint rule
 has zero specificity (below), so the inline `background` wins, and the palette stays as it is.
 Dialogs, menus, popovers and toasts keep `--ric-color-bg`, and panels, the tweak panel and fields
-keep `--ric-color-control`, so they stay visible over the desktop (App-D, #16, `2.0.0-alpha.20`).
-Setting `--ric-color-bg` to `transparent` makes the floating surfaces transparent too
-(`2.0.0-alpha.55`; up to alpha.54 they had their own `--ric-popup-bg`).
+keep `--ric-color-control`, so they stay visible over the desktop. Setting `--ric-color-bg` to
+`transparent` makes the floating surfaces transparent too.
 
-### Removed in `2.0.0-alpha.46`: `createTheme(base, overrides)`, `createDensity`, `createFontSize`, `exportTheme`, `exportSettings`
-
-`createTheme` is now the part above. The other four functions, and the old `createTheme` that
-returned variables, are gone, together with the `theme` option of `applyTheme` (now `palette`).
-The functions that returned variables broke the rule that a name starting with `create` makes a
-part, and the functions that read variables off an element are not needed once the theme is in
-the state: the user's choice is `{ ...s.theme }` (§6).
-
-### Removed in `2.0.0-alpha.55`: `density`, `fontSize`, `vars`, and `size` of `uiButton`
-
-There is no compatibility layer. A development build reports each (FACT below); the value is
-not used.
-
-| Up to `2.0.0-alpha.54` | Now |
-|---|---|
-| `createTheme({ palette: 'dark', vars: { '--ric-color-accent': '#be185d' } })` | `createTheme({ palette: 'dark', style: { '--ric-color-accent': '#be185d' } })` |
-| `density: 'compact'` | `style: { '--ric-space': '.25em' }` |
-| `fontSize: 'md'` (the default, 14px) | `style: { fontSize: '0.875rem' }`: 14px text and 37px controls when the page has the browser's 16px. `style: { fontSize: '14px' }` gives the same size without following the page |
-| `fontSize: 'sm'` (12px) / `'lg'` (16px) | `style: { fontSize: '0.75rem' }` / nothing |
-| `density: 'tight'` | `style: { '--ric-space': '1px' }` |
-| `uiButton({ size: 'sm' }, …)` | `uiButton({ style: { fontSize: '.85em' } }, …)`, or the row: `uiRow({ style: { fontSize: '.85em', '--ric-space': '.25em' } }, …)` |
-| `vars: { '--ric-color-bg': 'transparent' }` (Electron) | `style: { background: 'transparent' }` |
-| `var(--ric-color-accent-fg)` in app CSS | the palettes no longer set it, so it has no value unless set (`color: var(--ric-color-accent-fg)` inherits the text color). `var(--ric-color-accent-fg, …)` with a fallback; the components compute `color(from var(--ric-color-accent) xyz-d65 clamp(0, (.179 - y) * 999, .9505) clamp(0, (.179 - y) * 999, 1) clamp(0, (.179 - y) * 999, 1.089))` (black or white) |
-
-The variables that are gone, and what to read instead, are listed in `CHANGELOG.md`
-(`2.0.0-alpha.55`, "Migration guide").
-
-### FACT: an unchanged theme writes nothing (`2.0.0-alpha.46`)
+### FACT: an unchanged theme writes nothing
 
 A `createTheme` is applied again at every render, and `applyTheme` may be called as often as you
 like. Applied with the same props as the last time, a theme changes nothing on the element: an
 inline property is written only when its value differs, and `data-ricdom-theme` only when the
-name changes (up to `2.0.0-alpha.45` the attribute was written at every call, which a
-`MutationObserver` on the element saw).
+name changes, so a `MutationObserver` on the element sees nothing.
 
 `applyTheme` only ever touches the one element it's called on — there is no event fired when a
 theme is applied, and no registry of themed elements. Elements outside an app that should show
 the app's theme (a page shell, a second window) are themed with `applyTheme` from the same place
 that changes the theme, or from `render` (with the same props it writes nothing).
 
-### FACT: a theme warns on an invalid `palette` name (2.0.0-alpha.7) and an unknown option (2.0.0-alpha.46)
+### FACT: a theme warns on an invalid `palette` name and an unknown option
 
 A `palette` that isn't one of the names in `palettes` logs one `console.warn` each time the theme
 is applied, naming the invalid value and the valid names; the theme draws with `light`. Omitting
-the option never warns. An option `applyTheme` does not have (`theme`, the name up to
-`2.0.0-alpha.45`; `density`, `fontSize` and `vars`, up to `2.0.0-alpha.54`) is reported with the
-names it has (`palette, style`); on a `createTheme`, a wrong prop name is reported like on any
-part (§6). Since `2.0.0-alpha.57` every prop that takes one of a few fixed values is checked the same
-way, once for each wrong value (the next FACT). `uiButton` with `size` logs once per page: `ricdom: uiButton has no prop "size" …`,
-with what to write instead. Like the other `ricdom/ui` warnings (all but the two that print in
-every build, §3), these are dev-build only. "Dev build" for `ricdom/ui` follows the same
-per-distribution-format rule as the core (§3, "Which build prints the development warnings"):
-`dist/ricdom-ui.iife.min.js` has `__RICDOM_DEV__` inlined to `false` and the warnings are removed
-by dead-code elimination (2.0.0-alpha.10), `dist/ricdom-ui.iife.js` always warns, ESM/CJS defer
+the option never warns. An option `applyTheme` does not have is reported with the names it has
+(`palette, style`); on a `createTheme`, a wrong prop name is reported like on any part (§6). Every
+prop that takes one of a few fixed values is checked the same way, once for each wrong value (the
+next FACT). `uiButton` with `size`, a prop it does not have, logs once per page:
+`ricdom: uiButton has no prop "size" …`, with what to write instead. Like the other `ricdom/ui`
+warnings (all but the two that print in every build, §3), these are dev-build only. "Dev build" for
+`ricdom/ui` follows the same per-distribution-format rule as the core (§3, "Which build prints the
+development warnings"): `dist/ricdom-ui.iife.min.js` has `__RICDOM_DEV__` inlined to `false` and the
+warnings are removed by dead-code elimination, `dist/ricdom-ui.iife.js` always warns, ESM/CJS defer
 to the consumer's bundler's `process.env.NODE_ENV`, and a no-bundler ESM import falls back to dev
 mode.
 
-### FACT: a value that a prop does not have is reported (`2.0.0-alpha.57`)
+### FACT: a value that a prop does not have is reported
 
-Some props take one of a few fixed strings. TypeScript checks them; in JavaScript another value
-(`uiButton({ variant: 'secondary' })`) used to draw the default look without a word. A development
-build now says
+Some props take one of a few fixed strings. TypeScript checks them; in JavaScript the development
+build reports another value. For `uiButton({ variant: 'secondary' })` it says
 
 `ricdom: "variant" of uiButton must be 'default', 'primary', 'ghost' or 'link', not "secondary".`
 
@@ -1748,25 +1640,25 @@ The props are `variant` (`uiButton`, `uiText`, `createUiTabs`, `toast.show`), `l
 `direction` (`createUiCollapseBox`), `follow` (`createUiScrollPane`), `placement` (`createUiSplitter`,
 `createUiTooltip`), `highlight` (`createUiMdEditor`) and the `type` of a row in `keys` of
 `createUiTweakPanel`; `palette` has the message above. `undefined` is "not given" and is not reported;
-`null` is. The component draws as before: only the message is new. The same value is reported once
-(for each component that you make; for `uiButton`, `uiText`, `uiPanel`, `createUiScrollPane` and
-`toast.show`, once on the page).
+`null` is. The message is all that happens: the component is still drawn (the button above has the
+default look). The same value is reported once (for each component that you make; for `uiButton`,
+`uiText`, `uiPanel`, `createUiScrollPane` and `toast.show`, once on the page).
 
-### FACT: `ricdom-ui.css` is a base layer — load it before app CSS (documented 2.0.0-alpha.15)
+### FACT: `ricdom-ui.css` is a base layer — load it before app CSS
 
 Component rules in `ricdom-ui.css` (`.ric-input`, `.ric-textarea`, `.ric-button`,
 `.ric-select`, …) are ordinary class selectors. They include properties an app commonly
 overrides — `font: inherit`, `.ric-select { inline-size: 100% }`, button colors. There is no
-`@layer`; the variable defaults, the theme paint, the palettes, the scrollbar rule, the press rule
-(§10) and the two portal rules of §7 are zero-specificity (`:where()`), so **an app rule of equal
-specificity wins only if it comes later in source order**. Load `ricdom-ui.css` before the app's
-own stylesheet. `injectStyles()` appends its `<style>` to the end of `<head>` at call time, so
-with that path call it before the app's stylesheets are parsed (or use `<link>`). Reported by
-App-C (pilot #5): v1's `css_for(...)` injected only the requested component families, so apps
-that never requested the input/textarea/button families had nothing to collide with; v2's single
-sheet always carries those base rules.
+`@layer`; the variable defaults, the theme paint, the palettes, the scrollbar rule and the two
+portal rules of §7 are zero-specificity (`:where()`), so **an app rule of equal specificity wins
+only if it comes later in source order**. Load `ricdom-ui.css` before the app's own stylesheet.
+`injectStyles()` appends its `<style>` to the end of `<head>` at call time, so with that path call
+it before the app's stylesheets are parsed (or use `<link>`). When you move from v1: `css_for(...)`
+injected only the requested component families, so an app that never requested the
+input/textarea/button families had nothing to collide with; this single sheet always carries those
+base rules.
 
-### FACT: a theme paints `background`/`color` on the element (2.0.0-alpha.3)
+### FACT: a theme paints `background`/`color` on the element
 
 `ricdom-ui.css` has a rule for the themed element itself (not its descendants):
 `:where([data-ricdom-theme]) { color-scheme: light dark; background-color: var(--ric-color-bg);
@@ -1776,10 +1668,9 @@ colorless, and only its descendants end up looking themed. This mirrors v1's `cr
 
 - A themed element inside another themed element (a nested "island") paints its own background
   and color over its ancestor's — intentional, matching v1.
-- **Zero specificity (2.0.0-alpha.8)**: any rule of yours, including a bare element selector
-  (`body { background: … }`), wins without `!important` (App-I, one of pilots 5-7).
-- **No font size (`2.0.0-alpha.55`)**: from 2.0.0-alpha.6 to alpha.54 the rule also painted
-  `font-size` (14px by default). Now the themed element keeps the page's font size.
+- **Zero specificity**: any rule of yours, including a bare element selector
+  (`body { background: … }`), wins without `!important`.
+- **No font size**: the themed element keeps the page's font size.
 - **The attribute's value is the palette name** (`data-ricdom-theme="glass"`); `light` when none
   is given.
 
@@ -1798,18 +1689,16 @@ colorless, and only its descendants end up looking themed. This mirrors v1's `cr
 **This changes the visual appearance of scrollbars for any element inside whatever you
 call `applyTheme` on** — including elements that are not `ricdom/ui` components — since the
 selector is attribute-scoped, not class-scoped. Restyle `scrollbar-width`/`scrollbar-color`
-(any selector at all, since specificity here is zero) to opt out for a subtree. Up to
-`2.0.0-alpha.54` the thumb color was the variable `--ric-scrollbar-thumb`.
+(any selector at all, since specificity here is zero) to opt out for a subtree.
 
-#### FACT: standard properties only, `::-webkit-scrollbar*` removed (`2.0.0-alpha.21`)
+#### FACT: standard properties only, no `::-webkit-scrollbar*`
 
-Before 2.0.0-alpha.21, the rule above also carried `::-webkit-scrollbar*` pseudo-element rules.
-In Chromium 121+ (Electron 28+) and current Firefox that block was dead code: when an element
-has `scrollbar-width` or `scrollbar-color` set to anything other than `auto`, Chromium ignores
-`::-webkit-scrollbar*` rules on that element (reported by App-B, pilot #6, with device-pixel
-measurements). Chromium <121, Electron <28 and Safari <18.2 fall back to their native scrollbar.
-There is no standard-CSS scrollbar-thumb hover color. `createUiScrollPane`'s `.ric-scroll-pane`
-follows the same rule. No `::-webkit-scrollbar*` rule remains anywhere in `ricdom-ui.css`.
+There is no `::-webkit-scrollbar*` rule anywhere in `ricdom-ui.css`. In Chromium 121+
+(Electron 28+) and current Firefox it would be dead code: when an element has `scrollbar-width` or
+`scrollbar-color` set to anything other than `auto`, Chromium ignores `::-webkit-scrollbar*` rules
+on that element (measured in device pixels), your own rules included. Chromium <121, Electron <28
+and Safari <18.2 fall back to their native scrollbar. There is no standard-CSS scrollbar-thumb hover
+color. `createUiScrollPane`'s `.ric-scroll-pane` follows the same rule.
 
 ---
 
@@ -1823,7 +1712,7 @@ CSS either is loaded (everything is styled) or is not (nothing is, obviously) �
 no partially-styled state to fall into by accident.
 
 Load it either way (from the CDN as shown, or the same file from your own copy of `dist/`;
-ricdom is in alpha, so the URL carries the full version):
+the URL carries the full version):
 
 ```html
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.58/dist/ricdom-ui.css">
@@ -1837,28 +1726,28 @@ ricdomUI.injectStyles(); // idempotent — inserts a <style data-ricdom-role="st
 
 `injectStyles(doc?)` defaults to `document`, checks for its own marker attribute before
 inserting anything (so calling it repeatedly, or once per component library user, is
-harmless), and returns immediately if a matching `<style>` is already present. If neither
-`<link>` nor `injectStyles()` has run by the time a part is first registered (placed in an
-app's state, §6), `ricdom/ui` logs one `console.warn` (not per-component, once total) pointing at both fixes
-— unstyled output is possible, it is just never silent about it.
+harmless), and returns immediately if a matching `<style>` is already present. If the page has
+neither the `<link>`, nor the `<style>` of `injectStyles()`, nor the same rules in a stylesheet of
+your own by the time a part is first registered (placed in an app's state, §6), `ricdom/ui` logs
+one `console.warn` (not per-component, once total) pointing at both fixes. An app that has no part
+in its state gets no warning.
 
 Selectors are simple single-class rules (`.ric-button`, `.ric-dialog__header`, …) — no ID
 selectors, no compounded specificity beyond what a given component
 strictly needs (e.g. `.ric-tabs__tab--active`). Two rules use `!important`:
 `.ric-select > button { all: unset !important; display: contents !important }` (§10.1, the
 `uiSelect` FACT) and, under `prefers-reduced-motion: reduce`, `* { --ric-duration: 0s !important }`
-(§10.3, reduced motion). Up to `2.0.0-alpha.54` the items of a menu had
-`display: flex !important`. Overriding any other rule from your own
-stylesheet loaded after `ricdom-ui.css` (or after the `<style>` that `injectStyles()` inserts)
-needs no more specificity than the rule itself.
+(§10.3, reduced motion). Overriding any other rule from your own stylesheet loaded after
+`ricdom-ui.css` (or after the `<style>` that `injectStyles()` inserts) needs no more specificity
+than the rule itself.
 
-The colors under the pointer and while pressed have the strength of one class too (`2.0.0-alpha.58`;
-until then they needed up to four classes). So a `background` that you give to a control with one class
-stays while the pointer is on it and while it is pressed, and the control then shows no color change of
-its own; it still moves down by 1px while pressed. For a color change, write it: `.danger:hover { … }`
-and `.danger:active { … }`, in this order.
+The colors under the pointer and while pressed have the strength of one class too. So a `background`
+that you give to a control with one class stays while the pointer is on it and while it is pressed,
+and the control then shows no color change of its own; its content still moves down by 1px while
+pressed. For a color change, write it: `.danger:hover { … }` and `.danger:active { … }`, in this
+order.
 
-### FACT: the browsers that `ricdom-ui.css` needs (`2.0.0-alpha.55`)
+### FACT: the browsers that `ricdom-ui.css` needs
 
 Chrome and Edge 123, Firefox 120, Safari 17.5 or later. The limit is `light-dark()` (the light and
 dark values of the colors); the CSS also uses `color-mix()` and the `lh` unit, which these versions
@@ -1893,16 +1782,16 @@ the accessibility contract, which is FACT that is easy to miss by reading types 
 
 | Component | Notes |
 |---|---|
-| `uiButton(props?, ...children)` | `variant`: `'default' \| 'primary' \| 'ghost' \| 'link'` (`'link'` restored from v1 in 2.0.0-alpha.8, pilots 5-7/App-B — no background, no border and no padding above and below, for a text-like button, e.g. breadcrumbs/inline links; its text is the accent color made readable, §8). A button is as large as its text (§8): for a smaller one write `style: { fontSize: '.85em' }`. `size` (`'sm' \| 'md' \| 'lg'`) was removed in `2.0.0-alpha.55`; a development build reports it once (§8). While pressed, its content sinks 1px and its box stays (§10.1 "pressed" FACT). Rest-spread contract (§10.5) |
-| `uiInput(props)` | Text input, controlled. For a value that is only shown, write `readonly: true` as in HTML: the text keeps its full contrast and can be selected and copied. `disabled: true` draws the control at 45% opacity (all disabled controls, `2.0.0-alpha.55`) and takes it out of the `Tab` order. `value` is always emitted (even `''`) so it participates in `FORCE_REAPPLY`/the editing guard |
-| `uiTextarea(props)` | `autoResize?: { minRows?, maxRows? }` grows/shrinks height to content, clamped, with overflow scrolling past `maxRows`. The height follows the value however it changes — typing, an assignment from state, a long initial `value` (`2.0.0-alpha.36`; FACT below). **IME note**: a controlled textarea can have its value overwritten mid-composition before IME confirmation — consider driving updates from `onchange` instead of `oninput` for CJK-heavy input |
+| `uiButton(props?, ...children)` | `variant`: `'default' \| 'primary' \| 'ghost' \| 'link'` (`'link'`: no background, no visible border and no padding above and below, for a text-like button, e.g. breadcrumbs/inline links; its text is the accent color made readable, §8). A button is as large as its text (§8): for a smaller one write `style: { fontSize: '.85em' }`. There is no `size`: a development build reports it once (§8). While pressed, its content sinks 1px and its box stays (§10.1 "pressed" FACT). Rest-spread contract (§10.5) |
+| `uiInput(props)` | Text input, controlled. For a value that is only shown, write `readonly: true` as in HTML: the text keeps its full contrast and can be selected and copied. `disabled: true` draws the control at 45% opacity (as every disabled control except a slider, which has the browser's own look) and takes it out of the `Tab` order. `value` is always emitted (even `''`) so it participates in `FORCE_REAPPLY`/the editing guard |
+| `uiTextarea(props)` | `autoResize?: { minRows?, maxRows? }` grows/shrinks height to content, clamped, with overflow scrolling past `maxRows`. The height follows the value however it changes — typing, an assignment from state, a long initial `value` (FACT below). **IME note**: a controlled textarea can have its value overwritten mid-composition before IME confirmation — consider driving updates from `onchange` instead of `oninput` for CJK-heavy input |
 | `uiCheckbox(props?, ...children)` | Renders `<label><input type=checkbox>…</label>`; `checked`/`onchange` are isolated to the inner `<input>` (rest props too, §10.5) |
-| `uiRadiobutton(props)` | `options: (string \| { value, label, disabled, ...attrs })[]` (`label` defaults to `value`). The outer `<div>` has `role="radiogroup"`, so an `aria-label` or `aria-labelledby` you pass names the group (`2.0.0-alpha.57`). Where the attributes and handlers go, also those of one option: §10.5. The browser treats radios with the same `name` as one group, so give every independent group its own `name`; when two groups share one, only one of them shows its selection, and a development build reports it (`2.0.0-alpha.56`). `bindRadiobutton` without a `name` makes one that is unique to the object and the key (`kind-1`; `kind` before `2.0.0-alpha.56`): pass `name` when a form or a test uses it |
-| `uiSelect(props)` | Native `<select>`; `options: (string \| { value, label, disabled, ...attrs })[]` (`label` defaults to `value`; the other props are attributes of that `<option>`, `2.0.0-alpha.57`), optional non-selectable `placeholder` option. A long selected label is cut with "…" on one line (FACT below) |
-| `uiRange(props)` | Slider + live value display; a vertical mouse wheel over the control steps the value by `step`, except while it is disabled (also by a `<fieldset disabled>`), when the page scrolls as usual (`2.0.0-alpha.56`). `oninput` receives the native event for a drag or key press, but **for a wheel step it receives a minimal object `{ target }`** (there is no native `input` event to forward) — read `ev.target` only; it is the real `<input>` |
-| `uiColor(props)` | Accepts and emits either `#rrggbb` hex or `rgba(r,g,b,a)`, auto-detected from `value`; rgba mode adds an alpha slider. In rgba mode `oninput` and `onchange` of either field receive a minimal object `{ target: { name, value } }` with the combined `rgba(...)` string (two native inputs make one value) — read `ev.target.value` only. With a `name`, a form submits one value, the same string as `value` (`2.0.0-alpha.57`; until then `onchange` got the raw value of the field that changed) |
+| `uiRadiobutton(props)` | `options: (string \| { value, label, disabled, ...attrs })[]` (`label` defaults to `value`). The outer `<div>` has `role="radiogroup"`, so an `aria-label` or `aria-labelledby` you pass names the group. Where the attributes and handlers go, also those of one option: §10.5. The browser treats radios with the same `name` as one group, so give every independent group its own `name`; when two groups share one, only one of them shows its selection, and a development build reports it. `bindRadiobutton` without a `name` makes one that is unique to the object and the key (`kind-1`): pass `name` when a form or a test uses it |
+| `uiSelect(props)` | Native `<select>`; `options: (string \| { value, label, disabled, ...attrs })[]` (`label` defaults to `value`; the other props are attributes of that `<option>`), optional non-selectable `placeholder` option. A long selected label is cut with "…" on one line (FACT below) |
+| `uiRange(props)` | Slider + live value display; a vertical mouse wheel over the control steps the value by `step`, except while it is disabled (also by a `<fieldset disabled>`), when the page scrolls as usual. `oninput` receives the native event for a drag or key press, but **for a wheel step it receives a minimal object `{ target }`** (there is no native `input` event to forward) — read `ev.target` only; it is the real `<input>` |
+| `uiColor(props)` | Accepts and emits either `#rrggbb` hex or `rgba(r,g,b,a)`, auto-detected from `value`; rgba mode adds an alpha slider. In rgba mode `oninput` and `onchange` of either field receive a minimal object `{ target: { name, value } }` with the combined `rgba(...)` string (two native inputs make one value) — read `ev.target.value` only. With a `name`, a form submits one value, the same string as `value` |
 | `uiSeparator(props)` | `<hr>` |
-| `uiProgress(props?, ...children)` | Progress bar: `value` 0–1 (omit for indeterminate), `label`, children (detail line), `action`. FACT below (`2.0.0-alpha.33`) |
+| `uiProgress(props?, ...children)` | Progress bar: `value` 0–1 (omit for indeterminate), `label`, children (detail line), `action`. FACT below |
 | `uiText(props?, ...children)` | `variant`: `'default' \| 'muted' \| 'title' (h2) \| 'label' (<label>)` |
 | `uiIcon(descriptor, props?)` | See §12 |
 | `uiMdPre(props?, ...children)` | See §10.4 |
@@ -1912,20 +1801,20 @@ the accessibility contract, which is FACT that is easy to miss by reading types 
 are two-way-binding sugar: `bindInput(s, 'name', props)` is exactly
 `uiInput({ ...props, value: s.name, oninput: (ev) => { s.name = ev.target.value; props.oninput?.(ev); } })`
 — `props` is applied *before* the computed `value` and handler, so it can never override the
-binding. A handler of the same name in `props` is called after the new value is in the state
-(`2.0.0-alpha.49`; until then it was ignored with a warning): `oninput` for `bindInput`,
-`bindTextarea`, `bindRange` and `bindColor`, `onchange` for `bindCheckbox`, `bindSelect` and
-`bindRadiobutton`. It gets the same argument as the `ui…` function's handler (for `bindRange` on
-a wheel step, `{ target }`; for `bindColor` in rgba mode, `{ target: { name, value } }`). It cannot stop the value from
-being stored; to check or convert a value first, use the `ui…` function. A state change in that
-handler joins the same scheduled redraw. If it changes the same key again, the state holds what
-the handler wrote, but a focused field keeps showing what was typed (FACT: the editing guard).
+binding. A handler of the same name in `props` is called after the new value is in the state:
+`oninput` for `bindInput`, `bindTextarea`, `bindRange` and `bindColor`, `onchange` for
+`bindCheckbox`, `bindSelect` and `bindRadiobutton`. It gets the same argument as the `ui…`
+function's handler (for `bindRange` on a wheel step, `{ target }`; for `bindColor` in rgba mode,
+`{ target: { name, value } }`). It cannot stop the value from being stored; to check or convert a
+value first, use the `ui…` function. A state change in that handler joins the same scheduled
+redraw. If it changes the same key again, the state holds what the handler wrote, but a focused
+field keeps showing what was typed (FACT: the editing guard).
 
-### FACT: `bindInput` with `type: 'number'` or `'range'` holds a number (`2.0.0-alpha.57`)
+### FACT: `bindInput` with `type: 'number'` or `'range'` holds a number
 
 The `type` in the call decides what `bindInput` writes into the state: a number for `'number'` and
 `'range'`, a string for every other type. TypeScript reports a `number` key without one of these
-two types, and a `string` key with one of them. Until `2.0.0-alpha.56` it was always a string.
+two types, and a `string` key with one of them.
 
 - **An empty or unfinished field (`-`, `1e`) is `NaN`**, not `0` and not the previous number: a sum
   with it is `NaN`, so a missing entry cannot pass for a number. `Number.isNaN(s.age)` tells whether
@@ -1938,7 +1827,7 @@ two types, and a `string` key with one of them. Until `2.0.0-alpha.56` it was al
 - `createUiTweakPanel` differs: it adjusts values that always exist, so an empty or unfinished field
   leaves the previous number in `data`.
 
-### FACT: `uiTextarea` `autoResize` sizes the field with CSS (`2.0.0-alpha.36`)
+### FACT: `uiTextarea` `autoResize` sizes the field with CSS
 
 A textarea with `autoResize` gets the class `ric-textarea--auto`, which sets
 `field-sizing: content`: the browser makes the field as tall as its content, so the height is
@@ -1952,61 +1841,42 @@ right in the same render whenever the value changes — typing, a value assigned
 - The manual resize handle is off (`resize: none`): the height belongs to the content, a
   dragged height would be undone by the next change.
 - **Browsers without `field-sizing`** (Chromium before 123, e.g. Electron 28 and older;
-  Firefox before 152; check yours with `CSS.supports('field-sizing', 'content')`) keep the
-  previous behavior: the height is recomputed in script on `input` events only, so a value
-  changed from state keeps the old height until the user next types. That was the behavior
-  everywhere before `2.0.0-alpha.36`.
+  Firefox before 152; check yours with `CSS.supports('field-sizing', 'content')`): the height is
+  computed in script, on `input` events only, so a value changed from state keeps the old height
+  until the user next types.
 
-### FACT: every control inherits the page's font (`2.0.0-alpha.24`)
+### FACT: every control inherits the page's font
 
-`.ric-button`, `.ric-input`, `.ric-textarea` and `.ric-select` all carry
-`font-family: inherit; font-size: 1em`, and so does every other native form element ricdom-ui
-draws text in: the `<button>`s of `.ric-accordion__header`, `.ric-tabs__tab`,
-`.ric-splitter__toggle`, `.ric-dialog__close`,
-`.ric-toast__close` and `.ric-tweak-folder__header` (whose label and summary inherit from it)
-carry `font-family: inherit` with their own `font-size`. ricdom-ui never chooses a typeface:
-set `font-family` once on `<body>` (or on the element you theme) and every control
-follows it, the same way labels, panels and text do. The `--ric-*` tokens carry colors, radii, shadows and
-spacing — no font family and no font size, on purpose (`2.0.0-alpha.55`; up to alpha.54 a theme also set the font size).
+`.ric-button`, `.ric-input`, `.ric-textarea` and `.ric-select` all carry `font: inherit` and
+`letter-spacing: inherit`, and so does every other native form element ricdom-ui draws text in:
+`.ric-menu__item` and the `<button>`s of `.ric-accordion__header`, `.ric-tabs__tab`,
+`.ric-splitter__toggle` (with its own `font-size`, `.7em`), `.ric-dialog__close`,
+`.ric-toast__close` and `.ric-tweak-folder__header` (whose label and summary inherit from it). So
+family, size, weight, style and letter spacing follow the page. ricdom-ui chooses no typeface,
+except a monospace one for code: set `font-family` once on `<body>` (or on the element you theme)
+and every control follows it, the same way labels, panels and text do. The `--ric-*` tokens carry
+colors, radii, shadows and spacing — no font family and no font size, on purpose.
 
 - **Why this is a FACT and not the browser default**: the user-agent stylesheet gives
   `<button>`/`<input>`/`<select>`/`<textarea>` their own `font` (Chromium on Windows: Arial
   13.33px), a leftover of 1990s native widgets that browsers keep for compatibility.
   normalize.css, modern-normalize, Tailwind's preflight and Bootstrap's reboot all reset it
   with exactly this rule; native desktop UIs use one typeface for text and controls alike.
-- **Changed in `2.0.0-alpha.24`**: before this release only `.ric-textarea` and `.ric-select`
-  had `font-family: inherit`; `.ric-button` and `.ric-input` were left at the user-agent
-  default (so was v1's RicUI). In an app without a CSS reset, on Windows, that meant the Latin
-  letters and digits in buttons and text inputs rendered in Arial while the select and
-  textarea next to them used the page font (Japanese glyphs mostly looked the same, because
-  Arial has none and the browser fell back to the OS Japanese font — on a non-Japanese OS
-  that fallback can be a Chinese typeface). Apps that already reset `button, input { font-family:
-  inherit }` see no change.
-- **Changed in `2.0.0-alpha.29`**: alpha.24 covered the four controls above but not the
-  component-internal `<button>`s listed after them, which stayed at the user-agent font
-  (tweak folder headers, accordion headers, tabs, the dropdown triggers of that time, the splitter's collapse
-  button and the ✕ of dialogs and toasts). A browser contract test now walks every form
-  element ricdom-ui renders (in the app and in the portal), so a new component cannot miss it.
-- **Changed in `2.0.0-alpha.32` — weight, style and letter spacing follow the page too.** The
-  user-agent stylesheet also gives form controls `font-weight: 400`, `font-style: normal` and
-  `letter-spacing: normal`, so a page that sets `letter-spacing` or a weight on `<body>` reached
-  ricdom-ui's text but not its inputs and buttons — and a `base-select` `<select>` *does* inherit
-  letter spacing, so an input and the select next to it differed. All the controls listed above
-  now share one rule (`font-family`, `font-weight`, `font-style`, `letter-spacing`: `inherit`;
-  `box-sizing: border-box`), placed before the component rules. A component that sets its own
-  weight keeps it (`.ric-button` 500, accordion and tweak folder headers, the active tab).
-  **Not inherited, on purpose**: `line-height` (one-line controls set `round(1.5em, 1px)`, so a
-  page's line height does not change their height; up to `2.0.0-alpha.54` it stayed `normal`), and `text-transform`,
-  `text-indent`, `text-align`, `text-shadow`, `word-spacing` (the user-agent reset keeps
-  paragraph styling out of inputs and buttons, which is what you want).
+- **One rule, placed before the component rules.** A component that sets its own weight keeps it
+  (`.ric-button` 500, except the `link` variant; accordion and tweak folder headers; the active
+  tab). A browser test walks every form element ricdom-ui renders (in the app and in the portal),
+  so a new component cannot miss the rule.
+- **Not inherited, on purpose**: `line-height` (the controls set `round(1.5em, 1px)`, so a page's
+  line height does not change their height), and `text-transform`, `text-indent`, `text-align`,
+  `text-shadow`, `word-spacing` (the user-agent reset keeps paragraph styling out of inputs and
+  buttons, which is what you want).
 - **Code blocks.** The `<code>` inside `uiCodePre` and inside a Markdown fence inherits the font
-  of its `<pre>` (`.ric-code-pre`, `.ric-md-pre__fence`). Before `2.0.0-alpha.32` it kept the
-  user-agent `font-family: monospace`, so the font list declared on the `<pre>` — and an app
-  override such as `.ric-code-pre { font-family: "JetBrains Mono" }` — never reached the text.
+  of its `<pre>` (`.ric-code-pre`, `.ric-md-pre__fence`), so an app override such as
+  `.ric-code-pre { font-family: "JetBrains Mono" }` reaches the text.
 - **Opting out** is one line of app CSS after `ricdom-ui.css`: `.ric-button { font-family:
   ...; }` — same single-class specificity, later wins (see the base-layer FACT in §8).
 
-### FACT: a size you set is the outer size (`2.0.0-alpha.32`)
+### FACT: a size you set is the outer size
 
 Every ricdom-ui rule that sets a width or height (including `min-*`/`max-*`) on an element that
 also has padding or a border is `box-sizing: border-box`. A unit test scans the whole stylesheet
@@ -2014,70 +1884,45 @@ for the combination, so a new rule cannot miss it. In practice:
 
 - `createDialog`'s `width` is the width of the card including its border — `width: 300` gives a
   300px card, not 302px (at most `90vw`). Without `width`, the card is as wide as its content,
-  between `min(22em, 90vw)` and `min(60ch, 90vw)` (`2.0.0-alpha.55`; up to alpha.54 it was
-  `min(360px, 90vw)`).
-- `uiCodePre({ maxHeight })` limits the outer height (it used to add padding and border on top:
-  `maxHeight: '100px'` gave 126px).
+  between `min(22em, 90vw)` and `min(60ch, 90vw)`.
+- `uiCodePre({ maxHeight })` limits the outer height, padding included.
 - A toast is at most `min(40ch, 90vw)` wide, a tooltip at most `30ch`, a menu or popover body
-  at least `10em` — all measured at the border (`2.0.0-alpha.55`; up to alpha.54: toast 220–360px,
-  tooltip 200px, menu 160px).
+  at least `10em` — all measured at the border.
 - The same holds for sizes you set yourself on these elements in app CSS.
 
-Earlier releases fixed this one report at a time (alpha.25: full-width controls; alpha.31:
-height-limited menus); v1 had it for free through a universal `border-box` reset that v2
-deliberately does not ship (it would style elements ricdom did not create).
+### FACT: ricdom-ui does not leave its look to browser defaults
 
-### FACT: ricdom-ui does not leave its look to browser defaults (`2.0.0-alpha.32`)
-
-Besides the two FACTs above, the alpha.32 audit rendered every component and compared each
-element's computed style with a bare element of the same tag and with a neutral `<div>`, to find
-values that were only the user-agent default. What it changed:
+Besides the two FACTs above, `ricdom-ui.css` sets these values itself, so they are not the
+user-agent default:
 
 - Range inputs (`uiRange`, the alpha slider of `uiColor`) have `margin: 0` (the user-agent 2px
-  made them 2px smaller than their slot on every side).
-- The dialog and toast ✕ buttons do not keep the user-agent padding (`1px 6px` in Chromium). Up
-  to `2.0.0-alpha.54` they were 20–24px boxes with `padding: 0`; since `2.0.0-alpha.55` their
-  padding is half of `--ric-space` and their size follows the text.
+  would make them 2px smaller than their slot on every side).
+- The padding of the dialog and toast ✕ buttons is half of `--ric-space`, and their size follows
+  the text.
 - `createUiTooltip`: the wrapper `<span class="ric-tooltip">` is `display: inline-flex`, so its box
-  is the box of what it wraps and the popup keeps its 8px gap from it (v1 had this rule; it was
-  lost in the port, and the popup overlapped a button by 2px because an inline `<span>`'s box is
-  the line box). The popup wraps at its maximum width instead of `white-space: nowrap`, which
-  let text longer than its maximum width run out of the box.
+  is the box of what it wraps and the popup keeps its 8px gap from it (the box of an inline
+  `<span>` is the line box). The popup wraps at its maximum width.
 
-### FACT: controls that stretch to `width: 100%` are `border-box` (`2.0.0-alpha.25`)
+### FACT: controls that stretch to `width: 100%` are `border-box`
 
 `.ric-input`, `.ric-textarea`, `.ric-select`, `.ric-button`, `.ric-menu__item`,
 `.ric-accordion__header` and `.ric-tweak-folder__header` declare `box-sizing: border-box`.
 A full-width control's outer box is exactly its container's content width: padding and the
 1px border sit *inside* the 100%, never outside it.
 
-- **ricdom-ui does not ship a universal reset.** v1 had `.ric-page *, *::before, *::after
-  { box-sizing: inherit }` under a `border-box` page; v2 never styles elements it did not
-  create, so each rule states its own `box-sizing` instead. Your own elements keep whatever
-  your CSS (or the browser) gives them.
-- **Changed in `2.0.0-alpha.25`**: before this release none of these rules declared
-  `box-sizing`, so they took the user-agent default — `content-box` for `<input>` and
-  `<textarea>`, `border-box` for `<select>` and `<button>`. A block-level `uiTextarea` (or a
-  `uiInput` outside a shrinking flex row) was therefore `100% + padding + border` wide and
-  overflowed its container (light theme: 29px in the `03-forms` sample). Apps with their own
-  `*, *::before, *::after { box-sizing: border-box }` reset see no change in width.
-  `.ric-input` also had `height: var(--ric-control-h)` then, so its outer height lost the 2px of
-  its border at the same time and became the same as `.ric-select` (38px → 36px). Since
-  `2.0.0-alpha.55` no control has a fixed height (§8).
-- **The script that sizes a `uiTextarea` with `autoResize` reads the computed `box-sizing`**
-  and converts its target
-  height (rows × line-height + vertical padding) into the right `style.height` for either
-  model, so the outer height is always rows × line-height + padding + border. Since
-  `2.0.0-alpha.36` this script runs only in browsers without `field-sizing` (the `autoResize`
-  FACT above); elsewhere CSS sizes the field. Before
-  `2.0.0-alpha.25` it wrote the padding-box height as-is: `content-box` textareas grew by
-  their vertical padding (an empty band under the last line; 16px in the light theme), and
-  apps that had reset textareas to `border-box` clipped the last line by the border width.
+- **ricdom-ui does not ship a universal reset.** It never styles elements it did not create, so
+  each rule states its own `box-sizing`, and your own elements keep whatever your CSS (or the
+  browser) gives them. (v1 made everything inside `.ric-page` `border-box`.)
+- **The script that sizes a `uiTextarea` with `autoResize`** in browsers without `field-sizing`
+  (the `autoResize` FACT above) reads the computed `box-sizing` and converts its target height
+  (rows × line-height + vertical padding) into the right `style.height` for either model, so the
+  outer height is rows × line-height + padding + border.
 - Setting `.ric-textarea { box-sizing: content-box }` after `ricdom-ui.css` is supported
   (the `autoResize` script and `ricdom/md-editor`'s mirror measure rather than assume), but the
-  control then overflows a `width: 100%` slot again.
+  control then overflows a `width: 100%` slot, and the limits that `minRows` and `maxRows` set can
+  be higher by its vertical padding and border (they are CSS lengths made for `border-box`).
 
-### FACT: `uiSelect` shows the selected text on one line, cut with an ellipsis (`2.0.0-alpha.30`)
+### FACT: `uiSelect` shows the selected text on one line, cut with an ellipsis
 
 `uiSelect` renders `<select class="ric-select">` whose **first child is
 `<button><selectedcontent></selectedcontent></button>`**, followed by the `<option>`s.
@@ -2086,39 +1931,35 @@ is the content of the closed box and the browser copies the selected option's co
 `<selectedcontent>`. ricdom-ui styles that element as a shrinking, single-line box
 (`white-space: nowrap; overflow: hidden; text-overflow: ellipsis`), so a label longer than the
 select is cut with "…" and the arrow stays visible. The outer height is the height of a one-line
-control (§8; up to `2.0.0-alpha.54`, `--ric-control-h`). The opened list is not truncated; it grows to the widest option.
+control (§8). The opened list is not truncated; it grows to the widest option.
 
 - **Why the extra elements**: with `base-select` the selected text is laid out as ordinary text
-  and wraps when the select is too narrow (the OS-drawn select clips to one line), so before
-  `2.0.0-alpha.30` a long label became 2–3 lines and spilled above and below the fixed-height
-  box — in a tweak panel row (select about 100px wide) with labels as short as
-  `S45C（炭素鋼）`. CSS on `.ric-select` alone cannot fix it: the text is clipped without an
-  ellipsis and the arrow is pushed out of the box (measured).
+  and wraps when the select is too narrow (the OS-drawn select clips to one line). CSS on
+  `.ric-select` alone cannot fix it: the text is clipped without an ellipsis (measured).
 - **What your code sees**: `select.options`, `select.value`, `selectedIndex` and the
-  `change`/`input` events are unchanged. `select.children[0]` / `firstElementChild` is now the
-  `<button>`, not the first option — use `select.options[0]`. Keyboard focus and the
-  accessibility tree are unchanged (the browser exposes one combobox; the button is not a tab
-  stop).
+  `change`/`input` events are those of any `<select>`. `select.children[0]` / `firstElementChild`
+  is the `<button>`, not the first option — use `select.options[0]`. Keyboard focus and the
+  accessibility tree are those of a native select (the browser exposes one combobox; the button is
+  not a tab stop).
 - **`<selectedcontent>` is an `island`**: its content is written by the browser, never by
   ricdom. It holds a copy of the selected option's content, so `select.textContent` (and
-  `innerText`) now contains the selected label twice — once in the box, once in the option.
+  `innerText`) contains the selected label twice — once in the box, once in the option.
   Read the choice with `select.value` or `select.selectedOptions[0].textContent`.
-- **Testing whether a label is cut**: the select itself no longer overflows, so
+- **Testing whether a label is cut**: the select itself does not overflow, so
   `select.scrollHeight > select.clientHeight` is always false and proves nothing about the
   text. Check the text box instead: `sc = select.querySelector('selectedcontent')`,
   truncated when `sc.scrollWidth > sc.clientWidth`.
 - **Browsers without `base-select`** (Chromium before 135 — e.g. Electron 32 — Firefox,
-  Safari) ignore non-option children of `<select>` and draw the native control as before, which
-  already clips to one line.
-- **The shown text follows `.ric-select`, not your page's `button` rules** (`2.0.0-alpha.35`).
-  The inner `<button>` is a container the HTML standard requires; it draws nothing
-  (`display: contents`), but inherited properties (font size, family, weight, color, letter
-  spacing, …) would still pass through it to the shown text. A page rule such as
-  `button { font-size: 1.2rem; }` or `.toolbar button { … }` therefore changed the text in the
-  closed box — and only there, not in the opened list (`2.0.0-alpha.30`–`34`). ricdom-ui now
-  pins that button with `all: unset !important; display: contents !important`, so the shown text
-  inherits from the `<select>` whatever the page says about buttons. To style the shown text on
-  its own, target the text box: `.ric-select selectedcontent { … }`.
+  Safari) ignore non-option children of `<select>`. The closed box has the same CSS (height,
+  colors, arrow) and the browser clips the text to one line; the opened list is the system's.
+- **The shown text follows `.ric-select`, not your page's `button` rules.** The inner `<button>`
+  is a container the HTML standard requires; it draws nothing (`display: contents`), but
+  inherited properties (font size, family, weight, color, letter spacing, …) set on it by a page
+  rule such as `button { font-size: 1.2rem; }` or `.toolbar button { … }` would pass through it
+  to the text in the closed box — and only there, not in the opened list. ricdom-ui pins that
+  button with `all: unset !important; display: contents !important`, so the shown text inherits
+  from the `<select>` whatever the page says about buttons. To style the shown text on its own,
+  target the text box: `.ric-select selectedcontent { … }`.
   The one page rule that still gets through is one that is itself `!important`, at least as
   specific as `.ric-select > button` (0,1,1), and loaded after `ricdom-ui.css` — for example
   `.ric-dialog__footer button { font-size: 1.05em !important; }`. A select placed
@@ -2133,13 +1974,11 @@ control (§8; up to `2.0.0-alpha.54`, `--ric-control-h`). The opened list is not
   Code that decides "outside" by the pointer position against a box would see it as outside.
   Without `base-select` the list is drawn by the operating system and no pointer event reaches
   the page at all.
-- **A label change of the selected option shows in the same render, focused or not**
-  (`2.0.0-alpha.35`; a known limit in `2.0.0-alpha.30`–`34`, where a focused select kept the old
-  label until a render after focus had left). Typical case: a language picker that translates
-  its own option labels. The core does this (§2.6); `select.value`, the selection and focus are
-  not touched.
+- **A label change of the selected option shows in the same render, focused or not.** Typical
+  case: a language picker that translates its own option labels. The core does this (§2.6);
+  `select.value`, the selection and focus are not touched.
 
-### FACT: `uiProgress` — a stateless progress bar (`2.0.0-alpha.33`)
+### FACT: `uiProgress` — a stateless progress bar
 
 ```js
 uiProgress(
@@ -2153,20 +1992,20 @@ uiProgress(
 ```
 
 - **Markup**: `div.ric-progress` → an optional head row (`.ric-progress__label` with
-  `role="status"`, and `.ric-progress__percent`), the bar (`.ric-progress__track` with
-  `role="progressbar"`, `aria-valuemin="0"`, `aria-valuemax="100"` and `aria-valuenow`, containing
-  `.ric-progress__fill`), and an optional foot row (`.ric-progress__detail` for the children,
-  `.ric-progress__action`). Rest props, `class` and `style` go to the outer `div`.
+  `role="status"`, and `.ric-progress__percent`, left out with `showPercent: false`), the bar
+  (`.ric-progress__track` with `role="progressbar"`, `aria-valuemin="0"`, `aria-valuemax="100"` and
+  `aria-valuenow`, containing `.ric-progress__fill`), and an optional foot row
+  (`.ric-progress__detail` for the children, `.ric-progress__action`). Rest props, `class` and
+  `style` go to the outer `div`.
 - **Not a `<progress>` element.** Its look is the browser's, and so is its indeterminate animation
   and whether that respects `prefers-reduced-motion`. ricdom-ui draws the bar itself (see the
   "browser defaults" FACT above) and follows the WAI-ARIA progressbar pattern.
 - **Indeterminate**: no `aria-valuenow`, no percentage, `.ric-progress__track--indeterminate`; the
   fill slides across the track. Under `prefers-reduced-motion: reduce` nothing moves and nothing
   blinks: the whole track is filled with still diagonal stripes, which read as "working, amount
-  unknown" without motion, and the width transition of a determinate bar is off too
-  (`2.0.0-alpha.55`; up to alpha.54 the filled track stood still at half opacity). A spinning icon
-  (`spin`) stops turning and fades around its circle instead (a CSS `mask`), like a still frame of
-  the spin. The role and the ARIA attributes are the same either way.
+  unknown" without motion, and the width transition of a determinate bar is off too. A spinning
+  icon (`spin`) stops turning and fades around its circle instead (a CSS `mask`), like a still
+  frame of the spin. The role and the ARIA attributes are the same either way.
 - **Screen readers**: the label is a live region (`role="status"`), so a new label is read once.
   The percentage is `aria-hidden` and outside that region — progress is exposed through
   `aria-valuenow`, which assistive technology reads at its own pace; putting the number in the
@@ -2175,14 +2014,13 @@ uiProgress(
   string.
 - **Colors** come from the theme: fill `--ric-color-accent`, track `--ric-color-border`. To change
   them, set those variables on the bar (`style: { '--ric-color-accent': '#16a34a' }`) or write CSS
-  for `.ric-progress__fill` / `.ric-progress__track` (`--ric-progress-bar` and
-  `--ric-progress-track` were removed in `2.0.0-alpha.55`).
+  for `.ric-progress__fill` / `.ric-progress__track`.
 - **No built-in clock.** `uiProgress` does not count elapsed or remaining time. ricdom re-renders
   an app as a whole, so a component ticking every second would cost exactly what a one-line
   `setInterval` updating your state costs, and how to estimate the remaining time differs per
   app. Compute the text and pass it as a child.
 
-### FACT: a part you press sinks 1px while it is pressed (`2.0.0-alpha.55`)
+### FACT: a part you press sinks 1px while it is pressed
 
 Buttons of every variant (icon-only too), `uiSelect`, the swatch of `uiColor`, `uiCheckbox` and
 `uiRadiobutton` (the whole label), tabs (both variants), menu items, the accordion header, the
@@ -2199,8 +2037,7 @@ pressed parts: `uiRange` and the splitter's divider (they are dragged), fields (
   splitter's collapse button moves its arrow (a `span`) with `translate`. When the padding is
   smaller than 1px (`--ric-space: 0`), the content moves only as far as the padding allows.
 - Because the pressable area does not move, pressing a part within its top pixel row and
-  releasing there clicks that part (`tests/browser/uiPressSink.test.ts`). Up to the first
-  alpha.55 build the whole box moved and a separate 2px band kept the pointer on it.
+  releasing there clicks that part (`tests/browser/uiPressSink.test.ts`).
 - It has no transition, so it is the same with reduced motion. It does not touch `transform`,
   `scale` or `translate` of the floating surfaces (their opening animation, the dialog's
   centering). An app that writes its own padding on one of these parts turns the sink off for it
@@ -2228,71 +2065,68 @@ pressed parts: `uiRange` and the splitter's divider (they are dragged), fields (
 | Component | Notes |
 |---|---|
 | `uiCol(props?, ...children)` | Vertical flex container. `gap?: string \| number` (a number is px) writes to `style.gap`. No color/background of its own — inherits theme from an ancestor `applyTheme`d element |
-| `uiRow(props?, ...children)` | Horizontal flex container. Same `gap` as `uiCol`. Children are vertically centered (`align-items: center`) and wrap to the next line when they do not fit (`flex-wrap: wrap`, `2.0.0-alpha.55`; up to alpha.54 they did not wrap). In a row, inputs, ranges, color inputs and progress bars share the free width (`flex: 1 1 8em`), and a select is as wide as its content. Anything else is plain CSS in `style` (`alignItems: 'stretch'`, `flexWrap: 'nowrap'`, `justifyContent`) |
+| `uiRow(props?, ...children)` | Horizontal flex container. Same `gap` as `uiCol`. Children are vertically centered (`align-items: center`) and wrap to the next line when they do not fit (`flex-wrap: wrap`). In a row, inputs, ranges, color inputs and progress bars share the free width (`flex: 1 1 8em`), and a select is as wide as its content. Anything else is plain CSS in `style` (`alignItems: 'stretch'`, `flexWrap: 'nowrap'`, `justifyContent`) |
 | `uiGrid(props?, ...children)` | CSS grid. `columns`/`rows`: a number expands to `N` × `1fr`; a string passes through to `grid-template-*` as-is; `'auto-fit 200px'`/`'auto-fill 120px'` expand to `repeat(auto-fit, minmax(200px, 1fr))`. `gap` is the same as `uiCol`/`uiRow` |
 | `uiPanel(props?, ...children)` | Surface/background/border container. `layout: 'col' \| 'row'`. `disabled: true` sets the native `inert` attribute (disables focus, click, and text selection on every descendant) — dims via `.ric-panel[inert]` CSS, not inline style |
 
 ### 10.3 Stateful — dialog / menu / toast / tooltip / popover
 
 All of these are parts: place them on the first level of the app's state (§6). They do not wait
-for the end of an animation (`2.0.0-alpha.53`). A closed dialog, menu, popover or tooltip stays in
-the page: the render that closes it drops its `--open` class (`ric-dialog--open`,
-`ric-menu--open`, `ric-popover--open`, `ric-tooltip__popup--open`) and puts `inert` on the closed dialog, menu
-and popover, so they take no focus, no click and no key and are not read out. The CSS
-(`transition` with `display … allow-discrete`, and `@starting-style`) animates the change and
-hides the element when the animation ends. The state is settled in that render, so opening and
-closing work the same without `ricdom-ui.css` or with `--ric-duration: 0s`; only the animation is
-missing. A toast is the one part that waits: a closed toast (`ric-toast__item--out`, `inert`) is
-taken out of the page when the element's own finite running animations (`getAnimations()`)
-finish — at once when it has none. No part has a safety timer. A test looks for an open dialog with
-`[role="dialog"]:not([inert])` or `.ric-dialog--open`, not for the presence of the element. Up to
-`2.0.0-alpha.52` the parts waited for `animationend` (`transitionend` for the collapse box), with
-a 700ms `setTimeout` safety timer, and took a closed dialog, menu or popover out of the page.
+for the end of an animation. A closed dialog, menu, popover or tooltip stays in the page: the
+render that closes it drops its `--open` class (`ric-dialog--open`, `ric-menu--open`,
+`ric-popover--open`, `ric-tooltip__popup--open`) and puts `inert` on the closed dialog, menu and
+popover, so they take no focus, no click and no key and are not read out. The CSS (`transition`
+with `display … allow-discrete`, and `@starting-style`) animates the change and hides the element
+when the animation ends. The state is settled in that render, so opening and closing work the same
+without `ricdom-ui.css` or with `--ric-duration: 0s`; only the animation is missing. A toast is the
+one part that waits: a closed toast (`ric-toast__item--out`, `inert`) is taken out of the page when
+the element's own finite running animations (`getAnimations()`) finish — at once when it has none.
+No part uses a timer for this. A test looks for an open dialog with
+`[role="dialog"]:not([inert])` or `.ric-dialog--open`, not for the presence of the element.
 
-**The closing animation depends on the browser** (`2.0.0-alpha.54` states it; the behavior is that
-of `2.0.0-alpha.53`). The dialog, its overlay, the menu, the popover and the tooltip are hidden
-with `display: none`, kept visible to the end of the closing animation by
-`transition: … display … allow-discrete`. Browsers that do not transition `display` (supported
+**The closing animation depends on the browser.** The dialog, its overlay, the menu, the popover
+and the tooltip are hidden with `display: none`, kept visible to the end of the closing animation
+by `transition: … display … allow-discrete`. Browsers that do not transition `display` (supported
 from Chrome and Edge 117 and Safari 17.4; not in Firefox, 141 included, Mozilla bug 1834877 —
 from public data) hide them in the render that closes them: there is no closing animation. The
 opening animation (`@starting-style`) still plays, and the state, `inert`, the focus and the keys
 are the same as in the other browsers, since none of them waits for the animation. The same holds
 for an app's own element hidden with `display … allow-discrete`. The toast (taken out of the page
 after its own animations), the collapse box, the accordion, the splitter and the tweak panel's
-folders do not use `display` and close with the animation in these browsers too. Hiding with
-`visibility` instead was tried and not taken (§85.6 of the design notes): the content of closed
-parts would keep its styles computed, so changing the theme or the font size took 23–35 ms
-(Chromium) and 67–93 ms (WebKit) instead of under 1 ms with 40 closed parts of 500 nodes, and the
-content's `@keyframes` would no longer restart each time a dialog opens.
+folders do not use `display` and close with the animation in these browsers too. `visibility` is
+not used instead of `display`, because the content of closed parts would keep its styles computed:
+with 40 closed parts of 500 nodes, changing the theme or the font size takes 23–35 ms (Chromium)
+and 67–93 ms (WebKit) that way, and under 1 ms with `display`. The content's `@keyframes` would
+also not restart each time a dialog opens.
 
-**One motion for every floating surface** (`2.0.0-alpha.55`). A dialog, a menu, a popover, a
-tooltip and a toast fade in and grow from `scale: .96`, and a closing one fades out and shrinks the
-same way (the dialog's overlay and the opened list of a select only fade), all in `--ric-duration` with
-`--ric-easing`. Up to `2.0.0-alpha.54` a toast slid in from the side and a menu grew downward.
+**One motion for every floating surface.** A dialog, a menu, a popover, a tooltip and a toast fade
+in and grow from `scale: .96`, and a closing one fades out and shrinks the same way (the dialog's
+overlay and the opened list of a select only fade), all in `--ric-duration` with `--ric-easing`.
 
-**Reduced motion is built in.** `ricdom-ui.css` ends with
+**Reduced motion is built in.** `ricdom-ui.css` contains
 `@media (prefers-reduced-motion: reduce) { * { --ric-duration: 0s !important } }`: with the OS
 setting on, every part opens and closes without moving, and so does an app's own CSS that uses
 `--ric-duration`. The app writes nothing.
 
 | Component | ARIA / a11y contract |
 |---|---|
-| `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside (plain DOM order, unaffected by the above); `Escape` closes and returns focus to the element that had it when the dialog opened; every sibling of the portal is set `inert` while open. Props: `title`, `actions`, `open`, `onOpenChange(next, detail)`, `width`, `returnFocus`, `closeLabel`; the children are the body. `closeLabel` is the `aria-label` of the ✕ button (default `'Close'`, `2.0.0-alpha.50`; until then it was fixed). It has no place on the page: `render` does not call it, and a button of the app opens it with `s.dlg.open = true` (§6, rule 2; `trigger` was removed in `2.0.0-alpha.48`, §10.3.1a). The button that opens it needs no ARIA attribute. `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code. `s.dlg.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
-| `createMenu(props?, ...children)` | `role="menu"` menu, a list of commands (named `createPopup` until `2.0.0-alpha.47`). It has no place on the page: `render` does not call it, and the app's button opens it with `s.menu.openAt(button)`. That button carries `aria-haspopup="menu"` + `aria-expanded`, written by the app (the menu button pattern of the APG); every menu child is auto-wrapped with `role="menuitem"`, its `class` merged (not replaced) with `.ric-menu__item`. `ArrowUp`/`ArrowDown`/`Home`/`End` move focus among items; `Escape` closes and restores focus to the element it opened from. Activating a menuitem (click; for a `<button>` item, `Enter`/`Space` fire a native click) closes the menu and returns focus there too (APG menu button pattern) — set `closeOnSelect: false` to opt out (checkbox-style menus); a `disabled: true`/`aria-disabled="true"` item, or one whose `role` was overridden away from `'menuitem'` (e.g. a separator), never triggers this regardless of `closeOnSelect` (§10.3.1d). `openAt(element)` opens it under that element (above it when it does not fit below and there is more room above), and the same element again closes it; one menu serves a "⋯" button on every row (§10.3.1f, `2.0.0-alpha.27`). `openAt({x,y} \| MouseEvent)` opens at a point — the same close-on-select behavior applies to menus opened this way. `open` takes `true`/`false` only and reads as the menu's state at that moment; `s.menu.open = false` closes it, `s.menu.open = true` does nothing (it needs a place; the development build warns); `onOpenChange(next)` reports every opening and closing (FACT below). Menu-open state is exclusive with `createPopover` within the same app (opening one closes any other open menu or popover) |
-| `createToast(props?)` | One prop: `closeLabel`, the `aria-label` of the ✕ button of every message (default `'Close'`, `2.0.0-alpha.50`; until then `createToast()` took no arguments). `toast.show(msg, { variant, duration })` queues a notification; `variant` is `'default' \| 'success' \| 'error' \| 'warning' \| 'info'`; `variant: 'error'` renders `role="alert"`/`aria-live="assertive"`, everything else `role="status"`/`aria-live="polite"`. `duration` is in ms (default 3000); `duration: 0` disables auto-dismiss (manual close only). `toast.clear()` (`2.0.0-alpha.54`) closes every message that is shown the way its ✕ does: the message gets `ric-toast__item--out` and `inert` in the next render and is taken out of the page when its animations finish; a message already closing is left as it is, and one shown after `clear()` in the same task stays. No argument and no return value; there is no way to close one message alone (the development build warns when `clear` gets an argument). With the focus on a message's ✕, the focus leaves it as it does when the ✕ is pressed (FACT: the editing guard, §2: the focus in an element that becomes `inert` is released at the end of the render; it goes to `<body>`). Never steals focus |
-| `createUiTooltip(props?, ...children)` | Props: `content` (what the hint shows), `placement`; the children are the target. `aria-describedby` is put on the **first element child** (the element that takes focus; a value you set there is kept and the tooltip id appended), or on the wrapper `<span>` when the children are text only. Shown on hover or when focus enters the wrapper (keyboard `Tab` included), dismissed when focus leaves, on mouseleave, and on `Escape` — also when it was shown by hover alone. FACT below (`2.0.0-alpha.36`). `placement: 'auto' \| 'top' \| 'bottom' \| 'right' \| 'left'`, `'auto'` picks a side that fits the viewport. One tooltip part serves any number of targets (FACT below) |
-| `createPopover(props?, ...children)` | Generic popover, not a menu (named `createDropdown` until `2.0.0-alpha.47`): a click inside does not close it; body content's semantics are entirely up to you. It has no place on the page and opens like a menu: `openAt(element)` under the app's button (the same button closes it), or `openAt(point)`. The app's button carries `aria-expanded`. Opened from an element, the body is never narrower than that element, nor than 160px. `open` and `onOpenChange(next)` as for `createMenu`. Shares `openAt`, position-flip logic and the exclusive-open registry with `createMenu` |
+| `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside, together with a menu or popover opened above it (plain DOM order; §7); `Escape` closes and returns focus to the element that had it when the dialog opened; every sibling of the portal is set `inert` while open. Props: `title`, `actions`, `open`, `onOpenChange(next, detail)`, `width`, `returnFocus`, `closeLabel`; the children are the body. `closeLabel` is the `aria-label` of the ✕ button (default `'Close'`). It has no place on the page: `render` does not call it, and a button of the app opens it with `s.dlg.open = true` (§6, rule 2; §10.3.1a). The button that opens it needs no ARIA attribute. `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code. `s.dlg.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
+| `createMenu(props?, ...children)` | `role="menu"` menu, a list of commands. It has no place on the page: `render` does not call it, and the app's button opens it with `s.menu.openAt(button)`. That button carries `aria-haspopup="menu"` + `aria-expanded`, written by the app (the menu button pattern of the APG); every child element gets `role="menuitem"` unless it has a `role` of its own (§10.3.1d), its `class` merged (not replaced) with `.ric-menu__item`. `ArrowUp`/`ArrowDown`/`Home`/`End` move focus among items; `Escape` closes and restores focus to the element it opened from. Activating a menuitem (click; for a `<button>` item, `Enter`/`Space` fire a native click) closes the menu and returns focus there too (APG menu button pattern) — set `closeOnSelect: false` to opt out (checkbox-style menus); a `disabled: true`/`aria-disabled="true"` item, or one whose `role` was overridden away from `'menuitem'` (e.g. a separator), never triggers this regardless of `closeOnSelect` (§10.3.1d). `openAt(element)` opens it under that element (above it when it does not fit below and there is more room above), and the same element again closes it; one menu serves a "⋯" button on every row (§10.3.1f). `openAt({x,y} \| MouseEvent)` opens at a point — the same close-on-select behavior applies to menus opened this way. `open` takes `true`/`false` only and reads as the menu's state at that moment; `s.menu.open = false` closes it, `s.menu.open = true` does nothing (it needs a place; the development build warns); `onOpenChange(next)` reports every opening and closing (FACT below). Menu-open state is exclusive with `createPopover` within the same app (opening one closes any other open menu or popover) |
+| `createToast(props?)` | One prop: `closeLabel`, the `aria-label` of the ✕ button of every message (default `'Close'`). `toast.show(msg, { variant, duration })` queues a notification; `variant` is `'default' \| 'success' \| 'error' \| 'warning' \| 'info'`; `variant: 'error'` renders `role="alert"`/`aria-live="assertive"`, everything else `role="status"`/`aria-live="polite"`. `duration` is in ms (default 3000); `duration: 0` disables auto-dismiss (manual close only). `toast.clear()` closes every message that is shown the way its ✕ does: the message gets `ric-toast__item--out` and `inert` in the next render and is taken out of the page when its animations finish; a message already closing is left as it is, and one shown after `clear()` in the same task stays. No argument and no return value; there is no way to close one message alone (the development build warns when `clear` gets an argument). With the focus on a message's ✕, the focus leaves it as it does when the ✕ is pressed (FACT: the editing guard, §2: the focus in an element that becomes `inert` is released at the end of the render; it goes to `<body>`). Never steals focus |
+| `createUiTooltip(props?, ...children)` | Props: `content` (what the hint shows), `placement`; the children are the target. `aria-describedby` is put on the **first element child** (the element that takes focus; a value you set there is kept and the tooltip id appended), or on the wrapper `<span>` when the children are text only. Shown on hover or when focus enters the wrapper (keyboard `Tab` included), dismissed when focus leaves, on mouseleave, and on `Escape` — also when it was shown by hover alone. FACT below. `placement: 'auto' \| 'top' \| 'bottom' \| 'right' \| 'left'`, `'auto'` picks a side that fits the viewport. One tooltip part serves any number of targets (FACT below) |
+| `createPopover(props?, ...children)` | Generic popover, not a menu: a click inside does not close it; body content's semantics are entirely up to you. It has no place on the page and opens like a menu: `openAt(element)` under the app's button (the same button closes it), or `openAt(point)`. The app's button carries `aria-expanded`. Opened from an element, the body is never narrower than that element, nor than `10em`. `open` and `onOpenChange(next)` as for `createMenu`. Shares `openAt`, position-flip logic and the exclusive-open registry with `createMenu` |
 
-### FACT: closed content (`2.0.0-alpha.53`)
+### FACT: closed content
 
 The content of a dialog, a menu, a popover, a collapse box, an accordion item, the side panel
-of a splitter and a folder of a tweak panel (from `2.0.0-alpha.54`) is built the first time the
-part opens, and stays in the page when it closes. While the part is closed, its content is not
-drawn: the functions of the content (`(s) => …` as a child, the `children` of an accordion item,
-`side` of a splitter, the rows of a folder with its `keys[k].get` and `keys[k].rows`) are not
-called or not drawn, and the content stays as it was when the part closed — it is also what shows during the closing animation. Opening the
-part draws the content again with the state of that moment. A tooltip's `content` is drawn while
-hidden too: it is the description its target refers to.
+of a splitter and a folder of a tweak panel is built the first time the part opens, and stays in
+the page when it closes. While the part is closed, its content is not drawn: the functions of the
+content (`(s) => …` as a child, the `children` of an accordion item, `side` of a splitter, the rows
+of a folder with its `keys[k].get` and `keys[k].rows`) are not called or not drawn, and the content
+stays as it was when the part closed — it is also what shows during the closing animation. Opening
+the part draws the content again with the state of that moment. The `title` and the `actions` of a
+dialog are not part of this: they are in the page and drawn at every draw, also while it is closed.
+A tooltip's `content` is drawn while hidden too: it is the description its target refers to.
 
 - **Never opened, nothing in the page.** Before the first opening there are no fields, ids,
   images or iframes of the content in the page.
@@ -2309,40 +2143,30 @@ hidden too: it is the description its target refers to.
   state again (`app.dlg = createDialog(…)`) starts without content. Writing
   `(s) => s.dlg.open && …` as the content does not take it out: a closed part does not call it.
 - **The content may hold parts.** A collapse box, tabs or an accordion inside a dialog, a menu or a
-  popover is drawn there. Up to `2.0.0-alpha.52` such a part was taken for a call outside render
-  and drew nothing.
-- **Focus leaves a closing part at once** (`2.0.0-alpha.54`). When a draw puts `inert` on an
-  element (a part closes) and the focus is inside it, ricdom removes the focus at the end of that
-  draw, after the page is updated (the browser does it at the next frame). A field closed with the
-  focus in it is then not taken as being edited (§2.4, the editing guard), so changing its value
-  and opening the part again in the same task shows the new value. The field gets its `blur`
-  event at that point, as when the user leaves it; the handler may change the state and call
-  `app.renderNow()`. Up to `2.0.0-alpha.53` only a dialog did this, in the middle of the draw; in
-  the other parts the field kept the old value.
+  popover is drawn there.
+- **Focus leaves a closing part at once.** When a draw puts `inert` on an element (a part closes)
+  and the focus is inside it, ricdom removes the focus at the end of that draw, after the page is
+  updated (the browser does it at the next frame). A field closed with the focus in it is then not
+  taken as being edited (§2.4, the editing guard), so changing its value and opening the part again
+  in the same task shows the new value. The field gets its `blur` event at that point, as when the
+  user leaves it; the handler may change the state and call `app.renderNow()`.
 
-Up to `2.0.0-alpha.52`, a closed dialog, menu, popover and collapse box had no content in the page,
-the content of a closed dialog was built at every draw and dropped, and a closed accordion item
-and splitter side panel were drawn with the state of every draw. Up to `2.0.0-alpha.53`, the rows
-of a tweak folder were in the page from the start and drawn at every draw, also while the folder
-was closed.
-
-### FACT: a floating part keeps its own elements (`2.0.0-alpha.53`)
+### FACT: a floating part keeps its own elements
 
 A dialog, menu, popover, tooltip and toast are put in the app's floating layer in the order they
 are in the state, each with a key of its own. When one of them adds or removes an element (a
-toast shows a message) or is replaced in the state, the others keep their elements. Up to
-`2.0.0-alpha.52` they were compared by position: showing a toast placed before an open dialog in
-the state built the dialog again, and the text being typed in it and the focus were lost.
+toast shows a message) or is replaced in the state, the others keep their elements, with the text
+being typed in them and the focus.
 
-### FACT: a part appears where `render` calls it (`2.0.0-alpha.45`)
+### FACT: a part appears where `render` calls it
 
 `render` calls a `createUi…` part where it shows: a tooltip where its target is, tabs where the tabs
-go (§6, rule 2, `2.0.0-alpha.48`). A dialog, a menu, a popover and the toast have no place on the
-page and are not called: they open, follow the state and close without the call. If the element a
-menu opened from leaves the page while the menu is open, the menu stays open with its content until
-it closes the usual way (a click outside, Escape, scrolling).
+go (§6, rule 2). A dialog, a menu, a popover and the toast have no place on the page and are not
+called: they open, follow the state and close without the call. If the element a menu opened from
+leaves the page while the menu is open, the menu stays open with its content until it closes the
+usual way (a click outside, Escape, scrolling).
 
-### FACT: `open` of `createMenu` and `createPopover` takes a value only (`2.0.0-alpha.45`)
+### FACT: `open` of `createMenu` and `createPopover` takes a value only
 
 Everywhere else a prop may be a function that follows the app's state (§6, rule 3). `open` of a
 menu may not: `createMenu({ open: (s) => s.menuOpen })` is a type error, and the development
@@ -2363,9 +2187,9 @@ build logs `console.warn` and the menu stays closed.
   closings and for `openAt()`, and `{ reason: 'api' }` for `s.menu.open = false` (§6, rule 4).
 - `s.menu.open = true`, and `open: true` given to `create…()`, do nothing: there is no place to
   open at. The development build warns (`createMenu() opens at a place: use s.key.openAt(element)
-  …`). Until `2.0.0-alpha.47` they opened the menu at its `trigger`.
+  …`).
 
-### FACT: one tooltip part serves many targets; a collapse box needs a `key` per place (`2.0.0-alpha.45`)
+### FACT: one tooltip part serves many targets; a collapse box needs a `key` per place
 
 A tooltip used once is written like every part:
 `tip: createUiTooltip({ content: 'Save the file' }, uiButton('Save'))`, drawn with `s.tip()`. To
@@ -2383,44 +2207,33 @@ uiRow(
   they are drawn in one render (`data-ricdom-tooltip-site` on the wrapper), and the hint that
   appears uses the props of the place the pointer or focus is at. No `key` is needed.
 - **A prop left out at one place is the one the part holds**, given in `createUiTooltip({ … })`, or
-  the default (`2.0.0-alpha.57`, §6, rule 2). Until `2.0.0-alpha.56` it was the one the place drawn
-  before had given.
+  the default (§6, rule 2).
 - **A collapse box at several places needs `key`** (§10.3.3): `s.box({ key: id, open: … }, …)`.
   The key gives each place its own `id` (`s.box.idFor(key)`, for `aria-controls`), and the order
   of the places may change (a list is sorted, a row is removed), so the draw order cannot
-  identify them. Up to `2.0.0-alpha.52` the box also tied its running animation to the key.
+  identify them.
 
-### FACT: keyboard and focus behavior of the floating components (`2.0.0-alpha.36`)
+### FACT: keyboard and focus behavior of the floating components
 
 - **`createUiTooltip` appears on keyboard focus.** The component listens for `focusin`/`focusout`
   on `document` while it is registered and shows the tooltip when focus is inside its wrapper.
-  Before `2.0.0-alpha.36` it put `onfocus`/`onblur` on the wrapper `<span>`; those events do not
-  bubble, the focused element is the child, and so the tooltip never appeared for keyboard users
-  (hover only), although this table said "hover or focus".
 - **`Escape` dismisses a tooltip however it was shown** — a `keydown` listener on `document`
   exists only while the tooltip is visible. It does not stop the event: an open dialog around it
-  closes on the same `Escape`, as before.
+  closes on the same `Escape`.
 - **`aria-describedby` goes on the element that takes focus** (see the table). Screen readers
-  announce the description of the focused element only, so the attribute on the wrapper was
-  never read.
-- **Arrow keys in a `createMenu` menu skip natively `disabled` items.** A `disabled`
-  `<button>` cannot take focus; before `2.0.0-alpha.36` `ArrowDown` stopped in front of it and the
-  items after it could not be reached with the arrow keys. `Home`/`End` go to the first/last
-  focusable item. An `aria-disabled="true"` item takes focus and is still visited (and still
-  does not close the menu, §10.3.1d).
+  announce the description of the focused element only.
+- **Arrow keys in a `createMenu` menu skip natively `disabled` items**, since a `disabled`
+  `<button>` cannot take focus. `Home`/`End` go to the first/last focusable item. An
+  `aria-disabled="true"` item takes focus and is visited (and does not close the menu, §10.3.1d).
 - **Closing a menu or popover from your code (`s.menu.open = false`) returns focus when it
   would otherwise be lost.** If focus is inside the body at that moment (the usual case: a button
   in the body closes it), focus goes back to the element that opened the body, as `Escape` does.
   If focus is elsewhere, closing does not move it.
-- **A closed `createMenu` / `createPopover` does not handle keys.** From `2.0.0-alpha.53` the
-  closed body stays in the page with `inert` (§10.3), and the menu stops handling keys the moment
-  it closes, while its closing animation is still running. `ArrowUp`/`ArrowDown`/`Home`/`End` and
-  `Escape` are left alone, so they reach whatever has focus now — for example an input that the
-  chosen item has just opened. From `2.0.0-alpha.40` to `2.0.0-alpha.52` the body stayed in the
-  DOM until its closing animation ended, and a "closing" state kept the keys away from it during
-  that time. In `2.0.0-alpha.39` and earlier the closing menu still
-  took them: the arrow keys, `Home` and `End` moved focus into the closing menu (and the caret in
-  the input did not move), and `Escape` pulled focus back to the element that had opened it.
+- **A closed `createMenu` / `createPopover` does not handle keys.** The closed body stays in the
+  page with `inert` (§10.3), and the menu stops handling keys the moment it closes, while its
+  closing animation is still running. `ArrowUp`/`ArrowDown`/`Home`/`End` and `Escape` are left
+  alone, so they reach whatever has focus now — for example an input that the chosen item has just
+  opened.
 - **The toast is not called in `render`: it has no place on the page.** Placing it in the state
   (`toast: createToast()`) is enough for `s.toast.show()`. The call form `s.toast()` exists only for
   symmetry with the other parts and renders nothing; in `render`, the development build warns
@@ -2429,8 +2242,8 @@ uiRow(
 ### FACT: `createMenu`/`createPopover` horizontal position rule
 
 Both flip below/above the element they open from (the element given to `openAt`) based on available
-vertical space (as before), and
-resolve their horizontal position in the same three steps once the body's width is known:
+vertical space, and resolve their horizontal position in the same three steps once the body's width
+is known:
 1. If it fits starting at the element's left edge (`rect.left`), that's where it goes.
 2. Otherwise, align it to the element's **right edge** instead (`rect.right - width`) — this
    keeps the body visually anchored under/over the element rather than jumping to an
@@ -2441,30 +2254,25 @@ resolve their horizontal position in the same three steps once the body's width 
 Before the body's width has been measured (the first paint of an open, pre-`requestAnimationFrame`,
 body rendered `visibility: hidden`), the body is placed at `left: 8px` — the same margin steps 2/3
 clamp into — rather than at the element's own position (`rect.left`, or `x` for `openAt`); the real
-position from steps 1–3 replaces this placeholder once measured (`2.0.0-alpha.5`, #14). This keeps
-the width available to the body during measurement close to the full viewport width regardless of
-where the element sits, so `offsetWidth` reflects what the content actually needs — anchoring the
-placeholder near the element instead (`2.0.0-alpha.4` and earlier) constrained that available width
-to `innerWidth - rect.left`, so an element near the viewport's right edge measured a falsely small
-`offsetWidth` for wrappable content, which steps 2/3 then anchored flush against the right edge
-with no margin to spare.
+position from steps 1–3 replaces this placeholder once measured. This keeps the width available to
+the body during measurement close to the full viewport width regardless of where the element sits,
+so `offsetWidth` reflects what the content actually needs. At the element's own position only
+`innerWidth - rect.left` would be available, and wrappable content near the viewport's right edge
+would measure too narrow.
 
-### FACT: menu/popover positioning is viewport-based, with no containing-block search (v1→v2 parity audit #14)
+### FACT: menu/popover positioning is viewport-based, with no containing-block search
 
 The three steps above (and the below/above flip) are computed purely from
 `window.innerWidth`/`innerHeight` and the element's `getBoundingClientRect()` — there is
-no search up the DOM tree for a `position: fixed`'s actual containing block. v1's
-`_popup_utils.js` had this search (`_get_portal_cb`, walking ancestors of `.ric-page` for
-a `backdrop-filter`/`transform`/`filter` that would change what a `position: fixed`
-descendant is actually positioned relative to) plus `_get_expand_ref` (finding a "logical
-container" to decide which way an icon-mode menu should expand). Neither is ported to v2:
-there is no `.ric-page` concept to search from, and `createMenu`/`createPopover` already
-treat the viewport as ground truth. **Since `2.0.0-alpha.26` that assumption always holds**:
-the app's portal is in the top layer (§7 FACT), so a `position: fixed` element inside it is
+no search up the DOM tree for a `position: fixed`'s actual containing block. None is needed with
+the app's own portal: it is in the top layer (§7 FACT), so a `position: fixed` element inside it is
 positioned relative to the viewport no matter which `backdrop-filter`/`transform`/`filter`
-the app's ancestors carry. Before that release (and in browsers without the Popover API,
-where nothing is lifted) the popup's left/top were off by the offset of the nearest such
-ancestor — e.g. ~300px below the element for an app inside a `transform`ed box 300px down the
+the app's ancestors carry.
+
+Two cases are not lifted into the top layer: an element given as `portalTo`, and browsers without
+the Popover API. If an ancestor of the portal has one of these properties there, the body's
+left/top are off by the offset of the nearest such ancestor — e.g. ~300px below the element for an
+app inside a `transform`ed box 300px down the
 page (measured in `tests/browser/uiTopLayer.test.ts`).
 
 ### 10.3.1 FACT: dialog focus-return control (`returnFocus`)
@@ -2482,26 +2290,25 @@ Pass `returnFocus` when you make the dialog, or assign it — together with the 
 
 `returnFocus` accepts:
 - omitted (default): APG behavior, restore focus to the pre-open `activeElement`.
-- `false`: do not restore focus at all. No element is focused programmatically — once the
-  closed dialog is `inert` (up to `2.0.0-alpha.52`: once its DOM was removed), the browser's
-  own default (moving focus to `document.body`) takes over. This is "do nothing," not
-  "explicitly focus `document.body`."
+- `false`: do not restore focus at all. No element is focused programmatically: the closed
+  dialog is `inert`, so focus leaves it at the end of that render and goes to `document.body`
+  (§10.3, closed content). This is "do nothing," not "explicitly focus `document.body`."
 - an `Element`: restore focus to that element specifically, regardless of what was focused
   when the dialog opened.
 
-**FACT: the target is decided when the dialog closes, and an element counts once (`2.0.0-alpha.45`).**
+**FACT: the target is decided when the dialog closes, and an element counts once.**
 
-- In the render that closes the dialog (the one that follows `s.dlg.open = false` or a close by
-  the user), focus goes to the `returnFocus` element if it is still in
-  the document; otherwise to the element that had focus when the dialog opened, if that is
-  still in the document; otherwise focus is not moved. An element that was removed while the
-  dialog was open (a row redrawn, a list reloaded) therefore never receives a `focus()` call.
-  "The element" is the DOM node: among siblings without `key`, a node is reused by position
-  (§2.3) and may by then show another item — give `key`s to rows whose buttons open dialogs.
-  Up to `2.0.0-alpha.52` this happened when the closing animation ended.
-- **Focus is returned only when it is inside the dialog or on `document.body`** at that moment
-  (`2.0.0-alpha.53`, as the browser's own popover does). If your code moved focus somewhere
-  else before the dialog closed, closing leaves it there.
+- In the render that closes the dialog (the one that follows `s.dlg.open = false` or a close by the
+  user), focus goes to the `returnFocus` element if it is still in the document; otherwise to the
+  element that had focus when the dialog opened, if that is still in the document; otherwise no
+  element is focused. An element that was removed while the dialog was open (a row redrawn, a list
+  reloaded) therefore never receives a `focus()` call. "The element" is the DOM node: among siblings
+  without `key`, a node is reused by position (§2.3) and may by then show another item — give `key`s
+  to rows whose buttons open dialogs.
+- **Focus is returned only when it is inside the dialog or on `document.body`** at that moment,
+  as the browser's own popover does, or still inside another floating component that closes in
+  the same render. If your code moved focus somewhere else before the dialog closed, closing
+  leaves it there.
 - "When the dialog opened" is the render that performs the opening — the one that follows
   `s.dlg.open = true` (§4) — not the assignment itself.
 - **An `Element` given as `returnFocus` is used for one closing and then forgotten**: it is
@@ -2527,25 +2334,21 @@ When a dialog opens, it decides where to send focus in this order:
    everything below — so an autofocus target anywhere in the dialog still beats the
    header's close button or the body's own first focusable.
 3. **Body, then footer, then the close button, then the dialog root.** Falls back, in
-   order, to: the first visible focusable descendant *inside* the dialog's children (the
-   `dialog-body` region); if none, the first one *inside*
-   `actions` (the `dialog-footer` region); if none, the header's close button
+   order, to: the first visible focusable descendant *inside* the dialog's children
+   (`.ric-dialog__body`); if none, the first one *inside*
+   `actions` (`.ric-dialog__footer`); if none, the header's close button
    (`.ric-dialog__close`); and if that isn't present either, the dialog root itself.
-   Changed in 2.0.0-alpha.9 (App-E #4) — before that, this step was simply "first
-   focusable in DOM order," which always landed on the header's close button (DOM order
-   is header → body → footer) even though the close button is rarely what a dialog's
-   opener actually wants focused first. The `Tab`/`Shift+Tab` trap's cycle order is
-   unaffected by this change — it is still plain DOM order (`[close, ...body,
-   ...footer]`); only which element receives focus *the moment the dialog opens* moved.
+   The close button comes last although it is first in DOM order (header → body → footer),
+   because it is rarely what a dialog's opener actually wants focused first. This order is only
+   for *the moment the dialog opens*: the `Tab`/`Shift+Tab` trap cycles in plain DOM order
+   (`[close, ...body, ...footer]`).
 
-This runs once per opening, right after the render that opens the dialog (in a microtask after
-that render's DOM update, `2.0.0-alpha.53`), so code that runs in the same task as that render —
-for example `s.dlg.open = true; app.renderNow(); input.focus()` — is seen by step 1. It does not
-wait for the entrance animation: the opened dialog is displayed from its first frame. Up to
-`2.0.0-alpha.52` it ran when the entrance animation ended (`animationend`) or after a 700ms safety
-timer, so for 0.2 s (0.6 s in the aqua theme) after opening, focus was nowhere in the dialog.
+This runs once per opening, right after the render that opens the dialog (in a microtask after that
+render's DOM update), so code that runs in the same task as that render — for example
+`s.dlg.open = true; app.renderNow(); input.focus()` — is seen by step 1. It does not wait for the
+entrance animation: the opened dialog is displayed from its first frame.
 
-### 10.3.1a FACT: the button that opens a dialog, a menu or a popover is the app's (`2.0.0-alpha.48`)
+### 10.3.1a FACT: the button that opens a dialog, a menu or a popover is the app's
 
 `createDialog`, `createMenu` and `createPopover` have no place on the page and no button of their
 own. `render` does not call them; a button the app writes opens them:
@@ -2569,19 +2372,16 @@ uiButton({ 'aria-expanded': String(s.filter.open), onclick: (e) => s.filter.open
   `aria-expanded` (the APG menu button pattern); a popover button `aria-expanded`; a dialog button
   needs neither. Without them the button still works; a screen reader then announces an ordinary
   button. The development build does not check them.
-- From `2.0.0-alpha.43` to `2.0.0-alpha.47` the three parts took the button as a `trigger` node,
-  added these attributes and the click to it, and `render` called the part where the button went.
-  Few apps used it for a dialog, and with it the name of a part did not say whether `render` calls
-  it (§6, rule 2). `trigger` was removed in `2.0.0-alpha.48`; given anyway, it is reported as a prop
-  the part does not have (development build) and ignored.
+- None of the three has a `trigger` prop; given anyway, it is reported as a prop the part does not
+  have (development build) and ignored.
 
 ### 10.3.1b FACT: `createUiTabs` panel-less mode
 
 If no `TabItem` in `items` has a `children` field, `createUiTabs` renders only the tab list
 (no `tabpanel`, and no `aria-controls` on the tab buttons) — for segmented-control-style
 usage where selecting a tab doesn't reveal an associated content panel. If even one item in
-`items` has `children`, the panel is rendered as before (for every item — items without
-`children` simply show an empty panel when active).
+`items` has `children`, the panel is rendered for every item (items without `children` simply
+show an empty panel when active).
 
 **Aligning the tabs in the bar.** `.ric-tabs` is `width: 100%` and `.ric-tabs__bar` is a flex row
 that fills it, with the tabs at the start. To centre them, set it on the bar in app CSS after
@@ -2590,11 +2390,8 @@ to its tabs, so use `.ric-tabs--pill .ric-tabs__bar { align-self: center; }` the
 `justify-content` on an element *around* the tabs has no effect, because `.ric-tabs` already
 fills that element.
 
-**Tabs wrap (`2.0.0-alpha.36`).** When the tabs do not fit the width of `.ric-tabs`, the bar
-wraps them onto further rows (both variants; the pill bar is also limited to the available
-width). Before `2.0.0-alpha.36` the bar never wrapped and the tabs ran out of their container —
-inside a dialog, which clips its content, the last tabs could not be reached. When they fit,
-nothing changes.
+**Tabs wrap.** When the tabs do not fit the width of `.ric-tabs`, the bar wraps them onto further
+rows (both variants; the pill bar is also limited to the available width).
 
 ### 10.3.1d FACT: `createMenu`'s `closeOnSelect` (menu close-on-activate)
 
@@ -2613,34 +2410,25 @@ original `onclick` first, then closes.
   `'menuitem'` (e.g. a `role: 'separator'` divider you pass as one of the children).
 - Applies identically regardless of how the menu was opened — `openAt(element)` or
   `openAt(point)`.
-- **A child whose `role` is not an item role is not an item at all** (`2.0.0-alpha.28`). Children
-  are menu items when their `role` is omitted (it becomes `'menuitem'`) or is `'menuitem'`,
-  `'menuitemcheckbox'` or `'menuitemradio'`. Any other `role` — a divider
-  `div({ role: 'separator', class: 'ric-menu__sep' })`, a `'group'`, `'none'` — is passed
-  through untouched: no `tabIndex`, no `.ric-menu__item`.
-  Arrow keys / Home / End therefore skip it, and it keeps its own look. Before this release
-  every child got those three, so focus stopped on dividers and dividers picked up the item
-  border and hover color (an app reported overriding them by hand).
+- **A child whose `role` is not an item role is not an item at all.** Children are menu items when
+  their `role` is omitted (it becomes `'menuitem'`) or is `'menuitem'`, `'menuitemcheckbox'` or
+  `'menuitemradio'`. Any other `role` — a divider
+  `div({ role: 'separator', class: 'ric-menu__sep' })`, a `'group'`, `'none'` — is passed through
+  untouched: no `tabIndex`, no `.ric-menu__item`. Arrow keys / Home / End therefore skip it, and it
+  keeps its own look.
 
-### 10.3.1e FACT: `createMenu`/`createPopover` light dismiss (2.0.0-alpha.12)
+### 10.3.1e FACT: `createMenu`/`createPopover` light dismiss
 
-Both close on an outside `pointerdown` — and, unlike a click landing on the overlay
-in earlier versions, that same pointerdown/click is **not** consumed: it reaches whatever
-element is actually under the pointer. This mirrors HTML's `popover="auto"` light-dismiss
-behavior rather than a modal backdrop.
+Both close on an outside `pointerdown`, and that same pointerdown/click is **not** consumed: it
+reaches whatever element is actually under the pointer. This mirrors HTML's `popover="auto"`
+light-dismiss behavior rather than a modal backdrop.
 
-- The overlay element (`.ric-menu__overlay`, `.ric-popover__overlay`) is still rendered while
-  open — CSS/E2E selectors that target it for styling or visibility keep working — but it is
-  `pointer-events: none` and carries no `onclick`; it exists purely as a visual/role marker,
-  not a click target. Before 2.0.0-alpha.12 it was `pointer-events: auto` (the default) with
-  an `onclick` that closed the popup/dropdown, and because it covers the full viewport it
-  swallowed the click entirely — a second click on the actually-intended target was required
-  (reported as a 30-second Playwright actionability timeout on "open a dropdown, then click a
-  different button" — the overlay intercepted the click, so the target button was never
-  considered actionable).
+- The overlay element (`.ric-menu__overlay`, `.ric-popover__overlay`) covers the viewport while
+  open, so CSS/E2E selectors can target it for styling or visibility, but it is
+  `pointer-events: none` and carries no `onclick`; it exists purely as a visual marker,
+  not a click target.
 - The close is driven by a single `document` `pointerdown` listener (capture phase),
-  registered only while open and removed on close/`dispose()` (no listener leak — same
-  bind/unbind pattern already used for the `Escape` listener). It closes with
+  registered only while open and removed on close/`dispose()` (no listener leak). It closes with
   **no** forced focus restore (unlike `Escape` or menuitem activation, which both close and
   restore focus) whenever the event's target is outside both the rendered body and
   the element passed to `openAt(element)`.
@@ -2650,11 +2438,11 @@ behavior rather than a modal backdrop.
   still restores focus to it.
 - A menu opened at a point (`openAt({ x, y })`, `openAt(mouseEvent)`) has no such element: every
   `pointerdown` outside the rendered body counts as "outside".
-- `createDialog`'s own `.ric-dialog__overlay` is unaffected by this — it stays a modal
+- `createDialog`'s own `.ric-dialog__overlay` is different — it is a modal
   backdrop (`pointer-events: auto`, closes on click, `reason: 'overlay'`) by design; a dialog
   is not meant to let clicks fall through to whatever is behind it.
 
-### 10.3.1f Canon: a "⋯" menu on every row is one `createMenu()` opened with `openAt(element)` (`2.0.0-alpha.27`)
+### 10.3.1f Canon: a "⋯" menu on every row is one `createMenu()` opened with `openAt(element)`
 
 A list whose rows each carry a "⋯" button does not make one menu per row. Place one
 `createMenu(…)` in the state (it has no place on the page, so `render` does not call it, §6
@@ -2695,8 +2483,7 @@ const app = createApp(
   bottom edge, or above its top edge when it does not fit below and there is more room above
   (it never covers the button),
   aligned to the element horizontally and clamped into the viewport. The point forms,
-  `openAt({ x, y })` / `openAt(mouseEvent)`, are unchanged and remain the right choice for a
-  right-click context menu.
+  `openAt({ x, y })` / `openAt(mouseEvent)`, are the right choice for a right-click context menu.
 - Calling `openAt` with the element the menu is already open on closes it (the toggle of a
   menu button). Calling it with another element moves the menu there in the same
   click, even while the previous one is still animating closed. Focus returns to that element
@@ -2713,34 +2500,31 @@ const app = createApp(
   keep each action on its own node.
 - **It closes when the row scrolls.** The menu stays where it was opened (`position: fixed`),
   so if the list scrolled under it, it would sit next to another row while still acting on the
-  first one — "Move to trash" on the wrong file. Since `2.0.0-alpha.28` any scroll of an element
-  that contains the anchor element, or of the page, closes it (§10.3.1g).
+  first one — "Move to trash" on the wrong file. Any scroll of an element that contains the
+  anchor element, or of the page, therefore closes it (§10.3.1g).
 
-### 10.3.1g FACT: menus and popovers close on scroll, and shrink to fit (`2.0.0-alpha.28`)
+### 10.3.1g FACT: menus and popovers close on scroll, and shrink to fit
 
-Both stay at the spot where they opened (`position: fixed`), so two situations used to leave
-them in the wrong place:
+Both stay at the spot where they opened (`position: fixed`), so two situations have a rule of
+their own:
 
 - **Scroll.** A `scroll` of the page (document), or of any element that contains the element the
   menu was placed against (the element passed to `openAt(element)`), closes the
   menu. Scrolling inside the menu itself (see below) does not. A menu opened at a point with
   `openAt({ x, y })` has no anchor element and closes only when the page scrolls, so an
   unrelated region that scrolls by itself (a log pane following its end) does not close a
-  context menu. A wheel scroll is not a `pointerdown`, which is why light dismiss (§10.3.1e) did
-  not cover this.
+  context menu. A wheel scroll is not a `pointerdown`, so light dismiss (§10.3.1e) does not
+  cover this.
 - **Too tall for either side.** The menu opens below its anchor, or above when it does not fit
-  below and there is more room above (§10.3.1f). When the measured height fits neither, the body gets a `max-height` that keeps
-  it 8px inside the viewport on the chosen side and scrolls internally (`overflow-y: auto`), so
-  every item stays reachable. Before `2.0.0-alpha.28` it overflowed the viewport (in a 100px-tall
-  window, 6 of 7 items of an upward theme menu were above the top edge).
+  below and there is more room above (§10.3.1f). When the measured height fits neither, the body
+  gets a `max-height` that keeps it 8px inside the viewport on the chosen side and scrolls
+  internally (`overflow-y: auto`), so every item stays reachable.
 - **The 8px is measured to the outer edge.** `.ric-menu` and `.ric-popover` are
-  `box-sizing: border-box`, so `max-height` (and their `min-width: 160px`) include padding and
-  border. In `2.0.0-alpha.28`–`30` they were `content-box`: the limited body was taller than its
-  `max-height` by its padding and border and ended past the viewport edge (popup 2px, dropdown
-  18px in the light theme), and the minimum width was 160px plus padding and border. If your CSS
-  sets a `width`/`min-width`/`max-height` on these bodies, it now means the outer size.
+  `box-sizing: border-box`, so `max-height` (and their minimum width of `10em`) include padding
+  and border. If your CSS sets a `width`/`min-width`/`max-height` on these bodies, it means the
+  outer size.
 
-### 10.3.2 FACT: moving the focus (`createFocusWhen` removed in `2.0.0-alpha.48`)
+### 10.3.2 FACT: moving the focus
 
 ricdom has no component for moving the focus. Two things that already exist do it:
 
@@ -2768,32 +2552,27 @@ const app = createApp(
 - **A field inside a dialog: `autofocus: true`.** The dialog looks for it when it opens (§10.3.1c).
 - **Outside a dialog, do not use `autofocus` to move the focus later.** On an element drawn after
   the page has loaded it does nothing in Chromium; WebKit (Safari) may focus it (measured in
-  Chromium 140 and WebKit 26, `2.0.0-alpha.53`). Focus through `app.refs` as above.
+  Chromium 140 and WebKit 26). Focus through `app.refs` as above.
 - **Code that runs after an `await`** (the end of a fetch, of a streamed reply) may find that the
   user has put the focus elsewhere meanwhile. Focus only if it was lost:
   `if (document.activeElement === document.body || document.activeElement.disabled) app.refs.get('chat')?.focus();`
   (an element that is disabled while it has the focus loses it).
 - Do not focus from inside `render`: `render` runs at every draw, so the focus would be taken at
   every draw.
-- **Until `2.0.0-alpha.47`**: `createFocusWhen()` in the state, and `s.fw(refName, condition)` in
-  `render`, which focused when `condition` turned from false to true. To move to the form above,
-  put the focus where `condition` becomes true.
 
-### 10.3.3 Stateful — layout/composite (2.0.0-alpha.3 docs addition)
+### 10.3.3 Stateful — layout/composite
 
-All are parts, placed in the state like the rest of §10.3. These were implemented in Phase 3b/3c but missed
-the initial docs pass (§20 of the design doc) — added here with the same FACT-only
-treatment as the rest of this table.
+All are parts, placed in the state like the rest of §10.3.
 
 | Component | ARIA / a11y contract |
 |---|---|
 | `createUiTabs(props)` | `role="tablist"`/`"tab"`/`"tabpanel"`, `aria-selected`, roving `tabindex` (active tab `0`, others `-1`). **Automatic activation**: `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown` move focus *and* switch the active tab in the same step (not focus-only); `Home`/`End` jump to the first/last tab. Props: `items` (required), `value`, `onValueChange(next)`, `variant`; no children. `value` is the key of the selected tab (§6), by default the first one. A `value` that is not in `items` shows the first tab, and `s.tabs.value` stays as given. `variant: 'line' \| 'pill'`. See §10.3.1b for the panel-less (no `TabItem.children`) mode |
-| `createUiSplitter(props?, ...children)` | Two-pane resizable layout: `side` is the content of the panel that has a size, the children are the rest, `placement: 'left' \| 'right' \| 'top' \| 'bottom'` is where the side panel goes. The divider is `role="separator"` + `aria-orientation` + `aria-valuenow`/`aria-valuemin`/`aria-valuemax` (the last omitted without `maxSize`) + `tabIndex: 0`; resizes by dragging with a mouse, a finger or a pen (pointer events; the divider has `touch-action: none`, `2.0.0-alpha.47` — before, a finger did not move it) or with the arrow keys (10px per keypress, in the direction that grows the side panel). Values: `size` in px (default 240) and `open`, whether the side panel is shown (default `true`) (§6). `onSizeChange(next)` fires once per drag (on `pointerup` or `pointercancel`) or once per keypress, never during a drag, and only when the size really changed; if `size` is a function of your state and the handler does not take the new size, the panel goes back. The size shown is always between `minSize` (60) and `maxSize`; when `maxSize` is smaller than `minSize`, `minSize` wins; `s.split.size` is the value as given (FACT below). The collapse button (`collapsible: false` removes it) gets `aria-label: 'Expand' \| 'Collapse'` and reports through `onOpenChange(next)` |
+| `createUiSplitter(props?, ...children)` | Two-pane resizable layout: `side` is the content of the panel that has a size, the children are the rest, `placement: 'left' \| 'right' \| 'top' \| 'bottom'` is where the side panel goes. The divider is `role="separator"` + `aria-orientation` + `aria-valuenow`/`aria-valuemin`/`aria-valuemax` (the last omitted without `maxSize`) + `tabIndex: 0`; resizes by dragging with a mouse, a finger or a pen (pointer events; the divider has `touch-action: none`) or with the arrow keys (10px per keypress, in the direction that grows the side panel). Values: `size` in px (default 240) and `open`, whether the side panel is shown (default `true`) (§6). `onSizeChange(next)` fires once per drag (on `pointerup` or `pointercancel`) or once per keypress, never during a drag, and only when the size really changed; if `size` is a function of your state and the handler does not take the new size, the panel goes back. The size shown is always between `minSize` (60) and `maxSize`; when `maxSize` is smaller than `minSize`, `minSize` wins; `s.split.size` is the value as given (FACT below). The collapse button (`collapsible: false` removes it) gets `aria-label: 'Expand' \| 'Collapse'` and reports through `onOpenChange(next)` |
 | `createUiScrollPane(props?, ...children)` | A scrollable container that auto-follows new content at the `follow: 'bottom' \| 'top' \| 'none'` edge (within `threshold` px) unless the user has scrolled away from it — no ARIA role of its own (it's a plain `overflow: auto` region, not a live-region announcer). All other props go to its `<div>`. The children are the content; content that grows with the state is given as a function (`createUiScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…))`, §6 rule 3). `s.pane.scrollToBottom()`/`scrollToTop()` force a scroll regardless of the current follow state |
-| `createUiCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`) with **no trigger of its own** — unlike `createUiAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with), and your handler opens it: `s.box.open = true`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (§10.3 FACT). That `key` is also the element key of the box drawn there (`2.0.0-alpha.54`; it is compared with the keys of its siblings like any key, §2.2): in a list, a new row's box is a new element and does not take the element of a sibling without a key. Up to `2.0.0-alpha.53` the `key` was used only for the `id`, so a box added before a sibling without a key could take that sibling's element and appear open without the animation. It grows and shrinks like the accordion: a CSS grid row (column for `'horizontal'`) from `0fr` to `1fr` around an inner `.ric-collapse-box__inner`, with nothing measured (`2.0.0-alpha.53`). The time and easing are the theme's `--ric-duration` / `--ric-easing`; for another time, set `--ric-duration` on an outer element. A closed box stays in the page with its content (built the first time it opens and not drawn while closed, §10.3 closed content): it has `inert`, height (width) 0 and, after the closing animation, `visibility: hidden`; `.ric-collapse-box--open` marks an open one, and `data-ricdom-visible` is `'true'` / `'false'` as `open` is. A box drawn open as a new element opens with the animation (CSS `@starting-style`): a new row's box, and every open box at the app's first render, so at page load an open box grows from 0 (so since `2.0.0-alpha.53`; written down in `2.0.0-alpha.54`). An app that does not want that motion at page load sets the time to 0 inside its own mount element for the first render and lets the browser compute the styles before it sets the time back: with the CSS `.starting * { --ric-duration: 0s !important; }`, `el.classList.add('starting')` on the mount element `el`, then `createApp(el, …)`, then `el.offsetHeight` (the browser computes the styles there, so the transitions start with the time 0), then `el.classList.remove('starting')`. `createApp` and the theme do not touch the `class` of the mount element. Boxes opened or added later still move, and other apps on the page keep their motion. Removing the class without the forced style, or in the next animation frame, does not work in Chromium (the transitions start after the time is back); `!important` is needed because a theme writes `--ric-duration` on the mount element. Nothing waits for the animation to end. Up to `2.0.0-alpha.52` it measured the content, wrote the height inline, waited for `transitionend` with a 700ms safety timer, took a closed box's content out of the page, and had `duration`, `easing` and `isAnimating()` (removed in `2.0.0-alpha.53`) |
-| `createUiAccordion(props)` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden` (as of `2.0.0-alpha.23`). Props: `items` (required), `value`, `onValueChange(next, detail)`, `multi`; no children. `value` is the array of the keys of the open items, by default `[]` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
+| `createUiCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`) with **no trigger of its own** — unlike `createUiAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with; a box given an `id` prop has that one instead, which `idFor` does not return), and your handler opens it: `s.box.open = true`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (§10.3 FACT). That `key` is also the element key of the box drawn there (it is compared with the keys of its siblings like any key, §2.2): in a list, a new row's box is a new element and does not take the element of a sibling without a key. It grows and shrinks like the accordion: a CSS grid row (column for `'horizontal'`) from `0fr` to `1fr` around an inner `.ric-collapse-box__inner`, with nothing measured. The time and easing are the theme's `--ric-duration` / `--ric-easing`; for another time, set `--ric-duration` on an outer element. A closed box stays in the page with its content (built the first time it opens and not drawn while closed, §10.3 closed content): it has `inert`, height (width) 0 and, after the closing animation, `visibility: hidden`; `.ric-collapse-box--open` marks an open one, and `data-ricdom-visible` is `'true'` / `'false'` as `open` is. A box drawn open as a new element opens with the animation (CSS `@starting-style`): a new row's box, and every open box at the app's first render, so at page load an open box grows from 0. An app that does not want that motion at page load sets the time to 0 inside its own mount element for the first render and lets the browser compute the styles before it sets the time back: with the CSS `.starting * { --ric-duration: 0s !important; }`, `el.classList.add('starting')` on the mount element `el`, then `createApp(el, …)`, then `el.offsetHeight` (the browser computes the styles there, so the transitions start with the time 0), then `el.classList.remove('starting')`. `createApp` and the theme do not touch the `class` of the mount element. Boxes opened or added later still move, and other apps on the page keep their motion. Removing the class without the forced style, or in the next animation frame, does not work in Chromium (the transitions start after the time is back); `!important` is for the case that your own CSS sets `--ric-duration` on an element inside the app. Nothing waits for the animation to end. |
+| `createUiAccordion(props)` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden`. Props: `items` (required), `value`, `onValueChange(next, detail)`, `multi`; no children. `value` is the array of the keys of the open items, by default `[]` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
 
-### FACT: `size` of a splitter is the value as given (`2.0.0-alpha.45`)
+### FACT: `size` of a splitter is the value as given
 
 The splitter keeps the size inside `minSize`…`maxSize` when it draws, not when it stores:
 after `s.split.size = 10` with `minSize: 60`, the panel is 60px wide, `aria-valuenow` is
@@ -2802,21 +2581,17 @@ size the user sets by dragging or with the arrow keys is already inside the limi
 stored and reported. To learn the size that is shown, use what `onSizeChange` reports for the
 user's changes, or clamp the value you give yourself.
 
-### FACT: a splitter does not wait for its collapse animation (`2.0.0-alpha.53`)
+### FACT: a splitter does not wait for its collapse animation
 
 The side panel always has a CSS `transition` on `flex-basis` (`--ric-duration`, `--ric-easing`;
-not during a drag), so a size change by the arrow keys or by your code is animated too. Collapsing or expanding changes `flex-basis` in the render that changes
-`open`, and the browser animates it; nothing waits for the end. A collapsed side panel has
-`inert`, `overflow: hidden` and, after the animation, `visibility: hidden`; an expanded one has
-`overflow: auto` from the render that expands it, so content larger than the panel can be
-scrolled at once, whatever the duration.
+not during a drag), so a size change by the arrow keys or by your code is animated too.
+Collapsing or expanding changes `flex-basis` in the render that changes `open`, and the browser
+animates it; nothing waits for the end. A collapsed side panel has `inert`, `overflow: hidden`
+and, after the animation, `visibility: hidden`; an expanded one has `overflow: auto` from the
+render that expands it, so content larger than the panel can be scrolled at once, whatever the
+duration.
 
-Up to `2.0.0-alpha.51` the panel kept `overflow: hidden` and an inline `transition` until
-`transitionend`, which does not come for a duration of `0s`: after collapsing and expanding once
-with `--ric-duration: 0s`, the content could no longer be scrolled. `2.0.0-alpha.52` added a
-700ms safety timer; `2.0.0-alpha.53` removed the waiting and the timer.
-
-### FACT: `createUiScrollPane` stops following as soon as the user scrolls away (`2.0.0-alpha.36`)
+### FACT: `createUiScrollPane` stops following as soon as the user scrolls away
 
 "Following" means: when a render adds content and the pane was at its `follow` edge, the pane is
 scrolled to that edge again one frame later.
@@ -2829,22 +2604,13 @@ scrolled to that edge again one frame later.
 - Content that shrinks, so that the browser pushes the scroll position back to the edge, does
   not count as scrolling away.
 - An `onscroll` you pass is still called.
-- **Before `2.0.0-alpha.36`** the pane decided at render time ("within `threshold` of the edge?")
-  and wrote the scroll position a frame later. While content kept arriving — a streamed chat
-  reply — a slow scroll was undone every frame: a wheel notch landed between the measurement
-  and the write, and steps smaller than `threshold` always measured as "still at the edge".
-  The user could only get away with a large jump (`PageUp`, dragging the scrollbar).
 
-### FACT: `createUiCollapseBox` opened with no content shows content added later at once (`2.0.0-alpha.36`)
+### FACT: `createUiCollapseBox` opened with no content shows content added later at once
 
-An open box is sized by its content (a grid row of `1fr`), so children added in a later render
-are visible in that render, also when the box was opened empty. Since `2.0.0-alpha.53` nothing
-is measured. Before `2.0.0-alpha.36` a box opened with no content stayed in its "opening" state
-with `height: 0px` until a 700ms safety timer — content added in that window was invisible
-(opening an empty folder, then adding an item to it); from `2.0.0-alpha.36` to
-`2.0.0-alpha.52` a measured size of 0 ended the opening at once.
+An open box is sized by its content (a grid row of `1fr`) and nothing is measured, so children
+added in a later render are visible in that render, also when the box was opened empty.
 
-### 10.3.3a FACT: several things open — `value` of `createUiAccordion`, `openFolders` of `createUiTweakPanel` (`2.0.0-alpha.45`)
+### 10.3.3a FACT: several things open — `value` of `createUiAccordion`, `openFolders` of `createUiTweakPanel`
 
 These two have several things to open, so the value is an array of what is open:
 `value: ['general']` holds the `key`s of the open items of an accordion, `openFolders: ['shadow', 'shadow.color']`
@@ -2863,7 +2629,7 @@ closed; the order in the array means nothing. `open` is not used here: it always
   your state as it is then, not the value of the last render, so two presses that land before the next
   render both count.
 
-### 10.3.3b FACT: a closed accordion panel / tweak folder body is `inert`, not `hidden` (2.0.0-alpha.23)
+### 10.3.3b FACT: a closed accordion panel / tweak folder body is `inert`, not `hidden`
 
 Applies to `createUiAccordion` panels (`.ric-accordion__body`) and `createUiTweakPanel` folder
 bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body carries the
@@ -2872,50 +2638,42 @@ bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body
 - The body keeps `display: grid` while closed: the close animation is a
   `grid-template-rows: 1fr → 0fr` transition, so it must stay laid out. Its computed height
   is `0`, but the controls inside it still have layout boxes (non-zero width/height of their
-  own, clipped by the zero-height `overflow: hidden` inner wrapper). Because the body is
-  `inert`, those controls are excluded from keyboard focus (`Tab` from the closed header
-  moves on to whatever follows the component) and from the accessibility tree.
-- Consequence for tests: an E2E step that fills an input inside a *closed* folder no longer
-  reaches it — open the folder (click the header, wait for `inert` to clear) before
-  interacting, exactly as a user would (App-M rewrote three such steps when adopting
-  `2.0.0-alpha.23`). From `2.0.0-alpha.54`, a folder never opened has no rows in the page at
-  all, so a step that looks for its field finds nothing; a nested folder is reached by opening
-  its parent first.
-- Why not `hidden`: the library's own `display: grid` rule is an author rule and outranks
-  the user-agent `[hidden] { display: none }`, and `hidden` has no accessibility semantics
-  of its own — so through `2.0.0-alpha.22` a closed body was still rendered, its inputs were
-  still reachable with `Tab`, and they were still listed in the accessibility tree (measured by
-  the App-M pilot in Chromium 140 and 154; earlier versions of this document claimed
-  the opposite). If you select closed bodies in CSS or tests, use `[inert]` (or
-  `aria-expanded="false"` on the header), not `[hidden]`.
-- From `2.0.0-alpha.53`, an accordion item's content is built the first time it opens, and is not
-  drawn while the item is closed (§10.3, closed content): a test that fills an input of an item
-  opens it first. A tweak folder is the same from `2.0.0-alpha.54`: its rows are built the first
-  time it opens and keep the values from the moment it closed. Up to `2.0.0-alpha.53` a folder's
-  fields were in the page from the start and carried the values of the state at every draw, also
-  inside a closed folder.
+  own, clipped by the zero-height `overflow: hidden` inner wrapper); after the animation the body is
+  also `visibility: hidden`. Because the body is `inert`, those controls are excluded from keyboard
+  focus (`Tab` from the closed header moves on to whatever follows the component) and from the
+  accessibility tree.
+- Consequence for tests: an E2E step that fills an input inside a *closed* folder does not reach it
+  — open the folder (click the header, wait for `inert` to clear) before interacting, exactly as a
+  user would. A folder never opened has no rows in the page at all, so a step that looks for its
+  field finds nothing; a nested folder is reached by opening its parent first.
+- Why not `hidden`: the library's own `display: grid` rule is an author rule and outranks the
+  user-agent `[hidden] { display: none }`, and `hidden` has no accessibility semantics of its own,
+  so a closed body with only `hidden` would still be rendered, and its inputs would still be
+  reachable with `Tab` and listed in the accessibility tree (measured in Chromium 140 and 154). If
+  you select closed bodies in CSS or tests, use `[inert]` (or `aria-expanded="false"` on the
+  header), not `[hidden]`.
+- An accordion item's content and a tweak folder's rows are built the first time they open, and
+  are not drawn while closed: they keep the values from the moment of closing (§10.3, closed
+  content). A test that fills an input of an accordion item opens the item first, too.
 
 ### 10.4 Stateless — text
 
 | Component | Notes |
 |---|---|
-| `uiMdPre(props?, ...children)` | Renders a practical Markdown subset (headings, bold/italic, inline code, fenced code blocks with `` ``` ``/`~~~`, bullet and ordered lists with a `start` attribute, blockquotes, tables with alignment, horizontal rules, links, images) to a `RicNode` tree — no external parser dependency. `href` values with a `javascript:`/`data:`/`vbscript:` scheme (case-insensitively, after stripping control characters) are rendered without an `href` attribute at all; every other scheme (including custom ones like `app://`) passes through unmodified — this is a blocklist, not a whitelist, by design. `transformText(str)` post-processes plain-prose text nodes only (never code); `transformImageSrc(src, alt)` rewrites image sources before they're used. Both hooks fall back to the untransformed input and log `console.error` if they throw or return the wrong type — a broken hook degrades the rendered output, it does not break the page |
-| `uiCodePre(props?, ...children)` | `<pre><code>` for a code string or (`obj` prop) a `JSON.stringify`'d object. Its background is the text color at 8% over the page, and its text is the page's text, so it follows every palette (`2.0.0-alpha.55`; up to alpha.54 the theme's `--ric-code-bg`/`--ric-code-fg`). If `window.hljs` (highlight.js) is present, output is syntax-highlighted; if not, one `console.warn` per session explains how to enable it, and plain text is shown |
+| `uiMdPre(props?, ...children)` | Renders a practical Markdown subset (headings, bold/italic, inline code, fenced code blocks with `` ``` ``/`~~~`, bullet and ordered lists with a `start` attribute, blockquotes, tables with alignment, horizontal rules, links, images) to a `RicNode` tree — no external parser dependency. `href` values with a `javascript:`/`data:`/`vbscript:` scheme (case-insensitively, after stripping control characters) are rendered without an `href` attribute at all; every other scheme (including custom ones like `app://`) passes through unmodified — this is a blocklist, not a whitelist, by design. `transformText(str)` post-processes plain-prose text nodes only (never code); `transformImageSrc(src, alt)` rewrites image sources before they're used. Both hooks fall back to the untransformed input if they throw or return the wrong type — a broken hook degrades the rendered output, it does not break the page. Each of these cases logs `console.error`, except a `transformText` that returns the wrong type, which is not reported |
+| `uiCodePre(props?, ...children)` | `<pre><code>` for a code string or (`obj` prop) a `JSON.stringify`'d object. Its background is the text color at 8% over the page, and its text is the page's text, so it follows every palette. If `window.hljs` (highlight.js) is present, output is syntax-highlighted; if not, one `console.warn` per session explains how to enable it, and plain text is shown |
 
-**Unknown fence languages (`2.0.0-alpha.36`).** `uiMdPre` (the language after `` ``` ``) and
-`uiCodePre` (`lang`) ask `hljs.getLanguage(name)` first and show plain text when highlight.js
-does not know the name. Before `2.0.0-alpha.36` they called `hljs.highlight()` and caught its
-exception, but highlight.js writes a `console.error` before it throws — once per render, and
-also for every partial name while a reply is streamed (`` ```js `` passes through `` ```j ``).
-`createUiMdEditor` (`ricdom/md-editor`) colours fences with the same check since
-`2.0.0-alpha.37`; in `2.0.0-alpha.36` and before, its mirror still wrote that error on the
-first render and on every keystroke while the text held a fence in an unknown language.
+**Unknown fence languages.** `uiMdPre` (the language after `` ``` ``), `uiCodePre` (`lang`) and
+`createUiMdEditor` (`ricdom/md-editor`) ask `hljs.getLanguage(name)` first and show plain text when
+highlight.js does not know the name. They do not call `hljs.highlight()` for it, because
+highlight.js writes a `console.error` for an unknown name — it would come at every render, and also
+for every partial name while a reply is streamed (`` ```js `` passes through `` ```j ``).
 
 ### 10.5 Where the props go
 
 **Attributes and handlers go to the element the user operates; `class`, `style`, `key` and `title` go
-to the outermost element** (`2.0.0-alpha.58`). For most components that is one element. These have an
-element around the field:
+to the outermost element.** For most components that is one element. These have an element around
+the field:
 
 | Component | Attributes and handlers | `class`, `style`, `key`, `title` |
 |---|---|---|
@@ -2926,15 +2684,13 @@ element around the field:
 | one option of `uiRadiobutton` | the `<input>` of that option | the `<label>` of that option |
 
 So `aria-label`, `id`, `name`, `required`, `onfocus` and `onclick` work on a checkbox as on an
-`<input>`, a click on its text calls `onclick` once, and `ref` gives the `<input>`. Until
-`2.0.0-alpha.56` they went to the outer element: `aria-label` did not name the field, `name` was not
-submitted, and `onclick` ran twice for a click on the text.
+`<input>`, a click on its text calls `onclick` once, and `ref` gives the `<input>`.
 
 `title` is on the outermost element so that the browser shows it wherever the pointer is on the
-component, also on the text of a checkbox or of a radio option (in `2.0.0-alpha.57` it was on the
-`<input>` and showed on the box or circle only). It does not name or describe a field that has a
-text. **Name a checkbox without text, a slider and a color field with `aria-label`**, and give a
-description that a screen reader should read as `aria-description`; both go to the field.
+component, also on the text of a checkbox or of a radio option. It does not name or describe a
+field that has a text. **Name a checkbox without text, a slider and a color field with
+`aria-label`**, and give a description that a screen reader should read as `aria-description`; both
+go to the field.
 
 - When a group of radio buttons and one of its options both have the same handler, both are called,
   the group's first. An option can be `disabled` by itself; a disabled group disables all of them.
@@ -2952,8 +2708,7 @@ prop: an object with a string `tag` is an element node (§1.1).
 In TypeScript, the props of a component are its own props plus `AttrsOf<K>` (§1.3) of the element
 that receives the extra props: `UiButtonProps` has the attributes of a `<button>`, `UiPanelProps`
 those of a `<section>`. Anything else is an error, so `uiButton({ varient: 'primary' })` and
-`uiButton({ disabeld: true })` are caught (`2.0.0-alpha.42`; before, the props types accepted any
-key with any value).
+`uiButton({ disabeld: true })` are caught.
 
 ### 10.6 Stateful — `createUiTweakPanel`
 
@@ -2989,8 +2744,8 @@ with a `get`. Rows declared this way (key present in `keys`, absent from `data`)
 *after* all of `data`'s own rows, in the order they appear in `keys`. If `get` (or `set`)
 throws, `createUiTweakPanel` logs `console.error` and continues rendering (`get` falls back
 to `undefined` for that render) — a broken hook degrades one row, it does not break the
-panel. A `get` of a row inside a closed folder is not called (`2.0.0-alpha.54`, §10.3 closed
-content); it is called at each draw while the folder is open.
+panel. A `get` of a row inside a closed folder is not called (§10.3, closed content); it is
+called at each draw while the folder is open.
 
 #### FACT: `keys[k].rows` — per-folder Tier 3
 
@@ -2999,27 +2754,21 @@ own `rows: RicNode[]`, appended at the end of that specific folder's body — di
 the panel-level `rows` prop, which only ever appends to the very end of the whole panel.
 Use this to put a hand-built row (e.g. a "reset this section" button) inside a particular
 folder rather than at the panel's outer edge. Like the other rows, they are drawn only while the
-folder is open; while it is closed they stay as they were at closing (`2.0.0-alpha.54`).
+folder is open; while it is closed they stay as they were at closing.
 
-#### FACT: a folder is a `<button aria-expanded>` + `<div role=region inert>`, not `<details>` (v1→v2 parity audit #15)
+#### FACT: a folder is a `<button aria-expanded>` + `<div role=region inert>`, not `<details>`
 
-v1's `ui_tweak.js` rendered a folder as a native `<details>`/`<summary>` pair. v2 renders
-`tweak-folder-header` as a `<button aria-expanded aria-controls>` and `tweak-folder-body`
-as a `<div role="region">` that carries `inert` while closed (matching the same
-open/close-state pattern as `createUiAccordion`, §10.3.3; the `inert` vs `hidden` FACT is in
-§10.3.3b — through `2.0.0-alpha.22` the body carried `hidden`, which had no effect). Functionally
-these are equivalent for click-to-toggle and for screen readers, but `<details>` carries one
-behavior v2's markup doesn't reproduce: a browser's in-page find (Ctrl+F) can automatically
-expand a closed `<details>` to reveal a match inside it (browsers that support it treat
-`<details>` specially for this purpose); a closed folder body is not revealed by in-page find,
-same as any other collapsed content. No consumer has reported this as a problem in practice.
-Re-examine if a consumer requests find-in-page support for closed tweak folders — the fix
-would be `hidden="until-found"` (the modern hidden-content-that-find-can-reveal attribute,
-which would have to replace `inert` for the closed state) rather than reverting to
-`<details>`, since `<details>` doesn't compose with the folder's own
-`aria-expanded`/animation model as cleanly.
+The header (`.ric-tweak-folder__header`) is a `<button aria-expanded aria-controls>` and the body
+(`.ric-tweak-folder__body`) a `<div role="region">` that carries `inert` while closed (matching
+the same open/close-state pattern as `createUiAccordion`, §10.3.3; the `inert` vs `hidden` FACT is
+in §10.3.3b). Functionally this is equivalent to a native `<details>`/`<summary>` pair (what v1
+rendered) for click-to-toggle and for screen readers, but `<details>` carries one behavior this
+markup doesn't reproduce: a browser's in-page find (Ctrl+F) can automatically expand a closed
+`<details>` to reveal a match inside it (browsers that support it treat `<details>` specially for
+this purpose); a closed folder body is not revealed by in-page find, same as any other collapsed
+content.
 
-#### FACT: `keys[k].summary` — a one-line summary on a closed folder (2.0.0-alpha.23)
+#### FACT: `keys[k].summary` — a one-line summary on a closed folder
 
 A folder-shaped `keys` entry may carry `summary?: string | RicNode`. While the folder is
 **closed**, the header renders it between the label and the chevron:
@@ -3055,14 +2804,14 @@ tweak: createUiTweakPanel({
 From outside: `s.tweak.openFolders = []` closes every folder, `s.tweak.openFolders`
 reads the array.
 
-#### FACT: every folder carries `data-ricdom-tweak-key` (2.0.0-alpha.23)
+#### FACT: every folder carries `data-ricdom-tweak-key`
 
-The folder container (`div.ric-tweak-folder`) now carries
-`data-ricdom-tweak-key="<path>"` with the same dot-joined key chain as a leaf row
-(`"outer.inner"` for a folder nested one level deep) — and the same path `openFolders`/`onOpenFoldersChange`
-use. A folder and a leaf row can be told apart by their class (`ric-tweak-folder` vs
-`ric-tweak-row`); `[data-ricdom-tweak-key="x"] > .ric-tweak-folder__header` reaches a folder's
-header. A folder nested in a folder that was never opened is not in the page (`2.0.0-alpha.54`).
+The folder container (`div.ric-tweak-folder`) carries `data-ricdom-tweak-key="<path>"` with the
+same dot-joined key chain as a leaf row (`"outer.inner"` for a folder nested one level deep) — and
+the same path `openFolders`/`onOpenFoldersChange` use. A folder and a leaf row can be told apart by
+their class (`ric-tweak-folder` vs `ric-tweak-row`);
+`[data-ricdom-tweak-key="x"] > .ric-tweak-folder__header` reaches a folder's header. A folder nested
+in a folder that was never opened is not in the page.
 
 #### FACT: every leaf row is a `.ric-tweak-row` with `data-ricdom-tweak-key`
 
@@ -3071,13 +2820,13 @@ computed rows above) has its outer container marked with the class `ric-tweak-ro
 `data-ricdom-tweak-key="<path>"`, where `<path>` is the dot-joined key chain from the
 panel's root (`"outer.inner"` for a property nested one folder deep) — a stable hook for
 E2E tests or custom CSS that doesn't depend on row order or DOM structure. The checkbox row
-is the one exception to the usual row shape: because `uiCheckbox` renders its own
-`<label>` internally, the checkbox row has no separate `.ric-tweak-row__label` `<span>`
-(every other row type does) — the role/key attributes are still present on its container.
-A row inside a folder that was never opened is not in the page (`2.0.0-alpha.54`); open the
+is the one exception to the usual row shape: because `uiCheckbox` renders its own `<label>`
+internally, the checkbox row has no separate `.ric-tweak-row__label` element (every other row type
+does: a `<span>`, or a `<legend>` in a radiobutton row) — the class and the key attribute are still
+present on its container. A row inside a folder that was never opened is not in the page; open the
 folder (and its parent folders) first.
 
-#### FACT: when a number row writes to `data` (2.0.0-alpha.56)
+#### FACT: when a number row writes to `data`
 
 - `data` changes only when the user types: every readable number that is typed goes into `data`
   at once, also one outside `min` / `max`. When the user then leaves the field, the value is put
@@ -3138,10 +2887,7 @@ the changelog as breaking.
   for ricdom.
 - **Attributes that are part of the API**: `data-ricdom-role="portal"` on the container of the floating
   parts (§7) and `data-ricdom-role="styles"` on the injected `<style>` (§9), `data-ricdom-theme` (§8),
-  `data-ricdom-tweak-key` (§10.6). Until `2.0.0-alpha.56` every component also carried a
-  `data-ricdom-role` (`button`, `dialog-title`, …), a second name for the same element, sometimes a
-  different one (`tooltip` was the hint, `.ric-tooltip` is the element around the target). The
-  changelog of `2.0.0-alpha.57` has the table from roles to classes.
+  `data-ricdom-tweak-key` (§10.6). No other element of a component has a `data-ricdom-role`.
 
 ---
 
@@ -3153,10 +2899,8 @@ width, `null` → filled/no-stroke mode; `p` = one or more SVG path `d` strings)
 `uiIcon(descriptor, props?)` (`ricdom/ui`) turns a descriptor into an `<svg>` `RicNode` —
 `size` (without it the icon is 1em wide and, with `ricdom-ui.css`, one line high (`1lh`), so an
 icon-only button is as high as a button with text; with it, the width is `size` and the height at
-least `size`. Up to `2.0.0-alpha.54` the default was `1em` × `1em` with
-`vertical-align: -0.125em` inline), `label` (present →
-`role="img"` + `aria-label`; absent → `aria-hidden="true"` for a purely decorative icon
-next to text), `spin` (adds a CSS spin animation), `strokeWidth` (overrides
+least `size`), `label` (present → `role="img"` + `aria-label`; absent → `aria-hidden="true"` for a
+purely decorative icon next to text), `spin` (adds a CSS spin animation), `strokeWidth` (overrides
 `descriptor.s`). Icon color always follows `currentColor`.
 
 ### FACT: never hand-write a descriptor's `p` value
@@ -3167,12 +2911,12 @@ practice. Get a descriptor one of two ways:
 
 - `import { check, chevronDown, /* … */ } from 'ricdom/icons'` — 36 bundled descriptors as
   individual named exports (tree-shakable: importing one does not pull in the other 35).
-  `ICON_NAMES` maps the camelCase export name back to Lucide's original kebab-case name;
+  `ICON_NAMES` maps the camelCase export name back to the kebab-case name that `ricdom-icon` takes;
   `ICONS_BY_NAME` maps kebab-case → descriptor.
-- `npx ricdom-icon <name> [--json] [--search TERM] [--names]` — returns a bundled
-  descriptor instantly, or fetches and converts one from Lucide if not bundled. Paste the
-  output directly into your own code; nothing has to be imported from `ricdom/icons`. This
-  is also how `ricdom/icons` itself is generated/verified.
+- `npx ricdom-icon <name...> [--json]` — returns bundled descriptors instantly, and fetches and
+  converts those that are not bundled from Lucide. Paste the output directly into your own code;
+  nothing has to be imported from `ricdom/icons`. `--search TERM` lists matching names, `--names`
+  the bundled ones.
   - In a project that has ricdom installed, `npx ricdom-icon` runs the installed copy.
   - Anywhere else, name the package: `npx --package=ricdom@alpha ricdom-icon <name>`.
     **FACT**: without ricdom installed, a bare `npx ricdom-icon` makes npm look for a
@@ -3180,8 +2924,8 @@ practice. Get a descriptor one of two ways:
     inside the `ricdom` package.
 
 `ricdom/icons` also exports `svgToDescriptor(svg)`, converting an arbitrary SVG string's
-`circle`/`rect`/`polygon`/`line`/`ellipse`/`path` shapes into a single descriptor's path
-data — the tool behind both the bundled set and the CLI's Lucide conversion.
+`circle`/`rect`/`polygon`/`polyline`/`line`/`ellipse`/`path` shapes into a single descriptor's
+path data — the tool behind the CLI's Lucide conversion.
 
 `ricdom/icons` has **zero runtime dependency** on `ricdom` or `ricdom/ui` (data-only
 package) and ships no IIFE build — a no-bundler consumer is expected to use the CLI and
@@ -3192,7 +2936,8 @@ Of the 36 bundled icons, 23 derive from Feather (MIT license), 5 from Lucide (IS
 and 8 are original to this project. The chevron drawn by `createUiAccordion` and `createUiTweakPanel`
 is Feather's `chevron-down`. `THIRD_PARTY_NOTICES.md` lists the origin of each icon (and how it
 was checked) and has the full license texts. The output of `npx ricdom-icon` starts with a
-notice comment when it holds at least one icon from Feather or Lucide, bundled or fetched.
+notice comment when it holds at least one icon from Feather or Lucide, bundled or fetched (with
+`--json` there is no comment).
 
 ---
 
@@ -3205,8 +2950,8 @@ and the caret, IME composition, undo history, spellcheck, and screen-reader beha
 all the browser's native textarea behavior, untouched. `class`, `style` and `title` go to the box
 around it (§10.5).
 
-Added as a **separate subpath** (`import { createUiMdEditor } from 'ricdom/md-editor'`), not
-as part of `ricdom/ui` — a consumer who never imports it pays nothing: `ricdom/ui`'s own
+It is a **separate subpath** (`import { createUiMdEditor } from 'ricdom/md-editor'`), not
+part of `ricdom/ui` — a consumer who never imports it pays nothing: `ricdom/ui`'s own
 bundle (`dist/ricdom-ui.iife.min.js`) does not contain `createUiMdEditor`/`tokenizeMarkdown`
 (verified by grepping the built bundle). It ships its own IIFE
 (`dist/ricdom-md-editor.iife.min.js`, `globalName: ricdomMdEditor`) that is self-contained
@@ -3231,12 +2976,11 @@ app.md.value;          // the text now
 app.md.value = '';     // changes it
 ```
 
-- **`value` belongs to the part, like `value` of tabs** (`2.0.0-alpha.57`): what the user types is
-  stored in it, and `onValueChange(next, { reason })` reports it (`'user'`, or `'api'` for an
-  assignment, §6, rule 4). To keep the text in your state instead:
+- **`value` belongs to the part, like `value` of tabs**: what the user types is stored in it, and
+  `onValueChange(next, { reason })` reports it (`'user'`, or `'api'` for an assignment, §6, rule 4).
+  To keep the text in your state instead:
   `value: (s) => s.body, onValueChange: (next) => { app.body = next; }`. `oninput` is still an event
-  of the `<textarea>`; it is called after `value` has changed. Until `2.0.0-alpha.56` the part did
-  not store the text, and `oninput` had to copy it into the state.
+  of the `<textarea>`; it is called after `value` has changed.
 - **While the field has the focus, a render does not write its text** (§2, the editing guard), so an
   assignment to `value` shows when the focus leaves, as in `uiTextarea`. This is also why a render
   during an IME composition does not break it.
@@ -3273,8 +3017,9 @@ never touches its children; `createUiMdEditor` owns and rebuilds that DOM direct
 | `highlight` | `'markdown' \| 'none'` | Default `'markdown'`. `'none'`: no colors — see the FACT below |
 | `maxHighlightLength` | `number` | Default `200_000`. Longer texts are not colored — see the FACT below |
 
-`wrapperClass` and `wrapperStyle` were removed in `2.0.0-alpha.57`: `class` and `style` do what they
-did. CSS for the `<textarea>` itself is written from the box: `.my-editor textarea { … }`.
+`class` and `style` go to the box. CSS for the `<textarea>` itself is written from the box:
+`.my-editor textarea { … }`. There is no `wrapperClass` or `wrapperStyle`; these two names are
+reported by the development build, although other unknown names are not.
 
 The box is a flex column. Without a height of its own it is as high as the `<textarea>` (`rows`,
 `autoResize`); with one (`style: { height: '240px' }`, or as a flex item) the `<textarea>` fills it.
@@ -3284,8 +3029,7 @@ The box is a flex column. Without a height of its own it is as high as the `<tex
 With `highlight: 'none'`, and while `value` is longer than `maxHighlightLength` (default `200_000`),
 the mirror is not drawn and the text of the `<textarea>` is not transparent. The box, your `class`
 and `style`, and the `<textarea>` element are the same, so the focus, the caret and a composition
-survive when a text grows past the limit or an app switches `highlight` (`2.0.0-alpha.57`; until then
-both drew a bare `uiTextarea` without the box, a new element).
+survive when a text grows past the limit or an app switches `highlight`.
 
 The limit is there because tokenizing the text and rebuilding the mirror is O(document size) work
 done synchronously on every keystroke.
@@ -3311,8 +3055,7 @@ points:
   doesn't fire.
 - **When the editor's elements are created again** (the same part drawn in another place, or not drawn
   for a while and then drawn again): the new mirror is filled at the next sync, also when the text did not
-  change. Fixed in `2.0.0-alpha.43`: before, only the text was compared, the new mirror stayed empty, and
-  because the textarea's own text is transparent the editor looked blank until the next keystroke.
+  change.
 - **`ResizeObserver`** on the textarea itself (attached on first sync, disconnected in
   `dispose()`): re-runs the layout sync whenever the textarea's own box size changes (a
   splitter drag, dragging its native `resize: vertical` handle, or any other layout change
@@ -3326,34 +3069,28 @@ sides, applied as a transparent border so the box math matches)/`text-align`/`di
 `overflow-wrap` from the textarea's `getComputedStyle()` onto the mirror, and sets the
 mirror's `width`/`height` from the textarea's `clientWidth`/`clientHeight` (plus
 horizontal/vertical border widths) — the textarea's own scrollbar gutter is excluded from
-the mirror's wrap width this way. Any CSS you apply to the textarea (a `style` prop, a
-class targeting `.ric-md-editor__input`, a page-level font override) therefore reaches the
-mirror automatically; there is nothing to configure separately for the mirror's own
-appearance.
+the mirror's wrap width this way. Any CSS that reaches the textarea (a rule for
+`.ric-md-editor__input`, a font size in the `style` of the box, a page-level font override)
+therefore reaches the mirror automatically; there is nothing to configure separately for the
+mirror's own appearance.
 
 ### FACT: the mirror is always `box-sizing: border-box`, regardless of the textarea's own box-sizing
 
-The textarea's own `box-sizing` is **not** copied to the mirror — the mirror is always
-forced to `box-sizing: border-box` (both in `MD_EDITOR_CSS`, as a static default, and by
-`applyLayout` on every sync, which wins). The textarea itself is `border-box` by default
+The textarea's own `box-sizing` is **not** copied to the mirror — every layout sync sets the
+mirror to `box-sizing: border-box`. The textarea itself is `border-box` by default
 (`.ric-textarea`, §10.1), and your CSS may set it back to `content-box`; the mirror does not
 follow that. With the mirror pinned to `border-box`, its
 declared `width` (`textarea.clientWidth` + horizontal border) minus its padding and border
 always equals `textarea.clientWidth` minus its padding — which is the textarea's actual
 content width, in either box-sizing mode (`clientWidth` itself is defined as "content +
-padding," independent of `box-sizing`). Copying the textarea's own `box-sizing` onto the
-mirror instead (an earlier bug, since fixed) breaks this identity specifically in the
-common `content-box` case: the mirror's declared width would then equal its own content
-width directly, over-counting by exactly the horizontal padding — a real-page measurement
-of it showed the mirror's content area 29px wider than the textarea's for a 14px `--ric-
-pad-x`, enough to make `mirror.scrollHeight` diverge from `textarea.scrollHeight` on
-wrapped multi-line content.
+padding," independent of `box-sizing`). A `content-box` mirror would be wider than the
+textarea's content by exactly the horizontal padding, and its lines would wrap at other places.
 
 ### FACT: highlighting never changes glyph widths — this is why `**strong**` isn't bold
 
-Every `.ric-md-*` token class (`cssTemplates.ts`'s `MD_EDITOR_CSS`) uses only `color`,
-`background-color`, `text-decoration`, `text-shadow`, `opacity`, and `border-radius` —
-never `font-weight`/`font-style`/`font-family`/`font-size`/`letter-spacing`/`padding`. If a
+Every `.ric-md-*` token class (in `ricdom-ui.css`) changes only `color`, `background`,
+`text-decoration`, `text-shadow`, and `border-radius` — never
+`font-weight`/`font-style`/`font-family`/`font-size`/`letter-spacing`/`padding`. If a
 token's color class changed how wide its characters render, the mirror's line-wrapping
 would diverge from the textarea's (they share the same width and font metrics, per the FACT
 above, specifically so wrapping stays in lockstep) — a 1px divergence there is enough to
@@ -3383,42 +3120,40 @@ const tokenizeMarkdown: (src: string) => MdToken[]
 ```
 
 A practical, line-based Markdown subset (front matter, ATX headings, fenced code with a
-language hint, blockquotes, bulleted/ordered/task lists, tables, horizontal rules, inline
-`code`/`**strong**`/`*em*`/`~~strike~~`/links/images/autolinks/raw HTML tags) — not full
-CommonMark. **Invariant**: `tokens.map(t => t.text).join('') === src` for every input,
+language hint, blockquotes, bulleted/ordered/task lists, tables, horizontal rules, lines that
+hold only an HTML tag, inline `code`/`**strong**`/`*em*`/`~~strike~~`/links/images/autolinks) —
+not full CommonMark. **Invariant**: `tokens.map(t => t.text).join('') === src` for every input,
 including unterminated fences/emphasis, CRLF, tabs, and astral characters — a token with
 `cls: null` is untouched plain text, never a dropped or rewritten character. This is what
 lets the mirror be built purely from `createTextNode`/`createElement` (no `innerHTML`,
-except the one exception below) while staying byte-identical to the textarea's value.
+except the one exception below) while staying identical to the textarea's value (plus one
+zero-width space at the end when the text is empty or ends with a line break, so that the last
+empty line has a height).
 
-Fenced code bodies with a language hint are run through `window.hljs.highlight(code, {
-language })` if `window.hljs` exists (the same optional integration as `uiCodePre`/`uiMdPre`,
-§10.4) — this is the one place `innerHTML` is used, on that single `<span>`. Unlike
-`uiMdPre`/`uiCodePre`, **`createUiMdEditor` never warns when `hljs` is missing** — plain,
-un-highlighted color is the expected default here (a Markdown-colored textarea is still
+Fenced code bodies with a language hint are run line by line through
+`window.hljs.highlight(line, { language })` if `window.hljs` exists (the same optional integration
+as `uiCodePre`/`uiMdPre`, §10.4) — this is the one place `innerHTML` is used, on the `<span>` of
+that line. A comment or a string that goes over several lines is therefore colored as if each line
+stood alone. Unlike `uiMdPre`/`uiCodePre`, **`createUiMdEditor` never warns when `hljs` is missing**
+— plain, un-highlighted color is the expected default here (a Markdown-colored textarea is still
 useful without a syntax-highlighting library loaded), not a degraded state worth flagging.
-*(2.0.0-alpha.17)* Because of this asymmetry, an app using both `uiMdPre`/`uiCodePre` and
-`createUiMdEditor` together (e.g. a live Markdown preview next to the editor) can end up with
-colored fences in the preview but plain ones in the editor if the `hljs` `<script>` loads
-*after* `createUiMdEditor`'s first render: `uiMdPre`/`uiCodePre` are plain functions
-re-evaluated on every render, so they pick up `window.hljs` the next time anything triggers
-a re-render regardless of whether the Markdown text itself changed, but the mirror only
-re-tokenizes on a discrete trigger (`input`/`compositionend`/an actual value change caught
-by the layout re-sync) — if the text hasn't changed since `hljs` became available, the fence
-stays in its original plain-color tokenization until the user types again. Load the `hljs`
-script before both components render to avoid the mismatch entirely.
 
+An app using both `uiMdPre`/`uiCodePre` and `createUiMdEditor` together (e.g. a live Markdown
+preview next to the editor) can end up with colored fences in the preview but plain ones in the
+editor if the `hljs` `<script>` loads *after* `createUiMdEditor`'s first render:
+`uiMdPre`/`uiCodePre` are plain functions re-evaluated on every render, so they pick up
+`window.hljs` the next time anything triggers a re-render regardless of whether the Markdown text
+itself changed, but the mirror only re-tokenizes on a discrete trigger (`input`/`compositionend`/an
+actual value change caught by the layout re-sync) — if the text hasn't changed since `hljs` became
+available, the fence stays in its original plain-color tokenization until the user types again. Load
+the `hljs` script before both components render to avoid the mismatch entirely.
 
-
-### Colors (`2.0.0-alpha.55`)
+### Colors
 
 The colors of the editor are made from the theme's variables (§8), so they follow every palette:
 headings and links are the accent color made readable (§8), `**strong**` and `*em*` are
 `--ric-color-warning` mixed with the text color, markers, URLs, quotes and the metadata are
-`--ric-color-fg-muted`, and code has the text color at 8% behind it. Up to `2.0.0-alpha.54` each
-palette had eight `--ric-md-*` variables (`--ric-md-heading`, `--ric-md-emphasis`, `--ric-md-link`,
-`--ric-md-url`, `--ric-md-code-bg`, `--ric-md-quote`, `--ric-md-marker`, `--ric-md-meta`); they are
-gone.
+`--ric-color-fg-muted`, and code has the text color at 8% behind it.
 
 ---
 

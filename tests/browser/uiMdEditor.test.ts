@@ -12,6 +12,7 @@ import { injectStyles } from '../../src/ui/injectStyles.js';
 import { uiTextarea } from '../../src/ui/textarea.js';
 import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
 import { flush, place, setupApp } from '../_helpers/dom.js';
+import { parkPointer } from '../_helpers/pointer.js';
 import { withWindowFocus } from '../_helpers/windowFocus.js';
 import { expectScrollTop } from '../_helpers/scroll.js';
 
@@ -252,6 +253,8 @@ describe('実ブラウザ: createUiMdEditor', () => {
 
   // 色分けしないときの違いは、写しが無いことと、文字が透明でないことだけ (2.0.0-alpha.57)
   it("highlight: 'none' では写しが無く、文字がふつうに見え、欄の地は uiTextarea と同じ", async () => {
+    // 前のファイルが残したマウスが片方の欄に乗っていると、その欄だけ乗せたときの地になる (描く前に退ける)
+    await parkPointer();
     const app = setupApp();
     applyTheme(app, { palette: 'light' });
     createApp('#app', { md: createUiMdEditor({ value: 'plain text' }) }, (s) => [s.md({ highlight: 'none' }), uiTextarea({ value: 'x' }), s.md()]);
