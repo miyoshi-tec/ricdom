@@ -1,4 +1,4 @@
-// 属性とイベントは操作する要素に、class と style は外の箱に付く (2.0.0-alpha.57)。
+// 属性とイベントは操作する要素に、class・style・key・title は外の箱に付く (2.0.0-alpha.57。title は 2.0.0-alpha.58)。
 // 箱と操作する要素が同じ部品 (uiInput など) も、同じ表で見る。bind… と createUiMdEditor も同じ。
 // 欄が複数の uiRadiobutton は、イベントはすべての欄に、属性は外の箱 (role="radiogroup") に付く。選択肢 1 つずつは uiCheckbox と同じ。
 // uiSelect の選択肢に書いた物は、その <option> に付く (2.0.0-alpha.57。それまで value と label のほかは黙って捨てていた)。
@@ -46,20 +46,26 @@ const mount = (draw: (s: Any) => Any) => {
   return { app, root };
 };
 
-describe('属性とイベントは操作する要素に、class と style は外の箱に', () => {
+describe('属性とイベントは操作する要素に、class・style・key・title は外の箱に', () => {
   it.each([...PARTS, ...OPTIONS])('%s: 属性', (_n, draw, field, box) => {
     const { app, root } = mount((s) => draw(s, { id: 'x', title: 't', 'aria-label': '名前', 'data-k': 'v', tabindex: 3, autofocus: true, required: true, ref: 'r', class: 'c', style: { width: '9px' } }));
     const f = root.querySelector(field)!;
     const b = root.querySelector<HTMLElement>(box)!;
     expect(b.parentElement!.matches('#app, .ric-radiogroup, select')).toBe(true); // 外の箱
-    expect(['id', 'title', 'aria-label', 'data-k', 'tabindex', 'autofocus', 'required'].map((n) => f.getAttribute(n))).toEqual(['x', 't', '名前', 'v', '3', '', '']);
+    expect(['id', 'aria-label', 'data-k', 'tabindex', 'autofocus', 'required'].map((n) => f.getAttribute(n))).toEqual(['x', '名前', 'v', '3', '', '']);
     expect(app.refs.get('r')).toBe(f);
+    expect([...root.querySelectorAll('[title]')]).toEqual([b]); // 箱だけ (同じ説明を 2 か所に付けない)
+    expect(b.title).toBe('t');
     expect(b.classList.contains('c')).toBe(true);
     expect(b.style.width).toBe('9px');
     if (f === b) return;
-    expect(['id', 'title', 'aria-label', 'data-k', 'tabindex', 'autofocus', 'required', 'data-ricdom-ref'].filter((n) => b.hasAttribute(n))).toEqual([]);
+    expect(['id', 'aria-label', 'data-k', 'tabindex', 'autofocus', 'required', 'data-ricdom-ref'].filter((n) => b.hasAttribute(n))).toEqual([]);
     expect(f.classList.contains('c')).toBe(false);
     expect((f as HTMLElement).style.width).toBe('');
+  });
+
+  it.each([...PARTS, ...OPTIONS])('%s: title を渡さなければ、どこにも title が付かない', (_n, draw) => {
+    expect(mount((s) => draw(s, {})).root.querySelector('[title]')).toBe(null);
   });
 
   it.each([...PARTS, ...OPTIONS])('%s: イベントは、操作する要素に来た物で 1 回ずつ呼ばれる', (_n, draw, field) => {
@@ -129,12 +135,12 @@ describe('uiColor (rgba) の 2 つの欄', () => {
 
   it('イベントは両方の欄で受ける。id などの属性は色の欄だけ', () => {
     const on = { onfocus: vi.fn(), onblur: vi.fn(), onkeydown: vi.fn() };
-    const { alpha } = mountRgba({ ...on, id: 'x', title: 't' });
+    const { alpha } = mountRgba({ ...on, id: 'x' });
     for (const [name, fn] of Object.entries(on)) {
       alpha.dispatchEvent(new Event(name.slice(2)));
       expect(fn).toHaveBeenCalledTimes(1);
     }
-    expect(alpha.id + alpha.title).toBe('');
+    expect(alpha.id).toBe('');
   });
 
   it.each(['input', 'change'])('on%s: どちらの欄を動かしても、受け取るのは色全体の rgba(…) と name', (type) => {

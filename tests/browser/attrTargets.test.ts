@@ -1,6 +1,6 @@
-// 実ブラウザ: 属性とイベントは操作する要素に、class と style は外の箱に付く (2.0.0-alpha.57)。
+// 実ブラウザ: 属性とイベントは操作する要素に、class・style・key・title は外の箱に付く (2.0.0-alpha.57。title は 2.0.0-alpha.58)。
 // どの要素に付くかの表は tests/ui/attrTargets.test.ts。ここは、付いた結果としてブラウザがすることを見る:
-// 読み上げの名前・<label for>・文字を押したときの click の数・フォーカス。
+// 読み上げの名前・<label for>・説明 (title) の出る範囲・文字を押したときの click の数・フォーカス。
 
 import { describe, expect, it } from 'vitest';
 import { page, userEvent } from '@vitest/browser/context';
@@ -38,6 +38,17 @@ describe('実ブラウザ: 読み上げの名前', () => {
     expect(named('radiogroup', 'サイズ')).toBe(app.querySelectorAll('.ric-radiogroup')[1]);
   });
 
+  // 文字の無い <label> の中の欄は、ブラウザが <label> の title を名前にする。alpha.57 では title が <input> に付き、名前が空だった。
+  // 名前が 'T' になることは、ここでは見られない: getByRole の名前の計算は、文字の無い <label> の title を読まない (Chromium の
+  // 本物の名前は、CDP の Accessibility.getFullAXTree で確かめた)。そこで、<label> に付くことだけを見る。
+  it('文字の無い uiCheckbox: title は、名前の元になる <label> に付く。aria-label も渡せば、そちらが名前', () => {
+    const app = setupApp();
+    createApp(app, {}, () => [uiCheckbox({ title: 'T' }), uiCheckbox({ title: '説明', 'aria-label': 'A' })]);
+    const [a, b] = app.querySelectorAll('input');
+    expect(a!.labels![0]!.title).toBe('T');
+    expect(page.getByRole('checkbox', { name: 'A', exact: true }).query()).toBe(b);
+  });
+
   it('uiRadiobutton の選択肢の aria-label は、その欄の名前になる', () => {
     const app = setupApp();
     createApp(app, {}, () => uiRadiobutton({ name: 'k', 'aria-label': '並び', options: [{ value: 'l', label: '←', 'aria-label': '左' }, { value: 'r', label: '右' }] }));
@@ -70,6 +81,25 @@ describe('実ブラウザ: 読み上げの名前', () => {
     expect(labels.map((l) => l.control?.getAttribute('type') ?? l.control?.tagName)).toEqual(['checkbox', 'range', 'color', 'color', 'TEXTAREA']);
     labels[0]!.click();
     expect(app.querySelector<HTMLInputElement>('#chk')!.checked).toBe(true);
+  });
+});
+
+// 説明は、マウスの下の要素か、いちばん近い祖先の title が出る。alpha.57 では title が <input> に付き、文字とすき間では出なかった
+describe('実ブラウザ: title の説明は、箱のどこでも出る', () => {
+  it.each([
+    ['uiCheckbox', () => uiCheckbox({ title: 'T' }, '同意する'), '.ric-checkbox'],
+    ['uiRadiobutton の選択肢', () => uiRadiobutton({ name: 'k', options: [{ value: 'a', label: '方式A', title: 'T' }, 'b'] }), '.ric-radio'],
+  ])('%s: 欄・すき間・文字の上', (_n, make, selector) => {
+    const app = setupApp();
+    createApp(app, {}, make);
+    const box = app.querySelector(selector)!;
+    const field = box.querySelector('input')!.getBoundingClientRect();
+    const text = box.querySelector('span')!.getBoundingClientRect();
+    expect(text.left).toBeGreaterThan(field.right); // すき間がある
+    const y = text.top + text.height / 2;
+    for (const x of [field.left + field.width / 2, (field.right + text.left) / 2, text.left + text.width / 2]) {
+      expect(document.elementFromPoint(x, y)!.closest('[title]')).toBe(box);
+    }
   });
 });
 

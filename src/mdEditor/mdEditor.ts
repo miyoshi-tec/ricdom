@@ -5,7 +5,7 @@
 // `<textarea>` のまま — value/oninput/selectionStart/setSelectionRange/onpaste/ondrop/
 // onscroll/scrollTop/scrollHeight/onkeydown/ref/placeholder/spellcheck が
 // 一切変わらず動く。値 (value) は部品が持ち、打つと変わって onValueChange で知らせる (2.0.0-alpha.57)。
-// 属性とイベントは textarea に、class と style は外の箱に付く (../ui/checkbox.ts のファイル先頭と同じ規則)。
+// 属性とイベントは textarea に、class・style・key・title は外の箱に付く (../ui/checkbox.ts のファイル先頭と同じ規則)。
 // 色分けしないとき (highlight: 'none' と、上限を超えた本文) も箱と textarea は同じで、違いはミラーを置かないことだけ
 // (文字を透明にするのは、ミラーがあるときだけ効く CSS)。textarea はいつも箱の先頭の子なので、切り替わっても作り直されず、
 // フォーカス・カーソル・日本語入力の変換が続く (2.0.0-alpha.57)。仕組みは「本物の textarea を文字を透明にして最前面に置き、その後ろに
@@ -48,7 +48,7 @@ import { uiTextarea, type UiTextareaProps } from '../ui/textarea.js';
 import { tokenizeMarkdown } from './tokenizer.js';
 import { div, pre } from '../ui/internal/tags.js';
 
-/** `<textarea>` の属性とイベント + 次の props (class と style だけは、外側の `<div>` に付く) */
+/** `<textarea>` の属性とイベント + 次の props (class・style・key・title だけは、外側の `<div>` に付く) */
 export interface MdEditorProps extends UiTextareaProps {
   /** 本文 (文字列だけ。既定は '') */
   value?: string;
@@ -284,7 +284,7 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
         told,
       );
     }
-    const { highlight = 'markdown', maxHighlightLength = 200_000, onValueChange: _onValueChange, class: extraClass, style, key, oninput, onscroll, ...rest } = props;
+    const { highlight = 'markdown', maxHighlightLength = 200_000, onValueChange: _onValueChange, class: extraClass, style, key, title, oninput, onscroll, ...rest } = props;
     const value = typeof props.value === 'string' ? props.value : '';
     // `oncompositionend` はここで合成しない — compositionend の同期は handleCompositionEnd の addEventListener が担う
     // (on* プロパティ代入では効かない、上のコメント参照)。利用者が渡した `oncompositionend` は、ほかの指定と同じく
@@ -312,7 +312,7 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
     const mirrorNode: RicElementNode | null = !colored ? null : pre({ class: 'ric-md-editor__mirror', 'aria-hidden': 'true', island: true });
 
     return div(
-      { key, style, class: mergeClass('ric-md-editor', extraClass), 'data-ricdom-md-editor-id': String(id) },
+      { key, style, title, class: mergeClass('ric-md-editor', extraClass), 'data-ricdom-md-editor-id': String(id) },
       textareaNode,
       mirrorNode,
     );

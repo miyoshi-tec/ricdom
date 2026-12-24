@@ -425,7 +425,7 @@ The same names in every component:
 Conventions:
 
 - "plus every attribute and event of `<x>`" means that `id`, `class`, `style`, `key`, `ref`, `data-*`, `aria-*`, `onclick`, … are accepted and go to that element. Your `class` is added to the component's own.
-- `uiCheckbox`, `uiRange`, `uiColor` and `createUiMdEditor` have a box around the field: `class`, `style` and `key` go to the box, everything else (`id`, `aria-label`, `ref`, `name`, `onclick`, …) to the field itself. `uiRadiobutton` has several fields: handlers go to each of them, the other attributes to the box, a `role="radiogroup"` (`aria-label` names the group); one option takes attributes like a checkbox. Give a slider or color picker its name with a label around it, `label('Volume', bindRange(s, 'volume'))`, or with `aria-label`.
+- `uiCheckbox`, `uiRange`, `uiColor` and `createUiMdEditor` have a box around the field: `class`, `style`, `key` and `title` go to the box, everything else (`id`, `aria-label`, `ref`, `name`, `onclick`, …) to the field itself. `uiRadiobutton` has several fields: handlers go to each of them, the other attributes to the box, a `role="radiogroup"` (`aria-label` names the group); one option takes attributes like a checkbox. `title` is a hint for the mouse: name a checkbox without text with `aria-label`. Give a slider or color picker its name with a label around it, `label('Volume', bindRange(s, 'volume'))`, or with `aria-label`.
 - `uiInput`, `uiTextarea` and `uiSelect` are the `<input>`, `<textarea>` and `<select>` themselves, so `id` with `uiText({ variant: 'label', for: id }, …)` names them.
 - A component with "children" takes the content as arguments. The others take props only.
 - In the types of the `create…` components, every prop except the `on…` handlers, and every child, can also be a function `(s) => …` that returns that type (§6, rule 3). It is called at every draw. The content of a closed component is not drawn and its functions are not called (§8.3, closed content).
@@ -938,7 +938,7 @@ const app = createApp('#app', { editing: false, title: '' }, (s) => div(
 ));
 ```
 
-**`createUiMdEditor(props?)`** (`ricdom/md-editor`, global `ricdomMdEditor`): a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. It holds the text itself: read and assign `s.md.value`. To keep the text in your state, give `value: (s) => s.text` and `onValueChange`. Attributes go to the `<textarea>`, `class` and `style` to the box around it. `tokenizeMarkdown(text)` is the function behind it and returns one flat array of `MdToken`.
+**`createUiMdEditor(props?)`** (`ricdom/md-editor`, global `ricdomMdEditor`): a `uiTextarea` that colors Markdown while you type. Needs `ricdom-ui.css`. It holds the text itself: read and assign `s.md.value`. To keep the text in your state, give `value: (s) => s.text` and `onValueChange`. Attributes go to the `<textarea>`, `class`, `style` and `title` to the box around it. `tokenizeMarkdown(text)` is the function behind it and returns one flat array of `MdToken`.
 
 `MdEditorProps`:
 - `value?: string` (default `''`) — the text

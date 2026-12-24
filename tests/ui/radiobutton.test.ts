@@ -70,12 +70,13 @@ describe('uiRadiobutton', () => {
     expect(node.children[0]!.children[1].children).toEqual([icon, ' List']);
   });
 
-  it('選択肢ごとの属性はその input に、class と style は label に付く (uiCheckbox と同じ規則)', () => {
+  it('選択肢ごとの属性はその input に、class・style・title は label に付く (uiCheckbox と同じ規則)', () => {
     const node = uiRadiobutton({ name: 'x', options: [{ value: 'a', label: 'A', title: '説明', class: 'extra', style: { color: 'red' }, 'data-x': '1' }] }) as unknown as TestRadiogroupNode;
     const opt = node.children[0]!;
-    expect([opt.class, opt.style, opt.title, opt['data-x']]).toEqual(['ric-radio extra', { color: 'red' }, undefined, undefined]);
-    expect(opt.children[0]).toMatchObject({ title: '説明', 'data-x': '1' });
+    expect([opt.class, opt.style, opt.title, opt['data-x']]).toEqual(['ric-radio extra', { color: 'red' }, '説明', undefined]);
+    expect(opt.children[0]).toMatchObject({ 'data-x': '1' });
     expect(opt.children[0]).not.toHaveProperty('class');
+    expect(opt.children[0]).not.toHaveProperty('title');
   });
 
   it('隔離契約: onchange は各選択肢の内部 input にのみ付く (外側 label には漏れない)', () => {

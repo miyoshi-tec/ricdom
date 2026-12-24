@@ -9,9 +9,9 @@
 //                 [slider α] 下段 — 横幅を丸ごと使えるようにするための 2 段組
 //   CSS 側で flex-direction を切り替える (.ric-color--rgba 修飾子)。
 //
-// 属性とイベントは <input> に、class と style は外の箱 <div class="ric-color"> に付ける (checkbox.ts のファイル先頭)。
+// 属性とイベントは <input> に、class・style・key・title は外の箱 <div class="ric-color"> に付ける (checkbox.ts のファイル先頭)。
 // rgba では欄が 2 つ (色と透明度) あるので、次のように分ける (2.0.0-alpha.57):
-//   - 属性 (id・aria-*・title・autofocus など) は色の欄。id は 1 つにしか付けられず、<label for> が指すのも 1 つだから
+//   - 属性 (id・aria-*・autofocus など) は色の欄。id は 1 つにしか付けられず、<label for> が指すのも 1 つだから
 //   - イベントは両方の欄。どちらを動かしても、離れても届く。oninput と onchange が受け取る target.value は、いつも色全体の
 //     rgba(…)。欄の値をそのまま渡すと、色の欄は透明度の無い #rrggbb、透明度の欄は「0.5」になり、state に入れると色が壊れる
 //   - name は隠した欄 1 つ。フォームで送られるのは、渡した value と同じ形の rgba(…) が 1 つ (色の欄に付けると透明度が抜ける)
@@ -21,7 +21,7 @@ import type { AttrsOf, RicNode } from '../types.js';
 import { mergeClass } from './internal/pureHelpers.js';
 import { div, input, span } from './internal/tags.js';
 
-/** `<input>` の属性とイベント + 次の props (class と style だけは、外側の `<div>` に付く) */
+/** `<input>` の属性とイベント + 次の props (class・style・key・title だけは、外側の `<div>` に付く) */
 export interface UiColorProps extends Omit<AttrsOf<'input'>, 'type'> {
   value?: string;
   disabled?: boolean;
@@ -58,14 +58,14 @@ const hexToRgb = (hex: string): { r: number; g: number; b: number } => ({
  * カラーピッカー (hex または rgba(r,g,b,a) を自動判定)。状態を持たない純粋関数。
  *   uiColor({ value: s.color, oninput: (ev) => { s.color = ev.target.value; } })
  */
-export const uiColor = ({ value = '#000000', disabled = false, class: extraClass, style, key, ...rest }: UiColorProps = {}): RicNode => {
+export const uiColor = ({ value = '#000000', disabled = false, class: extraClass, style, key, title, ...rest }: UiColorProps = {}): RicNode => {
   const current = String(value);
   const rgba = parseRgba(current);
   const hex = isHex6(current) ? current.trim() : rgba ? rgbToHex(rgba.r, rgba.g, rgba.b) : '#000000';
   const off = disabled ? { disabled: true } : {};
   const picker = (attrs: object): RicNode => input({ ...attrs, type: 'color', class: 'ric-color__picker', value: hex, ...off });
   const box = (kind: string, ...children: RicNode[]): RicNode =>
-    div({ key, style, class: mergeClass(kind, extraClass) }, children);
+    div({ key, style, title, class: mergeClass(kind, extraClass) }, children);
 
   if (!rgba) return box('ric-color', picker(rest), span({ class: 'ric-color__value' }, current || '—'));
 

@@ -10,7 +10,7 @@
 //   - グループ: 操作する要素が複数あるので、on… はそのすべて (それぞれの <input>) に付ける (color.ts の rgba と同じ)。
 //     on… のほかの属性・class・style は外の箱に付く。箱は role="radiogroup" なので、aria-label と aria-labelledby は
 //     グループの名前になる。
-//   - 選択肢 1 つずつ: uiCheckbox とまったく同じ (属性と on… は <input>、class・style・key は <label>)。
+//   - 選択肢 1 つずつ: uiCheckbox とまったく同じ (属性と on… は <input>、class・style・key・title は <label>)。
 //   - 同じ on… が両方にあれば、グループ → 選択肢の順に両方呼ぶ。片方を黙って捨てないため。この順なら、選択肢の関数が
 //     呼ばれた時点で、bindRadiobutton の state は新しい値になっている (bind… に渡した on… と同じ)。
 // alpha.56 までは <div> と <label> に付いていて、onfocus と onblur は届かず、onclick は文字を押すと 2 回呼ばれた。
@@ -29,7 +29,7 @@ import { isDevMode, mergeClass } from './internal/pureHelpers.js';
 import { div, input, label as labelTag, span } from './internal/tags.js';
 import { checkOptions } from './select.js';
 
-/** 選択肢の `<input>` の属性とイベント + 次の props (class と style だけは、その `<label>` に付く) */
+/** 選択肢の `<input>` の属性とイベント + 次の props (class・style・key・title だけは、その `<label>` に付く) */
 export interface UiRadiobuttonOption extends Omit<AttrsOf<'input'>, 'type' | 'name' | 'checked'> {
   value: string;
   label?: RicNode | RicNode[];
@@ -93,7 +93,7 @@ export const uiRadiobutton = ({ name, value = '', options = [], disabled = false
   for (const [k, v] of Object.entries(rest)) (k.startsWith('on') ? events : attrs)[k] = v;
 
   const radioNodes = options.map((opt) => {
-    const { value: v, label: l, disabled: optDisabled, class: optClass, style, key, ...optRest } = normalizeOption(opt);
+    const { value: v, label: l, disabled: optDisabled, class: optClass, style, key, title, ...optRest } = normalizeOption(opt);
     const strV = String(v);
     const off = disabled || optDisabled;
     const own: Record<string, any> = { ...optRest };
@@ -103,7 +103,7 @@ export const uiRadiobutton = ({ name, value = '', options = [], disabled = false
       own[k] = group && mine ? (ev: Event) => { group(ev); mine(ev); } : (mine ?? group);
     }
     return labelTag(
-      { key, style, class: mergeClass(off ? 'ric-radio ric-radio--disabled' : 'ric-radio', optClass) },
+      { key, style, title, class: mergeClass(off ? 'ric-radio ric-radio--disabled' : 'ric-radio', optClass) },
       input({
         ...own,
         type: 'radio',

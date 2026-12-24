@@ -1208,8 +1208,8 @@ The element you actually get in the DOM is a real `<textarea>` — `ref`, `onkey
 `autoResize`, everything from §4 still works unchanged, because the textarea itself sits
 on top with transparent text, and a colored `<pre>` mirror behind it shows the text (see
 [SPEC.md §13](SPEC.md#13-ricdommd-editor-opt-in-subpath) for the mechanism and every FACT).
-`class` and `style` go to the box around it. Pass `highlight: 'none'` for no colors — useful
-for a "plain text mode" toggle.
+`class`, `style` and `title` go to the box around it. Pass `highlight: 'none'` for no colors —
+useful for a "plain text mode" toggle.
 
 With the IIFE build (no bundler), load it as a third `<script>` tag alongside the core and
 `ricdom/ui`:

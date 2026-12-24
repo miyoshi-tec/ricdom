@@ -275,7 +275,7 @@ describe('createUiMdEditor: highlight.js が知らない言語名では highligh
   });
 });
 
-// 属性とイベントは textarea に、class と style は外の箱に付く (2.0.0-alpha.57)。表は tests/ui/attrTargets.test.ts。
+// 属性とイベントは textarea に、class・style・key・title は外の箱に付く。表は tests/ui/attrTargets.test.ts。
 // 前にあった wrapperClass / wrapperStyle は、要らなくなったので無くした。
 describe('createUiMdEditor: class と style は外の箱に付く', () => {
   it('箱に付き、textarea には付かない', () => {

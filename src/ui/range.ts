@@ -3,13 +3,13 @@
 // v1 (ric_ui/control/ui_range.js) の camelCase 移植。スライダー入力 + 現在値表示。
 // ホイールでステップ単位の増減が可能。
 //
-// 属性とイベントは <input> に、class と style は外の箱 <div class="ric-range"> に付ける (checkbox.ts のファイル先頭)。
+// 属性とイベントは <input> に、class・style・key・title は外の箱 <div class="ric-range"> に付ける (checkbox.ts のファイル先頭)。
 
 import type { AttrsOf, RicNode } from '../types.js';
 import { mergeClass } from './internal/pureHelpers.js';
 import { div, input, span } from './internal/tags.js';
 
-/** `<input>` の属性とイベント + 次の props (class と style だけは、外側の `<div>` に付く) */
+/** `<input>` の属性とイベント + 次の props (class・style・key・title だけは、外側の `<div>` に付く) */
 export interface UiRangeProps extends Omit<AttrsOf<'input'>, 'type'> {
   value?: number;
   min?: number;
@@ -22,7 +22,7 @@ export interface UiRangeProps extends Omit<AttrsOf<'input'>, 'type'> {
  * スライダー入力 + 現在値表示。状態を持たない純粋関数 (双方向バインドは `bindRange` 参照)。
  *   uiRange({ value: s.volume, min: 0, max: 100, oninput: (ev) => { s.volume = +ev.target.value; } })
  */
-export const uiRange = ({ value = 0, min = 0, max = 100, step = 1, disabled = false, class: extraClass, style, key, oninput, onwheel, ...rest }: UiRangeProps = {}): RicNode => {
+export const uiRange = ({ value = 0, min = 0, max = 100, step = 1, disabled = false, class: extraClass, style, key, title, oninput, onwheel, ...rest }: UiRangeProps = {}): RicNode => {
   const stepNum = Number(step) || 1;
   const turn = (ev: WheelEvent): void => {
     const target = ev.target as HTMLInputElement;
@@ -40,7 +40,7 @@ export const uiRange = ({ value = 0, min = 0, max = 100, step = 1, disabled = fa
   };
 
   return div(
-    { key, style, class: mergeClass('ric-range', extraClass) },
+    { key, style, title, class: mergeClass('ric-range', extraClass) },
     input({
       ...rest,
       type: 'range',

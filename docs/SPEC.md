@@ -2909,11 +2909,11 @@ first render and on every keystroke while the text held a fence in an unknown la
 
 ### 10.5 Where the props go
 
-**Attributes and handlers go to the element the user operates; `class`, `style` and `key` go to the
-outermost element** (`2.0.0-alpha.57`). For most components that is one element. These have an
+**Attributes and handlers go to the element the user operates; `class`, `style`, `key` and `title` go
+to the outermost element** (`2.0.0-alpha.58`). For most components that is one element. These have an
 element around the field:
 
-| Component | Attributes and handlers | `class`, `style`, `key` |
+| Component | Attributes and handlers | `class`, `style`, `key`, `title` |
 |---|---|---|
 | `uiCheckbox`, `uiRange`, `uiColor` | the `<input>` | the box around it |
 | `uiColor` with an `rgba(…)` value | attributes: the color field. Handlers: both fields. `name`: a hidden field that holds the whole color. The alpha field is named after your `aria-label` + ` α` | the box around it |
@@ -2925,6 +2925,12 @@ So `aria-label`, `id`, `name`, `required`, `onfocus` and `onclick` work on a che
 `<input>`, a click on its text calls `onclick` once, and `ref` gives the `<input>`. Until
 `2.0.0-alpha.56` they went to the outer element: `aria-label` did not name the field, `name` was not
 submitted, and `onclick` ran twice for a click on the text.
+
+`title` is on the outermost element so that the browser shows it wherever the pointer is on the
+component, also on the text of a checkbox or of a radio option (in `2.0.0-alpha.57` it was on the
+`<input>` and showed on the box or circle only). It does not name or describe a field that has a
+text. **Name a checkbox without text, a slider and a color field with `aria-label`**, and give a
+description that a screen reader should read as `aria-description`; both go to the field.
 
 - When a group of radio buttons and one of its options both have the same handler, both are called,
   the group's first. An option can be `disabled` by itself; a disabled group disables all of them.
@@ -3192,8 +3198,8 @@ notice comment when it holds at least one icon from Feather or Lucide, bundled o
 is a real `<textarea>`: every attribute and event you give (`ref`, `placeholder`, `onkeydown`,
 `onpaste`, `ondrop`, `spellcheck`, …) and `autoResize` land on it, `app.refs.get(ref)` resolves to it,
 and the caret, IME composition, undo history, spellcheck, and screen-reader behavior are
-all the browser's native textarea behavior, untouched. `class` and `style` go to the box around it
-(§10.5).
+all the browser's native textarea behavior, untouched. `class`, `style` and `title` go to the box
+around it (§10.5).
 
 Added as a **separate subpath** (`import { createUiMdEditor } from 'ricdom/md-editor'`), not
 as part of `ricdom/ui` — a consumer who never imports it pays nothing: `ricdom/ui`'s own
