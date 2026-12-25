@@ -10,7 +10,7 @@
 //     起動元へフォーカス復帰、背景を inert (付録 E)。
 //   - 初期フォーカスは「既に dialog 内にフォーカスがある (アプリが開いた直後に focus() した等) なら
 //     何もしない」→「[autofocus] があれば最優先」→「本文 (dialog-body) 内の最初の
-//     focusable」→「フッター (dialog-footer/actions) 内の最初の focusable」→
+//     focusable。無くて入りきらないなら、スクロールする箱 (本文。とても低い窓では root)」→「フッター (dialog-footer/actions) 内の最初の focusable」→
 //     「ヘッダの ✕ (close ボタン)」→「root」の順 (focusFirstElement 参照)。
 //     「DOM 順で最初の focusable」は常にヘッダの ✕ になる。開いた直後にそこへフォーカスの線が付き、
 //     スクリーンリーダーが真っ先に「閉じる」を読み上げるのは、ダイアログの主目的 (本文の確認・入力・
@@ -191,7 +191,9 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     const active = document.activeElement;
     const bodyEl = bodyBox();
     if (active && active !== root && root.contains(active)) return;
-    if (bodyEl) bodyEl.scrollTop = 0; // 前に開いたときのスクロールの続きからではなく、始まりから見せる
+    // 前に開いたときのスクロールの続きからではなく、始まりから見せる
+    root.scrollTop = 0;
+    if (bodyEl) bodyEl.scrollTop = 0;
 
     // [autofocus] を持つ可視 focusable を最優先する (HTML 標準の autofocus 属性を
     // dialog が尊重する形。native <dialog> の focusing steps と同じ考え方、#12)。
@@ -204,12 +206,18 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
       return;
     }
 
-    // 初期フォーカス優先順位 (App-E #4): 本文 (の中の物。無くてスクロールするなら本文の箱) → フッター → ヘッダの ✕ → root。
+    // 初期フォーカス優先順位 (App-E #4): 本文 (の中の物。無くてスクロールするなら、スクロールする箱) → フッター → ヘッダの ✕ → root。
     // ダイアログの主目的である本文の操作を優先する (理由はファイル先頭)。Tab で回る順は
     // DOM 順 (allFocusables = [close, body..., footer...]) のまま。
     const bodyFirst = bodyEl?.hasAttribute('tabindex') ? bodyEl : bodyEl && getFocusables(bodyEl)[0];
     if (bodyFirst) {
       bodyFirst.focus();
+      return;
+    }
+    // とても低い窓では、本文ではなく dialog の全体がスクロールする (cssTemplates.ts の max-height: 20em)。フッターのボタンへ移すと、
+    // ブラウザがそこまでスクロールして、題名が見えなくなる
+    if (root.scrollHeight > root.clientHeight) {
+      root.focus();
       return;
     }
     // 自分の子だけを見る: アプリが本文や見出しの中の要素に、同じクラスを付けていることがある

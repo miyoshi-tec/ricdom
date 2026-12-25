@@ -30,7 +30,7 @@ and the [7 themes](https://miyoshi-tec.github.io/ricdom/examples/08-themes.html)
   all components and two complete apps, and is short enough for an AI to read in one go.
   [llms-full.txt](https://miyoshi-tec.github.io/ricdom/llms-full.txt) adds every prop, but many AI tools read
   only its beginning. Both always describe the latest version; the text fixed to one version is at
-  <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.60/llms.txt>.
+  <https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.61/llms.txt>.
 - **Move an app from RicDOM v1** → v2 is not source-compatible with v1. The
   [guide](docs/GUIDE.md) notes what differs from v1 where it matters, and
   [CHANGELOG.md](CHANGELOG.md) lists every change. v1 and v2 side by side:
@@ -47,7 +47,7 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Counter</title>
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.60/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.61/dist/ricdom.iife.js"></script>
 <script>
   const { button, div, output } = ricdom.tags;
 
@@ -66,10 +66,10 @@ Save this as an `.html` file and open it in a browser. It shows a counter: press
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hello</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.60/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.61/dist/ricdom-ui.css">
 <div id="app"></div>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.60/dist/ricdom.iife.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.60/dist/ricdom-ui.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.61/dist/ricdom.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.61/dist/ricdom-ui.iife.js"></script>
 <script>
   const { bindInput, createDialog, createTheme, uiButton, uiRow } = ricdomUI;
 
@@ -104,7 +104,7 @@ const { button, div, output } = tags;
 Native ES modules work without a bundler too:
 
 ```js
-import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.60';
+import { createApp, tags } from 'https://esm.sh/ricdom@2.0.0-alpha.61';
 ```
 
 **ricdom is in alpha, so write the full version** in a CDN URL, as above. A range such as

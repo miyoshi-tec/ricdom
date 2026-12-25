@@ -130,6 +130,40 @@ describe('実ブラウザ: 画面に入りきらない dialog', () => {
     await page.viewport(360, 640);
   });
 
+  // 2.0.0-alpha.61 (App-K・App-L の報告): 低い窓だけ、フォーカスがフッターのボタンへ移り、下の端までスクロールして開いた。
+  // スマートフォンの横向きがこの高さになる
+  it('とても低い窓でも、題名から見える。フォーカスは dialog にあり、キーボードで読み進められる。開き直しても同じ', async () => {
+    await page.viewport(640, 300);
+    const { app, root, header, footer } = await open({ actions: [uiButton('OK')] }, ...lines(60));
+    const fromStart = (): void => {
+      expect([root.scrollTop, shown(header, root)]).toEqual([0, true]);
+      expect(document.activeElement).toBe(root);
+    };
+    fromStart();
+    await userEvent.keyboard('{PageDown}');
+    await expect.poll(() => root.scrollTop).toBeGreaterThan(100);
+    await userEvent.keyboard('{Tab}');
+    expect(document.activeElement).toBe(header.querySelector('button'));
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(document.activeElement).toBe(footer.querySelector('button'));
+    root.scrollTop = 1e6;
+    app.dlg.open = false;
+    await flush();
+    app.dlg.open = true;
+    await flush();
+    await dialogOpened();
+    fromStart();
+    await page.viewport(360, 640);
+  });
+
+  it('とても低い窓でも、全部見えている dialog では、フッターのボタンにフォーカスが移る', async () => {
+    await page.viewport(640, 300);
+    const { root, footer } = await open({ actions: [uiButton('OK')] }, 'Short.');
+    expect(root.scrollHeight).toBe(root.clientHeight);
+    expect(document.activeElement).toBe(footer.querySelector('button'));
+    await page.viewport(360, 640);
+  });
+
   it('本文の端の入力欄のフォーカスの線 (3px) が切れない。となりの余白は、これまでと同じ', async () => {
     for (const n of [0, 60]) {
       const { root, header, body, footer } = await open({ actions: [uiButton('OK')] }, uiInput({}), ...lines(n));

@@ -1750,7 +1750,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.60/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.61/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
@@ -2164,7 +2164,7 @@ setting on, every part opens and closes without moving, and so does an app's own
 
 | Component | ARIA / a11y contract |
 |---|---|
-| `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. When it is taller than 90% of the window, its content scrolls, and the title and the row of `actions` stay in view (in a window lower than `20em`, 320px, the whole dialog scrolls). Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside, together with a menu or popover opened above it (plain DOM order; §7); `Escape` closes and returns focus to the element that had it when the dialog opened; every sibling of the portal is set `inert` while open. Props: `title`, `actions`, `open`, `onOpenChange(next, detail)`, `width`, `returnFocus`, `closeLabel`; the children are the body. `closeLabel` is the `aria-label` of the ✕ button (default `'Close'`). It has no place on the page: `render` does not call it, and a button of the app opens it with `s.dlg.open = true` (§6, rule 2; §10.3.1a). The button that opens it needs no ARIA attribute. `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code. `s.dlg.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
+| `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. When it is taller than 90% of the window, its content scrolls, and the title and the row of `actions` stay in view (in a window `20em`, 320px, high or lower the whole dialog scrolls). Opening moves focus to body → the box that scrolls → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside, together with a menu or popover opened above it (plain DOM order; §7); `Escape` closes and returns focus to the element that had it when the dialog opened; every sibling of the portal is set `inert` while open. Props: `title`, `actions`, `open`, `onOpenChange(next, detail)`, `width`, `returnFocus`, `closeLabel`; the children are the body. `closeLabel` is the `aria-label` of the ✕ button (default `'Close'`). It has no place on the page: `render` does not call it, and a button of the app opens it with `s.dlg.open = true` (§6, rule 2; §10.3.1a). The button that opens it needs no ARIA attribute. `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code. `s.dlg.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
 | `createMenu(props?, ...children)` | `role="menu"` menu, a list of commands. It has no place on the page: `render` does not call it, and the app's button opens it with `s.menu.openAt(button)`. That button carries `aria-haspopup="menu"` + `aria-expanded`, written by the app (the menu button pattern of the APG); every child element gets `role="menuitem"` unless it has a `role` of its own (§10.3.1d), its `class` merged (not replaced) with `.ric-menu__item`. `ArrowUp`/`ArrowDown`/`Home`/`End` move focus among items; `Escape` closes and restores focus to the element it opened from. Activating a menuitem (click; for a `<button>` item, `Enter`/`Space` fire a native click) closes the menu and returns focus there too (APG menu button pattern) — set `closeOnSelect: false` to opt out (checkbox-style menus); a `disabled: true`/`aria-disabled="true"` item, or one whose `role` was overridden away from `'menuitem'` (e.g. a separator), never triggers this regardless of `closeOnSelect` (§10.3.1d). `openAt(element)` opens it under that element (above it when it does not fit below and there is more room above), and the same element again closes it; one menu serves a "⋯" button on every row (§10.3.1f). `openAt({x,y} \| MouseEvent)` opens at a point — the same close-on-select behavior applies to menus opened this way. `open` takes `true`/`false` only and reads as the menu's state at that moment; `s.menu.open = false` closes it, `s.menu.open = true` does nothing (it needs a place; the development build warns); `onOpenChange(next)` reports every opening and closing (FACT below). Menu-open state is exclusive with `createPopover` within the same app (opening one closes any other open menu or popover) |
 | `createToast(props?)` | One prop: `closeLabel`, the `aria-label` of the ✕ button of every message (default `'Close'`). `toast.show(msg, { variant, duration })` queues a notification; `variant` is `'default' \| 'success' \| 'error' \| 'warning' \| 'info'`; `variant: 'error'` renders `role="alert"`/`aria-live="assertive"`, everything else `role="status"`/`aria-live="polite"`. `duration` is in ms (default 3000); `duration: 0` disables auto-dismiss (manual close only). `toast.clear()` closes every message that is shown the way its ✕ does: the message gets `inert` in the next render and is taken out of the page when its animations finish; a message already closing is left as it is, and one shown after `clear()` in the same task stays. No argument and no return value; there is no way to close one message alone (the development build warns when `clear` gets an argument). With the focus on a message's ✕, the focus leaves it as it does when the ✕ is pressed (FACT: the editing guard, §2: the focus in an element that becomes `inert` is released at the end of the render; it goes to `<body>`). Never steals focus |
 | `createUiTooltip(props?, ...children)` | Props: `content` (what the hint shows), `placement`; the children are the target. `aria-describedby` is put on the **first element child** (the element that takes focus; a value you set there is kept and the tooltip id appended), or on the wrapper `<span>` when the children are text only. Shown on hover or when focus enters the wrapper (keyboard `Tab` included), dismissed when focus leaves, on mouseleave, and on `Escape` — also when it was shown by hover alone. FACT below. `placement: 'auto' \| 'top' \| 'bottom' \| 'right' \| 'left'`, `'auto'` picks a side that fits the viewport. One tooltip part serves any number of targets (FACT below) |
@@ -2393,8 +2393,9 @@ When a dialog opens, it decides where to send focus in this order:
    header's close button or the body's own first focusable.
 3. **Body, then footer, then the close button, then the dialog root.** Falls back, in
    order, to: the first visible focusable descendant *inside* the dialog's children
-   (`.ric-dialog__body`); if there is none and the content is too tall and scrolls, the content box
-   itself, so that the arrow keys and `PageDown` scroll it; if it
+   (`.ric-dialog__body`); if there is none and the content is too tall, the box that
+   scrolls (the content box, or the dialog itself in a low window, see below), so that the dialog shows
+   from its title and the arrow keys and `PageDown` scroll it; if it
    fits, the first one *inside*
    `actions` (`.ric-dialog__footer`); if none, the header's close button
    (`.ric-dialog__close`); and if that isn't present either, the dialog root itself.
@@ -2403,10 +2404,11 @@ When a dialog opens, it decides where to send focus in this order:
    for *the moment the dialog opens*: the `Tab`/`Shift+Tab` trap cycles in plain DOM order
    (`[close, ...body, ...footer]`).
 
-As long as the content is too tall and has nothing to focus inside, the content box is a stop of
+As long as the content box scrolls and has nothing to focus inside, it is a stop of
 `Tab`, whatever got the focus first and also when the content grows after the opening. Each opening
-shows the content from its beginning (unless step 1 applies). In a window lower than `20em` (320px)
-the whole dialog scrolls, and the browser scrolls it to the element that gets the focus.
+shows the content from its beginning (unless step 1 applies). In a window `20em` (320px) high or
+lower the whole dialog scrolls, not only its content. When the focus goes to an element inside, the
+browser scrolls to that element.
 
 This runs once per opening, right after the render that opens the dialog (in a microtask after that
 render's DOM update), so code that runs in the same task as that render — for example

@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.61] — a long dialog opens at its title in a low window too
+
+### Who needs to change code
+
+Nobody.
+
+### Fixed
+
+- **In a window 320px high or lower (a phone held sideways), a long dialog with buttons in `actions`
+  and nothing to focus in its content opened scrolled to the end**, with the title out of sight. It
+  opens at its title now: the focus goes to the dialog itself, which is what scrolls there, and the
+  arrow keys, `PageDown` and `Tab` work from it. Higher windows got this in `2.0.0-alpha.60`.
+
+### Size
+
+Gzip, bytes: `ricdom-ui.iife.min.js` 24,548 → 24,562. The other files are the same but for the version
+number in them.
+
 ## [2.0.0-alpha.60] — numbers stay numbers in a choice; long dialogs keep their title and buttons
 
 ### Who needs to change code
