@@ -3,8 +3,8 @@
 // v1 (ric_ui/control/ui_radiobutton.js) の camelCase 移植。ui_select と同じ options
 // インターフェースを持つラジオボタングループ。
 //
-// options: string[] または { value, label }[] を受け付ける。label は文字列・数値のほか
-// RicNode (uiIcon 等) やその配列も渡せる (例: label: [uiIcon(...), ' List'])。
+// options: 値 (文字列・数・真偽の値)、または { value, label } の配列。値の規則は select.ts のファイル先頭。label は文字列・数値の
+// ほか RicNode (uiIcon 等) やその配列も渡せる (例: label: [uiIcon(...), ' List'])。
 //
 // 付け先 (2.0.0-alpha.57。規則は checkbox.ts のファイル先頭):
 //   - グループ: 操作する要素が複数あるので、on… はそのすべて (それぞれの <input>) に付ける (color.ts の rgba と同じ)。
@@ -28,27 +28,22 @@ import { isDevMode } from '../devMode.js';
 import type { AttrsOf, RicNode } from '../types.js';
 import { mergeClass } from './internal/pureHelpers.js';
 import { div, input, label as labelTag, span } from './internal/tags.js';
-import { checkOptions } from './select.js';
+import { checkOptions, type OptionValue, toOption } from './select.js';
 
 /** 選択肢の `<input>` の属性とイベント + 次の props (class・style・key・title だけは、その `<label>` に付く) */
-export interface UiRadiobuttonOption extends Omit<AttrsOf<'input'>, 'type' | 'name' | 'checked'> {
-  value: string;
+export interface UiRadiobuttonOption<V extends OptionValue = string> extends Omit<AttrsOf<'input'>, 'type' | 'name' | 'checked' | 'value'> {
+  value: V;
   label?: RicNode | RicNode[];
   disabled?: boolean;
 }
 
 /** 外側の `<div role="radiogroup">` の属性 + 次の props (イベントは、それぞれの `<input>` に付く) */
-export interface UiRadiobuttonProps extends AttrsOf<'div'> {
+export interface UiRadiobuttonProps<V extends OptionValue = string> extends AttrsOf<'div'> {
   name: string;
-  value?: string;
-  options?: readonly (string | UiRadiobuttonOption)[];
+  value?: V | null;
+  options?: readonly (V | UiRadiobuttonOption<V>)[];
   disabled?: boolean;
 }
-
-// options を { value, label, ...rest } 形式に正規化する
-// label を省略した { value } は value を表示する (uiSelect と同じ。2.0.0-alpha.30 までは
-// labelChildren の String(undefined) で「undefined」と表示されていた)。
-const normalizeOption = (opt: string | UiRadiobuttonOption): UiRadiobuttonOption => (typeof opt === 'string' ? { value: opt, label: opt } : { ...opt, label: opt.label ?? opt.value });
 
 // label を children 配列に変換する。
 //   配列        → そのまま children (例: [uiIcon(...), ' List'])
@@ -64,11 +59,11 @@ const labelChildren = (l: RicNode | RicNode[] | undefined): RicNode[] => {
 // いる。描く前には分からないので、描き終わってから (microtask) 文書を見る。値も見るのは、1 つのグループの選択肢を
 // 2 か所に分けて置く使い方 (値は重ならない) を咎めないため。name ごとに 1 回。
 const toldNames = /* @__PURE__ */ new Set<string>();
-const checkSameName: (name: string, options: NonNullable<UiRadiobuttonProps['options']>) => void = /* @__PURE__ */ (() => {
+const checkSameName: (name: string, options: NonNullable<UiRadiobuttonProps<OptionValue>['options']>) => void = /* @__PURE__ */ (() => {
   if (typeof __RICDOM_DEV__ === 'boolean' && !__RICDOM_DEV__) return () => {};
   return (name, options) => {
     if (!isDevMode() || typeof document === 'undefined' || !options.length || toldNames.has(name)) return;
-    const value = String(normalizeOption(options[0]!).value);
+    const value = String(toOption(options[0]!).value);
     queueMicrotask(() => {
       const same = [...document.getElementsByName(name)].filter((el): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'radio' && el.value === value);
       if (toldNames.has(name) || new Set(same.map((el) => el.form)).size === same.length) return;
@@ -85,7 +80,7 @@ const checkSameName: (name: string, options: NonNullable<UiRadiobuttonProps['opt
  * ラジオボタングループ。状態を持たない純粋関数。
  *   uiRadiobutton({ name: 'role', value: s.role, options: ['viewer', 'editor'], onchange: (ev) => { s.role = ev.target.value; } })
  */
-export const uiRadiobutton = ({ name, value = '', options = [], disabled = false, class: extraClass, ...rest }: UiRadiobuttonProps): RicNode => {
+export const uiRadiobutton = ({ name, value = '', options = [], disabled = false, class: extraClass, ...rest }: UiRadiobuttonProps<OptionValue>): RicNode => {
   const strVal = String(value);
   checkOptions('uiRadiobutton', options);
   checkSameName(name, options);
@@ -94,7 +89,7 @@ export const uiRadiobutton = ({ name, value = '', options = [], disabled = false
   for (const [k, v] of Object.entries(rest)) (k.startsWith('on') ? events : attrs)[k] = v;
 
   const radioNodes = options.map((opt) => {
-    const { value: v, label: l, disabled: optDisabled, class: optClass, style, key, title, ...optRest } = normalizeOption(opt);
+    const { value: v, label: l, disabled: optDisabled, class: optClass, style, key, title, ...optRest } = toOption(opt);
     const strV = String(v);
     const off = disabled || optDisabled;
     const own: Record<string, any> = { ...optRest };

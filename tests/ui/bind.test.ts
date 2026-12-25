@@ -214,3 +214,37 @@ describe('bindColor', () => {
     expect(node.children[0].value).toBe('#000000');
   });
 });
+
+// 2.0.0-alpha.60: 名前を間違えると、欄は空のまま、打った文字は別のキーに入り、前は何も出なかった。よく似た名前があるときだけ
+// 知らせる (無いキーに書き始めるのは正しい使い方なので、似た名前が無ければ黙っている)
+describe('開発用の知らせ: キーの打ち間違い', () => {
+  type Loose = (s: object, key: string, options?: object) => unknown;
+
+  it.each([
+    ['nmae', 'name'], ['username', 'userName'], ['user_name', 'userName'], ['mesage', 'message'], ['colour', 'color'],
+  ])('%s と書くと、%s のことかと聞く (キーごとに 1 回)', (typo, right) => {
+    const warn = captureConsole('warn');
+    const s = { [right]: '', other: 1 };
+    for (const _ of [1, 2]) (bindInput as Loose)(s, typo);
+    expect(warn.messages()).toEqual([`ricdom: bindInput(s, '${typo}'): the object has no "${typo}". Did you mean "${right}"?`]);
+    warn.restore();
+  });
+
+  it('ほかの bind… も同じ', () => {
+    const warn = captureConsole('warn');
+    for (const [name, bind] of Object.entries({ bindTextarea, bindCheckbox, bindSelect, bindRange, bindRadiobutton, bindColor })) {
+      warn.clear();
+      (bind as unknown as Loose)({ volume: null }, 'voluem', {});
+      expect(warn.messages(), name).toEqual([`ricdom: ${name}(s, 'voluem'): the object has no "voluem". Did you mean "volume"?`]);
+    }
+    warn.restore();
+  });
+
+  it('正しい使い方は黙っている: 空のオブジェクト、あとから足すキー、単数と複数、番号違い、1 文字だけ違う別の名前、undefined の項目', () => {
+    const cases: [object, string][] = [
+      [{}, 'name'], [{ title: '' }, 'name'], [{ items: [] }, 'item'], [{ color1: '' }, 'color2'], [{ x1Max: 1 }, 'x2Max'], [{ name: undefined, nama: '' }, 'name'], [{ to: '' }, 'too'],
+      [{ xMin: 1 }, 'yMin'], [{ name: '' }, 'game'], [{ date: '' }, 'rate'], [{ node: '' }, 'note'], [{ name: '' }, 'fname'],
+    ];
+    for (const [s, key] of cases) (bindInput as Loose)(s, key);
+  });
+});

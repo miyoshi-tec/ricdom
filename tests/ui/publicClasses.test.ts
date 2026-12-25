@@ -40,7 +40,7 @@ const ROWS: Row[] = [
   ['uiRange', none, () => ui.uiRange({ value: 1 }), { [ROOT]: 'ric-range', 'input + span': 'ric-range__value' }],
   ['uiColor', none, () => ui.uiColor(), { [ROOT]: 'ric-color' }],
   ['uiSeparator', none, () => ui.uiSeparator(), { [ROOT]: 'ric-separator' }],
-  ['uiProgress', none, () => ui.uiProgress({ value: 40, label: '名前' }, '残り'), { [ROOT]: 'ric-progress' }],
+  ['uiProgress', none, () => ui.uiProgress({ value: 0.4, label: '名前' }, '残り'), { [ROOT]: 'ric-progress' }],
   ['uiText', none, () => [ui.uiText('a'), ui.uiText({ variant: 'muted' }, 'b'), ui.uiText({ variant: 'title' }, 'c'), ui.uiText({ variant: 'label' }, 'd')], {
     'span:nth-of-type(1)': 'ric-text',
     'span:nth-of-type(2)': 'ric-text ric-text--muted',

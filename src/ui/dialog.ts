@@ -178,6 +178,8 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     // 結果) なので「dialog 内にフォーカスがある」とはみなさず、続けて最初の要素へ移す —
     // そうしないと (今回 focusables が非空になっていても) 一生 root に留まってしまう。
     const active = document.activeElement;
+    const bodyEl = root.querySelector<HTMLElement>(`#${bodyId}`);
+    bodyEl?.removeAttribute('tabindex'); // 前に開いたときに付けた物 (下)
     if (active && active !== root && root.contains(active)) return;
 
     // [autofocus] を持つ可視 focusable を最優先する (HTML 標準の autofocus 属性を
@@ -196,10 +198,17 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     // 主目的である本文の操作を優先する。Tab トラップの循環順序 (allFocusables、DOM 順=
     // [close, body..., footer...]) 自体は変更しない — 変わるのは「開いた瞬間にどこへ
     // 置くか」だけ。
-    const bodyEl = root.querySelector<HTMLElement>(`#${bodyId}`);
     const bodyFirst = bodyEl ? getFocusables(bodyEl)[0] : undefined;
     if (bodyFirst) {
       bodyFirst.focus();
+      return;
+    }
+    // 本文が入りきらず (スクロールし)、中にフォーカスを受ける物が無いときは、本文の箱に置く: キーボードで読み進められる
+    // ようにするため (フッターのボタンの上で矢印キーや PageDown を押しても、本文は動かない)。Tab で戻ってこられるように、
+    // tabindex="0" にする
+    if (bodyEl && bodyEl.scrollHeight > bodyEl.clientHeight) {
+      bodyEl.tabIndex = 0;
+      bodyEl.focus();
       return;
     }
     // 自分の子だけを見る: アプリが本文や見出しの中の要素に、同じクラスを付けていることがある

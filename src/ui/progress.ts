@@ -28,6 +28,7 @@
 //
 // rest スプレッド契約: rest と class / style は外側の div.ric-progress に付く。
 
+import { bakedDevMode, isDevMode } from '../devMode.js';
 import { component } from '../tags.js';
 import type { AttrsOf, RicNode } from '../types.js';
 import { mergeClass } from './internal/pureHelpers.js';
@@ -47,6 +48,8 @@ export interface UiProgressProps extends AttrsOf<'div'> {
   action?: RicNode | RicNode[];
 }
 
+let toldPercent = false;
+
 const toArray = (v: RicNode | RicNode[] | undefined): RicNode[] => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
 
 /**
@@ -56,6 +59,11 @@ const toArray = (v: RicNode | RicNode[] | undefined): RicNode[] => (v === undefi
  */
 export const uiProgress = /* @__PURE__ */ component<UiProgressProps>(({ value, label, barLabel, showPercent = true, action, class: extraClass, ...rest }, children) => {
   const determinate = typeof value === 'number' && Number.isFinite(value);
+  // % のつもりの数。少しはみ出しただけの数 (1.05) は収めればよいので、2 から
+  if ((bakedDevMode ?? isDevMode()) && determinate && value >= 2 && !toldPercent) {
+    toldPercent = true;
+    console.warn(`ricdom: value of uiProgress goes from 0 to 1, and ${value} is shown as 100%. Pass a ratio: done / total.`);
+  }
   const percent = determinate ? Math.round(Math.min(1, Math.max(0, value)) * 100) : null;
   const labelNodes = toArray(label);
   const actionNodes = toArray(action);

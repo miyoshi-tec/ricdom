@@ -11,7 +11,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
-import { _resetFunctionAttrWarningsForTest } from '../src/dom.js';
+import { _resetToldForTest } from '../src/dom.js';
 import { flush, setupApp } from './_helpers/dom.js';
 
 describe('dev: 関数値が非イベント属性に渡ったときの警告', () => {
@@ -20,12 +20,12 @@ describe('dev: 関数値が非イベント属性に渡ったときの警告', ()
   beforeEach(() => {
     vi.stubEnv('NODE_ENV', 'development');
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    _resetFunctionAttrWarningsForTest();
+    _resetToldForTest();
   });
 
   afterEach(() => {
     warnSpy.mockRestore();
-    _resetFunctionAttrWarningsForTest();
+    _resetToldForTest();
   });
 
   it('非イベント属性キーに関数を渡すと警告が 1 回出て、要素にその属性は設定されない', async () => {

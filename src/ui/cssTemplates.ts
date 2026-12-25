@@ -117,6 +117,9 @@ const THEME_CSS = (): string => `
 // 使えない物の薄さ (:disabled の規則): スライダーは <input> だけを薄くし、横の値の文字は薄くしない (値は読む物)。uiRange の
 // <input> はクラスを持たないので .ric-range > :disabled と書く。:is(…) の中に .ric-range > input と書くと、並べた部品すべての
 // 規則が要素名の分だけ強くなり、アプリの .ric-button:disabled { … } が負ける (tests/browser/uiDisabledLook.test.ts)。
+// チェックボックスとラジオはラベルごと薄くするので、中の <input> を見る。--disabled のクラスは disabled を渡したときだけで、
+// <fieldset disabled> の中では付かないので :has(> :disabled) を使う (2.0.0-alpha.60)。:has を :where の中に書くのは、強さを
+// 変えないためと、:has の無いブラウザ (Firefox 120 まで) で規則の全体が捨てられないようにするため。
 // 変化の時間は --ric-duration の半分。余白は transition しない (押したときの 1px は PRESS_CSS。上下の余白に --ric-press が入る)。
 // splitter のたたむボタンのふだんの色をここに書くのは、乗せたときの色 (ACCENT_CSS) が同じ強さで、並ぶ順で決まるため (ほかの見た目は PANE_CSS)。
 // 日付と時刻の入力欄は、中の部品がブラウザの既定の余白を持つので消す (消さないと 2px 高くなる)。
@@ -154,9 +157,9 @@ const CONTROL_CSS = (): string => `
 .ric-button--link { padding-block: 0; border-block-width: calc(1px + var(--ric-press)) calc(1px - var(--ric-press)); font-weight: inherit; }
 .ric-dialog__close, .ric-toast__close { padding: calc(var(--ric-space) / 2 + min(var(--ric-press), var(--ric-space) / 2)) calc(var(--ric-space) / 2) calc(var(--ric-space) / 2 - min(var(--ric-press), var(--ric-space) / 2)); min-inline-size: calc(1lh + var(--ric-space) + 2px); color: var(--ric-color-fg-muted); }
 .ric-splitter__toggle { background-color: var(--ric-color-bg); color: var(--ric-color-fg-muted); }
-:is(.ric-button, .ric-input, .ric-select, .ric-textarea, .ric-color__picker, .ric-color__alpha):disabled, .ric-range > :disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-panel[inert] { opacity: .45; cursor: not-allowed; }
+:is(.ric-button, .ric-input, .ric-select, .ric-textarea, .ric-color__picker, .ric-color__alpha):disabled, .ric-range > :disabled, .ric-checkbox--disabled, .ric-radio--disabled, :is(.ric-checkbox, .ric-radio):where(:has(> :disabled)), .ric-panel[inert] { opacity: .45; cursor: not-allowed; }
 :where([class^="ric-"]):focus-visible, :where(.ric-checkbox, .ric-radio, .ric-range, .ric-color) input:focus-visible { outline: 2px solid var(--ric-color-accent); outline-offset: 1px; }
-:is(.ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__divider):focus-visible { outline-offset: -2px; }
+:is(.ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__divider, .ric-dialog__body):focus-visible { outline-offset: -2px; }
 :is(.ric-input, .ric-textarea)::placeholder { color: var(--ric-color-fg-muted); opacity: 1; }
 .ric-input::-webkit-datetime-edit, .ric-input::-webkit-datetime-edit-fields-wrapper { padding-block: 0; }
 .ric-input::-webkit-calendar-picker-indicator { block-size: 1em; padding-block: 0; }
@@ -230,8 +233,8 @@ const AWAY = (percent: number): string => {
   return `color-mix(in srgb, color(from color-mix(in xyz-d65, color(from currentColor xyz-d65 y 0 0), color(from var(--ric-color-accent) xyz-d65 0 y 0)) xyz-d65 clamp(0, ${pick}, .9505) clamp(0, ${pick}, 1) clamp(0, ${pick}, 1.089)) ${percent}%, var(--ric-color-accent))`;
 };
 const HOVER_CSS = (): string => `
-:is(.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-tweak-row, .ric-checkbox, .ric-radio, .ric-select :where(option)):where(:hover:not(:disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-tabs__tab--active, .ric-button--primary, :checked)) { background-color: color-mix(in srgb, currentColor 10%, transparent); }
-:is(.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-checkbox, .ric-radio, .ric-select :where(option)):where(:active:not(:disabled, .ric-checkbox--disabled, .ric-radio--disabled, .ric-tabs__tab--active, .ric-button--primary, :checked)) { background-color: color-mix(in srgb, currentColor 18%, transparent); }
+:is(.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-tweak-row, .ric-checkbox, .ric-radio, .ric-select :where(option)):where(:hover:not(:disabled, :where(:where(.ric-checkbox, .ric-radio):has(> :disabled)), .ric-tabs__tab--active, .ric-button--primary, :checked)) { background-color: color-mix(in srgb, currentColor 10%, transparent); }
+:is(.ric-button--ghost, .ric-button--link, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-checkbox, .ric-radio, .ric-select :where(option)):where(:active:not(:disabled, :where(:where(.ric-checkbox, .ric-radio):has(> :disabled)), .ric-tabs__tab--active, .ric-button--primary, :checked)) { background-color: color-mix(in srgb, currentColor 18%, transparent); }
 :is(.ric-button:where(:not(.ric-button--ghost, .ric-button--link, .ric-button--primary, .ric-menu__item)), .ric-input, .ric-select, .ric-textarea, .ric-color__picker):where(:hover:not(:disabled)) { background-color: color-mix(in srgb, currentColor 8%, var(--ric-color-control)); border-color: var(--ric-color-fg-muted); }
 .ric-button:where(:not(.ric-button--ghost, .ric-button--link, .ric-button--primary, .ric-menu__item)):where(:active:not(:disabled)) { background-color: color-mix(in srgb, currentColor 16%, var(--ric-color-control)); }
 .ric-button--primary:where(:hover:not(:disabled)) { background-color: color-mix(in srgb, currentColor 14%, var(--ric-color-accent)); }
@@ -266,7 +269,7 @@ const HOVER_CSS = (): string => `
 //   - 時間を持たない (padding と枠の太さは transition しない)。押した瞬間に沈み、離した瞬間に戻る。動きを減らす設定でも同じ。
 //     浮かぶ面の開閉の動き (scale・opacity) や矢印の rotate とは別のプロパティなので、重なっても消し合わない。
 //   - 沈まない物: :disabled・aria-disabled="true" (メニューの項目の「押しても何も起きない」印)・無効のチェックボックスと
-//     ラジオ (ラベルは無効にならないので class で見る)。inert の中は、ブラウザが押せなくするので :active にならない。
+//     ラジオ (ラベルは無効にならないので、中の <input> を見る)。inert の中は、ブラウザが押せなくするので :active にならない。
 //     disabled のボタンは、押すと :active になる (Chromium 140・WebKit 26 で確かめた) ので、:not(:disabled) が要る。
 //   - キーボード (Chromium 140・WebKit 26 で確かめた): Space を押している間、ボタンとタブは :active になる。チェックボックスと
 //     ラジオは中の <input> だけが :active になり、ラベルはならないので :has(> input:active) で沈める (:has の無い
@@ -281,7 +284,7 @@ const HOVER_CSS = (): string => `
 //     (src/app.ts、2.0.0-alpha.55、オーナー決定「iPhone・iPadへの対応は案aで進めてください」)。Android の Chrome などは、
 //     触れている間 :active を付ける。
 const PRESS_CSS = (): string => `
-:is(.ric-button, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__toggle, .ric-select, .ric-select option, .ric-color__picker, .ric-checkbox, .ric-radio):active:not(:disabled, [aria-disabled="true"], .ric-checkbox--disabled, .ric-radio--disabled) { --ric-press: 1px; }
+:is(.ric-button, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__toggle, .ric-select, .ric-select option, .ric-color__picker, .ric-checkbox, .ric-radio):active:not(:disabled, [aria-disabled="true"], :where(:where(.ric-checkbox, .ric-radio):has(> :disabled))) { --ric-press: 1px; }
 :is(.ric-checkbox, .ric-radio):has(> input:active:not(:disabled)) { --ric-press: 1px; }
 .ric-splitter__toggle > * { translate: 0 var(--ric-press); }`;
 
@@ -332,7 +335,8 @@ const SELECT_CSS = (): string => `
 const CHOICE_CSS = (): string => `
 .ric-checkbox, .ric-radio, .ric-range, .ric-color { align-items: center; gap: .4em; }
 .ric-range, .ric-color { line-height: 1.5; line-height: round(1.5em, 1px); }
-.ric-checkbox, .ric-radio { display: inline-flex; cursor: pointer; user-select: none; }
+.ric-checkbox, .ric-radio { display: inline-flex; user-select: none; }
+:where(.ric-checkbox, .ric-radio) { cursor: pointer; }
 :is(.ric-checkbox, .ric-radio, .ric-range, .ric-color) input { font: inherit; margin: 0; accent-color: var(--ric-color-accent); }
 :is(.ric-checkbox, .ric-radio) > input { inline-size: 1em; block-size: 1em; flex: none; }
 .ric-radiogroup { display: flex; flex-wrap: wrap; gap: 0 var(--ric-space); }
@@ -417,6 +421,12 @@ const TABS_CSS = (): string => `
 // ダイアログ: 幅と高さは中身で決まる (上限と下限だけ。width を渡すと dialog.ts が inline で上書きする)。真ん中に置くのは、
 // 左上を画面の真ん中にして自分の大きさの半分だけ戻す形 (inset: 0 + margin: auto + block-size: fit-content は、WebKit 26 で
 // fit-content が効かず、画面の高さいっぱいに伸びた)。幅は max-content を上限で切る。
+// 入りきらないときは、本文だけがスクロールし、見出しとボタンの行はいつも見える (2.0.0-alpha.60。前は全体がスクロールし、
+// フッターへの初期フォーカスで下の端まで送られて、題名が見えなかった)。本文の箱を余白の上まで広げるのは、端にある入力欄の
+// フォーカスの線がスクロールの箱で切れないようにするため。見える余白は変わらない。左右は、dialog の余白を子に持たせて広げる
+// (負の margin で広げると、WebKit は、その分だけ dialog を横にスクロールできる物と数える)。
+// とても低い窓 (320px まで。画面を 400% に拡大したときなど) は、見出しとボタンだけで埋まり、本文が 1 行も見えなくなるので、
+// 全体がスクロールする。
 // メニューとポップオーバーの幕は見た目を持たない要素 (pointer-events: none)。外側を押したら閉じる判定は floatingMenu.ts の pointerdown (2.0.0-alpha.12)。
 // ツールチップは文字の色を地にする。その上の文字は、強調の地と同じ式で白か黒。位置は translate で、動きは scale (別のプロパティ)。
 const FLOAT_CSS = (): string => `
@@ -442,9 +452,12 @@ const FLOAT_CSS = (): string => `
 .ric-dialog {
   inset: 50% auto auto 50%; translate: -50% -50%; margin: 0;
   inline-size: max-content; min-inline-size: min(22em, 90vw); max-inline-size: min(60ch, 90vw);
-  max-block-size: 90vh; overflow: auto;
-  gap: calc(var(--ric-space) * 2); padding: calc(var(--ric-space) * 2);
+  max-block-size: 90vh; overflow: auto; grid-template-rows: auto minmax(0, 1fr);
+  gap: calc(var(--ric-space) * 2); padding: calc(var(--ric-space) * 2) 0;
 }
+.ric-dialog > * { padding-inline: calc(var(--ric-space) * 2); }
+.ric-dialog__body { overflow: auto; margin-block: calc(var(--ric-space) * -1); padding-block: var(--ric-space); }
+@media (max-height: 20em) { .ric-dialog { grid-template-rows: none; } .ric-dialog__body { overflow: visible; } }
 .ric-dialog__header { display: flex; align-items: center; justify-content: space-between; gap: var(--ric-space); }
 .ric-dialog__title { font-weight: 700; }
 .ric-dialog__footer { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--ric-space); }

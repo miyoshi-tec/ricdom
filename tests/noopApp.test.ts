@@ -96,4 +96,23 @@ describe('NOOP App: 任意アクセスが安全 (throw しない)', () => {
       app.refs.get('x');
     }).not.toThrow();
   });
+
+  // 前は、NOOP の then が何も呼ばない関数だったので、await がどこまでも終わらなかった
+  it('await が終わる: app.nextRender() も、NOOP を返す async 関数も', async () => {
+    const make = async () => createApp('#nope', { n: 1 }, () => null);
+    const app = await make();
+    expect(app).toBeTruthy();
+    await app.nextRender();
+  });
+
+  // 描画のあとの処理を待ち直し続ける書き方が、microtask だけで回ってページを止めないように、timer で終わる
+  it('nextRender() は、次の timer で終わる', async () => {
+    const app = createApp('#nope', { n: 1 }, () => null);
+    let ended = false;
+    void app.nextRender().then(() => { ended = true; });
+    for (let i = 0; i < 20; i++) await null;
+    expect(ended).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(ended).toBe(true);
+  });
 });

@@ -296,7 +296,10 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
           check({ [k]: v }, []);
           stored[k] = v;
         }
-        const h = guard.ensure(); // 登録されていなければ、初回だけ知らせる (指定は持っておく)
+        // 登録されていなければ、初回だけ知らせる (指定は持っておく)。ページの読み込みの途中なら、読み込みが終わってから見直す:
+        // target を待っているアプリの部品は、まだ登録されていないだけで、この指定で描かれる
+        if (!host && typeof document !== 'undefined' && document.readyState !== 'complete') return addEventListener('load', () => host ?? guard.ensure(), { once: true });
+        const h = guard.ensure();
         if (!h) return;
         if (k !== 'children' && typeof stored[k] !== 'function') {
           const next = pick(k);

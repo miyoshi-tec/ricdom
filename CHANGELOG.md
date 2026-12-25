@@ -5,6 +5,66 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0-alpha.60] — numbers stay numbers in a choice; long dialogs keep their title and buttons
+
+### Who needs to change code
+
+Most apps: nothing. Check these if they apply:
+
+- **A `radiobutton` row of `createUiTweakPanel` with the options `'true'` and `'false'`.** They were
+  turned into booleans; now the option is stored as you wrote it, here a string. Write the booleans:
+  `options: [{ value: true, label: 'On' }, { value: false, label: 'Off' }]`.
+- **CSS or tests that scroll `.ric-dialog`.** When a dialog is too tall, `.ric-dialog__body` scrolls.
+- **TypeScript**: `options` of a row of `createUiTweakPanel` is a `readonly` array (build the list before
+  you pass it), and a generic function that takes any key of `T` for `bindSelect` needs the key's type
+  written out.
+- **New warnings in development** (see below). Each of them names something that had no effect before.
+
+### Changed
+
+- **A choice puts the value of the option into the state as it is.** `bindSelect`, `bindRadiobutton`
+  and the `select` and `radiobutton` rows of `createUiTweakPanel` take numbers and booleans too:
+  `bindSelect(s, 'size', { options: [8, 10, 12] })` keeps `s.size` a number. Until now the state got a
+  string (`s.size + 1` was `'101'`), and `options: [8, 10]` showed "undefined". TypeScript asks for
+  options of the type of the key. `ev.target.value` in `uiSelect` and `uiRadiobutton` is the DOM's, a
+  string as before.
+- **A dialog that is too tall for the window keeps its title, its ✕ and its buttons in view**; only
+  the content scrolls (in a window lower than 320px, all of it). It opened scrolled to the end, with the title out of sight, when the focus went
+  to a button of `actions`. When the content scrolls and has nothing to focus, the focus goes to the
+  content, so that the keyboard scrolls it.
+
+### Added: warnings of the development build
+
+Each is printed once and says what to write. The files for publishing (`.min`) do not contain them.
+
+- `className` and `htmlFor` (write `class`, `for`), and `onClick` (write `onclick`).
+- A number in `style` where CSS needs a unit: `marginTop: 8`.
+- `render` that assigns to the state in every drawing, which draws again without end.
+- A key of the state with a reserved name (`refs`, `render`, …): it cannot be read.
+- `bindInput(s, 'nmae')` when the object has `name`; the same for the other `bind…` functions.
+- `uiProgress({ value: 40 })`: the value goes from 0 to 1.
+- An option and a state value of different types: `'8'` and `8`.
+
+### Fixed
+
+- Checkboxes and radio buttons inside `<fieldset disabled>` are dimmed and do not react to the
+  pointer, like the other controls. A disabled checkbox or radio button shows the same cursor
+  (`not-allowed`) as they do.
+- `await app.nextRender()` ends when `createApp` could not start (for example, a wrong target).
+- Assigning to the props of a component while the app waits for its target no longer logs "not
+  registered … Nothing is drawn": the value is in the first draw. For a component that is really not in
+  the state, the message comes when the page has loaded.
+
+### Documentation
+
+- `llms.txt` explains `ref`, texts in several languages, and that `render` must not assign.
+- The home page lists all components in plain HTML, for tools that do not run JavaScript.
+
+### Size
+
+Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,745, `ricdom-ui.iife.min.js` 25,144 → 25,328,
+`ricdom-ui.css` 6,187 → 6,295, `ricdom-md-editor.iife.min.js` 5,800 → 5,846.
+
 ## [2.0.0-alpha.59] — an app made in `<head>` behaves like any other; small fixes
 
 ### Who needs to change code

@@ -15,6 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import * as ui from '../src/ui/index.js';
 
 // vitest はプロジェクトルートから実行される (tests/version.test.ts と同じ読み方)。
 const read = (path: string): string => readFileSync(join(process.cwd(), path), 'utf-8');
@@ -81,6 +82,14 @@ describe('文書の CDN の URL', () => {
 
   // ricdom を入れていない場所で `npx ricdom-icon` と打つと、npm は `ricdom-icon` という名前の
   // 別のパッケージを探しに行く (ricdom のものではない)。パッケージを名指しする形を案内する。
+  // 2.0.0-alpha.60: JavaScript を動かさずに HTML だけを読む AI が、部品の有無を知らずに自作していた
+  it('サイトのトップの、JavaScript 無しで読める部分に、公開している部品が全部ある', () => {
+    const list = /<h2>Components<\/h2>[\s\S]*?<\/ul>/.exec(read('site/index.html'))![0];
+    const written = [...list.matchAll(/<code>((?:ui|bind|create)[A-Z]\w+)<\/code>/g)].map((m) => m[1]!);
+    const exported = [...Object.keys(ui), 'createUiMdEditor'].filter((name) => /^(ui|bind|create)[A-Z]/.test(name));
+    expect([...new Set(written)].sort()).toEqual(exported.sort());
+  });
+
   it('アイコンの CLI は、ricdom を入れていない場所で動く形 (npx --package=ricdom@alpha ricdom-icon) も案内する', () => {
     for (const doc of ['docs/SPEC.md', 'site/icons.html']) {
       expect(read(doc), doc).toContain('npx --package=ricdom@alpha ricdom-icon');

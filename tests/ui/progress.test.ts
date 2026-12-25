@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { uiProgress } from '../../src/ui/progress.js';
+import { captureConsole } from '../_helpers/console.js';
 
 interface TestNode {
   tag: string;
@@ -103,5 +104,18 @@ describe('uiProgress', () => {
     expect(node.class).toBe('ric-progress mine');
     expect(node.style).toEqual({ marginTop: '8px' });
     expect(node['data-x']).toBe('1');
+  });
+});
+
+// 2.0.0-alpha.60: % のつもりの数 (40) は、いつも 100% と出る。少しはみ出しただけの数 (105 / 100) は、収めるだけで黙っている
+describe('開発用の知らせ: value に % を渡した', () => {
+  it('2 以上なら、割合で書くように 1 回だけ知らせる', () => {
+    const warn = captureConsole('warn');
+    for (const value of [1, 1.05, 1.9, -1, null, NaN]) uiProgress({ value });
+    expect(warn.messages()).toEqual([]);
+    uiProgress({ value: 40 });
+    uiProgress({ value: 41 });
+    expect(warn.messages()).toEqual(['ricdom: value of uiProgress goes from 0 to 1, and 40 is shown as 100%. Pass a ratio: done / total.']);
+    warn.restore();
   });
 });

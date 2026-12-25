@@ -7,7 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
-import { _resetFunctionAttrWarningsForTest } from '../src/dom.js';
+import { _resetToldForTest } from '../src/dom.js';
 import { uiButton } from '../src/ui/button.js';
 import { flush, setupApp } from './_helpers/dom.js';
 
@@ -17,12 +17,12 @@ describe('dev: DOM プロパティに関数が渡ったときの警告', () => {
   beforeEach(() => {
     vi.stubEnv('NODE_ENV', 'development');
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    _resetFunctionAttrWarningsForTest();
+    _resetToldForTest();
   });
 
   afterEach(() => {
     warnSpy.mockRestore();
-    _resetFunctionAttrWarningsForTest();
+    _resetToldForTest();
   });
 
   it('disabled に関数を渡すと知らせて、要素は disabled にならない (最初の描画)', async () => {

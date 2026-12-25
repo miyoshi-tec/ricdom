@@ -531,6 +531,7 @@ uiCol(
   bindTextarea(s, 'note', { autoResize: { minRows: 3, maxRows: 10 } }),  // string
   bindCheckbox(s, 'agree', 'I agree'),                                   // boolean; the label is a child
   bindSelect(s, 'size', { options: ['S', 'M', 'L'] }),                   // string
+  bindSelect(s, 'columns', { options: [2, 3, { value: 4, label: 'Four' }] }), // number: the value as you wrote it
   bindRadiobutton(s, 'plan', { name: 'plan', options: [{ value: 'a', label: 'Plan A' }, { value: 'b', label: 'Plan B' }] }),
   label('Volume', bindRange(s, 'volume', { min: 0, max: 10, step: 1 })), // number
   label('Color', bindColor(s, 'color')),                                 // '#rrggbb' or 'rgba(r,g,b,a)'
@@ -580,15 +581,16 @@ disabled [=false]:
 :::type UiRadiobuttonProps
 name: must be different for every group on the page. `bindRadiobutton` makes one if you leave it out
 value: the chosen value
-options: strings, or `UiRadiobuttonOption` = `{ value, label?, disabled? }` plus the attributes and events of `<input>`
+options: values (string, number or boolean), or `UiRadiobuttonOption` = `{ value, label?, disabled? }` plus the attributes and events of `<input>`
 disabled [=false]:
 :::
 
-**`uiSelect(props?)`**: `value` is a string; `onchange: (ev) => … ev.target.value`.
+**`uiSelect(props?)`**: in `onchange: (ev) => …`, `ev.target.value` is the DOM's, always a string. `bindSelect` and `bindRadiobutton` store the value as you wrote it in `options`.
 
 :::type UiSelectProps
-options: strings, or `UiSelectOption` = `{ value, label?, disabled? }` plus the attributes of `<option>`
-placeholder: shown while `value` is `''`; cannot be chosen
+options: values (string, number or boolean), or `UiSelectOption` = `{ value, label?, disabled? }` plus the attributes of `<option>`
+value: the chosen value. Nothing is chosen while it is `''`, `null` or left out
+placeholder: shown while nothing is chosen; cannot be chosen
 :::
 
 **`uiRange(props?)`**: a slider with its value. `oninput: (ev) => … Number(ev.target.value)`; use only `ev.target.value`.
@@ -912,7 +914,7 @@ type: needed for `'range'`, `'select'` and `'radiobutton'`, which are not chosen
 min:
 max:
 step:
-options: for select and radiobutton
+options: for select and radiobutton: values, or `{ value, label }`. The chosen value is stored as you wrote it (`true`, not `'true'`)
 disabled:
 placeholder:
 maxlength:
@@ -1165,7 +1167,7 @@ animated(() => { app.rows = [...app.rows].reverse(); });
 - The content of a dialog, menu, popover, collapse box and accordion item is built the first time it opens and stays in the page while it is closed. Your CSS may animate it: `.line { animation: rise var(--ric-duration) var(--ric-easing) backwards; }` plays each time the dialog opens.
 - `@media (prefers-reduced-motion: reduce)` is built in: `ricdom-ui.css` sets `--ric-duration` to `0s` everywhere under it, so the components open and close without moving; the busy `uiProgress()` shows still diagonal stripes and a spinning icon stands still, faded around its circle (nothing blinks). Write nothing for them. Motion you wrote with `var(--ric-duration)` stops too, view transitions with the CSS above included. A time of your own (`animation: pop 450ms`, `infinite`, `el.animate`) is yours to stop: `@media (prefers-reduced-motion: reduce) { .badge { animation: none; } }`, or `if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate(…)`.
 - A closing animation that ends in `display: none` needs a browser that animates `display` (Chrome and Edge 117, Safari 17.4; not Firefox, 141 included). In other browsers a dialog, menu, popover or tooltip disappears at once when it closes, and so does your own element hidden with `display … allow-discrete`. The opening animation still plays, and the state, `inert` and the focus are the same. A collapse box, an accordion and a splitter do not use `display` and close with the animation in every browser.
-- When a keyed list changes its order, some elements are moved in the DOM. In browsers with `Element.moveBefore` (Chrome and Edge 133, Firefox 144) their CSS animations and transitions continue (since `2.0.0-alpha.52`). In Safari, in older browsers, and for the one element that contains the keyboard focus, they restart. Where that matters, place moving things with `transform` instead of changing their order.
+- When a keyed list changes its order, some elements are moved in the DOM. In browsers with `Element.moveBefore` (Chrome and Edge 133, Firefox 144) their CSS animations and transitions continue. In Safari, in older browsers, and for the one element that contains the keyboard focus, they restart. Where that matters, place moving things with `transform` instead of changing their order.
 
 ## 11. TypeScript
 
@@ -1288,6 +1290,10 @@ const [n, setN] = useState(0)                        createApp('#app', { n: 0 },
 uiInput({ value: s.name })                           bindInput(s, 'name')               // a value needs a handler
 bindInput(s.items[0], 'title')                       uiInput({ value, oninput })        // too deep to be tracked
 uiProgress({ value: 40 })                            uiProgress({ value: 0.4 })
+bindSelect(s, 'size', { options: ['8', '10'] })      bindSelect(s, 'size', { options: [8, 10] })     // when s.size is a number
+li({ style: { marginTop: 8 } })                      li({ style: { marginTop: '8px' } })
+s.sorted = [...s.items].sort()  in render            const sorted = [...s.items].sort()  in render   // an assignment draws again, without end
+createApp('#app', { refs: [] }, render)              another name: render, renderNow, nextRender, unmount, refs are reserved
 document.querySelector('#n').textContent = s.n       output(s.n)                        // let render do it
 el.innerHTML = '<b>' + name + '</b>'                 strong(name)
 state.count++  (the object given to createApp)       app.count++

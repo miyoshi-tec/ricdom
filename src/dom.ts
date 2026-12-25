@@ -89,6 +89,48 @@ const shouldSkipValueReapply = (el: Element): boolean => {
 };
 
 // =====================================================================
+// 開発用の知らせ: 書いても効かない style と属性
+// =====================================================================
+//
+// 呼ぶ側の条件は `bakedDevMode ?? isDevMode()` でなく、__RICDOM_DEV__ を直接見て書く。別のファイルの定数では、本番用で
+// 呼び出しは消えても、ここの関数の中身が残る (devMode.ts の決まり。実測でコアの gzip +265 バイト)。
+
+// もう知らせた名前。描き直すたびに同じ知らせを出さないため。要素ごとではなく、名前だけで見る
+const told = new Set<string>();
+
+/** テスト用: 知らせた名前を忘れる */
+export const _resetToldForTest = (): void => {
+  told.clear();
+};
+
+// 単位の要る所に数を書くと、ブラウザは黙って捨てる (px を補う React の書き方で起きる)。別の要素で試すのは、いまの要素では、
+// 前の値が残ったのか受け付けたのかを見分けられないため (flex: 1 は '1 1 0%' と読める)
+const tellStyle = (key: string, val: number): void => {
+  if (told.has(`style ${key}`)) return;
+  const probe = document.createElement('i').style as unknown as Record<string, string>;
+  probe[key] = String(val);
+  if (probe[key]) return;
+  probe[key] = `${val}px`;
+  if (!probe[key]) return;
+  told.add(`style ${key}`);
+  console.warn(`ricdom: style ${key}: ${val} has no effect, because CSS needs a unit. Write '${val}px'.`);
+};
+
+const tellAttr = (el: Element, key: string, val: unknown): void => {
+  const event = key.replace(/_/g, '').toLowerCase();
+  let say = '';
+  if (typeof val === 'function') {
+    say = event.startsWith('on') && event in el
+      ? `is not an event handler and has no effect. Write ${event}.`
+      : 'received a function and has no effect. An element takes a function only as an event handler (onclick, oninput, …). Check the name.';
+  } else if (key === 'className') say = 'has no effect. Write class.';
+  else if (key === 'htmlFor') say = 'has no effect. Write for.';
+  if (!say || told.has(key)) return;
+  told.add(key);
+  console.warn(`ricdom: "${key}" ${say}`);
+};
+
+// =====================================================================
 // class / style の DOM 書き込み
 // =====================================================================
 
@@ -112,7 +154,10 @@ const setStyleProp = (el: HTMLElement | SVGElement, key: string, val: string | n
     if (style.getPropertyValue(key) !== String(val)) style.setProperty(key, String(val));
   } else {
     const styleAny = style as unknown as Record<string, string>;
-    if (styleAny[key] !== String(val)) styleAny[key] = String(val);
+    if (styleAny[key] !== String(val)) {
+      styleAny[key] = String(val);
+      if ((typeof __RICDOM_DEV__ === 'boolean' ? __RICDOM_DEV__ : isDevMode()) && typeof val === 'number') tellStyle(key, val);
+    }
   }
 };
 
@@ -169,58 +214,17 @@ const reapplySelectValue = (el: HTMLElement | SVGElement, normalized: Normalized
 };
 
 // =====================================================================
-// dev: 関数値が非イベント属性に渡ったときの警告
-// =====================================================================
-
-// UI コンポーネントは未知の prop を rest-spread でそのまま要素ノードの属性として
-// 素通しする (SPEC §10.5)。v1 から移行する consumer が camelCase を snake_case の
-// ままにしてしまう (例: transform_image_src) と isEventHandlerKey にも
-// マッチせず applyPlainAttr に落ち、String(fn) で意味の無い文字列が setAttribute
-// されるだけで hook が無言で死ぬ (App-C パイロット第 5 号、alpha.14 報告。
-// on_resize_end のように on* に似ていても `/^on[a-z]/` に一致しないキーも同様)。
-// 関数値が HTML 属性として意味を持つことは絶対に無い = applyPlainAttr に関数が
-// 来た瞬間が実害確定 (設計書 §29「実害が確定した時点で警告する」) なので、
-// speculative fix (個別コンポーネントの alias 一覧) は持たず、ここ 1 箇所で
-// 汎用的に検知する。dev/prod 問わず「関数を stringify して属性に入れない」に
-// 統一する (壊れた属性値が DOM に残ること自体が望ましくないため)。
-// 同じ key への再 render での連続警告を防ぐため key 単位で dedupe する
-// (要素ごとではなくキー名だけで見る割り切り)。
-const warnedFunctionAttrKeys = new Set<string>();
-
-/** テスト用: 「同じ key につき 1 回だけ」警告する状態をリセットする */
-export const _resetFunctionAttrWarningsForTest = (): void => {
-  warnedFunctionAttrKeys.clear();
-};
-
-// =====================================================================
 // 素の属性の適用 (build / patch 共用)
 // =====================================================================
 
-// boolean は有無属性 (true→空文字で setAttribute、false→removeAttribute)、それ以外は
-// 文字列化して setAttribute。null/undefined は呼び出し側に委ねる (build は既存属性が
-// 無いので何もしない、patch は removeAttribute する必要がある ため分岐が非対称) —
-// build/patch 双方で重複していた分岐を 1 箇所に集約する (挙動は変えない、#13 gzip 相殺)。
-// 関数値は (dev/prod 問わず) 属性として設定しない (warnedFunctionAttrKeys 定義直前の
-// コメント参照)。警告本体をここに直接書く (別の top-level 関数に切り出さない) のは、
-// 独立した関数として括り出すと production ビルドでその関数への「呼び出し」自体は
-// dead-code elimination で消えても、関数の宣言そのものは残ってしまうのを実測で確認した
-// ため (esbuild の tree-shaking は dead-branch の畳み込みより前に「参照があるかどうか」
-// で生死を判定する 1 パス構成で、後段の畳み込み結果を再度 tree-shaking にフィード
-// バックしない。dom.ts の重複 key 警告 (#13) は元から console.warn を分岐の中に直接
-// 書いていたため、この問題を最初から踏んでいなかった)。定数
-// (`bakedDevMode ?? isDevMode()`) を `&&` の左に置く決まりは devMode.ts。
+// boolean は有無の属性 (true → 空文字で setAttribute、false → removeAttribute)、それ以外は文字列にして setAttribute。
+// null / undefined は呼び出し側に任せる (build では何もせず、patch では removeAttribute する)。
+//
+// 関数は、属性としては意味を持たないので、開発用でも本番用でも設定しない。ui… の部品は知らない props を要素の属性として
+// 渡す (SPEC §10.5) ので、名前を間違えたイベントや props もここに来る。
 const applyPlainAttr = (el: Element, key: string, val: unknown): void => {
-  if (typeof val === 'function') {
-    if ((bakedDevMode ?? isDevMode()) && !warnedFunctionAttrKeys.has(key)) {
-      warnedFunctionAttrKeys.add(key);
-      console.warn(
-        `ricdom: attribute "${key}" received a function. Functions are only meaningful for ` +
-          'on* event handlers (onclick) or component props — check the prop name ' +
-          '(v1 snake_case → v2 camelCase, e.g. transformImageSrc).',
-      );
-    }
-    return;
-  }
+  if (typeof __RICDOM_DEV__ === 'boolean' ? __RICDOM_DEV__ : isDevMode()) tellAttr(el, key, val);
+  if (typeof val === 'function') return;
   if (typeof val === 'boolean') {
     if (val) el.setAttribute(key, '');
     else el.removeAttribute(key);

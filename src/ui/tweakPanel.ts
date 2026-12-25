@@ -60,8 +60,8 @@ import { uiIcon } from './icon.js';
 import { uiInput } from './input.js';
 import { uiRange } from './range.js';
 import { uiCheckbox } from './checkbox.js';
-import { uiSelect, type UiSelectOption } from './select.js';
-import { uiRadiobutton, type UiRadiobuttonOption } from './radiobutton.js';
+import { checkValueType, chosen, type OptionValue, uiSelect, type UiSelectOption } from './select.js';
+import { uiRadiobutton, type UiRadiobuttonProps } from './radiobutton.js';
 import { uiColor } from './color.js';
 import { button, div, fieldset, label as labelTag, legend, pre, span } from './internal/tags.js';
 
@@ -117,8 +117,8 @@ export interface TweakKeyOverride {
   min?: number;
   max?: number;
   step?: number;
-  /** select / radiobutton 行の選択肢 */
-  options?: (string | UiSelectOption)[];
+  /** select / radiobutton 行の選択肢。選ぶと、書いた値がそのまま `data` に入る */
+  options?: readonly (OptionValue | UiSelectOption<OptionValue>)[];
   disabled?: boolean;
   /** text 行の placeholder */
   placeholder?: string;
@@ -231,6 +231,8 @@ const buildRow = ({ label, value, read, set, override, path, fid }: RowArgs): Ri
   const type: TweakInferredType | TweakRowType = override?.type ?? inferTweakType(value);
   const disabled = override?.disabled ?? false;
   const hasSet = typeof set === 'function';
+  const options = override?.options;
+  (bakedDevMode ?? isDevMode()) && (type === 'select' || type === 'radiobutton') && checkValueType(`the row "${path}" of createUiTweakPanel`, value, options);
 
   if (type === 'checkbox') {
     // checkbox は uiCheckbox 自体が <label> を内蔵するため、row 側では別途ラベルを出さない
@@ -319,10 +321,10 @@ const buildRow = ({ label, value, read, set, override, path, fid }: RowArgs): Ri
       label,
       uiSelect({
         value: String(value ?? ''),
-        options: override?.options ?? [],
+        options,
         disabled,
         style: { flex: 1 },
-        ...(hasSet ? { onchange: (ev: Event) => set!((ev.target as HTMLSelectElement).value) } : {}),
+        ...(hasSet ? { onchange: (ev: Event) => set!(chosen(options, (ev.target as HTMLSelectElement).value)) } : {}),
       }),
       path,
     );
@@ -336,19 +338,10 @@ const buildRow = ({ label, value, read, set, override, path, fid }: RowArgs): Ri
         role: 'none', // まとまりの名前は、外の <fieldset> と <legend> が付ける
         name: `ricdom-tweak-${fid}-${path}`,
         value: String(value ?? ''),
-        // select と radiobutton で options の label 型 (string|number vs RicNode) が
-        // 異なるため、tweak 側は共通の緩い型 (UiSelectOption) で受けて radiobutton には
-        // ここで橋渡しする (実運用では文字列ラベルの options を渡すのが大半)。
-        options: (override?.options ?? []) as unknown as UiRadiobuttonOption[],
+        // 属性の型は <option> と <input> で違うが、この行の選択肢は select の行と同じ型で受ける
+        options: options as UiRadiobuttonProps<OptionValue>['options'],
         disabled,
-        ...(hasSet
-          ? {
-              onchange: (ev: Event) => {
-                const v = (ev.target as HTMLInputElement).value;
-                set!(v === 'true' ? true : v === 'false' ? false : v);
-              },
-            }
-          : {}),
+        ...(hasSet ? { onchange: (ev: Event) => set!(chosen(options, (ev.target as HTMLInputElement).value)) } : {}),
       }),
     );
   }

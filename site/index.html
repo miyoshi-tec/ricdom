@@ -31,7 +31,7 @@
   <h1>ricdom</h1>
   <p>ricdom is a small JavaScript UI library for web pages and Electron apps. You build the UI from plain functions and objects and assign to state; the real DOM updates. There is no build step, the core is about 5.6 KB gzipped, and it is MIT licensed.</p>
   <p lang="ja">ricdom は、Web ページと Electron アプリのための小さな JavaScript の UI ライブラリです。UI を普通の関数とオブジェクトで組み立て、state に代入すると、実 DOM が更新されます。</p>
-  <p>ricdom 2 is in alpha: the current release is <code>2.0.0-alpha.59</code>, and the API can still change before 2.0.0.</p>
+  <p>ricdom 2 is in alpha: the current release is <code>2.0.0-alpha.60</code>, and the API can still change before 2.0.0.</p>
   <h2>Get started</h2>
   <p>Save this as an <code>.html</code> file and open it in a browser. Press <strong>+</strong> and <code>0</code> becomes <code>1</code>. There is nothing to install and nothing to build.</p>
   <pre><code>&lt;!doctype html&gt;
@@ -39,7 +39,7 @@
 &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
 &lt;title&gt;Counter&lt;/title&gt;
 &lt;div id="app"&gt;&lt;/div&gt;
-&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom.iife.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.60/dist/ricdom.iife.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   const { button, div, output } = ricdom.tags;
 
@@ -54,11 +54,11 @@
   <pre><code>&lt;!doctype html&gt;
 &lt;meta charset="utf-8"&gt;
 &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
-&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom-ui.css"&gt;
+&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.60/dist/ricdom-ui.css"&gt;
 &lt;style&gt;body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; }&lt;/style&gt;
 &lt;div id="app"&gt;&lt;/div&gt;
-&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom.iife.js"&gt;&lt;/script&gt;
-&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom-ui.iife.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.60/dist/ricdom.iife.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.60/dist/ricdom-ui.iife.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   const { createApp, tags } = ricdom;
   const { bindInput, createTheme, createToast, uiButton, uiPanel, uiRow } = ricdomUI;
@@ -89,6 +89,18 @@ What to make: </pre>
 自分で部品や CSS を書く前に、ricdom/ui に同じ物が無いか確かめてください。
 できあがったら、どの部品を使ったかと、資料で分からなかった点を教えてください。
 作ってほしい物: </pre>
+  <h2>Components</h2>
+  <p>All of them are in <code>ricdom/ui</code>; <code>createUiMdEditor</code> is in <code>ricdom/md-editor</code>. <code>ui…</code> and <code>bind…</code> are functions called in <code>render</code>. <code>create…</code> ones are made once, in the state.</p>
+  <ul>
+    <li>Buttons and text: <code>uiButton</code>, <code>uiText</code>, <code>uiIcon</code>, <code>uiSeparator</code></li>
+    <li>Layout: <code>uiRow</code>, <code>uiCol</code>, <code>uiGrid</code>, <code>uiPanel</code>, <code>createUiSplitter</code>, <code>createUiScrollPane</code></li>
+    <li>Form controls: <code>uiInput</code>, <code>uiTextarea</code>, <code>uiCheckbox</code>, <code>uiRadiobutton</code>, <code>uiSelect</code>, <code>uiRange</code>, <code>uiColor</code></li>
+    <li>The same, bound to a value in the state: <code>bindInput</code>, <code>bindTextarea</code>, <code>bindCheckbox</code>, <code>bindRadiobutton</code>, <code>bindSelect</code>, <code>bindRange</code>, <code>bindColor</code></li>
+    <li>Dialogs, messages and menus: <code>createDialog</code>, <code>createToast</code>, <code>createMenu</code>, <code>createPopover</code>, <code>createUiTooltip</code></li>
+    <li>Views and sections: <code>createUiTabs</code>, <code>createUiAccordion</code>, <code>createUiCollapseBox</code></li>
+    <li>Settings panel made from an object: <code>createUiTweakPanel</code>. Progress: <code>uiProgress</code>. Themes, light and dark: <code>createTheme</code></li>
+    <li>Markdown and code: <code>uiMdPre</code>, <code>uiCodePre</code>, <code>createUiMdEditor</code></li>
+  </ul>
   <h2>Documents</h2>
   <ul>
     <li><a href="llms.txt">llms.txt</a>: for AI tools, read this first. The rules, all components and two complete apps, short enough to read in one go</li>

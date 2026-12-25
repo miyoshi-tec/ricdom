@@ -365,8 +365,9 @@ describe('実ブラウザ: 2 つのアプリの部品が重なる', () => {
     const a = mount('#app', { one: createDialog({ title: 'A' }, btn('a1'), box(3000)), menu: createMenu(btn('i1')) });
     const b = mount('#app2', { pop: createPopover(btn('q1')) });
     await open(a, 'one');
-    dialogOf('a1').scrollTop = 40;
-    const scrolled = dialogOf('a1').scrollTop; // Firefox は画面の点に合わせた端数にする (39.8…)
+    const body = dialogOf('a1').querySelector('.ric-dialog__body')!; // スクロールするのは本文 (2.0.0-alpha.60)
+    body.scrollTop = 40;
+    const scrolled = body.scrollTop; // Firefox は画面の点に合わせた端数にする (39.8…)
     expect(scrolled).toBeGreaterThan(30);
     const seen: string[] = [];
     $('a1').addEventListener('blur', () => seen.push('blur'));
@@ -377,7 +378,7 @@ describe('実ブラウザ: 2 つのアプリの部品が重なる', () => {
     // 終わった動き ('finished') は、次の画面の更新まで残ることがあるので数えない (uiCollapseBox.test.ts と同じ)
     expect(dialogOf('a1').getAnimations().filter((m) => m.playState !== 'finished').length, '開く動きをやり直さない').toBe(0);
     await wait();
-    expect([isFront($('i1')), at(), dialogOf('a1').scrollTop, seen]).toEqual([true, 'a1', scrolled, []]);
+    expect([isFront($('i1')), at(), body.scrollTop, seen]).toEqual([true, 'a1', scrolled, []]);
   });
 });
 

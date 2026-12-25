@@ -8,7 +8,9 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { component, tags } from '../src/tags.js';
 import type { App, AttrsOf, RicElementNode, RicNode } from '../src/types.js';
-import { bindInput } from '../src/ui/bind.js';
+import { bindInput, bindRadiobutton, bindSelect } from '../src/ui/bind.js';
+import { uiRadiobutton, type UiRadiobuttonProps } from '../src/ui/radiobutton.js';
+import { uiSelect, type UiSelectOption, type UiSelectProps } from '../src/ui/select.js';
 import { captureConsole } from './_helpers/console.js';
 import { setupApp } from './_helpers/dom.js';
 
@@ -305,5 +307,50 @@ describe('型テスト: bindInput は、state の項目の型と type の組み�
     const loose: any = { n: 1, t: 'a' };
     bindInput(loose, 'n', { type: 'number' });
     bindInput(loose, 't');
+  });
+});
+
+describe('型テスト: 選択肢の値の型は、state の項目の型と同じ (2.0.0-alpha.60)', () => {
+  const s: { n: number; t: string; on: boolean; kind: 'a' | 'b'; none: number | null; opt?: string } = { n: 1, t: 'x', on: true, kind: 'a', none: null };
+
+  it('同じ種類なら書ける', () => {
+    bindSelect(s, 'n', { options: [1, 2] });
+    bindSelect(s, 'n', { options: [{ value: 1, label: 'one', disabled: true }] });
+    bindSelect(s, 't', { options: ['x', { value: 'y', label: 'Y' }] });
+    bindSelect(s, 'on', { options: [{ value: true, label: 'on' }, { value: false, label: 'off' }] });
+    bindSelect(s, 'kind', { options: ['a', 'b'] });
+    bindSelect(s, 'none', { placeholder: '-', options: [1, 2] });
+    bindSelect(s, 'opt', { options: ['x'] });
+    bindRadiobutton(s, 'n', { options: [1, { value: 2, label: ['two'] }] });
+    const words: UiSelectOption[] = [{ value: 'x' }]; // 型の名前だけなら、値は文字列
+    bindSelect(s, 't', { options: words });
+    const sizes: UiSelectOption<number>[] = [{ value: 1 }];
+    bindSelect(s, 'n', { options: sizes });
+    uiSelect({ value: 1, options: [1, 2] });
+    uiRadiobutton({ name: 'r', value: true, options: [{ value: true, label: 'on' }] });
+    const loose: any = { n: 1 };
+    bindSelect(loose, 'n', { options: [1, 2] });
+  });
+
+  it('選択肢や props を受け取って渡す関数も書ける (V を書かない UiSelectProps は、文字列)', () => {
+    const passOptions = (options: UiSelectProps['options']) => bindSelect(s, 't', { options });
+    const passProps = (props: Omit<UiSelectProps, 'value'>) => bindSelect(s, 't', props);
+    const passRadio = (options: UiRadiobuttonProps['options']) => bindRadiobutton(s, 't', { options });
+    const values = (options: NonNullable<UiSelectProps['options']>): string[] => options.map((o) => (typeof o === 'string' ? o : o.value));
+    expect([passOptions(['x']), passProps({ options: ['x'] }), passRadio(['x']), values(['x', { value: 'y' }])]).toHaveLength(4);
+  });
+
+  it('種類が違うと型エラーになる', () => {
+    // 動かすと開発用の知らせも出る (tests/ui/optionValues.test.ts) ので、呼ばずに型だけを見る
+    expect(() => [
+      // @ts-expect-error -- 数の項目に、文字列の選択肢
+      bindSelect(s, 'n', { options: ['1', '2'] }),
+      // @ts-expect-error -- 文字列の項目に、数の選択肢
+      bindRadiobutton(s, 't', { options: [1, 2] }),
+      // @ts-expect-error -- { value } でも同じ
+      bindSelect(s, 'n', { options: [{ value: '1', label: 'one' }] }),
+      // @ts-expect-error -- 無い項目
+      bindSelect(s, 'nope', { options: [1] }),
+    ]).toBeTypeOf('function');
   });
 });

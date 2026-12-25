@@ -215,10 +215,8 @@ value is **never** written to the element — neither stringified into the DOM v
 This is a deliberate guard, not a stringification edge case: a function is never a
 meaningful HTML attribute value, and assigned to a property it would act as `true`
 (`el.disabled = fn` disables the button for good). A caller who reaches this path either
-mistyped an event-handler or component-prop name (for example v1's snake_case
-`transform_image_src` instead of v2's camelCase `transformImageSrc`; note that
-`on_resize_end` also lands here, since it fails `/^on[a-z]/`), or expected the function to
-be called:
+mistyped an event-handler or component-prop name (`onClick` lands here, since it fails
+`/^on[a-z]/`), or expected the function to be called:
 
 ```js
 uiButton({ disabled: (s) => s.busy }, 'Save')   // the function is NOT called; `disabled` is not set
@@ -230,8 +228,18 @@ the props and children of the `create…()` parts, not for plain elements, tag f
 stateless `ui…` functions, which are called anew on every render anyway.
 
 The development build (§3, "Which build prints the development warnings") prints a
-`console.warn` that names the key, once per key (not per element or per render); the
-production build prints nothing.
+`console.warn` that names the key, once per key (not per element or per render), and the name to
+write when it is a known event (`"onClick" is not an event handler and has no effect. Write
+onclick.`); the production build prints nothing.
+
+### FACT: what else a development build reports about attributes
+
+Each of these has no effect in the browser, and nothing else would tell you. Once per name:
+
+- `className` and `htmlFor`: write `class` and `for`.
+- A number in `style` where CSS needs a unit: `{ marginTop: 8 }` is dropped by the browser. Write
+  `'8px'`. `0` and the properties that take a plain number (`opacity`, `flex`, `lineHeight`,
+  `zIndex`, …) are fine. ricdom adds no unit.
 
 ### FACT: `on*` handling of `null`/`undefined`
 
@@ -482,7 +490,10 @@ it at full speed.
 work, and a change made through them is not tracked, so replace the value
 (`s.picked = new Set(s.picked).add(id)`). An instance of your own class is tracked like a plain
 object, one level deep. Assigning a property always schedules a render, also when the value is the
-same.
+same. So `render` must not assign to the state in every drawing (`s.sorted = [...s.items].sort()`):
+each drawing would ask for the next one, without end. Compute such a value in a `const`. A
+development build reports it once, after 100 drawings that nothing but an assignment in `render` asked
+for; the drawing goes on. An assignment in `render` that stops by itself is fine.
 
 ### Canon: shallow-copy replacement
 
@@ -739,8 +750,8 @@ appears with the next render. Parts are **not** registered when `createApp` retu
   `app.render` is the one that draws, `unmount()` ends the waiting (the app never draws), and a
   promise from `nextRender()` resolves after the first draw. Only `renderNow()` does nothing:
   there is no place to draw yet. Parts in the state (§6) are registered when the target resolves,
-  including those assigned while waiting; until then they are unregistered parts, and calling one
-  logs the error described in §6.
+  including those assigned while waiting. What you assign to their props is in the first draw (their
+  `on…Change` is not called for it); calling one before that logs the error described in §6.
 - If the target cannot be resolved (already past `DOMContentLoaded`), `createApp` logs
   `console.error` and returns a **NOOP app**. When it is still missing after the waiting, the same is
   logged, the handle becomes a NOOP app, and a promise from its `nextRender()` resolves.
@@ -751,7 +762,8 @@ appears with the next render. Parts are **not** registered when `createApp` retu
 not an object, `render` not a function) or unresolvable target, it logs a descriptive
 `console.error` and returns an object that structurally satisfies `App<S>` — every
 property read returns itself, every method call is a no-op that returns itself, every
-property write succeeds silently. Calling code can chain `app.count`, `app.renderNow()`,
+property write succeeds silently. `await` ends: `nextRender()` returns a promise that resolves in the
+next timer, and the NOOP app has no `then`. Calling code can chain `app.count`, `app.renderNow()`,
 `app.dlg.open = true` etc. against a NOOP app without adding a branch to check "did this actually
 work," matching the project's "never let a wiring mistake cascade into a crash of unrelated
 code" stance. The trade-off is explicit: prefer catching setup mistakes via `console.error`
@@ -774,7 +786,9 @@ special behavior or logs `console.error` and refuses):
 
 **The reserved names are exactly these five**: `render`, `renderNow`, `nextRender`, `unmount`,
 `refs`. Assigning to one of the last four logs `console.error` and changes nothing; `delete` on any
-of the five is ignored. Every other name is an ordinary state key. The app
+of the five is ignored. A key with one of these names in the object you pass to `createApp` cannot be
+read through the app (`app.refs` is always the map above); a development build logs `console.error`
+for it. Every other name is an ordinary state key. The app
 has no method for registering parts: a part is registered by placing it in the state (§6).
 
 ### FACT: `unmount()` removes what the app drew
@@ -1716,7 +1730,7 @@ Load it either way (from the CDN as shown, or the same file from your own copy o
 the URL carries the full version):
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.59/dist/ricdom-ui.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ricdom@2.0.0-alpha.60/dist/ricdom-ui.css">
 ```
 
 or, for a build-free `<script>`-only page that never adds a `<link>`:
@@ -1787,12 +1801,12 @@ the accessibility contract, which is FACT that is easy to miss by reading types 
 | `uiInput(props)` | Text input, controlled. For a value that is only shown, write `readonly: true` as in HTML: the text keeps its full contrast and can be selected and copied. `disabled: true` draws the control at 45% opacity (as every disabled control) and takes it out of the `Tab` order. `value` is always emitted (even `''`) so it participates in `FORCE_REAPPLY`/the editing guard |
 | `uiTextarea(props)` | `autoResize?: { minRows?, maxRows? }` grows/shrinks height to content, clamped, with overflow scrolling past `maxRows`. The height follows the value however it changes — typing, an assignment from state, a long initial `value` (FACT below). **IME note**: a controlled textarea can have its value overwritten mid-composition before IME confirmation — consider driving updates from `onchange` instead of `oninput` for CJK-heavy input |
 | `uiCheckbox(props?, ...children)` | Renders `<label><input type=checkbox>…</label>`; `checked`/`onchange` are isolated to the inner `<input>` (rest props too, §10.5) |
-| `uiRadiobutton(props)` | `options: (string \| { value, label, disabled, ...attrs })[]` (`label` defaults to `value`). The outer `<div>` has `role="radiogroup"`, so an `aria-label` or `aria-labelledby` you pass names the group. Where the attributes and handlers go, also those of one option: §10.5. The browser treats radios with the same `name` as one group, so give every independent group its own `name`; when two groups share one, only one of them shows its selection, and a development build reports it. `bindRadiobutton` without a `name` makes one that is unique to the object and the key (`kind-1`): pass `name` when a form or a test uses it |
-| `uiSelect(props)` | Native `<select>`; `options: (string \| { value, label, disabled, ...attrs })[]` (`label` defaults to `value`; the other props are attributes of that `<option>`), optional non-selectable `placeholder` option. A long selected label is cut with "…" on one line (FACT below) |
+| `uiRadiobutton(props)` | `options: (value \| { value, label, disabled, ...attrs })[]`, as for `uiSelect`. The outer `<div>` has `role="radiogroup"`, so an `aria-label` or `aria-labelledby` you pass names the group. Where the attributes and handlers go, also those of one option: §10.5. The browser treats radios with the same `name` as one group, so give every independent group its own `name`; when two groups share one, only one of them shows its selection, and a development build reports it. `bindRadiobutton` without a `name` makes one that is unique to the object and the key (`kind-1`): pass `name` when a form or a test uses it |
+| `uiSelect(props)` | Native `<select>`; `options: (value \| { value, label, disabled, ...attrs })[]`, where a value is a string, a number or a boolean (`label` defaults to `value`; the other props are attributes of that `<option>`), and an optional non-selectable `placeholder` option. `ev.target.value` in `onchange` is the DOM's, always a string; `bindSelect` stores the value as you wrote it (FACT below). A long selected label is cut with "…" on one line (FACT below) |
 | `uiRange(props)` | Slider + live value display; a vertical mouse wheel over the control steps the value by `step`, except while it is disabled (also by a `<fieldset disabled>`), when the page scrolls as usual. `oninput` receives the native event for a drag or key press, but **for a wheel step it receives a minimal object `{ target }`** (there is no native `input` event to forward) — read `ev.target` only; it is the real `<input>` |
 | `uiColor(props)` | Accepts and emits either `#rrggbb` hex or `rgba(r,g,b,a)`, auto-detected from `value`; rgba mode adds an alpha slider. In rgba mode `oninput` and `onchange` of either field receive a minimal object `{ target: { name, value } }` with the combined `rgba(...)` string (two native inputs make one value) — read `ev.target.value` only. With a `name`, a form submits one value, the same string as `value` |
 | `uiSeparator(props)` | `<hr>` |
-| `uiProgress(props?, ...children)` | Progress bar: `value` 0–1 (omit for indeterminate), `label`, children (detail line), `action`. FACT below |
+| `uiProgress(props?, ...children)` | Progress bar: `value` 0–1, not percent (omit for indeterminate), `label`, children (detail line), `action`. FACT below |
 | `uiText(props?, ...children)` | `variant`: `'default' \| 'muted' \| 'title' (h2) \| 'label' (<label>)` |
 | `uiIcon(descriptor, props?)` | See §12 |
 | `uiMdPre(props?, ...children)` | See §10.4 |
@@ -1810,6 +1824,25 @@ function's handler (for `bindRange` on a wheel step, `{ target }`; for `bindColo
 value first, use the `ui…` function. A state change in that handler joins the same scheduled
 redraw. If it changes the same key again, the state holds what the handler wrote, but a focused
 field keeps showing what was typed (FACT: the editing guard).
+
+### FACT: a choice puts the value of the option into the state as it is
+
+`bindSelect(s, 'size', { options: [8, 10, 12] })` stores the number `10`, not `'10'`. The same holds
+for `bindRadiobutton`, for `{ value: 10, label: 'Ten' }`, for booleans, and for the `select` and
+`radiobutton` rows of `createUiTweakPanel`.
+
+- TypeScript asks for options of the type of the key: numbers for a `number`, strings for a `string`.
+- The control shows the option whose text equals that of the value, so a state of `8` with the option
+  `'8'` looks right at first and turns into a string at the first choice. A development build reports
+  such a pair.
+- Two options that are equal as text (`8` and `'8'`) are the same choice for the browser: the first
+  one is stored.
+
+### FACT: a `bind…` whose key is not in the object
+
+It is allowed: the field is empty, and typing creates the key. When the object has a very similar key
+(`nmae` for `name`, `username` for `userName`, `colour` for `color`), a development build asks whether you meant that one,
+once per key.
 
 ### FACT: `bindInput` with `type: 'number'` or `'range'` holds a number
 
@@ -1984,7 +2017,7 @@ control (§8). The opened list is not truncated; it grows to the widest option.
 ```js
 uiProgress(
   {
-    value: s.done / s.total, // 0–1, clamped. Omit (or null / NaN) for "indeterminate"
+    value: s.done / s.total, // 0–1, clamped (2 or more is reported in development: it is not percent). Omit (or null / NaN) for "indeterminate"
     label: 'Analysing…', // what is happening; announced when it changes
     action: uiButton({ onclick: cancel }, 'Cancel'), // optional, bottom right
   },
@@ -2111,7 +2144,7 @@ setting on, every part opens and closes without moving, and so does an app's own
 
 | Component | ARIA / a11y contract |
 |---|---|
-| `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside, together with a menu or popover opened above it (plain DOM order; §7); `Escape` closes and returns focus to the element that had it when the dialog opened; every sibling of the portal is set `inert` while open. Props: `title`, `actions`, `open`, `onOpenChange(next, detail)`, `width`, `returnFocus`, `closeLabel`; the children are the body. `closeLabel` is the `aria-label` of the ✕ button (default `'Close'`). It has no place on the page: `render` does not call it, and a button of the app opens it with `s.dlg.open = true` (§6, rule 2; §10.3.1a). The button that opens it needs no ARIA attribute. `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code. `s.dlg.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
+| `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. When it is taller than 90% of the window, its content scrolls, and the title and the row of `actions` stay in view (in a window lower than `20em`, 320px, the whole dialog scrolls). Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside, together with a menu or popover opened above it (plain DOM order; §7); `Escape` closes and returns focus to the element that had it when the dialog opened; every sibling of the portal is set `inert` while open. Props: `title`, `actions`, `open`, `onOpenChange(next, detail)`, `width`, `returnFocus`, `closeLabel`; the children are the body. `closeLabel` is the `aria-label` of the ✕ button (default `'Close'`). It has no place on the page: `render` does not call it, and a button of the app opens it with `s.dlg.open = true` (§6, rule 2; §10.3.1a). The button that opens it needs no ARIA attribute. `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code. `s.dlg.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
 | `createMenu(props?, ...children)` | `role="menu"` menu, a list of commands. It has no place on the page: `render` does not call it, and the app's button opens it with `s.menu.openAt(button)`. That button carries `aria-haspopup="menu"` + `aria-expanded`, written by the app (the menu button pattern of the APG); every child element gets `role="menuitem"` unless it has a `role` of its own (§10.3.1d), its `class` merged (not replaced) with `.ric-menu__item`. `ArrowUp`/`ArrowDown`/`Home`/`End` move focus among items; `Escape` closes and restores focus to the element it opened from. Activating a menuitem (click; for a `<button>` item, `Enter`/`Space` fire a native click) closes the menu and returns focus there too (APG menu button pattern) — set `closeOnSelect: false` to opt out (checkbox-style menus); a `disabled: true`/`aria-disabled="true"` item, or one whose `role` was overridden away from `'menuitem'` (e.g. a separator), never triggers this regardless of `closeOnSelect` (§10.3.1d). `openAt(element)` opens it under that element (above it when it does not fit below and there is more room above), and the same element again closes it; one menu serves a "⋯" button on every row (§10.3.1f). `openAt({x,y} \| MouseEvent)` opens at a point — the same close-on-select behavior applies to menus opened this way. `open` takes `true`/`false` only and reads as the menu's state at that moment; `s.menu.open = false` closes it, `s.menu.open = true` does nothing (it needs a place; the development build warns); `onOpenChange(next)` reports every opening and closing (FACT below). Menu-open state is exclusive with `createPopover` within the same app (opening one closes any other open menu or popover) |
 | `createToast(props?)` | One prop: `closeLabel`, the `aria-label` of the ✕ button of every message (default `'Close'`). `toast.show(msg, { variant, duration })` queues a notification; `variant` is `'default' \| 'success' \| 'error' \| 'warning' \| 'info'`; `variant: 'error'` renders `role="alert"`/`aria-live="assertive"`, everything else `role="status"`/`aria-live="polite"`. `duration` is in ms (default 3000); `duration: 0` disables auto-dismiss (manual close only). `toast.clear()` closes every message that is shown the way its ✕ does: the message gets `ric-toast__item--out` and `inert` in the next render and is taken out of the page when its animations finish; a message already closing is left as it is, and one shown after `clear()` in the same task stays. No argument and no return value; there is no way to close one message alone (the development build warns when `clear` gets an argument). With the focus on a message's ✕, the focus leaves it as it does when the ✕ is pressed (FACT: the editing guard, §2: the focus in an element that becomes `inert` is released at the end of the render; it goes to `<body>`). Never steals focus |
 | `createUiTooltip(props?, ...children)` | Props: `content` (what the hint shows), `placement`; the children are the target. `aria-describedby` is put on the **first element child** (the element that takes focus; a value you set there is kept and the tooltip id appended), or on the wrapper `<span>` when the children are text only. Shown on hover or when focus enters the wrapper (keyboard `Tab` included), dismissed when focus leaves, on mouseleave, and on `Escape` — also when it was shown by hover alone. FACT below. `placement: 'auto' \| 'top' \| 'bottom' \| 'right' \| 'left'`, `'auto'` picks a side that fits the viewport. One tooltip part serves any number of targets (FACT below) |
@@ -2336,7 +2369,9 @@ When a dialog opens, it decides where to send focus in this order:
    header's close button or the body's own first focusable.
 3. **Body, then footer, then the close button, then the dialog root.** Falls back, in
    order, to: the first visible focusable descendant *inside* the dialog's children
-   (`.ric-dialog__body`); if none, the first one *inside*
+   (`.ric-dialog__body`); if there is none and the content is too tall and scrolls, the content box
+   itself, so that the arrow keys and `PageDown` scroll it (it is then also a stop of `Tab`); if it
+   fits, the first one *inside*
    `actions` (`.ric-dialog__footer`); if none, the header's close button
    (`.ric-dialog__close`); and if that isn't present either, the dialog root itself.
    The close button comes last although it is first in DOM order (header → body → footer),
@@ -2862,7 +2897,7 @@ the changelog as breaking.
 |---|---|
 | `uiButton` | `ric-button` (`--primary` `--ghost` `--link`) |
 | `uiInput`, `uiTextarea`, `uiSelect`, `uiColor`, `uiSeparator`, `uiProgress` | `ric-input`, `ric-textarea`, `ric-select`, `ric-color`, `ric-separator`, `ric-progress` |
-| `uiCheckbox` | `ric-checkbox` (`--disabled`) |
+| `uiCheckbox` | `ric-checkbox` (`--disabled`: when the prop `disabled` is set) |
 | `uiRadiobutton` | `ric-radiogroup`; each option `ric-radio` (`--disabled`), `ric-radio__label` |
 | `uiRange` | `ric-range`, `ric-range__value` |
 | `uiText`, `uiIcon` | `ric-text` (`--muted` `--title` `--label`), `ric-icon` (`--spin`) |

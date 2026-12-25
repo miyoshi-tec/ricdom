@@ -25,13 +25,18 @@ import { createReactiveState, toRaw } from './reactivity.js';
 // ターゲットを関数にすることで apply トラップが使える (NOOP_APP() のような誤用でも壊れない)。
 // モジュールスコープの単一インスタンスとして保持する (get のたびに新規生成すると
 // メモリリークするため、自分自身を返す設計。v1 踏襲)。
+// await が終わるように、then だけは無いことにする (NOOP を返す async 関数)。nextRender() も本物の Promise を返す。
 const noopFunction = (): unknown => NOOP_INSTANCE;
-const NOOP_INSTANCE: object = new Proxy(noopFunction, {
-  get: () => NOOP_INSTANCE,
+const NOOP_INSTANCE: Record<PropertyKey, unknown> = new Proxy(noopFunction as unknown as Record<PropertyKey, unknown>, {
+  get: (_target, prop) => (prop === 'then' ? undefined : prop === 'nextRender' ? nextTimer : NOOP_INSTANCE),
   set: () => true,
   apply: () => NOOP_INSTANCE,
   deleteProperty: () => true,
 });
+
+// 描画がもう来ないときの nextRender()。次の timer で終わらせるのは、呼び直す書き方 (描画のたびの処理) が microtask だけで
+// 回り続けて、ページを止めないため
+const nextTimer = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
 
 // 実体は v1 と同じ universal proxy。throw しない・グルーコードを連鎖破壊しない、という
 // v1 の哲学 A9 を型安全なまま継承する (設計書 §3.6 / B14)。
@@ -156,6 +161,37 @@ const PORTAL_SENTINEL: RicElementNode = {
 
 const isPortalSentinelEl = (el: Element): boolean => el.getAttribute('data-ricdom-role') === 'portal';
 
+// 開発用: 描いている間の代入が、100 回の描画で続けてあったら、1 回知らせる。代入は、同じ値でも次の描画を頼むので、
+// render の中の代入 (`s.sorted = [...s.items].sort()` など) があると、描画が終わらない。画面は正しく見えるので、知らせが
+// 無いと気づけない。知らせるだけで、描画は止めない。何回かで落ち着く代入 (大きさを測って直すなど) は数え直しになる。
+// render の外でも代入があった描画は数えない (元の値が毎フレーム変わり、render がそれに合わせて書き直すのは、終わる書き方)。
+// ファイルの先頭の段に置き、呼ぶ側で __RICDOM_DEV__ を直接見るのは、本番用に残さないため (devMode.ts の決まり)。
+const watchLoop = (drawing: () => boolean, scheduleRender: () => void): { next: () => void; change: () => void } => {
+  let count = 0;
+  let inside = false;
+  let outside = false;
+  return {
+    /** 描き始めるとき */
+    next: () => {
+      if (!inside) count = 0;
+      else if (!outside) count++;
+      inside = outside = false;
+    },
+    /** state に代入されたとき */
+    change: () => {
+      if (!drawing()) outside = true;
+      else {
+        inside = true;
+        if (count === 100) {
+          count++; // 1 つの続きで 1 回だけ
+          console.warn('ricdom: render assigns to the state in every drawing, so the page is drawn again without end. Compute the value in a const, or assign in an event handler. The stack of this message shows the line.');
+        }
+      }
+      scheduleRender();
+    },
+  };
+};
+
 // 片付けの終わっていないアプリの、マウント先 → 片付けのあとに描き始めるアプリ (2.0.0-alpha.56)。描画の途中に
 // unmount() して、その場で同じ要素に createApp() すると、古いアプリはまだ描いている途中で、テーマも部品も付いている。
 // 新しいアプリはここに並び、古いアプリの片付けが終わってから描き始める。古いアプリは、自分が描いた物だけを消す。
@@ -260,6 +296,7 @@ const startApp = <S extends object>(
   // 浮かぶ部品の中身の中で呼ばれた部品も「描く」(2.0.0-alpha.53。alpha.48〜52 は render 関数の間だけで、
   // dialog の中身に入れた tabs などが「render の外で変える」呼び方として扱われ、描かれなかった)
   let isRendering = false;
+  let loop: ReturnType<typeof watchLoop> | undefined; // 開発用
   // 1 回の描画 (render 関数 → target の patch → portal の patch → フォーカス → refs)。入口は下の doRender だけ
   const drawOnce = (): void => {
     if (gone) return;
@@ -269,6 +306,7 @@ const startApp = <S extends object>(
       if (gone) return; // 部品の登録の中 (テーマの palette の関数など) で unmount() が呼ばれた
     }
 
+    if (typeof __RICDOM_DEV__ === 'boolean' ? __RICDOM_DEV__ : isDevMode()) loop?.next();
     isRendering = true;
     let nextTree: RicNode;
     try { nextTree = currentRenderFn(appHandle); } finally { isRendering = false; }
@@ -388,7 +426,7 @@ const startApp = <S extends object>(
 
   // state 本体は浅い Proxy でラップする (設計書 §3.3)。render はここには含まれない
   // (render/renderNow/nextRender/unmount/refs は下の予約キー経由で appHandle が扱う)。
-  const reactiveState = createReactiveState(state as unknown as Record<string, unknown>, scheduleRender);
+  const reactiveState = createReactiveState(state as unknown as Record<string, unknown>, (typeof __RICDOM_DEV__ === 'boolean' ? __RICDOM_DEV__ : isDevMode()) ? (loop = watchLoop(() => isRendering, scheduleRender)).change : scheduleRender);
 
   // ── API 実装 ──────────────────────────────────────────────
 
@@ -399,11 +437,9 @@ const startApp = <S extends object>(
   };
 
   // 予約が無いときに呼ぶと、次の描画まで待つ (描画のたびに呼び直して「描画のあとの処理」に使えるように、すぐには
-  // 終わらせない)。unmount のあとは描画が来ないので、待っているものも、あとから呼んだものも終わらせる
-  // (2.0.0-alpha.56)。あとから呼んだものを次の timer で終わらせるのは、呼び直す書き方が microtask だけで
-  // 回り続けて、ページを止めないため。
+  // 終わらせない)。unmount のあとは描画が来ないので、待っているものも、あとから呼んだものも終わらせる。
   const apiNextRender = (): Promise<void> => {
-    if (gone > 1) return new Promise((resolve) => setTimeout(resolve));
+    if (gone > 1) return nextTimer();
     if (!pendingPromise) {
       pendingPromise = new Promise<void>((resolve) => {
         pendingResolve = resolve;
@@ -499,11 +535,16 @@ const startApp = <S extends object>(
   // state へのアクセスは reactiveState に委譲しつつ、render/renderNow/nextRender/
   // unmount/refs は per-instance の予約キーとして割り込む (v1 の instance_handle 継承)。
   const RESERVED_KEYS = new Set(['render', 'renderNow', 'nextRender', 'unmount', 'refs']);
+  // state にあっても、読むと下の get が ricdom の物を返す。1 つずつ知らせる
+  (bakedDevMode ?? isDevMode()) &&
+    Object.keys(state).forEach((key) => {
+      if (RESERVED_KEYS.has(key)) console.error(`ricdom: "${key}" in the state cannot be read: render, renderNow, nextRender, unmount and refs are reserved names. Rename the key.`);
+    });
 
   const appHandle = new Proxy(reactiveState, {
     get(target, prop, receiver) {
-      if (prop === 'nextRender') return apiNextRender; // NOOP になったあとも、待つ側が終わるように本物を返す
-      if (gone > 2) return NOOP_INSTANCE;
+      if (gone > 2) return NOOP_INSTANCE[prop];
+      if (prop === 'nextRender') return apiNextRender;
       if (prop === 'render') return currentRenderFn;
       if (prop === 'renderNow') return apiRenderNow;
       if (prop === 'unmount') return apiUnmount;

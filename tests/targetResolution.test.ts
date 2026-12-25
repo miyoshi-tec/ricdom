@@ -311,4 +311,27 @@ describe('target を待っている間のハンドル', () => {
     expect(calls).toEqual([]);
     expect(error.messages()).toEqual([]);
   });
+
+  // 前は「登録されていない。何も描かない」というエラーが出ていた (登録はまだなだけで、描かれる)
+  it('待っている間に部品の指定へ代入しても、知らせは出ず、最初の描画に入る', () => {
+    const items = [{ key: 'a', label: 'A', children: 'first' }, { key: 'b', label: 'B', children: 'second' }];
+    const app = createApp('#late', { tabs: createUiTabs({ items }) }, (s) => s.tabs());
+    app.tabs.value = 'b';
+    expect(error.messages()).toEqual([]);
+    expect(arrive().querySelector('[aria-selected="true"]')!.textContent).toBe('B');
+    window.dispatchEvent(new Event('load'));
+    expect(error.messages()).toEqual([]);
+    app.unmount();
+  });
+
+  // ページの本文の <script> も、読み込みの途中に動く。登録し忘れは、読み込みが終わったところで知らせる
+  it('登録されない部品への代入は、読み込みの途中なら、読み込みが終わったときに 1 回知らせる', () => {
+    const tabs = createUiTabs({ items: [{ key: 'a', label: 'A' }] });
+    tabs.value = 'a';
+    tabs.value = 'b';
+    expect(error.messages()).toEqual([]);
+    window.dispatchEvent(new Event('load'));
+    expect(error.messages()).toHaveLength(1);
+    expect(error.messages()[0]).toContain('is not registered with an app');
+  });
 });
