@@ -25,10 +25,8 @@
 //   閉じる: s.filter.open = false。画面に場所が無いので render では呼ばない。
 import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { RicNode } from '../types.js';
-import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, type Host } from './internal/component.js';
-import { registerExclusive, unregisterExclusive } from './internal/exclusiveRegistry.js';
-import { createFloatingMenu, type OpenAtPoint } from './internal/floatingMenu.js';
-import { div } from './internal/tags.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
+import { createFloatingMenu, createFloatingPart, type OpenAtPoint } from './internal/floatingMenu.js';
 
 /** 子はポップオーバー本体の中身 (意味論は consumer に委ねる、汎用 Popover) */
 export interface PopoverProps {
@@ -67,48 +65,11 @@ export const createPopover: (...args: CreateArgs<PopoverProps, RicNode, 'open'>)
 
   menu.bindOpen(guard.props);
 
-  // 画面に場所が無い (開く場所は openAt で渡す)。中身と、リスナーの付け外しは renderPortal で行う。
-  // 描く関数の代わりに、代わりにどう書くかを渡す
+  // 画面に場所が無い (開く場所は openAt で渡す)。描く関数の代わりに、代わりにどう書くかを渡す
   const inst = guard.part<PopoverInstance, PopoverProps>(
     (bakedDevMode ?? isDevMode()) && { open: 'boolean', onOpenChange: 'function', children: 'any' },
     (bakedDevMode ?? isDevMode()) && 'give its content when you make it (a function (s) => content follows the state), and open it with s.key.openAt(element) from your button.',
   );
 
-  inst.renderPortal = (): RicNode => {
-    const h = guard.ensure();
-    if (!h) return null;
-    menu.syncListeners();
-    const open = menu.isOpen();
-    // 閉じていても描く (設計書 §85)。閉じた本体は inert で、CSS が隠す (閉じる動きのあと display: none)
-    return [
-      // overlay はアプリが見た目を付けられるように残すが pointer-events: none (cssTemplates.ts) で onclick は持たない。
-      // 外側クリックで閉じる処理は floatingMenu.ts が document で受ける。
-      div({ class: `ric-popover__overlay${open ? ' ric-popover__overlay--open' : ''}` }),
-      div(
-        {
-          class: `ric-popover ric-popover--${menu.dir()}${open ? ' ric-popover--open' : ''}`,
-          inert: !open,
-          'data-ricdom-popover-id': bodyMarker,
-          style: menu.bodyStyle(),
-          // 中身は、開いているときだけ作る。閉じている間は島にして、最後に開いていたときの中身のまま止める (§85.4)
-          ...(open ? {} : { island: true as const }),
-        },
-        open ? guard.kids(h) : [],
-      ),
-    ];
-  };
-
-  inst.attach = (host: Host) => {
-    guard.attach(host);
-    registerExclusive(host.app, menu.exclusiveSelf);
-  };
-  inst.dispose = (): void => {
-    menu.dispose();
-    if (guard.host) unregisterExclusive(guard.host.app, menu.exclusiveSelf);
-    guard.dispose();
-  };
-
-  inst.openAt = menu.openAt;
-
-  return guard.expose(inst);
+  return createFloatingPart(guard, menu, inst, 'popover', bodyMarker, {}, guard.kids);
 };

@@ -177,8 +177,6 @@ export const tellNoReturn = (render: unknown): void => {
   console.error('ricdom: render returned undefined, and nothing is shown. Did you forget `return`? To show nothing, return null.');
 };
 
-const STRUCTURAL_KEYS = new Set(['tag', 'id', 'class', 'style', 'children', 'ref', 'key', 'island']);
-
 // v1 の normalize_ric_node 継承。
 /** RicNode を正規化された内部表現に変換する */
 export const normalizeNode = (raw: RicNode): NormalizedNode => {
@@ -207,31 +205,18 @@ export const normalizeNode = (raw: RicNode): NormalizedNode => {
     notNode(raw);
     return { kind: 'invisible' };
   }
-  const tag = node.tag;
-  const id = typeof node.id === 'string' ? node.id : null;
-  const classes = normalizeClass(node.class as ClassValueLike);
-  const style = normalizeStyle(node.style as Record<string, string | number> | undefined);
-  const rawChildren = node.children;
-  const childrenArray: RicNode[] = rawChildren === undefined ? [] : Array.isArray(rawChildren) ? (rawChildren as RicNode[]) : [rawChildren as RicNode];
-  const ref = typeof node.ref === 'string' ? node.ref : null;
-  const key = node.key !== undefined && node.key !== null ? (node.key as string | number) : null;
-  const island = node.island === true;
-
-  const attrs: Record<string, unknown> = {};
-  for (const k of Object.keys(node)) {
-    if (!STRUCTURAL_KEYS.has(k)) attrs[k] = node[k];
-  }
-
+  // 残り (attrs) が、属性・プロパティ・イベント
+  const { tag, id, class: cls, style, children, ref, key, island, ...attrs } = node;
   return {
     kind: 'element',
-    tag,
-    id,
-    class: classes,
-    style,
-    children: childrenArray,
-    ref,
-    key,
-    island,
+    tag: tag as string,
+    id: typeof id === 'string' ? id : null,
+    class: normalizeClass(cls as ClassValueLike),
+    style: normalizeStyle(style as Record<string, string | number> | undefined),
+    children: children === undefined ? [] : Array.isArray(children) ? (children as RicNode[]) : [children as RicNode],
+    ref: typeof ref === 'string' ? ref : null,
+    key: (key as string | number | null | undefined) ?? null,
+    island: island === true,
     attrs,
   };
 };

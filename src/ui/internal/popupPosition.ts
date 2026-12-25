@@ -29,15 +29,8 @@ export interface Pos {
 /** Pos (px 数値) を inline style 用の文字列 object に変換する。 */
 export const posToStyle = (pos: Pos): Record<string, string> => {
   const style: Record<string, string> = {};
-  if (pos.top !== undefined) style.top = `${pos.top}px`;
-  if (pos.bottom !== undefined) style.bottom = `${pos.bottom}px`;
-  if (pos.left !== undefined) style.left = `${pos.left}px`;
-  if (pos.right !== undefined) style.right = `${pos.right}px`;
-  if (pos.minWidth !== undefined) style.minWidth = `${pos.minWidth}px`;
-  if (pos.maxHeight !== undefined) {
-    style.maxHeight = `${pos.maxHeight}px`;
-    style.overflowY = 'auto';
-  }
+  for (const [key, n] of Object.entries(pos)) if (n !== undefined) style[key] = `${n}px`;
+  if (style.maxHeight) style.overflowY = 'auto';
   return style;
 };
 
@@ -80,15 +73,9 @@ export const fitHeight = (dir: 'below' | 'above', edge: number, measuredH: numbe
  * below/above の判定 (v1 `_make_popup_dir` 継承)。
  * 基準の要素 (rect) の下に contentH px 収まるか。収まらなくても上より下のスペースが広ければ below のまま。
  */
-export const computeFlipDir = (rect: DOMRect, contentH: number): 'below' | 'above' => {
+export const computeFlipDir = (rect: Pick<DOMRect, 'top' | 'bottom'>, contentH: number): 'below' | 'above' => {
   const spaceBelow = window.innerHeight - rect.bottom;
   return spaceBelow >= contentH || spaceBelow >= rect.top ? 'below' : 'above';
-};
-
-/** computeFlipDir の座標版 (v1 `_make_popup_dir_at` 継承)。要素の rect が無い、点で開く openAt 用。 */
-export const computeFlipDirAt = (y: number, contentH: number): 'below' | 'above' => {
-  const spaceBelow = window.innerHeight - y;
-  return spaceBelow >= contentH || spaceBelow >= y ? 'below' : 'above';
 };
 
 /** 横位置を viewport 内 ([margin, innerWidth - width - margin]) に収める。 */

@@ -37,6 +37,7 @@
     ".": {
       "import": {
         "types": "./dist/index.d.ts",
+        "production": "./dist/index.prod.js",
         "default": "./dist/index.js"
       },
       "require": {
@@ -47,6 +48,7 @@
     "./ui": {
       "import": {
         "types": "./dist/ui.d.ts",
+        "production": "./dist/ui.prod.js",
         "default": "./dist/ui.js"
       },
       "require": {
@@ -58,6 +60,7 @@
     "./md-editor": {
       "import": {
         "types": "./dist/md-editor.d.ts",
+        "production": "./dist/md-editor.prod.js",
         "default": "./dist/md-editor.js"
       },
       "require": {

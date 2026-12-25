@@ -1,7 +1,7 @@
 // internal/popupPosition.ts (createMenu/createPopover/createUiTooltip 共有の位置計算)
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { clampLeft, computeAnchoredLeft, computeFlipDir, computeFlipDirAt, measuringLeft, posToStyle } from '../../src/ui/internal/popupPosition.js';
+import { clampLeft, computeAnchoredLeft, computeFlipDir, measuringLeft, posToStyle } from '../../src/ui/internal/popupPosition.js';
 
 describe('posToStyle', () => {
   it('定義されているキーだけを px 文字列に変換する', () => {
@@ -11,7 +11,7 @@ describe('posToStyle', () => {
   });
 });
 
-describe('computeFlipDir / computeFlipDirAt', () => {
+describe('computeFlipDir', () => {
   const originalHeight = window.innerHeight;
 
   it('下に十分なスペースがあれば below', () => {
@@ -28,11 +28,11 @@ describe('computeFlipDir / computeFlipDirAt', () => {
     Object.defineProperty(window, 'innerHeight', { value: originalHeight, configurable: true });
   });
 
-  it('computeFlipDirAt は rect の代わりに y 一点で判定する', () => {
+  it('点で開くときは、高さ 0 の矩形で判定する', () => {
     Object.defineProperty(window, 'innerHeight', { value: 1000, configurable: true });
-    expect(computeFlipDirAt(100, 160)).toBe('below');
+    expect(computeFlipDir({ top: 100, bottom: 100 }, 160)).toBe('below');
     Object.defineProperty(window, 'innerHeight', { value: 200, configurable: true });
-    expect(computeFlipDirAt(190, 160)).toBe('above');
+    expect(computeFlipDir({ top: 190, bottom: 190 }, 160)).toBe('above');
     Object.defineProperty(window, 'innerHeight', { value: originalHeight, configurable: true });
   });
 });

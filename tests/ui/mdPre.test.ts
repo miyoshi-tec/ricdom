@@ -146,6 +146,12 @@ describe('uiMdPre: 画像', () => {
 });
 
 describe('uiMdPre: transformText', () => {
+  it('文書の上から順に呼ばれる (検索の「n 件目」のように、呼ばれた順に数える使い方のため)', () => {
+    const seen: string[] = [];
+    render('# h\n\n| a | b |\n|---|---|\n| c | d |\n| e | f |\n\n- g\n- i\n\nj', { transformText: (str: string) => (seen.push(str), str) });
+    expect(seen).toEqual(['h', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j']);
+  });
+
   it('プロセ (通常テキスト) に適用され、戻り値の配列で置換される', () => {
     const node = render('see ast_123 now', {
       transformText: (str: string) => str.split(/(ast_[a-z0-9]+)/).map((part) => (part.startsWith('ast_') ? { tag: 'a', href: `/x/${part}`, children: [part] } : part)),

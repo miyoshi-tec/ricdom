@@ -55,6 +55,21 @@ Each is printed once and says what to write. The files for publishing (`.min`) d
   registered … Nothing is drawn": the value is in the first draw. For a component that is really not in
   the state, the message comes when the page has loaded.
 
+- **An app built for production from the npm package printed the development warnings in its users'
+  browsers** (the bundler had set `NODE_ENV` to `production`, but ricdom looked for `process` first).
+- `undefined` for `value`, `innerHTML`, `textContent` or `innerText` leaves the field or the element
+  empty. The word "undefined" was shown.
+- `<text>` in an `<svg>` is drawn when it takes the place of a plain string.
+
+### The files of the package
+
+- **Three files for production builds**: `dist/index.prod.js`, `dist/ui.prod.js` and
+  `dist/md-editor.prod.js`, without the code of the warnings. Vite takes them by itself when it builds
+  for production (the `production` condition of `exports`); your imports stay as they are. A bundler
+  that does not read the condition takes the same files as before.
+- `ricdom-ui.css`, and the same text in `injectStyles`, is one line without spaces. The rules and
+  their order are the same; the developer tools of the browser show it formatted.
+
 ### Documentation
 
 - `llms.txt` explains `ref`, texts in several languages, and that `render` must not assign.
@@ -62,8 +77,9 @@ Each is printed once and says what to write. The files for publishing (`.min`) d
 
 ### Size
 
-Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,745, `ricdom-ui.iife.min.js` 25,144 → 25,274,
-`ricdom-ui.css` 6,187 → 6,295, `ricdom-md-editor.iife.min.js` 5,800 → 5,846.
+Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,506, `ricdom-ui.iife.min.js` 25,144 → 24,458,
+`ricdom-ui.css` 6,187 → 6,008, `ricdom-md-editor.iife.min.js` 5,800 → 5,814. An app that uses
+`createApp`, `uiButton`, `uiInput` and `createDialog`, built with Vite: 11,468 → 8,850.
 
 ## [2.0.0-alpha.59] — an app made in `<head>` behaves like any other; small fixes
 

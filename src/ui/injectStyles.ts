@@ -42,16 +42,12 @@ export const injectStyles = (doc: Document = document): void => {
 //     (読めないシートは「ricdom かどうか判定不能」なだけで、他のシートに本物があれば
 //     そちらで検知できる)
 const hasRicdomStylesheetLoaded = (doc: Document): boolean => {
-  const sheets = doc.styleSheets;
-  for (let i = 0; i < sheets.length; i++) {
+  for (const sheet of doc.styleSheets) {
     try {
-      const rules = sheets[i]!.cssRules; // cross-origin シートはここで例外を投げる
-      for (let j = 0; j < rules.length; j++) {
-        const rule = rules[j] as CSSStyleRule;
-        if (typeof rule.selectorText === 'string' && rule.selectorText.includes('.ric-button')) return true;
-      }
+      // cross-origin シートは cssRules で例外を投げる。規則は 1 つずつ見て、見つけたら止まる (全部を配列に写すと、大きなシートで遅い)
+      for (const rule of sheet.cssRules) if ((rule as CSSStyleRule).selectorText?.includes('.ric-button')) return true;
     } catch {
-      continue; // 読み取り不可 (cross-origin 等) → このシートは判定不能として次へ
+      // 読み取り不可 (cross-origin 等) → このシートは判定不能として次へ
     }
   }
   return false;

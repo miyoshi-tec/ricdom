@@ -1,5 +1,5 @@
 // ricdom/ui 内部 — createMenu と createPopover が共有する「基準に合わせて開く浮遊面」の本体
-// (設計書 §53)。部品側に残すのは「何を描くか」と部品固有の操作 (menu の矢印キー、popover の幅) だけ。
+// (設計書 §53)。部品側に残すのは、中身と部品固有の操作 (menu の矢印キー、popover の幅) だけ。
 // 開くボタンは持たない (設計書 §77): 開く入口は openAt の 1 つ。
 //
 // ここが持つもの:
@@ -11,15 +11,19 @@
 //   - 開き方: まず非表示で仮置きして実測し、次のフレームで向きと位置を決め直す
 //     (横は基準に揃えて画面内へ、縦は入らなければ反転、どちらにも入らなければ高さを制限)
 //   - 外側の操作のリスナーの付け外し (開いている間だけ document に付ける) と dispose
+//   - 本体と overlay を描くこと、アプリへの登録と後始末 (createFloatingPart)
 // キーと前後は、開いた順の列 (layerStack.ts) が決める。ここは、一番前にあるときのキーの処理だけを渡す。
 
 import { bakedDevMode, isDevMode } from '../../devMode.js';
-import type { Host } from './component.js';
-import { closeOthers, type Exclusive } from './exclusiveRegistry.js';
+import type { Part, RicNode } from '../../types.js';
+import type { AttachGuard, Host } from './component.js';
+import { closeOthers, type Exclusive, registerExclusive, unregisterExclusive } from './exclusiveRegistry.js';
 import { BASE_Z, focusBack, type Layer, pushLayer, removeLayer } from './layerStack.js';
-import { clampLeft, computeAnchoredLeft, computeFlipDir, computeFlipDirAt, fitHeight, measuringLeft, type Pos, posToStyle, shouldCloseOnScroll } from './popupPosition.js';
+import { div } from './tags.js';
+import { clampLeft, computeAnchoredLeft, computeFlipDir, fitHeight, measuringLeft, type Pos, posToStyle, shouldCloseOnScroll } from './popupPosition.js';
 
 type FloatingDir = 'below' | 'above';
+type Anchor = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right' | 'width'>;
 
 interface FloatingMenuOptions {
   /** 登録先 (未登録なら null)。再描画の依頼と排他の単位に使う。 */
@@ -183,31 +187,29 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   // widen (popover): 測った本体が基準の要素より狭いときだけ、minWidth に要素の幅を書いて広げ、横の位置は広げたあとの幅で
   // 決める。px の決まった数と比べないのは、CSS の最小の幅 (10em) が文字の大きさで変わり、アプリの CSS でも変えられるため。
   // 要素のほうが狭いときは何も書かない (書くと CSS の最小の幅を打ち消し、本体がそれより狭くなる)。
-  const posFromRect = (rect: DOMRect, chosen: FloatingDir, widen: boolean, measuredW?: number, measuredH?: number): Pos => {
-    const minWidth = widen && measuredW !== undefined && measuredW < rect.width ? rect.width : undefined;
+  // 点で開いたときの基準は、幅も高さも 0 の矩形。横は、要素なら左端か右端に揃え、点ならその点から画面内に収める。
+  const posFrom = (rect: Anchor, measuredW?: number, measuredH?: number): Pos => {
+    const minWidth = options.fromElement?.minWidthFromElement && measuredW !== undefined && measuredW < rect.width ? rect.width : undefined;
+    const below = dir === 'below';
     return {
-      top: chosen === 'below' ? rect.bottom + GAP : undefined,
-      bottom: chosen === 'above' ? window.innerHeight - rect.top + GAP : undefined,
-      left: measuredW === undefined ? measuringLeft() : computeAnchoredLeft(rect, minWidth ?? measuredW),
+      top: below ? rect.bottom + GAP : undefined,
+      bottom: below ? undefined : window.innerHeight - rect.top + GAP,
+      left: measuredW === undefined ? measuringLeft() : anchorEl ? computeAnchoredLeft(rect, minWidth ?? measuredW) : clampLeft(rect.left, measuredW),
       minWidth,
-      maxHeight: measuredH === undefined ? undefined : fitHeight(chosen, chosen === 'below' ? rect.bottom + GAP : rect.top - GAP, measuredH),
+      maxHeight: measuredH === undefined ? undefined : fitHeight(dir, below ? rect.bottom + GAP : rect.top - GAP, measuredH),
     };
   };
 
-  const posFromPoint = (x: number, y: number, chosen: FloatingDir, measuredW?: number, measuredH?: number): Pos => ({
-    top: chosen === 'below' ? y + GAP : undefined,
-    bottom: chosen === 'above' ? window.innerHeight - y + GAP : undefined,
-    left: measuredW === undefined ? measuringLeft() : clampLeft(x, measuredW),
-    maxHeight: measuredH === undefined ? undefined : fitHeight(chosen, chosen === 'below' ? y + GAP : y - GAP, measuredH),
-  });
-
   // 開く: 他を閉じ、仮の向きと位置で非表示のまま描き、次のフレームで本体を測って決め直す。
-  // dirFor / posFor は基準 (矩形か点) ごとの計算で、実測の前後どちらにも使う。
-  const openMeasured = (dirFor: (height: number) => FloatingDir, posFor: (chosen: FloatingDir, measuredW?: number, measuredH?: number) => Pos): void => {
+  // 縦は、基準の下端の直下に入らなければ上端の直上に反転する。
+  // from は基準の要素 (点で開くときは null)、returnTo は閉じたときにフォーカスを戻す要素。
+  const openMeasured = (rect: Anchor, from: HTMLElement | null, returnTo: HTMLElement | null): void => {
+    anchorEl = from;
+    layer.returnTo = returnTo;
     const host = options.host();
     if (host) closeOthers(host.app, exclusiveSelf);
-    dir = dirFor(ASSUMED_HEIGHT);
-    pos = posFor(dir);
+    dir = computeFlipDir(rect, ASSUMED_HEIGHT);
+    pos = posFrom(rect);
     const canMeasure = typeof requestAnimationFrame !== 'undefined' && typeof document !== 'undefined';
     isMeasuring = canMeasure;
     if (!isOpen && !viaProps) options.onChange?.(true, 'user');
@@ -226,35 +228,11 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
         notify();
         return;
       }
-      const measuredW = body.offsetWidth;
-      const measuredH = body.offsetHeight;
-      dir = dirFor(measuredH);
-      pos = posFor(dir, measuredW, measuredH);
+      dir = computeFlipDir(rect, body.offsetHeight);
+      pos = posFrom(rect, body.offsetWidth, body.offsetHeight);
       isMeasuring = false;
       notify();
     });
-  };
-
-  // 要素の矩形を基準に開く: 下端の直下に入らなければ上端の直上に反転し、横は要素に揃える。
-  const openFromElement = (el: HTMLElement): void => {
-    anchorEl = el;
-    layer.returnTo = el;
-    const rect = el.getBoundingClientRect();
-    const widen = !!options.fromElement?.minWidthFromElement;
-    openMeasured(
-      (height) => computeFlipDir(rect, height),
-      (chosen, measuredW, measuredH) => posFromRect(rect, chosen, widen, measuredW, measuredH),
-    );
-  };
-
-  // 点を基準に開く。基準要素を持たないので、前回の openAt(element) の値は残さない。
-  const openAtPoint = (x: number, y: number, restoreFocusTo: HTMLElement | null): void => {
-    anchorEl = null;
-    layer.returnTo = restoreFocusTo;
-    openMeasured(
-      (height) => computeFlipDirAt(y, height),
-      (chosen, measuredW, measuredH) => posFromPoint(x, y, chosen, measuredW, measuredH),
-    );
   };
 
   const openAt = (point: OpenAtPoint | Element | EventTarget | null): void => {
@@ -268,7 +246,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
       }
       // 基準要素として覚える: この要素の上の pointerdown では閉じない (閉じると、同じボタンを
       // もう一度押したとき pointerdown で閉じ → click で開き直す、になり閉じられない)
-      openFromElement(el);
+      openMeasured(el.getBoundingClientRect(), el, el);
       return;
     }
     if (!point || typeof point !== 'object') {
@@ -283,7 +261,8 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
       return;
     }
     // 点で開いたときのフォーカスの戻り先: イベントの要素、無ければいまフォーカスのある要素
-    openAtPoint(x, y, p.target instanceof HTMLElement ? p.target : typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null);
+    const returnTo = p.target instanceof HTMLElement ? p.target : typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    openMeasured({ top: y, bottom: y, left: x, right: x, width: 0 }, null, returnTo);
   };
 
   return {
@@ -313,4 +292,56 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     openAt,
     dispose,
   };
+};
+
+/**
+ * createMenu と createPopover の、部品としての仕上げ: 描く物・登録・後始末・openAt を inst に付ける。
+ * kind はクラスと属性の名前に入る。部品ごとに違うのは、本体の属性 (attrs) と、中身の作り方 (kids) だけ。
+ */
+export const createFloatingPart = <I extends Part & Pick<FloatingMenu, 'openAt'>>(
+  guard: AttachGuard,
+  menu: FloatingMenu,
+  inst: I,
+  kind: 'menu' | 'popover',
+  marker: string,
+  attrs: Record<string, unknown>,
+  kids: (h: Host) => RicNode[],
+): I => {
+  inst.renderPortal = (): RicNode => {
+    const h = guard.ensure();
+    if (!h) return null;
+    // 描くたびの仕事 (画面に場所が無いので、描く関数ではなくここで行う)
+    menu.syncListeners();
+    const open = menu.isOpen();
+    const cls = `ric-${kind}`;
+    // 閉じていても描く (設計書 §85)。閉じた本体は inert で、CSS が隠す (閉じる動きのあと display: none)
+    return [
+      // overlay はアプリが見た目を付けられるように残すが、pointer-events: none にして onclick は持たない (cssTemplates.ts)。
+      // 外側のクリックで閉じる処理は、上の handleOutsidePointerDown が document で受ける。
+      div({ class: `${cls}__overlay${open ? ` ${cls}__overlay--open` : ''}` }),
+      div(
+        {
+          class: `${cls} ${cls}--${menu.dir()}${open ? ` ${cls}--open` : ''}`,
+          inert: !open,
+          ...attrs,
+          [`data-ricdom-${kind}-id`]: marker,
+          style: menu.bodyStyle(),
+          // 中身は、開いているときだけ作る。閉じている間は島にして、最後に開いていたときの中身のまま止める (§85.4)
+          ...(open ? {} : { island: true as const }),
+        },
+        open ? kids(h) : [],
+      ),
+    ];
+  };
+  inst.attach = (host: Host) => {
+    guard.attach(host);
+    registerExclusive(host.app, menu.exclusiveSelf);
+  };
+  inst.dispose = (): void => {
+    menu.dispose();
+    if (guard.host) unregisterExclusive(guard.host.app, menu.exclusiveSelf);
+    guard.dispose();
+  };
+  inst.openAt = menu.openAt;
+  return guard.expose(inst);
 };

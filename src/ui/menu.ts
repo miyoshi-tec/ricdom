@@ -24,11 +24,9 @@
 
 import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { ClassValue, RicNode } from '../types.js';
-import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, type Host } from './internal/component.js';
+import { type AttachGuard, type Component, type CreateArgs, createAttachGuard } from './internal/component.js';
 import { mergeClass } from './internal/pureHelpers.js';
-import { registerExclusive, unregisterExclusive } from './internal/exclusiveRegistry.js';
-import { createFloatingMenu, type OpenAtPoint } from './internal/floatingMenu.js';
-import { div } from './internal/tags.js';
+import { createFloatingMenu, createFloatingPart, type OpenAtPoint } from './internal/floatingMenu.js';
 
 /** 子はメニュー項目 (各要素に role="menuitem" が自動付与される) */
 export interface MenuProps {
@@ -178,46 +176,8 @@ export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => Me
     (bakedDevMode ?? isDevMode()) && 'give its items when you make it (a function (s) => items follows the state), and open it with s.key.openAt(element) from your button.',
   );
 
-  inst.renderPortal = (): RicNode => {
-    const h = guard.ensure();
-    if (!h) return null;
-    // 描くたびの仕事。render の中で s.menu() が呼ばれたかどうかに関わらず、ここで行う
-    const props = guard.view(h)[0] as MenuProps;
-    const closeOnSelect = props.closeOnSelect ?? true;
-    menu.syncListeners();
-    const open = menu.isOpen();
-    // 閉じていても描く (設計書 §85)。閉じた本体は inert で、CSS が隠す (閉じる動きのあと display: none)
-    return [
-      // overlay はアプリが見た目を付けられるように残すが、pointer-events: none にして onclick は
-      // 持たない (CSS 側、cssTemplates.ts)。外側クリックで閉じる処理と下の要素へのクリックの透過は
-      // floatingMenu.ts が document で受ける。
-      div({ class: `ric-menu__overlay${open ? ' ric-menu__overlay--open' : ''}` }),
-      div(
-        {
-          class: `ric-menu ric-menu--${menu.dir()}${open ? ' ric-menu--open' : ''}`,
-          inert: !open,
-          role: 'menu',
-          'data-ricdom-menu-id': bodyMarker,
-          style: menu.bodyStyle(),
-          // 中身は、開いているときだけ作る。閉じている間は島にして、最後に開いていたときの中身のまま止める (§85.4)
-          ...(open ? {} : { island: true as const }),
-        },
-        open ? guard.kids(h).map((child) => wrapMenuItem(child, { closeOnSelect, close: menu.closeAndRestoreFocus })) : [],
-      ),
-    ];
-  };
-
-  inst.attach = (host: Host) => {
-    guard.attach(host);
-    registerExclusive(host.app, menu.exclusiveSelf);
-  };
-  inst.dispose = (): void => {
-    menu.dispose();
-    if (guard.host) unregisterExclusive(guard.host.app, menu.exclusiveSelf);
-    guard.dispose();
-  };
-
-  inst.openAt = menu.openAt;
-
-  return guard.expose(inst);
+  return createFloatingPart(guard, menu, inst, 'menu', bodyMarker, { role: 'menu' }, (h) => {
+    const closeOnSelect = (guard.view(h)[0] as MenuProps).closeOnSelect ?? true;
+    return guard.kids(h).map((child) => wrapMenuItem(child, { closeOnSelect, close: menu.closeAndRestoreFocus }));
+  });
 };

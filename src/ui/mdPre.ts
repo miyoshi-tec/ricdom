@@ -38,7 +38,7 @@
 //                       console.error を出し、元の src のまま表示する (NOOP フォールバック)。
 
 import { component } from '../tags.js';
-import type { AttrsOf, RicElementNode, RicNode, StyleValue } from '../types.js';
+import type { AttrsOf, RicElementNode, RicNode } from '../types.js';
 import { hljsKnows, warnHljsMissing } from './internal/hljs.js';
 import { mergeClass } from './internal/pureHelpers.js';
 import { a, blockquote, code as codeTag, div, em, hr, img, li, ol, p, pre, strong, table, tbody, td, th, thead as theadTag, tr, ul } from './internal/tags.js';
@@ -171,6 +171,16 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
   // noUncheckedIndexedAccess: while (i < lines.length) で範囲を保証した直後の添字アクセスは
   // 常に存在するとみなせるため、この 1 箇所だけ non-null で「行を取得する」ことを明示する。
   const at = (idx: number): string => lines[idx]!;
+  const inline = (text: string): RicNode[] => parseInline(text, transformText, transformImageSrc);
+  // i の行から、条件に合う間だけ集める (合わなくなった行の手前で止まる)
+  const take = (ok: (line: string) => boolean): string[] => {
+    const from = i;
+    while (i < lines.length && ok(at(i))) i++;
+    return lines.slice(from, i);
+  };
+
+  // 箇条書きの項目 (行頭の記号や番号を取り除く)
+  const listItems = (mark: RegExp): RicNode[] => take((l) => mark.test(l)).map((l) => li(inline(l.replace(mark, ''))));
 
   while (i < lines.length) {
     const line = at(i);
@@ -180,15 +190,10 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
     if (fenceTrimmed.startsWith('```') || fenceTrimmed.startsWith('~~~')) {
       const fenceStr = fenceTrimmed.slice(0, 3);
       const lang = fenceTrimmed.slice(3).trim() || null;
-      const codeLines: string[] = [];
       i++;
-      while (i < lines.length && !at(i).trimStart().startsWith(fenceStr)) {
-        codeLines.push(at(i));
-        i++;
-      }
+      const raw = take((l) => !l.trimStart().startsWith(fenceStr)).join('\n');
       i++; // 閉じフェンス行をスキップ
 
-      const raw = codeLines.join('\n');
       // 注: フェンスコードブロックの中身には transformText を適用しない (リテラル性を守る)
       const codeNode = highlightFenceCode(raw, lang);
       blocks.push(pre({ class: 'ric-md-pre__fence' }, codeNode));
@@ -214,31 +219,21 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
       const level = headingMatch[1]!.length;
       const tag = `h${level}`;
       const cls = level <= 3 ? `ric-md-pre__h${level}` : 'ric-md-pre__h3';
-      blocks.push({ tag, class: cls, children: parseInline(headingMatch[2]!, transformText, transformImageSrc) } as RicElementNode);
+      blocks.push({ tag, class: cls, children: inline(headingMatch[2]!) } as RicElementNode);
       i++;
       continue;
     }
 
     // ── 引用 > ──
     if (line.trimStart().startsWith('> ')) {
-      const quoteLines: string[] = [];
-      while (i < lines.length && at(i).trimStart().startsWith('> ')) {
-        quoteLines.push(at(i).trimStart().slice(2));
-        i++;
-      }
+      const quoteLines = take((l) => l.trimStart().startsWith('> ')).map((l) => l.trimStart().slice(2));
       blocks.push(blockquote({ class: 'ric-md-pre__quote' }, parseBlocks(quoteLines.join('\n'), transformText, transformImageSrc)));
       continue;
     }
 
     // ── リスト - ──
     if (/^\s*[-*]\s+/.test(line)) {
-      const items: RicNode[] = [];
-      while (i < lines.length && /^\s*[-*]\s+/.test(at(i))) {
-        const itemText = at(i).replace(/^\s*[-*]\s+/, '');
-        items.push(li(parseInline(itemText, transformText, transformImageSrc)));
-        i++;
-      }
-      blocks.push(ul({ class: 'ric-md-pre__list' }, items));
+      blocks.push(ul({ class: 'ric-md-pre__list' }, listItems(/^\s*[-*]\s+/)));
       continue;
     }
 
@@ -246,13 +241,7 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
     if (/^\s*\d+\.\s+/.test(line)) {
       const firstNumMatch = line.match(/^\s*(\d+)\.\s+/);
       const firstNum = firstNumMatch ? parseInt(firstNumMatch[1]!, 10) : 1;
-      const items: RicNode[] = [];
-      while (i < lines.length && /^\s*\d+\.\s+/.test(at(i))) {
-        const itemText = at(i).replace(/^\s*\d+\.\s+/, '');
-        items.push(li(parseInline(itemText, transformText, transformImageSrc)));
-        i++;
-      }
-      const olNode = ol({ class: 'ric-md-pre__ol' }, items) as RicElementNode & { start?: number };
+      const olNode = ol({ class: 'ric-md-pre__ol' }, listItems(/^\s*\d+\.\s+/)) as RicElementNode & { start?: number };
       if (firstNum !== 1) olNode.start = firstNum;
       blocks.push(olNode);
       continue;
@@ -278,60 +267,33 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
       i += 2; // ヘッダ行 + 区切り行をスキップ
 
       const alignOf = (ci: number): 'left' | 'center' | 'right' => aligns[ci] ?? 'left';
-      const alignStyle = (align: 'left' | 'center' | 'right'): StyleValue | undefined => (align !== 'left' ? { textAlign: align } : undefined);
+      // 見出しと本文のセル。寄せ方が左のときは style を書かない
+      const cellsOf = (tag: typeof th, cls: string, cells: string[]): RicNode[] =>
+        cells.map((cell, ci) => tag({ class: cls, ...(alignOf(ci) !== 'left' ? { style: { textAlign: alignOf(ci) } } : {}) }, inline(cell)));
 
-      const thead = theadTag(
-        tr(
-          headerCells.map((cell, ci) => {
-            const style = alignStyle(alignOf(ci));
-            return th({ class: 'ric-md-pre__th', ...(style ? { style } : {}) }, parseInline(cell, transformText, transformImageSrc));
-          }),
-        ),
-      );
-
-      const bodyRows: RicNode[] = [];
-      while (i < lines.length && at(i).trim().startsWith('|')) {
-        const cells = splitRow(at(i));
-        bodyRows.push(tr(
-          cells.map((cell, ci) => {
-            const style = alignStyle(alignOf(ci));
-            return td({ class: 'ric-md-pre__td', ...(style ? { style } : {}) }, parseInline(cell, transformText, transformImageSrc));
-          }),
-        ));
-        i++;
-      }
-      blocks.push(table({ class: 'ric-md-pre__table' }, thead, tbody(bodyRows)));
+      // 見出しを先に作る: transformText と transformImageSrc は、文書の上から順に呼ぶ
+      const headRow = tr(cellsOf(th, 'ric-md-pre__th', headerCells));
+      const bodyRows = take((l) => l.trim().startsWith('|')).map((l) => tr(cellsOf(td as typeof th, 'ric-md-pre__td', splitRow(l))));
+      blocks.push(table({ class: 'ric-md-pre__table' }, theadTag(headRow), tbody(bodyRows)));
       continue;
     }
 
     // ── 段落 (連続する非空行をまとめる) ──
     // 注意: 「# で始まる」だけで終端にしてはいけない。正しい見出しパターンに限定して
     // 終端判定する (`#hello` 等を誤って段落から追い出すと i++ が走らず無限ループになる)。
-    const paraLines: string[] = [];
-    while (
-      i < lines.length &&
-      at(i).trim() !== '' &&
-      !/^#{1,6}\s+\S/.test(at(i).trimStart()) &&
-      !at(i).trimStart().startsWith('```') &&
-      !at(i).trimStart().startsWith('~~~') &&
-      !at(i).trimStart().startsWith('> ') &&
-      !/^\s*[-*]\s+/.test(at(i)) &&
-      !/^\s*\d+\.\s+/.test(at(i)) &&
-      !/^-{3,}\s*$/.test(at(i).trim()) &&
-      !at(i).trim().startsWith('|')
-    ) {
-      paraLines.push(at(i));
-      i++;
-    }
+    const paraLines = take((l) => {
+      const s = l.trimStart();
+      return s !== '' && !/^(#{1,6}\s+\S|```|~~~|> |[-*]\s|\d+\.\s|-{3,}\s*$|\|)/.test(s);
+    });
     if (paraLines.length > 0) {
-      blocks.push(p({ class: 'ric-md-pre__p' }, parseInline(paraLines.join('\n'), transformText, transformImageSrc)));
+      blocks.push(p({ class: 'ric-md-pre__p' }, inline(paraLines.join('\n'))));
       continue;
     }
 
     // ── セーフティネット (無限ループ防止) ──
     // どの分岐でも line を消費できなかった場合は、その 1 行を素の段落として吐き出し、
     // 必ず i++ する。
-    blocks.push(p({ class: 'ric-md-pre__p' }, parseInline(line, transformText, transformImageSrc)));
+    blocks.push(p({ class: 'ric-md-pre__p' }, inline(line)));
     i++;
   }
 

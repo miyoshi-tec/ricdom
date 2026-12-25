@@ -181,8 +181,7 @@ const removeStyleProp = (el: HTMLElement | SVGElement, key: string): void => {
 // render では、patchAttributes の時点でその option がまだ存在せず代入が無視され、
 // その後 patchChildren で option を追加しても再適用していなかった (App-C
 // パイロット第 5 号の報告。options が後から増える描画で value が反映されない)。
-// 編集中ガード (shouldSkipValueReapply) は build 経路には無かった通常の value 代入と
-// 同じ扱いにするため、ここでも同じガードを通す。
+// 編集中ガード (shouldSkipValueReapply) は、通常の value の代入と同じにするため、ここでも通す。
 //
 // value を入れ直さなかったとき (フォーカス中、または value を渡していない select) の
 // `<selectedcontent>` (設計書 §54):
@@ -203,7 +202,7 @@ const reapplySelectValue = (el: HTMLElement | SVGElement, normalized: Normalized
   if (normalized.tag !== 'select') return;
   const select = el as HTMLSelectElement;
   if ('value' in normalized.attrs && !shouldSkipValueReapply(el)) {
-    select.value = normalized.attrs.value as string; // フォーカス中は入れ直さない (編集中ガード、設計書 §3.2)
+    setProp(el, 'value', normalized.attrs.value); // フォーカス中は入れ直さない (編集中ガード、設計書 §3.2)
     return;
   }
   const shown = select.querySelector('selectedcontent');
@@ -214,11 +213,17 @@ const reapplySelectValue = (el: HTMLElement | SVGElement, normalized: Normalized
 };
 
 // =====================================================================
-// 素の属性の適用 (build / patch 共用)
+// 1 つの属性・プロパティを書く
 // =====================================================================
 
+// DOM のプロパティ (DOM_PROPERTY_KEYS) を書く。undefined をそのまま入れると、欄や本文に「undefined」という文字が出るので、
+// 空文字にする (checked などの真偽では false、scrollTop などの数では 0 になり、undefined を入れたときと同じ)。
+const setProp = (el: Element, key: string, val: unknown): void => {
+  (el as unknown as Record<string, unknown>)[key] = val === undefined ? '' : val;
+};
+
 // boolean は有無の属性 (true → 空文字で setAttribute、false → removeAttribute)、それ以外は文字列にして setAttribute。
-// null / undefined は呼び出し側に任せる (build では何もせず、patch では removeAttribute する)。
+// null / undefined は呼び出し側 (patchAttributes) が removeAttribute する。
 //
 // 関数は、属性としては意味を持たないので、開発用でも本番用でも設定しない。ui… の部品は知らない props を要素の属性として
 // 渡す (SPEC §10.5) ので、名前を間違えたイベントや props もここに来る。
@@ -230,31 +235,6 @@ const applyPlainAttr = (el: Element, key: string, val: unknown): void => {
     else el.removeAttribute(key);
   } else if (val !== null && val !== undefined) {
     el.setAttribute(key, String(val));
-  }
-};
-
-// =====================================================================
-// 属性適用 (build 用)
-// =====================================================================
-
-const applyAttributesToElement = (el: HTMLElement | SVGElement, normalized: NormalizedElement): void => {
-  if (normalized.id) el.id = normalized.id;
-
-  if (normalized.class.length > 0) setClassAttr(el, normalized.class.join(' '));
-
-  for (const [key, val] of Object.entries(normalized.style)) {
-    setStyleProp(el, key, val);
-  }
-
-  for (const [key, val] of Object.entries(normalized.attrs)) {
-    if (isEventHandlerKey(key)) {
-      if (typeof val === 'function') (el as unknown as Record<string, unknown>)[key] = val;
-      else if (val === null) (el as unknown as Record<string, unknown>)[key] = null;
-    } else if (typeof val !== 'function' && DOM_PROPERTY_KEYS.has(key)) {
-      (el as unknown as Record<string, unknown>)[key] = val;
-    } else {
-      applyPlainAttr(el, key, val); // 関数はここで知らせて、何も設定しない (プロパティに入れると true として働く)
-    }
   }
 };
 
@@ -275,12 +255,7 @@ export const buildDomNode = (raw: RicNode, inheritedNamespace: string | null = n
     ? (document.createElementNS(currentNamespace, normalized.tag) as unknown as HTMLElement | SVGElement)
     : (document.createElement(normalized.tag) as HTMLElement);
 
-  applyAttributesToElement(el, normalized);
-
-  // ref: DOM の id とは別に data-ricdom-ref で管理する (RicDOM 内部の refs Map 収集用)
-  if (normalized.ref) {
-    (el as HTMLElement).dataset.ricdomRef = normalized.ref;
-  }
+  patchAttributes(NO_ATTRS, normalized, el);
 
   // 島 (island: true) は子孫を一切 build しない (設計書 §3.1)。
   if (!normalized.island) {
@@ -299,29 +274,11 @@ export const buildDomNode = (raw: RicNode, inheritedNamespace: string | null = n
 };
 
 // =====================================================================
-// 重複タグの検出とシリアルキー (position-based reconciliation 用)
+// シリアルキー (position-based reconciliation 用)
 // =====================================================================
 
-const collectDuplicateTags = (prevChildren: RicNode[], nextChildren: RicNode[]): Set<string> => {
-  const countTags = (children: RicNode[]): Record<string, number> => {
-    const counts: Record<string, number> = {};
-    for (const child of children) {
-      if (typeof child === 'object' && child !== null && !Array.isArray(child)) {
-        const normalized = normalizeNode(child);
-        if (normalized.kind === 'element') counts[normalized.tag] = (counts[normalized.tag] ?? 0) + 1;
-      }
-    }
-    return counts;
-  };
-  const prevCounts = countTags(prevChildren);
-  const nextCounts = countTags(nextChildren);
-  const dupTags = new Set<string>();
-  for (const [tag, n] of Object.entries(prevCounts)) if (n > 1) dupTags.add(tag);
-  for (const [tag, n] of Object.entries(nextCounts)) if (n > 1) dupTags.add(tag);
-  return dupTags;
-};
-
-const buildSerialKeyList = (children: RicNode[], dupTags: Set<string>): string[] => {
+// 位置で比べるときの、子 1 つずつの名札。要素は「タグと、同じタグの中の何番目か」。前と後で違えば作り直す。
+const buildSerialKeyList = (children: RicNode[]): string[] => {
   const counters: Record<string, number> = {};
   return children.map((child) => {
     if (typeof child === 'string' || typeof child === 'number') return 'text';
@@ -329,16 +286,17 @@ const buildSerialKeyList = (children: RicNode[], dupTags: Set<string>): string[]
     const normalized = normalizeNode(child);
     if (normalized.kind !== 'element') return 'text';
     const tag = normalized.tag;
-    if (!dupTags.has(tag)) return tag;
-    const n = counters[tag] ?? 0;
-    counters[tag] = n + 1;
+    const n = (counters[tag] = (counters[tag] ?? 0) + 1);
     return `${tag}@${n}`;
   });
 };
 
 // =====================================================================
-// 属性差分 (patch 用)
+// 属性差分
 // =====================================================================
+
+// 最初の描画は「何も書いていない要素」との差分。書き方が 1 つなので、最初の描画と描き直しで結果が食い違わない。
+const NO_ATTRS = { class: [], style: {}, attrs: {} } as unknown as NormalizedElement;
 
 const patchAttributes = (prevNormalized: NormalizedElement, nextNormalized: NormalizedElement, el: HTMLElement | SVGElement): void => {
   const nextId = nextNormalized.id ?? '';
@@ -372,13 +330,13 @@ const patchAttributes = (prevNormalized: NormalizedElement, nextNormalized: Norm
       // 参照は毎回新しい。同一参照でも最新クロージャに差し替わることを保証する)
       (el as unknown as Record<string, unknown>)[key] = typeof val === 'function' ? val : null;
     } else if (typeof val === 'function') {
-      applyPlainAttr(el, key, val); // 関数は知らせるだけ (最初の描画と同じ)
+      applyPlainAttr(el, key, val); // 関数は知らせるだけ (プロパティに入れると true として働く)
     } else if (FORCE_REAPPLY_DOM_KEYS.has(key)) {
       if (key === 'value' && shouldSkipValueReapply(el)) continue; // 編集中ガード (設計書 §3.2)
-      (el as unknown as Record<string, unknown>)[key] = val;
+      setProp(el, key, val);
     } else if (!isJsonEqual(prevExtra[key], val)) {
       if (DOM_PROPERTY_KEYS.has(key)) {
-        (el as unknown as Record<string, unknown>)[key] = val;
+        setProp(el, key, val);
       } else if (val === null || val === undefined) {
         el.removeAttribute(key);
       } else {
@@ -418,7 +376,7 @@ const applyForceReapplyToSubtree = (normalizedChildren: RicNode[], parentEl: Ele
     for (const key of FORCE_REAPPLY_DOM_KEYS) {
       if (key in childRecord) {
         if (key === 'value' && shouldSkipValueReapply(elChild)) continue;
-        (elChild as unknown as Record<string, unknown>)[key] = childRecord[key];
+        setProp(elChild, key, childRecord[key]);
       }
     }
 
@@ -476,11 +434,7 @@ export const patchChildren = (prevRawChildren: RicNode[], nextRawChildren: RicNo
     return;
   }
 
-  const dupTags = collectDuplicateTags(prevChildren, nextChildren);
-  const prevSerialKeys = buildSerialKeyList(prevChildren, dupTags);
-  const nextSerialKeys = buildSerialKeyList(nextChildren, dupTags);
-
-  patchChildrenByPosition(prevChildren, nextChildren, parentEl, prevSerialKeys, nextSerialKeys);
+  patchChildrenByPosition(prevChildren, nextChildren, parentEl, buildSerialKeyList(prevChildren), buildSerialKeyList(nextChildren));
 };
 
 // =====================================================================

@@ -169,13 +169,14 @@ the plain-object tree itself.
 
 - Keys in `DOM_PROPERTY_KEYS` (`value`, `checked`, `selected`, `disabled`, `innerHTML`,
   `textContent`, `innerText`, `scrollTop`, `scrollLeft`) are assigned as DOM **properties**
-  (`el.value = x`), not via `setAttribute`.
+  (`el.value = x`), not via `setAttribute`. `undefined` is written as `''`: the field or the
+  text is empty, and `checked` and `disabled` are false.
 - `on*` keys are assigned as DOM event-handler properties (`el.onclick = fn`). A new
   function reference on every render is expected and cheap — the handler is simply
   reassigned each patch, so closures over fresh render-scoped variables work correctly.
 - Boolean values for any other key toggle the attribute's presence
   (`el.setAttribute(key, '')` / `el.removeAttribute(key)`).
-- `null`/`undefined` values remove the attribute.
+- `null`/`undefined` values of any other key remove the attribute.
 - Everything else is stringified and set via `setAttribute`.
 - `class` on an SVG element is written via `setAttribute('class', …)` (SVG's `className`
   is an `SVGAnimatedString`, not a plain string — direct assignment silently no-ops).
@@ -243,17 +244,11 @@ Each of these has no effect in the browser, and nothing else would tell you. Onc
 
 ### FACT: `on*` handling of `null`/`undefined`
 
-An `on*` key whose value isn't a function leaves no handler on the element. How that
-happens differs by phase, and is the same as in v1:
+An `on*` key whose value isn't a function leaves no handler on the element:
 
-- **Initial build**: a `function` value assigns the handler property; `null` explicitly
-  assigns `null` to the property; `undefined` is skipped entirely — the property is never
-  touched (no handler ends up present either way, so `null` and `undefined` are
-  observably the same at build time).
-- **Patch (re-render)**: every `on*` key present on the next node has its property
-  unconditionally reassigned as `typeof val === 'function' ? val : null` — this means an
-  `undefined` value on a re-render, like `null`, **actively clears a previously assigned
-  handler**.
+- On every render, the first one included, each `on*` key present on the node has its property
+  assigned as `typeof val === 'function' ? val : null` — so `undefined`, like `null`,
+  **clears a previously assigned handler**.
 - If an `on*` key is present on the previous node but absent from the next node entirely
   (not just `undefined` — the key itself is gone), the handler is also nulled out.
 
@@ -609,7 +604,13 @@ the FACT above). Which build counts as the development build depends on the dist
   check: both come from one package. `ricdom-md-editor` has no `version` and is not compared.
 - **ESM/CJS** (the `import`/`require` entry points) do not inline `__RICDOM_DEV__`; they
   defer to whatever `process.env.NODE_ENV` your bundler (Vite, webpack, etc.) substitutes,
-  matching the convention used by React and other major libraries.
+  matching the convention used by React and other major libraries. With `"production"` nothing is
+  printed, but the code of the warnings stays in your bundle.
+- **ESM for a production build** (`dist/index.prod.js`, `dist/ui.prod.js`, `dist/md-editor.prod.js`)
+  has `__RICDOM_DEV__` inlined to `false`, like the `.min` files, and is not minified. The
+  `exports` of the package name these files under the `production` condition of `import`: a bundler
+  that sets the condition in a production build takes them, with the same `import` lines (checked with
+  Vite 7.3); any other takes the files above. The exported names are the same.
 - Loading the ESM file itself with **no bundler** (a plain `<script type="module">` import of
   `dist/index.js`, from your server or from jsDelivr or unpkg) has neither `__RICDOM_DEV__` nor a
   `process` global, so it falls back to dev mode (warnings on) — the library treats "can't tell" as

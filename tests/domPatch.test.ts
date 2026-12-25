@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
+import { tags } from '../src/tags.js';
 import { flush, setupApp } from './_helpers/dom.js';
 
 describe('属性の差分', () => {
@@ -172,6 +173,34 @@ describe('SVG namespace', () => {
     await flush();
     const g = app.querySelector('g')!;
     expect(g.getAttribute('class')).toBe('icon');
+  });
+});
+
+describe('最初の描画と、描き直しで、同じ結果になる', () => {
+  // 文字の節と、<text> という名前の要素を、取り違えないこと
+  it('SVG の文字を <text> 要素に変えると、要素が描かれる (戻しても同じ)', () => {
+    const app = setupApp();
+    const { svg, text } = tags;
+    const handle = createApp('#app', { on: false }, (s) => svg(s.on ? text('b') : 'a'));
+    handle.on = true;
+    handle.renderNow();
+    expect(app.querySelector('svg')!.innerHTML).toBe('<text>b</text>');
+    handle.on = false;
+    handle.renderNow();
+    expect(app.querySelector('svg')!.innerHTML).toBe('a');
+  });
+
+  it('値が undefined のときは空になる (「undefined」という文字を出さない)', () => {
+    const app = setupApp();
+    const handle = createApp('#app', { html: undefined as string | undefined }, (s) => tags.div(tags.p({ innerHTML: s.html }), tags.input({ value: s.html, title: s.html })));
+    const shown = (): unknown[] => [app.querySelector('p')!.innerHTML, app.querySelector('input')!.value, app.querySelector('input')!.hasAttribute('title')];
+    expect(shown()).toEqual(['', '', false]);
+    handle.html = '<b>x</b>';
+    handle.renderNow();
+    expect(shown()).toEqual(['<b>x</b>', '<b>x</b>', true]);
+    handle.html = undefined;
+    handle.renderNow();
+    expect(shown()).toEqual(['', '', false]);
   });
 });
 

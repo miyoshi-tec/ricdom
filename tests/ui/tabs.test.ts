@@ -111,6 +111,23 @@ describe('createUiTabs: 部品が選択を持つ', () => {
     await flush();
     expect(tabs!.value).toBe('a');
   });
+
+  it('描いたあとに items の配列からそのタブを消し、描き直す前にキーを押しても、何も選ばない', () => {
+    const app = setupApp();
+    const items = [...ITEMS];
+    const chosen: string[] = [];
+    createApp('#app', { tabs: createUiTabs({ items, onValueChange: (key) => chosen.push(key) }) }, (s) => s.tabs());
+    const first = app.querySelectorAll('[role="tab"]')[0]!;
+    const errors: unknown[] = [];
+    const onError = (ev: ErrorEvent): void => void errors.push(ev.message);
+    window.addEventListener('error', onError);
+    for (const left of [ITEMS.slice(1), []]) {
+      items.splice(0, items.length, ...left);
+      for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) first.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    }
+    window.removeEventListener('error', onError);
+    expect({ errors, chosen }).toEqual({ errors: [], chosen: [] });
+  });
 });
 
 describe('createUiTabs: 描くたびに value を渡す (アプリが状態を持つ)', () => {

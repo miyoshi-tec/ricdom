@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'tsup';
+import { squeezedCss } from './scripts/lib/squeezeCss.mjs';
 
 // `version` export (コア/ui、v1→v2 パリティ一括監査 #3、2.0.0-alpha.14) 用に
 // package.json の version を読み、__RICDOM_VERSION__ として焼き込む。__RICDOM_DEV__ と
@@ -162,6 +163,8 @@ export default defineConfig([
     clean: false,
     target: 'es2020',
     banner: { js: licenseBanner },
+    // injectStyles が入れる CSS は、dist/ricdom-ui.css と同じく空白と改行を取り除いておく (ui の 4 つとも)
+    esbuildPlugins: [squeezedCss],
     define: versionDefine,
   },
   {
@@ -177,6 +180,7 @@ export default defineConfig([
     target: 'es2020',
     banner: { js: licenseBanner },
     outExtension: () => ({ js: '.iife.min.js' }),
+    esbuildPlugins: [squeezedCss],
     define: {
       'process.env.NODE_ENV': JSON.stringify('production'),
       __RICDOM_DEV__: 'false',
@@ -199,6 +203,7 @@ export default defineConfig([
     target: 'es2020',
     banner: { js: licenseBanner },
     outExtension: () => ({ js: '.iife.js' }),
+    esbuildPlugins: [squeezedCss],
     define: {
       __RICDOM_DEV__: 'true',
       ...versionDefine,
@@ -264,6 +269,27 @@ export default defineConfig([
       ...versionDefine,
     },
     footer: { js: 'globalThis.ricdomMdEditor=ricdomMdEditor;' },
+  },
+  {
+    // 製品用の ESM (package.json の exports の "production" 条件が指す)。Vite などは、製品のビルドのときだけこちらを読む。
+    // 上の ESM も、NODE_ENV が "production" なら開発用の知らせを出さないが、そのコードと文はアプリの束に残る。
+    // こちらは IIFE の本番用と同じく __RICDOM_DEV__ を焼き込むので、どちらも入らない。3 つの入口をそろえて足す
+    // (この条件を読まない道具では、上の ESM がそのまま使われる)。
+    entry: { 'index.prod': 'src/index.ts', 'ui.prod': 'src/ui/index.ts', 'md-editor.prod': 'src/mdEditor/index.ts' },
+    format: ['esm'],
+    splitting: false,
+    dts: false,
+    sourcemap: false,
+    minify: false,
+    clean: false,
+    target: 'es2020',
+    banner: { js: licenseBanner },
+    esbuildPlugins: [squeezedCss],
+    // 開発用の分岐を消すのに要る (別のファイルの定数を埋め込むのは、minifySyntax のときだけ)
+    esbuildOptions: (options) => {
+      options.minifySyntax = true;
+    },
+    define: { __RICDOM_DEV__: 'false', ...versionDefine },
   },
   {
     // ricdom/icons サブパスの ESM/CJS + 型宣言 (設計書付録 B A17、Phase 3c)。

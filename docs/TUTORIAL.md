@@ -28,7 +28,7 @@ much easier. Even so, there was someone who felt it was "still far from comforta
 is me), and what came out of that feeling is JAVIS.js, and its third generation is ricdom.
 
 ricdom does not sell itself on being feature-rich. Quite the opposite: its selling point is being
-**simple and lightweight**. The core is about 5.6KB gzipped, and it asks for no build step on your
+**simple and lightweight**. The core is about 5.4KB gzipped, and it asks for no build step on your
 side. It runs with a single `<script>` tag.
 
 - **ricdom**: pronounced "rick-dom". It is short for **Real-time Control DOM**: a DOM that you
@@ -996,4 +996,4 @@ of each point in ricdom (v2).
 | I want local CSS | The CSS is distributed as one file + the `--ric-*` CSS variables. A theme belongs to an app, `createTheme()` in its state (different themes can coexist on the same page) |
 
 The advantages (light, easy to use, fast because it updates the DOM directly) are carried over as
-they are. The core is about 5.6KB gzipped.
+they are. The core is about 5.4KB gzipped.

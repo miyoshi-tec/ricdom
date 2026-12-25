@@ -89,43 +89,17 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
     // 値が無い・items に無いときは、この場所の先頭を出す (state が空でも壊れないため、v1 継承)
     const activeKey = items.some((it) => it.key === props.value) ? props.value! : (items[0]?.key ?? null);
 
-    const moveFocus = (fromKey: string, delta: number): void => {
-      const idx = items.findIndex((it) => it.key === fromKey);
-      if (idx < 0) return;
-      const nextIdx = (idx + delta + items.length) % items.length;
-      const nextKey = items[nextIdx]!.key;
-      select(nextKey);
-      // フォーカスも一緒に移動する (roving tabindex、次の描画後の DOM を探す)
-      if (typeof requestAnimationFrame !== 'undefined') {
-        requestAnimationFrame(() => {
-          getTabButtons().find((el) => el.id === tabId(nextKey))?.focus();
-        });
-      }
-    };
-
     const handleKeydown = (ev: KeyboardEvent, key: string): void => {
-      if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') {
-        ev.preventDefault();
-        moveFocus(key, 1);
-      } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') {
-        ev.preventDefault();
-        moveFocus(key, -1);
-      } else if (ev.key === 'Home') {
-        ev.preventDefault();
-        if (items[0]) select(items[0].key);
-        if (items[0] && typeof requestAnimationFrame !== 'undefined') {
-          const firstKey = items[0].key;
-          requestAnimationFrame(() => getTabButtons().find((el) => el.id === tabId(firstKey))?.focus());
-        }
-      } else if (ev.key === 'End') {
-        ev.preventDefault();
-        const last = items[items.length - 1];
-        if (last) select(last.key);
-        if (last && typeof requestAnimationFrame !== 'undefined') {
-          const lastKey = last.key;
-          requestAnimationFrame(() => getTabButtons().find((el) => el.id === tabId(lastKey))?.focus());
-        }
-      }
+      const n = items.length;
+      const at = items.findIndex((it) => it.key === key);
+      const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: -1 }[ev.key];
+      if (to === undefined) return;
+      ev.preventDefault();
+      if (at < 0) return; // 描いたあとに、アプリが items からこのタブを消した
+      const next = items[(to + n) % n]!.key;
+      select(next);
+      // フォーカスも一緒に移動する (roving tabindex、次の描画後の DOM を探す)
+      if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => getTabButtons().find((el) => el.id === tabId(next))?.focus());
     };
 
     const tabBar = div(

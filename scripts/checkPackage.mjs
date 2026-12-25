@@ -35,6 +35,7 @@
 //     `ricdom-ui.css` と ui の全ファイルに入り、minify していないファイルにはソースのメモが 100 個以上
 //     残っていた (報告元の名前や経緯を含む)。消すのは strip-dist-comments.mjs とソースの書き方で、
 //     ここは「消えていること」を、配布する全ファイルについて確かめる。
+//  9. 製品用の ESM (exports の "production" 条件) が、いつもの ESM と同じ名前を持ち、開発用の知らせを含まない。
 
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -148,6 +149,17 @@ for (const file of files) {
     const inStrings = findCssCommentsInStrings(text);
     if (inStrings.length > 0) errors.push(`JS の文字列の中に CSS のコメントが残っている: ${shown}: ${inStrings.length} 個 (例: ${inStrings[0].slice(0, 60).replace(/\s+/g, ' ')})`);
   }
+}
+
+// --- 9. 製品用の ESM (exports の "production" 条件)
+// 名前は、いつもの ESM と同じ。開発用の知らせ (文) は入っていない。
+for (const [name, conditions] of Object.entries(pkg.exports)) {
+  const { production, default: normal } = conditions.import ?? {};
+  if (!production) continue;
+  const [a, b] = await Promise.all([production, normal].map((f) => import(new URL(`../${f}`, import.meta.url).href)));
+  if (Object.keys(a).join() !== Object.keys(b).join()) errors.push(`${name}: ${production} と ${normal} の export が違う`);
+  const text = readFileSync(production, 'utf-8');
+  for (const dev of ['has no prop', 'two siblings', 'isDevMode()', 'NODE_ENV']) if (text.includes(dev)) errors.push(`${production} に開発用の知らせが残っている: ${dev}`);
 }
 
 if (errors.length > 0) {
