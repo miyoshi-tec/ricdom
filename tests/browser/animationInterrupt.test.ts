@@ -69,6 +69,9 @@ const mountDialog = (duration: string, body: () => unknown = () => uiInput({ 'ar
   return { root, app, dlg, opener, expectOpen, expectClosed };
 };
 
+// 閉じる動きの途中 (0.1 秒の所) まで進める。閉じる動きの無いブラウザ (Firefox) では、描くとすぐ隠れるので、描画だけを待つ
+const midClose = (el: () => Element | null): Promise<void> => (DISPLAY_TRANSITIONS ? motionAt(el, 100) : flush());
+
 describe('dialog: どこで中断しても、最後に state と DOM が一致する', () => {
   it('開閉の連打 (描画をはさむ・はさまない) のあと、開いた状態と閉じた状態がそろう', async () => {
     startErrors();
@@ -133,7 +136,7 @@ describe('dialog: どこで中断しても、最後に state と DOM が一致�
     t.expectOpen();
     t.root.style.setProperty('--ric-duration', '1s');
     t.app.dlg.open = false;
-    await motionAt(t.dlg, 100);
+    await midClose(t.dlg);
     t.root.style.setProperty('--ric-duration', '0s');
     await motionDone();
     t.expectClosed();
@@ -169,7 +172,7 @@ describe('dialog: どこで中断しても、最後に state と DOM が一致�
     t.app.dlg.open = true;
     await flush();
     t.app.dlg.open = false;
-    await motionAt(t.dlg, 100);
+    await midClose(t.dlg);
     t.app.unmount();
     await sleep(1200); // 閉じる動き (1 秒) が終わるはずだった時刻のあとまで、何も起きないことを確かめる
     expect(document.querySelector('[inert]')).toBeNull();
