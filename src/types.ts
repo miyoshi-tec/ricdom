@@ -213,7 +213,7 @@ export type RicNode = string | number | null | false | undefined | RicElementNod
 export interface Host {
   /** 再描画を要求する (state への代入と同じスケジューラを共有する) */
   notify(): void;
-  /** この app の portal 要素。登録された部品はここへ描画する。 */
+  /** この app の portal 要素。portalTo を指定したときは、その要素そのもの (部品を描くのは、その中のアプリ専用の入れ物)。 */
   portal: Element;
   /**
    * このアプリが描く場所: マウント先 (target) と、portalTo を指定したときの、アプリ専用の入れ物。

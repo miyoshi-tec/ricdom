@@ -84,7 +84,8 @@ right and a later one was not:
 - An element that stops being an island shows its children; what other code put there is removed.
 - `undefined` for the `value` of `<progress>` and `<meter>` shows the state without a value. It stopped
   the drawing with an exception.
-- ricdom itself no longer assigns to `innerHTML`, which a page with Trusted Types refuses.
+- The core no longer assigns to `innerHTML` by itself, which a page with Trusted Types refuses (code colored
+  by highlight.js still does).
 - An app that could not start does not throw when its values are used in a calculation or a text.
 - **The buttons that the components draw do not submit a form around them**: the headers of the
   accordion, tabs, the button of the splitter, and the ✕ of dialogs and toasts.
@@ -118,9 +119,12 @@ right and a later one was not:
 
 - `llms.txt` explains `ref`, texts in several languages, and that `render` must not assign.
 - The home page lists all components in plain HTML, for tools that do not run JavaScript.
-- Every statement of SPEC, GUIDE and `llms-full.txt` was compared with the running code; about 25 were
-  wrong or incomplete. Among them: `aria-expanded` in the example of a menu for each row was always
-  `false`, and `var(--ric-…)` does work in `fill` and `stroke` of an SVG.
+- Every statement of SPEC, GUIDE and `llms-full.txt` was compared with the running code, and all
+  documents, the tutorial and the samples with each other. About 80 places were wrong, incomplete or
+  out of date. Among them: `aria-expanded` in the example of a menu for each row was always `false`;
+  `var(--ric-…)` does work in `fill` and `stroke` of an SVG; `oninput` of a `uiTextarea` does not disturb
+  Japanese input, so the advice to use `onchange` instead is gone; a component is changed by assigning
+  to its props, not by calling it (a comment in sample 15).
 
 ### Size
 
@@ -4453,7 +4457,7 @@ Initial alpha of ricdom 2, a from-scratch TypeScript successor to
 - **`data-ricdom-role`** is set on every component's rendered root — including the portal
   root of `createDialog`/`createPopup`/`createToast`/`createTooltip`/`createDropdown` —
   as a stable selector for E2E tests and CSS overrides, independent of class names or DOM
-  structure. See [SPEC.md §11](docs/SPEC.md#11-data-ricdom-role-registry) for the full
+  structure. See [SPEC.md §11](docs/SPEC.md#11-class-names) for the full
   list of values.
 - Build: `dist/ui.js`/`dist/ui.cjs` (`ricdom/ui` subpath, ESM+CJS+`.d.ts`) and
   `dist/ricdom-ui.iife.min.js` (global `ricdomUI`) — `ricdom/ui` has **zero runtime

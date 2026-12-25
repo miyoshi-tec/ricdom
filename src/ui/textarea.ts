@@ -7,10 +7,8 @@
 // 任意属性を透過する。rest を先頭に展開してから計算済み tag/class/rows/value/oninput で
 // 上書きするため、基底クラス `ric-textarea` は保たれる。
 //
-// ⚠️ IME 注意 (v1 bind_textarea の JSDoc を移植): controlled な textarea では IME 確定前に
-//   value が上書きされる場合がある。日本語入力中心の場面では onchange 方式を検討すること
-//   (コア側の編集中ガード (設計書 §3.2) は focus 中の value FORCE_REAPPLY を止めるが、
-//   IME 変換中に oninput 経由で state → value を書き戻す setState 自体は防げない)。
+// 日本語入力 (IME) の変換中も、oninput で state に入れてよい: フォーカスのある間は、コアの編集中ガード (設計書 §3.2) が
+// value を書き戻さないので、変換は崩れない。
 
 import { styleToObject } from '../normalize.js';
 import type { AttrsOf, RicNode, StyleValue } from '../types.js';

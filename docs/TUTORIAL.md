@@ -316,7 +316,8 @@ state.hu = 999;  // ✗ nothing happens (the one being tracked is app)
 app.hu = 999;    // ✓ re-rendered
 ```
 
-`createApp()` **wraps** the object and returns it; it does not rewrite the original object. The only
+`createApp()` **wraps** the object and returns the wrapped one; your original variable stays the plain,
+untracked object (the values are the same: what you assign through `app` is in it too). The only
 things that are tracked are the return value `app` (and the render function's argument `s`; these
 two are the same thing). Once you are in the habit of reading and writing through `app` or `s`, you
 will never step on this again.
@@ -660,8 +661,8 @@ In the JAVIS article I apologized that "canvas can simply be written in the ordi
 a particularly good match". ricdom has just one tool for canvas. It is the **island**.
 
 ricdom compares the object returned by the render function with the DOM and writes the differences,
-so if you put something "drawn outside ricdom", like the contents of a canvas, under the management
-of ricdom, it may be erased on the next render. ricdom does not touch the **inside** of an element
+so if other code puts something into an element that ricdom manages, the two can get mixed up, or
+that content can disappear when ricdom builds the element again. ricdom does not touch the **inside** of an element
 marked with `island: true` at all.
 
 ```html live
@@ -778,7 +779,8 @@ ricdom.createApp('#app', { hu: 111 }, (s) => card(
 ```
 
 An HTML tag, a component of `ricdom/ui` and a component of yours: all three are called as
-`f(props, ...children)`, and the props can be left out. There is only one way of calling to remember.
+`f(props, ...children)`, and the props can be left out. There is only one way of calling to remember. (`uiIcon` and the `bind…`
+functions take one thing before the props: the icon, or the state and its key.)
 
 ### Components that keep state
 
@@ -839,11 +841,12 @@ There are four rules.
    like `children: (s) => …`, is called every time the component is drawn, with the state of the app as
    its argument. So **content that reads the state is given as a function** (given as a value, it stays
    at its first content and never changes). Every setting except the `on…` ones can be given as a
-   function
+   function (one exception: the `open` of a menu or a popover is `true` or `false`)
 4. **When the user changes it, the component rewrites its own setting.** Pressing a tab changes the
    `value` of the component. If you want to do something at that moment, pass
    `onValueChange: (next) => { … }`. A second argument, `detail`, says what changed it:
-   `detail.reason` is `'user'`, or `'api'` when your own code changed it
+   `detail.reason` is `'user'`, or `'api'` when your own code changed it (a dialog says how it was
+   closed: `'close-button'`, `'escape'` or `'overlay'`)
 
 The other components use the same names. Whether it is open is `open`, what is selected is `value`,
 the size is `size`, and what is called when one of them changes is `onOpenChange` / `onValueChange` /
@@ -920,6 +923,7 @@ For the details of how to make and use components, see §4–§8 of [GUIDE.md](G
 Here I explain the API of the ricdom core. I said "one", but to be exact it is
 **`createApp()`, the three methods and three properties that its return value has**, and the two helpers for
 writing elements that you have already seen: **`tags`** (chapter 1) and **`component()`** (chapter 13).
+(There is also `version`, the version of ricdom as a string.)
 
 ### `createApp(target, state, render, options?)`
 

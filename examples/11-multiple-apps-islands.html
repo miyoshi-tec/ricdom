@@ -145,14 +145,14 @@
   // ── 2. An island ─────────────────────────────────────────────────────────────────────────────
   // `island: true` tells ricdom to build the element once and never look inside it again.
   // `ref: 'stage'` registers the element, so the loop below can get it with app.refs.get('stage').
-  // Without `island`, an element with no children means "empty", and a later render would clear
-  // whatever another script put inside it. (A canvas keeps its pixels either way, but a chart or
-  // editor library that adds child elements would lose them.)
+  // Without `island`, nothing protects what another script put inside it: as soon as a render gives
+  // the element a child, or builds it again, that content is mixed up or lost. (A canvas keeps its
+  // pixels either way; this matters for a chart or editor library that adds child elements.)
   // `island: true` は「この要素は 1 回だけ作り、その後は中を見ない」という指定です。
   // `ref: 'stage'` で要素を登録しておくと、下のループが app.refs.get('stage') で取り出せます。
-  // `island` を付けないと、子の無い要素は「空」という意味になり、ほかのスクリプトが中に入れたものを
-  // 後の描画が消してしまいます。(canvas の絵はどちらでも消えませんが、子要素を足すグラフや
-  // エディタのライブラリでは消えます。)
+  // `island` を付けないと、ほかのスクリプトが中に入れたものは守られません。描画がこの要素に子を渡したり、
+  // 要素を作り直したりすると、混ざるか、消えます。(canvas の絵はどちらでも消えません。子要素を足す
+  // グラフやエディタのライブラリで問題になります。)
   const appC = ricdom.createApp('#app-c', { speed: 60, running: true, fps: 0 }, (s) => div(
     U.uiRow(
       { class: 'controls' },

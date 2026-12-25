@@ -377,11 +377,11 @@
 
   // Demo 5 on the page. The same part is drawn three times. Each call gives the hint for its own
   // button, and the tooltip shows the hint of the button the pointer or the focus is on.
-  // Give the same set of props at every place: a prop left out at one place keeps the value from
-  // the place drawn before it.
+  // The props given in a call hold for that place and that drawing only; a prop left out there is
+  // the one the part itself holds.
   // 実演 5 の表示です。同じ部品を 3 回描いています。呼び出しごとにそのボタンのヒントを渡し、
   // ツールチップには、ポインターかフォーカスのあるボタンのヒントが出ます。
-  // どの場所でも同じ組の指定を渡します。ある場所で省いた指定には、その前に描いた場所の値が使われるからです。
+  // 呼び出しで渡した指定は、その場所の、その描画だけに使われます。省いた指定は、部品が持っている値になります。
   const tooltipDemo = (s) => {
     const hint = (content, target) => s.tip({ placement: s.tipPlacement, content }, target);
     return demo(

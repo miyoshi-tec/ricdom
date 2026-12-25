@@ -59,7 +59,7 @@ type RicNode = string | number | null | false | undefined | RicElementNode | Ric
 |---|---|---|
 | `id` | `string` | DOM `id` |
 | `class` | `string \| (string \| false \| null \| undefined)[] \| Record<string, boolean>` | Concatenated / filtered into a class list. In an array, `false`, `null`, `undefined` and `''` are left out, so `['card', s.open && 'open']` works like `cond && node` in `children`, also in the `ui…` components |
-| `style` | `Record<string, string \| number>` | Inline style. Write an object; see the FACT below for strings |
+| `style` | `Record<string, string \| number \| null \| undefined \| false>` | Inline style. Write an object; see the FACT below for strings |
 | `children` | `RicNode \| RicNode[]` | Child nodes. v1 called this `ctx`; v2 always calls it `children` |
 | `island` | `true` (or omitted) | See [§2.5](#25-islands) |
 | `key` | `string \| number` | Reconciliation identity, see [§2.2](#22-key-based-reconciliation) |
@@ -155,8 +155,8 @@ such a string is dropped: an inline style already wins over every ordinary rule.
 
 v1 treated `{}` as invisible (no `ctx` key at all was its own signal for "island"). In v2,
 `island` is an explicit flag (§2.5) and `{}` does not type-check without a `tag`, so an
-empty object is never a meaningful "invisible" input at the type level. At the
-`normalizeNode` level, only `null`/`undefined`/`false`/`[]` are invisible.
+empty object is never a meaningful "invisible" input at the type level. At run
+time, only `null`/`undefined`/`false`/`[]` are invisible.
 
 ---
 
@@ -587,8 +587,8 @@ state. `JSON.stringify(app)` works and leaves the parts out (§6, "saving the st
 ### Which build prints the development warnings
 
 The development build prints warnings (a prop that does not exist, two siblings with the same key,
-…); the production build prints none of them and does not contain their code (except the two in
-the FACT above). Which build counts as the development build depends on the distribution format:
+…); the production build prints none of them and does not contain their code (except the two
+named in the FACT "every message starts with `ricdom: `"). Which build counts as the development build depends on the distribution format:
 
 - **`dist/ricdom.iife.min.js`** (the production `<script src>` build) has a build-time
   constant `__RICDOM_DEV__` statically inlined to `false`, which removes the warnings by
@@ -610,8 +610,8 @@ the FACT above). Which build counts as the development build depends on the dist
   can be replaced, for example by a fake one in a test.
 - **ESM/CJS** (the `import`/`require` entry points) do not inline `__RICDOM_DEV__`; they
   defer to whatever `process.env.NODE_ENV` your bundler (Vite, webpack, etc.) substitutes,
-  matching the convention used by React and other major libraries. With `"production"` nothing is
-  printed, but the code of the warnings stays in your bundle.
+  matching the convention used by React and other major libraries. With `"production"` none of
+  these warnings is printed, but their code stays in your bundle.
 - **ESM for a production build** (`dist/index.prod.js`, `dist/ui.prod.js`, `dist/md-editor.prod.js`)
   has `__RICDOM_DEV__` inlined to `false`, like the `.min` files, and is not minified. The
   `exports` of the package name these files under the `production` condition of `import`: a bundler
@@ -938,8 +938,8 @@ the portal. Every part detects this and, **the first time only**, logs a `consol
 explaining the fix, then returns `null`/renders nothing on every subsequent call — it does
 not throw, and it does not spam the console (a part made anew on every render is a new part
 each time, so it logs on every render). `toast.show()` on such a toast logs the same error and
-shows nothing. Parts of an app whose target is not in the document yet (§5, deferred mount)
-and parts of an unmounted app are in the same situation. There is exactly one way to
+shows nothing. Calling a part of an unmounted app, or of an app that still waits for its target
+(§5; what you assign to such a part is in the first draw), does the same. There is exactly one way to
 register a part, so "I forgot to wire this up" surfaces immediately in the console instead
 of failing silently.
 
@@ -1116,7 +1116,7 @@ or else the one the part holds.
   | Changed by | `detail` |
   |---|---|
   | your code, outside `render` | `{ reason: 'api' }` |
-  | the user: tabs, splitter, menu, popover | `{ reason: 'user' }` |
+  | the user: tabs, splitter, menu, popover, md editor | `{ reason: 'user' }` |
   | the user: accordion | `{ reason: 'user', key }` — `key` of the header that was pressed |
   | the user: tweak panel | `{ reason: 'user', path }` — path of the folder that was pressed |
   | the user: dialog | `{ reason }` — what was used: `'close-button'`, `'escape'`, `'overlay'` |
@@ -1349,7 +1349,9 @@ the state, and the app they belong to:
   where the browser's `Tab` stops: links, fields, buttons, `summary`, `iframe`, `contenteditable`,
   `tabindex`; not at what is disabled (also by a `<fieldset disabled>`), `inert` or hidden.
   The page behind stays `inert` until the last dialog closes.
-- **Focus**: each one returns the focus to where it was when it opened. If a component closes before
+- **Focus**: a component that closes gives the focus back: a dialog to where it was when it opened, a
+  menu or popover to the element it was opened from (§10.3; a press outside a menu or popover leaves
+  the focus where the press puts it). If a component closes before
   something that was opened from inside it, the latter returns the focus to where the closed one
   would have.
 - **A tooltip** is above everything that is open when it appears; what opens later covers it.
@@ -1434,7 +1436,7 @@ one-line rule to your own CSS, or sidestep the auto-generated portal altogether 
 ```ts
 interface ThemeProps {
   palette?: 'light' | 'dark' | 'teal' | 'cyber' | 'aqua' | 'glass' | 'glass-dark' | 'auto';   // default 'light'
-  style?: Record<string, string | number>;   // written on the element, like an element's `style`
+  style?: Record<string, string | number | null | undefined | false>;   // written on the element, like an element's `style`
 }
 createTheme(props?: ThemeProps): ThemeInstance;      // a part: the theme of an app (§6)
 applyTheme(el: Element, opts?: ThemeProps): void;    // the same, on one element, once
@@ -1817,7 +1819,7 @@ the accessibility contract, which is FACT that is easy to miss by reading types 
 |---|---|
 | `uiButton(props?, ...children)` | `variant`: `'default' \| 'primary' \| 'ghost' \| 'link'` (`'link'`: no background, no visible border and no padding above and below, for a text-like button, e.g. breadcrumbs/inline links; its text is the accent color made readable, §8). A button is as large as its text (§8): for a smaller one write `style: { fontSize: '.85em' }`. There is no `size`: a development build reports it once (§8). While pressed, its content sinks 1px and its box stays (§10.1 "pressed" FACT). Rest-spread contract (§10.5) |
 | `uiInput(props)` | Text input, controlled. For a value that is only shown, write `readonly: true` as in HTML: the text keeps its full contrast and can be selected and copied. `disabled: true` draws the control at 45% opacity (as every disabled control) and takes it out of the `Tab` order. `value` is always emitted (even `''`) so it participates in `FORCE_REAPPLY`/the editing guard |
-| `uiTextarea(props)` | `autoResize?: { minRows?, maxRows? }` grows/shrinks height to content, clamped, with overflow scrolling past `maxRows`. The height follows the value however it changes — typing, an assignment from state, a long initial `value` (FACT below). **IME note**: a controlled textarea can have its value overwritten mid-composition before IME confirmation — consider driving updates from `onchange` instead of `oninput` for CJK-heavy input |
+| `uiTextarea(props)` | `autoResize?: { minRows?, maxRows? }` grows/shrinks height to content, clamped, with overflow scrolling past `maxRows`. The height follows the value however it changes — typing, an assignment from state, a long initial `value` (FACT below). While the field has the focus, a render does not write its `value` (§2.4), so a text composition (IME) is not disturbed |
 | `uiCheckbox(props?, ...children)` | Renders `<label><input type=checkbox>…</label>`; `checked`/`onchange` are isolated to the inner `<input>` (rest props too, §10.5) |
 | `uiRadiobutton(props)` | `options: (value \| { value, label, disabled, ...attrs })[]`, as for `uiSelect`. The outer `<div>` has `role="radiogroup"`, so an `aria-label` or `aria-labelledby` you pass names the group. Where the attributes and handlers go, also those of one option: §10.5. The browser treats radios with the same `name` as one group, so give every independent group its own `name`; when two groups share one, only one of them shows its selection, and a development build reports it. `bindRadiobutton` without a `name` makes one that is unique to the object and the key (`kind-1`): pass `name` when a form or a test uses it |
 | `uiSelect(props)` | Native `<select>`; `options: (value \| { value, label, disabled, ...attrs })[]`, where a value is a string, a number or a boolean (`label` defaults to `value`; the other props are attributes of that `<option>`), and an optional non-selectable `placeholder` option. `ev.target.value` in `onchange` is the DOM's, always a string; `bindSelect` stores the value as you wrote it (FACT below). A long selected label is cut with "…" on one line (FACT below) |
@@ -2164,7 +2166,7 @@ setting on, every part opens and closes without moving, and so does an app's own
 |---|---|
 | `createDialog(props?, ...children)` | Modal. `role="dialog"` + `aria-modal="true"` + `aria-labelledby`/`aria-describedby`. When it is taller than 90% of the window, its content scrolls, and the title and the row of `actions` stay in view (in a window lower than `20em`, 320px, the whole dialog scrolls). Opening moves focus to body → footer → close-button → root, in that priority order (visible-element–filtered, `[autofocus]` wins over all of it — §10.3.1c); `Tab`/`Shift+Tab` are trapped inside, together with a menu or popover opened above it (plain DOM order; §7); `Escape` closes and returns focus to the element that had it when the dialog opened; every sibling of the portal is set `inert` while open. Props: `title`, `actions`, `open`, `onOpenChange(next, detail)`, `width`, `returnFocus`, `closeLabel`; the children are the body. `closeLabel` is the `aria-label` of the ✕ button (default `'Close'`). It has no place on the page: `render` does not call it, and a button of the app opens it with `s.dlg.open = true` (§6, rule 2; §10.3.1a). The button that opens it needs no ARIA attribute. `reason` is `'overlay' \| 'close-button' \| 'escape' \| 'api'`, the last for a change by your code. `s.dlg.open` is `false` as soon as it starts to close. `returnFocus` (§10.3.1) controls where focus goes on close |
 | `createMenu(props?, ...children)` | `role="menu"` menu, a list of commands. It has no place on the page: `render` does not call it, and the app's button opens it with `s.menu.openAt(button)`. That button carries `aria-haspopup="menu"` + `aria-expanded`, written by the app (the menu button pattern of the APG); every child element gets `role="menuitem"` unless it has a `role` of its own (§10.3.1d), its `class` merged (not replaced) with `.ric-menu__item`. `ArrowUp`/`ArrowDown`/`Home`/`End` move focus among items; `Escape` closes and restores focus to the element it opened from. Activating a menuitem (click; for a `<button>` item, `Enter`/`Space` fire a native click) closes the menu and returns focus there too (APG menu button pattern) — set `closeOnSelect: false` to opt out (checkbox-style menus); a `disabled: true`/`aria-disabled="true"` item, or one whose `role` was overridden away from `'menuitem'` (e.g. a separator), never triggers this regardless of `closeOnSelect` (§10.3.1d). `openAt(element)` opens it under that element (above it when it does not fit below and there is more room above), and the same element again closes it; one menu serves a "⋯" button on every row (§10.3.1f). `openAt({x,y} \| MouseEvent)` opens at a point — the same close-on-select behavior applies to menus opened this way. `open` takes `true`/`false` only and reads as the menu's state at that moment; `s.menu.open = false` closes it, `s.menu.open = true` does nothing (it needs a place; the development build warns); `onOpenChange(next)` reports every opening and closing (FACT below). Menu-open state is exclusive with `createPopover` within the same app (opening one closes any other open menu or popover) |
-| `createToast(props?)` | One prop: `closeLabel`, the `aria-label` of the ✕ button of every message (default `'Close'`). `toast.show(msg, { variant, duration })` queues a notification; `variant` is `'default' \| 'success' \| 'error' \| 'warning' \| 'info'`; `variant: 'error'` renders `role="alert"`/`aria-live="assertive"`, everything else `role="status"`/`aria-live="polite"`. `duration` is in ms (default 3000); `duration: 0` disables auto-dismiss (manual close only). `toast.clear()` closes every message that is shown the way its ✕ does: the message gets `ric-toast__item--out` and `inert` in the next render and is taken out of the page when its animations finish; a message already closing is left as it is, and one shown after `clear()` in the same task stays. No argument and no return value; there is no way to close one message alone (the development build warns when `clear` gets an argument). With the focus on a message's ✕, the focus leaves it as it does when the ✕ is pressed (FACT: the editing guard, §2: the focus in an element that becomes `inert` is released at the end of the render; it goes to `<body>`). Never steals focus |
+| `createToast(props?)` | One prop: `closeLabel`, the `aria-label` of the ✕ button of every message (default `'Close'`). `toast.show(msg, { variant, duration })` queues a notification; `variant` is `'default' \| 'success' \| 'error' \| 'warning' \| 'info'`; `variant: 'error'` renders `role="alert"`/`aria-live="assertive"`, everything else `role="status"`/`aria-live="polite"`. `duration` is in ms (default 3000); `duration: 0` disables auto-dismiss (manual close only). `toast.clear()` closes every message that is shown the way its ✕ does: the message gets `inert` in the next render and is taken out of the page when its animations finish; a message already closing is left as it is, and one shown after `clear()` in the same task stays. No argument and no return value; there is no way to close one message alone (the development build warns when `clear` gets an argument). With the focus on a message's ✕, the focus leaves it as it does when the ✕ is pressed (FACT: the editing guard, §2: the focus in an element that becomes `inert` is released at the end of the render; it goes to `<body>`). Never steals focus |
 | `createUiTooltip(props?, ...children)` | Props: `content` (what the hint shows), `placement`; the children are the target. `aria-describedby` is put on the **first element child** (the element that takes focus; a value you set there is kept and the tooltip id appended), or on the wrapper `<span>` when the children are text only. Shown on hover or when focus enters the wrapper (keyboard `Tab` included), dismissed when focus leaves, on mouseleave, and on `Escape` — also when it was shown by hover alone. FACT below. `placement: 'auto' \| 'top' \| 'bottom' \| 'right' \| 'left'`, `'auto'` picks a side that fits the viewport. One tooltip part serves any number of targets (FACT below) |
 | `createPopover(props?, ...children)` | Generic popover, not a menu: a click inside does not close it; body content's semantics are entirely up to you. It has no place on the page and opens like a menu: `openAt(element)` under the app's button (the same button closes it), or `openAt(point)`. The app's button carries `aria-expanded`. Opened from an element, the body is never narrower than that element, nor than `10em`. `open` and `onOpenChange(next)` as for `createMenu`. Shares `openAt`, position-flip logic and the exclusive-open registry with `createMenu` |
 
@@ -2427,7 +2429,7 @@ uiButton(
 uiButton({ 'aria-expanded': String(s.filter.open), onclick: (e) => s.filter.openAt(e.currentTarget) }, 'Filter'),
 ```
 
-- `openAt(button)` does what the part's own button did: the menu or popover opens under the
+- `openAt(button)` makes it work as the button of the menu: the menu or popover opens under the
   button (above it when it does not fit below and there is more room above), the same button closes it, a press on that button does
   not count as a press outside, and closing with `Escape` or an item puts the focus back on it. A
   popover is never narrower than the button.
@@ -2443,8 +2445,8 @@ uiButton({ 'aria-expanded': String(s.filter.open), onclick: (e) => s.filter.open
 If no `TabItem` in `items` has a `children` field, `createUiTabs` renders only the tab list
 (no `tabpanel`, and no `aria-controls` on the tab buttons) — for segmented-control-style
 usage where selecting a tab doesn't reveal an associated content panel. If even one item in
-`items` has `children`, the panel is rendered for every item (items without `children` simply
-show an empty panel when active).
+`items` has `children`, the panel is drawn whichever tab is selected (an item without
+`children` shows an empty panel).
 
 **Aligning the tabs in the bar.** `.ric-tabs` is `width: 100%` and `.ric-tabs__bar` is a flex row
 that fills it, with the tabs at the start. To centre them, set it on the bar in app CSS after
@@ -2723,7 +2725,7 @@ bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body
 
 | Component | Notes |
 |---|---|
-| `uiMdPre(props?, ...children)` | Renders a practical Markdown subset (headings, bold/italic, inline code, fenced code blocks with `` ``` ``/`~~~`, bullet and ordered lists with a `start` attribute, blockquotes, tables with alignment, horizontal rules, links, images) to a `RicNode` tree — no external parser dependency. `href` values with a `javascript:`/`data:`/`vbscript:` scheme (case-insensitively, after stripping control characters) are rendered without an `href` attribute at all; every other scheme (including custom ones like `app://`) passes through unmodified — this is a blocklist, not a whitelist, by design. Not supported: emphasis with `_`, `+` as a bullet, nested lists (they become one level), inline code between two or more `` ` ``, a title after an image address; the separator line of a table needs two `-` or more in each column. A fence closes with at least as many `` ` `` or `~` as it began with. `transformText(str)` post-processes plain-prose text nodes only (never code); `transformImageSrc(src, alt)` rewrites image sources before they're used. Both hooks fall back to the untransformed input if they throw or return the wrong type — a broken hook degrades the rendered output, it does not break the page. Each of these cases logs `console.error` |
+| `uiMdPre(props?, ...children)` | Renders a practical Markdown subset (headings, bold/italic, inline code, fenced code blocks with `` ``` ``/`~~~`, bullet and ordered lists with a `start` attribute, blockquotes, tables with alignment, horizontal rules, links, images) to a `RicNode` tree — no external parser dependency. `href` values with a `javascript:`/`data:`/`vbscript:` scheme (case-insensitively, after stripping control characters) are rendered without an `href` attribute at all; every other scheme (including custom ones like `app://`) passes through unmodified — this is a blocklist, not a whitelist, by design. Not supported: emphasis with `_`, `+` as a bullet, nested lists (they become one level), inline code between two or more `` ` ``, a title after the address of a link or an image; the separator line of a table needs two `-` or more in each column. A fence closes with at least as many `` ` `` or `~` as it began with. `transformText(str)` post-processes plain-prose text nodes only (never code); `transformImageSrc(src, alt)` rewrites image sources before they're used. Both hooks fall back to the untransformed input if they throw or return the wrong type — a broken hook degrades the rendered output, it does not break the page. Each of these cases logs `console.error` |
 | `uiCodePre(props?, ...children)` | `<pre><code>` for a code string or (`obj` prop) a `JSON.stringify`'d object. Its background is the text color at 8% over the page, and its text is the page's text, so it follows every palette. If `window.hljs` (highlight.js) is present, output is syntax-highlighted; if not, one `console.warn` per session explains how to enable it, and plain text is shown |
 
 **Unknown fence languages.** `uiMdPre` (the language after `` ``` ``), `uiCodePre` (`lang`) and
@@ -2777,7 +2779,7 @@ those of a `<section>`. Anything else is an error, so `uiButton({ varient: 'prim
 
 Also a part (§6). Builds a parameter panel from a `data` object in three
 tiers: `data` alone infers a row per property from its runtime type (Tier 1); `keys`
-overrides individual rows or folders by property name (Tier 2); `rows`/a folder's
+overrides individual rows or folders by property name, and `false` hides one (Tier 2); `rows`/a folder's
 `keys[k].rows` append hand-built `RicNode`s (Tier 3).
 
 ```js
@@ -2952,7 +2954,7 @@ the changelog as breaking.
 - **Attributes that are part of the API**: `data-ricdom-role="portal"` on the container of the floating
   parts (§7) and `data-ricdom-role="styles"` on the injected `<style>` (§9), `data-ricdom-theme` (§8),
   `data-ricdom-tweak-key` (§10.6). No other element of a component has a `data-ricdom-role`. The other
-  `data-ricdom-` attributes (`data-ricdom-visible`, `data-ricdom-tooltip-site`) are internal: to see
+  `data-ricdom-` attributes (for example `data-ricdom-visible`, `data-ricdom-tooltip-site`) are internal: to see
   whether something is open, use the `--open` classes.
 
 ---
@@ -3047,8 +3049,8 @@ app.md.value = '';     // changes it
   To keep the text in your state instead:
   `value: (s) => s.body, onValueChange: (next) => { app.body = next; }`. `oninput` is still an event
   of the `<textarea>`; it is called after `value` has changed.
-- **While the field has the focus, a render does not write its text** (§2, the editing guard), so an
-  assignment to `value` shows when the focus leaves, as in `uiTextarea`. This is also why a render
+- **While the field has the focus, a render does not write its text** (§2.4, the editing guard), so an
+  assignment to `value` shows at the first render after the focus has left, as in `uiTextarea`. This is also why a render
   during an IME composition does not break it.
 - It takes no children. Props it does not know go to the `<textarea>`, so an unknown name is
   not reported by the development build (§6).
@@ -3170,8 +3172,7 @@ Chromium fires `input` events while an IME composition is still in progress (not
 `compositionend`), so the mirror already tracks composing text through the ordinary
 `input`-triggered sync — `createUiMdEditor` does not add any composition-specific freezing or
 buffering logic. The `compositionend` handler exists only as a cheap extra safety net (one
-more synchronous rebuild once composition finishes), matching `uiTextarea`'s own existing
-IME caveat (§10.1) about controlled `value`/`oninput` and IME confirmation timing. As
+more synchronous rebuild once composition finishes). As
 documented in §2's core FACT on `on*` handling, this handler is wired with
 `textarea.addEventListener('compositionend', …)` — not an `oncompositionend` prop —
 because browsers expose no IDL handler attribute for this event; a consumer-supplied

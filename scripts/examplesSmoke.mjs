@@ -11,7 +11,7 @@
 //   - 全ページ: console error / pageerror が 0 件
 //   - examples/*.html (アンダースコア始まり以外): `button[aria-haspopup]` を順にクリックして
 //     開いた menu/dialog (ボタンに付いていれば popover も) の本体 rect が viewport 内、Escape で閉じる
-//   - サンプル (NN-*.html): #ricdom-nav にテーマ <select> (7 択) と言語 <select> (2 択)、
+//   - サンプル (NN-*.html): #ricdom-nav にテーマ <select> (auto を入れて 8 択) と言語 <select> (2 択)、
 //     Source ボタンでソースのダイアログが開く、言語/テーマの切替が反映される
 //   - _samples.js の一覧と NN-*.html が 1 対 1 で一致する
 //   - tutorial.html: en / ja の両方で h2 が 5 個以上、ライブデモの iframe が 3 個以上で中身が動いている

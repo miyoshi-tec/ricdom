@@ -188,11 +188,11 @@
 
       // ── uiIcon ──
       // uiIcon(data, options). `size` is a number (pixels) or a CSS length; without it the icon
-      // is 1em, so it is as tall as the text it sits in.
-      // uiIcon(データ, オプション)。`size` は数値 (ピクセル) か CSS の長さです。省略すると 1em、
-      // つまり周りの文字と同じ高さになります。
+      // is 1em wide and one line high, so it fits into a line of text.
+      // uiIcon(データ, オプション)。`size` は数値 (ピクセル) か CSS の長さです。省略すると、幅は 1em、
+      // 高さは 1 行分で、文字の行にそのまま収まります。
       h2({ class: 'section' }, 'uiIcon'),
-      p({ class: 'note' }, t('size sets the size. Without it, an icon is as tall as the text around it.', { ja: 'size で大きさを決めます。省略すると、周りの文字と同じ高さになります。' })),
+      p({ class: 'note' }, t('size sets the size. Without it, an icon follows the size of the text around it.', { ja: 'size で大きさを決めます。省略すると、周りの文字の大きさに合います。' })),
       div(
         { class: 'demo' },
         U.uiIcon(ICONS.info, { size: 16 }),

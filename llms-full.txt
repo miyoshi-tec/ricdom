@@ -63,7 +63,7 @@ Start from this page. Order: the stylesheet, then your CSS; `ricdom.iife.js`, th
 | `ricdom-ui.css` | | the styles of all components, 6 KB gzipped |
 | `ricdom-md-editor.iife.js` | `ricdomMdEditor` | optional Markdown textarea (§8.6) |
 
-- These files are the development build: the same behaviour as the production build, plus warnings in the console about common mistakes. Every message starts with `ricdom: `; §13 lists them. Write and test with these files until the console shows no `ricdom: ` message.
+- These files are the development build: the same behaviour as the production build, plus warnings in the console about common mistakes. Every message starts with `ricdom: `; §13 explains the common ones. Write and test with these files until the console shows no `ricdom: ` message.
 - To publish, add `.min` to each script name: `ricdom.iife.min.js` (5.3 KB gzipped), `ricdom-ui.iife.min.js` (24 KB gzipped), `ricdom-md-editor.iife.min.js`. Nothing else changes. The `.min` files do not print the warnings.
 - Always write `ricdom@2.0.0-alpha.60` in the URL. During the alpha `ricdom@2` does not resolve, and `ricdom@latest` would change under your app.
 - `ricdom/icons` has no `<script>` build. Copy the icon data you need from §8.5.
@@ -252,7 +252,7 @@ div(
 ```
 
 - Changing `key` (or the tag) on purpose builds a new element. That restarts a CSS animation or resets an element.
-- When siblings appear or disappear, the keyed ones that stay are not touched. An element whose place among its siblings changes is taken out of the document and put back: it is the same element and keeps focus. In a browser without `Element.moveBefore` (Safari), and everywhere for the one element that has the focus in it, its scroll position goes back to 0 and a text composition (IME) in it ends.
+- When siblings appear or disappear, the keyed ones that stay are not touched. An element whose place among its siblings changes is moved: it is the same element and keeps focus. In a browser without `Element.moveBefore` (Safari), and everywhere for the one element that has the focus in it, its scroll position goes back to 0 and a text composition (IME) in it ends.
 
 ### Inputs and focus
 
@@ -344,9 +344,9 @@ createApp('#app', {
 - `{ ...s.rename }` is a copy of the props: the ones you gave, and the values the component changes by itself (those with an `onXChange`: `open`, `value`, `size`, `openFolders`), which are there from the start. A prop you did not give is `undefined`, even if the component has a default: give the props you read (`createTheme({ palette: 'light' })`). Not the children, not the methods. A shallow copy: assigning to it changes nothing, but an array in it is the component's own array; do not change it in place (`push`), assign a new one.
 - Several props: assign one after the other, `s.rename.title = 'x'; s.rename.open = true;`. They make one draw. `onOpenChange` is called at the assignment of `open`, so assign the prop that has an `onXChange` last.
 
-**3. A value stays as it was when you gave it. A function is called at every draw; a closed component does not call the functions of its content.** Every prop except the `on…` handlers, and every child, can be a function `(s) => …`; it gets the app's state. Content that shows state must be a function. In the example above, `bindInput(s, 'name')` without `(s) =>` would not even have an `s`; and `title: 'Rename ' + state.name` would keep the first name forever, while `title: (s) => 'Rename ' + s.name` follows it.
+**3. A value stays as it was when you gave it. A function is called at every draw; a closed component does not call the functions of its content.** Every prop except the `on…` handlers and the `open` of a menu or popover, and every child, can be a function `(s) => …`; it gets the app's state. Content that shows state must be a function. In the example above, `bindInput(s, 'name')` without `(s) =>` would not even have an `s`; and `title: 'Rename ' + state.name` would keep the first name forever, while `title: (s) => 'Rename ' + s.name` follows it.
 
-**4. When the user changes something, the component changes its own prop and calls `onXChange(next, detail)`.** `x` is `open`, `value` or `size`. `detail` is an object, the same for every component: `detail.reason` is `'user'`, or `'api'` when your code changed it (rule 2). A dialog says what was used in place of `'user'` (`'close-button'`, `'escape'`, `'overlay'`); an accordion adds `detail.key`, a tweak panel `detail.path`.
+**4. When the user changes something, the component changes its own prop and calls `onXChange(next, detail)`.** `x` is `open`, `value`, `size` or `openFolders`. `detail` is an object, the same for every component: `detail.reason` is `'user'`, or `'api'` when your code changed it (rule 2). A dialog says what was used in place of `'user'` (`'close-button'`, `'escape'`, `'overlay'`); an accordion adds `detail.key`, a tweak panel `detail.path`.
 
 The component holds the value, and you read it where you need it: `s.tabs.value === 'chart'` in `render`, `app.split.size` when you save. Your state needs no copy of it, and no handler to keep a copy up to date: `createUiTabs({ value: 'list', items })` is all. Only when your state must decide (the same value is also changed from other places), give the prop as a function and write the state in the handler; then the component never changes it by itself:
 
@@ -370,7 +370,7 @@ The same names in every component:
 | `open` (`true` / `false`) | shown or hidden. A menu and a popover open with `openAt(element or point)`; `open = false` closes them | dialog, menu, popover, collapse box, the side area of the splitter |
 | `value` | what is selected | tabs (one key), accordion (array of the open keys) |
 | `size` | px | splitter |
-| `onOpenChange`, `onValueChange`, `onSizeChange` | called with the complete new value | the same |
+| `onOpenChange`, `onValueChange`, `onSizeChange` | called with the complete new value | the same, except the collapse box (only your code changes its `open`) |
 | `placement` | on which side | tooltip, splitter |
 | `variant` | the kind of look | `uiButton`, `uiText`, tabs, `toast.show` |
 | `items: [{ key, label, children }]` | sections | tabs, accordion |
@@ -429,7 +429,7 @@ Conventions:
 - `uiCheckbox`, `uiRange`, `uiColor` and `createUiMdEditor` have a box around the field: `class`, `style`, `key` and `title` go to the box, everything else (`id`, `aria-label`, `ref`, `name`, `onclick`, …) to the field itself. `uiRadiobutton` has several fields: handlers go to each of them, the other attributes to the box, a `role="radiogroup"` (`aria-label` names the group); one option takes attributes like a checkbox. `title` is a hint for the mouse: name a checkbox without text with `aria-label`. Give a slider or color picker its name with a label around it, `label('Volume', bindRange(s, 'volume'))`, or with `aria-label`.
 - `uiInput`, `uiTextarea` and `uiSelect` are the `<input>`, `<textarea>` and `<select>` themselves, so `id` with `uiText({ variant: 'label', for: id }, …)` names them.
 - A component with "children" takes the content as arguments. The others take props only.
-- In the types of the `create…` components, every prop except the `on…` handlers, and every child, can also be a function `(s) => …` that returns that type (§6, rule 3). It is called at every draw. The content of a closed component is not drawn and its functions are not called (§8.3, closed content).
+- In the types of the `create…` components, every prop except the `on…` handlers and the `open` of a menu or popover, and every child, can also be a function `(s) => …` that returns that type (§6, rule 3). It is called at every draw. The content of a closed component is not drawn and its functions are not called (§8.3, closed content).
 - A value prop always needs its handler, as with plain inputs.
 - For CSS and tests, the outermost element of a component has the class `.ric-` + its name (`uiButton` → `.ric-button`, `createUiTweakPanel` → `.ric-tweak-panel`, `createMenu` → `.ric-menu`); inside it `__name` (`.ric-dialog__title`, `.ric-tabs__tab`, `.ric-toast__item`), kinds and states `--name` (`.ric-button--primary`, `.ric-dialog--open`, `.ric-tabs__tab--active`). SPEC.md §11 lists them all.
 
@@ -686,7 +686,7 @@ What you give in `render` counts for that draw at that place. A prop that you le
 
 ### 8.4 Menu and popover
 
-**`createMenu(props?, ...children)`**: a menu, a list of commands. Every child is a menu item, normally a `uiButton` with `variant: 'ghost'`. Arrow keys, Escape, clicks outside and scrolling are handled; choosing an item closes it. It has no place on the page: a button of yours opens it with `s.menu.openAt(e.currentTarget)`, below that button (above if there is no room); the same button closes it, and closing puts the focus back on it. Give that button `'aria-haspopup': 'menu'` and `'aria-expanded'`.
+**`createMenu(props?, ...children)`**: a menu, a list of commands. Every child is a menu item, normally a `uiButton` with `variant: 'ghost'`. Arrow keys, Escape, clicks outside and scrolling are handled; choosing an item closes it. It has no place on the page: a button of yours opens it with `s.menu.openAt(e.currentTarget)`, below that button (above if there is no room); the same button closes it, and closing it with that button, Escape or an item puts the focus back on it. Give that button `'aria-haspopup': 'menu'` and `'aria-expanded'`.
 
 ```js
 createApp('#app', {
@@ -897,7 +897,7 @@ createApp('#app', {
 `TweakPanelProps`:
 - `title?: RicNode`
 - `data?: Record<string, unknown>` — the object to edit. Give a function, `(s) => s.params`, so that it is the object in the state at every draw
-- `keys?: TweakKeys` — changes to single rows, by property name (`TweakKeys` = `Record<string, TweakKeyOverride>`)
+- `keys?: TweakKeys` — changes to single rows, by property name (`TweakKeys` = `Record<string, TweakKeyOverride | false>`); `false` hides the row or folder
 - `rows?: RicNode[]` — your own rows after the generated ones
 - `width?: number | string`
 - `style?: StyleValue`
@@ -962,7 +962,7 @@ const app = createApp('#app', {
 | Name | Meaning |
 |---|---|
 | `injectStyles(doc?)` | adds the component styles to the page. Only if you cannot use the `<link>` |
-| `Component<P, C>`, `Host`, `Part` | types for writing your own stateful component: a function with `attach(host)` and, if needed, `dispose()` and `renderPortal()`. Put on the first level of the state, the app calls `attach`. `host.notify()` requests a draw; `host.rendering` is `true` while `render` runs. The types of the components are `DialogInstance`, `TabsInstance`, `ThemeInstance`, `AccordionInstance`, `PopoverInstance`, `SplitterInstance`, `TooltipInstance`, `TweakPanelInstance`, `MdEditorInstance`, … |
+| `Component<P, C>`, `Host`, `Part` | types for writing your own stateful component: a function with `attach(host)` and, if needed, `dispose()` and `renderPortal()`. Put on the first level of the state, the app calls `attach`. `host.notify()` requests a draw; `host.rendering` is `true` while the app draws (`render`, and `renderPortal()` of the components). The types of the components are `DialogInstance`, `TabsInstance`, `ThemeInstance`, `AccordionInstance`, `PopoverInstance`, `SplitterInstance`, `TooltipInstance`, `TweakPanelInstance`, `MdEditorInstance`, … |
 
 ## 9. Design and layout
 
@@ -1162,7 +1162,7 @@ animated(() => { app.rows = [...app.rows].reverse(); });
 - The content of a dialog, menu, popover, collapse box and accordion item is built the first time it opens and stays in the page while it is closed. Your CSS may animate it: `.line { animation: rise var(--ric-duration) var(--ric-easing) backwards; }` plays each time the dialog opens.
 - `@media (prefers-reduced-motion: reduce)` is built in: `ricdom-ui.css` sets `--ric-duration` to `0s` everywhere under it, so the components open and close without moving; the busy `uiProgress()` shows still diagonal stripes and a spinning icon stands still, faded around its circle (nothing blinks). Write nothing for them. Motion you wrote with `var(--ric-duration)` stops too, view transitions with the CSS above included. A time of your own (`animation: pop 450ms`, `infinite`, `el.animate`) is yours to stop: `@media (prefers-reduced-motion: reduce) { .badge { animation: none; } }`, or `if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate(…)`.
 - A closing animation that ends in `display: none` needs a browser that animates `display` (Chrome and Edge 117, Safari 17.4; not Firefox, 141 included). In other browsers a dialog, menu, popover or tooltip disappears at once when it closes, and so does your own element hidden with `display … allow-discrete`. The opening animation still plays, and the state, `inert` and the focus are the same. A collapse box, an accordion and a splitter do not use `display` and close with the animation in every browser.
-- When a keyed list changes its order, some elements are moved in the DOM. In browsers with `Element.moveBefore` (Chrome and Edge 133, Firefox 144) their CSS animations and transitions continue. In Safari, in older browsers, and for the one element that contains the keyboard focus, they restart. Where that matters, place moving things with `transform` instead of changing their order.
+- When a keyed list changes its order, some elements are moved in the DOM. In browsers with `Element.moveBefore` (Chrome and Edge 133, Firefox 144) their CSS animations and transitions continue. In Safari, in older browsers, and for the one element that contains the keyboard focus, the animations restart and the transitions jump to their end. Where that matters, place moving things with `transform` instead of changing their order.
 
 ## 11. TypeScript
 
@@ -1901,6 +1901,6 @@ await browser.close();
 | components without styles | `ricdom-ui.css` is missing. Without colors only: there is no `createTheme` in the state |
 | `uiMdPre and uiCodePre highlight the syntax when window.hljs…` | only a notice: highlight.js is not loaded, code is shown without colors |
 | `DataCloneError`, `An object could not be cloned` | a value read through `s` was passed to `structuredClone`, `postMessage` or Electron IPC (§4) |
-| the screen does not change, no message | the `.min` files do not warn. Load the files without `.min` |
+| the screen does not change, no message | an assignment to a deep place, `s.items[0].done = true`: no build reports it. Assign a new object (§4). Or the `.min` files are loaded, which do not warn: load the files without `.min` |
 | a field does not clear after Enter | it has focus (§5): set the element's `value` too |
 | `Cannot access '…' before initialization` | a `const` below `createApp` |

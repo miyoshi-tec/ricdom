@@ -21,7 +21,7 @@ Useful scripts:
 |---|---|
 | `npm run typecheck` | `tsc --noEmit` — type-check everything, including tests |
 | `npm test` | Unit tests (Vitest, jsdom). A test that prints a `console.warn` or `console.error` it did not capture fails (`tests/_helpers/setupUnit.ts`) |
-| `npm run test:browser` | Real-browser tests (Vitest browser mode, Playwright/Chromium) — runs `npm run build` first |
+| `npm run test:browser` | Real-browser tests (Vitest browser mode, Playwright) — runs `npm run build` first. Chromium by default; `RICDOM_TEST_BROWSER=firefox` or `webkit` selects another browser (install it first: `npx playwright install firefox webkit`) |
 | `npm run check:i18n` | Checks that every `t()` string of the docs site and the samples has a Japanese entry |
 | `npm run test:examples` | Builds the docs site and opens every page and sample in headless Chromium (see [Docs site](#docs-site)) |
 | `npm run check:llms` | Checks the documents for AI (`llms.txt`, `llms-full.txt`): they match their sources and every code example in them runs in headless Chromium |
@@ -64,8 +64,8 @@ opening a PR — CI runs all of them.
 - **Unit tests** (`tests/**/*.test.ts`, jsdom) cover logic that doesn't depend on real
   layout: reactivity, diffing, component props/ARIA attributes, type-level contracts
   (`expect-type`).
-- **Browser tests** (`tests/browser/**/*.test.ts`, Playwright/Chromium via Vitest browser
-  mode) cover anything that needs a real layout engine or real browser behavior: focus
+- **Browser tests** (`tests/browser/**/*.test.ts`, Playwright via Vitest browser mode; CI runs
+  them in Chromium, Firefox and WebKit, and all three must pass) cover anything that needs a real layout engine or real browser behavior: focus
   trapping, drag interactions, scrollbar CSS, IIFE smoke tests, `requestAnimationFrame`
   backstop timing.
 

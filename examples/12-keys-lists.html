@@ -27,14 +27,14 @@
   1. Reordering: without `key`, elements stay where they are and only their content is rewritten;
      with `key`, each element travels with its item.
   2. Changing one item: assign a new item object (s.items[0] = …) so that ricdom notices.
-  3. The development build of ricdom prints a warning for the mistakes shown here. This page loads
-     that build and shows the warnings at the bottom.
+  3. The development build of ricdom prints a warning when two siblings have the same key. This page
+     loads that build and shows the warnings at the bottom.
 
   12 リストと key: リストが変わるとき、実際の DOM 要素に何が起きるかを確かめます。
   1. 並べ替え: `key` が無いと、要素は動かず中身だけが書き換わります。`key` があると、要素は項目と一緒に動きます。
   2. 項目 1 つの変更: ricdom が気づけるように、新しい項目のオブジェクトを代入します (s.items[0] = …)。
-  3. ricdom の開発用ビルドは、ここで見せる間違いに警告を出します。このページはそのビルドを読み込み、
-     警告をページの下に表示します。
+  3. ricdom の開発用ビルドは、兄弟に同じ key が 2 つあると警告を出します。このページはそのビルドを
+     読み込み、警告をページの下に表示します。
 -->
 <main>
   <div id="app"></div>
@@ -194,9 +194,9 @@
           t('Toggle the first item (new object)', { ja: '先頭の項目を切り替える (新しいオブジェクト)' }),
         ),
         // The mistake: the data changes, but nothing is redrawn until something else causes a
-        // render. The development build reports it in the log below.
+        // render. No warning says so: ricdom does not see an assignment this deep.
         // 間違いの例: データは変わりますが、ほかの何かが描き直しを起こすまで画面は変わりません。
-        // 開発用ビルドは、これを下のログに報告します。
+        // 警告は出ません。この深さの代入は、ricdom には見えないからです。
         U.uiButton(
           {
             onclick: () => {

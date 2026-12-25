@@ -110,13 +110,9 @@ export const bindInput = ((s: Record<PropertyKey, unknown>, key: PropertyKey, op
   <S extends object, K extends KeyOfType<S, string>>(s: S, key: K, options?: BindInputOptions<{ type?: TextType }>): RicNode;
 };
 
-// IME 注意は v1 継承。
 /**
  * uiTextarea を state と双方向バインドする。
  *   bindTextarea(s, 'memo', { autoResize: { minRows: 2, maxRows: 8 } })
- *
- * ⚠️ IME 注意: controlled な textarea では IME 確定前に value が上書きされる場合が
- *   ある。日本語入力中心の場面では onchange 方式を検討すること。
  */
 export const bindTextarea = <S extends object, K extends KeyOfType<S, string>>(
   s: S,

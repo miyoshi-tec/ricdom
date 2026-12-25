@@ -560,7 +560,7 @@
   // in it. s.chatPane.scrollToBottom() jumps to the end once, at the start; after that the pane
   // follows by itself, and only while the reader has not scrolled away.
   // When the Endpoint or the Model is missing, nothing is sent: s.settingsDlg.open = true
-  // opens the settings instead. Outside render, calling a component with props changes it.
+  // opens the settings instead. Outside render, a component is changed by assigning to its props.
   // "Stop" aborts the signal, which makes either function above reject with an 'AbortError'. That
   // is not shown as an error, and the text received so far stays in the conversation.
   // ── 送信 ──
@@ -569,7 +569,7 @@
   // かけらがいくつ届いても、ricdom が描くのは 1 回です。s.chatPane.scrollToBottom() は、最初に 1 回だけ末尾へ移動します。
   // そのあとはペインが自分で追従し、読み手がスクロールして離れている間は追従しません。
   // Endpoint か Model が足りないときは、何も送らず、s.settingsDlg.open = true で設定を開きます。
-  // render の外で部品に props を渡して呼ぶと、部品が変わります。
+  // render の外では、部品の指定に代入して変えます。
   // 「止める」は signal を中断します。すると、上のどちらの関数も 'AbortError' で失敗します。
   // これはエラーとして表示せず、そこまでに届いた文章は会話に残します。
   const send = async (s) => {

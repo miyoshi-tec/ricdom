@@ -12,7 +12,7 @@ const pkgVersion = (JSON.parse(readFileSync(new URL('./package.json', import.met
 // 実ブラウザのテスト (browser プロジェクト) を走らせるブラウザ。環境変数 RICDOM_TEST_BROWSER で
 // chromium / firefox / webkit を選ぶ。無ければ chromium (手元の `npm run test:browser` と CI の
 // 本番の job はこれまでどおり Chromium)。CI の Firefox と WebKit の job (.github/workflows/ci.yml の
-// browser-others、失敗しても全体は赤にしない) がこの変数を渡す。
+// browser-others。落ちると全体も赤になる) がこの変数を渡す。
 // 知らない名前は黙って Chromium で走らせず、ここで止める (別のブラウザで通ったと誤解しないため)。
 const TEST_BROWSERS = ['chromium', 'firefox', 'webkit'] as const;
 type TestBrowser = (typeof TEST_BROWSERS)[number];

@@ -278,7 +278,7 @@ two-way case. Add the UI package:
 Put the `ricdom-ui.css` `<link>` **before your own stylesheet**. The sheet is a base layer:
 it styles inputs, textareas, buttons and selects too (every control has
 `font: inherit`, so they follow your page's font — see SPEC §10.1;
-`.ric-select { width: 100% }`, …) at single-class specificity, so an app rule of the same
+`.ric-select { inline-size: 100% }`, …) at single-class specificity, so an app rule of the same
 specificity wins only if it comes later. That includes the colors under the pointer: a button with
 your own `background` keeps it there, and `.my-button:hover { … }` changes it (SPEC §9).
 `injectStyles()` appends a `<style>` at the end of
@@ -475,8 +475,8 @@ createApp(
 );
 ```
 
-This works for the children, for every prop except the `on…` handlers, and for the `label` and
-`children` of an entry of `items` (tabs, accordion). It is plain JavaScript: a value is evaluated where
+This works for the children, for every prop except the `on…` handlers and the `open` of a menu or a
+popover, and for the `label` and `children` of an entry of `items` (tabs, accordion). It is plain JavaScript: a value is evaluated where
 you write it, a function when it is called.
 
 ### Rule 4: when the user changes something, the component changes its own prop and tells you
@@ -528,7 +528,7 @@ returns a part of it.)
 | `open` (`true` / `false`) | shown or hidden. A menu and a popover open at a place, so they open with `openAt(element or point)`; `open = false` closes them | dialog, menu, popover, collapse box, splitter (its side area) |
 | `value` | what is selected | tabs (one key), accordion (an array of the open keys) |
 | `size` | pixels | splitter |
-| `onOpenChange` / `onValueChange` / `onSizeChange` | called when it changes | as above. The tweak panel has `openFolders` (an array of paths) and `onOpenFoldersChange` |
+| `onOpenChange` / `onValueChange` / `onSizeChange` | called when it changes | as above, except the collapse box (only your code changes its `open`). The tweak panel has `openFolders` (an array of paths) and `onOpenFoldersChange` |
 | `placement` | on which side | tooltip, splitter |
 | `variant` | the kind of look | `uiButton`, `uiText`, tabs, and the option of `toast.show(message, { variant })` |
 | `title`, `actions`, `side`, `content` | heading and footer buttons (dialog), side area (splitter), hint (tooltip) | |
@@ -934,17 +934,18 @@ createDialog(
 `size`; you change it with `s.x.open = …` and read it as `s.x.open`; `onOpenChange` /
 `onValueChange` / `onSizeChange` tell you when it changes; and a function in its place lets
 your app's state decide (chapter 5, and
-[SPEC.md §6](SPEC.md#6-parts-and-the-component-contract)).
+[SPEC.md §6](SPEC.md#6-parts-and-the-component-contract)). Two components have no `on…Change`, because
+only your code changes them: the collapse box and the theme.
 
 **A trap when the dialog body starts with an input**: a dialog's default
 initial focus (SPEC.md §10.3.1c) can land on the first focusable element in the body, so if
-that's a `textarea`/`input`/`select`, the editing guard (§2.4's FACT) is active from the
+that's a `textarea`/`input`/`select`, the editing guard (SPEC.md §2.4) is active from the
 moment the dialog opens — a button elsewhere in the dialog that writes that field's value
 back from state will silently do nothing while the field is still focused. This bites E2E
-tests specifically: a plain `el.click()` never moves focus, so a test that opens the dialog
-and immediately `.click()`s a "reset from state" button *appears* to pass the guard (the
-field was never focused by the test), while a real user's mouse click on that same button
-does move focus away from the input first, un-blocking the write. Write the test the way a
+tests specifically: a plain `el.click()` never moves focus, so in a test that opens the dialog
+and immediately `.click()`s a "reset from state" button, the field keeps the focus and its text does
+not change, while a real user's mouse click on that same button moves the focus away from the input
+first, and the write works. Write the test the way a
 real click behaves: `resetBtn.focus(); resetBtn.click();`.
 
 `createMenu` is a list of commands: a `role="menu"` menu with arrow-key navigation built in.
@@ -978,7 +979,7 @@ createApp(
 );
 ```
 
-`Escape`, focus trapping/restoration (the focus goes back to the button), and outside-click
+`Escape`, the arrow keys, giving the focus back to the button, and outside-click
 dismissal all work without any further code on your part. Selecting a menuitem also closes the
 menu by default (pass `closeOnSelect: false` for a checkbox-style menu that should stay open).
 
@@ -1092,7 +1093,7 @@ for `spin` — the row type is inferred from the value's type (booleans → chec
 → number input, `#rrggbb`/`rgba(r, g, b, a)` strings → color picker, other strings → text, anything
 else, such as `null` or an array → read-only text; write six digits, because `#f00` shows black). Nest a plain
 object to get a collapsible folder. Override individual rows (min/max/step/options/type)
-with the `keys` prop, or append your own hand-built rows with `rows` — see
+with the `keys` prop (`false` hides the row), or append your own hand-built rows with `rows` — see
 [SPEC.md §10](SPEC.md#10-components) or `examples/10-tweak-panel.html` for the full three-tier API.
 
 A row doesn't have to come from `data`: give a `keys` entry a `get` (and optionally `set`)
@@ -1170,7 +1171,7 @@ to be found by inspection, not by running the app):
 ## 10. Markdown-colored textarea
 
 `ricdom/md-editor` is a separate, opt-in subpath — importing `ricdom/ui` alone never pulls
-it in. It gives you `createUiMdEditor`, a `uiTextarea` (§4) that
+it in. It gives you `createUiMdEditor`, a `uiTextarea` that
 colors the Markdown syntax as you type, VS Code-style:
 
 ```js
@@ -1194,7 +1195,7 @@ Here the text is in `body`: `value` is a function because it follows the state, 
 `createUiMdEditor({ value: '# Notes' })`, then read or assign `app.md.value`.
 
 The element you actually get in the DOM is a real `<textarea>` — `ref`, `onkeydown`,
-`autoResize`, everything from §4 still works unchanged, because the textarea itself sits
+`autoResize`, everything a `uiTextarea` takes ([SPEC.md §10.1](SPEC.md#101-stateless--control)) still works unchanged, because the textarea itself sits
 on top with transparent text, and a colored `<pre>` mirror behind it shows the text (see
 [SPEC.md §13](SPEC.md#13-ricdommd-editor-opt-in-subpath) for the mechanism and every FACT).
 `class`, `style` and `title` go to the box around it. Pass `highlight: 'none'` for no colors —
