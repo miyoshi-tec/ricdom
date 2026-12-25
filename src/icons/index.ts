@@ -14,8 +14,7 @@
 // 対応付けに使う。
 //
 // 帰属: 36 個のうち 23 個は Feather (MIT)、5 個は Lucide (ISC) に由来し、オリジナルは 8 個
-// (2026-12-12 に確かめた。それまでは大半をオリジナルと誤って書いていた)。アイコンごとの
-// 由来は ./sources.ts、許諾文の全文は THIRD_PARTY_NOTICES.md (リポジトリ直下) にある。
+// (2026-12-12 に確かめた)。アイコンごとの由来は ./sources.ts、許諾文の全文は THIRD_PARTY_NOTICES.md (リポジトリ直下) にある。
 
 import type { IconDescriptor } from './types.js';
 

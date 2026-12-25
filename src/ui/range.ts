@@ -26,16 +26,15 @@ export const uiRange = ({ value = 0, min = 0, max = 100, step = 1, disabled = fa
   const stepNum = Number(step) || 1;
   const turn = (ev: WheelEvent): void => {
     const target = ev.target as HTMLInputElement;
-    // 使えない欄は動かさず、ページをふつうにスクロールさせる (2.0.0-alpha.56)。ブラウザは、disabled の欄にも wheel を
+    // 使えない欄は動かさず、ページをふつうにスクロールさせる。ブラウザは、disabled の欄にも wheel を
     // 送る。引数の disabled ではなく :disabled で見るのは、外の <fieldset disabled> で使えなくなった欄も同じだから。
     // 横のホイール (deltaY が 0) も同じ。
     if (!ev.deltaY || target.matches(':disabled')) return;
     ev.preventDefault();
     // min / max に収めることと、step の刻みにそろえることは、欄に入れたときにブラウザが行う (自分で丸めない:
-    // 2.0.0-alpha.55 までは小数 6 桁に丸めていて、step 1e-7 のような細かい刻みで別の値になった)。
+    // 桁を決めて丸めると、step 1e-7 のような細かい刻みで別の値になる)。
     target.value = String((Number(target.value) || 0) + (ev.deltaY < 0 ? stepNum : -stepNum));
-    // 渡すのは target だけの物 (Event ではない)。target は本物の input なので、valueAsNumber や name も読める
-    // (2.0.0-alpha.55 までは { value } だけで、valueAsNumber は undefined だった)。
+    // 渡すのは target だけの物 (Event ではない)。target は本物の input なので、valueAsNumber や name も読める。
     oninput?.({ target } as unknown as Event);
   };
 

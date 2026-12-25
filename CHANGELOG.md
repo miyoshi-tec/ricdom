@@ -62,7 +62,7 @@ Each is printed once and says what to write. The files for publishing (`.min`) d
 
 ### Size
 
-Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,745, `ricdom-ui.iife.min.js` 25,144 → 25,328,
+Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,745, `ricdom-ui.iife.min.js` 25,144 → 25,274,
 `ricdom-ui.css` 6,187 → 6,295, `ricdom-md-editor.iife.min.js` 5,800 → 5,846.
 
 ## [2.0.0-alpha.59] — an app made in `<head>` behaves like any other; small fixes

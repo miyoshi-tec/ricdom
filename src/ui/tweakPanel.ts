@@ -14,11 +14,10 @@
 //     設計書付録 E)。開閉状態は v1 の DOM 自前管理 (`<details open>`) と違い、この部品が
 //     `path` (データのキー鎖を `.` 区切りにしたもの) をキーに JS state として保持する。
 //     閉じたパネルは createUiAccordion と同じく `inert` 属性でフォーカスと a11y ツリーから
-//     除外する (role="region" は維持。2.0.0-alpha.23 で `hidden` から変更 — CSS の
-//     `display: grid` が UA の `[hidden]` に勝つため hidden は無効だった)。
+//     除外する (role="region" は維持。`hidden` が効かない理由は accordion.ts)。
 //     folder の行は、初めて開いたときに作り、閉じても文書に残す。閉じている間は行を作らず (`get` も呼ばない)、
-//     本文の箱を島にして、閉じたときの行のまま止める (2.0.0-alpha.54、設計書 §85.5。dialog や accordion の閉じた中身と
-//     同じ、§85.4)。v1 と alpha.53 までは、閉じていても行が文書にあり、毎回の描画で今の state を描いていた。
+//     本文の箱を島にして、閉じたときの行のまま止める (設計書 §85.5。dialog や accordion の閉じた中身と
+//     同じ、§85.4)。
 //   - 開いている folder は `openFolders` (path の配列)。`onOpenFoldersChange(next, { path })` に次の状態の全体を渡す。
 //   - number 行の「編集中ガード」: v1 は `onfocus` でマーカーを付け、render 時に
 //     `document.activeElement` と突き合わせて vdom から `value` キーを落としていた
@@ -31,8 +30,8 @@
 //     欄を離れたときの min/max clamp と、欄の文字を値にそろえることは、部品固有の責務なので、この部品側に残す
 //     (規則は number 行の onblur のコメント)。
 //   - radiobutton 行の name: ブラウザは同じ `name` の radio input を 1 グループとして扱う。パネルの番号と path から
-//     作るので、行ごとに別のグループになる (2.0.0-alpha.56。それまでは v1 と同じくラベルから作っていて、別の folder や
-//     別のパネルに同じラベルの行があると、先の行の選択が画面から消えた)。
+//     作るので、行ごとに別のグループになる (ラベルから作ると、別の folder や
+//     別のパネルに同じラベルの行があるとき、先の行の選択が画面から消える)。
 //
 // 3 段階の使い方 (v1 継承):
 //   ① data だけ渡す      … 全自動 GUI 化 (値の型から UI コントロールを推論、inferTweakType)
@@ -83,7 +82,7 @@ const RGBA_COLOR_RE = /^rgba?\s*\(/;
 type TweakInferredType = 'checkbox' | 'number' | 'color' | 'text' | 'folder' | 'json';
 
 // v1 の infer_type に当たる。
-/** 行の type 明示指定が無いとき、値から UI コントロール種別を推論する (公開しない。2.0.0-alpha.57 まで公開していた)。 */
+/** 行の type 明示指定が無いとき、値から UI コントロール種別を推論する (公開しない)。 */
 export const inferTweakType = (value: unknown): TweakInferredType => {
   if (typeof value === 'boolean') return 'checkbox';
   if (typeof value === 'number') return 'number';
@@ -138,7 +137,7 @@ export interface TweakKeyOverride {
   /**
    * folder 本体の末尾に並べる自由 RicNode (Tier3 `rows` の folder 版)。パネル全体の
    * `rows` は末尾追記専用だが、これはこの folder の中の特定位置 (末尾) に置ける。
-   * folder が開いている間だけ描く (閉じている間は閉じたときのまま、2.0.0-alpha.54)。
+   * folder が開いている間だけ描く (閉じている間は閉じたときのまま)。
    */
   rows?: RicNode[];
   // 「中心距離 = module から逆算」は App-K の移行で出た例。
@@ -148,7 +147,7 @@ export interface TweakKeyOverride {
    * 宣言でき、そのとき `data` 側に同名キーが存在する必要は無い (data 由来の行の後ろに
    * 追加される。宣言順は `keys` のキー順)。get が例外を投げても render は落とさない
    * (console.error + undefined 扱い、uiMdPre の transformText と同じ方針)。
-   * folder の中の行の get は、その folder が閉じている間は呼ばない (2.0.0-alpha.54)。
+   * folder の中の行の get は、その folder が閉じている間は呼ばない。
    */
   get?: () => unknown;
   /**
@@ -208,7 +207,7 @@ interface RowArgs {
 //
 // 行の中の名前などは `[data-ricdom-tweak-key="x"] .ric-tweak-row__label` のように、クラスと組み合わせて指せる。
 //
-// 行の key (2.0.0-alpha.56): 打っている途中に、前の行が増減することがある (打った数で `keys` の行を出し分けるなど)。
+// 行の key: 打っている途中に、前の行が増減することがある (打った数で `keys` の行を出し分けるなど)。
 // 行を位置で照合すると、フォーカスのある欄がとなりの行の欄に変わり、続けて打った数が別の値に入った。
 // key があれば、欄は自分の行と一緒に動く。利用者の `rows` の key と重ならないよう、頭に印を付ける。
 const rowKey = (path: string): string => `ricdom-tweak:${path}`;
@@ -263,11 +262,11 @@ const buildRow = ({ label, value, read, set, override, path, fid }: RowArgs): Ri
         ...(min != null ? { min: String(min) } : {}),
         ...(max != null ? { max: String(max) } : {}),
         ...(step != null ? { step: String(step) } : {}),
-        // 欄を離れたとき (2.0.0-alpha.56 で書き直した)。打った数は oninput がもう値に入れているので、ここでは
+        // 欄を離れたとき。打った数は oninput がもう値に入れているので、ここでは
         //   1. 利用者が打ったときだけ、いまの値を min / max に収める (触っただけの欄の値は変えない)
         //   2. 欄の文字を、いまの値にそろえる (「-」や空の欄、set の無い計算値の行に打った字は、ここで値に戻る)
-        // 欄の文字から値を作り直さないこと。alpha.55 まではそうしていて、触っただけで undefined が min になったり、
-        // 打っている間にアプリが入れた値を古い数で上書きしたりした。比べる相手も、描いた時点の値ではなく、いまの値を読む
+        // 欄の文字から値を作り直さないこと。触っただけで undefined が min になったり、
+        // 打っている間にアプリが入れた値を古い数で上書きしたりする。比べる相手も、描いた時点の値ではなく、いまの値を読む
         // (打ってすぐ、描き直しの前に離れると、描いた時点の値は古い)。
         onblur: (ev: Event) => {
           const target = ev.target as HTMLInputElement;
@@ -413,7 +412,7 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
 
   // folder 本体の子行 + この folder 専用の Tier3 rows (末尾追記、パイロット移行の報告 #1)。
   // 行は、開いているときだけ作る。閉じている間は本文の箱を島にして、最後に開いていたときの行のまま止める
-  // (2.0.0-alpha.54、設計書 §85.5。6 部品の閉じた中身と同じ、§85.4)。閉じている間は `keys` の get も呼ばない。
+  // (設計書 §85.5。6 部品の閉じた中身と同じ、§85.4)。閉じている間は `keys` の get も呼ばない。
   // 一度も開いていない folder の行は文書に無い。入れ子の folder は、親が閉じていれば作られないので、まとめて止まる。
   const childRows = isOpen ? [...buildRows(obj, override?.keys ?? {}, path, ctx), ...(override?.rows ?? [])] : [];
 
@@ -421,7 +420,7 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
     {
       key: rowKey(path),
       class: 'ric-tweak-folder',
-      // leaf 行と同じ安定フック (dot 連結のキー鎖。alpha.23 で folder にも付与)。
+      // leaf 行と同じ安定フック (dot 連結のキー鎖)。
       'data-ricdom-tweak-key': path,
     },
     button(
@@ -449,13 +448,8 @@ const buildFolder = (path: string, label: string, obj: Record<string, unknown>, 
         id: bodyId,
         role: 'region',
         'aria-labelledby': headerId,
-        // 閉じた folder は inert でフォーカス (Tab) と a11y ツリーから除外する (createUiAccordion
-        // と同じ、2.0.0-alpha.23 App-M 報告)。以前の `hidden` は、CSS の
-        // `.ric-tweak-folder__body { display: grid }` (grid-template-rows のクローズ
-        // アニメーション用) が UA の `[hidden] { display: none }` に勝つため無効で、閉じていても
-        // 中の input が Tab でフォーカスされ AX ツリーにも残っていた。inert は描画に影響しない
-        // ので、アニメーションは従来どおり動く。role="region" 自体は維持される。中の要素は高さ 0 の
-        // レイアウトボックスを持ち続けるが、inert なので操作できない。
+        // 閉じた folder は inert でフォーカス (Tab) と a11y ツリーから除外する (`hidden` が効かない理由と、
+        // 動きに影響しないことは accordion.ts)。
         inert: !isOpen,
       },
       div({ class: 'ric-tweak-folder__body-inner', ...(isOpen ? {} : { island: true as const }) }, childRows),

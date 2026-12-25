@@ -101,11 +101,8 @@ export const createUiAccordion: (...args: CreateArgs<AccordionProps>) => Accordi
               role: 'region',
               'aria-labelledby': headerId(key),
               // 閉じたパネルは inert でフォーカス (Tab) と a11y ツリーの両方から除外する
-              // (2.0.0-alpha.23、App-M 報告)。以前は `hidden` 属性を使っていたが、
-              // CSS 側が `.ric-accordion__body { display: grid; ... }` という author 規則を持つ
-              // (grid-template-rows のクローズアニメーション用) ため UA スタイルシートの
-              // `[hidden] { display: none }` に勝ち、hidden は何の効果も持たなかった —
-              // 閉じていても中の input が Tab でフォーカスされ、AX ツリーにも残っていた
+              // (App-M 報告)。`hidden` 属性は効かない: CSS 側の `.ric-accordion__body { display: grid; ... }`
+              // (grid-template-rows の閉じる動き用) が、UA スタイルシートの `[hidden] { display: none }` に勝つ
               // (Chromium 140/154 で実測)。inert は描画 (display / 高さ 0 のアニメーション) に
               // 影響せず、フォーカスと AX だけを除外する。role="region" 自体は維持される。
               // 中の要素は高さ 0 のレイアウトボックスを持ち続けるが、inert なので操作できない。

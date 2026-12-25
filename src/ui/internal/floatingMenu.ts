@@ -1,16 +1,10 @@
 // ricdom/ui 内部 — createMenu と createPopover が共有する「基準に合わせて開く浮遊面」の本体
-// (2.0.0-alpha.34、設計書 §53 のリファクタリング。外から見た動作は変えていない)。
-// 2.0.0-alpha.48 で開くボタン (trigger) を廃止し (設計書 §77)、開く入口は openAt の 1 つになった。
-//
-// 2 つの部品は、位置の計算 (popupPosition.ts) と排他 (exclusiveRegistry.ts) は共有していたが、
-// 開閉の状態と後始末を同じ名前の関数 10 個でそれぞれ持っていた。alpha.12 (外側クリックで閉じる)
-// と alpha.28 (スクロールで閉じる、高さの制限) は、同じ変更を 2 か所に入れる必要があった。
-// ここに 1 つにまとめ、部品側には「何を描くか」と部品固有の操作 (menu の矢印キー、popover の幅)
-// だけを残す。
+// (設計書 §53)。部品側に残すのは「何を描くか」と部品固有の操作 (menu の矢印キー、popover の幅) だけ。
+// 開くボタンは持たない (設計書 §77): 開く入口は openAt の 1 つ。
 //
 // ここが持つもの:
 //   - 状態: 開いている / 実測中、向き (下・上)、位置
-//   - 閉じ方: close (その場で閉じる。閉じた本体は文書に残り inert、隠すのは CSS。2.0.0-alpha.53、設計書 §85)、
+//   - 閉じ方: close (その場で閉じる。閉じた本体は文書に残り inert、隠すのは CSS。設計書 §85)、
 //     Escape と項目の選択ではフォーカスを開いた元へ戻す
 //   - 外側の操作で閉じる: pointerdown (本体・openAt の基準要素の上は除く)、
 //     基準要素を含む領域かページの scroll
@@ -129,7 +123,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   const exclusiveSelf: Exclusive = { close };
 
   // 重なりの列に入れる物。閉じたその場で列から抜けるので、閉じる動きのあいだはキーを拾わない
-  // (2.0.0-alpha.40、App-B の報告、設計書 §62)。
+  // (App-B の報告、設計書 §62)。
   const layer: Layer = {
     el: options.bodyEl,
     host: options.host,
@@ -138,7 +132,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     z: BASE_Z,
   };
 
-  // 外側の pointerdown で閉じる (light dismiss、2.0.0-alpha.12)。HTML の popover="auto" と同じく、
+  // 外側の pointerdown で閉じる (light dismiss)。HTML の popover="auto" と同じく、
   // 閉じつつ、その操作は下の要素にそのまま届く。capture で見るのは、項目側が stopPropagation()
   // していても確実に検知するため。外側クリックではフォーカスを戻さない。
   const handleOutsidePointerDown = (ev: PointerEvent): void => {
@@ -151,7 +145,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
     close();
   };
 
-  // 基準要素を含む領域 (またはページ) のスクロールで閉じる (2.0.0-alpha.28)。scroll は
+  // 基準要素を含む領域 (またはページ) のスクロールで閉じる。scroll は
   // バブリングしないので document の capture で受ける。判定は popupPosition.ts の shouldCloseOnScroll。
   const handleScroll = (ev: Event): void => {
     if (!isOpen) return;
@@ -183,9 +177,9 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   };
 
   // 位置の計算。実測前 (measuredW が undefined = 実測 render の間) は measuringLeft() で画面の
-  // 余白の位置に仮置きし、横幅の制約なしで測る (#14、2.0.0-alpha.5)。実測後は基準に揃えて
+  // 余白の位置に仮置きし、横幅の制約なしで測る (#14)。実測後は基準に揃えて
   // 画面内に収める。measuredH を渡すと、上下どちらにも入りきらないときに maxHeight で画面内に
-  // 収める (2.0.0-alpha.28)。
+  // 収める。
   // widen (popover): 測った本体が基準の要素より狭いときだけ、minWidth に要素の幅を書いて広げ、横の位置は広げたあとの幅で
   // 決める。px の決まった数と比べないのは、CSS の最小の幅 (10em) が文字の大きさで変わり、アプリの CSS でも変えられるため。
   // 要素のほうが狭いときは何も書かない (書くと CSS の最小の幅を打ち消し、本体がそれより狭くなる)。
@@ -264,7 +258,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
   };
 
   const openAt = (point: OpenAtPoint | Element | EventTarget | null): void => {
-    // 要素の形 (2.0.0-alpha.27): アプリのボタンや、行ごとの「…」ボタンを基準に開く。
+    // 要素の形: アプリのボタンや、行ごとの「…」ボタンを基準に開く。
     // 別の行の「…」を押すと、pointerdown で閉じた直後にこの click が来る。閉じたあとなので、そのまま開く。
     if (typeof Element !== 'undefined' && point instanceof Element) {
       const el = point as HTMLElement;
@@ -300,7 +294,7 @@ export const createFloatingMenu = (options: FloatingMenuOptions): FloatingMenu =
         get: () => isOpen,
         set: (next: unknown) => {
           if ((bakedDevMode ?? isDevMode()) && typeof next === 'function') console.warn(`ricdom: open of ${options.name}() must be true or false, not a function (the component keeps whether it is open). To copy it into your state, use onOpenChange.`);
-          // true には開く場所が無い (2.0.0-alpha.48 で trigger を廃止)。黙って何もしないのではなく知らせる
+          // true には開く場所が無い。黙って何もしないのではなく知らせる
           if (next === true) {
             if ((bakedDevMode ?? isDevMode()) && !isOpen) console.warn(`ricdom: ${options.name}() opens at a place: use s.key.openAt(element) or s.key.openAt({ x, y }). open = true does nothing.`);
             return;

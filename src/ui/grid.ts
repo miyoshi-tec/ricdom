@@ -1,7 +1,7 @@
 // ricdom/ui — uiGrid (設計書 §3.4 純粋関数部品)
 //
 // v1 (ric_ui/layout/ui_grid.js) の camelCase 移植。CSS grid を簡潔に書くための layout 部品。
-// gap は省くとテーマの余白 (--ric-space) の 2 倍 (CSS が決める。2.0.0-alpha.54 までは --ric-gap-md)。色・背景は持たない。
+// gap は省くとテーマの余白 (--ric-space) の 2 倍 (CSS が決める)。色・背景は持たない。
 //
 // columns/rows: number | string
 //   数値なら "1fr 1fr ... 1fr" (n 個) に展開

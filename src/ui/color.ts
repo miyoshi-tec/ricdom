@@ -10,7 +10,7 @@
 //   CSS 側で flex-direction を切り替える (.ric-color--rgba 修飾子)。
 //
 // 属性とイベントは <input> に、class・style・key・title は外の箱 <div class="ric-color"> に付ける (checkbox.ts のファイル先頭)。
-// rgba では欄が 2 つ (色と透明度) あるので、次のように分ける (2.0.0-alpha.57):
+// rgba では欄が 2 つ (色と透明度) あるので、次のように分ける:
 //   - 属性 (id・aria-*・autofocus など) は色の欄。id は 1 つにしか付けられず、<label for> が指すのも 1 つだから
 //   - イベントは両方の欄。どちらを動かしても、離れても届く。oninput と onchange が受け取る target.value は、いつも色全体の
 //     rgba(…)。欄の値をそのまま渡すと、色の欄は透明度の無い #rrggbb、透明度の欄は「0.5」になり、state に入れると色が壊れる

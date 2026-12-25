@@ -6,14 +6,14 @@
 // options: 値 (文字列・数・真偽の値)、または { value, label } の配列。値の規則は select.ts のファイル先頭。label は文字列・数値の
 // ほか RicNode (uiIcon 等) やその配列も渡せる (例: label: [uiIcon(...), ' List'])。
 //
-// 付け先 (2.0.0-alpha.57。規則は checkbox.ts のファイル先頭):
+// 付け先 (規則は checkbox.ts のファイル先頭):
 //   - グループ: 操作する要素が複数あるので、on… はそのすべて (それぞれの <input>) に付ける (color.ts の rgba と同じ)。
 //     on… のほかの属性・class・style は外の箱に付く。箱は role="radiogroup" なので、aria-label と aria-labelledby は
 //     グループの名前になる。
 //   - 選択肢 1 つずつ: uiCheckbox とまったく同じ (属性と on… は <input>、class・style・key・title は <label>)。
 //   - 同じ on… が両方にあれば、グループ → 選択肢の順に両方呼ぶ。片方を黙って捨てないため。この順なら、選択肢の関数が
 //     呼ばれた時点で、bindRadiobutton の state は新しい値になっている (bind… に渡した on… と同じ)。
-// alpha.56 までは <div> と <label> に付いていて、onfocus と onblur は届かず、onclick は文字を押すと 2 回呼ばれた。
+// <div> と <label> に付けると、onfocus と onblur は届かず、onclick は文字を押すと 2 回呼ばれる。
 //
 // checked: v1 は `checked ? 1 : 0` の numeric 変換で el.checked = val のプロパティパスを
 // 強制していたが、v2 のコアは checked を常にプロパティ代入するため (src/dom.ts の
@@ -22,7 +22,7 @@
 // ⚠️ name: ブラウザは同じ name の radio input を 1 グループとして扱い、1 つしか選ばせない。独立したグループが同じ
 //   name だと、先に描いたグループの選択が画面から消える (state はそのまま)。name は必ず別々にすること。
 //   bindRadiobutton と tweakPanel は、重ならない name を自分で付ける。それでも重なったときは、開発用で知らせる
-//   (下の checkSameName。2.0.0-alpha.56)。
+//   (下の checkSameName)。
 
 import { isDevMode } from '../devMode.js';
 import type { AttrsOf, RicNode } from '../types.js';
@@ -58,9 +58,9 @@ const labelChildren = (l: RicNode | RicNode[] | undefined): RicNode[] => {
 // 開発用: 同じ name で同じ値の radio が、同じフォーム (またはどのフォームでもない所) に 2 つあれば、グループが重なって
 // いる。描く前には分からないので、描き終わってから (microtask) 文書を見る。値も見るのは、1 つのグループの選択肢を
 // 2 か所に分けて置く使い方 (値は重ならない) を咎めないため。name ごとに 1 回。
-const toldNames = /* @__PURE__ */ new Set<string>();
 const checkSameName: (name: string, options: NonNullable<UiRadiobuttonProps<OptionValue>['options']>) => void = /* @__PURE__ */ (() => {
   if (typeof __RICDOM_DEV__ === 'boolean' && !__RICDOM_DEV__) return () => {};
+  const toldNames = new Set<string>();
   return (name, options) => {
     if (!isDevMode() || typeof document === 'undefined' || !options.length || toldNames.has(name)) return;
     const value = String(toOption(options[0]!).value);

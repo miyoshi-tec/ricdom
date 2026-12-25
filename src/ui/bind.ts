@@ -11,11 +11,7 @@
 // v2 では 7 関数とも「options を先に展開 → state から読んだ value (checkbox は checked) を後に置いて
 // 上書き不可にする」で統一する (rest スプレッド契約 A15 と同じ考え方を bind* にも適用)。
 // options に同じ名前のイベントの関数 (oninput / onchange) を渡すと、bind が値を state に入れたあとで
-// それを呼ぶ (2.0.0-alpha.49、設計書 §78)。alpha.48 までは捨てて警告していた。
-//
-// v1 の bind_color / bind_radiobutton は当初対象外だった (設計書指定の 5 関数のみ移植)が、
-// v1→v2 パリティ一括監査 (docs/V1_PARITY_AUDIT.ja.md 表 #1) で「振り分け漏れ」と判定され、
-// 2.0.0-alpha.14 で bindRadiobutton / bindColor として追加移植した。
+// それを呼ぶ (設計書 §78)。
 // radio の name の決まりは uiRadiobutton のファイル先頭に書いた。
 
 import { bakedDevMode, isDevMode } from '../devMode.js';
@@ -90,8 +86,8 @@ const onEvent =
   };
 const readValue = (t: HTMLInputElement): string => t.value;
 
-// 数の欄 (2.0.0-alpha.57): alpha.56 までは、どの type でも文字列を入れていて、数の state が 1 文字打つと文字列に変わった
-// (`s.age + 1` が '121')。いまは type: 'number' と 'range' が数を入れる。数として読めない間は、前の数を残さず NaN にする
+// 数の欄: type: 'number' と 'range' は数を入れる (文字列を入れると、数の state が 1 文字打つと文字列に変わり、
+// `s.age + 1` が '121' になる)。数として読めない間は、前の数を残さず NaN にする
 // (欄は空なのに、計算と保存が古い数のまま進むのを避ける)。調整パネルの数の行は「前の値のまま」で、ここと違う。
 // 打っている欄の文字は、コアの編集中ガード (src/dom.ts) が守る。+ 0 は「-0」を 0 にする (調整パネルの数の行と同じ)。
 /**
@@ -184,8 +180,8 @@ export const bindRange = <S extends object, K extends KeyOfType<S, number>>(s: S
   });
 };
 
-// name の既定 (2.0.0-alpha.56): 渡されたオブジェクトごとの番号を付ける。alpha.55 までは key だけだったので、
-// `s.a.kind` と `s.b.kind`、行ごとの item、2 つのアプリの同じ key が 1 つのグループになり、先の選択が画面から消えた。
+// name の既定: 渡されたオブジェクトごとの番号を付ける。key だけにすると、
+// `s.a.kind` と `s.b.kind`、行ごとの item、2 つのアプリの同じ key が 1 つのグループになり、先の選択が画面から消える。
 // state の Proxy は同じ物にいつも同じ物を返す (reactivity.ts) ので、描き直しても番号は変わらない。オブジェクトを
 // 差し替えると番号も変わるが、選択もキーの動きも続く (uiRadiobutton が checked を name より先に入れる)。
 const objectIds = /* @__PURE__ */ new WeakMap<object, number>();
@@ -195,7 +191,6 @@ const radioName = (s: object, key: PropertyKey): string => {
   return `${String(key)}-${objectIds.get(s)}`;
 };
 
-// v1 bind_radiobutton.js 継承、alpha.14 で追加移植 (経緯はファイル先頭のコメント参照)。
 /**
  * uiRadiobutton を state と双方向バインドする。選ぶと、選択肢に書いた値がそのまま state に入る。
  *   bindRadiobutton(s, 'role', { options: ['viewer', 'editor', 'admin'] })
@@ -218,8 +213,7 @@ export const bindRadiobutton = <S extends object, K extends KeyOfType<S, OptionV
   });
 };
 
-// v1 bind_color.js 継承、alpha.14 で追加移植 (経緯はファイル先頭のコメント参照)。
-// alpha モードの自動判定も v1 継承。
+// alpha モードの自動判定は v1 継承。
 /**
  * uiColor を state と双方向バインドする。
  *   bindColor(s, 'bgColor')    // state 値が hex なら hex picker

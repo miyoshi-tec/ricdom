@@ -15,8 +15,8 @@ import { checkProps, type Choices } from './internal/checkProps.js';
 import { mergeClass } from './internal/pureHelpers.js';
 import { button } from './internal/tags.js';
 
-// 'link' は v1 (ric_ui/control/ui_button.js) の正式 variant の復活 (App-B からの報告、
-// 2.0.0-alpha.8)。背景・枠・上下の余白を外したテキスト風ボタン (breadcrumb / inline link 用途)。
+// 'link' は v1 (ric_ui/control/ui_button.js) の正式 variant の復活 (App-B の報告)。
+// 背景・枠・上下の余白を外したテキスト風ボタン (breadcrumb / inline link 用途)。
 // 設計書 §20「v1 で正式 prop だったものは復活が原則」に基づき、他 variant と同じ `.ric-button--${variant}`
 // 命名規則にそのまま乗る (JS 側は class 文字列を付与するだけで済み、cssTemplates.ts 側で見た目を定義する)。
 export type UiButtonVariant = 'default' | 'primary' | 'ghost' | 'link';
@@ -26,7 +26,7 @@ export interface UiButtonProps extends AttrsOf<'button'> {
   variant?: UiButtonVariant;
 }
 
-// size ('sm' | 'md' | 'lg') は 2.0.0-alpha.55 で無くした (CSS の B 案、オーナー決定。互換の処理は持たない)。ボタンの大きさは
+// size ('sm' | 'md' | 'lg') は無い。ボタンの大きさは
 // 文字に付いてくるので、小さくするなら style の fontSize を書く。行ごと詰めるなら、行の style に fontSize と --ric-space を書く
 // (ボタン・入力欄・select がそろって小さくなる)。渡されても黙って無視しないよう、開発用のビルドで 1 回だけ知らせる
 // (ボタンは描くたびに呼ばれるので、毎回知らせると流れてしまう)。`size` は rest に残り、コアが属性として書く

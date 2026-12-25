@@ -5,7 +5,7 @@
 // まとめてグローバルに公開される (tsup.config.ts 参照)。コアのうち使う物 (component・createTag・styleToObject など) は
 // ビルドのときに ui の束に取り込むので、ui のファイルがコアのファイルを読み込むことは無い。
 
-// `version` export (v1→v2 パリティ一括監査 #3、2.0.0-alpha.14)。コア src/index.ts の
+// `version` export (v1→v2 パリティ一括監査 #3)。コア src/index.ts の
 // version と同じ理由・同じ仕組み (__RICDOM_VERSION__、tsup.config.ts / src/env.d.ts 参照)。
 // コアと ui は別々のファイルで配るので、同じ定数をここでも焼き込む (コアの export を re-export しない)。
 // コアを読み込まないページでも、ricdomUI.version を使える。

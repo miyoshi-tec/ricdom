@@ -1,6 +1,4 @@
-// ricdom/ui — createPopover (設計書 §3.4 部品契約 + §5/付録 E a11y)。2.0.0-alpha.47 までの名前は createDropdown
-// (2.0.0-alpha.48 で、中身が自由な浮かぶ箱であることを名前で表すよう改名し、開くボタン (trigger) を廃止して
-// createMenu と同じ openAt で開くようにした。設計書 §77)
+// ricdom/ui — createPopover (設計書 §3.4 部品契約 + §5/付録 E a11y、§77)
 //
 // v1 (ric_ui/popup/create_ui_popup.js) の label/icon/chevron モード (旧 create_ui_dropdown
 // 相当) を、createMenu (旧 createPopup) を menu 専用に絞った際の宿題として分離した部品
@@ -81,10 +79,10 @@ export const createPopover: (...args: CreateArgs<PopoverProps, RicNode, 'open'>)
     if (!h) return null;
     menu.syncListeners();
     const open = menu.isOpen();
-    // 閉じていても描く (2.0.0-alpha.53、設計書 §85)。閉じた本体は inert で、CSS が隠す (閉じる動きのあと display: none)
+    // 閉じていても描く (設計書 §85)。閉じた本体は inert で、CSS が隠す (閉じる動きのあと display: none)
     return [
       // overlay はアプリが見た目を付けられるように残すが pointer-events: none (cssTemplates.ts) で onclick は持たない。
-      // 外側クリックで閉じる処理は floatingMenu.ts が document で受ける (2.0.0-alpha.12)。
+      // 外側クリックで閉じる処理は floatingMenu.ts が document で受ける。
       div({ class: `ric-popover__overlay${open ? ' ric-popover__overlay--open' : ''}` }),
       div(
         {

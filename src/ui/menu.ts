@@ -1,5 +1,4 @@
-// ricdom/ui — createMenu (設計書 §3.4 部品契約 + §5/付録 E a11y)。2.0.0-alpha.47 までの名前は createPopup
-// (2.0.0-alpha.48 で、中身が命令の一覧であることを名前で表すよう改名し、開くボタン (trigger) を廃止。設計書 §77)
+// ricdom/ui — createMenu (設計書 §3.4 部品契約 + §5/付録 E a11y、§77)
 //
 // v1 (ric_ui/popup/create_ui_popup.js) を「menu に絞った」形で再設計し、a11y を新規実装する。
 // v1 との相違点:
@@ -21,7 +20,7 @@
 //   開く: アプリのボタンから s.menu.openAt(ev.currentTarget)。点に開く: s.menu.openAt(event) / s.menu.openAt({ x, y })
 //   閉じる: s.menu.open = false。画面に場所が無いので render では呼ばない。中身は作るときに渡す
 //   (state に合わせるなら関数 (s) => 項目)。開くボタンの aria-haspopup="menu" と aria-expanded はアプリが書く
-// 描くたびの仕事 (子を今の値にする・リスナーの付け外し) は renderPortal で行う (2.0.0-alpha.48、設計書 §77)。
+// 描くたびの仕事 (子を今の値にする・リスナーの付け外し) は renderPortal で行う (設計書 §77)。
 
 import { bakedDevMode, isDevMode } from '../devMode.js';
 import type { ClassValue, RicNode } from '../types.js';
@@ -42,7 +41,6 @@ export interface MenuProps {
   open?: boolean;
   /** 開いた・閉じたときに呼ばれる。`detail.reason` は `'user'` (openAt・Escape・外側を押す・項目を選ぶ、など)、アプリが `s.menu.open = false` で閉じたときは `'api'` */
   onOpenChange?: (next: boolean, detail: { reason: 'user' | 'api' }) => void;
-  // 2.0.0-alpha.3 #10 で追加。
   /**
    * menuitem の活性化 (click。button 項目なら Enter/Space は native click として発火する)
    * で自動的に閉じて開いた元へフォーカス復帰するか (APG menu button パターン、既定 true)。
@@ -57,7 +55,7 @@ export interface MenuProps {
 export type { OpenAtPoint };
 
 export interface MenuInstance extends Component<MenuProps, RicNode, 'open'> {
-  // 点に開く形は v1 v0.4.3 継承。要素を渡す形は 2.0.0-alpha.27 で追加。開く入口はこれだけ (2.0.0-alpha.48)。
+  // 開く入口はこれだけ。
   /**
    * 開く。
    * - `openAt(element)`: その要素の下端の直下 (入らなければ上端の直上) に開く。アプリの開くボタンや、
@@ -95,8 +93,8 @@ const wrapMenuItem = (node: RicNode, opts: WrapMenuItemOptions): RicNode => {
   const el = node as unknown as Record<string, unknown>;
   const role = (el.role as string | undefined) ?? 'menuitem';
   // 項目ではない子 (区切り線の role="separator"、role="group"/"none" 等) は何も付けずに素通しする
-  // (2.0.0-alpha.28、App-B の報告)。以前は項目の印・tabIndex・.ric-menu__item を一律に
-  // 付けていたため、矢印キーで区切り線にフォーカスが止まり、区切り線に項目の枠線・ホバー色が乗っていた。
+  // (App-B の報告)。項目の印・tabIndex・.ric-menu__item を付けると、
+  // 矢印キーで区切り線にフォーカスが止まり、区切り線に項目の枠線・ホバー色が乗る。
   if (!MENU_ITEM_ROLES.has(role)) return node;
   // menuitem の活性化 (click) で閉じる (#10、APG menu button パターン)。項目の onclick を
   // 先に呼んでから閉じる — consumer の onclick が `ev.stopPropagation()` していても
@@ -112,9 +110,7 @@ const wrapMenuItem = (node: RicNode, opts: WrapMenuItemOptions): RicNode => {
         opts.close();
       }
     : originalOnclick;
-  // v1 由来の `typeof el.class === 'string' ? el.class : ''` は配列/真偽値マップ形の
-  // class を黙って捨てていた (2.0.0-alpha.2、パイロット第 2 号の報告)。他部品と同じ
-  // mergeClass (internal/pureHelpers.ts) を使い、3 形態すべてを連結する。
+  // class は、他部品と同じ mergeClass (internal/pureHelpers.ts) で、3 つの書き方 (文字列・配列・真偽値の表) を連結する。
   return {
     ...el,
     role,
@@ -147,8 +143,8 @@ export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => Me
 
   // メニューの中のキー操作 (矢印・Home・End)。Escape は共有の本体が受ける。
   // native の disabled な項目はフォーカスを受けないので、巡る対象から外す。外さないと、↓ がその
-  // 項目に focus() して何も起きず「いまの位置」が進まないので、無効な項目の手前で止まる
-  // (2.0.0-alpha.36)。aria-disabled="true" の項目はフォーカスを受けるので残す (読み上げで存在が伝わる)。
+  // 項目に focus() して何も起きず「いまの位置」が進まないので、無効な項目の手前で止まる。
+  // aria-disabled="true" の項目はフォーカスを受けるので残す (読み上げで存在が伝わる)。
   const handleMenuKey = (ev: KeyboardEvent): void => {
     const items = getMenuItems().filter((el) => !el.matches(':disabled'));
     if (items.length === 0) return;
@@ -190,11 +186,11 @@ export const createMenu: (...args: CreateArgs<MenuProps, RicNode, 'open'>) => Me
     const closeOnSelect = props.closeOnSelect ?? true;
     menu.syncListeners();
     const open = menu.isOpen();
-    // 閉じていても描く (2.0.0-alpha.53、設計書 §85)。閉じた本体は inert で、CSS が隠す (閉じる動きのあと display: none)
+    // 閉じていても描く (設計書 §85)。閉じた本体は inert で、CSS が隠す (閉じる動きのあと display: none)
     return [
       // overlay はアプリが見た目を付けられるように残すが、pointer-events: none にして onclick は
       // 持たない (CSS 側、cssTemplates.ts)。外側クリックで閉じる処理と下の要素へのクリックの透過は
-      // floatingMenu.ts が document で受ける (2.0.0-alpha.12)。
+      // floatingMenu.ts が document で受ける。
       div({ class: `ric-menu__overlay${open ? ' ric-menu__overlay--open' : ''}` }),
       div(
         {

@@ -11,26 +11,24 @@
 //   - 初期フォーカスは「既に dialog 内にフォーカスがある (アプリが開いた直後に focus() した等) なら
 //     何もしない」→「[autofocus] があれば最優先」→「本文 (dialog-body) 内の最初の
 //     focusable」→「フッター (dialog-footer/actions) 内の最初の focusable」→
-//     「ヘッダの ✕ (close ボタン)」→「root」の順 (#12 で新設、App-E #4 で本文/フッター優先に
-//     変更、2.0.0-alpha.9。focusFirstElement 参照)。旧順序 (#12、2.0.0-alpha.3) は
-//     単純に「DOM 順で最初の focusable」= 常にヘッダの ✕ だった — ✕ は「閉じる」
-//     ボタンであり、開いた直後にそこへフォーカスリングが付く/スクリーンリーダーが
-//     真っ先に「閉じる」を読み上げるのは、ダイアログの主目的 (本文の確認・入力・
-//     アクション選択) と噛み合わないという報告 (App-E #4、App-D でも同種の体験報告)。
+//     「ヘッダの ✕ (close ボタン)」→「root」の順 (focusFirstElement 参照)。
+//     「DOM 順で最初の focusable」は常にヘッダの ✕ になる。開いた直後にそこへフォーカスの線が付き、
+//     スクリーンリーダーが真っ先に「閉じる」を読み上げるのは、ダイアログの主目的 (本文の確認・入力・
+//     アクション選択) と噛み合わない (App-E #4、App-D の報告)。
 //     DialogProps.initialFocus は新設しない — autofocus 属性で表現できるため、canon 1 つの
-//     方針を維持する (createFocusWhen は 2.0.0-alpha.48 で廃止、設計書 §77)。
+//     方針を維持する (createFocusWhen は廃止、設計書 §77)。
 //
 // 使い方:
 //   置く: createApp('#app', { dlg: createDialog({ title }, (s) => 本文) }, …)   render では呼ばない (画面に場所が無い)
 //   開く・閉じる: s.dlg.open = true / false   読む: s.dlg.open
 //   開くボタンはアプリが書く: uiButton({ onclick: () => { s.dlg.open = true; } }, '開く')
-//   (2.0.0-alpha.47 までの trigger は 2.0.0-alpha.48 で廃止。設計書 §77)
+//   (部品は開くボタンを持たない。設計書 §77)
 //   アプリが値を持つ: createDialog({ title, open: (s) => s.show, onOpenChange: (next) => { app.show = next; } }, 本文)
 // 描くたびの仕事 (指定と子を今の値にする・開く/閉じるの始まり) は renderPortal で行う。renderPortal は
 // アプリが描くたびに、登録された全部の部品について呼ばれるので、render の中で呼ばれなくても動く
-// (2.0.0-alpha.48、設計書 §77。それまではその場で描く関数でしていたので、描かないと開かなかった)。
+// (設計書 §77)。
 //
-// 開閉と動き (2.0.0-alpha.53、設計書 §85): 閉じた dialog も文書に残し (inert)、隠すのはブラウザに任せる
+// 開閉と動き (設計書 §85): 閉じた dialog も文書に残し (inert)、隠すのはブラウザに任せる
 // (CSS の transition と display の allow-discrete)。開閉の処理 (背景の inert・初期フォーカス・戻り先・Esc) は、
 // state が変わった描画で済ませ、動きの終わりを待たない。動きの終わりを待つ処理と、時間切れの保険は無い。
 // ほかの dialog・menu・popover と重なったときの前後とキー (Escape・Tab) は、開いた順の列が決める (internal/layerStack.ts)。
@@ -193,11 +191,9 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
       return;
     }
 
-    // 初期フォーカス優先順位 (App-E #4、2.0.0-alpha.9): 本文 → フッター → ヘッダの ✕ → root。
-    // 「DOM 順で最初の focusable」(= 常にヘッダの ✕) だった旧順序をやめ、ダイアログの
-    // 主目的である本文の操作を優先する。Tab トラップの循環順序 (allFocusables、DOM 順=
-    // [close, body..., footer...]) 自体は変更しない — 変わるのは「開いた瞬間にどこへ
-    // 置くか」だけ。
+    // 初期フォーカス優先順位 (App-E #4): 本文 → フッター → ヘッダの ✕ → root。
+    // ダイアログの主目的である本文の操作を優先する (理由はファイル先頭)。Tab で回る順は
+    // DOM 順 (allFocusables = [close, body..., footer...]) のまま。
     const bodyFirst = bodyEl ? getFocusables(bodyEl)[0] : undefined;
     if (bodyFirst) {
       bodyFirst.focus();
@@ -249,8 +245,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     const focusInside = !active || active === document.body || isStuck(active) || !!getDialogRootEl()?.contains(active);
     if (focusInside && given !== false) focusBack(layer, target);
     // 戻せなかったとき (戻す先が無い・フォーカスを受けない要素だった) も、閉じた dialog の中にフォーカスは残らない:
-    // この描画で dialog に inert が付き、描画が終わったところで app.ts が中のフォーカスを外す (dom.ts の takeInerted、
-    // 2.0.0-alpha.54。alpha.53 はここで、描画の途中で外していた)
+    // この描画で dialog に inert が付き、描画が終わったところで app.ts が中のフォーカスを外す (dom.ts の takeInerted)
     layer.returnTo = target;
     removeLayer(layer); // この dialog の中から開いた物がまだ開いていれば、戻り先 (returnTo) を引き継ぐ
     layer.returnTo = null;
@@ -330,7 +325,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
           tabIndex: -1,
           'data-ricdom-dialog-id': dialogRoleAttr,
           // width を渡すと、その幅ちょうど (画面の 90% まで)。CSS の幅の下限 (22em) と上限 (60ch) は、渡した幅には掛けない
-          // (2.0.0-alpha.55、CSS の B 案。中身で幅が決まる既定の形の、下限と上限)
+          // (CSS の B 案。中身で幅が決まる既定の形の、下限と上限)
           style: { zIndex: String(layer.z), ...(width != null ? { width: `min(${typeof width === 'number' ? `${width}px` : width}, 90vw)`, minWidth: 0, maxWidth: 'none' } : {}) },
         },
         div(

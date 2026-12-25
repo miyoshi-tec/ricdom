@@ -79,7 +79,7 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
 
   const inst = guard.part<TabsInstance, TabsProps>((bakedDevMode ?? isDevMode()) && { items: 'items', value: 'string', onValueChange: 'function', variant: { line: true, pill: true } }, (props, _children, host, given) => {
     const { items = [], variant = 'line' } = props;
-    // パネル無しモード (2.0.0-alpha.2、v1 parity — セグメントコントロール用途)。
+    // パネル無しモード (v1 parity — セグメントコントロール用途)。
     // 全 item に children が無ければ tabpanel 自体を描かず、aria-controls も省略する。
     // 1 つでも children があれば (undefined でない item が 1 つでもあれば) 従来どおり。
     const hasAnyPanel = items.some((it) => it.children !== undefined);

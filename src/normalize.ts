@@ -3,7 +3,7 @@
 // v1 (src/ricdom.js) の normalize_ric_node / normalize_style / is_json_equal /
 // normalize_children を TypeScript + camelCase + `children` 命名へ移植したもの。
 // アルゴリズム自体は v1 から変更していない (v1 踏襈)。差分:
-//   - style の正規の形は object (設計書 §3.1)。文字列も受けて object に直す (2.0.0-alpha.43、設計書 §68)
+//   - style の正規の形は object (設計書 §3.1)。文字列も受けて object に直す (設計書 §68)
 //   - ctx → children
 //   - 島は明示フラグ `island: true` (v1 は「ctx 省略」で暗黙に島だった、設計書 §3.1 判断 e)
 //   - tag は必須 (v1 は `raw_node.tag ?? 'div'` で省略時に暗黙に div 扱いだったが、
@@ -112,7 +112,7 @@ export interface NormalizedElement {
 export type NormalizedNode = NormalizedText | NormalizedInvisible | NormalizedElement;
 
 // =====================================================================
-// ノードでない子の知らせ (2.0.0-alpha.56)
+// ノードでない子の知らせ
 // =====================================================================
 //
 // 開発用のビルドは「何が来たか・どの要素の子か・直し方」を、本番用は短い 1 文を出す。調べる所は、早い順に 3 つ:
@@ -266,6 +266,5 @@ export const isJsonEqual = (a: unknown, b: unknown): boolean => {
 // =====================================================================
 
 // v1 の normalize_children 継承。入れ子の配列は何段でも展開する (RicNode の型どおり)。
-// 2.0.0-alpha.41 までは 1 段だけで、それより深い配列は無言で消えていた (設計書 §65)。
 /** raw な children 配列を平坦化し、invisible を除去する */
 export const normalizeChildren = (rawChildren: RicNode[]): RicNode[] => ((rawChildren as unknown[]).flat(Infinity) as RicNode[]).filter((child) => !isInvisibleValue(child));

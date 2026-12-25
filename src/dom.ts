@@ -59,7 +59,7 @@ const isEventHandlerKey = (key: string): boolean => /^on[a-z]/.test(key);
 // タイプ中」の入力ではなく、drift しても打鍵中の文字を消す実害が無いため。
 const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 
-// 描き直しの間だけ、「描き直しの前にフォーカスがあった要素」を覚えておく (2.0.0-alpha.38、設計書 §57)。
+// 描き直しの間だけ、「描き直しの前にフォーカスがあった要素」を覚えておく (設計書 §57)。
 // keyed の並べ替えで行が移ると、ブラウザはその中の入力欄のフォーカスを外す。その直後に属性を
 // patch するので、document.activeElement だけを見ていると、打ちかけの文字が state の値で
 // 上書きされる (state が打鍵に追いついていない入力欄)。フォーカスは描き直しの後で app.ts が戻すので、
@@ -69,7 +69,7 @@ export const holdFocus = (el: Element | null): void => {
   heldFocus = el;
 };
 
-// この描画で inert を付けた要素 (2.0.0-alpha.54、設計書 §85.5)。閉じた部品 (dialog・menu・accordion など) は
+// この描画で inert を付けた要素 (設計書 §85.5)。閉じた部品 (dialog・menu・accordion など) は
 // 中身を inert にする。中の入力欄にフォーカスがあると、ブラウザは次のフレームで外すが、それまでの描画では
 // 欄が編集中とみなされ (shouldSkipValueReapply)、同じ処理の中で値を変えて開き直すと古い値のまま残る (開き直すと
 // inert が外れ、フォーカスは残り続ける)。そこで app.ts が、描画が全部終わってから、フォーカスがこれらの要素の
@@ -180,12 +180,12 @@ const removeStyleProp = (el: HTMLElement | SVGElement, key: string): void => {
 // の順で呼んでいたため非対称だった: value が「これから増える新しい option」を指す
 // render では、patchAttributes の時点でその option がまだ存在せず代入が無視され、
 // その後 patchChildren で option を追加しても再適用していなかった (App-C
-// パイロット第 5 号、alpha.14 報告。options が後から増える描画で value が反映されない)。
+// パイロット第 5 号の報告。options が後から増える描画で value が反映されない)。
 // 編集中ガード (shouldSkipValueReapply) は build 経路には無かった通常の value 代入と
 // 同じ扱いにするため、ここでも同じガードを通す。
 //
 // value を入れ直さなかったとき (フォーカス中、または value を渡していない select) の
-// `<selectedcontent>` (2.0.0-alpha.35、設計書 §54):
+// `<selectedcontent>` (設計書 §54):
 // `<selectedcontent>` は「いま選ばれている option の中身」をブラウザが写して入れる HTML 標準の
 // 要素 (`appearance: base-select` のセレクトの枠の中身)。ブラウザが写し直すのは選択が変わった
 // とき・value / selectedIndex が代入されたときだけで、**選ばれている option の中身が patch で
@@ -383,7 +383,7 @@ const patchAttributes = (prevNormalized: NormalizedElement, nextNormalized: Norm
         el.removeAttribute(key);
       } else {
         applyPlainAttr(el, key, val);
-        // inert を付けた要素を覚える (2.0.0-alpha.54、設計書 §85.5)。中にフォーカスがあれば、描画が終わってから
+        // inert を付けた要素を覚える (設計書 §85.5)。中にフォーカスがあれば、描画が終わってから
         // app.ts が外す (takeInerted の定義直前のコメント)。inert の値が前の描画と変わったときだけ覚える
         // (この分岐の外では呼ばれない)。
         if (key === 'inert' && val) inerted.push(el);
@@ -446,7 +446,7 @@ const childrenHaveAnyKey = (children: RicNode[]): boolean => {
 // 子要素の差分反映 (dispatch)
 // =====================================================================
 
-// 島の切り替え (2.0.0-alpha.53、設計書 §85.4)。島のあいだ、要素の子は ricdom が最後に描いた子のまま残る
+// 島の切り替え (設計書 §85.4)。島のあいだ、要素の子は ricdom が最後に描いた子のまま残る
 // (島の children は描かない)。島でなくなったら、島になる前に描いた子から比べる。島として作った要素は、
 // 子を描いていないので空から比べる。閉じた部品が、閉じている間だけ中身の箱を島にするのに使う
 // (部品は中身を覚えず、閉じている間は中身を作らない)。要素が文書から外れたら、覚えた子も一緒に消える (WeakMap)。
@@ -531,9 +531,9 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
 
   // ── 1 回目: next の子それぞれに、使い回す prev の要素を決める (置くのは 2 回目) ──
   //
-  // 「決める」と「置く」を分けるのは、消える要素を **先に** 取り除くため (2.0.0-alpha.44、
-  // App-C の報告)。以前は 1 回のループで決めながら置き、消える要素は最後に取り除いていた。
-  // すると、消える要素が前にあるあいだ、残る要素は 1 つずつその前へ移される (insertBefore) —
+  // 「決める」と「置く」を分けるのは、消える要素を **先に** 取り除くため
+  // (App-C の報告)。1 回のループで決めながら置き、消える要素を最後に取り除くと、
+  // 消える要素が前にあるあいだ、残る要素は 1 つずつその前へ移される (insertBefore) —
   // 要素は同じでも一度 DOM から外れるので、スクロール位置が 0 に戻り、blur が出て、IME の
   // 変換中の文字が確定する。行を 1 つ消すだけで、後ろの行が全部そうなっていた。
   // 先に取り除けば、残る要素は初めから正しい順に並んでいて、動かない。
@@ -550,7 +550,7 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
     if (nextNormalized.kind === 'element' && nextNormalized.key !== null) {
       const key = nextNormalized.key;
       const found = prevKeyedMap.get(key);
-      // 同じ key でも、タグが違えば使い回さない (2.0.0-alpha.44、App-C の報告)。要素の
+      // 同じ key でも、タグが違えば使い回さない (App-C の報告)。要素の
       // タグは後から変えられないので、使い回すと <div> のまま class と中身だけが変わる。
       // key の無い兄弟 (位置で照合) はタグが違えば作り直すので、それに揃える。前の要素は
       // ここで取り除き、新規の key と同じ扱いにする。
@@ -600,10 +600,10 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
       // 置きたい要素が cursor の 1 つ後ろにある = cursor の要素が後ろへ移る並べ替え。
       // 置きたい要素を前へ移すのではなく、cursor の要素を飛ばす (その要素は、自分の番が
       // 来たときに正しい場所へ移る)。これが無いと、先頭の行が末尾へ移るだけで、ほかの
-      // 行が全部 1 つずつ前へ移される (2.0.0-alpha.44)。
+      // 行が全部 1 つずつ前へ移される。
       cursor = targetDom.nextSibling;
     } else {
-      // いまある要素を移すときは、ブラウザにあれば moveBefore で移す (2.0.0-alpha.52)。insertBefore で
+      // いまある要素を移すときは、ブラウザにあれば moveBefore で移す。insertBefore で
       // 移した要素は一度 DOM から外れた扱いになり、走っている @keyframes は 0 秒に戻り、transition は
       // 打ち切られ、スクロール位置は 0 に戻る。moveBefore は要素の状態を保ったまま移す。
       //  - 新しく作った要素 (まだ親が無い) に moveBefore を使うと例外になるので、親を見て分ける。

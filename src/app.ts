@@ -109,7 +109,7 @@ const createAppImpl = <S extends object>(
     return createNoopApp<S>();
   }
 
-  // options: 知らない名前と、違う形の値を、黙って無視しない (2.0.0-alpha.45、設計書 §70.12)。
+  // options: 知らない名前と、違う形の値を、黙って無視しない (設計書 §70.12)。
   // 前の版の `setup` を渡したままだと、呼ばれないだけで何も出なかった。開発時に知らせる。
   // 式の形で書く: `if (定数) { for … }` の形は、esbuild が条件を false に畳んでも中身を消さない (実測)。
   (bakedDevMode ?? isDevMode()) &&
@@ -192,7 +192,7 @@ const watchLoop = (drawing: () => boolean, scheduleRender: () => void): { next: 
   };
 };
 
-// 片付けの終わっていないアプリの、マウント先 → 片付けのあとに描き始めるアプリ (2.0.0-alpha.56)。描画の途中に
+// 片付けの終わっていないアプリの、マウント先 → 片付けのあとに描き始めるアプリ。描画の途中に
 // unmount() して、その場で同じ要素に createApp() すると、古いアプリはまだ描いている途中で、テーマも部品も付いている。
 // 新しいアプリはここに並び、古いアプリの片付けが終わってから描き始める。古いアプリは、自分が描いた物だけを消す。
 const leaving = new WeakMap<Element, (() => void)[]>();
@@ -221,8 +221,8 @@ const startApp = <S extends object>(
   const ownPortal = options?.portalTo === undefined;
   let portalEl: Element | null = options?.portalTo ?? null;
   // portalTo の要素には、もとの中身や、他のアプリが描いた物があってよい。要素の中に、このアプリ専用の
-  // 入れ物を 1 つ足して、そこへ描く (2.0.0-alpha.45、設計書 §70.7)。以前は要素の直下に位置で照合して
-  // 描いていたので、もとの中身をアプリの物と取り違えて、何も描かれなかった。
+  // 入れ物を 1 つ足して、そこへ描く (設計書 §70.7)。要素の直下に位置で照合して描くと、
+  // もとの中身をアプリの物と取り違えて、何も描かれない。
   // 入れ物は箱を作らない (display: contents) ので、置き方は、要素の直下に描いたときと同じ。
   // 部品に渡す host.portal は、portalTo の要素のまま (dialog は、その兄弟を操作できなくする)。
   let portalBox: Element | null = null;
@@ -232,7 +232,7 @@ const startApp = <S extends object>(
   const roots: Element[] = [];
   // iOS の Safari は、触れた要素か祖先に touchstart の受け手が無いと :active を付けない (公開されている資料による。
   // iOS では確かめていない)。押している間の見た目 (ricdom-ui の 1px 沈む決まり、アプリの :active) が指でも出るように、
-  // このアプリの描く場所に何もしない受け手を置く (2.0.0-alpha.55、オーナー決定。設計書 §87)。passive (スクロールを
+  // このアプリの描く場所に何もしない受け手を置く (オーナー決定。設計書 §87)。passive (スクロールを
   // 待たせない)、document には置かない (同じページのほかのアプリに関わらない)、unmount で外す。ricdom-ui を使わない
   // アプリにも置く: ui には、どのアプリも必ず通る「アプリごとの始まりと終わり」が無い (部品を登録しないアプリもある)。
   const touchNoop = (): void => {};
@@ -255,7 +255,6 @@ const startApp = <S extends object>(
     pendingPromise = null;
   };
 
-  // 2.0.0-alpha.2: portal 内 ref の 1 render 遅れ修正 (パイロット第 2 号の報告)。
   // 単一 root ではなく target + (portalTo 指定時のみ) 外部 portal を両方集める —
   // 呼び出しタイミングを doRender 内で portal パッチの「後」に動かすのと対 (下記)。
   // ownPortal のときは portalEl が targetEl の子孫なので targetEl 側の
@@ -275,7 +274,7 @@ const startApp = <S extends object>(
   // 登録済み part から今フレームの portal 内容を集める (v1 の _page_portal_queue.drain 後継、
   // ただし push キューではなく「毎 render 時に現在の内容を尋ねる」プル方式。
   // page への依存が無いので「drain されず溜まり続ける」silent failure が構造的に起きない)。
-  // 部品ごとの要素には key を付ける (2.0.0-alpha.53)。位置で比べると、前の部品の要素の数が変わったとき
+  // 部品ごとの要素には key を付ける。位置で比べると、前の部品の要素の数が変わったとき
   // (toast を出す・部品を入れ替える)、後ろの部品が別の部品の要素から描き直され、開いた dialog の入力中の文字と
   // フォーカスが消えた。key は、部品ごとの番号と、部品が返した要素の順番。
   const collectPortalChildren = (): RicNode[] => {
@@ -293,8 +292,8 @@ const startApp = <S extends object>(
   };
 
   // render 関数と、浮かぶ部品の中身 (renderPortal) を描いている間だけ true (部品が「描く」と「変える」を見分ける)。
-  // 浮かぶ部品の中身の中で呼ばれた部品も「描く」(2.0.0-alpha.53。alpha.48〜52 は render 関数の間だけで、
-  // dialog の中身に入れた tabs などが「render の外で変える」呼び方として扱われ、描かれなかった)
+  // 浮かぶ部品の中身の中で呼ばれた部品も「描く」。render 関数の間だけにすると、
+  // dialog の中身に入れた tabs などが「render の外で変える」呼び方として扱われ、描かれない
   let isRendering = false;
   let loop: ReturnType<typeof watchLoop> | undefined; // 開発用
   // 1 回の描画 (render 関数 → target の patch → portal の patch → フォーカス → refs)。入口は下の doRender だけ
@@ -322,7 +321,7 @@ const startApp = <S extends object>(
       targetEl.innerHTML = ''; // 初回のみ target 内の既存内容を丸ごと引き取る (v1 踏襲)
       isFirstRender = false;
     }
-    // 描き直しの前後でキーボードのフォーカスを保つ (2.0.0-alpha.38、設計書 §57、App-B の報告)。
+    // 描き直しの前後でキーボードのフォーカスを保つ (設計書 §57、App-B の報告)。
     // keyed の子の並べ替えは要素を insertBefore で移す (dom.ts)。ブラウザは、フォーカスのある要素
     // (またはその祖先) が移されるとフォーカスを外すので、行を並べ替えるだけでフォーカスが <body> に
     // 落ちていた (行の「…」メニューで「ピン留め」を選んだ後など)。描き直しの前の要素を覚えておき、
@@ -363,15 +362,13 @@ const startApp = <S extends object>(
       focusedBefore.focus({ preventScroll: true });
     }
 
-    // registerRefs は portal パッチの「後」に呼ぶ (2.0.0-alpha.2 修正)。旧実装は
-    // target パッチ直後・portal パッチ前に呼んでいたため、dialog 等 portal 内の
-    // `ref` は当該 render の DOM にはまだ反映されておらず、次の render まで
-    // `app.refs.get()` で取れなかった (パイロット第 2 号の報告、コアのバグ)。
+    // registerRefs は portal パッチの「後」に呼ぶ。前に呼ぶと、dialog 等 portal 内の `ref` が
+    // 次の render まで `app.refs.get()` で取れない (パイロット第 2 号の報告)。
     registerRefs();
 
     endWaiting();
 
-    // この描画で inert を付けた要素の中にフォーカスがあれば外す (2.0.0-alpha.54、dom.ts の takeInerted の
+    // この描画で inert を付けた要素の中にフォーカスがあれば外す (dom.ts の takeInerted の
     // 定義直前のコメント)。ブラウザが次のフレームですることを、次の描画より前にする。
     // 置き場所は 1 回の描画の最後: blur の処理は、描き終えたページと、この描画で付けた関数で走る。そこから
     // アプリが renderNow() を呼んでも、下の doRender が、この描画のあとに回す。上のフォーカスを戻す処理より後にする:
@@ -382,7 +379,7 @@ const startApp = <S extends object>(
     if (takeInerted().some((el) => el.contains(active))) active!.blur();
   };
 
-  // 描画の中で描画しない (2.0.0-alpha.54、設計書 §85.5)。描画の途中で部品がフォーカスを動かすと (dialog を閉じて
+  // 描画の中で描画しない (設計書 §85.5)。描画の途中で部品がフォーカスを動かすと (dialog を閉じて
   // 開いたボタンへ戻す、閉じた中身のフォーカスを外す)、blur / focus の処理がその場で同期に走る。そこからアプリが
   // renderNow() を呼ぶと、描きかけの木の上で描画が入れ子に走り、外側の描画が古い木を「前の木」として覚えて、DOM と
   // state が食い違った。そこで、描画の途中に呼ばれた描画 (renderNow・render の差し替え) はその場では描かず印だけ付け、
@@ -390,9 +387,8 @@ const startApp = <S extends object>(
   // 続けて描くのは 10 回まで: 描くたびに描画の中から renderNow() が呼ばれ続ける (render 関数の中で renderNow() を
   // 呼ぶなど) と終わらないので、残りは次のフレームに回し、開発用のビルドで知らせる。止めずに次のフレームへ回すのは、
   // 頼まれた描画を捨てないため (次のフレームでまた最大 10 回描く。フレームの間に画面が更新されるので、固まらない)。
-  // alpha.53 までは、入れ子に描き、終わらないときはスタックが尽きて例外になっていた。
   //
-  // 描画の途中の unmount() も同じ (2.0.0-alpha.56): その場では印 (gone = 1) だけ付け、描画が終わったところ
+  // 描画の途中の unmount() も同じ: その場では印 (gone = 1) だけ付け、描画が終わったところ
   // (例外で終わっても) で片付ける。その場で片付けていたときは、描画の残りが、描いた物・リスナー・テーマの属性を
   // もう一度付けて、そのまま残った。最初の描画が始まるまでも、描画の途中と同じに扱う (true から始める)。
   let drawing = true;

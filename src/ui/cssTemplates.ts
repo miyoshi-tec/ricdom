@@ -1,7 +1,6 @@
 // ricdom/ui — CSS (設計書 §4、§87)
 //
-// 2.0.0-alpha.55 で、部品ごとに高さ・余白・色の変数を持つ作り (v1 から移植したもの、変数 41 個) をやめ、
-// CSS の B 案に入れ替えた (オーナー決定、2026-12-18〜20。試作と比較は _drafts/css-2026-12/ab/)。考え方は 4 つ:
+// 考え方は 4 つ (設計書 §87):
 //   1. 高さと幅は書かない。大きさは「文字 (受け継ぐ) + 行の高さ 1.5 + 余白」の結果。どの部品も同じ式なので、
 //      1 行の部品はどれも同じ高さになる (ボタン・入力欄・select・タブ・チェックボックス…)。
 //   2. 余白は CSS の長さ 1 つ (--ric-space)。どの要素に書いても、その中だけ変わる (行ごと小さく: style: { fontSize: '.85em', '--ric-space': '.25em' })。
@@ -9,14 +8,14 @@
 //      使う場所で作る (currentColor と color-mix()、相対色)。明暗は CSS の color-scheme と light-dark()。
 //   4. パレットは「変数の値の組」。部品の規則はパレットの名前を見ない。パレットの値も、この CSS に入っている
 //      (JavaScript の表は無い。テーマは要素に data-ricdom-theme を書き、アプリの style を当てるだけ。theme.ts)。
-// @layer には入れない (ページのリセットに負けるため。設計書 §58)。基本の色 7 個の変数の名前は alpha.54 と同じ。
+// @layer には入れない (ページのリセットに負けるため。設計書 §58)。
 // 必要なブラウザの版は Chrome 123・Firefox 120・Safari 17.5 (light-dark() が決める)。
 //
-// 配布する CSS にはコメントを入れない (2.0.0-alpha.40、設計書 §62)。テンプレートの中に CSS コメントを書くと、
+// 配布する CSS にはコメントを入れない (設計書 §62)。テンプレートの中に CSS コメントを書くと、
 // ricdom-ui.css と CSS を含む配布用の .js のすべてに入る。説明は、ここ (テンプレートの外) に TypeScript のコメントで書く。
 // `tests/cssNoComments.test.ts` と `check:package` が見張る。
 // 下の *_CSS は、文字列ではなく関数にする。テンプレート文字列を直接置くと、束ねる道具が「消してよい」と判断できず、
-// uiButton だけを import したアプリにも全部品の CSS が入っていた (2.0.0-alpha.42、tests/ui/treeShaking.test.ts)。
+// uiButton だけを import したアプリにも全部品の CSS が入っていた (tests/ui/treeShaking.test.ts)。
 //
 // ── 変数 (VARS_CSS) ──
 // 指定する値 10 個 (--ric-space・--ric-radius・--ric-duration・--ric-easing・基本の色 7 個のうち 6 個…)、任意の値 2 個
@@ -29,17 +28,17 @@
 // ── テーマ (THEME_CSS) ──
 // data-ricdom-theme を付けた要素 (createTheme・applyTheme が付ける) が地と文字の色を塗る。どの規則も :where() で
 // 詳細度 0 にする: 「既定の塗り」なので、アプリの `body { background: … }` (要素セレクタ 1 つ) にも負けるべき
-// (パイロット第 5〜7 号 App-I の報告 #1、2.0.0-alpha.8。SPEC §8)。パレットの値も同じ理由で :where()。
+// (パイロット第 5〜7 号 App-I の報告 #1。SPEC §8)。パレットの値も同じ理由で :where()。
 // 'auto' は color-scheme: light dark だけ (OS の明暗に従う。light-dark() の既定値がそのまま効く)。
 // スクロールバー: 属性を持つ要素とその子孫に、標準の scrollbar-width / scrollbar-color (::-webkit-scrollbar は
-// 使わない。Chromium 121+ は標準のプロパティがあると無視するため。2.0.0-alpha.21)。scrollbar-width は受け継がれないので子孫にも書く。
+// 使わない。Chromium 121+ は標準のプロパティがあると無視するため)。scrollbar-width は受け継がれないので子孫にも書く。
 // すりガラス (glass・glass-dark) は、OS の「透明度を下げる」(prefers-reduced-transparency) で不透明にする。
-// alpha.54 までは applyTheme が呼ばれた時点の設定を 1 回だけ読んでいた。CSS なので、設定を変えるとその場で変わる。
-// --ric-color-bg も不透明にする (2.0.0-alpha.56、App-K・L の報告): dialog・menu・toast の地もこの色で、alpha.55 は変えて
-// いなかったので、ぼかしだけが消えて後ろの文字がそのまま透けた。値は alpha.54 と同じ。透明なウィンドウでこの変数や
+// CSS なので、設定を変えるとその場で変わる。
+// --ric-color-bg も不透明にする (App-K・L の報告): dialog・menu・toast の地もこの色なので、変えないと、ぼかしだけが
+// 消えて後ろの文字がそのまま透ける。透明なウィンドウでこの変数や
 // background を自分で書いたアプリの選択は残る (この規則は :where() で詳細度 0 なので、アプリの指定が勝つ)。
 // glass-dark の面の地 (--ric-color-control) の濃さ .72 は、白い壁紙の上でも文字とのコントラスト比 4.5:1 以上にするため
-// (2.0.0-alpha.22、App-D 追報 2。試作 3 の .6 では 4.28:1 だった。tests/browser/uiGlassTheme.test.ts)。
+// (App-D 追報 2。試作 3 の .6 では 4.28:1 だった。tests/browser/uiGlassTheme.test.ts)。
 // 時間の書き方は ms でそろえる (aqua 600ms、cyber 80ms。資料と同じ書き方)。
 const VARS_CSS = (): string => `
 :where(:root) {
@@ -107,30 +106,28 @@ const THEME_CSS = (): string => `
 // 切り捨てて、文字の大きさが小数のとき部品の高さがブラウザで 0.8px ずれた (round() の無いブラウザは前の 1.5 のまま)。
 // チェックボックスとラジオも同じ箱 (枠は透明) にして、マウスを乗せたときにボタンと同じ形で地が出るようにする。
 // 新しい部品が <button> などを自前のクラスで描くときは、最初のセレクタに足すこと (書体の受け継ぎの漏れは
-// tests/browser/uiControlFont.test.ts の全数走査が落ちて分かる。2.0.0-alpha.24・29)。
-// メニューの項目 (.ric-menu__item) はふつうアプリが書いた uiButton。メニューの中では地と枠を持たない (alpha.54 と同じ見え方)。
-// アプリが div などを項目にしたときもボタンと同じ箱になるよう、項目のクラスもボタンの規則に並べる (alpha.54 と同じ。
-// tests/browser/uiControlBoxSizing.test.ts)。
+// tests/browser/uiControlFont.test.ts の全数走査が落ちて分かる)。
+// メニューの項目 (.ric-menu__item) はふつうアプリが書いた uiButton。メニューの中では地と枠を持たない。
+// アプリが div などを項目にしたときもボタンと同じ箱になるよう、項目のクラスもボタンの規則に並べる (tests/browser/uiControlBoxSizing.test.ts)。
 // キーボードのフォーカスの線 ([class^="ric-"]): 部品の要素は、部品のクラスがいつも class の先頭にある (mergeClass)。フォーカスを
-// 受ける要素だけを並べないのは、uiRow や uiPanel に tabindex を渡したときも同じ線にするため (alpha.56 までの
-// [data-ricdom-role] と同じ範囲。2.0.0-alpha.57 で role をやめた。設計書 §89)。
+// 受ける要素だけを並べないのは、uiRow や uiPanel に tabindex を渡したときも同じ線にするため (設計書 §89)。
 // 使えない物の薄さ (:disabled の規則): スライダーは <input> だけを薄くし、横の値の文字は薄くしない (値は読む物)。uiRange の
 // <input> はクラスを持たないので .ric-range > :disabled と書く。:is(…) の中に .ric-range > input と書くと、並べた部品すべての
 // 規則が要素名の分だけ強くなり、アプリの .ric-button:disabled { … } が負ける (tests/browser/uiDisabledLook.test.ts)。
 // チェックボックスとラジオはラベルごと薄くするので、中の <input> を見る。--disabled のクラスは disabled を渡したときだけで、
-// <fieldset disabled> の中では付かないので :has(> :disabled) を使う (2.0.0-alpha.60)。:has を :where の中に書くのは、強さを
+// <fieldset disabled> の中では付かないので :has(> :disabled) を使う。:has を :where の中に書くのは、強さを
 // 変えないためと、:has の無いブラウザ (Firefox 120 まで) で規則の全体が捨てられないようにするため。
 // 変化の時間は --ric-duration の半分。余白は transition しない (押したときの 1px は PRESS_CSS。上下の余白に --ric-press が入る)。
 // splitter のたたむボタンのふだんの色をここに書くのは、乗せたときの色 (ACCENT_CSS) が同じ強さで、並ぶ順で決まるため (ほかの見た目は PANE_CSS)。
 // 日付と時刻の入力欄は、中の部品がブラウザの既定の余白を持つので消す (消さないと 2px 高くなる)。
-// Linux の WebKit (2026-12-20 の CI、alpha.55) では、日付と時刻の入力欄がほかの部品より 2px 高かった (44px)。値を包む箱
+// Linux の WebKit (2026-12-20 の CI) では、日付と時刻の入力欄がほかの部品より 2px 高かった (44px)。値を包む箱
 // (::-webkit-date-and-time-value) が上下に 1px ずつの margin を持つため (WebKit の html.css の iOS 以外の規則。Windows の WebKit には日付の欄が無いので、ここでは見えない)。
 // tests/browser/uiControlHeights.test.ts の候補 14 個のうち、この margin を 0 にしたときだけ 42px になった (ほかに 42px に
 // なったのは、入力欄の高さを式で書く候補だけ)。この PC の WebKit 26 (Windows) は日付と時刻の入力欄を持たない (type が text)。
 // 入力欄と select は置かれた所の幅いっぱい。行 (uiRow) の中では、入力欄は残りを分け合い、select は中身の幅。
-// textarea の margin: 0 (2.0.0-alpha.54): Firefox は textarea に上下 1px の margin を付け、md-editor の色付きの文字が
+// textarea の margin: 0: Firefox は textarea に上下 1px の margin を付け、md-editor の色付きの文字が
 // カーソルより 1px 上に描かれていた。ここでは全部品の共通の規則で 0 にしている。
-// 行の数で伸び縮みする textarea (.ric-textarea--auto、2.0.0-alpha.36、設計書 §55): field-sizing: content。下限と上限の行数は
+// 行の数で伸び縮みする textarea (.ric-textarea--auto、設計書 §55): field-sizing: content。下限と上限の行数は
 // 部品が inline の変数 (--ric-textarea-min-rows / -max-rows) で渡す。上限を渡さなければ var() が無効になり上限なし。
 // field-sizing の無いブラウザは textarea.ts の input での計算が働く。
 const CONTROL_CSS = (): string => `
@@ -186,11 +183,11 @@ const CONTROL_CSS = (): string => `
 //    #f9fafb と 5.0:1)、暗い配色では 0.25 以上に (#111318 の地と 5.3:1)。足りている色は動かない (既定の #2563eb は
 //    y 0.153 で 2% だけ暗く、#60a5fa は y 0.36 でそのまま)。xyz で同じ割合を掛ける・白と混ぜるので、色の向き
 //    (色度) は変わらない (黄色は暗い黄色、紺は明るい紺)。配色の明暗は light-dark() で見る (入力欄の地と同じ決め方)。
-//    aqua の中だけ、y を 0.115 以下にする (alpha.55 phase 2): aqua の地は半透明で、下のグラデーションのいちばん暗い所
+//    aqua の中だけ、y を 0.115 以下にする: aqua の地は半透明で、下のグラデーションのいちばん暗い所
 //    (#7ab8e8) では地の相対輝度が 0.79 まで下がり、0.15 では 4.2:1 だった (0.115 で 5.0:1)。地の暗さはパレットが決める物で、
 //    CSS からは下のグラデーションが見えないので、パレットの名前で分ける (変数は足さない)。aqua の配色はいつも明るい。
 // 相対色を知らないブラウザ (Firefox 120〜127、Safari 17.5〜17.x): 強調の地の上は白 (または任意の指定)、ツールチップは地の色、
-// 強調の色で書く文字は強調の色のまま (alpha.54 までと同じ)。無いと値が無効になり文字色を受け継いで読めなくなる。
+// 強調の色で書く文字は強調の色のまま。無いと値が無効になり文字色を受け継いで読めなくなる。
 // この代わりの値は、古いブラウザで動かして確かめていない (この PC に無い)。
 const ACCENT_CSS = (): string => `
 .ric-button--primary, .ric-tabs--pill .ric-tabs__tab--active, .ric-select option:checked, .ric-splitter__toggle:where(:hover) {
@@ -212,7 +209,7 @@ const ACCENT_CSS = (): string => `
 // ── 押せる物の手ごたえ (HOVER_CSS) ──
 // マウスを乗せると地が少し濃く (暗い配色では明るく) なり、押すとさらに濃くなる。色はその場の文字色 (currentColor) と、
 // その部品のふだんの地から作る (新しい変数は無い)。選んである物 (いまのタブ・選んだ項目) は、乗せても押しても変えない。
-// 強さの決まり (2.0.0-alpha.58): 乗せたとき・押したときの色の規則は、ここに無い物 (splitter = ACCENT_CSS と PANE_CSS、タブの
+// 強さの決まり: 乗せたとき・押したときの色の規則は、ここに無い物 (splitter = ACCENT_CSS と PANE_CSS、タブの
 // 文字 = TABS_CSS) も含めて、すべてクラス 1 つの強さにする (条件は :where() に入れる)。後に読むアプリの `.my { background: … }` が、
 // 乗せても押しても残る。きっかけは、アプリが赤い地に白い文字を書いたボタンに乗せると、地だけが薄い色に変わって白い文字が
 // 消えたこと (tests/browser/uiHoverStrength.test.ts)。
@@ -220,14 +217,14 @@ const ACCENT_CSS = (): string => `
 //   1. ふだんの地が無い物: 乗せて 10%、押して 18%。
 //   2. 入力欄の地と枠を持つ物 (ふつうのボタン・入力欄・select・textarea・色): 地を 8% 濃く、枠を薄い文字の色に。
 //      ふつうのボタンは押して 16%。枠の無い物 (1) は地だけ (メニューの中で項目に枠が出ると重く見えるため)。
-//   3. 主ボタン: 文字と反対の色 (文字が白なら黒、黒なら白) を混ぜる。乗せて 18%、押して 32% (2.0.0-alpha.57)。押すほど
-//      文字が読みやすくなる。alpha.56 までは文字の色を 14%・24% 混ぜていて、light の文字とのコントラストが 5.17 → 4.03 → 3.38 に下がった。
+//   3. 主ボタン: 文字と反対の色 (文字が白なら黒、黒なら白) を混ぜる。乗せて 18%、押して 32%。押すほど
+//      文字が読みやすくなる (文字の色を混ぜると、light の文字とのコントラストが 5.17 → 4.03 → 3.38 に下がる)。
 //      地がほとんど黒・ほとんど白で、文字との差が 12:1 より大きいときだけ、文字の色の側へ動かす (反対へは動かす余地が無く、
 //      黒い主ボタンは押しても色が変わらない)。差が 12:1 あれば、32% 混ぜても 4.5:1 を下回らない (強調の色 4913 色の計算で最小 4.59)。
 //      作り方: 文字の明るさ (WCAG の相対輝度) を x に、強調の色の明るさを y に入れた 1 色を作り (0.5 倍ずつになる)、
 //      (x - y) と「(max + .05) / (min + .05) が 12 より大きいか」の掛け算が、正なら白、負なら黒。文字の色は currentColor から
 //      読むので、--ric-color-accent-fg を白黒以外にしても、style で color を書いても、その色との差で決まる。
-//      相対色の中の currentColor を知らないブラウザは、alpha.56 までの色のまま。
+//      相対色の中の currentColor を知らないブラウザは、文字の色を混ぜた色 (下の @supports の前の規則)。
 const AWAY = (percent: number): string => {
   const pick = '(x - y) * (max(x, y) - 12 * min(x, y) - .275) * 1e6';
   return `color-mix(in srgb, color(from color-mix(in xyz-d65, color(from currentColor xyz-d65 y 0 0), color(from var(--ric-color-accent) xyz-d65 0 y 0)) xyz-d65 clamp(0, ${pick}, .9505) clamp(0, ${pick}, 1) clamp(0, ${pick}, 1.089)) ${percent}%, var(--ric-color-accent))`;
@@ -264,8 +261,8 @@ const HOVER_CSS = (): string => `
 //     --ric-press は部品の中だけで使う変数で、アプリは書かない。部品の規則 (CONTROL_CSS など) が各部品に 0px を書くので、
 //     押した部品の中にある別の部品には受け継がれない。アプリが部品の padding を自分で書くと、その部品は沈まない
 //     (大きさは変わらない)。
-//   - 2.0.0-alpha.55 の最初の形 (e88d2ca) は部品の箱ごと translate で動かしていたので、押せる範囲も 1px 動き、上の端を
-//     押すと離すときにポインタが外に出て、WebKit と Firefox で click が部品に届かないことがあった (::after で当たりを足していた)。
+//   - 部品の箱ごと translate で動かさないこと: 押せる範囲も 1px 動き、上の端を押すと離すときにポインタが外に出て、
+//     WebKit と Firefox で click が部品に届かないことがある。
 //   - 時間を持たない (padding と枠の太さは transition しない)。押した瞬間に沈み、離した瞬間に戻る。動きを減らす設定でも同じ。
 //     浮かぶ面の開閉の動き (scale・opacity) や矢印の rotate とは別のプロパティなので、重なっても消し合わない。
 //   - 沈まない物: :disabled・aria-disabled="true" (メニューの項目の「押しても何も起きない」印)・無効のチェックボックスと
@@ -281,7 +278,7 @@ const HOVER_CSS = (): string => `
 //     JavaScript で作ることはしない (tests/browser/uiPressSink.test.ts が、:active になるかを調べて両方の側を確かめる)。
 //   - タッチ: iOS の Safari は、触れた要素か祖先に touchstart の受け手が無いと :active を付けない (WebKit の bug 138816 など。
 //     公開されている資料による。確かめていない)。createApp がアプリの描く場所に、何もしない受け手を passive で 1 つ置く
-//     (src/app.ts、2.0.0-alpha.55、オーナー決定「iPhone・iPadへの対応は案aで進めてください」)。Android の Chrome などは、
+//     (src/app.ts、オーナー決定「iPhone・iPadへの対応は案aで進めてください」)。Android の Chrome などは、
 //     触れている間 :active を付ける。
 const PRESS_CSS = (): string => `
 :is(.ric-button, .ric-menu__item, .ric-tabs__tab, .ric-dialog__close, .ric-toast__close, .ric-accordion__header, .ric-tweak-folder__header, .ric-splitter__toggle, .ric-select, .ric-select option, .ric-color__picker, .ric-checkbox, .ric-radio):active:not(:disabled, [aria-disabled="true"], :where(:where(.ric-checkbox, .ric-radio):has(> :disabled))) { --ric-press: 1px; }
@@ -291,16 +288,16 @@ const PRESS_CSS = (): string => `
 // ── select (SELECT_CSS) ──
 // 矢印は地の絵で描く (ブラウザごとに形と高さが違う ::picker-icon の代わり。どのブラウザでも同じ高さになる)。
 // 中身を CSS で描ける新しい形 (appearance: base-select、Chromium 135+) があれば、開いた一覧の色・余白・開閉の動きも描く。
-// `.ric-select > button` の !important (2.0.0-alpha.35): 中の <button> は <selectedcontent> を置くための入れ物で、
+// `.ric-select > button` の !important: 中の <button> は <selectedcontent> を置くための入れ物で、
 // 見た目を持たない。ページの `button { … }` の規則が届くと枠の中の文字だけがその見た目になるので、固定する。
 // この規則は base-select の有無によらず置く: 無いブラウザ (WebKit、Firefox) でも、display: contents で中のボタンを
 // Tab が止まる箱にしない (tests/browser/uiSelectOverflow.test.ts「中のボタンは Tab で止まらない」。試作では @supports の
 // 中に入れてしまい、WebKit で Tab がそこに止まった)。
-// `selectedcontent` の省略 (2.0.0-alpha.30、設計書 §49): 選んだ文字が長いとき、枠からはみ出さずに「…」で切る。
-// `selectedcontent` の min-block-size: 1lh (2.0.0-alpha.55 の公開前): base-select の select は flex の箱で、中身は
+// `selectedcontent` の省略 (設計書 §49): 選んだ文字が長いとき、枠からはみ出さずに「…」で切る。
+// `selectedcontent` の min-block-size: 1lh: base-select の select は flex の箱で、中身は
 // <selectedcontent> だけ (中の <button> は display: contents)。flex の箱は行の箱を作らないので、文字が無いと中身の高さが 0 になる。
 // 何も選んでいないとき (value がどの option とも合わない。uiSelect の value の既定 '' もそう) は <selectedcontent> が空で、
-// select が余白と枠だけの 18px になっていた (Chromium 140。alpha.54 までは select の高さを書いていたので出なかった)。
+// select が余白と枠だけの 18px になる (Chromium 140)。
 // 横の flex で伸ばされる所では 42px に見えるので、置く所によって高さが変わるように見えた。中身に 1 行分の高さを
 // 持たせて、文字があってもなくても「行 1 つ + 余白 + 枠」にする (tests/browser/uiControlHeights.test.ts の置く所 7 つ)。
 // base-select の無いブラウザ (WebKit・Firefox) は <selectedcontent> を描かず、select がふつうに 1 行の高さを持つ。
@@ -360,8 +357,8 @@ const CHOICE_CSS = (): string => `
 // 行 (uiRow) は入りきらなければ折り返す (オーナー決定。幅 360px で横にはみ出さない)。すきまは余白の 2 倍。
 // 面 (パネル・調整パネル・アコーディオン) は入力欄と同じ地。--ric-blur があれば、うしろをぼかす。パネルの影はあきらめた
 // (オーナー決定)。面の地は --ric-color-bg (ページの地) を読まない: 透明なウィンドウでページの地だけを透明にしたとき、
-// 面まで消えないように (2.0.0-alpha.20、App-D #16 と同じ原則。地は --ric-color-control)。
-// 進み具合の棒: 色は強調の色と線の色 (専用の変数 --ric-progress-bar / -track は alpha.55 で無くした)。
+// 面まで消えないように (App-D #16 と同じ原則。地は --ric-color-control)。
+// 進み具合の棒: 色は強調の色と線の色。
 const LAYOUT_CSS = (): string => `
 .ric-text { line-height: 1.5; }
 .ric-text--muted, .ric-text--label, .ric-progress__detail, .ric-progress__percent, .ric-tweak-row__label { font-size: .85em; color: var(--ric-color-fg-muted); }
@@ -391,14 +388,13 @@ const LAYOUT_CSS = (): string => `
 .ric-progress__track--indeterminate > .ric-progress__fill { inline-size: 40%; animation: ric-slide 1.4s ease-in-out infinite; }`;
 
 // ── タブ (TABS_CSS) ──
-// タブの部品は置かれた所の幅いっぱい (alpha.54 と同じ。flex の行の中でも縮まず、帯の中のタブの寄せ方はアプリが帯に書く。
+// タブの部品は置かれた所の幅いっぱい (flex の行の中でも縮まず、帯の中のタブの寄せ方はアプリが帯に書く。
 // tests/browser/uiTabs.test.ts)。
 // 選んでいないタブの文字は、薄い文字 (--ric-color-fg-muted) と文字色の中間 (既定の配色では文字色の 75%。.64 × .7 + .3)。薄い文字の
-// ままでは、ピルの帯の地 (文字色を 10% 混ぜる) と aqua の暗い所の上で 4.5:1 に届かなかった (teal 4.23・aqua 3.76、
-// alpha.55 phase 2、オーナー「4.5:1 以上に」)。いまのタブには書かない (下線のタブは強調の色の文字、ACCENT_CSS)。
-// e88d2ca では、ここで全部のタブに薄い文字を書いていて、ACCENT_CSS (先に並ぶ、同じ詳細度) の、いまのタブの強調の色に勝っていた。
-// ピルの帯の地は、文字色を薄く混ぜた色 (alpha.55 の試作 3 までは線の色。cyber は線の色が明るい水色で、選んでいない
-// タブの薄い文字が読めなかった。オーナー「cyberのタブは可読性を改善してください」)。いまのタブの文字は ACCENT_CSS。
+// ままでは、ピルの帯の地 (文字色を 10% 混ぜる) と aqua の暗い所の上で 4.5:1 に届かない (teal 4.23・aqua 3.76)。いまのタブには書かない (下線のタブは強調の色の文字、ACCENT_CSS)。
+// 全部のタブに書くと、ACCENT_CSS (先に並ぶ、同じ詳細度) の、いまのタブの強調の色に勝ってしまう。
+// ピルの帯の地は、文字色を薄く混ぜた色 (線の色にすると、cyber は線の色が明るい水色なので、選んでいない
+// タブの薄い文字が読めない)。いまのタブの文字は ACCENT_CSS。
 const TABS_CSS = (): string => `
 .ric-tabs { display: flex; flex-direction: column; gap: var(--ric-space); inline-size: 100%; }
 .ric-tabs__bar { display: flex; flex-wrap: wrap; box-shadow: inset 0 -1px var(--ric-color-border); }
@@ -411,23 +407,23 @@ const TABS_CSS = (): string => `
 .ric-tabs--pill .ric-tabs__tab--active { box-shadow: none; border-radius: var(--ric-radius); }`;
 
 // ── 浮かぶ面 (ダイアログ・メニュー・ポップオーバー・トースト・ツールチップ。FLOAT_CSS) ──
-// 見た目は 1 つの規則。動きも 1 種 (薄く + 0.96 倍)。toast の横から入る動きと menu の縦に伸びる動きは無くした (オーナー決定)。
+// 見た目は 1 つの規則。動きも 1 種 (薄く + 0.96 倍)。
 // 閉じた物は文書に残り、display: none で隠れる。開くと @starting-style から、閉じると display の transition (allow-discrete)
 // で、動きの終わりまで見えてから隠れる (設計書 §85)。display を transition しないブラウザ (Firefox) では、閉じるとその場で
 // 隠れる (§85.6)。toast は閉じた項目が自分の動きの終わりを待って外れる (toast.ts) ので、display を使わない。
-// z-index (2.0.0-alpha.56): dialog (幕も)・menu・popover・tooltip は、開いた順に増える番号 (401 から) を、部品が inline に
+// z-index: dialog (幕も)・menu・popover・tooltip は、開いた順に増える番号 (401 から) を、部品が inline に
 // 書く (internal/layerStack.ts)。ここに書くのは、いつもそれより前に出る toast の 600 と、見た目を持たない menu・popover の
 // 幕の 401 だけ。
 // ダイアログ: 幅と高さは中身で決まる (上限と下限だけ。width を渡すと dialog.ts が inline で上書きする)。真ん中に置くのは、
 // 左上を画面の真ん中にして自分の大きさの半分だけ戻す形 (inset: 0 + margin: auto + block-size: fit-content は、WebKit 26 で
 // fit-content が効かず、画面の高さいっぱいに伸びた)。幅は max-content を上限で切る。
-// 入りきらないときは、本文だけがスクロールし、見出しとボタンの行はいつも見える (2.0.0-alpha.60。前は全体がスクロールし、
-// フッターへの初期フォーカスで下の端まで送られて、題名が見えなかった)。本文の箱を余白の上まで広げるのは、端にある入力欄の
+// 入りきらないときは、本文だけがスクロールし、見出しとボタンの行はいつも見える (全体をスクロールさせると、
+// フッターへの初期フォーカスで下の端まで送られて、題名が見えない)。本文の箱を余白の上まで広げるのは、端にある入力欄の
 // フォーカスの線がスクロールの箱で切れないようにするため。見える余白は変わらない。左右は、dialog の余白を子に持たせて広げる
 // (負の margin で広げると、WebKit は、その分だけ dialog を横にスクロールできる物と数える)。
 // とても低い窓 (320px まで。画面を 400% に拡大したときなど) は、見出しとボタンだけで埋まり、本文が 1 行も見えなくなるので、
 // 全体がスクロールする。
-// メニューとポップオーバーの幕は見た目を持たない要素 (pointer-events: none)。外側を押したら閉じる判定は floatingMenu.ts の pointerdown (2.0.0-alpha.12)。
+// メニューとポップオーバーの幕は見た目を持たない要素 (pointer-events: none)。外側を押したら閉じる判定は floatingMenu.ts の pointerdown。
 // ツールチップは文字の色を地にする。その上の文字は、強調の地と同じ式で白か黒。位置は translate で、動きは scale (別のプロパティ)。
 const FLOAT_CSS = (): string => `
 .ric-dialog, .ric-menu, .ric-popover, .ric-toast__item, .ric-tooltip__popup {
@@ -484,10 +480,10 @@ const FLOAT_CSS = (): string => `
 // ── 浮かぶ面を描く入れ物 (PORTAL_CSS) ──
 // portal (`<div data-ricdom-role="portal">`) は createApp がマウント先の直下に作る。空の間は display: none
 // (マウント先が flex と gap を持つと、空の portal も 1 つの項目として gap を作った。パイロット第 3 号 App-H の報告 #1)。
-// 浮かぶ部品を使うアプリでは portal に popover="manual" が付いて top layer に上がる (2.0.0-alpha.26、internal/topLayer.ts)。
+// 浮かぶ部品を使うアプリでは portal に popover="manual" が付いて top layer に上がる (internal/topLayer.ts)。
 // popover の UA スタイル (真ん中に置く・枠・余白・Canvas の色) を打ち消し、左上の幅 0・高さ 0 の箱にする。中身はどれも
 // position: fixed。:where() で詳細度 0 (アプリが上書きできる)。color: inherit が無いと、中の文字が UA の CanvasText になる。
-// Electron のドラッグ領域 (2.0.0-alpha.28、App-B): 枠なしウィンドウのタイトルバー (-webkit-app-region: drag) に重なった
+// Electron のドラッグ領域 (App-B): 枠なしウィンドウのタイトルバー (-webkit-app-region: drag) に重なった
 // 浮かぶ面は押せないので、portal の子孫すべてに no-drag を付ける (継承されないプロパティなので子孫に書く)。
 const PORTAL_CSS = (): string => `
 [data-ricdom-role="portal"]:empty { display: none; }
@@ -495,11 +491,10 @@ const PORTAL_CSS = (): string => `
 :where([data-ricdom-role="portal"]) * { -webkit-app-region: no-drag; }`;
 
 // ── 開け閉めする物 (アコーディオン・調整パネルのフォルダ・折りたたみの箱。OPEN_CSS) ──
-// 大きさは grid の 0fr ↔ 1fr で、JavaScript で測らない (2.0.0-alpha.53、設計書 §85)。3 つで 1 つの規則
+// 大きさは grid の 0fr ↔ 1fr で、JavaScript で測らない (設計書 §85)。3 つで 1 つの規則
 // (設計書 §85.5 の問題点 4、CSS の共有)。閉じている間は visibility: hidden (動きのあいだは見える。visibility の transition は
-// 途中を「見える」として扱う)。alpha.54 まで、アコーディオンとフォルダの閉じた本文は visibility を持たなかった (inert で
-// 押せず読まれないのは同じ)。折りたたみの箱だけは、開いた状態で新しく作られたときも 0 から開く (@starting-style、alpha.53。§85.7)。
-// 見出しの「開いている間の地」(alpha.54 に有った) は持たない (開閉は矢印の向きで分かる。オーナー決定)。
+// 途中を「見える」として扱う)。折りたたみの箱だけは、開いた状態で新しく作られたときも 0 から開く (@starting-style。§85.7)。
+// 見出しの「開いている間の地」は持たない (開閉は矢印の向きで分かる。オーナー決定)。
 // フォルダの中の行は縦に並べる (アプリが足した行を order で並べ替えられるように flex にしておく)。
 const OPEN_CSS = (): string => `
 .ric-accordion { display: flex; flex-direction: column; overflow: hidden; }
@@ -524,14 +519,14 @@ const OPEN_CSS = (): string => `
 // ── splitter とスクロール枠・調整パネル (PANE_CSS) ──
 // splitter のたたむ・開くは、部品が style に書く幅 (flex-basis) の transition。たたんだ横は visibility: hidden (§85)。
 // 仕切りの向きの規則は、直接の仕切りにだけ効かせる (外側の splitter の中の内側の splitter に漏れないよう >)。
-// たたむボタンの大きさは、文字が 14px のとき 20 × 40px 以上 (指で押すため。alpha.55 は 15 × 27px だった)。
+// たたむボタンの大きさは、文字が 14px のとき 20 × 40px 以上 (指で押すため)。
 // たたむボタンは仕切りの真ん中 (仕切りが flex で中央に置く。absolute の静的な位置)。splitter に乗せたときだけ見える。
 // スクロール枠はスクロールバーの色だけ (動きは inline の overflow と JS)。
-// 調整パネル: 行は「名前 + 部品」。中の部品は小さく詰める: 中の --ric-space は、パネルに届いた --ric-space の半分 (2.0.0-alpha.57。
-// alpha.56 までは .25em に固定で、テーマやまわりに書いた余白が中に届かなかった)。同じ要素の --ric-space からは半分を作れない
+// 調整パネル: 行は「名前 + 部品」。中の部品は小さく詰める: 中の --ric-space は、パネルに届いた --ric-space の半分
+// (固定の値にすると、テーマやまわりに書いた余白が中に届かない)。同じ要素の --ric-space からは半分を作れない
 // (自分を参照する変数は無効になる) ので、パネルで半分の値を --ric-tweak-space に入れ、直接の子 (題・行・フォルダ) がそれを
 // --ric-space にする。--ric-tweak-space は --ric-press と同じ、部品の中だけの変数 (アプリは書かない)。
-// チェックボックスの行は、チェックボックスの文字が名前を兼ねるので、ほかの行の名前と同じ大きさと色にする (alpha.54 と同じ)。
+// チェックボックスの行は、チェックボックスの文字が名前を兼ねるので、ほかの行の名前と同じ大きさと色にする。
 const PANE_CSS = (): string => `
 .ric-splitter__side { flex: none; transition: flex-basis var(--ric-duration) var(--ric-easing), visibility var(--ric-duration); }
 .ric-splitter__side--collapsed { visibility: hidden; }
@@ -557,16 +552,16 @@ const PANE_CSS = (): string => `
 .ric-tweak-folder__summary { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--ric-color-fg-muted); }`;
 
 // ── Markdown とコード (MD_CSS) ──
-// 色は基本の色から作る (alpha.54 までのパレットごとの Markdown の色 8 個とコードの色 2 個はやめた)。リンクの色は ACCENT_CSS。
+// 色は基本の色から作る。リンクの色は ACCENT_CSS。
 // Markdown エディタ (ricdom/md-editor の CSS もここ。CSS は 1 枚): 色を付けた写し (mirror) の上に、文字が透明な textarea を
 // 重ねる。文字は -webkit-text-fill-color で透明にする (color を透明にすると、文字色から作る線とカーソルも消えるため)。
-// 透明にするのは、写しがあるときだけ (:has。2.0.0-alpha.57)。写しを置かないとき (highlight: 'none' と、上限を超えた本文) は、
+// 透明にするのは、写しがあるときだけ (:has)。写しを置かないとき (highlight: 'none' と、上限を超えた本文) は、
 // ふつうの textarea に見える。このセレクタの強さは、アプリが `.ric-textarea { background: … }` を書いても写しを隠さないため
 // (地が付くと、文字が透明なので何も見えなくなる)。地を transition しないのは、薄れていく間、下の写しが隠れるため。
 // 写しと textarea の折り返しが 1px でもずれるとカーソルと表示が食い違うので、トークンの色分けは color・background・
 // text-decoration・text-shadow・border-radius だけを使う (字の幅を変える font-weight などは使わない。太字は text-shadow の縁取り)。
-// `.ric-md-editor` を flex の縦並びにするのは、textarea の下にできる行の隙間をなくすため (2.0.0-alpha.17、App-C 追報 4)。
-// class と style は外の箱に付く (2.0.0-alpha.57) ので、箱の高さを決めたら textarea もそれに従う (flex: auto で伸び、min-block-size: 0 で
+// `.ric-md-editor` を flex の縦並びにするのは、textarea の下にできる行の隙間をなくすため (App-C 追報 4)。
+// class と style は外の箱に付くので、箱の高さを決めたら textarea もそれに従う (flex: auto で伸び、min-block-size: 0 で
 // 縮む。:where() にするのは、.ric-textarea--auto の下限の行数に負けるため)。写しの inset を書かないと、写しは箱の中身の
 // 始まり = textarea と同じ所に置かれ、アプリが箱に付けた枠と余白でずれない。
 // コードの中の余白 (> :is(code, .hljs)): highlight.js の配布テーマの `pre code.hljs { display: block; overflow-x: auto; padding: 1em }`
@@ -603,11 +598,11 @@ const MD_CSS = (): string => `
 .ric-md-strike { text-decoration: line-through; }`;
 
 // ── OS の設定 (MOTION_CSS) ──
-// 動きを減らす (2.0.0-alpha.53、設計書 §85): 動きの時間 --ric-duration を 0 にする。部品の動きはすべてこの変数を使う。
+// 動きを減らす (設計書 §85): 動きの時間 --ric-duration を 0 にする。部品の動きはすべてこの変数を使う。
 // `*` に !important で書くのは、テーマが要素の style 属性に書いた値にも勝つため。押したときの 1px は時間を持たないので、
 // この設定に関係しない。
 // 終わりの無い動き (回るアイコン、終わりの分からない進み具合) は止め、止まっていても処理中と分かる形にする
-// (2.0.0-alpha.55、オーナー「明滅への置き換えには慎重です。静止状態でも処理中であることが分かる表現を検討してください。」。
+// (オーナー「明滅への置き換えには慎重です。静止状態でも処理中であることが分かる表現を検討してください。」。
 // e88d2ca では濃さを変え続けていた):
 //   - 終わりの分からない進み具合: 棒全体に斜めの縞。割合を表す塗りではないことが、止まっていても分かる
 //   - 回るアイコン: 回転を止め、輪の向きに濃さを変える (mask。回っている途中を写した形。どのアイコンでも同じに効く)

@@ -32,9 +32,8 @@ export interface UiTextareaProps extends AttrsOf<'textarea'> {
 
 // CSS の `field-sizing: content` に対応しているか (Chromium 123 以降)。対応していれば、高さは
 // CSS (.ric-textarea--auto、cssTemplates.ts) がブラウザに決めさせるので、下の applyAutoResize は
-// 呼ばない。2.0.0-alpha.35 までは input イベントのときだけ JS で高さを計算していて、状態から値を
-// 変えたとき (チャットで送信して欄を空にした、長い初期値を入れた) に高さが追従しなかった
-// (設計書 §55)。
+// 呼ばない。JS の計算は input イベントのときだけなので、状態から値を変えたとき (チャットで送信して
+// 欄を空にした、長い初期値を入れた) に高さが追従しない (設計書 §55)。
 let fieldSizingSupported: boolean | null = null;
 const hasFieldSizing = (): boolean => {
   if (fieldSizingSupported === null) {
@@ -49,11 +48,10 @@ const hasFieldSizing = (): boolean => {
 //
 // 高さの単位に注意: scrollHeight と minH / maxH は「中身 + 上下 padding」(= padding box) の高さ。
 // style.height に書く値は box-sizing で意味が変わるので、最後に換算する:
-//   border-box (.ric-textarea の既定、2.0.0-alpha.25〜) → padding box + 上下 border
+//   border-box (.ric-textarea の既定) → padding box + 上下 border
 //   content-box (アプリが上書きした場合)                  → padding box − 上下 padding
-// alpha.24 以前は padding box の値をそのまま書いていたため、content-box では上下 padding 分
-// 余白が増え (light テーマで 16px)、アプリが border-box にリセットしていると border 分 (2px)
-// 見切れていた (設計書 §44、tests/browser/uiControlBoxSizing.test.ts)。
+// padding box の値をそのまま書くと、content-box では上下 padding 分だけ余白が増え、border-box では
+// border 分 (2px) 見切れる (設計書 §44、tests/browser/uiControlBoxSizing.test.ts)。
 const applyAutoResize = (el: HTMLTextAreaElement | null, autoResize: UiTextareaAutoResize | undefined): void => {
   if (!el || !autoResize) return;
   if (typeof window === 'undefined') return; // SSR / Node 単体環境では getComputedStyle が無い

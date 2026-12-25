@@ -4,7 +4,7 @@
 // 受け取る。置かれていない部品を描くと「初回だけ console.error し、何も描画しない」。
 // 作る・描くを同じ `f(props?, ...children)` で受ける仕組み (guard.part) も、ここの 1 か所。設計書 §70。
 //
-// 原則 (2.0.0-alpha.57): 描画によって、部品が持っている物は書き換わらない。規則は 2 つ。
+// 原則: 描画によって、部品が持っている物は書き換わらない。規則は 2 つ。
 //   - 呼ぶ = 描く。渡した指定と子は、その描画の、その場所だけで使う (次に省けば、持っている物に戻る)
 //   - 代入 = 変える。代入した値は、次に代入するまで残る
 // 描く値は「渡した値 → 持っている値 → 部品の既定」の順に、最初にあった物。決めるのは下の pick の 1 か所。
@@ -41,7 +41,7 @@ type Kid<C> = Arg<C> | ((s: any) => Arg<C>);
  *         渡さなかった物と、undefined を渡した指定は、部品が持っている物。子の引数を書いたら、空の配列や null でも、それが子
  *   変える: part.open = true             次に代入するまで残る。子は part.children = […]
  *   読む: part.open                      部品が持っている値 (描くときに渡した値ではない)
- * render の外で指定や子を渡して呼ぶと、エラーを出して何も変えない (2.0.0-alpha.57。設計書 §72・§80)。
+ * render の外で指定や子を渡して呼ぶと、エラーを出して何も変えない (設計書 §72・§80)。
  * C は受け取る子の型で、省略 (never) なら子を取らない部品。
  */
 export type Component<P, C = never, V extends keyof P = never> = {
@@ -82,7 +82,7 @@ export interface AttachGuard {
   /**
    * 描くのに使う指定と子を、アプリの state で今の値にする (関数で渡したものを呼ぶ。on… は呼ばない)。
    * その場で描く関数 (part) と、浮かぶ層に描く renderPortal の両方が使う。浮かぶ部品 (dialog・menu・popover) は、
-   * 描くたびの仕事を renderPortal で行うので、render の中で呼ばれなくても動く (2.0.0-alpha.48、設計書 §77)
+   * 描くたびの仕事を renderPortal で行うので、render の中で呼ばれなくても動く (設計書 §77)
    */
   view: (h: Host, given?: PlaceProps) => [props: Record<string, unknown>, children: RicNode[]];
   /** 子を今の値にする。子を lazy にした部品が、開いているときだけ呼ぶ (閉じている間は中身の関数を呼ばない) */
@@ -113,13 +113,13 @@ interface AttachGuardOptions {
   /**
    * portal に描画する浮遊部品 (dialog / menu / popover / toast / tooltip) は true。
    * attach 時と毎 render (ensure) で、アプリ専用 portal を top layer に上げる
-   * (internal/topLayer.ts、2.0.0-alpha.26)。
+   * (internal/topLayer.ts)。
    */
   topLayer?: boolean;
   /** `createX(...)` に渡された引数。最初の指定と子になる */
   args?: unknown[];
   /**
-   * 閉じている間は作らない中身 (2.0.0-alpha.53、設計書 §85.4)。view は、ここに挙げた指定を関数のまま返し、
+   * 閉じている間は作らない中身 (設計書 §85.4)。view は、ここに挙げた指定を関数のまま返し、
    * 'children' を挙げたら子を返さない。部品は開いているときだけ、子は kids()、指定は now() で今の値にする
    */
   lazy?: string[];
@@ -251,7 +251,7 @@ export const createAttachGuard = (componentName: string, options: AttachGuardOpt
         }
         Object.assign(drawn, given);
         const [p, c] = view(h, given);
-        // 決まった値だけの指定は、関数で渡した物も、呼んだ値を見る (2.0.0-alpha.57)。ほかの指定は、上と作るとき・代入のときの検査だけ
+        // 決まった値だけの指定は、関数で渡した物も、呼んだ値を見る。ほかの指定は、上と作るとき・代入のときの検査だけ
         if ((bakedDevMode ?? isDevMode()) && known) check(Object.fromEntries(Object.entries(p).filter(([k]) => typeof (known as KnownProps)[k] === 'object')), []);
         return render(p as P, c, h, given);
       }) as (...a: unknown[]) => unknown;

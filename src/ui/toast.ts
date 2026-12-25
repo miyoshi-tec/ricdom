@@ -8,16 +8,16 @@
 //
 // 使い方:
 //   置く: createApp('#app', { toast: createToast() }, …)   (画面に場所が無いので、render では呼ばない)
-//         日本語のアプリなら createToast({ closeLabel: '閉じる' }) (✕ の読み上げ名。2.0.0-alpha.50)
+//         日本語のアプリなら createToast({ closeLabel: '閉じる' }) (✕ の読み上げ名)
 //   どこからでも: s.toast.show('保存しました', { variant: 'success', duration: 3000 });
 //                 s.toast.show('エラー', { variant: 'error', duration: 0 }); // 0 = 自動消去なし
-//                 s.toast.clear(); // 出ている物を全部閉じる (2.0.0-alpha.54、設計書 §86)
+//                 s.toast.clear(); // 出ている物を全部閉じる (設計書 §86)
 //
 // clear: 出ている toast を全部、✕ と同じ形で閉じる (閉じた見た目と inert、閉じる動きのあと外れる)。閉じる途中の物は
 // そのまま。1 件だけを閉じる手段は持たない (見送り。再検討の条件は §86)。使い道は「次の知らせの前に前の物を消す」
 // 「利用者が操作したら消す」。それまでアプリは ✕ を DOM から押していた。
 //
-// 閉じた toast を文書から外す時 (2.0.0-alpha.53、設計書 §85): その要素自身の動き (getAnimations) が終わったとき。
+// 閉じた toast を文書から外す時 (設計書 §85): その要素自身の動き (getAnimations) が終わったとき。
 // 時刻は持たない (保険のタイマーも、animationend も使わない)。数えるのは、その要素自身の、長さが有限で動いている
 // 物だけ (子の動き・無限の動き・止めた動きは数えない)。終わったら、まだ閉じているかを見直してから外す。
 // 画面が描かれていない間 (裏のタブなど) はブラウザが動きを進めないので、表示されてから外れる。
@@ -56,7 +56,7 @@ export interface ToastProps {
 /** 画面に場所が無いので、render では呼ばない (呼んでも何も描かない) */
 export interface ToastInstance extends Component<ToastProps> {
   show: (msg: string, options?: ToastShowOptions) => void;
-  /** 出ている toast を全部、✕ と同じ形で閉じる (閉じる動きのあと外れる)。閉じる途中の物はそのまま (2.0.0-alpha.54) */
+  /** 出ている toast を全部、✕ と同じ形で閉じる (閉じる動きのあと外れる)。閉じる途中の物はそのまま */
   clear: () => void;
 }
 

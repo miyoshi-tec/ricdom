@@ -4,11 +4,11 @@
 // "Markdown ソースを色分け表示する textarea"」。consumer が実際に触る DOM は本物の
 // `<textarea>` のまま — value/oninput/selectionStart/setSelectionRange/onpaste/ondrop/
 // onscroll/scrollTop/scrollHeight/onkeydown/ref/placeholder/spellcheck が
-// 一切変わらず動く。値 (value) は部品が持ち、打つと変わって onValueChange で知らせる (2.0.0-alpha.57)。
+// 一切変わらず動く。値 (value) は部品が持ち、打つと変わって onValueChange で知らせる。
 // 属性とイベントは textarea に、class・style・key・title は外の箱に付く (../ui/checkbox.ts のファイル先頭と同じ規則)。
 // 色分けしないとき (highlight: 'none' と、上限を超えた本文) も箱と textarea は同じで、違いはミラーを置かないことだけ
 // (文字を透明にするのは、ミラーがあるときだけ効く CSS)。textarea はいつも箱の先頭の子なので、切り替わっても作り直されず、
-// フォーカス・カーソル・日本語入力の変換が続く (2.0.0-alpha.57)。仕組みは「本物の textarea を文字を透明にして最前面に置き、その後ろに
+// フォーカス・カーソル・日本語入力の変換が続く。仕組みは「本物の textarea を文字を透明にして最前面に置き、その後ろに
 // `<pre aria-hidden>` の「ミラー」が同じテキストを色分けして描画する」— キャレット/IME/
 // undo/スクリーンリーダー/スペルチェックは全部本物の textarea が担う (ミラーは
 // `aria-hidden="true"` + `island: true` で ricdom の diff から完全に外れる、この部品自身が
@@ -68,9 +68,8 @@ export interface MdEditorInstance extends Component<MdEditorProps> {}
 // consumer が textarea に当てた CSS — フォント指定・パディング・枠線幅 等 — がそのまま
 // 尊重される)。
 //
-// **`boxSizing` は意図的にこの一覧から除外する** (統括の独立検証で発見した実装の穴、
-// 2026-09-17)。textarea の box-sizing (当時の既定は `content-box` — `.ric-textarea` の CSS が
-// border-box を宣言したのは 2.0.0-alpha.25、アプリが content-box に戻すこともできる) をそのまま
+// **`boxSizing` は意図的にこの一覧から除外する**。
+// textarea の box-sizing (`.ric-textarea` の CSS は border-box だが、アプリが content-box に戻すこともできる) をそのまま
 // ミラーにコピーすると、`content-box` の場合に
 // `mirror.style.width = clientWidth + 横 border` という宣言値がそのまま「文字の収まる幅」
 // として使われてしまい、padding 分だけ textarea の実際の content 幅より広くなって
@@ -125,9 +124,9 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
   const told = new Set<string>(); // 知らせた指定の名前 (開発用)
 
   // ミラーの要素ごとの、反映済みのテキスト (再構築が必要かどうかの比較用)。要素ごとに覚えるのは、
-  //   - 欄が作り直されると新しいミラーは空なので、本文が同じでも描き直す必要がある (2.0.0-alpha.43、App-C の報告。
+  //   - 欄が作り直されると新しいミラーは空なので、本文が同じでも描き直す必要がある (App-C の報告。
   //     文字だけを比べていて、作り直した欄が真っ白のまま残った)
-  //   - 1 つの部品を何か所にも描ける (2.0.0-alpha.57。それまでは最初の場所のミラーだけを描いていて、2 か所目が真っ白だった)
+  //   - 1 つの部品を何か所にも描ける (最初の場所のミラーだけを描くと、2 か所目が真っ白になる)
   const mirrored = new WeakMap<Element, string>();
   let resizeObserver: ResizeObserver | null = null;
   const observed = new Set<HTMLTextAreaElement>(); // 大きさと compositionend を見ている欄
@@ -175,7 +174,7 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
       const span = doc.createElement('span');
       span.className = tok.cls;
       const hljs: HljsLike | undefined = typeof window !== 'undefined' ? window.hljs : undefined;
-      // 知らない言語名では highlight() を呼ばない (2.0.0-alpha.37、App-C の報告)。
+      // 知らない言語名では highlight() を呼ばない (App-C の報告)。
       // 本物の highlight.js は投げる前に console.error を出すので、catch だけでは出力が止まらず、
       // 打鍵ごとのミラーの作り直しのたびにエラーが出ていた。uiMdPre / uiCodePre と同じ確認 (hljsKnows)。
       if (tok.fenceBody && tok.lang && hljs && hljsKnows(tok.lang)) {
@@ -212,7 +211,7 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
     mirror.style.borderStyle = 'solid';
     mirror.style.borderColor = 'transparent';
     // ミラー自身は常に border-box に固定する (COPIED_LAYOUT_PROPS のコメント参照 —
-    // textarea の box-sizing (alpha.24 以前の既定 content-box) をそのままコピーしていたのがバグだった)。
+    // textarea の box-sizing はコピーしない)。
     mirror.style.boxSizing = 'border-box';
     // 内寸 (スクロールバー幅を除く) を使い、textarea 側の縦スクロールバー分だけ折返し幅が
     // 広くならないようにする (仕様: textarea.clientWidth + 横 border 幅)。ミラーを
@@ -275,7 +274,7 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
 
   // 知らない指定は <textarea> の属性になるので、検査の表は渡さない
   const inst = guard.part<MdEditorInstance, MdEditorProps>(false, (props, _children, _host, given) => {
-    // 2.0.0-alpha.57 で無くした指定 (class と style が外の箱に付くので、要らなくなった) と、値の決まった highlight だけは、
+    // 無くした指定 (class と style が外の箱に付くので、要らなくなった) と、値の決まった highlight だけは、
     // ほかの部品と同じ文で知らせる
     if (bakedDevMode ?? isDevMode()) {
       checkProps(

@@ -4,12 +4,12 @@
 //   - 状態を持つので、state の 1 段目に置く (設計書 §70)。
 //     `host.notify()` で再描画を要求する (v1 の `safe_notify` 相当)。
 //   - サイドパネルの DOM は、v1 の `data-ric-role` + `querySelector` ではなく、つかんだ仕切り線の隣の要素。
-//     1 つの部品を何か所に描いても、操作した場所の要素になる (2.0.0-alpha.56 までは `app.refs` で、最後の場所だった)。
+//     1 つの部品を何か所に描いても、操作した場所の要素になる。
 //   - a11y を新規実装 (v1 未対応): 仕切り線に `role="separator"` + `aria-orientation` +
 //     `aria-valuenow`/`aria-valuemin`/`aria-valuemax`、`tabindex=0`、矢印キーでの
 //     リサイズ (APG window splitter パターン)。
 //   - v1 は `side` を「どちら側に置くか」と「サイドパネルの中身」の両方に使っていた。
-//     2.0.0-alpha.43 で、置く側は `placement`、中身は `side`、メインの中身は子にした (設計書 §68)。
+//     v2 では、置く側は `placement`、中身は `side`、メインの中身は子にした (設計書 §68)。
 //
 // 使い方:
 //   置く: createApp('#app', { split: createUiSplitter({ side: nav, size: 240, onSizeChange: (px) => save(px) }, 本文) }, …)
@@ -65,9 +65,8 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
   // ドラッグ中だけある: 動かしている側の大きさを書く。ドラッグ中の大きさは部品の値ではなく (終わるまで外には知らせない)、
   // 描き直しは部品の値で描くので、描き終わったら書き直す。書くのは動かしている要素だけ (2 か所に描いても、ほかは動かない)
   let applyDrag: (() => void) | undefined;
-  // たたみ・開きの動き (2.0.0-alpha.53、設計書 §85): CSS の flex-basis の transition だけ。動きの終わりは待たない。
+  // たたみ・開きの動き (設計書 §85): CSS の flex-basis の transition だけ。動きの終わりは待たない。
   // たたんだ側は、その描画で inert と overflow: hidden になり、動きのあとは visibility: hidden (CSS)。
-  // alpha.52 までは「動いている途中」の状態を持ち、transitionend と 700ms の保険で終えていた。
 
   const known: PropShapes<SplitterProps> | false = (bakedDevMode ?? isDevMode()) && {
     side: 'any', placement: { left: true, right: true, top: true, bottom: true }, size: 'number', onSizeChange: 'function', minSize: 'number', maxSize: 'number',
@@ -89,7 +88,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
     const toggle = (): void => open.change(!open.get());
 
     // ドラッグは pointer events で受ける (マウス・指・ペンが同じ経路)。指で動かせるよう、仕切りの CSS は
-    // touch-action: none (ブラウザがスクロールに使わない)。alpha.46 までは mouse events だけで、指では動かなかった
+    // touch-action: none (ブラウザがスクロールに使わない)
     const handlePointerDown = (ev: PointerEvent): void => {
       if (ev.button !== 0) return; // マウスの左ボタン (指・ペンも 0) だけ
       // 折り畳みボタンのクリックはドラッグ開始させない (ボタン側の onclick に任せる)。仕切りの中にあるのはそのボタンだけなので、
@@ -127,7 +126,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
         if (upEv.pointerId !== ev.pointerId) return;
         // transition を戻す前に、ドラッグで変えた大きさをスタイルに反映させる (offsetWidth を読むと反映される)。
         // 最後の move と離す操作が同じフレームに来ると、反映の前に CSS の transition が戻り、最後の動いた分が
-        // 動きとして描かれてしまう (CSS に transition を常に置いた 2.0.0-alpha.53 から。実ブラウザのテストで分かった)
+        // 動きとして描かれてしまう (CSS の transition はいつもある。実ブラウザのテストで分かった)
         void sideEl.offsetWidth;
         sideEl.style.transition = '';
         dividerEl.classList.remove('ric-splitter__divider--dragging');

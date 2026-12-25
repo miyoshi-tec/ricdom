@@ -51,7 +51,7 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
   // 番号は、描画の回ごとに 0 から振り直す。回の終わりは、renderPortal を呼んだ処理の終わり (microtask)。
   // dialog などの中身に置いた場所は、この部品の renderPortal より後に描かれることがある (部品を置いた順)。
   // そのため、回の終わりを renderPortal の時点にはせず、この回でまだ描かれていない場所は前の回の内容を使う
-  // (2.0.0-alpha.53。それまでは、dialog の中の場所が次の回の番号になり、ほかの場所の content と入れ違った)。
+  // (回の終わりにすると、dialog の中の場所が次の回の番号になり、ほかの場所の content と入れ違う)。
   let sites: { content: RicNode; placement: TooltipPlacement }[] = [];
   let prevSites: typeof sites = [];
   let passDone = true;
@@ -100,10 +100,10 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
     guard.host?.notify();
   };
 
-  // ── フォーカスと Escape は document で受ける (2.0.0-alpha.36、設計書 §55) ──
-  // 以前は包む側の span に onfocus / onblur / onkeydown を付けていたが:
+  // ── フォーカスと Escape は document で受ける (設計書 §55) ──
+  // 包む側の span に onfocus / onblur / onkeydown を付けない理由:
   //   - focus / blur はバブリングしない。フォーカスを受けるのは中のボタンなので、span のハンドラは
-  //     一度も呼ばれず、Tab で移動してもツールチップが出なかった (ホバーでしか出ない)
+  //     一度も呼ばれず、Tab で移動してもツールチップが出ない
   //   - 対になる focusin / focusout には `on*` のプロパティが無く (SPEC §4 の FACT)、
   //     VDOM の属性としては書けない
   //   - Escape を span の keydown で受けると、ホバーだけで出したとき (フォーカスが中に無い) に
@@ -171,7 +171,7 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
     );
   });
 
-  // 隠れていても描く (2.0.0-alpha.53、設計書 §85)。CSS が隠し、消える動きもブラウザが描く。
+  // 隠れていても描く (設計書 §85)。CSS が隠し、消える動きもブラウザが描く。
   // 文書に残るので、aria-describedby の参照先がいつもある (隠れた要素の文も説明として読まれる)。
   inst.renderPortal = (): RicNode => {
     // この処理 (描画) の終わりで、回を閉じる。同じ処理の中で何回描いても、番号は 1 本の並びで振る

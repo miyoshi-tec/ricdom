@@ -4,13 +4,13 @@
 // control 部品。
 //
 // 外の箱 (<label>) に付けるのは class・style・key・title の 4 つ。ほかの属性とイベントは、操作する要素 (<input>) に付ける
-// (2.0.0-alpha.57。title は 2.0.0-alpha.58)。部品ごとの例外は作らない。
-//   - 属性とイベント: alpha.56 までは、checked・disabled・onchange のほかは <label> に付いていて、aria-label が欄の名前に
+// (部品ごとの例外は作らない)。
+//   - 属性とイベント: <label> に付けると、aria-label が欄の名前に
 //     ならず、name を渡してもフォームで送られず、onclick は文字を押すと 2 回 (<label> の click と、それが起こす <input> の
-//     click) 呼ばれた。
+//     click) 呼ばれる。
 //   - key: 属性ではなく、兄弟の並びの目印だから。
-//   - title: マウスを乗せると出る説明で、部品全体の物だから。<input> に付けた alpha.57 では、文字とすき間に乗せても
-//     出なかった。文字の無いチェックボックスでは、読み上げの名前にもならなかった (ブラウザは <label> から名前を取る)。
+//   - title: マウスを乗せると出る説明で、部品全体の物だから。<input> に付けると、文字とすき間に乗せても
+//     出ない。文字の無いチェックボックスでは、読み上げの名前にもならない (ブラウザは <label> から名前を取る)。
 // 同じ規則の部品: range.ts・color.ts・../mdEditor/mdEditor.ts。表は tests/ui/attrTargets.test.ts。
 //
 // v1 は `checked ? 1 : 0` の numeric 変換で `el.checked = val` のプロパティパスを強制していた

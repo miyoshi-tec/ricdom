@@ -29,17 +29,10 @@ export const injectStyles = (doc: Document = document): void => {
   (doc.head ?? doc.documentElement).appendChild(styleEl);
 };
 
-// CSS 読込検知の false positive 解消 (パイロット第 9 号 = App-A からの報告、
-// 2.0.0-alpha.10): 従来は injectStyles 自身のマーカー (`style[data-ricdom-role="styles"]`)
-// と `link[href$="ricdom-ui.css"]` の 2 経路しか見ておらず、`ricdom-ui.css` の中身を
-// consumer が自前で `<style>` にインライン埋め込みした単一ファイル配布 (App-A の
-// 自己完結 HTML バンドル、v1 の LZ 自己展開ツールで生成) では、そのどちらにも
-// マッチしないため誤って「未読み込み」と警告していた。
-//
-// 「CSS テキストの内容で判定」が本質であり、コメント検索 (当時 cssTemplates.ts が出力の先頭に
-// 置いていた `/*! ricdom-ui */` マーカー。2.0.0-alpha.40 で外した) より確実な方法として `document.styleSheets` を走査し、
-// ricdom の規則 (`.ric-button` セレクタを持つ CSSStyleRule) が実際に存在するかを見る
-// 方式を採用する。理由:
+// CSS が読み込まれているかは、`document.styleSheets` に ricdom の規則 (`.ric-button` セレクタを持つ
+// CSSStyleRule) があるかで見る。injectStyles のマーカーと `link[href$="ricdom-ui.css"]` だけでは、
+// `ricdom-ui.css` の中身を `<style>` に埋め込んだ 1 ファイルの配布 (App-A) を「未読み込み」と取り違える。
+// CSS の文字を探す方法を採らない理由:
 //   - コメントは `<style>`/`<link>` どちらでも DOM/CSSOM からは読めない
 //     (style.textContent はコメントも含む生テキストだが、consumer が minify した CSS を
 //     埋め込むとコメントごと消える可能性がある一方、規則そのものは CSS として機能する

@@ -58,7 +58,7 @@ export const createUiScrollPane: (...args: CreateArgs<ScrollPaneProps, RicNode>)
   let followNow = false; // render 前に計測した「追従すべきか」
   let forceTo: 'bottom' | 'top' | null = null;
 
-  // 利用者が端から離れたか (2.0.0-alpha.36、設計書 §55)。
+  // 利用者が端から離れたか (設計書 §55)。
   // render の時点の位置だけで判定すると、内容が増え続けている間 (チャットの応答が流れている間) は
   // 端から離れられない:
   //   - 「端にいた」と測ってから scrollTop を書くまでに 1 フレームある。その間のスクロールは
@@ -141,7 +141,7 @@ export const createUiScrollPane: (...args: CreateArgs<ScrollPaneProps, RicNode>)
     if (typeof setTimeout !== 'undefined') applyBackstopId = setTimeout(run, 200);
   };
 
-  // 知らない指定は <div> の属性になるので、検査の表は渡さない。値の決まった follow だけを見る (2.0.0-alpha.57)
+  // 知らない指定は <div> の属性になるので、検査の表は渡さない。値の決まった follow だけを見る
   const inst = guard.part<ScrollPaneInstance, ScrollPaneProps>(false, (props, children) => {
     if (bakedDevMode ?? isDevMode()) {
       checkProps('createUiScrollPane', { follow: props.follow }, { follow: { bottom: true, top: true, none: true } satisfies Choices<ScrollPaneFollow> });

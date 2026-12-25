@@ -4,14 +4,13 @@
 //   - s.x = v                 … 追跡する (根の Proxy の set)
 //   - s.x.y = v               … 追跡する (1 段目の値を、読むときに追跡の Proxy で包む。その set)
 //   - s.list[i] = v / s.list.push(v)
-//                             … 追跡する (1 段目の配列も 1 段目のオブジェクトと同じ。2.0.0-alpha.47、設計書 §75)
+//                             … 追跡する (1 段目の配列も 1 段目のオブジェクトと同じ。設計書 §75)
 //   - s.x.y.z = v             … 追跡しない。2 段目の値は包まずに、入れた物そのものを返すので、その先への代入は
 //                               ricdom を通らない、ただの JavaScript の代入になる
 //
-// 開発用と本番用は同じコード (2.0.0-alpha.49、設計書 §79)。alpha.48 までは、開発用のビルドだけが 2 段目の値を
-// 警告用の Proxy で包み (3 段目より深い所への代入が描き直されなかったら警告した)、代入した値を奥までたどって元の
-// 物に戻していた。そのため `s.items.indexOf(元の物)`・`===`・Set・structuredClone の結果が開発用と本番用で違い、
-// 代入した値をたどる分、開発用の代入はデータの量に比例して遅かった (10 万件の配列で 47 ms)。両方とも廃止した。
+// 開発用と本番用は同じコード (設計書 §79)。2 段目の値を警告用の Proxy で包む形は採らない:
+// `s.items.indexOf(元の物)`・`===`・Set・structuredClone の結果が開発用と本番用で違い、代入した値をたどる分、開発用の代入が
+// データの量に比例して遅くなる (10 万件の配列で 47 ms)。
 //
 // 格納の規則は「代入した物が、そのまま入る」。ricdom は代入された値を入れ替えない。`s.x` で読んだ 1 段目の値
 // (Proxy) を別の所に入れれば、そこには Proxy が入る (`s.hist.push(s.cur)` でも `[...s.hist, s.cur]` でも同じ)。
@@ -34,11 +33,11 @@ export const toRaw = <T>(value: T): T => {
 };
 
 // Proxy で包んでよい object: 普通の object とクラスのインスタンス。Map / Set / Date / DOM 要素などは、メソッドが
-// Proxy 越しの this を受け付けず例外になる (`s.picked.has(id)` が TypeError、2.0.0-alpha.42 で修正) ので、包まない。
+// Proxy 越しの this を受け付けず例外になる (`s.picked.has(id)` が TypeError) ので、包まない。
 const isPlainLike = (v: unknown): v is object => ({}).toString.call(v) === '[object Object]';
 
 // 1 段目で追跡の Proxy (wrapChild) をかける物: 部品 (関数)、普通のオブジェクト、配列。
-// 配列は 2.0.0-alpha.47 から (設計書 §75)。配列も同じ set トラップで、要素への代入・
+// 配列も同じ set トラップで (設計書 §75)、要素への代入・
 // length の代入・push などのメソッド (中で要素と length に代入する) が捕まる。
 const isTrackableObject = (v: unknown): v is object => typeof v === 'function' || isPlainLike(v) || Array.isArray(v);
 

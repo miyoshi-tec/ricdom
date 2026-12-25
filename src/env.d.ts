@@ -12,7 +12,7 @@
 declare const __RICDOM_DEV__: boolean | undefined;
 
 // `version` export (コア src/index.ts / ui src/ui/index.ts) 用のビルド時定数
-// (v1→v2 パリティ一括監査 #3、2.0.0-alpha.14)。`__RICDOM_DEV__` と違い dev/prod の
+// (v1→v2 パリティ一括監査 #3)。`__RICDOM_DEV__` と違い dev/prod の
 // 分岐用ではなく「package.json の version を publish 時点の値として焼き込む」だけの
 // 定数なので、tsup.config.ts では ESM/CJS/IIFE の全エントリで無条件に define する
 // (consumer のバンドラー設定に依存させない — パッケージの version は常に一定の値であるべき)。

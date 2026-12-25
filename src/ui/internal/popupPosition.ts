@@ -22,7 +22,7 @@ export interface Pos {
   left?: number;
   right?: number;
   minWidth?: number;
-  /** 上下どちらにも入りきらないときの高さ制限 (2.0.0-alpha.28)。指定時は中をスクロールさせる */
+  /** 上下どちらにも入りきらないときの高さ制限。指定時は中をスクロールさせる */
   maxHeight?: number;
 }
 
@@ -42,7 +42,7 @@ export const posToStyle = (pos: Pos): Record<string, string> => {
 };
 
 /**
- * スクロールで閉じるべきか (2.0.0-alpha.28、createMenu / createPopover で共有)。
+ * スクロールで閉じるべきか (createMenu / createPopover で共有)。
  *
  * 浮遊面は開いた瞬間の位置に `position: fixed` で留まるので、基準要素 (openAt に渡した要素) が
  * スクロールで動くと、見た目は別の要素に付いているのに中身は元の対象を指す。App-B の報告では、一覧の
@@ -65,7 +65,7 @@ export const shouldCloseOnScroll = (target: EventTarget | null, anchor: Element 
 };
 
 /**
- * 実測した高さが、選んだ向きの空きに入りきらないときの高さ制限 (2.0.0-alpha.28、App-B の報告:
+ * 実測した高さが、選んだ向きの空きに入りきらないときの高さ制限 (App-B の報告:
  * 高さ 100px のウィンドウでテーマメニューを開くと、上に反転した本体が画面の上にはみ出して 7 項目中
  * 6 項目が押せなかった)。below は `edge` (本体の上端) から viewport 下端まで、above は viewport 上端から
  * `edge` (本体の下端) までを、`margin` を残して使う。入りきるなら undefined (= 制限しない)。
@@ -98,7 +98,7 @@ export const clampLeft = (left: number, width: number, margin = 8): number => {
 };
 
 /**
- * 基準の要素 (rect) に合わせた横位置計算 (2.0.0-alpha.2、パイロット第 2 号 (App-D) の
+ * 基準の要素 (rect) に合わせた横位置計算 (パイロット第 2 号 (App-D) の
  * 実機バグ報告への対応)。本体の幅を実測したあとに呼ぶ (実測前の仮置きは呼び出し側が
  * `measuringLeft()` を使う — below/above の flip と同じ「実測してから直す」設計)。
  *
@@ -121,7 +121,7 @@ export const computeAnchoredLeft = (rect: { left: number; right: number }, measu
 
 /**
  * 実測 render (`visibility: hidden` で一瞬だけ本体を描画し `offsetWidth`/`offsetHeight` を
- * 読む段階) 専用の仮 left 位置 (2.0.0-alpha.5、#14 バグ修正)。
+ * 読む段階) 専用の仮 left 位置 (#14 バグ修正)。
  *
  * 経緯: menu (開くボタン経路・openAt 経路) / popover はいずれも、実測 render の間
  * `left: rect.left` (または openAt の `left: x`) のまま本体を置いていた。本体は

@@ -1,4 +1,4 @@
-// ricdom/ui — uiProgress (設計書 §52、2.0.0-alpha.33)
+// ricdom/ui — uiProgress (設計書 §52)
 //
 // 時間のかかる処理の「どこまで進んだか」を出す進捗棒。状態を持たない純粋関数
 // (uiButton や uiRange と同じ流儀)。App-O からの依頼で追加した (v1 には無い部品)。
@@ -16,8 +16,8 @@
 //
 // 設計上の判断:
 //   - **棒は <progress> ではなく div + role="progressbar"**。<progress> の見た目は UA 任せで、
-//     不定のときの動きや prefers-reduced-motion の扱いがブラウザごとに違う。alpha.32 の方針
-//     (見た目をブラウザ既定に預けない) に合わせ、幅・色・動きを ricdom-ui の CSS で決める。
+//     不定のときの動きや prefers-reduced-motion の扱いがブラウザごとに違う。見た目を
+//     ブラウザの既定に預けず、幅・色・動きを ricdom-ui の CSS で決める。
 //     読み上げは WAI-ARIA の progressbar の作法どおり (値は aria-valuenow、不定なら属性なし)。
 //   - **経過時間や残り時間を部品の中で数えない**。ricdom には部品単位の再描画が無く、部品が毎秒
 //     再描画を求めてもアプリ全体の描画になる (= アプリが 1 秒ごとに state を更新するのと同じ

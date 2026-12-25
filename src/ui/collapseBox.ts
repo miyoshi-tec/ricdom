@@ -4,14 +4,12 @@
 // 現れる/消える」コンテナの汎用 primitive。1 つの部品を `key` で区別して何か所にも描ける
 // (一覧の行ごとに使う。v1 v0.3.11〜継承)。
 //
-// 伸び縮み (2.0.0-alpha.53、設計書 §85): accordion と同じ CSS の grid の行 (列) の 0fr → 1fr。中身の大きさを
+// 伸び縮み (設計書 §85): accordion と同じ CSS の grid の行 (列) の 0fr → 1fr。中身の大きさを
 // JS で測らず、動きの終わりも待たない。閉じても中身は文書に残り、inert (操作・フォーカス・読み上げの対象外)、
 // 閉じる動きのあとは visibility: hidden。時間と緩急はテーマの --ric-duration / --ric-easing
-// (alpha.52 までの `duration` / `easing` / `isAnimating()` は廃止。§85)。
-// alpha.52 までは、高さを測って inline style に書き、transitionend と 700ms の保険で「開く途中・閉じる途中」を
-// 終えていた。閉じると中身を文書から外していた。
+// (部品ごとの指定は持たない。§85)。
 // 開いた状態で新しく作られた箱 (増えた行の箱、アプリの最初の描画で開いている箱) は、CSS の @starting-style で
-// 0 から開く。渡された key は箱の要素の key にもなる (2.0.0-alpha.54)。一覧で、増えた行の箱が key の無い兄弟の
+// 0 から開く。渡された key は箱の要素の key にもなる。一覧で、増えた行の箱が key の無い兄弟の
 // 要素を使い回さず、新しい要素として作られる。
 //
 // a11y: collapseBox 自体には開閉ボタンが無い (v1 から ヘッドレスな primitive) ため、`aria-expanded` は
@@ -33,7 +31,7 @@ import { div } from './internal/tags.js';
 export type CollapseBoxDirection = 'vertical' | 'horizontal' | 'both';
 
 export interface CollapseBoxProps {
-  /** 複数インスタンス識別用のキー (省略時 '_default')。渡すと、描く箱の要素の key にもなる (2.0.0-alpha.54) */
+  /** 複数インスタンス識別用のキー (省略時 '_default')。渡すと、描く箱の要素の key にもなる */
   key?: string;
   /** 中身を見せるか (既定 false)。この部品は開くボタンを描かないので、アプリが変える: `s.box.open = true` */
   open?: boolean;
@@ -63,7 +61,7 @@ export const createUiCollapseBox: (...args: CreateArgs<CollapseBoxProps, RicNode
     const { key = '_default', open = false, id, direction = 'vertical' } = props;
     return div(
       {
-        // 渡された key は、描く箱の要素の key にもする (2.0.0-alpha.54)。一覧の行ごとに描くとき、増えた行の箱が
+        // 渡された key は、描く箱の要素の key にもする。一覧の行ごとに描くとき、増えた行の箱が
         // key の無い兄弟と位置で合わされて、その要素が使い回されないように (使い回された要素には @starting-style が
         // 当たらず、開く動きにならない)。値はそのまま使う: コアの key は兄弟の中だけで比べ、同じ兄弟にアプリが同じ key を
         // 付ければ、ほかの要素と同じく重複として知らせる。key を渡さない箱は、今までどおり key の無い要素

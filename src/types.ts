@@ -13,7 +13,7 @@
 // =====================================================================
 
 // v1 は文字列/配列のみ。v2 は React 由来の Record<string,boolean> も足した。
-// 配列の中の false / null / undefined は取り除く (children の `cond && node` と同じ書き方、2.0.0-alpha.52)。
+// 配列の中の false / null / undefined は取り除く (children の `cond && node` と同じ書き方)。
 /** class の 3 形態 (文字列 / 配列 / 真偽値マップ `Record<string, boolean>`)。配列の中の `false`・`null`・`undefined` は無視される (`['card', s.open && 'open']`) */
 export type ClassValue = string | (string | false | null | undefined)[] | Record<string, boolean>;
 
@@ -26,13 +26,13 @@ export type StyleValue = Record<string, string | number>;
 // =====================================================================
 
 // 属性の型はここの 1 か所だけで作る。ノードの型 (RicElementNode)・タグの関数 (tags.ts)・
-// ricdom/ui の部品の props は、どれも AttrsOf<タグ名> から作る (2.0.0-alpha.42、設計書 §65)。
+// ricdom/ui の部品の props は、どれも AttrsOf<タグ名> から作る (設計書 §65)。
 
 // data-*/aria-* は全タグ共通で許可する (React 等の慣例に合わせる)。
 // テンプレートリテラル型のキーなので、他の未知プロパティまでは許可しない
 // (= href のような無関係な属性は依然として型エラーになる)。
 // aria-* に boolean は書けない: コアは true を「空文字の属性」にするので (SPEC §2.1)、
-// `aria-pressed=""` となって読み上げに伝わらない。'true' / 'false' と書く (2.0.0-alpha.42)。
+// `aria-pressed=""` となって読み上げに伝わらない。'true' / 'false' と書く。
 // null / undefined は「付けない」。
 type DataAriaAttrs = {
   [key: `data-${string}`]: string | number | boolean | null | undefined;
@@ -47,7 +47,7 @@ type PrimitiveIdlValue = string | number | boolean | null | undefined;
 
 // コアは属性を名前のまま setAttribute する (DOM プロパティとして代入するのは下の DomPropertyKeys だけ)。
 // そのため「IDL の名前」と「HTML の属性名」が違うものは、属性名の方を書けるようにする
-// (2.0.0-alpha.41 までは型が htmlFor を勧め、書くと `htmlfor` という無意味な属性になっていた)。
+// (htmlFor と書くと `htmlfor` という無意味な属性になる)。
 interface RenamedAttrs {
   htmlFor: 'for';
   httpEquiv: 'http-equiv';
@@ -87,7 +87,7 @@ type TagAttrs<T> = {
   [K in keyof T as T[K] extends PrimitiveIdlValue ? AttrName<K> : K extends ObjectIdlAttrs ? AttrName<K> : never]?: AttrValue<K, T[K]> | null;
 } & DataAriaAttrs;
 
-// SVG の属性 (2.0.0-alpha.42、設計書 §66)。IDL では多くが SVGAnimatedLength 等の object なので、HTML と同じ
+// SVG の属性 (設計書 §66)。IDL では多くが SVGAnimatedLength 等の object なので、HTML と同じ
 // 「プリミティブ値の IDL を拾う」導き方では 1 つも拾えない。次の 2 つを合わせる:
 //   1. 要素ごとの属性 (viewBox, cx, r, x1, gradientUnits …): IDL のうち baseVal を持つもの (SVGAnimated*) から導く
 //   2. IDL に無い属性: 下の SvgAttrName に並べる。どの要素に書けるかまでは区別しない (表示属性は、もともと
@@ -120,7 +120,7 @@ type SvgAttrs<T> = {
 
 // on* イベントハンドラ。HTMLElementEventMap の全イベント種に対して型付きハンドラを導出する。
 // (要素種別ごとの厳密なイベント発火可否までは区別しない = 実用上十分な粒度)
-// ハンドラの `this` は型に入れない: 入れると、部品が受け取ったハンドラをそのまま呼べない (2.0.0-alpha.42)。
+// ハンドラの `this` は型に入れない: 入れると、部品が受け取ったハンドラをそのまま呼べない。
 // 要素は ev.currentTarget で取る。
 type EventProps = {
   [K in keyof HTMLElementEventMap as `on${K}`]?: ((ev: HTMLElementEventMap[K]) => void) | null;
@@ -232,7 +232,7 @@ export interface Host {
    * 関数で渡された指定 `(s) => …` を、この app を引数にして呼ぶとき)。
    */
   app: App<any>;
-  /** render 関数を呼んでいる間だけ true。部品は、これで「描く」と「変える」を見分ける */
+  /** render 関数と、浮かぶ部品の中身を描いている間だけ true。部品は、これで「描く」と「変える」を見分ける */
   readonly rendering: boolean;
 }
 

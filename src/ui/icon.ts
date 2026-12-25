@@ -86,8 +86,8 @@ export const uiIcon = (descriptor: IconDescriptor = {}, opts: UiIconOptions = {}
       class: mergeClass(spin ? 'ric-icon ric-icon--spin' : 'ric-icon', cls),
       // 幅と flex で潰れないことは inline style でも持たせる。ricdom-ui.css が読み込まれていない環境でも、幅 1em
       // (高さは viewBox の縦横比から 1em) になり、SVG の既定の 300×150 に広がらない (v1 踏襲)。
-      // 高さは inline に書かない (2.0.0-alpha.55、CSS の B 案): CSS の .ric-icon が高さを 1 行 (1lh) にし、アイコンだけのボタンが
-      // 文字のボタンと同じ高さになる。alpha.54 までの height と verticalAlign: -0.125em は、この CSS と食い違うので無くした。
+      // 高さは inline に書かない: CSS の .ric-icon が高さを 1 行 (1lh) にし、アイコンだけのボタンが
+      // 文字のボタンと同じ高さになる。
       style: { flexShrink: 0, ...styleToObject(optStyle), width: sizeVal, ...(size != null ? { minHeight: sizeVal } : {}) },
       ...(label != null ? { role: 'img', 'aria-label': label } : { 'aria-hidden': 'true' }),
     },

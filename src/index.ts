@@ -3,7 +3,7 @@
 // IIFE ビルド (dist/ricdom.iife.min.js) はここから globalName `ricdom` として
 // まとめてグローバルに公開される (tsup.config.ts 参照)。
 
-// `version` export (v1→v2 パリティ一括監査 #3、2.0.0-alpha.14): package.json の version を
+// `version` export (v1→v2 パリティ一括監査 #3): package.json の version を
 // tsup の define (__RICDOM_VERSION__、tsup.config.ts / src/env.d.ts 参照) で焼き込む。
 // ESM/CJS/IIFE のどのビルドでも同じ値になる (dev/prod で分岐する __RICDOM_DEV__ と違い、
 // version は consumer 環境に関わらず常に固定値であるべきなので全ビルドで define する)。

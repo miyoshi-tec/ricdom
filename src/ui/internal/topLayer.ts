@@ -1,13 +1,11 @@
-// ricdom/ui — アプリ専用 portal を top layer に上げる (SPEC §7 FACT、設計書 §45、2.0.0-alpha.26)
+// ricdom/ui — アプリ専用 portal を top layer に上げる (SPEC §7 FACT、設計書 §45)
 //
 // 浮遊部品 (dialog / menu / popover / toast / tooltip) は、どれもアプリ専用の portal 要素
 // (`[data-ricdom-role="portal"]`、core の createApp が target の末尾に置く) に描画し、
 // 自分自身は `position: fixed` で画面に置く。ところが CSS 仕様上、祖先に transform /
 // filter / backdrop-filter / contain / will-change 等があると、子孫の `position: fixed` は
 // viewport ではなくその祖先を基準にする。アプリを磨りガラスのナビバーや transform の箱の
-// 中にマウントすると、dialog が画面外にずれ、幕が画面を覆わず、menu が開いたボタンから離れた
-// (オーナー報告 2026-10-09。v1 も dialog は同じ構造で、popup/tooltip だけ祖先を探して座標を
-// 補正していた)。
+// 中にマウントすると、dialog が画面外にずれ、幕が画面を覆わず、menu が開いたボタンから離れる。
 //
 // 解決: portal 要素を Popover API (`popover="manual"`) で top layer に上げる。top layer の
 // 要素は祖先の containing block・overflow・z-index のどれの影響も受けず、その中の
@@ -26,8 +24,7 @@
 // 壊れるため。portal 要素の UA スタイルの打ち消しは ricdom-ui.css の PORTAL_CSS が担う
 // (幅 0・高さ 0 の fixed 箱 = 画面のクリックを一切奪わない)。
 //
-// Popover API が無い環境 (jsdom、2024 年以前のブラウザ) では何もしない = 従来どおりの
-// fixed 配置にフォールバックする。
+// Popover API が無い環境 (jsdom、2024 年以前のブラウザ) では何もしない = fixed 配置にフォールバックする。
 
 type PopoverCapable = HTMLElement & { showPopover?: () => void; hidePopover?: () => void };
 
@@ -56,7 +53,7 @@ export const promotePortalToTopLayer = (portal: Element | null | undefined): voi
 };
 
 /**
- * もう上がっている portal を、ほかのアプリの portal より前に出す (2.0.0-alpha.56、layerStack.ts)。top layer の中の
+ * もう上がっている portal を、ほかのアプリの portal より前に出す (layerStack.ts)。top layer の中の
  * 順を変える方法は、下げて上げ直すことだけ。続けて行うので、間に画面は更新されない (フォーカス・スクロールの位置・
  * 開閉の動きは変わらない。tests/browser/floatingStack.test.ts で確かめている)。
  */
