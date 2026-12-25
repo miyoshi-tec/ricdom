@@ -21,12 +21,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
-import { setupApp } from '../_helpers/dom.js';
+import { motionAt, setupApp, until } from '../_helpers/dom.js';
 import { expectScrollTop } from '../_helpers/scroll.js';
 
 type RowsState = { rows: string[]; hot: string };
-
-const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 // 4 行の keyed のリスト。どの行も回り続け (animation)、hot の行は色が 1 秒かけて変わる (transition)
 const mountRows = () => {
@@ -77,7 +75,7 @@ describe.runIf(HAS_MOVE_BEFORE)('実ブラウザ: moveBefore のあるブラウ�
     cleanup = m.cleanup;
     const a = rowOf('a');
     const spin = spinOf(a);
-    await wait(150);
+    await motionAt(() => a, 150);
     const before = Number(spin.currentTime);
     expect(before).toBeGreaterThan(50);
     m.handle.rows = ['b', 'c', 'd', 'a'];
@@ -93,7 +91,7 @@ describe.runIf(HAS_MOVE_BEFORE)('実ブラウザ: moveBefore のあるブラウ�
     cleanup = m.cleanup;
     const els = ['a', 'b', 'c', 'd'].map(rowOf);
     const spins = els.map(spinOf);
-    await wait(150);
+    for (const el of els) await motionAt(() => el, 150);
     const before = spins.map((s) => Number(s.currentTime));
     m.handle.rows = ['d', 'c', 'b', 'a'];
     m.handle.renderNow();
@@ -111,7 +109,7 @@ describe.runIf(HAS_MOVE_BEFORE)('実ブラウザ: moveBefore のあるブラウ�
     expect(getComputedStyle(a).opacity).toBe('1'); // 変える前の値をブラウザに計算させる (無いと transition が始まらない)
     m.handle.hot = 'a';
     m.handle.renderNow();
-    await wait(200);
+    await until(() => Number(getComputedStyle(a).opacity) < 0.8, '薄くなる途中 (1 秒のうち 0.2 秒) まで進む');
     const mid = Number(getComputedStyle(a).opacity);
     expect(mid).toBeLessThan(1);
     expect(mid).toBeGreaterThan(0);
@@ -142,7 +140,7 @@ describe.runIf(HAS_MOVE_BEFORE)('実ブラウザ: moveBefore のあるブラウ�
     cleanup = m.cleanup;
     const a = rowOf('a');
     const spin = spinOf(a);
-    await wait(150);
+    await motionAt(() => a, 150);
     const before = Number(spin.currentTime);
     m.handle.rows = ['x', 'b', 'c', 'd', 'a', 'y'];
     m.handle.renderNow();
@@ -159,7 +157,7 @@ describe.runIf(HAS_MOVE_BEFORE)('実ブラウザ: moveBefore のあるブラウ�
     input.focus(); // 行が回り続けているので、クリックではなく focus() で当てる
     await userEvent.keyboard('hello');
     const spin = spinOf(a);
-    await wait(150);
+    await motionAt(() => a, 150);
     const before = Number(spin.currentTime);
     m.handle.rows = ['b', 'c', 'd', 'a'];
     m.handle.renderNow();
@@ -181,7 +179,7 @@ describe('実ブラウザ: フォーカスのある入力欄を含む行の並�
     input.focus(); // 行が回り続けているので、クリックではなく focus() で当てる
     await userEvent.keyboard('hello');
     input.setSelectionRange(2, 2);
-    await wait(150);
+    await motionAt(() => a, 150);
     m.handle.rows = ['b', 'c', 'd', 'a'];
     m.handle.renderNow();
     expect(m.order()).toBe('bcda');
@@ -203,7 +201,7 @@ describe('実ブラウザ: moveBefore の無いブラウザでも、key 付き�
       const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(rowOf);
       const stay = [b!, c!, d!];
       const staySpins = stay.map(spinOf);
-      await wait(150);
+      for (const el of stay) await motionAt(() => el, 150);
       const before = staySpins.map((s) => Number(s.currentTime));
       m.handle.rows = ['b', 'c', 'd', 'a'];
       m.handle.renderNow();
@@ -239,7 +237,7 @@ describe('実ブラウザ: moveBefore の無いブラウザでも、key 付き�
       cleanup = m.cleanup;
       const b = rowOf('b');
       const spin = spinOf(b);
-      await wait(150);
+      await motionAt(() => b, 150);
       const before = Number(spin.currentTime);
       m.handle.rows = ['x', 'b', 'c', 'd', 'a', 'y'];
       m.handle.renderNow();

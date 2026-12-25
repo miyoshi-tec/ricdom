@@ -42,7 +42,7 @@ const framesDelivered = (n: number, capMs: number): Promise<void> =>
  * 「イベントが届くフレーム → それを受けた再描画のフレーム → 余裕 1 回」。
  * フレームが止まっている環境でも、バックストップ (200ms) より長い 2 秒で打ち切る。
  *
- * 位置や大きさの最終状態を見るなら settled()、特定の状態を待つなら until() のほうが確実
+ * 位置や大きさの最終状態を見るなら settled() (いくつもの要素なら motionDone())、特定の状態を待つなら until() のほうが確実
  * (こちらは「だいたい落ち着いた」まで)。jsdom では従来どおり `ms` だけ待つ。
  */
 export const flush = async (ms = 30): Promise<void> => {
@@ -103,6 +103,12 @@ export const dialogClosed = async (timeout = 3000): Promise<void> => {
 /** いま開いている (inert でない) 要素。閉じた部品も文書に残るので、開いた物だけを探すときに使う */
 export const openOne = <T extends Element = HTMLElement>(selector: string): T | null => document.querySelector<T>(`${selector}:not([inert])`);
 
+/** 開いていた物 (menu・popover など) が **閉じきる** まで待つ: 開いた物が無くなり、閉じる動きが終わって隠れるまで。dialog は dialogClosed() */
+export const closedAfterMotion = async (selector: string, timeout = 3000): Promise<void> => {
+  await until(() => openOne(selector) === null, `${selector} が閉じる`, timeout);
+  await hiddenAfterMotion(() => document.querySelector(selector), `閉じた ${selector} が隠れる`, timeout);
+};
+
 /**
  * 浮遊面 (popup / dropdown / dialog …) が **最終状態** になるまで待って、その要素を返す。
  * 条件: 要素が現れている / 実測用の非表示 render (`visibility: hidden`) を抜けている /
@@ -148,6 +154,37 @@ const describeAnimations = (list: Animation[]): string =>
           return `${name} ${a.playState} ${String(a.currentTime)}`;
         })
         .join(', ');
+
+// 有限の長さで、いま動いている物 (回り続けるアイコンのような無限の動きと、止めた動きは数えない)
+const moving = (): Animation[] =>
+  (document.getAnimations?.() ?? []).filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
+
+/**
+ * 描画が一巡して、**文書の中の動き (transition・animation) が全部終わる** まで待つ。変えた直後に呼んでよい
+ * (はじめの flush() が、その変更の描画 = 動きの始まりを待つ)。
+ *
+ * いくつもの要素が一緒に動くとき (重なった部品、本体と幕、伸び縮みする箱) に使う。1 つの要素の最終状態なら settled()、
+ * 隠れるまでなら hiddenAfterMotion()。終わりの flush() は、動きが終わった時点で、要素がまだ最後の見た目になっていない
+ * ことがあるため (遅い CI の WebKit で、閉じた要素の display が none に変わるのも、箱の高さが 0 になるのも、1 描画遅れた)。
+ * 実ブラウザ専用 (jsdom には getAnimations が無いので、flush() 2 回と同じになる)。
+ */
+export const motionDone = async (timeout = 6000): Promise<void> => {
+  await flush();
+  const t0 = performance.now();
+  while (moving().length > 0) {
+    if (performance.now() - t0 > timeout) throw new Error(`motionDone: ${timeout}ms 待っても動きが終わらなかった: ${describeAnimations(moving())}`);
+    await new Promise((r) => setTimeout(r, 16));
+  }
+  await flush();
+};
+
+/**
+ * 要素の動きが、始まってから `ms` の所まで **進む** のを待つ。動きの途中を見るテスト (途中で割り込む・途中で切れない) で使う。
+ * 時計で `ms` 待つと、遅い環境では動きがまだ始まっていなかったり、もう終わっていたりする。動き自身の進み (currentTime)
+ * なら、どの環境でも同じ所で見られる。時計は進みより遅れないので、「始まってから少なくとも `ms` たった」も言える。
+ */
+export const motionAt = (get: () => Element | null, ms: number, timeout = 6000): Promise<void> =>
+  until(() => (get()?.getAnimations() ?? []).some((a) => a.playState === 'running' && Number(a.currentTime) >= ms), `動きが ${ms}ms の所まで進む`, timeout);
 
 /**
  * キーを 1 回押す (keydown を 1 つ送る)。本物のキー入力と同じく、祖先へ伝わる (bubbles)。

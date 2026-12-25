@@ -60,7 +60,7 @@ import { createDialog } from '../../src/ui/dialog.js';
 import { createMenu } from '../../src/ui/menu.js';
 import { createUiSplitter } from '../../src/ui/splitter.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, place, setupApp } from '../_helpers/dom.js';
+import { dialogOpened, flush, openOne, place, settled, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -109,7 +109,7 @@ describe('実ブラウザ: dialog/menu の z-index が createUiSplitter の divi
     await flush();
 
     dialogHandle.dlg.open = true;
-    await flush(300); // entrance animationend を待つ (他 dialog テストと同じ待ち方)
+    await dialogOpened();
 
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
     const dialogEl = document.querySelector('[role="dialog"]') as HTMLElement;
@@ -164,7 +164,7 @@ describe('実ブラウザ: dialog/menu の z-index が createUiSplitter の divi
     const opener = app.querySelector('.ric-splitter__main button') as HTMLButtonElement;
     expect(opener).not.toBeNull();
     opener.click();
-    await flush(300); // entrance animationend を待つ (他 dialog テストと同じ待ち方)
+    await dialogOpened();
 
     const splitterEl = app.querySelector('.ric-splitter') as HTMLElement;
     const divider = app.querySelector('.ric-splitter__divider') as HTMLElement;
@@ -232,7 +232,7 @@ describe('実ブラウザ: dialog/menu の z-index が createUiSplitter の divi
     // divider の実測 rect の左端付近の座標に openAt する → 本体の left は divider の
     // 左端とほぼ一致し、5px 幅の divider と本体の左端側で確実に重なる帯ができる。
     menu.openAt({ x: dividerRect.left, y: dividerRect.top + 20 });
-    await flush(100); // rAF 実測フェーズ + 再描画を待つ (他 menu テストと同じ)
+    await settled(() => openOne('[role="menu"]'));
 
     const body = app.querySelector('[role="menu"]') as HTMLElement;
     expect(body).not.toBeNull();

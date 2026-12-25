@@ -28,7 +28,7 @@ import { createUiTooltip } from '../../src/ui/tooltip.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { dialogOpened, flush, hiddenAfterMotion, place, setupApp, until } from '../_helpers/dom.js';
+import { dialogOpened, flush, hiddenAfterMotion, openOne, place, settled, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -92,7 +92,7 @@ const CASES: PortalCase[] = [
         triggerEl,
         open: async () => {
           triggerEl.click();
-          await flush(100); // rAF 実測フェーズ
+          await settled(() => openOne('.ric-menu'));
         },
       };
     },
@@ -110,7 +110,7 @@ const CASES: PortalCase[] = [
         triggerEl,
         open: async () => {
           triggerEl.click();
-          await flush(100);
+          await settled(() => openOne('.ric-popover'));
         },
       };
     },
@@ -226,7 +226,7 @@ const WIDTH_CASES: WidthCase[] = [
       await flush();
       Object.assign(opener.style, { position: 'fixed', top: '50px' }, openerStyle);
       opener.click();
-      await flush(100);
+      await settled(() => openOne('.ric-menu'));
       return measureBody(app, '.ric-menu');
     },
   },
@@ -239,7 +239,7 @@ const WIDTH_CASES: WidthCase[] = [
       await flush();
       Object.assign(opener.style, { position: 'fixed', top: '50px' }, openerStyle);
       opener.click();
-      await flush(100);
+      await settled(() => openOne('.ric-popover'));
       return measureBody(app, '.ric-popover');
     },
   },

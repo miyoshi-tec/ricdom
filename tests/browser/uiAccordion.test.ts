@@ -7,7 +7,7 @@ import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { createUiAccordion } from '../../src/ui/accordion.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, place, setupApp } from '../_helpers/dom.js';
+import { flush, motionDone, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -116,14 +116,14 @@ describe('実ブラウザ: createUiAccordion の閉じたパネルは inert (フ
     await flush();
     expect(body.inert).toBe(false);
     expect(body.querySelector('input')).not.toBeNull();
-    await flush(400);
+    await motionDone();
     expect(body.getBoundingClientRect().height).toBeGreaterThan(0);
 
     await userEvent.click(header);
     await flush();
     expect(body.inert).toBe(true);
     expect(getComputedStyle(body).display).toBe('grid');
-    await flush(400);
+    await motionDone();
     expect(body.getBoundingClientRect().height).toBe(0);
     // 閉じても中身は残る (閉じたときのまま)
     expect(body.querySelector('input')).not.toBeNull();

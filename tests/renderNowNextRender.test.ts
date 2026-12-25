@@ -33,7 +33,7 @@ describe('renderNow()', () => {
     handle.renderNow();
     expect(renderCount).toBe(afterInit + 1);
 
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 250)); // 描画の予約の締め切り (200ms) を過ぎても、描画が来ないことを確かめる
     expect(renderCount).toBe(afterInit + 1);
   });
 });

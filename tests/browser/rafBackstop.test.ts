@@ -27,8 +27,9 @@ describe('実ブラウザ: rAF 停止環境でもバックストップで再描�
     expect(app.querySelector('#out')!.textContent).toBe('1'); // 初回は同期描画
 
     handle.n = 2;
-    // rAF は発火しないので、setTimeout(200ms) バックストップが効くまで待つ
-    await flush(300);
+    // rAF は発火しないので、setTimeout(200ms) バックストップが効くまで待つ。確かめたいのが時間なので、決まった時間だけ待つ
+    // (flush() は使わない。フレームが届くのを待つので、ここでは打ち切りの 2 秒まで待ってしまう)
+    await new Promise((r) => setTimeout(r, 300));
     expect(app.querySelector('#out')!.textContent).toBe('2');
   });
 

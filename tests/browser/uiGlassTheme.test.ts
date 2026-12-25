@@ -41,7 +41,7 @@ import { uiInput } from '../../src/ui/input.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { contrast, layered } from '../_helpers/contrast.js';
 import { parkPointer } from '../_helpers/pointer.js';
-import { flush, place, setupApp } from '../_helpers/dom.js';
+import { dialogOpened, flush, openOne, place, settled, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -52,8 +52,7 @@ const dialogBackdropFilter = async (theme: ThemeName): Promise<string> => {
   createApp('#app', { dlg: createDialog({ title: 't' }, '本文') }, (s) => uiButton({ onclick: () => { s.dlg.open = true; } }, '開く'));
   await flush();
   await userEvent.click(app.querySelector('button')!);
-  await flush(300); // entrance アニメーション終了待ち
-  return getComputedStyle(document.querySelector('.ric-dialog')!).backdropFilter;
+  return getComputedStyle(await dialogOpened()).backdropFilter;
 };
 
 const menuBackdropFilter = async (theme: ThemeName): Promise<string> => {
@@ -63,8 +62,7 @@ const menuBackdropFilter = async (theme: ThemeName): Promise<string> => {
   createApp('#app', { menu: createMenu({ tag: 'button', children: ['項目'] }) }, (s) => uiButton({ onclick: (ev: MouseEvent) => s.menu.openAt(ev.currentTarget) }, 'メニュー'));
   await flush();
   await userEvent.click(app.querySelector('button')!);
-  await flush(150);
-  return getComputedStyle(document.querySelector('.ric-menu')!).backdropFilter;
+  return getComputedStyle(await settled(() => openOne('.ric-menu'))).backdropFilter;
 };
 
 const toastBackdropFilter = async (theme: ThemeName): Promise<string> => {
@@ -96,8 +94,7 @@ const popoverBackdropFilter = async (theme: ThemeName): Promise<string> => {
   createApp('#app', { pop: createPopover({ tag: 'div', children: ['項目'] }) }, (s) => uiButton({ onclick: (ev: MouseEvent) => s.pop.openAt(ev.currentTarget) }, '選択肢'));
   await flush();
   await userEvent.click(app.querySelector('button')!);
-  await flush(100);
-  return getComputedStyle(document.querySelector('.ric-popover')!).backdropFilter;
+  return getComputedStyle(await settled(() => openOne('.ric-popover'))).backdropFilter;
 };
 
 const panelBackdropFilter = async (theme: ThemeName): Promise<string> => {
@@ -159,8 +156,7 @@ describe('実ブラウザ: 透明ウィンドウ対応 (createTheme override、2
     createApp('#app', { dlg: createDialog({ title: 't' }, '本文') }, (s) => uiButton({ onclick: () => { s.dlg.open = true; } }, '開く'));
     await flush();
     await userEvent.click(app.querySelector('button')!);
-    await flush(300); // entrance アニメーション終了待ち
-    const dialog = document.querySelector('.ric-dialog')!;
+    const dialog = await dialogOpened();
     expect(getComputedStyle(dialog).backdropFilter).toContain('blur(');
     expect(getComputedStyle(dialog).backgroundColor, 'dialog の地は残る (ページの地だけが透明)').not.toBe('rgba(0, 0, 0, 0)');
   });

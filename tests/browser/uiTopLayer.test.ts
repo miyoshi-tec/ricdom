@@ -24,7 +24,7 @@ import { createMenu } from '../../src/ui/menu.js';
 import { createToast } from '../../src/ui/toast.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
-import { flush, place } from '../_helpers/dom.js';
+import { flush, motionDone, openOne, place, settled } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -43,8 +43,6 @@ const mountInBar = (trapCss: string): HTMLElement => {
   return document.getElementById('app')!;
 };
 
-const waitAnim = (): Promise<void> => flush(400); // 開くアニメーション (最長 aqua 600ms の手前で十分な位置)
-
 describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込められない (2.0.0-alpha.26)', () => {
   for (const [name, css] of TRAPS) {
     it(`${name} を持つバーの中のアプリから開いたダイアログが画面中央に出て、幕が画面全体を覆う`, async () => {
@@ -53,8 +51,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
       const handle = createApp('#app', { dlg: createDialog({ title: 'T' }, 'body') }, () => null);
       await flush();
       handle.dlg.open = true;
-      await flush();
-      await waitAnim();
+      await motionDone();
 
       const card = document.querySelector('.ric-dialog')!.getBoundingClientRect();
       const overlay = document.querySelector('.ric-dialog__overlay')!.getBoundingClientRect();
@@ -81,9 +78,9 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
 
     const opener = document.querySelector('#app button') as HTMLElement;
     await userEvent.click(opener);
-    await flush(150); // rAF 実測フェーズ
+    const menu = await settled(() => openOne('.ric-menu'));
     const t = opener.getBoundingClientRect();
-    const p = document.querySelector('.ric-menu')!.getBoundingClientRect();
+    const p = menu.getBoundingClientRect();
     // 修正前は transform の箱 (top 300px) を基準に top が解決され、ボタンより約 300px 下に出た
     expect(p.top).toBeGreaterThanOrEqual(t.bottom - 1);
     expect(p.top - t.bottom).toBeLessThan(20);
@@ -97,8 +94,7 @@ describe('実ブラウザ: 浮遊面は祖先の containing block に閉じ込�
     const toast = place(handle, createToast());
     await flush();
     toast.show('保存しました');
-    await flush();
-    await waitAnim();
+    await motionDone();
 
     const el = document.querySelector('[role="status"]') as HTMLElement;
     const r = el.getBoundingClientRect();

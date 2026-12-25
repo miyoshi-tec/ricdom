@@ -213,7 +213,7 @@ describe('閉じている間に変えた state が、開き直すと出る', () 
       kind.setOpen(t.app, true); await settle(t.app);
       kind.setOpen(t.app, false); t.app.renderNow();
       t.app.unmount();
-      await new Promise((r) => setTimeout(r, 500));
+      await new Promise((r) => setTimeout(r, 500)); // 閉じる動き (300ms) が終わるはずだった時刻のあとまで、何も起きないことを確かめる
     }
     expect(errors.mock.calls.map((c) => String(c[0]))).toEqual([]);
   });

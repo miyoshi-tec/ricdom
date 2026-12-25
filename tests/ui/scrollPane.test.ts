@@ -91,17 +91,19 @@ describe('createUiScrollPane: scrollToBottom/scrollToTop', () => {
 // rAF + setTimeout(200ms) バックストップの二重化 (App-E #5)。requestAnimationFrame が
 // 発火しない環境 (Electron の隠れウィンドウ・最小化タブ等) でも追従が効くことと、
 // 両方来ても 1 回だけ適用されることを確認する (コアの scheduler.test.ts と同じ
-// rAF スタブの流儀)。
+// rAF スタブと偽の時計の流儀)。
 describe('createUiScrollPane: rAF + 200ms バックストップの二重化 (App-E #5)', () => {
   let originalRaf: typeof requestAnimationFrame;
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     originalRaf = globalThis.requestAnimationFrame;
   });
   afterEach(() => {
+    vi.useRealTimers();
     globalThis.requestAnimationFrame = originalRaf;
   });
 
-  it('rAF が永久に発火しない環境でも 200ms 後の setTimeout バックストップで scrollTop が更新される', async () => {
+  it('rAF が永久に発火しない環境でも 200ms 後の setTimeout バックストップで scrollTop が更新される', () => {
     globalThis.requestAnimationFrame = (() => 0) as typeof requestAnimationFrame; // 何もしない rAF
     const app = setupApp();
     let pane: ReturnType<typeof createUiScrollPane>;
@@ -127,12 +129,14 @@ describe('createUiScrollPane: rAF + 200ms バックストップの二重化 (App
     // 新たにスケジュールされる状態を作る)。
     pane!.scrollToBottom(); // forceTo='bottom' をセットする
     handle.renderNow();
-    await new Promise((r) => setTimeout(r, 250)); // rAF は発火しないので 200ms バックストップ経由のはず
+    vi.advanceTimersByTime(199);
+    expect(el.scrollTop).toBe(0);
+    vi.advanceTimersByTime(1); // rAF は発火しないので 200ms バックストップ経由のはず
 
     expect(el.scrollTop).toBe(777);
   });
 
-  it('rAF と 200ms バックストップの両方が来ても、scrollTop の適用は 1 回だけ (二重適用しない)', async () => {
+  it('rAF と 200ms バックストップの両方が来ても、scrollTop の適用は 1 回だけ (二重適用しない)', () => {
     // 健常な rAF (即座に発火する) をスタブする。setTimeout(200ms) のバックストップも
     // 同時に張られるが、rAF 側が先に run() を呼んで applyScheduled を倒すので、
     // 200ms 後のバックストップは no-op になるはず。
@@ -158,7 +162,7 @@ describe('createUiScrollPane: rAF + 200ms バックストップの二重化 (App
 
     pane!.scrollToBottom();
     handle.renderNow(); // コア側のスケジューラを介さず同期的に再描画し、scheduleApplyScroll() だけを検証する
-    await new Promise((r) => setTimeout(r, 300)); // rAF 経由 (即時) + 200ms バックストップの両方が過ぎるまで待つ
+    vi.advanceTimersByTime(300); // rAF 経由 (即時) + 200ms バックストップの両方が過ぎるまで進める
 
     expect(scrollTopValue).toBe(500);
     expect(setCount).toBe(1); // 二重適用されていない

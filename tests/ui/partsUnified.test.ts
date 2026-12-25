@@ -73,7 +73,7 @@ describe('変える: 代入', () => {
     app.dlg.title = '新しい題';
     expect(draws).toBe(before);
     expect(title()).toBe('題');
-    await flush(300);
+    await flush(300); // 2 回目の描画が来ないことも見るので、描画の予約の締め切り (200ms) より長く待つ
     expect(draws).toBe(before + 1);
     expect(title()).toBe('新しい題');
     expect(body()).toBe('本文');
@@ -245,7 +245,7 @@ describe('描く: render の中で part(props?, ...children)', () => {
     expect(panel()).toBe('body a');
     const before = draws;
     app.tab = 'b';
-    await flush(300);
+    await flush(300); // 余分な描き直しが来ないことも見るので、描画の予約の締め切り (200ms) より長く待つ
     expect(panel()).toBe('body b');
     expect(app.tabs.value).toBe('a'); // 読めるのは、部品が持っている値 (既定の先頭の項目)
     expect(onValueChange).not.toHaveBeenCalled();
@@ -277,7 +277,7 @@ describe('関数で渡した指定と子は、描くときにアプリの state 
 
     app.name = 'B';
     app.n = 2;
-    await flush(300);
+    await app.nextRender();
     expect(title()).toBe('題: B');
     expect(body()).toBe('数: 2');
     // 持っているのは関数のまま。読むと、いまの state で呼んだ値になる
@@ -294,7 +294,7 @@ describe('関数で渡した指定と子は、描くときにアプリの state 
     expect(body()).toBe('値 1 / 関数 1');
 
     app.n = 2;
-    await flush(300);
+    await app.nextRender();
     expect(title()).toBe('題 1');
     expect(body()).toBe('値 1 / 関数 2');
   });
@@ -325,7 +325,7 @@ describe('関数で渡した指定と子は、描くときにアプリの state 
     expect(panel()).toBe('数 1');
     expect(root.querySelector('.ric-accordion__body')!.textContent).toBe('数 1');
     app.n = 2;
-    await flush(300);
+    await app.nextRender();
     expect(panel()).toBe('数 2');
     expect(root.querySelector('.ric-accordion__body')!.textContent).toBe('数 2');
   });
@@ -340,13 +340,13 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
     expect(document.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
 
     pressKey(document, 'Escape');
-    await flush(300);
+    await flush(300); // 閉じないことを確かめるので、決まった時間だけ待つ
     expect(calls).toEqual([[false, { reason: 'escape' }]]);
     expect(dlg.open).toBe(true); // 関数のまま (読むと state の値)
     expect(document.querySelector('.ric-dialog')!.className).toContain('ric-dialog--open'); // アプリが変えるまで、開いたまま
 
     app.shown = false; // アプリが state を変えると閉じる
-    await flush(300);
+    await app.nextRender();
     expect(document.querySelector('.ric-dialog')!.className).not.toContain('ric-dialog--open');
   });
 
@@ -357,13 +357,13 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
     const app = createApp('#app', { tab: 'a', tabs }, (s) => s.tabs());
 
     (root.querySelectorAll('[role="tab"]')[1] as HTMLElement).click();
-    await flush(300);
+    await flush(300); // 変わらないことを確かめるので、決まった時間だけ待つ
     expect(onValueChange.mock.calls).toEqual([['b', { reason: 'user' }]]);
     expect(tabs.value).toBe('a'); // 関数のまま (読むと state の値)
     expect(panel()).toBe('body a');
 
     app.tab = 'b';
-    await flush(300);
+    await app.nextRender();
     expect(panel()).toBe('body b');
   });
 
@@ -375,13 +375,13 @@ describe('部品が持つ値を関数で渡す (アプリの state から決ま�
     const divider = (): HTMLElement => root.querySelector('.ric-splitter__divider')!;
 
     divider().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    await flush(300);
+    await flush(300); // 変わらないことを確かめるので、決まった時間だけ待つ
     expect(onSizeChange.mock.calls).toEqual([[210, { reason: 'user' }]]);
     expect(split.size).toBe(200); // 関数のまま (読むと state の値)
     expect(divider().getAttribute('aria-valuenow')).toBe('200');
 
     app.w = 210;
-    await flush(300);
+    await app.nextRender();
     expect(divider().getAttribute('aria-valuenow')).toBe('210');
   });
 

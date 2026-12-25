@@ -17,12 +17,12 @@ import { createApp } from '../../src/app.js';
 import { createMenu } from '../../src/ui/menu.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
-import { flush } from '../_helpers/dom.js';
+import { closedAfterMotion, flush, openOne, settled, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
-const settle = (): Promise<void> => flush(150); // rAF 実測フェーズ + 開くアニメーション開始
-const closed = (): Promise<void> => flush(400); // 閉じるアニメーション終了
+// 開いているメニュー
+const menuEl = (): HTMLElement | null => openOne('.ric-menu');
 
 // 行が 3 本並ぶ一覧。最後の行は画面の最下部 (下に開くスペースが無い)。メニューは 1 つ。
 const mountRows = () => {
@@ -57,8 +57,8 @@ const mountRows = () => {
   return { handle, picked, menu: () => menu };
 };
 
-// 開いているメニューの矩形 (閉じたメニューも文書に残り inert。2.0.0-alpha.53、設計書 §85)
-const menuRect = (): DOMRect | null => document.querySelector('.ric-menu:not([inert])')?.getBoundingClientRect() ?? null;
+// 開いているメニューの矩形
+const menuRect = (): DOMRect | null => menuEl()?.getBoundingClientRect() ?? null;
 
 describe('実ブラウザ: createMenu で行ごとの「…」メニュー (2.0.0-alpha.27)', () => {
   it('メニューは画面に何も描かない (ボタンは 3 行の「…」だけ)', async () => {
@@ -74,7 +74,7 @@ describe('実ブラウザ: createMenu で行ごとの「…」メニュー (2.0.
     await flush();
     const btn = document.getElementById('more-top')!;
     await userEvent.click(btn);
-    await settle();
+    await settled(menuEl);
     const m = menuRect()!;
     const b = btn.getBoundingClientRect();
     expect(m.top).toBeGreaterThanOrEqual(b.bottom);
@@ -87,7 +87,7 @@ describe('実ブラウザ: createMenu で行ごとの「…」メニュー (2.0.
     await flush();
     const btn = document.getElementById('more-bottom')!;
     await userEvent.click(btn);
-    await settle();
+    await settled(menuEl);
     const m = menuRect()!;
     const b = btn.getBoundingClientRect();
     expect(m.bottom).toBeLessThanOrEqual(b.top); // 点で開く openAt({x,y}) だとここが重なっていた
@@ -101,17 +101,17 @@ describe('実ブラウザ: createMenu で行ごとの「…」メニュー (2.0.
     await flush();
     const btn = document.getElementById('more-middle')!;
     await userEvent.click(btn);
-    await settle();
+    await settled(menuEl);
     expect(menuRect()).not.toBeNull();
     await userEvent.click(btn); // 2 回目 = 閉じる (light dismiss で閉じてから開き直す、にならない)
-    await closed();
+    await closedAfterMotion('.ric-menu');
     expect(menuRect()).toBeNull();
 
     await userEvent.click(btn);
-    await settle();
+    await settled(menuEl);
     (document.querySelector('[role="menuitem"]') as HTMLElement).focus();
     await userEvent.keyboard('{Escape}');
-    await closed();
+    await closedAfterMotion('.ric-menu');
     expect(menuRect()).toBeNull();
     expect(document.activeElement).toBe(btn);
     handle.unmount();
@@ -121,10 +121,12 @@ describe('実ブラウザ: createMenu で行ごとの「…」メニュー (2.0.
     const { handle, picked } = mountRows();
     await flush();
     await userEvent.click(document.getElementById('more-top')!);
-    await settle();
+    await settled(menuEl);
+    const before = menuRect()!.top;
     const other = document.getElementById('more-middle')!;
     await userEvent.click(other);
-    await settle();
+    await until(() => menuRect()?.top !== before, 'メニューが前の行の所からいなくなる'); // 開いたままなので、settled だけでは前の行の所で返る
+    await settled(menuEl);
     const m = menuRect()!;
     expect(m).not.toBeNull();
     expect(m.top).toBeGreaterThanOrEqual(other.getBoundingClientRect().bottom); // middle の行の下に移った
@@ -137,8 +139,7 @@ describe('実ブラウザ: createMenu で行ごとの「…」メニュー (2.0.
     const { handle, menu } = mountRows();
     await flush();
     menu().openAt({ x: 100, y: 100 });
-    await flush();
-    await settle();
+    await settled(menuEl);
     const m = menuRect()!;
     expect(m.top).toBeGreaterThanOrEqual(100);
     expect(m.top).toBeLessThan(150);

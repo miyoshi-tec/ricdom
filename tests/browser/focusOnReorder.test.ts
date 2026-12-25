@@ -14,7 +14,7 @@ import { createApp } from '../../src/app.js';
 import { createMenu } from '../../src/ui/menu.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { closedAfterMotion, flush, openOne, settled, setupApp } from '../_helpers/dom.js';
 
 type RowsState = { rows: string[]; note: Record<string, string> };
 
@@ -224,9 +224,9 @@ describe('実ブラウザ: 行の「…」メニューで並びを変える項�
     await flush();
     const more = document.getElementById('more-c')!;
     await userEvent.click(more);
-    await flush(150);
+    await settled(() => openOne('.ric-menu'));
     await userEvent.click(document.getElementById('item-pin')!);
-    await flush(400);
+    await closedAfterMotion('.ric-menu');
     expect(handle.rows).toEqual(['c', 'a', 'b', 'd']);
     expect(document.getElementById('more-c')).toBe(more);
     expect(document.getElementById('item-pin')!.closest('[inert]')).not.toBeNull(); // メニューは閉じている (閉じた本体は文書に残り inert。設計書 §85)

@@ -5,7 +5,7 @@ import { commands, userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { createToast } from '../../src/ui/toast.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, place, setupApp, until } from '../_helpers/dom.js';
+import { flush, motionAt, place, setupApp, until } from '../_helpers/dom.js';
 
 // 動きを減らす設定 (vitest.config.ts のコマンド。Playwright の emulateMedia で 3 ブラウザとも動く)
 declare module '@vitest/browser/context' {
@@ -132,7 +132,7 @@ describe('実ブラウザ: createToast の clear (2.0.0-alpha.54)', () => {
     const a = t.items()[0]!;
     const before = t.moving(a);
     expect(before.length, '前提: a は閉じる動きの途中').toBeGreaterThan(0);
-    await new Promise((r) => setTimeout(r, 300));
+    await motionAt(() => a, 300);
     const timeBefore = Number(before[0]!.currentTime);
     t.app.toast.clear();
     await flush(0);

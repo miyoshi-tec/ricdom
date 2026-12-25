@@ -41,7 +41,7 @@ import { createUiSplitter } from '../../src/ui/splitter.js';
 import { createUiTabs } from '../../src/ui/tabs.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { flush, motionDone, setupApp } from '../_helpers/dom.js';
 import { type SpaceKind, spaceMakesActive } from '../_helpers/keyboard.js';
 import { parkPointer } from '../_helpers/pointer.js';
 
@@ -199,7 +199,7 @@ describe('実ブラウザ: 押している間だけ中身が 1px 沈む (2.0.0-a
     const app = await draw();
     if (open) {
       open(app as App<Record<string, any>>);
-      await flush(300);
+      await motionDone();
     }
     const el = q(selector);
     const others = [...document.querySelectorAll<HTMLElement>('.ric-button, .ric-tabs__tab, .ric-checkbox, .ric-radio, .ric-select, .ric-accordion__header')].filter((o) => o !== el && !o.contains(el) && !el.contains(o));
@@ -344,7 +344,7 @@ describe('実ブラウザ: 押している間だけ中身が 1px 沈む (2.0.0-a
   it('浮かぶ面の開閉の動き (scale・opacity) と dialog の真ん中に置く translate は、中の部品を押しても変わらない', async () => {
     const app = await draw();
     (app as App<Record<string, any>>).dlg.open = true;
-    await flush(300);
+    await motionDone();
     const dlg = q('.ric-dialog');
     const before = { translate: getComputedStyle(dlg).translate, scale: getComputedStyle(dlg).scale, rect: dlg.getBoundingClientRect().toJSON(), anims: dlg.getAnimations().length, close: boxOf(q('.ric-dialog__close')) };
     await commands.mouseDown('.ric-dialog__close');

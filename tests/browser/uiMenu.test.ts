@@ -9,7 +9,7 @@ import { uiButton } from '../../src/ui/button.js';
 import { createMenu } from '../../src/ui/menu.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { captureConsole } from '../_helpers/console.js';
-import { flush, hiddenAfterMotion, setupApp, until } from '../_helpers/dom.js';
+import { closedAfterMotion, flush, settled, setupApp } from '../_helpers/dom.js';
 
 // CSS を読み込んでおく (`.ric-menu { position: fixed }` が無いと、
 // 位置計算で入れる top/left の inline style が効かない — position:static のままだと
@@ -19,12 +19,12 @@ injectStyles(document);
 // 開いているメニュー。閉じたメニューも文書に残り、inert で、閉じる動きのあと隠れる (2.0.0-alpha.53、設計書 §85)
 const OPEN_MENU = '[role="menu"]:not([inert])';
 
+// メニューが開ききる (場所を測り終えて見えていて、開く動きが終わる) まで待って、その要素を返す
+const menuOpened = (): Promise<HTMLElement> => settled(() => document.querySelector<HTMLElement>(OPEN_MENU));
+
 // メニューが閉じきる (閉じた状態になり、閉じる動きが終わって隠れる) まで待つ。
 // 300ms の固定待ちでは、遅い環境で動きの途中を確かめて落ちた (2026-12-10 の CI)。ダイアログの dialogClosed() と同じ考え方。
-const menuGone = async (app: HTMLElement): Promise<void> => {
-  await until(() => app.querySelector(OPEN_MENU) === null, 'メニューが閉じる');
-  await hiddenAfterMotion(() => document.querySelector('[role="menu"]'), 'メニューが隠れる');
-};
+const menuGone = (): Promise<void> => closedAfterMotion('[role="menu"]');
 
 // メニューを state の 1 段目に置き、アプリが書く開くボタン (.opener) を描く。
 // 開くボタンの aria-haspopup・aria-expanded はアプリが書く (部品はボタンを持たない)。
@@ -55,7 +55,7 @@ describe('実ブラウザ: createMenu', () => {
     await flush();
 
     await userEvent.click(opener);
-    await flush(100); // rAF 実測フェーズを待つ
+    await menuOpened();
 
     const items = app.querySelectorAll('[role="menuitem"]') as NodeListOf<HTMLElement>;
     items[0]!.focus();
@@ -87,7 +87,7 @@ describe('実ブラウザ: createMenu', () => {
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
 
     const items = app.querySelectorAll('[role="menuitem"]') as NodeListOf<HTMLElement>;
     const texts = (): string => document.activeElement?.textContent ?? '';
@@ -119,7 +119,7 @@ describe('実ブラウザ: createMenu', () => {
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
 
     const items = app.querySelectorAll('[role="menuitem"]') as NodeListOf<HTMLElement>;
     items[1]!.focus();
@@ -134,7 +134,7 @@ describe('実ブラウザ: createMenu', () => {
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
     expect(app.querySelector(OPEN_MENU)).not.toBeNull();
 
     await userEvent.keyboard('{Escape}');
@@ -144,17 +144,17 @@ describe('実ブラウザ: createMenu', () => {
   // 開くボタンの aria-expanded はアプリが s.menu.open から書く (2.0.0-alpha.48 までは部品が自分のボタンに書いていた)。
   // s.menu.open は開閉そのものなので、開く・閉じるに合わせて描き直される
   it('アプリが s.menu.open から書いた aria-expanded は、開く・閉じるに合わせて変わる', async () => {
-    const { app, opener } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
+    const { opener } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
     await flush();
     expect(opener.getAttribute('aria-haspopup')).toBe('menu');
     expect(opener.getAttribute('aria-expanded')).toBe('false');
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
     expect(opener.getAttribute('aria-expanded')).toBe('true');
 
     await userEvent.keyboard('{Escape}');
-    await menuGone(app);
+    await menuGone();
     expect(opener.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -172,7 +172,7 @@ describe('実ブラウザ: createMenu', () => {
     opener.style.left = `${window.innerWidth - 40}px`;
 
     await userEvent.click(opener);
-    await flush(100); // rAF 実測フェーズを待つ
+    await menuOpened();
 
     const body = app.querySelector(OPEN_MENU) as HTMLElement;
     expect(body).not.toBeNull();
@@ -197,7 +197,7 @@ describe('実ブラウザ: createMenu', () => {
       await flush();
       Object.assign(opener.style, { position: 'fixed', top: '50px' }, openerStyle);
       opener.click();
-      await flush(100); // rAF 実測フェーズ + 再描画を待つ
+      await menuOpened();
       const body = app.querySelector(OPEN_MENU) as HTMLElement;
       return { width: body.offsetWidth, right: body.getBoundingClientRect().right };
     };
@@ -215,7 +215,7 @@ describe('実ブラウザ: createMenu', () => {
       const { app, menu } = mountMenu({ tag: 'div', children: [LONG_TEXT] });
       await flush();
       menu.openAt({ x, y: 50 });
-      await flush(100); // rAF 実測フェーズ + 再描画を待つ
+      await menuOpened();
       const body = app.querySelector(OPEN_MENU) as HTMLElement;
       return { width: body.offsetWidth, right: body.getBoundingClientRect().right };
     };
@@ -239,7 +239,7 @@ describe('実ブラウザ: createMenu', () => {
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
 
     const icon = app.querySelector('#icon-el')!.getBoundingClientRect();
     const text = app.querySelector('#text-el')!.getBoundingClientRect();
@@ -251,8 +251,7 @@ describe('実ブラウザ: createMenu', () => {
   it('openAt({x,y}) で座標付近に開く', async () => {
     const { app, menu } = mountMenu({ tag: 'button', class: 'ric-button', children: ['A'] });
     menu.openAt({ x: 100, y: 100 });
-    await flush();
-    await flush(100); // rAF 実測フェーズ
+    await menuOpened();
 
     const body = app.querySelector(OPEN_MENU) as HTMLElement;
     expect(body).not.toBeNull();
@@ -270,12 +269,12 @@ describe('実ブラウザ: createMenu のメニューが項目選択で閉じる
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
     expect(app.querySelector(OPEN_MENU)).not.toBeNull();
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     await userEvent.click(item);
-    await menuGone(app); // 閉じて、閉じる動きが終わって隠れるまで待つ
+    await menuGone(); // 閉じて、閉じる動きが終わって隠れるまで待つ
 
     expect(app.querySelector(OPEN_MENU)).toBeNull();
     expect(document.activeElement).toBe(opener);
@@ -286,12 +285,12 @@ describe('実ブラウザ: createMenu のメニューが項目選択で閉じる
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     item.focus();
     await userEvent.keyboard('{Enter}'); // <button> はネイティブに Enter → click を発火する
-    await menuGone(app); // 閉じて、閉じる動きが終わって隠れるまで待つ
+    await menuGone(); // 閉じて、閉じる動きが終わって隠れるまで待つ
 
     expect(app.querySelector(OPEN_MENU)).toBeNull();
   });
@@ -301,12 +300,12 @@ describe('実ブラウザ: createMenu のメニューが項目選択で閉じる
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     item.focus();
     await userEvent.keyboard(' ');
-    await menuGone(app); // 閉じて、閉じる動きが終わって隠れるまで待つ
+    await menuGone(); // 閉じて、閉じる動きが終わって隠れるまで待つ
 
     expect(app.querySelector(OPEN_MENU)).toBeNull();
   });
@@ -316,11 +315,11 @@ describe('実ブラウザ: createMenu のメニューが項目選択で閉じる
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     await userEvent.click(item);
-    await flush(100);
+    await flush(100); // 閉じないことを確かめるので、決まった時間だけ待つ
 
     expect(app.querySelector(OPEN_MENU)).not.toBeNull(); // 閉じていない
   });
@@ -331,12 +330,12 @@ describe('実ブラウザ: createMenu のメニューが項目選択で閉じる
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     expect(item.hasAttribute('disabled')).toBe(true);
     item.click(); // ネイティブ disabled な <button> は実ブラウザでは click 自体を発火しない
-    await flush(100);
+    await flush(100); // 閉じないことを確かめるので、決まった時間だけ待つ
 
     expect(clicked).toBe(false); // 発火していないことの確認 (ブラウザの標準挙動)
     expect(app.querySelector(OPEN_MENU)).not.toBeNull(); // 閉じていない
@@ -348,7 +347,7 @@ describe('実ブラウザ: createMenu のメニューが項目選択で閉じる
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     // userEvent.click (Playwright 経由) は aria-disabled="true" を「操作不能」とみなして
@@ -357,7 +356,7 @@ describe('実ブラウザ: createMenu のメニューが項目選択で閉じる
     // ここで見たいのは「aria-disabled でも onclick は発火するが menu は閉じない」という
     // 部品の契約そのものなので、native の click() で直接発火させる。
     item.click();
-    await flush(100);
+    await flush(100); // 閉じないことを確かめるので、決まった時間だけ待つ
 
     expect(clicked).toBe(true); // aria-disabled は見た目だけなので onclick 自体は発火する
     expect(app.querySelector(OPEN_MENU)).not.toBeNull(); // それでも閉じない
@@ -368,11 +367,11 @@ describe('実ブラウザ: createMenu のメニューが項目選択で閉じる
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     await userEvent.click(item);
-    await menuGone(app); // 閉じて、閉じる動きが終わって隠れるまで待つ
+    await menuGone(); // 閉じて、閉じる動きが終わって隠れるまで待つ
 
     // menu 側は「document 全体の click 監視」ではなく項目の onclick 呼び出しそのものを
     // 包んでいるため (wrapMenuItem)、consumer の stopPropagation() の影響を受けない。
@@ -386,13 +385,12 @@ describe('実ブラウザ: createMenu のメニューが項目選択で閉じる
     await flush();
 
     menu.openAt({ x: 100, y: 100 });
-    await flush();
-    await flush(100); // rAF 実測フェーズ
+    await menuOpened();
     expect(app.querySelector(OPEN_MENU)).not.toBeNull();
 
     const item = app.querySelector('[role="menuitem"]') as HTMLElement;
     await userEvent.click(item);
-    await menuGone(app); // 閉じて、閉じる動きが終わって隠れるまで待つ
+    await menuGone(); // 閉じて、閉じる動きが終わって隠れるまで待つ
 
     expect(app.querySelector(OPEN_MENU)).toBeNull();
   });
@@ -424,11 +422,11 @@ describe('実ブラウザ: createMenu の light dismiss (2.0.0-alpha.12)', () =>
     const outside = addOutsideButton();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
     expect(menu.open).toBe(true);
 
     await userEvent.click(outside.el);
-    await flush(350); // exit アニメーション終了を待つ
+    await menuGone();
 
     expect(menu.open).toBe(false);
     expect(outside.clicks()).toBe(1); // 修正前: 0 (overlay がクリックを吸っていた)
@@ -439,12 +437,12 @@ describe('実ブラウザ: createMenu の light dismiss (2.0.0-alpha.12)', () =>
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
     expect(menu.open).toBe(true);
 
     const body = app.querySelector(OPEN_MENU) as HTMLElement;
     await userEvent.click(body);
-    await flush(100);
+    await flush(100); // 閉じないことを確かめるので、決まった時間だけ待つ
 
     expect(menu.open).toBe(true); // 閉じていない
   });
@@ -454,11 +452,11 @@ describe('実ブラウザ: createMenu の light dismiss (2.0.0-alpha.12)', () =>
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
     expect(menu.open).toBe(true);
 
     await userEvent.click(opener); // 再クリック (同じ要素の openAt = 閉じる)
-    await flush(350); // exit アニメーション終了を待つ
+    await menuGone();
 
     expect(menu.open).toBe(false);
     // 外側の pointerdown の経路 (close のみ、フォーカス復帰なし) が開いたボタンのクリックにも
@@ -472,13 +470,12 @@ describe('実ブラウザ: createMenu の light dismiss (2.0.0-alpha.12)', () =>
     await flush();
 
     menu.openAt({ x: 100, y: 100 });
-    await flush();
-    await flush(100); // rAF 実測フェーズ
+    await menuOpened();
     expect(menu.open).toBe(true);
 
     const outside = addOutsideButton();
     await userEvent.click(outside.el);
-    await flush(350);
+    await menuGone();
 
     expect(menu.open).toBe(false);
     expect(outside.clicks()).toBe(1);
@@ -495,7 +492,7 @@ describe('実ブラウザ: createMenu の open (2.0.0-alpha.48)', () => {
     const warn = captureConsole('warn');
     try {
       menu.open = true;
-      await flush(100);
+      await flush(100); // 開かないことを確かめるので、決まった時間だけ待つ
     } finally {
       warn.restore();
     }
@@ -504,10 +501,10 @@ describe('実ブラウザ: createMenu の open (2.0.0-alpha.48)', () => {
     expect(warn.said('createMenu() opens at a place')).toBe(true);
 
     await userEvent.click(opener);
-    await flush(100);
+    await menuOpened();
     expect(menu.open).toBe(true);
     menu.open = false;
-    await menuGone(app);
+    await menuGone();
     expect(menu.open).toBe(false);
   });
 });

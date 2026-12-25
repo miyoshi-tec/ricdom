@@ -54,7 +54,7 @@ describe('描画の途中に呼ばれた renderNow()', () => {
     // 次のフレームに回した描画は、予約した描画と同じく描かれる
     handle.loop = false;
     handle.n = 2;
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 250)); // 余分な描画が来ないことも見るので、描画の予約の締め切り (200ms) より長く待つ
     expect(renders).toBe(11);
     expect(root.textContent).toBe('2');
     expect(warns.matching('ricdom:').length).toBe(1);

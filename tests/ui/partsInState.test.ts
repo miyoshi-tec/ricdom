@@ -7,7 +7,7 @@ import { createDialog } from '../../src/ui/dialog.js';
 import { createUiTabs } from '../../src/ui/tabs.js';
 import { createUiSplitter } from '../../src/ui/splitter.js';
 import { captureConsole } from '../_helpers/console.js';
-import { flush, pressKey, setupApp } from '../_helpers/dom.js';
+import { pressKey, setupApp } from '../_helpers/dom.js';
 
 const dialogEl = (): Element | null => document.querySelector('[role="dialog"]');
 
@@ -123,7 +123,7 @@ describe('部品の状態は、プロパティで読み、代入して変える'
     const before = draws;
     pressKey(document, 'Escape'); // 部品の中からの変更
     expect(app.dialog.open).toBe(false);
-    await flush(300);
+    await app.nextRender();
     expect(draws).toBeGreaterThan(before);
     expect(document.getElementById('label')!.textContent).toBe('閉');
   });

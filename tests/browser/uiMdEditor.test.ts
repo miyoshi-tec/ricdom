@@ -11,7 +11,7 @@ import { applyTheme } from '../../src/ui/theme.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { uiTextarea } from '../../src/ui/textarea.js';
 import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
-import { flush, place, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp, until } from '../_helpers/dom.js';
 import { parkPointer } from '../_helpers/pointer.js';
 import { withWindowFocus } from '../_helpers/windowFocus.js';
 import { expectScrollTop } from '../_helpers/scroll.js';
@@ -59,6 +59,17 @@ const contentWidth = (el: HTMLElement): number => {
   return el.clientWidth - parseFloat(cs.paddingLeft || '0') - parseFloat(cs.paddingRight || '0');
 };
 
+// ミラーが textarea に合うまで待つ。合わせるのは描画の次のフレームで、大きさを合わせてから文字を入れ、compositionend を
+// 聞き始める (空の本文でも、ゼロ幅の空白が 1 つ入る)。だから、どのミラーにも文字が入ったところまで待つ。終わりの flush() は、
+// 合わせたことで欄の大きさが変わったとき (スクロールバーが出た、など) の、2 回目の合わせ (ResizeObserver) の分。
+const mirrorSynced = async (app: HTMLElement): Promise<void> => {
+  await until(() => {
+    const mirrors = [...app.querySelectorAll('pre.ric-md-editor__mirror')];
+    return mirrors.length > 0 && mirrors.every((m) => m.hasChildNodes());
+  }, 'ミラーに文字が入る');
+  await flush();
+};
+
 describe('実ブラウザ: createUiMdEditor', () => {
   // 縦スクロールバーが出る (= 折返し高さがビューポートより大きい) 状態で、ミラーの
   // scrollHeight/幅/content 幅が textarea と一致することを確認する。box-sizing が
@@ -80,8 +91,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
       [{ tag: 'style', children: [`.sized textarea { box-sizing: ${boxSizing}; }`] }, md ? md({ value: MIXED_DOC, rows: 3, class: 'sized' }) : null],
     );
     md = place(handle, createUiMdEditor());
-    await flush();
-    await flush(250); // rAF + 200ms バックストップの同期を待つ
+    await mirrorSynced(app);
 
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
     const mirror = app.querySelector('pre.ric-md-editor__mirror') as HTMLElement;
@@ -134,8 +144,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
         : null,
     );
     md = place(handle, createUiMdEditor());
-    await flush();
-    await flush(250);
+    await mirrorSynced(app);
 
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
     const mirror = app.querySelector('pre.ric-md-editor__mirror') as HTMLElement;
@@ -144,7 +153,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     const zeroWidth = String.fromCharCode(0x200b);
     expect((mirror.textContent ?? '').replace(new RegExp(zeroWidth, 'g'), '')).toBe(textarea.value);
 
-    await flush(250);
+    await flush(); // 縦のスクロールバーが出て欄の内寸が変わったときの、合わせ直し (ResizeObserver の次のフレーム) まで
     expect(mirror.scrollHeight).toBe(textarea.scrollHeight);
   });
 
@@ -165,24 +174,21 @@ describe('実ブラウザ: createUiMdEditor', () => {
       return s.mode === 'split' ? { tag: 'section', key: 'split', children: [editor] } : { tag: 'article', key: 'edit', children: [editor] };
     });
     md = place(handle, createUiMdEditor());
-    await flush();
-    await flush(250);
+    await mirrorSynced(app);
     expect(mirrorText()).toBe(body);
     const first = app.querySelector('pre.ric-md-editor__mirror');
 
     handle.mode = 'edit'; // 別の場所に描く
-    await flush();
-    await flush(250);
+    await until(() => app.querySelector('pre.ric-md-editor__mirror') !== first, '別の場所に描かれる');
+    await mirrorSynced(app);
     expect(app.querySelector('pre.ric-md-editor__mirror')).not.toBe(first); // 作り直されていること (この検査の前提)
     expect(mirrorText()).toBe(body);
 
     handle.mode = 'preview'; // 一度描かない
-    await flush();
-    await flush(250);
+    await until(() => app.querySelector('pre.ric-md-editor__mirror') === null, '欄が描かれなくなる');
     expect(mirrorText()).toBeNull();
     handle.mode = 'split';
-    await flush();
-    await flush(250);
+    await mirrorSynced(app);
     expect(mirrorText()).toBe(body);
   });
 
@@ -192,14 +198,15 @@ describe('実ブラウザ: createUiMdEditor', () => {
     let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: MIXED_DOC }) : null));
     md = place(handle, createUiMdEditor());
-    await flush();
-    await flush(250);
+    await mirrorSynced(app);
 
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
     const mirror = app.querySelector('pre.ric-md-editor__mirror') as HTMLElement;
 
+    const before = mirror.style.width;
     app.style.width = '520px';
-    await flush(300); // ResizeObserver コールバック + rAF/バックストップ
+    await until(() => mirror.style.width !== before, '欄の大きさの変化 (ResizeObserver) を受けて、ミラーの幅が変わる');
+    await flush(); // 幅が変わって折返しが変わり、スクロールバーが消えたときの、もう 1 回の合わせの分
 
     expect(mirror.scrollHeight).toBe(textarea.scrollHeight);
     expect(Math.abs(textarea.getBoundingClientRect().width - mirror.getBoundingClientRect().width)).toBeLessThanOrEqual(0.5);
@@ -212,8 +219,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     const bigValue = Array.from({ length: 60 }, (_, i) => `line ${i}`).join('\n');
     const handle = createApp('#app', {}, () => (md ? md({ value: bigValue, rows: 4 }) : null));
     md = place(handle, createUiMdEditor());
-    await flush();
-    await flush(250);
+    await mirrorSynced(app);
 
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
     const mirror = app.querySelector('pre.ric-md-editor__mirror') as HTMLElement;
@@ -230,8 +236,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '# heading' }) : null));
     md = place(handle, createUiMdEditor());
-    await flush();
-    await flush(250);
+    await mirrorSynced(app);
 
     applyTheme(app, { palette: 'light' });
     const headingSpan = () => app.querySelector('.ric-md-heading, span.ric-md-heading') as HTMLElement | null;
@@ -258,7 +263,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     const app = setupApp();
     applyTheme(app, { palette: 'light' });
     createApp('#app', { md: createUiMdEditor({ value: 'plain text' }) }, (s) => [s.md({ highlight: 'none' }), uiTextarea({ value: 'x' }), s.md()]);
-    await flush(250);
+    await mirrorSynced(app);
     const look = [...app.querySelectorAll('textarea')].map((t) => {
       const { webkitTextFillColor, backgroundColor } = getComputedStyle(t);
       return [webkitTextFillColor, backgroundColor];
@@ -271,7 +276,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
   it('disabled の濃さは、写しも同じ', async () => {
     const app = setupApp();
     createApp('#app', { md: createUiMdEditor({ value: 'x', disabled: true }) }, (s) => s.md());
-    await flush(250);
+    await mirrorSynced(app);
     expect(['textarea', 'pre'].map((el) => getComputedStyle(app.querySelector(el)!).opacity)).toEqual(['0.45', '0.45']);
   });
 
@@ -303,7 +308,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     app.style.width = '320px';
     applyTheme(app, { palette: 'light' });
     createApp('#app', { md: createUiMdEditor({ value: MIXED_DOC }) }, (s) => [s.md(props), s.md({ ...props, highlight: 'none' })]);
-    await flush(250);
+    await mirrorSynced(app);
     const sizes = [...app.querySelectorAll<HTMLElement>('.ric-md-editor')].map((box) =>
       [box, box.querySelector('textarea')!].map((el) => [el.getBoundingClientRect().width, el.getBoundingClientRect().height, el.scrollHeight]),
     );
@@ -316,7 +321,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     app.style.width = '320px';
     const text = Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n');
     createApp('#app', { md: createUiMdEditor({ value: text, rows: 4, maxHighlightLength: text.length }) }, (s) => s.md());
-    await flush(250);
+    await mirrorSynced(app);
     const textarea = app.querySelector('textarea')!;
     textarea.focus();
     textarea.setSelectionRange(100, 100);
@@ -324,16 +329,17 @@ describe('実ブラウザ: createUiMdEditor', () => {
     textarea.scrollTop = 12 * parseFloat(getComputedStyle(textarea).lineHeight);
     const top = textarea.scrollTop;
     expect(top).toBeGreaterThan(100);
-    const typeAt = async (insert: string, from: number, to: number): Promise<void> => {
+    const typeAt = async (insert: string, from: number, to: number, mirrors: 0 | 1): Promise<void> => {
       textarea.setRangeText(insert, from, to, 'end');
       textarea.dispatchEvent(new InputEvent('input', { bubbles: true }));
-      await flush(250);
+      await until(() => app.querySelectorAll('pre').length === mirrors, mirrors ? '写しが作り直される' : '写しが無くなる');
+      if (mirrors) await mirrorSynced(app);
     };
     const transparent = (): boolean => getComputedStyle(textarea).webkitTextFillColor === 'rgba(0, 0, 0, 0)';
     const state = () => [document.activeElement === textarea, textarea.selectionStart, app.querySelectorAll('pre').length, transparent()];
-    await typeAt('x', 100, 100); // 超える
+    await typeAt('x', 100, 100, 0); // 超える
     expect(state()).toEqual([true, 101, 0, false]);
-    await typeAt('', 100, 101); // 戻る
+    await typeAt('', 100, 101, 1); // 戻る
     expect(state()).toEqual([true, 100, 1, true]);
     expectScrollTop(textarea, top, '欄の位置');
     expectScrollTop(app.querySelector('pre')!, textarea.scrollTop, '作り直した写しも同じ位置');
@@ -343,7 +349,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
   it.skipIf(server.browser !== 'chromium')('日本語入力の変換中に上限をまたいでも、変換が切れない', async () => {
     const app = setupApp();
     const handle = createApp('#app', { md: createUiMdEditor({ value: '前', maxHighlightLength: 2 }) }, (s) => s.md());
-    await flush(250);
+    await mirrorSynced(app);
     const send = (method: string, params: object): Promise<unknown> => (cdp() as unknown as { send: (m: string, p: object) => Promise<unknown> }).send(method, params);
     await withWindowFocus(async () => {
       const textarea = app.querySelector('textarea')!;
@@ -360,7 +366,8 @@ describe('実ブラウザ: createUiMdEditor', () => {
       }
       expect(mirrors).toEqual([1, 0, 0, 0, 0, 1]);
       await send('Input.insertText', { text: '漢字' });
-      await flush(250);
+      await until(() => app.querySelector('pre') === null, '確定した本文 (上限を超える) で描き直される');
+      await flush(); // 描き直しのあとに、変換を打ち切る compositionend が起きないことも見る
       expect(seen).toEqual(['compositionstart', 'compositionend']);
       expect([textarea.value, handle.md.value, app.querySelector('textarea') === textarea, document.activeElement === textarea]).toEqual(['前漢字', '前漢字', true, true]);
     });
@@ -371,8 +378,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md() : null));
     md = place(handle, createUiMdEditor());
-    await flush();
-    await flush(100);
+    await mirrorSynced(app);
 
     const errorSpy = vi.spyOn(console, 'error');
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
@@ -401,8 +407,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: '' }) : null));
     md = place(handle, createUiMdEditor());
-    await flush();
-    await flush(250); // addEventListener が張られる (初回 sync) のを待つ
+    await mirrorSynced(app);
 
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
     const mirror = app.querySelector('pre.ric-md-editor__mirror') as HTMLElement;
@@ -428,8 +433,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     app.style.width = '320px';
     applyTheme(app, { palette: 'light' });
     createApp('#app', { md: createUiMdEditor() }, (s) => s.md({ ...props, style: { height: '240px', boxSizing: 'content-box', padding: '10px 20px', border: '3px solid red' } }));
-    await flush();
-    await flush(250); // rAF + 200ms バックストップの同期を待つ
+    await mirrorSynced(app);
 
     const wrapper = app.querySelector('.ric-md-editor') as HTMLElement;
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
@@ -460,8 +464,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     let md: ReturnType<typeof createUiMdEditor>;
     const handle = createApp('#app', {}, () => (md ? md({ value: 'x', style: { fontFamily: 'monospace' } }) : null));
     md = place(handle, createUiMdEditor());
-    await flush();
-    await flush(250);
+    await mirrorSynced(app);
 
     const textarea = app.querySelector('textarea') as HTMLTextAreaElement;
     const mirror = app.querySelector('pre.ric-md-editor__mirror') as HTMLElement;
@@ -474,7 +477,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
   it('2 か所に描くと、どちらもミラーが出て、片方で打つともう片方も同じ本文になる', async () => {
     const app = setupApp();
     const handle = createApp('#app', { md: createUiMdEditor({ value: MIXED_DOC }) }, (s) => [s.md({ rows: 3 }), s.md({ rows: 5 })]);
-    await flush(250);
+    await mirrorSynced(app);
     const areas = [...app.querySelectorAll('textarea')];
     const mirrors = [...app.querySelectorAll<HTMLElement>('pre.ric-md-editor__mirror')];
     const text = (el: HTMLElement): string => el.textContent!.replace(/\u200b/g, '');
@@ -482,7 +485,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
     expect(mirrors.map((m) => m.scrollHeight)).toEqual(areas.map((t) => t.scrollHeight));
     areas[1]!.value = '# typed';
     areas[1]!.dispatchEvent(new InputEvent('input', { bubbles: true }));
-    await flush(250);
+    await until(() => text(mirrors[0]!) === '# typed', '打っていないほうのミラーも同じ本文になる');
     expect(handle.md.value).toBe('# typed');
     expect(areas.map((t) => t.value)).toEqual(['# typed', '# typed']);
     expect(mirrors.map(text)).toEqual(['# typed', '# typed']);
@@ -497,7 +500,7 @@ describe('実ブラウザ: createUiMdEditor', () => {
       String(s.n),
       s.md(kind === '部品が値を持つ' ? {} : { value: s.body, onValueChange: (next) => { s.body = next.toUpperCase(); } }),
     ]);
-    await flush(250);
+    await mirrorSynced(app);
     await withWindowFocus(async () => {
       const textarea = app.querySelector('textarea')!;
       textarea.focus();

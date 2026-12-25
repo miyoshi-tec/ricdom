@@ -27,7 +27,7 @@ import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { uiSelect } from '../../src/ui/select.js';
 import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
-import { flush, place, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -285,7 +285,7 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
       await flush();
       const sel = selectOf(app);
       await userEvent.click(sel);
-      await flush(100);
+      await until(() => sel.matches(':open') && document.activeElement !== sel && sel.contains(document.activeElement), '一覧が開き、選んでいる位置にフォーカスが入る');
       expect(sel.matches(':open'), '前提: 一覧が開いている').toBe(true);
       await userEvent.keyboard('{ArrowDown}');
       const focused = document.activeElement;
@@ -362,7 +362,7 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
     const sel = selectOf(app);
 
     await userEvent.click(sel);
-    await flush(100);
+    await until(() => sel.matches(':open'), '一覧が開く');
     expect(sel.matches(':open'), '前提: 一覧が開いている').toBe(true);
     const first = sel.options[0]!;
     expect(first.scrollWidth, '一覧の中の選択肢は省略されない').toBeLessThanOrEqual(first.clientWidth);

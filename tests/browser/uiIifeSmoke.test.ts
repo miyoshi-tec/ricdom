@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { commands } from '@vitest/browser/context';
 import { userEvent } from '@vitest/browser/context';
-import { flush } from '../_helpers/dom.js';
+import { dialogOpened, until } from '../_helpers/dom.js';
 
 interface RicdomGlobal {
   createApp: (target: string | Element, state: object, render: (s: never) => unknown) => Record<string, unknown>;
@@ -64,9 +64,8 @@ describe('実ブラウザ smoke: ricdom + ricdom/ui の IIFE 2 本 + CSS <link>'
 
     const opener = document.querySelector('#app button') as HTMLElement;
     expect(opener).not.toBeNull(); // 最初の描画 (createApp の中) で、もう出ている
-    await flush(100);
     await userEvent.click(opener);
-    await flush(300);
+    await dialogOpened();
 
     const dialogEl = document.querySelector('[role="dialog"]');
     expect(dialogEl).not.toBeNull();
@@ -92,10 +91,9 @@ describe('実ブラウザ smoke: ricdom + ricdom/ui の IIFE 2 本 + CSS <link>'
       toast();
       return { tag: 'div' };
     });
-    await flush(100);
 
     toast.show('ok', { variant: 'success' });
-    await flush(100);
+    await until(() => document.querySelector('[role="status"]') !== null, 'toast が出る');
     expect(document.querySelector('[role="status"]')).not.toBeNull();
   });
 

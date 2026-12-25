@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createDialog, createUiSplitter, createUiTabs } from '../../src/ui/index.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { dialogClosed, flush, motionDone, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -47,7 +47,7 @@ describe('実ブラウザ: createUiSplitter を 2 か所に描く', () => {
     expect([width('a'), width('b')]).toEqual([300, 150]);
     expect(app.split.size).toBe(200); // 離すまでは変わらない
     pointer('pointerup', document, x + 100, y);
-    await flush(300);
+    await motionDone();
     expect([held, given, app.split.size]).toEqual([[300], [], 300]);
     expect([width('a'), width('b')]).toEqual([300, 150]);
   });
@@ -63,7 +63,7 @@ describe('実ブラウザ: createUiSplitter を 2 か所に描く', () => {
     await flush();
     expect([width('a'), width('b')]).toEqual([200, 180]);
     pointer('pointerup', document, x - 100, y);
-    await flush(300);
+    await motionDone();
     expect([held, given, app.split.size]).toEqual([[], [180], 200]);
     expect([width('a'), width('b')]).toEqual([200, 150]);
   });
@@ -75,12 +75,12 @@ describe('実ブラウザ: createUiSplitter を 2 か所に描く', () => {
     pointer('pointerdown', divider('a'), x, y);
     pointer('pointermove', document, x + 50, y);
     app.split.open = false;
-    await flush(300);
+    await motionDone();
     pointer('pointermove', document, x + 60, y);
-    await flush(300);
+    await flush(300); // 開かないことを確かめるので、決まった時間だけ待つ
     expect(width('a')).toBe(0);
     pointer('pointerup', document, x + 60, y);
-    await flush(300);
+    await flush(300); // 同じ
     expect(width('a')).toBe(0);
   });
 });
@@ -103,7 +103,7 @@ it('実ブラウザ: 同じ tabs をページと dialog の中に描くと、ク
   await flush();
   expect([selected('page'), selected('in'), app.tabs.value]).toEqual(['a', 'b', 'a']);
   app.dlg.open = false;
-  await flush(400);
+  await dialogClosed();
   tab('page', 1).click();
   await flush();
   expect([selected('page'), app.tabs.value, app.v]).toEqual(['b', 'b', 'b']);

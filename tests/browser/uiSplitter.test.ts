@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiSplitter } from '../../src/ui/splitter.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, place, setupApp } from '../_helpers/dom.js';
+import { flush, motionAt, motionDone, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -192,7 +192,7 @@ describe('実ブラウザ: createUiSplitter', () => {
 
   it('ふつうの時間 (200ms) でも、開いた描画でスクロールできる状態に戻る (動きの終わりを待たない)', async () => {
     const side = await sideAfterToggles(() => {});
-    await new Promise((r) => setTimeout(r, 400));
+    await motionDone();
     expect(side.getBoundingClientRect().width).toBe(200);
     expect(side.style.overflow).toBe('auto');
     expect(side.style.transition).toBe('');
@@ -209,10 +209,10 @@ describe('実ブラウザ: createUiSplitter', () => {
     const side = app.querySelector('.ric-splitter__side') as HTMLElement;
     split.open = false;
     handle.renderNow();
-    await new Promise((r) => setTimeout(r, 600)); // 1 回目の動き (0.5 秒) は終わっている
+    await new Promise((r) => setTimeout(r, 600)); // 題のとおりの時刻 (動きの終わりを待つのではない)。1 回目の動き (0.5 秒) は終わっている
     split.open = true;
     handle.renderNow();
-    await new Promise((r) => setTimeout(r, 200)); // alpha.52 の 1 回目の保険 (0.7 秒後) が来ていた時刻。2 回目は 0.2 秒目
+    await motionAt(() => side, 200); // 2 回目の動きの 0.2 秒目 = たたんでから 0.8 秒以上あと。たたんだ 0.7 秒後に来るタイマーがあれば、もう来ている
     const mid = side.getBoundingClientRect().width;
     expect(mid).toBeGreaterThan(0);
     expect(mid).toBeLessThan(200); // まだ動いている (打ち切られると 200 に飛ぶ)

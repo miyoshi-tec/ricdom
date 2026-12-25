@@ -10,7 +10,7 @@ import type { RicNode } from '../../src/types.js';
 import { uiButton } from '../../src/ui/button.js';
 import { createPopover } from '../../src/ui/popover.js';
 import { createMenu } from '../../src/ui/menu.js';
-import { flush, pressKey, setupApp } from '../_helpers/dom.js';
+import { flush, pressKey, setupApp, until } from '../_helpers/dom.js';
 
 // アプリが書く開くボタン (文書の使い方と同じ形) と、中身を渡して作った popover
 const mountPopover = async (...content: RicNode[]) => {
@@ -145,7 +145,7 @@ describe('createPopover: 排他制御 (host.app 単位、menu と共有)', () =>
     await opened();
     expect(handle.pop.open).toBe(true);
     expect(handle.menu.open).toBe(false);
-    await new Promise((r) => setTimeout(r, 750)); // アニメーションが無くても、時間で片付く
+    await until(() => app.querySelector('.ric-menu:not([inert])') === null, 'menu が閉じる');
     expect(app.querySelector('.ric-menu:not([inert])')).toBeNull();
   });
 

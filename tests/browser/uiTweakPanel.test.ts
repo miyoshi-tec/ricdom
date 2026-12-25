@@ -11,7 +11,7 @@ import { userEvent } from '@vitest/browser/context';
 import { createApp } from '../../src/app.js';
 import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, place, setupApp } from '../_helpers/dom.js';
+import { flush, motionDone, place, setupApp } from '../_helpers/dom.js';
 import { withWindowFocus } from '../_helpers/windowFocus.js';
 
 injectStyles(document);
@@ -161,14 +161,14 @@ describe('実ブラウザ: createUiTweakPanel の閉じた folder は inert (フ
     await userEvent.click(header);
     await flush();
     expect(body.inert).toBe(false);
-    await flush(400); // transition 完了を待つ
+    await motionDone();
     expect(body.getBoundingClientRect().height).toBeGreaterThan(0);
 
     await userEvent.click(header);
     await flush();
     expect(body.inert).toBe(true);
     expect(getComputedStyle(body).display).toBe('grid');
-    await flush(400);
+    await motionDone();
     expect(body.getBoundingClientRect().height).toBe(0);
     // 開いて閉じた folder の行は文書に残り、レイアウトボックスを持ち続ける (inert なので操作・AX からは除外される)
     expect(body.querySelector('input')).not.toBeNull();
@@ -291,7 +291,7 @@ describe('実ブラウザ: createUiTweakPanel folder の openFolders (アプリ�
     await flush();
     expect(header().getAttribute('aria-expanded')).toBe('true');
     expect(body().inert).toBe(false);
-    await flush(400);
+    await motionDone();
     expect(body().getBoundingClientRect().height).toBeGreaterThan(0);
 
     // ヘッダクリック → onOpenFoldersChange → state 更新 → 閉じる

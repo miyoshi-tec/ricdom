@@ -9,17 +9,9 @@ import { createApp } from '../../src/app.js';
 import { createUiCollapseBox } from '../../src/ui/collapseBox.js';
 import { createTheme } from '../../src/ui/theme.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, place, setupApp, until } from '../_helpers/dom.js';
+import { flush, motionDone, place, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
-
-// 有限の長さで動いている物が全部終わるまで待ち、そのあと描画を 1 回待つ。遅い CI の WebKit では、動きが終わりになった
-// 時点で、箱がまだ最後の大きさになっていないことがあった (高さ 0 のはずが 0.09px。2026-12-23 の CI で 1 回)。
-// animationInterrupt.test.ts の allSettled と同じ待ち方
-const motionDone = async (): Promise<void> => {
-  await until(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity), '動きが終わる');
-  await flush();
-};
 
 describe('実ブラウザ: createUiCollapseBox', () => {
   it('開くと実 height (getBoundingClientRect) が content の自然サイズまで変化する。inline の height は使わない', async () => {
@@ -40,7 +32,6 @@ describe('実ブラウザ: createUiCollapseBox', () => {
 
     visible = true;
     handle.renderNow();
-    await flush();
     await motionDone();
 
     expect(app.querySelector('.ric-collapse-box')).toBe(el);
@@ -58,14 +49,12 @@ describe('実ブラウザ: createUiCollapseBox', () => {
       box ? box({ open: visible }, { tag: 'p', style: { margin: '0', height: '120px' }, children: ['content'] }) : null,
     );
     box = place(handle, createUiCollapseBox());
-    await flush();
     await motionDone(); // 開く動きが終わるのを待つ
     const el = app.querySelector('.ric-collapse-box') as HTMLElement;
     expect(el.getBoundingClientRect().height).toBeGreaterThanOrEqual(119);
 
     visible = false;
     handle.renderNow();
-    await flush();
     await motionDone();
 
     expect(el.getBoundingClientRect().height).toBe(0);
@@ -99,7 +88,7 @@ describe('実ブラウザ: createUiCollapseBox を中身が空のまま開いて
       const { app, handle, data } = await mount(direction);
       data.visible = true;
       handle.renderNow();
-      await flush(100);
+      await flush(100); // 「開いて少したったとき」を作る待ち。動きの終わりを待つのではない
       const el = app.querySelector('.ric-collapse-box') as HTMLElement;
       expect(el, '前提: 箱は描かれている').not.toBeNull();
 
@@ -238,7 +227,7 @@ describe('実ブラウザ: 最初の描画の開く動きを止める書き方 (
       void el.offsetHeight; // ブラウザが、ここで最初のスタイルを動きの時間 0 で当てる
       el.classList.remove('starting');
       // ──
-      await flush(100);
+      await flush(100); // 動かないことも確かめるので、決まった時間だけ待つ
       expect(runs, 'そのアプリの最初の描画で開いている箱は動かず、ほかのアプリの箱は動く').toEqual(['other']);
       const one = el.querySelector('.ric-collapse-box') as HTMLElement;
       expect(one.getBoundingClientRect().height).toBeGreaterThanOrEqual(39);
@@ -246,7 +235,7 @@ describe('実ブラウザ: 最初の描画の開く動きを止める書き方 (
 
       handle.later.open = true;
       handle.rows = ['a', 'b', 'c'];
-      await flush(100);
+      await flush(100); // 同じ (ほかの箱は動かない)
       expect(new Set(runs), 'あとで開いた箱と、あとで足した行の箱は動く').toEqual(new Set(['later', 'c']));
       expect(getComputedStyle(one).getPropertyValue('--ric-duration').trim(), 'テーマの時間に戻っている').toBe('600ms');
       handle.unmount();

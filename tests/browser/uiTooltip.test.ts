@@ -143,7 +143,7 @@ describe('実ブラウザ: createUiTooltip はフォーカスでも出る (2.0.0
     handle.unmount();
     document.body.innerHTML = '<span class="ric-tooltip"><button id="t2">x</button></span>';
     document.getElementById('t2')!.focus();
-    await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 100)); // 出ないことを確かめるので、決まった時間だけ待つ
     expect(popup()).toBeNull();
   });
 });

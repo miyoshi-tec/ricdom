@@ -18,7 +18,7 @@ import { createUiTabs } from '../../src/ui/tabs.js';
 import { createTheme } from '../../src/ui/theme.js';
 import { createToast } from '../../src/ui/toast.js';
 import { captureConsole, type CapturedConsole } from '../_helpers/console.js';
-import { flush, pressKey, setupApp } from '../_helpers/dom.js';
+import { flush, pressKey, setupApp, until } from '../_helpers/dom.js';
 
 let warn: CapturedConsole;
 const warnings = (): string[] => warn.messages();
@@ -51,7 +51,7 @@ describe('dialog は、render で呼ばなくても動く', () => {
     expect(text('.ric-dialog__title')).toBe('T-b');
     expect(text('.ric-dialog__body')).toBe('B-b');
     app.dlg.open = false;
-    await flush(800); // 閉じるアニメーションのバックストップ (700ms) より後
+    await until(() => dialogEl() === null, 'dialog が閉じる');
     expect(dialogEl()).toBeNull();
     expect(noPlace()).toEqual([]);
   });
@@ -86,7 +86,7 @@ describe('dialog は、render で呼ばなくても動く', () => {
     await flush();
     expect(dialogEl()).not.toBeNull();
     app.show = false;
-    await flush(800);
+    await until(() => dialogEl() === null, 'dialog が閉じる');
     expect(dialogEl()).toBeNull();
   });
 
@@ -102,7 +102,7 @@ describe('dialog は、render で呼ばなくても動く', () => {
     await flush();
     expect(dialogEl()).not.toBeNull();
     app.show = false;
-    await flush(800);
+    await until(() => dialogEl() === null, 'dialog が閉じる');
     expect(dialogEl()).toBeNull();
   });
 });

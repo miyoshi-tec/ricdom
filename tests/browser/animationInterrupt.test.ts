@@ -23,22 +23,12 @@ import { uiButton } from '../../src/ui/button.js';
 import { uiInput } from '../../src/ui/input.js';
 import { uiIcon } from '../../src/ui/icon.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
-import { flush, setupApp, until } from '../_helpers/dom.js';
+import { flush, motionAt, motionDone, setupApp, until } from '../_helpers/dom.js';
 import { DISPLAY_TRANSITIONS } from '../_helpers/displayTransition.js';
 import { withWindowFocus } from '../_helpers/windowFocus.js';
 
 injectStyles(document);
 
-// 有限の長さで、いま動いている物 (無限の動き・止めた動きは数えない)
-const running = (): Animation[] =>
-  document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity);
-// 動きが全部終わるまで待ち、そのあと描画を 1 回待つ。遅い CI の WebKit では、動きが終わり (playState が running で
-// なくなる) になった時点で、閉じた要素の display がまだ none に変わっていないことがあった (直後には隠れている。
-// 2026-12 の CI で dialog・menu・tooltip の 3 件、毎回別のテスト)。確かめる中身は変えず、待ちを 1 描画延ばすだけ
-const allSettled = async (timeout = 6000): Promise<void> => {
-  await until(() => running().length === 0, '有限の動きが全部終わる', timeout);
-  await flush();
-};
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const shown = (el: Element | null): boolean => !!el && getComputedStyle(el).display !== 'none';
 const isInert = (el: Element | null): boolean => !!el?.closest('[inert]');
@@ -89,16 +79,14 @@ describe('dialog: どこで中断しても、最後に state と DOM が一致�
       t.app.dlg.open = i % 2 === 0; // 最後は true
       if (i % 3 === 0) await flush(0);
     }
-    await flush();
-    await allSettled();
+    await motionDone();
     expect(t.app.dlg.open).toBe(true);
     t.expectOpen();
     for (let i = 0; i < 21; i += 1) {
       t.app.dlg.open = i % 2 === 1; // 最後は false
       if (i % 4 === 0) await flush(0);
     }
-    await flush();
-    await allSettled();
+    await motionDone();
     expect(t.app.dlg.open).toBe(false);
     t.expectClosed();
     noErrors();
@@ -121,17 +109,16 @@ describe('dialog: どこで中断しても、最後に state と DOM が一致�
     await flush();
     t.opener().focus();
     t.app.dlg.open = true;
-    await flush();
-    await allSettled();
+    await motionDone();
     t.app.dlg.open = false;
     await flush(0);
     // 閉じる途中: まだ見えている。操作はできない。フォーカスと背景は、もう閉じた状態
-    await sleep(1000);
+    await motionAt(t.dlg, 1000);
     expect(shown(t.dlg())).toBe(true);
     expect(isInert(t.dlg())).toBe(true);
     expect(isInert(t.opener())).toBe(false);
     expect(document.activeElement).toBe(t.opener());
-    await allSettled();
+    await motionDone();
     t.expectClosed();
   });
 
@@ -140,17 +127,15 @@ describe('dialog: どこで中断しても、最後に state と DOM が一致�
     await flush();
     t.opener().focus();
     t.app.dlg.open = true;
-    await sleep(100);
+    await motionAt(t.dlg, 100);
     t.root.style.setProperty('--ric-duration', '50ms');
-    await flush();
-    await allSettled();
+    await motionDone();
     t.expectOpen();
     t.root.style.setProperty('--ric-duration', '1s');
     t.app.dlg.open = false;
-    await sleep(100);
+    await motionAt(t.dlg, 100);
     t.root.style.setProperty('--ric-duration', '0s');
-    await flush();
-    await allSettled();
+    await motionDone();
     t.expectClosed();
   });
 
@@ -159,11 +144,9 @@ describe('dialog: どこで中断しても、最後に state と DOM が一致�
     await flush();
     t.opener().focus();
     t.app.dlg.open = true;
-    await flush();
-    await allSettled();
+    await motionDone();
     t.app.dlg.open = false;
-    await flush();
-    await allSettled();
+    await motionDone();
     t.expectClosed();
   });
 
@@ -186,9 +169,9 @@ describe('dialog: どこで中断しても、最後に state と DOM が一致�
     t.app.dlg.open = true;
     await flush();
     t.app.dlg.open = false;
-    await sleep(100);
+    await motionAt(t.dlg, 100);
     t.app.unmount();
-    await sleep(1200);
+    await sleep(1200); // 閉じる動き (1 秒) が終わるはずだった時刻のあとまで、何も起きないことを確かめる
     expect(document.querySelector('[inert]')).toBeNull();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     noErrors();
@@ -236,14 +219,12 @@ describe.each(['menu', 'popover'] as const)('%s: どこで中断しても、最�
       t.app.m.openAt(t.anchor()); // 同じ要素でもう一度 = 閉じる
       if (i % 3 === 0) await flush(0);
     }
-    await flush();
-    await allSettled();
+    await motionDone();
     expect(t.app.m.open).toBe(true); // 15 回目は開く
     expect(shown(t.body())).toBe(true);
     expect(isInert(t.body())).toBe(false);
     t.app.m.open = false;
-    await flush();
-    await allSettled();
+    await motionDone();
     expect(shown(t.body())).toBe(false);
     // 閉じたあと、↓ を押しても項目へフォーカスが移らない
     t.anchor().focus();
@@ -258,14 +239,13 @@ describe.each(['menu', 'popover'] as const)('%s: どこで中断しても、最�
     const t = mountFloating(kind, '2s');
     await flush();
     t.app.m.openAt(t.anchor());
-    await flush();
-    await allSettled();
+    await motionDone();
     t.app.m.open = false;
     await flush(0);
-    await sleep(1000);
+    await motionAt(t.body, 1000);
     expect(shown(t.body())).toBe(true);
     expect(isInert(t.body())).toBe(true);
-    await allSettled();
+    await motionDone();
     expect(shown(t.body())).toBe(false);
   });
 
@@ -285,7 +265,7 @@ describe.each(['menu', 'popover'] as const)('%s: どこで中断しても、最�
     t.app.m.open = false;
     await sleep(50);
     t.app.unmount();
-    await sleep(1100);
+    await sleep(1100); // 閉じる動き (1 秒) が終わるはずだった時刻のあとまで、何も起きないことを確かめる
     expect(t.body()).toBeNull();
     noErrors();
   });
@@ -313,8 +293,7 @@ describe('toast: 閉じた物は、自分の動きが終わってから文書か
     await flush();
     expect(t.items().map((el) => el.textContent?.replace('✕', ''))).toContain('last');
     t.closeAll();
-    await flush();
-    await allSettled();
+    await motionDone();
     await until(() => t.items().length === 0, '閉じた toast が外れる');
   });
 
@@ -322,13 +301,12 @@ describe('toast: 閉じた物は、自分の動きが終わってから文書か
     const t = mountToast('2s');
     await flush();
     t.app.toast.show('long', { duration: 0 });
-    await flush();
-    await allSettled();
+    await motionDone();
     t.closeAll();
     await flush(0);
-    await sleep(1000);
+    await motionAt(() => t.items()[0] ?? null, 1000);
     expect(t.items().length).toBe(1);
-    await allSettled();
+    await motionDone();
     await until(() => t.items().length === 0, '閉じた toast が外れる');
   });
 
@@ -362,7 +340,7 @@ describe('toast: 閉じた物は、自分の動きが終わってから文書か
     t.closeAll();
     await sleep(50);
     t.app.unmount();
-    await sleep(1100);
+    await sleep(1100); // 閉じる動き (1 秒) が終わるはずだった時刻のあとまで、何も起きないことを確かめる
     expect(t.items().length).toBe(0);
     noErrors();
   });
@@ -392,13 +370,11 @@ describe('tooltip: 出し入れの連打のあと、最後の状態にそろう'
         (i % 2 === 0 ? b : other).focus();
         if (i % 2 === 0) await flush(0);
       }
-      await flush();
-      await allSettled();
+      await motionDone();
       const popup = document.querySelector('[role="tooltip"]');
       expect(shown(popup)).toBe(true); // 最後は b にフォーカス
       other.focus();
-      await flush();
-      await allSettled();
+      await motionDone();
       expect(shown(popup)).toBe(false);
       expect(document.getElementById(b.getAttribute('aria-describedby')!)).toBe(popup);
     }),
@@ -427,13 +403,11 @@ describe('collapseBox: どこで中断しても、最後に state と DOM が一
       t.app.box.open = i % 2 === 0;
       if (i % 3 === 0) await flush(0);
     }
-    await flush();
-    await allSettled();
+    await motionDone();
     expect(boxHeight(t.box())).toBeGreaterThan(30);
     expect(isInert(t.box())).toBe(false);
     t.app.box.open = false;
-    await flush();
-    await allSettled();
+    await motionDone();
     expect(boxHeight(t.box())).toBe(0);
     expect(isInert(t.box())).toBe(true);
     // 閉じても中身は文書に残る
@@ -445,10 +419,10 @@ describe('collapseBox: どこで中断しても、最後に state と DOM が一
     await flush();
     t.app.box.open = true;
     await flush(0);
-    await sleep(1000);
+    await motionAt(t.box, 1000);
     const mid = boxHeight(t.box());
     expect(mid).toBeGreaterThan(0);
-    await allSettled();
+    await motionDone();
     const full = boxHeight(t.box());
     expect(full).toBeGreaterThan(mid);
     t.root.style.setProperty('--ric-duration', '0s');
@@ -461,11 +435,10 @@ describe('collapseBox: どこで中断しても、最後に state と DOM が一
     const t = mountBox('1s');
     await flush();
     t.app.box.open = true;
-    await sleep(100);
+    await motionAt(t.box, 100);
     t.root.style.setProperty('--ric-duration', '50ms');
     t.app.box.open = false;
-    await flush();
-    await allSettled();
+    await motionDone();
     expect(boxHeight(t.box())).toBe(0);
   });
 });
@@ -480,8 +453,7 @@ describe('accordion: 連打と時間 0', () => {
     await flush();
     const header = root.querySelector('button') as HTMLButtonElement;
     for (let i = 0; i < 7; i += 1) header.click(); // 最後は開く
-    await flush();
-    await allSettled();
+    await motionDone();
     expect(app.acc.value).toEqual(['a']);
     const body = root.querySelector('[role="region"]') as HTMLElement;
     expect(body.getBoundingClientRect().height).toBeGreaterThan(10);
@@ -512,13 +484,11 @@ describe('splitter: 連打と時間 0 と長い動き', () => {
       t.app.sp.open = i % 2 === 1; // 最後は false (たたむ)
       if (i % 3 === 0) await flush(0);
     }
-    await flush();
-    await allSettled();
+    await motionDone();
     expect(t.side().getBoundingClientRect().width).toBe(0);
     expect(isInert(t.side())).toBe(true);
     t.app.sp.open = true;
-    await flush();
-    await allSettled();
+    await motionDone();
     expect(t.side().getBoundingClientRect().width).toBe(240);
     expect(isInert(t.side())).toBe(false);
     expect(getComputedStyle(t.side()).overflow).toBe('auto');
@@ -529,11 +499,11 @@ describe('splitter: 連打と時間 0 と長い動き', () => {
     await flush();
     t.app.sp.open = false;
     await flush(0);
-    await sleep(1000);
+    await motionAt(t.side, 1000);
     const w = t.side().getBoundingClientRect().width;
     expect(w).toBeGreaterThan(0);
     expect(w).toBeLessThan(240);
-    await allSettled();
+    await motionDone();
     expect(t.side().getBoundingClientRect().width).toBe(0);
   });
 });

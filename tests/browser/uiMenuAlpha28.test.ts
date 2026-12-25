@@ -18,13 +18,11 @@ import { createMenu } from '../../src/ui/menu.js';
 import { createPopover } from '../../src/ui/popover.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { applyTheme } from '../../src/ui/theme.js';
-import { flush, settled } from '../_helpers/dom.js';
+import { closedAfterMotion, flush, settled } from '../_helpers/dom.js';
 import { ricdomRuleBody } from '../_helpers/cssText.js';
 
 injectStyles(document);
 
-const settle = (): Promise<void> => flush(150);
-const closed = (): Promise<void> => flush(400);
 // 開いている本体 (閉じた本体も文書に残り inert。2.0.0-alpha.53、設計書 §85)
 const body = (): HTMLElement | null => document.querySelector('.ric-menu:not([inert]), .ric-popover:not([inert])');
 
@@ -64,7 +62,7 @@ describe('実ブラウザ: menu / popover の修正 (2.0.0-alpha.28、App-B 移�
     const { handle, opener } = mountWithOpener(createMenu({ tag: 'button', id: 'item', children: ['A'] }), '⋯');
     await flush();
     await userEvent.click(opener);
-    await settle();
+    await settled(body);
     for (const el of [body()!, document.getElementById('item')!]) {
       expect(getComputedStyle(el).getPropertyValue('-webkit-app-region'), el.className).toBe('no-drag');
     }
@@ -88,12 +86,12 @@ describe('実ブラウザ: menu / popover の修正 (2.0.0-alpha.28、App-B 移�
     );
     await flush();
     await userEvent.click(document.getElementById('row-1')!);
-    await settle();
+    await settled(body);
     expect(body()).not.toBeNull();
     const scroller = document.getElementById('scroller')!;
     scroller.scrollTop = 200;
     scroller.dispatchEvent(new Event('scroll')); // scrollTop の代入でも発火するが、テストの確実さのため明示
-    await closed();
+    await closedAfterMotion('.ric-menu');
     expect(body()).toBeNull();
     handle.unmount();
   });
@@ -103,18 +101,17 @@ describe('実ブラウザ: menu / popover の修正 (2.0.0-alpha.28、App-B 移�
     const { handle, opener } = mountWithOpener(createPopover(Array.from({ length: 40 }, (_, i) => ({ tag: 'button', children: [`item ${i}`] }))), 'Sort');
     await flush();
     await userEvent.click(opener);
-    await settle();
-    const b = body()!;
+    const b = await settled(body);
     expect(b).not.toBeNull();
     // 中のスクロール (項目が多く高さが制限されている) では閉じない
     b.scrollTop = 50;
     b.dispatchEvent(new Event('scroll'));
-    await closed();
+    await flush(400); // 閉じないことを確かめるので、決まった時間だけ待つ
     expect(body()).not.toBeNull();
     // ページのスクロールでは閉じる
     window.scrollTo(0, 300);
     document.dispatchEvent(new Event('scroll'));
-    await closed();
+    await closedAfterMotion('.ric-popover');
     expect(body()).toBeNull();
     window.scrollTo(0, 0);
     handle.unmount();
@@ -161,7 +158,7 @@ describe('実ブラウザ: menu / popover の修正 (2.0.0-alpha.28、App-B 移�
     );
     await flush();
     await userEvent.click(opener);
-    await settle();
+    await settled(body);
     const sep = document.getElementById('sep')!;
     expect(sep.classList.contains('ric-menu__item')).toBe(false);
     expect(sep.hasAttribute('tabindex')).toBe(false);

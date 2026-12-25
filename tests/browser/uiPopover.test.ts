@@ -12,7 +12,7 @@ import { uiButton } from '../../src/ui/button.js';
 import { createPopover } from '../../src/ui/popover.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { captureConsole } from '../_helpers/console.js';
-import { flush, settled, setupApp, until } from '../_helpers/dom.js';
+import { closedAfterMotion, flush, settled, setupApp, until } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -36,7 +36,7 @@ describe('実ブラウザ: createPopover', () => {
     await flush();
 
     await userEvent.click(opener);
-    await flush(100); // rAF 実測フェーズ
+    await settled(body);
     expect(app.querySelector('.ric-popover')!.className).toContain('ric-popover--below');
   });
 
@@ -49,7 +49,7 @@ describe('実ブラウザ: createPopover', () => {
     await flush();
 
     await userEvent.click(opener);
-    await flush(100); // rAF 実測フェーズ
+    await settled(body);
 
     const b = app.querySelector('.ric-popover')!;
     expect(b.className).toContain('ric-popover--above');
@@ -128,7 +128,7 @@ describe('実ブラウザ: createPopover', () => {
       await flush();
       Object.assign(opener.style, { position: 'fixed', top: '50px' }, openerStyle);
       opener.click();
-      await flush(100); // rAF 実測フェーズ + 再描画を待つ
+      await settled(body);
       const b = app.querySelector('.ric-popover') as HTMLElement;
       // offsetWidth/rect は数値としてここで確定させる (次の buildAndMeasure が
       // setupApp() で DOM を丸ごと差し替えるため、要素参照のまま後段で読むと
@@ -209,7 +209,7 @@ describe('実ブラウザ: createPopover の openAt(ボタン) (2.0.0-alpha.48)'
     const warn = captureConsole('warn');
     try {
       pop.open = true;
-      await flush(100);
+      await flush(100); // 開かないことを確かめるので、決まった時間だけ待つ
     } finally {
       warn.restore();
     }
@@ -237,11 +237,11 @@ describe('実ブラウザ: createPopover の light dismiss (2.0.0-alpha.12)', ()
     document.body.appendChild(outsideBtn);
 
     await userEvent.click(opener);
-    await flush(100);
+    await settled(body);
     expect(pop.open).toBe(true);
 
     await userEvent.click(outsideBtn);
-    await flush(350); // exit アニメーション終了を待つ
+    await closedAfterMotion('.ric-popover');
 
     expect(pop.open).toBe(false);
     expect(clicked).toBe(1); // 修正前: 0 (overlay がクリックを吸っていた)
@@ -252,12 +252,12 @@ describe('実ブラウザ: createPopover の light dismiss (2.0.0-alpha.12)', ()
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await settled(body);
     expect(pop.open).toBe(true);
 
     const checkbox = app.querySelector('#chk') as HTMLInputElement;
     await userEvent.click(checkbox);
-    await flush(100);
+    await flush(100); // 閉じないことを確かめるので、決まった時間だけ待つ
 
     expect(checkbox.checked).toBe(true);
     expect(pop.open).toBe(true); // 閉じていない (開いたまま)
@@ -268,11 +268,11 @@ describe('実ブラウザ: createPopover の light dismiss (2.0.0-alpha.12)', ()
     await flush();
 
     await userEvent.click(opener);
-    await flush(100);
+    await settled(body);
     expect(pop.open).toBe(true);
 
     await userEvent.click(opener); // 再クリック (同じ要素の openAt = 閉じる)
-    await flush(350); // exit アニメーション終了を待つ
+    await closedAfterMotion('.ric-popover');
 
     expect(pop.open).toBe(false);
     // 外側の pointerdown の経路 (close のみ、フォーカス復帰なし) が開いたボタンのクリックにも

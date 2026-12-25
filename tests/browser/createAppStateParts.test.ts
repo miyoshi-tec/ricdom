@@ -9,7 +9,7 @@ import { createApp } from '../../src/app.js';
 import { createDialog } from '../../src/ui/dialog.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import type { Host, RicNode } from '../../src/types.js';
-import { flush, setupApp } from '../_helpers/dom.js';
+import { dialogClosed, dialogOpened, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
 
@@ -28,11 +28,11 @@ describe('実ブラウザ: state に置いた部品', () => {
     expect(opener.textContent).toBe('開く');
 
     await userEvent.click(opener);
-    await flush(300);
+    await dialogOpened();
     expect(app.querySelector('[role="dialog"]:not([inert])')).not.toBeNull();
 
     await userEvent.keyboard('{Escape}');
-    await flush(300);
+    await dialogClosed();
     expect(app.querySelector('[role="dialog"]:not([inert])')).toBeNull(); // 閉じた dialog は文書に残り inert (設計書 §85)
     expect(focusedAtOpen, '前提: クリックで開いた').not.toBeNull();
     expect(document.activeElement).toBe(focusedAtOpen);

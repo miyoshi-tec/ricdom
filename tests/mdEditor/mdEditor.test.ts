@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiMdEditor } from '../../src/mdEditor/mdEditor.js';
 import { captureConsole } from '../_helpers/console.js';
-import { flush, place, setupApp } from '../_helpers/dom.js';
+import { flush, place, setupApp, until } from '../_helpers/dom.js';
 
 describe('createUiMdEditor: 登録忘れの検知 (設計書 A)', () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
@@ -52,10 +52,10 @@ describe.each([
     const textarea = root.querySelector('textarea')!;
     const onerror = vi.fn();
     window.addEventListener('error', onerror);
-    await flush(250);
+    await flush(250); // 写しが無いので、合わせ (描画の次のフレーム、遅くとも 200ms 後) が済んだかを画面から知る方法が無い。時間で待つ
     textarea.value = 'abcd';
     for (const type of ['input', 'scroll', 'compositionend']) textarea.dispatchEvent(new Event(type));
-    await flush(250);
+    await flush(250); // エラーが出ないことを確かめるので、決まった時間だけ待つ
     app.unmount();
     window.removeEventListener('error', onerror);
     expect(onerror).not.toHaveBeenCalled();
@@ -70,18 +70,19 @@ describe('createUiMdEditor: 色分けの有無が切り替わっても、textare
     const app = createApp('#app', { highlight: 'markdown' as 'markdown' | 'none', md: createUiMdEditor({ value: 'ab' }) }, (s) => s.md({ highlight: s.highlight, maxHighlightLength: 3 }));
     const textarea = root.querySelector('textarea')!;
     const box = root.firstElementChild;
-    await flush(250);
     const mirror = (): string | undefined => root.querySelector('pre')?.textContent ?? undefined;
+    const drawn = (want: string | undefined): Promise<void> => until(() => mirror() === want, `写しが ${want === undefined ? '無くなる' : `「${want}」になる`}`);
+    await drawn('ab');
     const steps: unknown[] = [mirror()];
-    for (const text of ['abcd', 'abc']) {
+    for (const [text, want] of [['abcd', undefined], ['abc', 'abc']] as const) {
       textarea.value = text;
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
-      await flush(250);
+      await drawn(want);
       steps.push(mirror());
     }
-    for (const highlight of ['none', 'markdown'] as const) {
+    for (const [highlight, want] of [['none', undefined], ['markdown', 'abc']] as const) {
       app.highlight = highlight;
-      await flush(250);
+      await drawn(want);
       steps.push(mirror());
     }
     expect(steps).toEqual(['ab', undefined, 'abc', undefined, 'abc']);

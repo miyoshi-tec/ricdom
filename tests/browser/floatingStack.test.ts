@@ -20,7 +20,7 @@ import { uiSelect } from '../../src/ui/select.js';
 import { applyTheme } from '../../src/ui/theme.js';
 import { createToast } from '../../src/ui/toast.js';
 import { createUiTooltip } from '../../src/ui/tooltip.js';
-import { flush, openOne, pressKey, settled } from '../_helpers/dom.js';
+import { flush, motionDone, openOne, pressKey, settled } from '../_helpers/dom.js';
 import { parkPointer } from '../_helpers/pointer.js';
 
 injectStyles(document);
@@ -65,10 +65,9 @@ const tabs = async (n: number, shift = false): Promise<string[]> => {
   }
   return out;
 };
-const wait = (): Promise<void> => flush(300); // 開閉の動きが終わるまで
 const open = async (app: AnyApp, key: string): Promise<void> => {
   app[key].open = true;
-  await wait();
+  await motionDone();
 };
 // Escape と矢印は部品が document で受けるだけ、Enter はフォーカスのあるボタンを押すだけなので、本物のキーは使わない。
 // Firefox の試験環境では、並んで走るほかのファイルがマウスを使うと、本物のキーがこのページに届かないことがある
@@ -149,13 +148,13 @@ describe('実ブラウザ: dialog の中から開いた物は、dialog の前に
     });
     await open(app, 'dlg');
     app.toast.show('saved', { duration: 0 });
-    await wait();
+    await motionDone();
     const r = document.querySelector('.ric-toast__item')!.getBoundingClientRect();
     app.menu.openAt({ x: r.x + 5, y: r.y - 5 }); // toast に重ねて開く
-    await wait();
+    await motionDone();
     // tooltip は、出したときに開いているどれよりも前。本物のマウスで載せないのは、待つ間に載せた状態が失われるため (次のテスト)
     $('q').parentElement!.dispatchEvent(new MouseEvent('mouseenter'));
-    await wait();
+    await motionDone();
     const tip = await settled(() => document.querySelector<HTMLElement>('.ric-tooltip__popup--open'));
     tip.style.pointerEvents = 'auto'; // ふだんは素通しなので、重なりを見るために受けるようにする
     expect(isFront(tip)).toBe(true);
@@ -177,7 +176,7 @@ describe('実ブラウザ: dialog の中から開いた物は、dialog の前に
     });
     await open(app, 'dlg');
     app.menu.openAt({ x: 5, y: 5 });
-    await wait();
+    await motionDone();
     const seen: string[] = [];
     for (const type of ['mouseenter', 'mouseleave']) $('q').parentElement!.addEventListener(type, () => seen.push(type));
     await userEvent.hover($('q'));
@@ -198,10 +197,10 @@ describe('実ブラウザ: dialog を重ねる', () => {
   const openBoth = async (): Promise<void> => {
     $('page').focus();
     await key('Enter');
-    await wait();
+    await motionDone();
     $('del').focus();
     await key('Enter');
-    await wait();
+    await motionDone();
   };
 
   for (const confirmFirst of [false, true]) {
@@ -235,7 +234,7 @@ describe('実ブラウザ: dialog を重ねる', () => {
       await openBoth();
       $('yes').focus();
       await key('Enter');
-      await wait();
+      await motionDone();
       expect([app.confirm.open, app.edit.open, at(), $('page').inert]).toEqual([false, false, 'page', false]);
     });
 
@@ -243,7 +242,7 @@ describe('実ブラウザ: dialog を重ねる', () => {
       const app = mountTwo(confirmFirst);
       await openBoth();
       app.edit.open = false;
-      await wait();
+      await motionDone();
       expect([$('page').inert, at()]).toEqual([true, 'c1']);
       await key('Escape');
       expect([app.confirm.open, $('page').inert, at()]).toEqual([false, false, 'page']);
@@ -259,7 +258,7 @@ describe('実ブラウザ: dialog を重ねる', () => {
     app.renderNow();
     app.a.open = true;
     app.renderNow();
-    await wait();
+    await motionDone();
     expect(isFront(dialogOf('a1'))).toBe(true);
     await key('Escape');
     expect([app.a.open, app.b.open]).toEqual([false, true]);
@@ -277,7 +276,7 @@ describe('実ブラウザ: menu・popover の中から dialog を開く', () => 
     await settled(() => openOne('[role="menu"]'));
     await key('ArrowDown');
     await key('Enter');
-    await wait();
+    await motionDone();
     expect([app.menu.open, app.dlg.open, at(), isFront(dialogOf('d1'))]).toEqual([false, true, 'd1', true]);
     await key('Escape');
     expect([app.dlg.open, at()]).toEqual([false, 'm']);
@@ -296,7 +295,7 @@ describe('実ブラウザ: menu・popover の中から dialog を開く', () => 
       await settled(() => openOne('.ric-popover'));
       $('q1').focus();
       await key('Enter');
-      await wait();
+      await motionDone();
     };
     it(`popover の中から dialog を開く: Escape は dialog だけを閉じ、popover の中のボタンへ戻る (state は ${dialogFirst ? 'dialog' : 'popover'} が先)`, async () => {
       const app = mountPop();
@@ -313,7 +312,7 @@ describe('実ブラウザ: menu・popover の中から dialog を開く', () => 
       const app = mountPop();
       await openDialog();
       await userEvent.click(dialogOf('d1').querySelector('.ric-dialog__close')!);
-      await wait();
+      await motionDone();
       expect([app.dlg.open, app.pop.open, at()]).toEqual([false, false, 'p']);
     });
   }
@@ -336,7 +335,7 @@ describe('実ブラウザ: 2 つのアプリの部品が重なる', () => {
       await key('Escape');
       expect([apps[first].dlg.open, apps[second].dlg.open, at()]).toEqual([true, false, `${first}1`]);
       expect(($(`${first}1`) as HTMLInputElement).value).toBe('typed');
-      await wait();
+      await motionDone();
       expect(isFront(dialogOf(`${first}1`))).toBe(true);
       await key('Escape');
       expect(apps[first].dlg.open).toBe(false);
@@ -350,13 +349,13 @@ describe('実ブラウザ: 2 つのアプリの部品が重なる', () => {
     await open(a, 'dlg');
     await open(b, 'dlg');
     a.menu.openAt($('b1'));
-    await wait();
+    await motionDone();
     expect([isFront($('i1')), at()], 'フォーカスは B の dialog に残る').toEqual([true, 'b1']);
     await key('Escape');
-    await wait();
+    await motionDone();
     expect([a.menu.open, b.dlg.open, a.dlg.open, isFront(dialogOf('b1')), at()]).toEqual([false, true, true, true, 'b1']);
     await key('Escape');
-    await wait();
+    await motionDone();
     expect([b.dlg.open, a.dlg.open, isFront(dialogOf('a1')), at()]).toEqual([false, true, true, 'a1']);
   });
 
@@ -372,12 +371,12 @@ describe('実ブラウザ: 2 つのアプリの部品が重なる', () => {
     const seen: string[] = [];
     $('a1').addEventListener('blur', () => seen.push('blur'));
     b.pop.openAt({ x: 5, y: 5 });
-    await wait();
+    await motionDone();
     a.menu.openAt({ x: 5, y: 5 }); // A の入れ物を前に出し直す (中に、開いた dialog とフォーカスがある)
     a.renderNow();
     // 終わった動き ('finished') は、次の画面の更新まで残ることがあるので数えない (uiCollapseBox.test.ts と同じ)
     expect(dialogOf('a1').getAnimations().filter((m) => m.playState !== 'finished').length, '開く動きをやり直さない').toBe(0);
-    await wait();
+    await motionDone();
     expect([isFront($('i1')), at(), body.scrollTop, seen]).toEqual([true, 'a1', scrolled, []]);
   });
 });
@@ -409,7 +408,7 @@ describe('実ブラウザ: 重なりの列に、古い物が残らない', () =>
     await open(app, 'a');
     await open(app, 'b');
     app.menu.openAt($('b1'));
-    await wait();
+    await motionDone();
     expect(count()).toBe(1);
     for (const left of [1, 1, 0]) {
       await key('Escape');
@@ -424,7 +423,7 @@ describe('実ブラウザ: 重なりの列に、古い物が残らない', () =>
     await open(app, 'a');
     await open(app, 'b');
     app.menu.openAt($('b1'));
-    await wait();
+    await motionDone();
     log.length = 0;
     app.unmount();
     expect(count()).toBe(0);
@@ -454,7 +453,7 @@ describe('実ブラウザ: 重なりの列に、古い物が残らない', () =>
     await open(app, 'a');
     await open(app, 'b');
     delete app.b;
-    await wait();
+    await motionDone();
     $('a1').focus();
     expect(await tabs(2)).toEqual(['A✕', 'a1']);
     expect($('page').inert).toBe(true);
@@ -495,7 +494,7 @@ describe('実ブラウザ: 重なりの列に、古い物が残らない', () =>
     }
     app.a.open = false;
     app.b.open = false;
-    await wait();
+    await motionDone();
     expect([count(), $('page').inert, at()]).toEqual([0, false, 'page']);
     await open(app, 'a');
     await open(app, 'b');
@@ -651,10 +650,10 @@ describe('実ブラウザ: 端の場合', () => {
     await open(inner, 'dlg');
     expect([isFront(dialogOf('n1')), at()]).toEqual([true, 'n1']);
     outer.menu.openAt($('n1'));
-    await wait();
+    await motionDone();
     expect(isFront($('i1'))).toBe(true);
     await key('Escape');
-    await wait();
+    await motionDone();
     expect([outer.menu.open, inner.dlg.open, isFront(dialogOf('n1'))]).toEqual([false, true, true]);
     await key('Escape');
     expect([inner.dlg.open, outer.dlg.open, at()]).toEqual([false, true, 'in']);
@@ -682,7 +681,7 @@ describe('実ブラウザ: 端の場合', () => {
     const a = mount('#app', { dlg: createDialog({ title: 'A', width: '90vw' }, btn('a1'), box(3000)) });
     const b = mount('#app2', { toast: createToast() });
     b.toast.show('saved', { duration: 0 });
-    await wait();
+    await motionDone();
     await open(a, 'dlg');
     expect(isFront(document.querySelector('.ric-toast__item')!)).toBe(true);
   });
@@ -694,7 +693,7 @@ describe('実ブラウザ: 端の場合', () => {
     $('t').parentElement!.dispatchEvent(new MouseEvent('mouseenter')); // 本物のマウスで載せない理由は、上の tooltip のテストと同じ
     await settled(() => document.querySelector<HTMLElement>('.ric-tooltip__popup--open'));
     await userEvent.click($('t'));
-    await wait();
+    await motionDone();
     expect(app.dlg.open).toBe(true);
     // クリックでフォーカスが移らないブラウザ (WebKit) では、ポインタを動かすまで出たまま。そのときも dialog と幕の後ろ
     const tip = document.querySelector<HTMLElement>('.ric-tooltip__popup--open');
