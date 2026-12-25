@@ -20,6 +20,7 @@ describe('tokenizeMarkdown: 不変条件 (join した結果が元の src と完�
     未閉じフェンス: '```js\nconst x = 1;\nno closing fence here',
     未閉じ強調: 'this is **not closed',
     未閉じインラインコード: 'here is `not closed',
+    '2 つ以上の ` のインラインコード': '``a`b`` ```x``` `c``d` `` `e` `` ``not` closed',
     ネストしたマーカー: '**a *b* c**と_d_と~~e~~',
     フロントマター: '---\ntitle: hi\n---\n# body',
     未終端フロントマター: '---\ntitle: hi\nno closing',
@@ -167,6 +168,13 @@ describe('tokenizeMarkdown: 分類', () => {
     const tokens = tokenizeMarkdown('here `code` there');
     const code = tokens.find((t) => t.cls === 'ric-md-code');
     expect(code!.text).toBe('`code`');
+  });
+
+  it('2 つ以上の ` で囲んだコードは、同じ数の ` までを 1 つの ric-md-code にする (uiMdPre と同じ規則)', () => {
+    const codes = (src: string): string[] => tokenizeMarkdown(src).filter((t) => t.cls === 'ric-md-code').map((t) => t.text);
+    expect(codes('a ``x`` b ```y``` c')).toEqual(['``x``', '```y```']);
+    expect(codes('``a`b`` `c``d` `` `e` ``')).toEqual(['``a`b``', '`c``d`', '`` `e` ``']);
+    expect(codes('a ``x` b')).toEqual([]);
   });
 
   it('太字 **x** / __x__ を ric-md-strong にする (マーカー込みの 1 トークン)', () => {

@@ -75,6 +75,34 @@ describe('uiMdPre: インライン記法', () => {
     expect(code.class).toBe('ric-md-pre__code');
     expect(code.children).toEqual(['x']);
   });
+
+  // 始まりと同じ数の ` で終わる (CommonMark の決まり)。1 つずつは上のテスト
+  it.each<[string, (string | { code: string })[]]>([
+    ['a ``x`` b', ['a ', { code: 'x' }, ' b']],
+    ['a ```x``` b', ['a ', { code: 'x' }, ' b']],
+    ['a ````x```` b', ['a ', { code: 'x' }, ' b']],
+    ['``a`b`` c', [{ code: 'a`b' }, ' c']],
+    ['`a``b` c', [{ code: 'a``b' }, ' c']],
+    ['a ```js\nx``` b', ['a ', { code: 'js\nx' }, ' b']], // 行をまたぐ
+    ['`a` と ``b``', [{ code: 'a' }, ' と ', { code: 'b' }]],
+    ['`` `a` `` b', [{ code: '`a`' }, ' b']], // 両端の空白 1 つは、` を書くための物なので除く
+    ['`  a  ` b', [{ code: ' a ' }, ' b']],
+    ['` a` b', [{ code: ' a' }, ' b']], // 片方だけなら残す
+    ['`  ` b', [{ code: '  ' }, ' b']], // 空白だけなら残す
+    ['a ``x` b', ['a ``x` b']], // 数が合わないものは、文字のまま
+    ['a ``` b', ['a ``` b']],
+    ['a `` b `c`', ['a `` b ', { code: 'c' }]],
+    ['``*a*`` b', [{ code: '*a*' }, ' b']], // 中の記号は、ほかの記法にならない
+  ])('%j の文中のコード', (md, expected) => {
+    const p = render(md).children[0] as Node;
+    expect(p.tag).toBe('p');
+    expect(p.children.map((c) => (typeof c === 'string' ? c : { [c.tag]: c.children.join('') }))).toEqual(expected);
+  });
+
+  it('太字・箇条書き・表の中でも、2 つ以上の ` で囲める', () => {
+    const codes = (node: Node | string): string[] => (typeof node === 'string' ? [] : node.tag === 'code' ? [node.children.join('')] : (node.children ?? []).flatMap(codes));
+    for (const md of ['**``x``**', '- ``x``', '| a |\n|---|\n| ``x`` |', '# ``x``', '> ``x``']) expect(codes(render(md))).toEqual(['x']);
+  });
 });
 
 describe('uiMdPre: リンク・href ガード', () => {

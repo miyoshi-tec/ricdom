@@ -52,10 +52,11 @@ const splitTerm = (line: string): [content: string, term: string] => {
 
 // ── インライン (1 行の中身、ブロック記号を消費した後の「残り」に対して適用) ──
 // 優先順位: コード → 画像 → リンク → オートリンク → 強調(**/__) → 打ち消し線(~~) → 斜体(*/_)。
-// グループ番号: 1=code内側 2=image alt 3=image src 4=link text 5=link url 6=autolink url
-// 7=strong(**)内側 8=strong(__)内側 9=strike内側 10=em(*)内側 11=em(_)内側
+// コードは、始まりと同じ数の ` で終わる (src/ui/mdPre.ts と同じ式)。
+// グループ番号: 1=code の ` 2=code内側 3=image alt 4=image src 5=link text 6=link url 7=autolink url
+// 8=strong(**)内側 9=strong(__)内側 10=strike内側 11=em(*)内側 12=em(_)内側
 const INLINE_RE =
-  /`([^`]+)`|!\[([^\]]*)\]\(([^)]*)\)|\[([^\]]*)\]\(([^)]*)\)|<((?:https?|mailto):[^<>\s]+)>|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![\w*])\*([^*\s](?:[^*]*?[^*\s])?)\*(?!\w)|(?<![\w_])_([^_\s](?:[^_]*?[^_\s])?)_(?!\w)/g;
+  /(?<!`)(`+)(?!`)([^]*?[^`])\1(?!`)|!\[([^\]]*)\]\(([^)]*)\)|\[([^\]]*)\]\(([^)]*)\)|<((?:https?|mailto):[^<>\s]+)>|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|(?<![\w*])\*([^*\s](?:[^*]*?[^*\s])?)\*(?!\w)|(?<![\w_])_([^_\s](?:[^_]*?[^_\s])?)_(?!\w)/g;
 
 // テキスト片 (ブロック記号を含まない生テキスト) を色分けトークン列へ変換する。
 // join すると入力と完全一致する (不変条件)。マッチしなかった区切り文字 (未閉じの `*`/`` ` `` 等)
@@ -70,33 +71,33 @@ const parseInline = (text: string): MdToken[] => {
     if (m.index > last) out.push({ text: text.slice(last, m.index), cls: null });
     if (m[1] !== undefined) {
       out.push({ text: m[0], cls: 'ric-md-code' });
-    } else if (m[2] !== undefined) {
+    } else if (m[3] !== undefined) {
       // ![alt](src)
       out.push({ text: '!', cls: 'ric-md-marker' });
       out.push({ text: '[', cls: 'ric-md-marker' });
-      out.push({ text: m[2], cls: 'ric-md-link' });
+      out.push({ text: m[3], cls: 'ric-md-link' });
       out.push({ text: ']', cls: 'ric-md-marker' });
       out.push({ text: '(', cls: 'ric-md-marker' });
-      out.push({ text: m[3] ?? '', cls: 'ric-md-url' });
+      out.push({ text: m[4] ?? '', cls: 'ric-md-url' });
       out.push({ text: ')', cls: 'ric-md-marker' });
-    } else if (m[4] !== undefined) {
+    } else if (m[5] !== undefined) {
       // [text](url)
       out.push({ text: '[', cls: 'ric-md-marker' });
-      out.push({ text: m[4], cls: 'ric-md-link' });
+      out.push({ text: m[5], cls: 'ric-md-link' });
       out.push({ text: ']', cls: 'ric-md-marker' });
       out.push({ text: '(', cls: 'ric-md-marker' });
-      out.push({ text: m[5] ?? '', cls: 'ric-md-url' });
+      out.push({ text: m[6] ?? '', cls: 'ric-md-url' });
       out.push({ text: ')', cls: 'ric-md-marker' });
-    } else if (m[6] !== undefined) {
+    } else if (m[7] !== undefined) {
       // <http://...> オートリンク
       out.push({ text: m[0], cls: 'ric-md-url' });
-    } else if (m[7] !== undefined || m[8] !== undefined) {
+    } else if (m[8] !== undefined || m[9] !== undefined) {
       // **strong** / __strong__ (中身は再帰パースしない — フラットな 1 トークン)
       out.push({ text: m[0], cls: 'ric-md-strong' });
-    } else if (m[9] !== undefined) {
+    } else if (m[10] !== undefined) {
       // ~~strike~~
       out.push({ text: m[0], cls: 'ric-md-strike' });
-    } else if (m[10] !== undefined || m[11] !== undefined) {
+    } else if (m[11] !== undefined || m[12] !== undefined) {
       // *em* / _em_
       out.push({ text: m[0], cls: 'ric-md-em' });
     }

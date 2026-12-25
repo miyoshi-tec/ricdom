@@ -420,6 +420,7 @@ const TABS_CSS = (): string => `
 // フッターへの初期フォーカスで下の端まで送られて、題名が見えない)。本文の箱を余白の上まで広げるのは、端にある入力欄の
 // フォーカスの線がスクロールの箱で切れないようにするため。見える余白は変わらない。左右は、dialog の余白を子に持たせて広げる
 // (負の margin で広げると、WebKit は、その分だけ dialog を横にスクロールできる物と数える)。
+// 列の minmax(0, 1fr) は、低い窓で、本文の長い 1 行が題名とボタンの行まで広げないようにする。
 // とても低い窓 (320px まで。画面を 400% に拡大したときなど) は、見出しとボタンだけで埋まり、本文が 1 行も見えなくなるので、
 // 全体がスクロールする。
 // メニューとポップオーバーの幕は見た目を持たない要素 (pointer-events: none)。外側を押したら閉じる判定は floatingMenu.ts の pointerdown。
@@ -447,14 +448,14 @@ const FLOAT_CSS = (): string => `
 .ric-dialog {
   inset: 50% auto auto 50%; translate: -50% -50%; margin: 0;
   inline-size: max-content; min-inline-size: min(22em, 90vw); max-inline-size: min(60ch, 90vw);
-  max-block-size: 90vh; overflow: auto; grid-template-rows: auto minmax(0, 1fr);
+  max-block-size: 90vh; overflow: auto; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   gap: calc(var(--ric-space) * 2); padding: calc(var(--ric-space) * 2) 0;
 }
 .ric-dialog > * { padding-inline: calc(var(--ric-space) * 2); }
 .ric-dialog__body { overflow: auto; margin-block: calc(var(--ric-space) * -1); padding-block: var(--ric-space); }
 @media (max-height: 20em) { .ric-dialog { grid-template-rows: none; } .ric-dialog__body { overflow: visible; } }
 .ric-dialog__header { display: flex; align-items: center; justify-content: space-between; gap: var(--ric-space); }
-.ric-dialog__title { font-weight: 700; }
+.ric-dialog__title { font-weight: 700; overflow-wrap: anywhere; }
 .ric-dialog__footer { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--ric-space); }
 .ric-menu__overlay, .ric-popover__overlay { position: fixed; inset: 0; z-index: 401; pointer-events: none; }
 .ric-menu, .ric-popover { min-inline-size: 10em; padding: calc(var(--ric-space) / 2); overflow: auto; }

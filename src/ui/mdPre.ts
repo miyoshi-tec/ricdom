@@ -11,7 +11,7 @@
 //   # 〜 ######        見出し (h1〜h6)
 //   **text**           太字
 //   *text*             斜体
-//   `code`             インラインコード
+//   `code`             インラインコード (始まりと同じ数の ` で終わる。``a`b`` も書ける)
 //   ```lang ... ```    コードブロック (``` / ~~~ 両対応)
 //   ~~~lang ... ~~~    コードブロック (チルダフェンス)
 //   - item             箇条書きリスト (ネストなし)
@@ -111,33 +111,34 @@ const parseInline = (text: string, transformText: MdTransformText | undefined, t
   // コード → 画像 → リンク → 太字 → 斜体 の優先度で探す。
   // 画像 `![alt](src)` はリンクより前に置く (そうしないと `!` が単独プロセになった後
   // `[alt](src)` だけがリンクとして誤マッチする)。
-  const re = /`([^`]+)`|!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]+)\]\(([^)]+)\)|\*\*(.+?)\*\*|\*(.+?)\*/g;
+  // コードは、始まりと同じ数の ` で終わる (CommonMark の決まり。mdEditor/tokenizer.ts と同じ式)。
+  const re = /(?<!`)(`+)(?!`)([^]*?[^`])\1(?!`)|!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]+)\]\(([^)]+)\)|\*\*(.+?)\*\*|\*(.+?)\*/g;
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
     if (m.index > last) pushProseText(nodes, text.slice(last, m.index), transformText);
     if (m[1] !== undefined) {
-      // `code` — インラインコードなので transformText を適用しない
-      nodes.push(codeTag({ class: 'ric-md-pre__code' }, m[1]));
-    } else if (m[2] !== undefined) {
-      // ![alt](src) — 同じ正規表現の同じ選択肢内なので m[2] が捕まった時点で m[3] も必ず捕まる
-      const alt = m[2];
-      const src = resolveImageSrc(m[3]!, alt, transformImageSrc);
+      // `code` — インラインコードなので transformText を適用しない。両端の空白 1 つずつは、` から始まるコードを書くための物なので除く
+      nodes.push(codeTag({ class: 'ric-md-pre__code' }, m[2]!.replace(/^ (?=.*[^ ])(.*) $/s, '$1')));
+    } else if (m[3] !== undefined) {
+      // ![alt](src) — 同じ正規表現の同じ選択肢内なので m[3] が捕まった時点で m[4] も必ず捕まる
+      const alt = m[3];
+      const src = resolveImageSrc(m[4]!, alt, transformImageSrc);
       nodes.push(img({ class: 'ric-md-pre__img', src, alt }));
-    } else if (m[4] !== undefined) {
-      // [text](url) — javascript:/data:/vbscript: は href を出力しない (m[4] と同じ選択肢の m[5])
-      const href = m[5]!;
+    } else if (m[5] !== undefined) {
+      // [text](url) — javascript:/data:/vbscript: は href を出力しない (m[5] と同じ選択肢の m[6])
+      const href = m[6]!;
       nodes.push(
         isDangerousHref(href)
-          ? a({ class: 'ric-md-pre__link' }, m[4])
-          : a({ class: 'ric-md-pre__link', href, target: '_blank', rel: 'noopener' }, m[4]),
+          ? a({ class: 'ric-md-pre__link' }, m[5])
+          : a({ class: 'ric-md-pre__link', href, target: '_blank', rel: 'noopener' }, m[5]),
       );
-    } else if (m[6] !== undefined) {
-      // **bold** — 中身を再帰パースして斜体等に対応
-      nodes.push(strong(parseInline(m[6], transformText, transformImageSrc)));
     } else if (m[7] !== undefined) {
+      // **bold** — 中身を再帰パースして斜体等に対応
+      nodes.push(strong(parseInline(m[7], transformText, transformImageSrc)));
+    } else if (m[8] !== undefined) {
       // *italic*
-      nodes.push(em(parseInline(m[7], transformText, transformImageSrc)));
+      nodes.push(em(parseInline(m[8], transformText, transformImageSrc)));
     }
     last = m.index + m[0].length;
   }

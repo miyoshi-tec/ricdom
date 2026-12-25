@@ -5,11 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.0.0-alpha.61] — a long dialog opens at its title in a low window too
+## [2.0.0-alpha.61] — the title and the ✕ of a dialog stay in sight; inline code between several backticks
 
 ### Who needs to change code
 
-Nobody.
+Nobody. If your CSS sets `grid-template-columns` on `.ric-dialog` against the second problem below, you
+can remove it.
 
 ### Fixed
 
@@ -17,11 +18,22 @@ Nobody.
   and nothing to focus in its content opened scrolled to the end**, with the title out of sight. It
   opens at its title now: the focus goes to the dialog itself, which is what scrolls there, and the
   arrow keys, `PageDown` and `Tab` work from it. Higher windows got this in `2.0.0-alpha.60`.
+- **In such a low window, a line of the content that does not wrap made the row of the title and the
+  row of `actions` as wide as itself**, with the ✕ out of sight. They keep the width of the dialog now,
+  as in higher windows.
+- **A long word in the title, such as a file name, pushed the ✕ out of the dialog**, in a window of any
+  height. The title wraps in the middle of the word now.
+- **`uiMdPre`: inline code between two or more `` ` ``** (``` ``a`b`` ```, or ```` ```x``` ```` in a
+  sentence, as AI replies often have it) showed part of the `` ` `` as text. As in CommonMark, it ends
+  now with as many `` ` `` as it began with, and one space at each end is dropped when both ends have
+  one. `createUiMdEditor` colors it by the same rule. Of the code between single `` ` ``, two things
+  change: those spaces, and `` `` `` inside it, which is part of the code now.
 
 ### Size
 
-Gzip, bytes: `ricdom-ui.iife.min.js` 24,548 → 24,562. The other files are the same but for the version
-number in them.
+Gzip, bytes: `ricdom-ui.iife.min.js` 24,548 → 24,617, `ricdom-ui.css` 6,036 → 6,042,
+`ricdom-md-editor.iife.min.js` 5,728 → 5,742. `ricdom.iife.min.js` is the same but for the version number
+in it.
 
 ## [2.0.0-alpha.60] — numbers stay numbers in a choice; long dialogs keep their title and buttons
 

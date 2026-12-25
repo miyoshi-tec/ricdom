@@ -164,6 +164,24 @@ describe('実ブラウザ: 画面に入りきらない dialog', () => {
     await page.viewport(360, 640);
   });
 
+  // 2.0.0-alpha.61: 低い窓では、本文の一番長い行が題名とボタンの行まで広げた (App-P の報告)。
+  // 題名の長いファイル名は、窓の高さに関係なく ✕ を外へ押し出した
+  it.each([640, 300])('長い 1 行や、題名の長いファイル名があっても、✕ とボタンは dialog の中にある (高さ %i)', async (height) => {
+    await page.viewport(360, height);
+    const name = 'monthly_report_'.repeat(9) + '.pdf'; // 「-」や空白が無いので、ふつうは折り返せない
+    const oneLine: RicNode = { tag: 'div', style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }, children: ['long text '.repeat(30)] };
+    for (const title of ['Title', name, `Open ${name}`]) {
+      const { root, header, footer } = await open({ title, actions: [uiButton('OK')] }, oneLine, ...lines(20));
+      const { left, right } = root.getBoundingClientRect();
+      for (const button of [header.querySelector('button')!, footer.querySelector('button')!]) {
+        const b = button.getBoundingClientRect();
+        expect([b.width > 0, b.left >= left, b.right <= right]).toEqual([true, true, true]);
+      }
+      expect(root.scrollWidth).toBe(root.clientWidth);
+    }
+    await page.viewport(360, 640);
+  });
+
   it('本文の端の入力欄のフォーカスの線 (3px) が切れない。となりの余白は、これまでと同じ', async () => {
     for (const n of [0, 60]) {
       const { root, header, body, footer } = await open({ actions: [uiButton('OK')] }, uiInput({}), ...lines(n));
