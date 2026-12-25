@@ -342,7 +342,6 @@ const CHOICE_CSS = (): string => `
 .ric-range { padding-block: calc(var(--ric-space) + 1px); }
 .ric-range > input, .ric-color__alpha { flex: 1; min-inline-size: 0; block-size: 1lh; }
 .ric-range__value, .ric-color__value { min-inline-size: 3ch; text-align: end; color: var(--ric-color-fg-muted); font-variant-numeric: tabular-nums; }
-.ric-color { padding-block: 0; }
 .ric-color--rgba { flex-direction: column; align-items: stretch; gap: 0; }
 .ric-color__picker { flex: 1; min-inline-size: 3em; block-size: calc(1lh + 2 * var(--ric-space) + 2px); padding: calc(var(--ric-space) / 2 + min(var(--ric-press), var(--ric-space) / 2)) calc(var(--ric-space) / 2) calc(var(--ric-space) / 2 - min(var(--ric-press), var(--ric-space) / 2)); cursor: pointer; }
 .ric-color--rgba .ric-color__picker { flex: none; inline-size: 100%; }
@@ -607,7 +606,7 @@ const MD_CSS = (): string => `
 //   - 終わりの分からない進み具合: 棒全体に斜めの縞。割合を表す塗りではないことが、止まっていても分かる
 //   - 回るアイコン: 回転を止め、輪の向きに濃さを変える (mask。回っている途中を写した形。どのアイコンでも同じに効く)
 // 読み上げ (role・aria-busy・aria-label) は変えない。
-// 強制カラー (ハイコントラスト) では色が OS の色に置き換わるので、選択中の物は枠の色で示す。
+// 強制カラー (ハイコントラスト) では地の色が OS の 1 色に置き換わるので、地の色だけで示している物は、枠や OS の色で示す。
 const MOTION_CSS = (): string => `
 @media (prefers-reduced-motion: reduce) {
   * { --ric-duration: 0s !important; }
@@ -615,7 +614,12 @@ const MOTION_CSS = (): string => `
   .ric-icon--spin { mask-image: conic-gradient(rgb(0 0 0 / .25), #000); }
   .ric-progress__track--indeterminate > .ric-progress__fill { inline-size: 100%; background: repeating-linear-gradient(-45deg, var(--ric-color-accent) 0 .35em, color-mix(in srgb, var(--ric-color-accent) 35%, transparent) 0 .7em); }
 }
-@media (forced-colors: active) { .ric-button--primary, .ric-tabs__tab--active { border-color: Highlight; } }`;
+@media (forced-colors: active) {
+  .ric-button--primary, .ric-tabs__tab--active, .ric-tabs--pill .ric-tabs__tab--active { border-color: Highlight; }
+  .ric-progress__track { outline: 1px solid; }
+  .ric-progress__fill { background: Highlight; }
+  .ric-splitter__divider { background: CanvasText; }
+}`;
 
 /**
  * ricdom/ui の CSS 1 枚分の文字列を組み立てる。

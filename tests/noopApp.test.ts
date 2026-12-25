@@ -115,4 +115,11 @@ describe('NOOP App: 任意アクセスが安全 (throw しない)', () => {
     await new Promise((resolve) => setTimeout(resolve));
     expect(ended).toBe(true);
   });
+
+  it('読んだ値を計算や文字列に使っても落ちない (空文字になる)', () => {
+    const app = createApp('#nope', { n: 1, items: [] as string[] }, () => null);
+    app.n += 1;
+    app.n++;
+    expect([`n: ${app.n}`, app.items.length > 0]).toEqual(['n: ', false]);
+  });
 });

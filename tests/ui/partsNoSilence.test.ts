@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiAccordion } from '../../src/ui/accordion.js';
 import { createDialog } from '../../src/ui/dialog.js';
+import { createMenu } from '../../src/ui/menu.js';
+import { createPopover } from '../../src/ui/popover.js';
 import { createUiSplitter } from '../../src/ui/splitter.js';
 import { createUiTabs } from '../../src/ui/tabs.js';
 import { createUiTweakPanel } from '../../src/ui/tweakPanel.js';
@@ -83,5 +85,18 @@ describe('部品が決める既定値は、作った時から props にある', 
     expect(seen).toEqual([]);
     app.dlg.open = true;
     expect(seen).toEqual([[true, { reason: 'api' }]]);
+  });
+});
+
+describe('登録していない menu と popover を開こうとしたとき', () => {
+  it('ほかの部品と同じく、登録していないと 1 回知らせる', () => {
+    const error = captureConsole('error');
+    const button = document.createElement('button');
+    for (const part of [createMenu(['a']), createPopover('x')]) {
+      part.openAt(button);
+      part.openAt({ x: 1, y: 1 });
+      expect(part.open).toBe(false);
+    }
+    expect(error.messages().map((m) => /a (\w+)\(\) component is not registered/.exec(m)?.[1])).toEqual(['createMenu', 'createPopover']);
   });
 });

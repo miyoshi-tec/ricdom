@@ -5,7 +5,7 @@
 //
 // layout: 'col' (既定) | 'row' — 子を縦並び/横並びにする。gap はテーマの余白 --ric-space の 2 倍。
 //
-// v1 との差異 (設計書 §13 で確定済み、最終報告にも記載):
+// v1 との差異 (設計書 §13):
 //   - 部品ごとのテーマ上書き props (v1 の `{theme, density, font_size}`) は持たない。
 //     portal は app の target 配下なので applyTheme の CSS 変数継承で足りる (再検討条件:
 //     「同一 app 内で portal だけ別テーマ」の具体要望が出た場合)。

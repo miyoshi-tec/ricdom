@@ -92,6 +92,35 @@ describe('実ブラウザ: 画面に入りきらない dialog', () => {
     expect(body.hasAttribute('tabindex')).toBe(false);
   });
 
+  it('フォーカスがフッターのボタンにあっても、Tab で本文に入り、キーボードで読み進められる (autofocus を付けたとき)', async () => {
+    const { body, footer } = await open({ actions: [uiButton({ autofocus: true }, 'OK')] }, ...lines(60));
+    expect(document.activeElement).toBe(footer.querySelector('button'));
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(document.activeElement).toBe(body);
+    await userEvent.keyboard('{PageDown}');
+    await expect.poll(() => body.scrollTop).toBeGreaterThan(100);
+  });
+
+  it('開いたあとで本文が長くなっても、Tab で本文に入れる', async () => {
+    const { app, body, footer } = await open({ actions: [uiButton('OK')] }, 'Short.');
+    expect(document.activeElement).toBe(footer.querySelector('button'));
+    app.dlg.children = lines(60);
+    await flush();
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(document.activeElement).toBe(body);
+  });
+
+  it('下まで読んで閉じ、開き直すと、本文の始まりから見える', async () => {
+    const { app, body } = await open({ actions: [uiButton('OK')] }, ...lines(60));
+    body.scrollTop = 1e6;
+    app.dlg.open = false;
+    await flush();
+    app.dlg.open = true;
+    await flush();
+    await dialogOpened();
+    expect(body.scrollTop).toBe(0);
+  });
+
   // 320×256 = 1280×1024 の画面を 400% に拡大した大きさ (WCAG 1.4.10)。見出しとボタンだけで埋まるので、全体がスクロールする
   it('とても低い窓では、dialog の全体がスクロールして、本文が読める', async () => {
     await page.viewport(320, 256);

@@ -46,7 +46,8 @@ const handleKeydown = (ev: KeyboardEvent): void => {
   // 日本語などの変換中のキーは、変換の操作 (Escape は変換の取り消し)。ここで受けると、取り消しただけで dialog が閉じた
   if (ev.isComposing) return;
   if (ev.key !== 'Tab') {
-    layers[layers.length - 1]?.onKey(ev);
+    // 選択肢の一覧 (<select>) を閉じる Escape も、選択肢からここまで届く。一覧だけが閉じる
+    if (!(ev.target instanceof HTMLOptionElement)) layers[layers.length - 1]?.onKey(ev);
     return;
   }
   // Tab は、一番前の dialog と、その前に開いた menu・popover の中を回る。dialog が無ければブラウザに任せる

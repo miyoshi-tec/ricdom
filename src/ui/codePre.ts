@@ -11,6 +11,7 @@
 //   uiCodePre({ obj: { count: s.count, name: s.name } })       // JSON.stringify → json ハイライト
 //   uiCodePre({ obj: s, maxHeight: '200px' })                  // 高さ制限 (超えるとスクロール)
 
+import { styleToObject } from '../normalize.js';
 import { component } from '../tags.js';
 import type { AttrsOf, StyleValue } from '../types.js';
 import { hljsKnows, warnHljsMissing } from './internal/hljs.js';
@@ -44,7 +45,7 @@ const tryHighlight = (raw: string, lang: string): string | null => {
 };
 
 /**
- * コード・JSON をダークテーマの `<pre>` で表示する (`window.hljs` があれば自動ハイライト)。
+ * コード・JSON を `<pre>` で表示する (`window.hljs` があれば自動ハイライト)。
  *   uiCodePre({ obj: s.params, maxHeight: '200px' })
  */
 export const uiCodePre = /* @__PURE__ */ component<UiCodePreProps, string>(({ obj, lang = 'auto', maxHeight, style, class: extraClass, ...rest }, children) => {
@@ -55,7 +56,7 @@ export const uiCodePre = /* @__PURE__ */ component<UiCodePreProps, string>(({ ob
   const codeNode = highlighted !== null ? code({ class: 'hljs', innerHTML: highlighted }) : code(raw);
 
   const baseStyle: StyleValue = maxHeight ? { maxHeight, overflowY: 'auto' } : {};
-  const mergedStyle: StyleValue = { ...baseStyle, ...(style ?? {}) };
+  const mergedStyle: StyleValue = { ...baseStyle, ...styleToObject(style) };
 
   return pre(
     {

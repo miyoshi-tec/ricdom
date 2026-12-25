@@ -1,12 +1,7 @@
 // RicDOM 2 — 型定義
 //
-// 設計書 (docs/DESIGN.ja.md) §3.1 の記述をそのまま実装するが、`Node` / `Element` という
-// 型名は DOM 標準の `lib.dom.d.ts` が既にグローバルへ ambient 宣言しているため、
-// そのまま同名でエクスポートすると利用側ファイルで DOM の `Node`/`Element` を
-// import で shadow してしまう事故が起きる (このライブラリ自身が `Element` を
-// 内部で multiple 回使うのもあり、テストコードで混乱しやすい)。
-// そのため本実装では `RicNode` / `RicElementNode` という名前でエクスポートする
-// (設計書との差異。詳細は最終報告に記載)。
+// 設計書 (docs/DESIGN.ja.md) §3.1 の型。設計書の `Node` / `Element` は、DOM の同じ名前の型と取り違えないように、
+// `RicNode` / `RicElementNode` という名前にしている。
 
 // =====================================================================
 // class / style
@@ -18,8 +13,8 @@
 export type ClassValue = string | (string | false | null | undefined)[] | Record<string, boolean>;
 
 // v1 の string/object/array 3 形態を 1 つに統一した (設計書 §3.1)。
-/** inline style の値。object 限定 */
-export type StyleValue = Record<string, string | number>;
+/** inline style の値。`undefined`・`null`・`false` は、書いていないのと同じ (`{ color: s.error && 'red' }`) */
+export type StyleValue = Record<string, string | number | null | undefined | false>;
 
 // =====================================================================
 // 属性型の導出 (タグ名 → 属性型)

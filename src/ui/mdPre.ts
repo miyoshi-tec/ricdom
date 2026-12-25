@@ -185,13 +185,12 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
   while (i < lines.length) {
     const line = at(i);
 
-    // ── コードブロック ``` / ~~~ (開始と同じ文字種で閉じる) ──
-    const fenceTrimmed = line.trimStart();
-    if (fenceTrimmed.startsWith('```') || fenceTrimmed.startsWith('~~~')) {
-      const fenceStr = fenceTrimmed.slice(0, 3);
-      const lang = fenceTrimmed.slice(3).trim() || null;
+    // ── コードブロック ``` / ~~~ (同じ文字の、同じ数以上で閉じる)。同じ行のあとに ` があれば、文の中のコード ──
+    const fence = /^(`{3,}(?!.*`)|~{3,})(.*)/.exec(line.trimStart());
+    if (fence) {
+      const lang = fence[2]!.trim() || null;
       i++;
-      const raw = take((l) => !l.trimStart().startsWith(fenceStr)).join('\n');
+      const raw = take((l) => !l.trimStart().startsWith(fence[1]!)).join('\n');
       i++; // 閉じフェンス行をスキップ
 
       // 注: フェンスコードブロックの中身には transformText を適用しない (リテラル性を守る)
@@ -283,7 +282,7 @@ const parseBlocks = (src: string, transformText: MdTransformText | undefined, tr
     // 終端判定する (`#hello` 等を誤って段落から追い出すと i++ が走らず無限ループになる)。
     const paraLines = take((l) => {
       const s = l.trimStart();
-      return s !== '' && !/^(#{1,6}\s+\S|```|~~~|> |[-*]\s|\d+\.\s|-{3,}\s*$|\|)/.test(s);
+      return s !== '' && !/^(#{1,6}\s+\S|`{3,}(?!.*`)|~~~|> |[-*]\s|\d+\.\s|-{3,}\s*$|\|)/.test(s);
     });
     if (paraLines.length > 0) {
       blocks.push(p({ class: 'ric-md-pre__p' }, inline(paraLines.join('\n'))));

@@ -80,6 +80,11 @@ describe('ricdom-icon: buildJson', () => {
 });
 
 describe('ricdom-icon: resolveAll (同梱・オフライン)', () => {
+  it('constructor や toString は、同梱のアイコンではない', async () => {
+    const { entries, errors } = await resolveAll(['constructor', 'toString'], loadBundled(), () => Promise.reject(new Error('not found')));
+    expect([entries, errors.map((e) => e.name)]).toEqual([[], ['constructor', 'toString']]);
+  });
+
   it('同梱名は fetch せずに解決する。オリジナルのアイコンだけなら attributed は空', async () => {
     const b = loadBundled();
     const { entries, attributed, errors } = await resolveAll(['search', 'play'], b);

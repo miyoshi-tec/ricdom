@@ -1,9 +1,6 @@
 // ricdom/ui — createPopover (設計書 §3.4 部品契約 + §5/付録 E a11y、§77)
 //
-// v1 (ric_ui/popup/create_ui_popup.js) の label/icon/chevron モード (旧 create_ui_dropdown
-// 相当) を、createMenu (旧 createPopup) を menu 専用に絞った際の宿題として分離した部品
-// (設計書 §13: 「v1 の label/icon/chevron ドロップダウンモードは createDropdown
-// (Popover 系) として別部品に」)。
+// v1 の popup の label/icon/chevron の形を、menu と分けた部品 (設計書 §13)。
 //
 // createMenu との違い: 本体は `role="menu"`/`menuitem` を持つメニューではなく、
 // 汎用 Popover (本体に role は付けない。開くボタンの `aria-expanded` などはアプリが書く。中身の意味論は
@@ -11,13 +8,6 @@
 // 位置計算 (below/above flip・横 clamp) は `internal/popupPosition.ts` を createMenu と
 // 共有する。排他制御 (1 つ開いたら浮かぶ部品全体で他を閉じる) も
 // `internal/exclusiveRegistry.ts` を createMenu と共有する。
-//
-// v1 との相違点 (位置計算の簡略化):
-//   v1 の `_get_portal_cb` (containing block 探索、`.ric-page` の backdrop-filter を
-//   避ける祖先探索) と `_get_expand_ref` (アイコンモードの左右展開方向判定) は移植しない —
-//   v2 に `.ric-page` 概念が無く、createMenu も既に viewport 基準に簡略化して
-//   実装していたため、createPopover も同じ簡略化を踏襲する (「実測してからはみ出しを
-//   横 clamp で解消する」考え方に統一。最終報告に記載)。
 //
 // 使い方:
 //   置く: createApp('#app', { filter: createPopover(uiCheckbox('a'), uiCheckbox('b')) }, …)

@@ -1,9 +1,6 @@
 // RicDOM 2 — DOM 構築・差分更新 (patch)
 //
-// v1 (src/ricdom.js) の build_dom_node / patch_attributes / patch_children 系を
-// TypeScript + camelCase + `children` 命名へ移植したもの。アルゴリズムは
-// position-based + key-based reconciliation、FORCE_REAPPLY、SVG namespace 継承、
-// select value 再適用など v1 と同じ (v1 踏襈)。
+// 兄弟は、key があれば key で、無ければ位置とタグで照合する。受け取る木は、normalizeChildren (normalize.ts) を通った物だけ。
 //
 // v2 での変更点:
 //   - 島は明示フラグ `island: true` (子孫を一切 build/patch しない、設計書 §3.1)
@@ -12,14 +9,12 @@
 //     v2 ではコアの規則に一般化)
 //   - ref 属性名: data-ric-ref → data-ricdom-ref
 
-import type { RicNode } from './types.js';
 import {
+  type DrawnNode,
   type NormalizedElement,
   type NormalizedNode,
   isJsonEqual,
-  normalizeChildren,
   normalizeNode,
-  notNode,
 } from './normalize.js';
 import { bakedDevMode, isDevMode } from './devMode.js';
 
@@ -44,7 +39,7 @@ const DOM_PROPERTY_KEYS = new Set([
 
 // VDOM 上で prev=next が equal でも毎 render で DOM に再代入するキー (ユーザー操作で
 // DOM 側が独自に drift するため)。React/Preact 等の主要 VDOM ライブラリも controlled
-// input は force-set する canon (v1 踏襈)。
+// input は force-set する canon (v1 と同じ)。
 const FORCE_REAPPLY_DOM_KEYS = new Set(['value', 'checked', 'selected', 'scrollTop', 'scrollLeft']);
 
 const isEventHandlerKey = (key: string): boolean => /^on[a-z]/.test(key);
@@ -63,7 +58,7 @@ const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 // keyed の並べ替えで行が移ると、ブラウザはその中の入力欄のフォーカスを外す。その直後に属性を
 // patch するので、document.activeElement だけを見ていると、打ちかけの文字が state の値で
 // 上書きされる (state が打鍵に追いついていない入力欄)。フォーカスは描き直しの後で app.ts が戻すので、
-// ガードは「戻る予定の要素」も編集中として扱う。app.ts の doRender が、patch の前に渡し、後で null に戻す。
+// ガードは「戻る予定の要素」も編集中として扱う。app.ts の drawOnce が、patch の前に渡し、後で null に戻す。
 let heldFocus: Element | null = null;
 export const holdFocus = (el: Element | null): void => {
   heldFocus = el;
@@ -136,7 +131,7 @@ const tellAttr = (el: Element, key: string, val: unknown): void => {
 
 // HTML 要素: el.className = val で OK。SVG 要素: el.className は
 // SVGAnimatedString (object) で文字列代入が silent no-op になるため setAttribute
-// を使う必要がある (v1 踏襈)。
+// を使う必要がある (v1 と同じ)。
 const setClassAttr = (el: Element, value: string): void => {
   if (el.namespaceURI === SVG_NAMESPACE) {
     if (value) el.setAttribute('class', value);
@@ -147,7 +142,7 @@ const setClassAttr = (el: Element, value: string): void => {
 };
 
 // CSS Custom Property (`--*`) は setProperty/removeProperty を使う必要がある
-// (bracket setter は `--*` に対して silent no-op になる仕様、v1 踏襈)。
+// (bracket setter は `--*` に対して silent no-op になる仕様、v1 と同じ)。
 const setStyleProp = (el: HTMLElement | SVGElement, key: string, val: string | number): void => {
   const style = el.style as CSSStyleDeclaration;
   if (key.startsWith('--')) {
@@ -168,20 +163,13 @@ const removeStyleProp = (el: HTMLElement | SVGElement, key: string): void => {
 };
 
 // =====================================================================
-// select の value 再適用 (build / patch 共用)
+// value を書く (build / patch 共用)
 // =====================================================================
 
-// select の value は option が生えた後でないと選択に反映できない (ブラウザは
-// 該当 option が無い時点での value 代入を無視し、selectedIndex を -1 にする。
-// さらに selectedIndex が -1 のまま option が増えると「選択が無いので先頭 option を
-// 自動選択」する仕様があるため、症状としては新しい option ではなく先頭に戻って
-// 見える)。build 経路 (buildDomNode) は子 append 直後にこの再適用を行っていたが、
-// patch 経路は patchAttributes (value を含む属性適用) → patchChildren (option 追加)
-// の順で呼んでいたため非対称だった: value が「これから増える新しい option」を指す
-// render では、patchAttributes の時点でその option がまだ存在せず代入が無視され、
-// その後 patchChildren で option を追加しても再適用していなかった (App-C
-// パイロット第 5 号の報告。options が後から増える描画で value が反映されない)。
-// 編集中ガード (shouldSkipValueReapply) は、通常の value の代入と同じにするため、ここでも通す。
+// value は、ほかの属性と子を描き終えてから書く。先に書くと、ブラウザが受け付けない値がある:
+//   - select: 指す option がまだ無いと無視する (option があとから増える描画もある。App-C の報告)
+//   - range・progress: まだ書いていない max・step・type の既定で丸める
+// 編集中の欄には書かない (設計書 §3.2)。
 //
 // value を入れ直さなかったとき (フォーカス中、または value を渡していない select) の
 // `<selectedcontent>` (設計書 §54):
@@ -198,13 +186,10 @@ const removeStyleProp = (el: HTMLElement | SVGElement, key: string): void => {
 //   - multiple は除く (selectedIndex の代入で複数の選択が 1 つに潰れる)
 //   - `<selectedcontent>` を知らないブラウザ (HTMLUnknownElement になる。Chromium 134 以前・
 //     jsdom) では何もしない (写す仕組みが無いので常に「違う」と判定されてしまうため)
-const reapplySelectValue = (el: HTMLElement | SVGElement, normalized: NormalizedElement): void => {
-  if (normalized.tag !== 'select') return;
+const applyValue = (el: HTMLElement | SVGElement, { tag, attrs }: NormalizedElement): void => {
+  if ('value' in attrs && typeof attrs.value !== 'function' && !shouldSkipValueReapply(el)) return setProp(el, 'value', attrs.value);
+  if (tag !== 'select') return;
   const select = el as HTMLSelectElement;
-  if ('value' in normalized.attrs && !shouldSkipValueReapply(el)) {
-    setProp(el, 'value', normalized.attrs.value); // フォーカス中は入れ直さない (編集中ガード、設計書 §3.2)
-    return;
-  }
   const shown = select.querySelector('selectedcontent');
   const chosen = select.selectedOptions[0];
   if (shown && chosen && !select.multiple && !(shown instanceof HTMLUnknownElement) && shown.innerHTML !== chosen.innerHTML) {
@@ -216,10 +201,12 @@ const reapplySelectValue = (el: HTMLElement | SVGElement, normalized: Normalized
 // 1 つの属性・プロパティを書く
 // =====================================================================
 
-// DOM のプロパティ (DOM_PROPERTY_KEYS) を書く。undefined をそのまま入れると、欄や本文に「undefined」という文字が出るので、
-// 空文字にする (checked などの真偽では false、scrollTop などの数では 0 になり、undefined を入れたときと同じ)。
+// DOM のプロパティ (DOM_PROPERTY_KEYS) を書く。undefined は「書いていない」と同じにする。そのまま入れると、欄や本文に
+// 「undefined」という文字が出るので、空文字を入れ (checked などの真偽では false、scrollTop などの数では 0)、属性も外す
+// (<progress> の value は、属性があるだけで「0%」になる)。
 const setProp = (el: Element, key: string, val: unknown): void => {
   (el as unknown as Record<string, unknown>)[key] = val === undefined ? '' : val;
+  if (val === undefined) el.removeAttribute(key);
 };
 
 // boolean は有無の属性 (true → 空文字で setAttribute、false → removeAttribute)、それ以外は文字列にして setAttribute。
@@ -242,11 +229,10 @@ const applyPlainAttr = (el: Element, key: string, val: unknown): void => {
 // DOM 構築
 // =====================================================================
 
-/** RicNode (正規化前。ここで normalizeNode する) から DOM ノードを構築する (再帰)。inheritedNamespace: SVG コンテキスト継承用 */
-export const buildDomNode = (raw: RicNode, inheritedNamespace: string | null = null): Node | null => {
+/** 描く木のノードから DOM ノードを構築する (再帰)。inheritedNamespace: SVG コンテキスト継承用 */
+export const buildDomNode = (raw: DrawnNode, inheritedNamespace: string | null = null): Node => {
   const normalized = normalizeNode(raw);
 
-  if (normalized.kind === 'invisible') return null;
   if (normalized.kind === 'text') return document.createTextNode(normalized.text);
 
   const currentNamespace = normalized.tag === 'svg' ? SVG_NAMESPACE : inheritedNamespace;
@@ -259,16 +245,10 @@ export const buildDomNode = (raw: RicNode, inheritedNamespace: string | null = n
 
   // 島 (island: true) は子孫を一切 build しない (設計書 §3.1)。
   if (!normalized.island) {
-    (bakedDevMode ?? isDevMode()) && notNode(normalized.children, normalized.tag); // オブジェクトで書いたノードの子
-    for (const child of normalizeChildren(normalized.children)) {
-      const childEl = buildDomNode(child, currentNamespace);
-      if (childEl) el.appendChild(childEl);
-    }
+    for (const child of normalized.children) el.appendChild(buildDomNode(child, currentNamespace));
   }
 
-  // 子 append 後にもう一度 value を当て直して確定させる (v1 踏襈、詳細は
-  // reapplySelectValue 定義直前のコメント参照)。
-  reapplySelectValue(el, normalized);
+  applyValue(el, normalized);
 
   return el;
 };
@@ -277,17 +257,17 @@ export const buildDomNode = (raw: RicNode, inheritedNamespace: string | null = n
 // シリアルキー (position-based reconciliation 用)
 // =====================================================================
 
-// 位置で比べるときの、子 1 つずつの名札。要素は「タグと、同じタグの中の何番目か」。前と後で違えば作り直す。
-const buildSerialKeyList = (children: RicNode[]): string[] => {
+// 中身を文字で書く要素か。子を持つ要素とは、タグが同じでも別の物とみなして作り直す: 使い回すと、innerHTML が作った中身を
+// 前の子と取り違え、入れ替えたときに中身が消える・前の中身が残る。
+const writesInside = (props: object): boolean => 'innerHTML' in props || 'textContent' in props || 'innerText' in props;
+
+// 位置で比べるときの、子 1 つずつの名札。要素は「タグと、同じ種類の中の何番目か」。前と後で違えば作り直す。
+const buildSerialKeyList = (children: DrawnNode[]): string[] => {
   const counters: Record<string, number> = {};
   return children.map((child) => {
-    if (typeof child === 'string' || typeof child === 'number') return 'text';
-    if (typeof child !== 'object' || child === null) return 'invisible';
-    const normalized = normalizeNode(child);
-    if (normalized.kind !== 'element') return 'text';
-    const tag = normalized.tag;
-    const n = (counters[tag] = (counters[tag] ?? 0) + 1);
-    return `${tag}@${n}`;
+    if (typeof child !== 'object') return 'text';
+    const kind = child.tag + writesInside(child);
+    return `${kind}@${(counters[kind] = (counters[kind] ?? 0) + 1)}`;
   });
 };
 
@@ -315,10 +295,11 @@ const patchAttributes = (prevNormalized: NormalizedElement, nextNormalized: Norm
 
   const prevStyle = prevNormalized.style;
   const nextStyle = nextNormalized.style;
-  for (const [key, val] of Object.entries(nextStyle)) setStyleProp(el, key, val);
+  // 消してから書く。逆だと、個別の指定 (backgroundColor) を一括の指定 (background) に替えたときに、書いた値まで消える
   for (const key of Object.keys(prevStyle)) {
     if (!(key in nextStyle)) removeStyleProp(el, key);
   }
+  for (const [key, val] of Object.entries(nextStyle)) setStyleProp(el, key, val);
 
   const prevExtra = prevNormalized.attrs;
   const nextExtra = nextNormalized.attrs;
@@ -332,8 +313,7 @@ const patchAttributes = (prevNormalized: NormalizedElement, nextNormalized: Norm
     } else if (typeof val === 'function') {
       applyPlainAttr(el, key, val); // 関数は知らせるだけ (プロパティに入れると true として働く)
     } else if (FORCE_REAPPLY_DOM_KEYS.has(key)) {
-      if (key === 'value' && shouldSkipValueReapply(el)) continue; // 編集中ガード (設計書 §3.2)
-      setProp(el, key, val);
+      if (key !== 'value') setProp(el, key, val); // value は、子のあとで書く (applyValue)
     } else if (!isJsonEqual(prevExtra[key], val)) {
       if (DOM_PROPERTY_KEYS.has(key)) {
         setProp(el, key, val);
@@ -362,19 +342,19 @@ const patchAttributes = (prevNormalized: NormalizedElement, nextNormalized: Norm
 // =====================================================================
 
 // VDOM 自体は prev=next なので構造 patch は不要だが、ユーザー操作で DOM が drift した
-// FORCE_REAPPLY_DOM_KEYS だけは VDOM の値で上書きし直す (v1 踏襈)。
+// FORCE_REAPPLY_DOM_KEYS だけは VDOM の値で上書きし直す (v1 と同じ)。
 // 島の子孫には絶対に踏み込まない (子孫を一切触らない契約、設計書 §3.1)。
-const applyForceReapplyToSubtree = (normalizedChildren: RicNode[], parentEl: Element): void => {
-  for (let i = 0; i < normalizedChildren.length; i++) {
-    const child = normalizedChildren[i];
-    if (typeof child !== 'object' || child === null || Array.isArray(child)) continue;
+const applyForceReapplyToSubtree = (children: DrawnNode[], parentEl: Element): void => {
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (typeof child !== 'object') continue;
     const domEl = parentEl.childNodes[i];
     if (!domEl || domEl.nodeType !== Node.ELEMENT_NODE) continue;
     const elChild = domEl as HTMLElement | SVGElement;
 
     const childRecord = child as unknown as Record<string, unknown>;
     for (const key of FORCE_REAPPLY_DOM_KEYS) {
-      if (key in childRecord) {
+      if (key in childRecord && typeof childRecord[key] !== 'function') {
         if (key === 'value' && shouldSkipValueReapply(elChild)) continue;
         setProp(elChild, key, childRecord[key]);
       }
@@ -382,10 +362,7 @@ const applyForceReapplyToSubtree = (normalizedChildren: RicNode[], parentEl: Ele
 
     if (childRecord.island === true) continue; // 島の子孫は触らない
 
-    if (childRecord.children != null) {
-      const childrenArr = Array.isArray(childRecord.children) ? (childRecord.children as RicNode[]) : [childRecord.children as RicNode];
-      applyForceReapplyToSubtree(normalizeChildren(childrenArr), elChild);
-    }
+    applyForceReapplyToSubtree(child.children ?? [], elChild);
   }
 };
 
@@ -393,12 +370,7 @@ const applyForceReapplyToSubtree = (normalizedChildren: RicNode[], parentEl: Ele
 // key の有無判定
 // =====================================================================
 
-const childrenHaveAnyKey = (children: RicNode[]): boolean => {
-  for (const c of children) {
-    if (c && typeof c === 'object' && !Array.isArray(c) && (c as { key?: unknown }).key != null) return true;
-  }
-  return false;
-};
+const childrenHaveAnyKey = (children: DrawnNode[]): boolean => children.some((c) => typeof c === 'object' && c.key != null);
 
 // =====================================================================
 // 子要素の差分反映 (dispatch)
@@ -406,24 +378,21 @@ const childrenHaveAnyKey = (children: RicNode[]): boolean => {
 
 // 島の切り替え (設計書 §85.4)。島のあいだ、要素の子は ricdom が最後に描いた子のまま残る
 // (島の children は描かない)。島でなくなったら、島になる前に描いた子から比べる。島として作った要素は、
-// 子を描いていないので空から比べる。閉じた部品が、閉じている間だけ中身の箱を島にするのに使う
+// 子を描いていないので空から比べる (よそが入れた物は、先に消す)。閉じた部品が、閉じている間だけ中身の箱を島にするのに使う
 // (部品は中身を覚えず、閉じている間は中身を作らない)。要素が文書から外れたら、覚えた子も一緒に消える (WeakMap)。
-const drawnBeforeIsland = new WeakMap<Element, RicNode[]>();
+const drawnBeforeIsland = new WeakMap<Element, DrawnNode[]>();
 const patchKids = (prev: NormalizedElement, next: NormalizedElement, el: Element): void => {
   if (next.island) {
     if (!prev.island) drawnBeforeIsland.set(el, prev.children);
     return;
   }
-  (bakedDevMode ?? isDevMode()) && notNode(next.children, next.tag); // オブジェクトで書いたノードの子
+  if (prev.island && !drawnBeforeIsland.has(el) && !writesInside(next.attrs)) el.textContent = '';
   patchChildren(prev.island ? (drawnBeforeIsland.get(el) ?? []) : prev.children, next.children, el);
   if (prev.island) drawnBeforeIsland.delete(el);
 };
 
-/** 子要素リストの差分を DOM に反映する。raw な children を受け取る。 */
-export const patchChildren = (prevRawChildren: RicNode[], nextRawChildren: RicNode[], parentEl: Element): void => {
-  const prevChildren = normalizeChildren(prevRawChildren);
-  const nextChildren = normalizeChildren(nextRawChildren);
-
+/** 子要素リストの差分を DOM に反映する。どちらも、描く木に写した物 (normalizeChildren) */
+export const patchChildren = (prevChildren: DrawnNode[], nextChildren: DrawnNode[], parentEl: Element): void => {
   if (isJsonEqual(prevChildren, nextChildren)) {
     applyForceReapplyToSubtree(nextChildren, parentEl);
     return;
@@ -453,7 +422,10 @@ interface PrevEntry {
 // Element.moveBefore() (Chrome 133・Firefox 144 から)。TypeScript の lib.dom にまだ無いので、ここで足す。
 type MovableParent = Element & { moveBefore?: Element['insertBefore'] };
 
-const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], parentEl: Element): void => {
+// 使い回してよいか (タグは後から変えられない)
+const sameElement = (a: NormalizedNode, b: NormalizedNode): boolean => a.kind === 'element' && b.kind === 'element' && a.tag === b.tag && writesInside(a.attrs) === writesInside(b.attrs);
+
+const patchChildrenByKey = (prevChildren: DrawnNode[], nextChildren: DrawnNode[], parentEl: Element): void => {
   const prevDoms = Array.from(parentEl.childNodes);
   // 値を null にできる Map にしておくことで、next 側の走査で「この key はこの pass で
   // 既に見た」を別の Set を持たずに記録できる (下記ループ参照。#13 の gzip 相殺)。
@@ -461,7 +433,7 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
   const prevUnkeyed: PrevEntry[] = [];
 
   for (let i = 0; i < prevChildren.length; i++) {
-    const normalized = normalizeNode(prevChildren[i] as RicNode);
+    const normalized = normalizeNode(prevChildren[i]!);
     const dom = prevDoms[i];
     // 重複 key は「2 つ目以降」を unkeyed 扱いに落とす (#13 の修正本体)。
     // map.set で上書きしたままだと、上書きされた側の DOM が prevKeyedMap からも
@@ -492,7 +464,7 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
   // 変換中の文字が確定する。行を 1 つ消すだけで、後ろの行が全部そうなっていた。
   // 先に取り除けば、残る要素は初めから正しい順に並んでいて、動かない。
   const plan = nextChildren.map((nextRaw): [NormalizedNode, PrevEntry | undefined] => {
-    const nextNormalized = normalizeNode(nextRaw as RicNode);
+    const nextNormalized = normalizeNode(nextRaw);
     let entry: PrevEntry | undefined;
     // unkeyed 経路 (prevUnkeyed からの位置ベース再利用) への持ち越しを塞ぐフラグ。
     // 初出の keyed 要素 (prev に無い正当な新規 key) だけ true にする — ここを塞がずに
@@ -508,7 +480,7 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
       // タグは後から変えられないので、使い回すと <div> のまま class と中身だけが変わる。
       // key の無い兄弟 (位置で照合) はタグが違えば作り直すので、それに揃える。前の要素は
       // ここで取り除き、新規の key と同じ扱いにする。
-      if (found && (found.n as NormalizedElement).tag === nextNormalized.tag) entry = found;
+      if (found && sameElement(found.n, nextNormalized)) entry = found;
       else if (found === null) hasDuplicateKey = true; // 同じ pass で既に見た key = 重複
       else {
         drop(found); // found === undefined (初出の新規 key) なら何もしない
@@ -521,8 +493,7 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
     // kind/tag が一致する prev ノードを再利用する (#13)。
     if (!blockUnkeyedFallback && !entry && prevUnkeyed.length > 0) {
       const candidate = prevUnkeyed[0]!;
-      const sameType = candidate.n.kind === nextNormalized.kind && (nextNormalized.kind === 'text' || (candidate.n as NormalizedElement).tag === (nextNormalized as NormalizedElement).tag);
-      if (sameType) {
+      if ((candidate.n.kind === 'text' && nextNormalized.kind === 'text') || sameElement(candidate.n, nextNormalized)) {
         entry = candidate;
         prevUnkeyed.shift();
       }
@@ -542,10 +513,7 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
   plan.forEach(([nextNormalized, entry], i) => {
     let targetDom: Node | null = entry ? (entry.d ?? null) : null;
 
-    if (!targetDom) {
-      targetDom = buildDomNode(nextChildren[i] as RicNode, parentEl.namespaceURI);
-      if (!targetDom) return;
-    }
+    targetDom ??= buildDomNode(nextChildren[i]!, parentEl.namespaceURI);
 
     // cursor より前は置き終えた要素、cursor から後ろはまだ置いていない prev の要素。
     if (cursor === targetDom) {
@@ -578,10 +546,7 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
       } else if (nextNormalized.kind === 'element' && prevNormalized.kind === 'element') {
         patchAttributes(prevNormalized, nextNormalized, targetDom as HTMLElement | SVGElement);
         patchKids(prevNormalized, nextNormalized, targetDom as Element);
-        // option が今回の render で増えて value が新しい option を指す場合に備え、
-        // children を patch し終えてからもう一度 value を当て直す (reapplySelectValue
-        // 定義直前のコメント参照)。island でも属性レベルの話なので関係なく呼ぶ。
-        reapplySelectValue(targetDom as HTMLElement | SVGElement, nextNormalized);
+        applyValue(targetDom as HTMLElement | SVGElement, nextNormalized);
       }
     }
   });
@@ -597,8 +562,8 @@ const patchChildrenByKey = (prevChildren: RicNode[], nextChildren: RicNode[], pa
 // =====================================================================
 
 const patchChildrenByPosition = (
-  prevChildren: RicNode[],
-  nextChildren: RicNode[],
+  prevChildren: DrawnNode[],
+  nextChildren: DrawnNode[],
   parentEl: Element,
   prevSerialKeys: string[],
   nextSerialKeys: string[],
@@ -615,8 +580,7 @@ const patchChildrenByPosition = (
     if (nextNode === undefined) {
       if (domEl) parentEl.removeChild(domEl);
     } else if (prevNode === undefined) {
-      const newEl = buildDomNode(nextNode, parentEl.namespaceURI);
-      if (newEl) parentEl.appendChild(newEl);
+      parentEl.appendChild(buildDomNode(nextNode, parentEl.namespaceURI));
     } else {
       const prevNormalized = normalizeNode(prevNode);
       const nextNormalized = normalizeNode(nextNode);
@@ -638,16 +602,15 @@ const patchChildrenByPosition = (
       const nextKey = nextSerialKeys[i];
       if (prevKey !== nextKey) {
         const newEl = buildDomNode(nextNode, parentEl.namespaceURI);
-        if (newEl && domEl) parentEl.replaceChild(newEl, domEl);
-        else if (newEl) parentEl.appendChild(newEl);
+        if (domEl) parentEl.replaceChild(newEl, domEl);
+        else parentEl.appendChild(newEl);
         continue;
       }
 
       if (domEl && nextNormalized.kind === 'element' && prevNormalized.kind === 'element') {
         patchAttributes(prevNormalized, nextNormalized, domEl as HTMLElement | SVGElement);
         patchKids(prevNormalized, nextNormalized, domEl as Element);
-        // reapplySelectValue 定義直前のコメント参照 (patchChildrenByKey 側と同じ理由)。
-        reapplySelectValue(domEl as HTMLElement | SVGElement, nextNormalized);
+        applyValue(domEl as HTMLElement | SVGElement, nextNormalized);
       }
     }
   }

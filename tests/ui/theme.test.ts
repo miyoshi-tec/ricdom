@@ -104,4 +104,13 @@ describe('applyTheme: 間違いを知らせる (開発用のビルド)', () => {
     expect(String(warnSpy.mock.calls[0]![0])).toBe(`ricdom: applyTheme has no option "${key}". Available: palette, style`);
     expect(el.getAttribute('style')).toBeNull();
   });
+
+  it('style の undefined・null・false は、書いていないのと同じ (前の値は消える)', () => {
+    const el = document.createElement('div');
+    for (const none of [undefined, null, false] as const) {
+      applyTheme(el, { style: { '--ric-space': '1em', color: 'red' } });
+      applyTheme(el, { style: { '--ric-space': none, color: none } });
+      expect([el.style.getPropertyValue('--ric-space'), el.style.color]).toEqual(['', '']);
+    }
+  });
 });

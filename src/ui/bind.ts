@@ -5,7 +5,7 @@
 // 便利関数 — 「state の一段目 Proxy にバインドする流儀」(コアの浅い Proxy、設計書 §3.3)。
 // `s` はコアの createApp が返す/render に渡す state (Proxy) そのものを渡す想定。
 //
-// v1 との差異 (最終報告 §14 候補): v1 の bind_textarea だけ `...options` を value/oninput の
+// v1 との差異: v1 の bind_textarea だけ `...options` を value/oninput の
 // **後**に展開しており、options で value/oninput を上書きできてしまう歪みがあった
 // (bind_input/bind_checkbox/bind_range/bind_select は options の後に計算値を置いていた)。
 // v2 では 7 関数とも「options を先に展開 → state から読んだ value (checkbox は checked) を後に置いて

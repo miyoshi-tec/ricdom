@@ -6,10 +6,7 @@
 // (internal/floatingMenu.ts) と、tooltip.ts (Pos と posToStyle だけ)。
 //
 // v1 の `_get_portal_cb` (containing block 探索、`.ric-page` の backdrop-filter を
-// 避けるための祖先探索) は移植しない — v2 には `.ric-page` 概念が無く、
-// createMenu も既に「viewport 基準 (window.innerWidth/innerHeight)」に簡略化して
-// portal を実装していた (v1 との既知の差異、CB 相当の概念が無いため)。createPopover も
-// 同じ簡略化を踏襲する (最終報告に記載)。
+// 避けるための祖先探索) は無い: v2 には `.ric-page` が無く、位置は viewport を基準に決める。
 //
 // v1 の `_get_expand_ref` (アイコンモードの「左右どちらに展開するか」を論理コンテナの
 // 中心で判定する) も同様の理由で移植しない。createPopover は代わりに `clampLeft` で
@@ -108,18 +105,11 @@ export const computeAnchoredLeft = (rect: { left: number; right: number }, measu
 
 /**
  * 実測 render (`visibility: hidden` で一瞬だけ本体を描画し `offsetWidth`/`offsetHeight` を
- * 読む段階) 専用の仮 left 位置 (#14 バグ修正)。
+ * 読む段階) 専用の仮 left 位置。
  *
- * 経緯: menu (開くボタン経路・openAt 経路) / popover はいずれも、実測 render の間
- * `left: rect.left` (または openAt の `left: x`) のまま本体を置いていた。本体は
- * `position: fixed` + 幅未指定 (shrink-to-fit) なので、その時点で使える横幅は
- * `innerWidth - rect.left` に制限される。トリガーが viewport 右端に近いと、本来
- * 折り返さない内容でも折り返され、`offsetWidth` が本来より小さく測られてしまう
- * (実測例: rect.left 1213.33 → 実測 offsetWidth 224、本来 417)。過小な幅で
- * `computeAnchoredLeft`/`clampLeft` の右端揃えをすると、本体は本来より狭いまま
- * viewport 右端に張り付き、右マージンが消える。
- *
- * 対策: 実測 render の間だけ `left: 8px` (= 既定の viewport マージン、
+ * 開く場所の `left` のまま測ると、本体は `position: fixed` + 幅未指定 (shrink-to-fit) なので、使える横幅が
+ * `innerWidth - left` に制限される。画面の右端の近くでは、折り返さなくてよい中身が折り返され、`offsetWidth` が
+ * 小さく測られる (実測例: left 1213.33 → 224、本来 417)。そこで、実測 render の間だけ `left: 8px` (= 既定の viewport マージン、
  * `clampLeft`/`computeAnchoredLeft` の margin の既定値と揃える) に置く。`visibility: hidden`
  * なので実測中の見た目上の位置はどこでも問題ない — 本体は `right` を指定していない
  * (`position: fixed` + shrink-to-fit) ので、これで実測時に使える横幅は

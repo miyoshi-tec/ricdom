@@ -1,10 +1,7 @@
 // ricdom/ui — createUiTooltip (設計書 §3.4 部品契約 + §5/付録 E a11y)
 //
 // v1 (ric_ui/popup/create_ui_tooltip.js) の移植 + a11y 新規実装 (aria-describedby / Esc)。
-// v1 との相違点は portal の描画先が host.portal になったこと (§3.5) のみ、
-// 位置計算 (top→bottom→right→left の優先順位) は v1 のロジックをそのまま使う。
-// Pos/posToStyle は `internal/popupPosition.ts` に切り出し、createMenu /
-// createPopover と共有する (4 方向判定そのものは tooltip 固有なので移植しない)。
+// 出す側は top→bottom→right→left の順で、入る所を選ぶ (v1 と同じ)。
 //
 // 使い方:
 //   置く: createApp('#app', { tip: createUiTooltip() }, …)
@@ -58,8 +55,10 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
   let endQueued = false;
   const site = (n: number): (typeof sites)[number] | undefined => sites[n] ?? prevSites[n];
   let shownSite = 0;
+  let shownEl: Element | undefined; // 出した場所の要素
 
   const show = (triggerEl: Element): void => {
+    shownEl = triggerEl;
     shownSite = Number(triggerEl.getAttribute(SITE_ATTR));
     const preferredDir = site(shownSite)?.placement ?? 'auto';
     const rect = triggerEl.getBoundingClientRect();
@@ -180,6 +179,10 @@ export const createUiTooltip: (...args: CreateArgs<Partial<TooltipProps>, RicNod
       queueMicrotask(() => {
         endQueued = false;
         passDone = true;
+        // 描き直しで、出した要素が消えたら消し、ほかの行が減って場所の番号が変わったら出し直す (mouseleave も blur も来ない)
+        if (!isOpen || !shownEl) return;
+        if (!shownEl.isConnected || triggerOf(shownEl) !== shownEl) hide();
+        else if (Number(shownEl.getAttribute(SITE_ATTR)) !== shownSite) show(shownEl);
       });
     }
     if (!guard.host) return null;

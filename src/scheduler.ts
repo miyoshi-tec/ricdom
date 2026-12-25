@@ -1,8 +1,5 @@
 // RicDOM 2 — 描画スケジューラ (requestAnimationFrame + setTimeout バックストップ)
 //
-// v1 (src/ricdom.js の create_render_scheduler) をそのまま TypeScript へ移植したもの。
-// アルゴリズムは変更していない (v1 踏襈)。
-//
 // rAF は hidden タブ・kiosk の全画面遷移・Electron の backgroundThrottling 等で
 // 発火しないことがある。schedule 時に rAF と setTimeout(200ms) の両方を張り、
 // 先に発火した方が描画する (フラグガードで他方は no-op)。200ms は「健常な rAF
@@ -26,12 +23,7 @@ export const createRenderScheduler = (doRender: () => void): RenderScheduler => 
 
   const run = (): void => {
     if (!renderScheduled) return; // 相方が処理済み、または外部で描画済み (renderNow 等)
-    renderScheduled = false;
-    rafId = null;
-    if (backstopId !== null) {
-      clearTimeout(backstopId);
-      backstopId = null;
-    }
+    cancelPending(); // 相方も止める (隠れたページでは rAF が来ないので、止めないと 1 回ごとに残る)
     doRender();
   };
 

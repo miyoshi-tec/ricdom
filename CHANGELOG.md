@@ -15,6 +15,11 @@ Most apps: nothing. Check these if they apply:
   turned into booleans; now the option is stored as you wrote it, here a string. Write the booleans:
   `options: [{ value: true, label: 'On' }, { value: false, label: 'Off' }]`.
 - **CSS or tests that scroll `.ric-dialog`.** When a dialog is too tall, `.ric-dialog__body` scrolls.
+- **A list of your own with `position: absolute` inside a dialog** (a completion list, for example) is
+  cut at the edge of the content now. Use `createPopover`, or give `.ric-dialog__body`
+  `overflow: visible` in a dialog that is never tall.
+- **CSS that sets the `padding` of `.ric-dialog`.** The space is on its three parts now
+  (`.ric-dialog > *`); a padding of the dialog itself is added to it.
 - **TypeScript**: `options` of a row of `createUiTweakPanel` is a `readonly` array (build the list before
   you pass it), and a generic function that takes any key of `T` for `bindSelect` needs the key's type
   written out.
@@ -31,7 +36,10 @@ Most apps: nothing. Check these if they apply:
 - **A dialog that is too tall for the window keeps its title, its ✕ and its buttons in view**; only
   the content scrolls (in a window lower than 320px, all of it). It opened scrolled to the end, with the title out of sight, when the focus went
   to a button of `actions`. When the content scrolls and has nothing to focus, the focus goes to the
-  content, so that the keyboard scrolls it.
+  content, so that the keyboard scrolls it. Each opening shows the content from its beginning.
+- **In `style`, `undefined`, `null` and `false` are the same as not written**, as in `class` and
+  the attributes: `style: { color: s.error && 'red' }`. The old value stayed. The same in the `style` of
+  `createTheme` and `applyTheme`.
 
 ### Added: warnings of the development build
 
@@ -61,6 +69,39 @@ Each is printed once and says what to write. The files for publishing (`.min`) d
   empty. The word "undefined" was shown.
 - `<text>` in an `<svg>` is drawn when it takes the place of a plain string.
 
+Found by reading the whole source again before the final version. In most of them the first drawing was
+right and a later one was not:
+
+- **The content of an element disappeared, or the old one stayed**, when the element changed between
+  `innerHTML` (or `textContent`) and children. `uiMdPre` and `uiCodePre` showed an empty code block when
+  highlight.js was loaded after the first drawing.
+- **An object or array of the state that is given to an element as it is** (`style: s.box`,
+  `class: s.classes`, `ul(s.rows)`) is drawn again when its content changes.
+- A child that cannot be shown (`true`, a `Date`) no longer stops the updates of the siblings after it.
+  A `Date` or a `Promise` as the first argument is reported; it was ignored silently.
+- `style`: changing from `backgroundColor` to `background` (or any single property to its shorthand)
+  kept neither value.
+- `input({ type: 'range', value: 500, max: 1000 })` showed 100 when `value` was written first.
+- An element that stops being an island shows its children; what other code put there is removed.
+- `undefined` for the `value` of `<progress>` and `<meter>` shows the state without a value.
+- ricdom itself no longer assigns to `innerHTML`, which a page with Trusted Types refuses.
+- An app that could not start does not throw when its values are used in a calculation or a text.
+- **The buttons that the components draw do not submit a form around them**: the headers of the
+  accordion, tabs, the button of the splitter, and the ✕ of dialogs and toasts.
+- **`Escape` that closes the list of a `uiSelect` no longer closes the dialog or popover around it.**
+- **The focus and `Tab` in a dialog** skip fields that cannot be used (in `<fieldset disabled>` or
+  `inert`) and stop at `summary`, `iframe` and `contenteditable`.
+- A tooltip hides when the element that showed it is removed, and keeps its text and place when rows
+  are added or removed above.
+- Dragging the divider of a splitter goes on over an `<iframe>`, and ends when the button is released.
+- Tabs drawn in two places: the arrow keys keep the focus in the row of tabs where it was.
+- `uiMdPre` and the md editor: `` ```code``` `` in one line no longer turns the rest of the document
+  into code, and a block that begins with four `` ` `` ends with four.
+- `openAt` of a menu or popover that is not in the state is reported, like every other use.
+- High contrast mode: the bar of `uiProgress`, the divider of a splitter and the selected `pill` tab
+  can be seen.
+- `uiCodePre` accepts `style` as a string, like the other components.
+
 ### The files of the package
 
 - **Three files for production builds**: `dist/index.prod.js`, `dist/ui.prod.js` and
@@ -78,11 +119,14 @@ Each is printed once and says what to write. The files for publishing (`.min`) d
 
 - `llms.txt` explains `ref`, texts in several languages, and that `render` must not assign.
 - The home page lists all components in plain HTML, for tools that do not run JavaScript.
+- Every statement of SPEC, GUIDE and `llms-full.txt` was compared with the running code; about 25 were
+  wrong or incomplete. Among them: `aria-expanded` in the example of a menu for each row was always
+  `false`, and `var(--ric-…)` does work in `fill` and `stroke` of an SVG.
 
 ### Size
 
-Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,384, `ricdom-ui.iife.min.js` 25,144 → 24,314,
-`ricdom-ui.css` 6,187 → 6,008, `ricdom-md-editor.iife.min.js` 5,800 → 5,705. An app that uses
+Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,404, `ricdom-ui.iife.min.js` 25,144 → 24,519,
+`ricdom-ui.css` 6,187 → 6,036, `ricdom-md-editor.iife.min.js` 5,800 → 5,728. An app that uses
 `createApp`, `uiButton`, `uiInput` and `createDialog`, built with Vite: 11,468 → 8,850.
 
 ## [2.0.0-alpha.59] — an app made in `<head>` behaves like any other; small fixes

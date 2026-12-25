@@ -112,7 +112,7 @@ ul(['x', 'y'].map((t) => li({ key: t }, t)));       // an array is one argument;
 
 - The first argument is the props if it is an object, not an array, and has no string `tag`. Every other argument is a child.
 - A child is a string, a number, a node, an array of children (flattened at any depth), or `null` / `undefined` / `false`, which show nothing. `0` and `''` are shown. `true` is not a valid child.
-- Text is always text: strings are never parsed as HTML. For trusted HTML use the `innerHTML` prop on an element without children.
+- Text is always text: strings are never parsed as HTML. For trusted HTML use the `innerHTML` prop on an element without children. Only for HTML that you trust: ricdom does not clean it.
 
 ### Props
 
@@ -126,6 +126,7 @@ ul(['x', 'y'].map((t) => li({ key: t }, t)));       // an array is one argument;
 | `island` | `true`: ricdom builds the element once and never touches its content again (§5) |
 | `id`, and any HTML / SVG attribute | the name as in HTML: `for`, `readonly`, `tabindex`, `viewBox`, `stroke-width` |
 
+- In `style`, a value of `false`, `null` or `undefined` is the same as not written: `style: { color: s.error && 'red' }`.
 - `true` writes an attribute without a value, `false`, `null` and `undefined` remove it: `disabled: s.busy`.
 - `aria-*` needs a string: `'aria-expanded': s.open ? 'true' : 'false'`. The same for `draggable` and `spellcheck`; `translate` is `'yes' | 'no'`.
 - `value`, `checked`, `selected`, `disabled`, `innerHTML`, `textContent`, `innerText`, `scrollTop` and `scrollLeft` are set as DOM properties.
@@ -214,7 +215,7 @@ Object.assign(s, { page: 'home', error: null });                                
 - Compute derived values inside `render`; do not store them. There is no `computed`, `watch` or `effect`. Do side effects (saving, fetching) in the event handler that changes the state.
 - Never assign to state inside `render`: every draw would schedule the next one.
 - Values that nothing on the screen shows (a timer id, the drag in progress) belong in a local variable, not in the state.
-- `s.x` is a Proxy when `x` is an object or an array placed directly in the state; anything deeper is the object you put there (`s.items.indexOf(obj)`, `===` work). What you assign is stored as it is: `s.hist.push(s.cur)` and `s.hist = [...s.hist, s.cur]` both store the Proxy. To store a plain object, store a copy: `s.hist = [...s.hist, { ...s.cur }]`.
+- `s.x` is a Proxy when `x` is an object, an array or a function placed directly in the state, not the object you assigned: after `s.target = file`, `s.target === file` is `false`, so compare ids. Anything deeper is the object you put there (`s.items.indexOf(obj)`, `===` work). What you assign is stored as it is: `s.hist.push(s.cur)` and `s.hist = [...s.hist, s.cur]` both store the Proxy. To store a plain object, store a copy: `s.hist = [...s.hist, { ...s.cur }]`.
 - To hand data to `structuredClone`, `postMessage` (a Worker), IndexedDB or Electron IPC, pass the object you passed to `createApp` (`const state = {…}; createApp('#app', state, …); save(state.items)`). These refuse a Proxy at any depth, so this works only if you never stored `s.x` itself (above). A spread copy is shallow and keeps a Proxy stored inside. `JSON.parse(JSON.stringify(x))` always gives plain data, but only for JSON data: `Date`, `Map`, `Set`, typed arrays, `undefined` change or vanish, `BigInt` and circular references throw.
 
 ### Async
@@ -256,7 +257,7 @@ div(
 ```
 
 - Changing `key` (or the tag) on purpose builds a new element. That restarts a CSS animation or resets an element.
-- When siblings appear or disappear, the keyed ones that stay are not touched. An element whose place among its siblings changes is taken out of the document and put back: it is the same element and keeps focus, but its scroll position goes back to 0 and a text composition (IME) in it ends.
+- When siblings appear or disappear, the keyed ones that stay are not touched. An element whose place among its siblings changes is taken out of the document and put back: it is the same element and keeps focus. In a browser without `Element.moveBefore` (Safari), and everywhere for the one element that has the focus in it, its scroll position goes back to 0 and a text composition (IME) in it ends.
 
 ### Inputs and focus
 
@@ -273,7 +274,7 @@ app.refs.get('draft').value = '';
 ### Elements, refs and other libraries
 
 - `app.refs.get('name')` gives the element with `ref: 'name'` after a draw. Use it for `focus()`, `scrollIntoView()`, measuring, or a canvas.
-- Inline styles named in `style` are written again on every draw. Other styles, classes or attributes that your code adds to an element stay.
+- Inline styles named in `style` may be written again at any draw, so do not change them from outside. Other styles, classes or attributes that your code adds to an element stay.
 - For content that another library or your own code manages, use an island. ricdom creates it once and keeps it:
 
 ```js
@@ -440,7 +441,7 @@ Conventions:
 
 ### 8.1 Layout and text
 
-**`uiRow(props?, ...children)`**: a horizontal flex box. Children are centered vertically and wrap to the next line when they do not fit. In a row, inputs, ranges and progress bars share the free width, and a select is as wide as its content. Add `style: { flexWrap: 'nowrap' }`, `justifyContent: 'space-between'` or `alignItems: 'stretch'` as needed.
+**`uiRow(props?, ...children)`**: a horizontal flex box. Children are centered vertically and wrap to the next line when they do not fit. In a row, inputs, ranges, color inputs and progress bars share the free width, and a select is as wide as its content. Add `style: { flexWrap: 'nowrap' }`, `justifyContent: 'space-between'` or `alignItems: 'stretch'` as needed.
 
 :::type UiRowProps
 gap: space between the children; a number is px. Default: from the theme
@@ -737,7 +738,7 @@ createApp('#app', {
   ul(s.files.map((file) => li(
     { key: file.id },
     file.name,
-    uiButton({ variant: 'ghost', 'aria-label': `Actions for ${file.name}`, 'aria-haspopup': 'menu', 'aria-expanded': String(s.menu.open && s.target === file), onclick: (ev) => { s.target = file; s.menu.openAt(ev.currentTarget); } }, '⋯'),
+    uiButton({ variant: 'ghost', 'aria-label': `Actions for ${file.name}`, 'aria-haspopup': 'menu', 'aria-expanded': String(s.menu.open && s.target?.id === file.id), onclick: (ev) => { s.target = file; s.menu.openAt(ev.currentTarget); } }, '⋯'),
   ))),
 )); // the menu has no place on the page: render does not call it
 ```
@@ -789,7 +790,7 @@ With a bundler, `import { plus } from 'ricdom/icons'`. It exports: {{iconNames}}
 **`createUiTabs(props)`**. Without `children` in any item, only the row of tabs is drawn (a switch), and you draw the rest from your state. With `children`, only the panel of the current tab is in the page.
 
 :::type TabsProps
-items: `TabItem` = `{ key, label, children? }`; `children` can be a function `(s) => …`
+items: `TabItem` = `{ key, label, children? }`; `label` and `children` can be functions `(s) => …`
 value: the key of the current tab. Default: the first item (readable as `s.tabs.value` from the start; when `items` is a function, once the tabs are in the state of an app)
 onValueChange:
 variant [='line']:
@@ -812,7 +813,7 @@ app.tabs.value = 'chart';     // switches
 **`createUiAccordion(props)`**.
 
 :::type AccordionProps
-items: `AccordionItem` = `{ key, label, children? }`; `children` can be a function `(s) => …`
+items: `AccordionItem` = `{ key, label, children? }`; `label` and `children` can be functions `(s) => …`
 multi [=true]: `false` = only one is open at a time
 value: the keys of the open items, for example `['general']`
 onValueChange: `next` is the whole array; `detail.key` is the item that was clicked (absent when your code changed `value`)
@@ -875,7 +876,7 @@ app.split.size = Number(localStorage.getItem('side')) || 200; // set it later, f
 app.split.open = false;                                       // fold the side area
 ```
 
-**`createUiScrollPane(props?, ...children)`**: a scrolling area that stays at the end when content is added, until the user scrolls away. Give it a height.
+**`createUiScrollPane(props?, ...children)`**: a scrolling area that stays at the end when content is added, until the user scrolls away. Give it a height. If the content is already taller at the first draw, it starts at the top and does not follow: call `app.pane.scrollToBottom()` after `createApp`.
 
 :::type ScrollPaneProps
 follow [='bottom']:
@@ -894,7 +895,7 @@ createApp('#app', {
 }, (s) => div(s.pane()));
 ```
 
-**`createUiTweakPanel(props)`**: a form made from an object. It writes the changes back into `data` and draws again. Booleans become checkboxes, numbers number fields, colors color pickers, other strings text fields, nested objects folders.
+**`createUiTweakPanel(props)`**: a form made from an object. It writes the changes back into `data` and draws again. Booleans become checkboxes, numbers number fields, `#rrggbb` and `rgba(r, g, b, a)` strings color pickers (write six digits: `#f00` shows black), other strings text fields, nested objects folders, anything else (`null`, arrays) text that cannot be edited.
 
 :::type TweakPanelProps
 title:
@@ -921,7 +922,7 @@ maxlength:
 summary: folder: text in the header while it is closed
 keys: folder: the same for its properties
 rows: folder: your own rows at its end. Drawn only while the folder is open
-get: the value of a row that is not in `data`. Not called while its folder is closed
+get: the value of a row that is not in `data`. Not called while its folder is closed. With `get` or `set` the row neither reads nor writes `data`, so give both
 set: what to do with a new value
 :::
 
@@ -1085,7 +1086,8 @@ svg(
 ```
 
 - Names are exactly as in SVG and case-sensitive: `viewBox`, `stroke-width`, `text-anchor`, `gradientUnits`. Not `strokeWidth`.
-- `var(--ric-…)` does not work in an attribute such as `fill`. Use `style: { fill: 'var(--ric-color-accent)' }` or a CSS class.
+- `var(--ric-…)` works in `fill`, `stroke`, `stroke-width` and `opacity`, not in a size or a position such as `r` or `x`.
+- HTML elements inside `foreignObject` do not show. Make the `foreignObject` an island and put the HTML there yourself.
 - `href`, not `xlink:href` (attributes with a namespace are not supported).
 - From pointer to SVG coordinates: `new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svgElement.getScreenCTM().inverse())`.
 - For dragging: `setPointerCapture` in `onpointerdown`, then `onpointermove` and `onpointerup` on the `svg`. See the SVG editor in §12.
@@ -1349,7 +1351,7 @@ await browser.close();
 | `a child of <div> is …, and is not shown`, `what render returned is …, and is not shown` | the value is not a node. The message says what arrived and the fix: props that are not the first argument, an object of data (pass one of its values), a node written with `type` instead of `tag`, a function or a component that is not called, a Promise, `true` |
 | `render returned undefined, and nothing is shown` | `render` has a body in braces and no `return` |
 | `.map(li) also passes the index and the array…` | write `.map((x) => li(x))` |
-| `attribute "…" received a function` | a function was given to something that is not an event, for example `click:` instead of `onclick:`. A misspelled `onclik:` gives no message |
+| `"…" received a function and has no effect` | a function was given to something that is not an event, for example `click:` instead of `onclick:`. A misspelled `onclik:` gives no message |
 | `… has no prop "…"` | a prop that the component does not have; the message lists the right ones |
 | `"variant" of uiButton must be 'default', …, not "…"` (also `placement`, `direction`, …) | a value that the prop does not have; the message lists the right ones |
 | `…component is not registered with an app` | a `create…` component is not on the first level of the state, or was made inside `render` |

@@ -30,7 +30,9 @@ fix to be prepared and released before any public disclosure.
 
 `ricdom`'s trust boundary is the code you write with it — the library does not fetch
 remote content, execute arbitrary strings as code (`eval`/`new Function`), or manage
-credentials/network requests on its own. Reports involving supply-chain issues in the
+credentials/network requests on its own. Text given as a child is always text. An object given as a
+child is drawn as it is, with its `innerHTML` and its `on…` handlers: do not pass objects from users or
+from the network to `render` without checking them. Reports involving supply-chain issues in the
 package itself (e.g. a compromised published artifact) are in scope; reports about how a
 specific application built with `ricdom` handles user input are generally an application
 concern, not a library one, but are still welcome if you believe the library's API design

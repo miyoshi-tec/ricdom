@@ -45,9 +45,8 @@ const licenseBanner = `/*! ricdom ${pkgVersion} | MIT License | (c) 2026 Miyoshi
 //    読む順はどちらが先でもよい (external 指定は不要)。
 //  - dist/ricdom-ui.css は `npm run build` の postbuild (scripts/build-css.mjs) が
 //    src/ui/cssTemplates.ts の buildStylesheet() から生成する (設計書 §4)。
-// dev/prod の分岐 (開発用の知らせ) は process.env.NODE_ENV を tsup の
-// define で差し替えることで実現する。production ビルド (このコマンド) では
-// 'production' を注入し、テスト実行時 (vitest) は素の process.env.NODE_ENV を使う。
+// 開発用の知らせを残すか消すかは、src/devMode.ts の先頭に書いた。ここでは、ファイルごとに `__RICDOM_DEV__` を
+// 決める (npm の開発用のファイルだけは決めず、使う側の NODE_ENV に任せる)。
 // ソースマップ (.map) は、どの成果物にも出さない (2.0.0-alpha.39、npm への最初の公開の準備、設計書 §60)。
 //  - 出していたときは、npm パッケージの展開後 4.1MB のうち約 3MB が .map だった。
 //  - ESM / CJS と `.iife.js` は minify していないので、そのまま読める。動きを追うときは
@@ -74,17 +73,8 @@ export default defineConfig([
   },
   {
     // IIFE は「<script src> 1 本で動く」利用側ビルド不要デモ・配布用 (G1)。
-    // CDN から素の状態で読み込まれる想定のため、ここだけ NODE_ENV='production' を
-    // 焼き込み、開発用の知らせなどの dev 専用コードを esbuild の dead-code
-    // elimination で丸ごと削り、最小サイズにする。
-    // 2.0.0-alpha.10 で判明した穴の修正: `process.env.NODE_ENV` の define だけでは
-    // isDevMode() (src/devMode.ts) の `typeof process === 'undefined'` 等のガード節が
-    // 置換対象外のまま残り、`process` の無いブラウザでは production ビルドでも
-    // isDevMode() が true になってしまっていた (dev 専用コードが DCE されない)。
-    // `__RICDOM_DEV__` を `false` の リテラルとして define することで、
-    // `typeof __RICDOM_DEV__ === 'boolean'` ごと esbuild が定数畳み込みし、
-    // NODE_ENV 判定を含む分岐全体を dead-code elimination できるようにする
-    // (src/env.d.ts の型宣言、src/devMode.ts のコメント参照)。
+    // `__RICDOM_DEV__` を false と決めて、開発用の知らせを消す。NODE_ENV を決めるだけでは消えない: `process` の無い
+    // ブラウザでは、isDevMode() (src/devMode.ts) が true を返す。
     entry: { ricdom: 'src/iife/ricdom.ts' },
     format: ['iife'],
     dts: false,
@@ -101,25 +91,8 @@ export default defineConfig([
     },
   },
   {
-    // dev 版 IIFE (`dist/ricdom.iife.js`、2.0.0-alpha.10、統括決定): 上の production
-    // IIFE (`.iife.min.js`) は NODE_ENV='production' を静的注入するため、開発用の知らせ
-    // (§3.3) 等の dev 専用コードが esbuild の dead-code elimination で最初から消えている
-    // — 主要な配布形態である `<script> 1 行` では、これらの警告が仕組み上「最初から
-    // 効かせようがない」ことを意味していた (V1_VS_V2 の「dev ビルドで警告」との整合が
-    // 取れていなかった穴)。React の development/production ビルドと同じ発想で、
-    // NODE_ENV を注入しない非 minify 版を別出力する。ブラウザには `process` グローバル
-    // が無いため、`isDevMode()` (src/devMode.ts) の
-    // `typeof process === 'undefined' → dev 扱い` 分岐が自然に true になり、警告が有効に
-    // なる。production 版 (`.iife.min.js`) はコア gzip 天井の対象のまま変更しない —
-    // この dev 版は天井の対象外 (配布はしても CDN 常用を想定しない、ローカル開発用)。
-    // 2.0.0-alpha.10 で `__RICDOM_DEV__: 'true'` を明示 define する (統括決定)。
-    // NODE_ENV を注入しないだけでは「`process` が実在し NODE_ENV が 'production' 以外」
-    // という consumer 環境 (Electron レンダラー等) との判別しかできておらず、
-    // `__RICDOM_DEV__` 導入後の isDevMode() (src/devMode.ts) は
-    // `typeof __RICDOM_DEV__ === 'boolean'` を最優先で見るため、ここで明示しないと
-    // 未定義 → 結局 `process` の有無で分岐するフォールバックに落ちてしまい、
-    // production 版 (`.iife.min.js`, `__RICDOM_DEV__: 'false'`) との対比が
-    // 「NODE_ENV の baked/非-baked」ではなく「define の有無」でしか効かなくなる。
+    // 開発用の IIFE (`dist/ricdom.iife.js`): 知らせが出る。縮めていないので、そのまま読める。
+    // 上の本番用は知らせが消えているので、`<script>` で使う人が開発中に読み込む物が要る。
     entry: { ricdom: 'src/iife/ricdom.ts' },
     format: ['iife'],
     dts: false,
@@ -270,7 +243,7 @@ export default defineConfig([
     // データ + 変換器のみのパッケージで、コア/ui のどちらにも実行時依存が無い
     // (uiIcon の descriptor 引数と構造的に同じ形なだけ)。**IIFE は作らない**
     // (ビルド不要ユーザーは `npx ricdom-icon` で descriptor をコピーする、
-    // v1 の「使う分だけ」哲学の継続 — 最終報告に記載)。
+    // 使う分だけを持つため)。
     entry: { icons: 'src/icons/index.ts' },
     format: ['esm', 'cjs'],
     dts: true,

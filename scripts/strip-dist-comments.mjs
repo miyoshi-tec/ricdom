@@ -4,7 +4,6 @@
 // なぜ要るか: minify した 3 本 (`*.iife.min.js`) はコメントが消えるが、minify していないファイル
 // (ESM・CJS・開発用の `.iife.js`) には、bundler (esbuild) がソースのコメントの一部をそのまま残す
 // (オブジェクトや配列や引数の中に書いたものだけが残る。全部でも、選んだものでもない)。
-// alpha.39 までは、ui だけで 100 個以上の開発用のメモ (報告元の名前や経緯) が配布物に入っていた。
 // esbuild には「minify せずにコメントだけ消す」設定が無いので、ビルドの後にここで消す。
 //
 // 残すもの (scripts/lib/distComments.mjs の isAllowedComment): ライセンスの 1 行、`@__PURE__` の印、

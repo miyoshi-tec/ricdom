@@ -4,16 +4,13 @@
 // ヘッドレス実装。GUI を開けない CLI / CI / AI エージェント向けの導線 (設計書付録 B A17:
 // 「データ + 変換器 + CLI」)。エントリポイント (`ricdomIcon.ts`) と分離してあるのは、
 // ユニットテストが `main()` の副作用 (process.exit 等) を経由せずにここを直接 import
-// できるようにするため (v1 は 1 ファイルで `require.main === module` 分岐していたが、
-// v2 は ESM 前提のビルド (tsup) で CJS の CLI バイナリを生成する構成上、テスト対象の
-// ロジックとエントリポイントを最初から分けた方が素直。最終報告に記載)。
+// できるようにするため。
 //
 // 解決順: まず同梱 (`ricdom/icons` の ICONS_BY_NAME、オフライン即返し)。無ければ Lucide を
 // fetch して svgToDescriptor で path 化 (circle/rect/polygon も自動変換 = 手変換ゼロ)。
 //
 // 帰属: 出力に Feather か Lucide に由来するアイコンが 1 つでもあれば、冒頭に帰属ブロックを
-// 付ける。同梱アイコンの由来は src/icons/sources.ts (大半が Feather 由来。2026-12-12 に
-// 確かめるまで「オリジナル」と誤って扱い、同梱のアイコンには帰属を付けていなかった)。
+// 付ける。同梱アイコンの由来は src/icons/sources.ts (大半が Feather 由来)。
 //
 // 注: ログ・警告は stderr、descriptor 出力は stdout (v1 / ricdom-lz と同じ流儀)。
 //     stdout はそのまま `>> icons.js` / `$(...)` で受けられる純粋な出力。
@@ -27,9 +24,7 @@ import { ICON_SOURCES } from '../icons/sources.js';
 const LUCIDE_SVG = (name: string): string => `https://cdn.jsdelivr.net/npm/lucide-static@latest/icons/${name}.svg`;
 export const LUCIDE_TAGS = 'https://cdn.jsdelivr.net/npm/lucide-static@latest/tags.json';
 
-// ※ この帰属ブロックと ICONS 整形は v1 (docs/icon_playground.html) と意図的に重複していた
-//    経緯を引き継ぐ (browser/Node 境界を跨ぐため共通化しない、v1 コメント継承)。出力フォーマット
-//    変更時は tests/cli/ricdomIcon.test.ts も更新すること。
+// 出力の形を変えるときは、tests/cli/ricdomIcon.test.ts も直す。
 // Feather と Lucide を 1 つのブロックにまとめる (Lucide は Feather から分かれたもので、
 // どちらの由来かを使う人が区別する必要はない。全文は THIRD_PARTY_NOTICES.md)。
 export const ICON_NOTICE = `// Icons: Feather (MIT License) https://feathericons.com/
@@ -119,9 +114,7 @@ interface ResolveAllResult {
  * 名前を解決する。同梱優先 (オフライン)、無ければ Lucide。
  * 同梱のうち由来が 'original' でないものと、Lucide から取得したものを `attributed` に入れる。
  * `lucideFetcher` はテスト用の差し替えフック (既定は実際に fetch する `fetchLucide`) —
- * 「不明な名前 → errors に集約される」経路をネットワーク接続無しに検証できるようにする
- * (v1 にはこの差し替え口が無く、ネット必須のテストは丸ごとスキップされていた。
- * v2 でのテスタビリティ改善、最終報告に記載)。
+ * 「不明な名前 → errors に集約される」経路をネットワーク接続無しに検証できるようにする。
  */
 export const resolveAll = async (
   names: string[],
@@ -132,7 +125,7 @@ export const resolveAll = async (
   const attributed: string[] = [];
   const errors: { name: string; msg: string }[] = [];
   for (const name of names) {
-    const b = bundled[name];
+    const b = Object.keys(bundled).includes(name) && bundled[name]; // constructor のような名前を、同梱の物と取り違えない
     if (b) {
       entries.push([name, b]);
       if (ICON_SOURCES[name] !== 'original') attributed.push(name);

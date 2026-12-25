@@ -1,24 +1,18 @@
 // RicDOM 2 — ノード正規化・比較ユーティリティ
 //
-// v1 (src/ricdom.js) の normalize_ric_node / normalize_style / is_json_equal /
-// normalize_children を TypeScript + camelCase + `children` 命名へ移植したもの。
-// アルゴリズム自体は v1 から変更していない (v1 踏襈)。差分:
-//   - style の正規の形は object (設計書 §3.1)。文字列も受けて object に直す (設計書 §68)
-//   - ctx → children
-//   - 島は明示フラグ `island: true` (v1 は「ctx 省略」で暗黙に島だった、設計書 §3.1 判断 e)
-//   - tag は必須 (v1 は `raw_node.tag ?? 'div'` で省略時に暗黙に div 扱いだったが、
-//     v2 では型上必須にし、実行時に tag 欠落なら console.error + 不可視扱いにする。
-//     設計書 §12)
+// render が返した物は、次の順で通る。
+//   1. normalizeChildren: 描く木に写す (描くたびに 1 回。app.ts の drawOnce)
+//   2. normalizeNode: 1 つの要素の書き方 (class の 3 つの形、style のキーの 2 つの形など) を 1 つにそろえる。差分を当てる所で呼ぶ
 
 import { bakedDevMode, isDevMode } from './devMode.js';
-import type { RicNode } from './types.js';
+import type { RicElementNode, RicNode, StyleValue } from './types.js';
 
 // =====================================================================
 // style 正規化
 // =====================================================================
 
 // ハイフンケース → キャメルケース変換。CSS Custom Property (`--*`) はそのまま返す
-// (変換すると先頭 `--` が壊れて CSS variable として認識されなくなるため、v1 踏襈)。
+// (変換すると先頭 `--` が壊れて CSS variable として認識されなくなるため、v1 と同じ)。
 const convertStyleKeyToCamel = (key: string): string => {
   if (key.startsWith('--')) return key;
   return key.replace(/-([a-z])/g, (_, char: string) => char.toUpperCase());
@@ -42,12 +36,12 @@ export const styleToObject = <T>(style: T): T | Record<string, string> => {
   return result;
 };
 
-/** キーをキャメルケースに統一して返す。 */
-export const normalizeStyle = (style: Record<string, string | number> | string | undefined): Record<string, string | number> => {
+/** キーをキャメルケースに統一して返す。undefined・null・false の値は、書いていないのと同じ (前の描画の値は消える)。 */
+export const normalizeStyle = (style: StyleValue | string | undefined): Record<string, string | number> => {
   if (!style) return {};
   const result: Record<string, string | number> = {};
   for (const [key, val] of Object.entries(styleToObject(style))) {
-    result[convertStyleKeyToCamel(key)] = val;
+    if (val != null && val !== false) result[convertStyleKeyToCamel(key)] = val;
   }
   return result;
 };
@@ -67,30 +61,15 @@ export const normalizeClass = (value: ClassValueLike): string[] => {
 };
 
 // =====================================================================
-// 不可視判定
+// 描く木と、正規化した 1 つのノード
 // =====================================================================
 
-// null / undefined / false / 空配列は描画しない (v1 継承)。
-// v1 は「空オブジェクト」も不可視扱いだったが、v2 はここでは不可視としない (v1 との意図的な差異)。
-// `{}` は tag の無いノードなので、normalizeNode が console.error を出したうえで不可視ノードにする
-// (tag は必須。設計書 §12)。
-const isInvisibleValue = (val: unknown): boolean => {
-  if (val === null || val === undefined || val === false) return true;
-  if (Array.isArray(val) && val.length === 0) return true;
-  return false;
-};
-
-// =====================================================================
-// 正規化済み内部表現
-// =====================================================================
+/** normalizeChildren を通った木のノード。入れ子の配列と、描かない物は無い。children も同じ (島の children だけは、書いたまま) */
+export type DrawnNode = string | number | (Omit<RicElementNode, 'children'> & { children?: DrawnNode[] });
 
 interface NormalizedText {
   kind: 'text';
   text: string;
-}
-
-interface NormalizedInvisible {
-  kind: 'invisible';
 }
 
 export interface NormalizedElement {
@@ -99,9 +78,7 @@ export interface NormalizedElement {
   id: string | null;
   class: string[];
   style: Record<string, string | number>;
-  // v1 の ctx_array 相当。
-  /** 生の children 配列 (まだ flatten/normalize していない) */
-  children: RicNode[];
+  children: DrawnNode[];
   ref: string | null;
   key: string | number | null;
   island: boolean;
@@ -109,16 +86,15 @@ export interface NormalizedElement {
   attrs: Record<string, unknown>;
 }
 
-export type NormalizedNode = NormalizedText | NormalizedInvisible | NormalizedElement;
+export type NormalizedNode = NormalizedText | NormalizedElement;
 
 // =====================================================================
 // ノードでない子の知らせ
 // =====================================================================
 //
-// 開発用のビルドは「何が来たか・どの要素の子か・直し方」を、本番用は短い 1 文を出す。調べる所は、早い順に 3 つ:
+// 開発用のビルドは「何が来たか・どの要素の子か・直し方」を、本番用は短い 1 文を出す。調べる所は、早い順に 2 つ:
 //   - タグの関数を呼んだ所 (tags.ts の createTag)。console の呼び出しの列に、書いた人の行が入る
-//   - オブジェクトで書いたノードの子を描く所 (dom.ts の buildDomNode と patchKids)、render が返した物 (app.ts)
-//   - normalizeNode。上で見つからなかった残りと、本番用
+//   - 描く木に写す所 (下の normalizeChildren): render が返した物、オブジェクトで書いたノードの子。本番用の知らせもここ
 // 同じ文は 1 回。1 つの間違いは上の 1 か所だけで知らせる: 要素の名前つきで言った物は、名前なしでも「言った」に入れる。
 // コアと ricdom/ui は別の束になり、このファイルも 1 つずつ入るので、「言った」の印はページに 1 つ置く (Symbol.for)。
 // 条件を `bakedDevMode ?? isDevMode()` でなく、ここに直接書くのは、開発用の文を本番用に残さないため: 別のファイルの定数では、
@@ -177,44 +153,20 @@ export const tellNoReturn = (render: unknown): void => {
   console.error('ricdom: render returned undefined, and nothing is shown. Did you forget `return`? To show nothing, return null.');
 };
 
-// v1 の normalize_ric_node 継承。
-/** RicNode を正規化された内部表現に変換する */
-export const normalizeNode = (raw: RicNode): NormalizedNode => {
-  if (typeof raw === 'string' || typeof raw === 'number') {
-    return { kind: 'text', text: String(raw) };
-  }
-  if (isInvisibleValue(raw)) {
-    return { kind: 'invisible' };
-  }
+/** 描く木のノードを、書き方を 1 つにそろえた内部の形にする */
+export const normalizeNode = (raw: DrawnNode): NormalizedNode => {
+  if (typeof raw !== 'object') return { kind: 'text', text: String(raw) };
 
-  // ここに来る時点で raw は RicElementNode か配列のいずれか。配列は呼び出し側
-  // (normalizeChildren) で展開してから individual に normalizeNode を呼ぶ契約なので、
-  // ここで配列が来ることは無い想定だが、防御的に「不可視」扱いにしておく
-  // (throw しない方針、v1 踏襈)。
-  if (Array.isArray(raw)) {
-    return { kind: 'invisible' };
-  }
-
-  const node = raw as unknown as Record<string, unknown>;
-
-  // tag は型上必須 (設計書 §12)。TypeScript を経由しない
-  // 利用側 (プレーン JS、any 経由) が型チェックをすり抜けて tag を欠いたノードを渡した
-  // 場合、v1 のように無言で 'div' 扱いにはせず、console.error を出した上で不可視ノード
-  // として扱う (throw しない方針の継承)。文は notNode。
-  if (typeof node.tag !== 'string') {
-    notNode(raw);
-    return { kind: 'invisible' };
-  }
   // 残り (attrs) が、属性・プロパティ・イベント
-  const { tag, id, class: cls, style, children, ref, key, island, ...attrs } = node;
+  const { tag, id, class: cls, style, children, ref, key, island, ...attrs } = raw as unknown as Record<string, unknown>;
   return {
     kind: 'element',
     tag: tag as string,
-    id: typeof id === 'string' ? id : null,
+    id: typeof id === 'string' || typeof id === 'number' ? String(id) : null,
     class: normalizeClass(cls as ClassValueLike),
     style: normalizeStyle(style as Record<string, string | number> | undefined),
-    children: children === undefined ? [] : Array.isArray(children) ? (children as RicNode[]) : [children as RicNode],
-    ref: typeof ref === 'string' ? ref : null,
+    children: (children as DrawnNode[] | undefined) ?? [],
+    ref: typeof ref === 'string' || typeof ref === 'number' ? String(ref) : null,
     key: (key as string | number | null | undefined) ?? null,
     island: island === true,
     attrs,
@@ -225,7 +177,7 @@ export const normalizeNode = (raw: RicNode): NormalizedNode => {
 // 深い等価比較 (差分更新の変化判定)
 // =====================================================================
 
-// 関数は参照同一性で比較する (異なるクロージャ → false → ハンドラが正しく更新される)。v1 踏襈。
+// 関数は参照同一性で比較する (異なるクロージャ → false → ハンドラが正しく更新される)。v1 と同じ。
 export const isJsonEqual = (a: unknown, b: unknown): boolean => {
   if (a === b) return true;
   if (typeof a !== typeof b) return false;
@@ -243,13 +195,33 @@ export const isJsonEqual = (a: unknown, b: unknown): boolean => {
   const keysA = Object.keys(aObj);
   const keysB = Object.keys(bObj);
   if (keysA.length !== keysB.length) return false;
-  return keysA.every((key) => isJsonEqual(aObj[key], bObj[key]));
+  // `in` を見るのは、{ title: undefined } と { class: 'x' } のように、値が undefined のキーと無いキーを同じとみなさないため
+  return keysA.every((key) => key in bObj && isJsonEqual(aObj[key], bObj[key]));
 };
 
 // =====================================================================
-// children 正規化 (ネスト配列の展開 + invisible 除去)
+// 描く木に写す
 // =====================================================================
 
-// v1 の normalize_children 継承。入れ子の配列は何段でも展開する (RicNode の型どおり)。
-/** raw な children 配列を平坦化し、invisible を除去する */
-export const normalizeChildren = (rawChildren: RicNode[]): RicNode[] => ((rawChildren as unknown[]).flat(Infinity) as RicNode[]).filter((child) => !isInvisibleValue(child));
+/**
+ * render が返した物 (や、子) を、描く木に写す: 入れ子の配列を平らにし、描かない物 (null・undefined・false) と
+ * 置けない物を落とし (置けない物は知らせる)、class・style・子をその場の値にする。dom.ts は、ここを通った木だけを見る。
+ *
+ * 写すのは、次の描画で「前の木」として比べるため。state の 1 段目の物 (`style: s.box`、`children: s.words`) をそのまま
+ * 持つと、中身を変えたときに前の木も一緒に変わり、違いが見つからない。島の子は描かないので、触らない。
+ * parent は、知らせに書く親の名前 (notNode)。
+ */
+export const normalizeChildren = (raw: RicNode, parent?: string): DrawnNode[] => {
+  const out: DrawnNode[] = [];
+  for (const child of [raw].flat(Infinity as 1) as RicNode[]) {
+    if (typeof child === 'string' || typeof child === 'number') out.push(child);
+    else if (typeof (child as RicElementNode | null)?.tag === 'string') {
+      const node = { ...(child as RicElementNode) } as Record<string, unknown>;
+      if (typeof node.class === 'object') node.class = normalizeClass(node.class as ClassValueLike);
+      if (typeof node.style === 'object') node.style = { ...node.style };
+      if (node.children !== undefined && !node.island) node.children = normalizeChildren(node.children as RicNode, node.tag as string);
+      out.push(node as DrawnNode);
+    } else if (child != null && child !== false) notNode(child, parent);
+  }
+  return out;
+};

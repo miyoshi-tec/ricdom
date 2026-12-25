@@ -3,6 +3,7 @@
 // getBoundingClientRect が実レイアウト値を持たないため、ドラッグ量に基づく
 // リサイズの実効果はここでのみ検証できる。
 
+import { commands, userEvent } from '@vitest/browser/context';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createUiSplitter } from '../../src/ui/splitter.js';
@@ -10,6 +11,13 @@ import { injectStyles } from '../../src/ui/injectStyles.js';
 import { flush, motionAt, motionDone, place, setupApp } from '../_helpers/dom.js';
 
 injectStyles(document);
+
+declare module '@vitest/browser/context' {
+  interface BrowserCommands {
+    mouseDown: (selector: string, offsetX?: number, offsetY?: number) => Promise<void>;
+    mouseUp: () => Promise<void>;
+  }
+}
 
 // 仕切りを pointer events でドラッグする。pointerType は 'mouse' か 'touch' (指でも同じ経路、alpha.47)
 const pointer = (type: string, target: EventTarget, pointerType: string, x: number, y: number): void => {
@@ -216,5 +224,22 @@ describe('実ブラウザ: createUiSplitter', () => {
     const mid = side.getBoundingClientRect().width;
     expect(mid).toBeGreaterThan(0);
     expect(mid).toBeLessThan(200); // まだ動いている (打ち切られると 200 に飛ぶ)
+  });
+
+  it('本物のマウスで iframe の上まで動かしても、動かし続けられ、離すと終わる', async () => {
+    const app = setupApp();
+    app.style.cssText = 'width:600px;height:300px';
+    const sizes: number[] = [];
+    createApp('#app', { split: createUiSplitter({ size: 200, side: 'side', onSizeChange: (n) => sizes.push(n) }, { tag: 'iframe', id: 'frame', style: { width: '100%', height: '100%', border: 0 } }) }, (s) => s.split());
+    await flush();
+    const side = app.querySelector('.ric-splitter__side') as HTMLElement;
+    await commands.mouseDown('.ric-splitter__divider', 1, 20);
+    const frame = document.getElementById('frame')!.getBoundingClientRect();
+    await userEvent.hover(document.getElementById('frame')!, { position: { x: 100, y: 100 } });
+    await expect.poll(() => side.getBoundingClientRect().width).toBeGreaterThan(280);
+    await commands.mouseUp();
+    await expect.poll(() => sizes.length).toBe(1);
+    expect(sizes[0]).toBeGreaterThan(frame.left + 60);
+    expect(app.querySelector('.ric-splitter__divider--dragging')).toBeNull();
   });
 });

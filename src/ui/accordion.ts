@@ -80,6 +80,7 @@ export const createUiAccordion: (...args: CreateArgs<AccordionProps>) => Accordi
           { class: 'ric-accordion__item' },
           button(
             {
+              type: 'button', // <form> の中に置いても送信しない
               class: `ric-accordion__header${isItemOpen ? ' ric-accordion__header--open' : ''}`,
               id: headerId(key),
               'aria-expanded': isItemOpen ? 'true' : 'false',

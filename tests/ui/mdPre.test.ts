@@ -329,4 +329,16 @@ describe('uiMdPre: 段落・空行・無限ループ対策', () => {
     const md = ['# h1', '', 'para one', '- item', '1. ol', '> quote', '```', 'code', '```', '---', '| a |', '|---|', '| 1 |'].join('\n');
     expect(() => render(md)).not.toThrow();
   });
+
+  it('1 行で閉じた ```コード``` は、コードブロックの始まりではない (あとの文書を飲み込まない)', () => {
+    const node = render('```npm i ricdom```\n\n# next');
+    expect(node.children.map((c) => (c as Node).tag)).toEqual(['p', 'h1']);
+    expect(render('text\n```npm i```\nmore').children.length).toBe(1); // 段落も切れない
+  });
+
+  it('4 つの ` で始めたコードブロックは、4 つの ` で閉じる (中に ``` を書ける)', () => {
+    const [pre, next] = render('````\n```\na\n````\n\nb').children as Node[];
+    expect((pre!.children[0] as Node).children).toEqual(['```\na']);
+    expect(next!.tag).toBe('p');
+  });
 });

@@ -82,6 +82,22 @@ describe('createRenderScheduler (低レベル)', () => {
   });
 });
 
+describe('描いたあとに、頼んだ相方を残さない', () => {
+  it('隠れたページ (rAF が来ない) で 200ms の時計が描いたら、頼んだフレームを取り消す', () => {
+    const waiting = new Set<number>();
+    let id = 0;
+    vi.stubGlobal('requestAnimationFrame', () => (waiting.add(++id), id));
+    vi.stubGlobal('cancelAnimationFrame', (n: number) => waiting.delete(n));
+    const { scheduleRender } = createRenderScheduler(() => {});
+    for (let i = 0; i < 3; i++) {
+      scheduleRender();
+      vi.advanceTimersByTime(200);
+    }
+    expect(waiting.size).toBe(0);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('createApp 経由の統合テスト: rAF 停止環境でも再描画される', () => {
   let originalRaf: typeof requestAnimationFrame;
   beforeEach(() => {

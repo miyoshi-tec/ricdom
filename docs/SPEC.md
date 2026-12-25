@@ -44,7 +44,8 @@ type RicNode = string | number | null | false | undefined | RicElementNode | Ric
 - `RicElementNode` is a discriminated union keyed by `tag`. For a known HTML/SVG tag name,
   the object's allowed attributes are inferred from `HTMLElementTagNameMap` /
   `SVGElementTagNameMap` (so `{ tag: 'input', value: '' }` type-checks and
-  `{ tag: 'input', href: '' }` does not). Unknown tags (custom elements) fall back to a
+  `{ tag: 'input', href: '' }` does not). The check needs a place with a type: annotate the function
+  that returns the object (`(): RicNode => …`), or write `tags.input(…)`. Unknown tags (custom elements) fall back to a
   generic attribute set (primitive IDL properties + `data-*`/`aria-*`).
 - Where an HTML and an SVG tag share a name (`a`, `title`, `script`, `style`), the HTML
   attribute types win.
@@ -169,8 +170,10 @@ the plain-object tree itself.
 
 - Keys in `DOM_PROPERTY_KEYS` (`value`, `checked`, `selected`, `disabled`, `innerHTML`,
   `textContent`, `innerText`, `scrollTop`, `scrollLeft`) are assigned as DOM **properties**
-  (`el.value = x`), not via `setAttribute`. `undefined` is written as `''`: the field or the
-  text is empty, and `checked` and `disabled` are false.
+  (`el.value = x`), not via `setAttribute`. `undefined` is written as `''` and removes the attribute:
+  the field or the text is empty, `checked` and `disabled` are false, and a `<progress>` has no value.
+- `value` is written after the other attributes and the children, because the browser compares it with
+  them (`min`, `max` and `step` of a range, the options of a select).
 - `on*` keys are assigned as DOM event-handler properties (`el.onclick = fn`). A new
   function reference on every render is expected and cheap — the handler is simply
   reassigned each patch, so closures over fresh render-scoped variables work correctly.
@@ -184,7 +187,11 @@ the plain-object tree itself.
   `style.setProperty()`/`removeProperty()` — bracket assignment is a silent no-op for
   these on `CSSStyleDeclaration`.
 - `style` keys are camelCased automatically (`background-color` and `backgroundColor` are
-  equivalent); `--custom-property` keys are left untouched.
+  equivalent); `--custom-property` keys are left untouched. A value of `undefined`, `null` or `false`
+  is the same as no key: what the last render wrote there is removed.
+- An element with `innerHTML`, `textContent` or `innerText` and an element without them are different
+  elements for the diff, like two tags: switching between the two builds a new element, also when the
+  `key` is the same.
 
 ### FACT: `on*` only fires for events with a native IDL handler attribute
 
@@ -345,12 +352,10 @@ got focus) and then `focus` / `focusin` when focus is put back. Handlers that ac
 
 ### 2.3 Position-based reconciliation
 
-If no sibling has a `key`, children are reconciled by index. To avoid two different
-element types at the same index being patched into each other's DOM node, a **duplicate
-tag detector** first finds any tag that appears more than once (in either list) and gives
-those siblings a per-tag serial key (`div@0`, `div@1`, …) purely for the "did the type
-change at this position" check — this is not the same mechanism as an explicit `key` and
-does not enable reordering.
+If no sibling has a `key`, children are reconciled by index. An element is kept when the element at
+the same index of the previous tree has the same tag and is the same number among the siblings with
+that tag (the second `div` stays the second `div`); otherwise a new one is built. This is not the same
+as an explicit `key` and does not enable reordering.
 
 ### 2.4 `FORCE_REAPPLY`
 
@@ -407,8 +412,8 @@ forgetting to write `children` would otherwise silently turn a node into an isla
 
 An element can stop and start being an island. While it is one, its children stay as ricdom last
 drew them, and the `children` given with `island: true` are not drawn. When it stops being one,
-ricdom compares the new children with the ones it drew before the element became an island; an
-element built as an island is compared with none. ricdom-ui's closed parts use this for their
+ricdom compares the new children with the ones it drew before the element became an island; in an
+element built as an island, what other code put there is removed first. ricdom-ui's closed parts use this for their
 content (§10.3, closed content).
 
 ### 2.6 `<select>`
@@ -447,7 +452,8 @@ An element whose tag is `svg` establishes the SVG namespace for itself and is in
 all of its descendants (`document.createElementNS`), regardless of how deep. An `<svg>`
 nested inside an already-SVG-namespaced tree stays in that namespace (namespace, once
 entered, is never re-derived from a nested `svg` tag — the inherited one wins for tags
-other than `svg` itself).
+other than `svg` itself). HTML elements inside a `<foreignObject>` are created as SVG elements too and
+do not show: make the `foreignObject` an island (`island: true`, §2.5) and put the HTML there yourself.
 
 ---
 
@@ -484,7 +490,9 @@ it at full speed.
 `Map`, `Set`, `Date`, DOM elements and other built-in objects are stored as they are: their methods
 work, and a change made through them is not tracked, so replace the value
 (`s.picked = new Set(s.picked).add(id)`). An instance of your own class is tracked like a plain
-object, one level deep. Assigning a property always schedules a render, also when the value is the
+object, one level deep; a class with `#private` fields does not work there (its methods get the Proxy
+as `this`, and reading `#x` throws a `TypeError`): put such an instance under `ignore` or one level
+deeper. Assigning a property always schedules a render, also when the value is the
 same. So `render` must not assign to the state in every drawing (`s.sorted = [...s.items].sort()`):
 each drawing would ask for the next one, without end. Compute such a value in a `const`. A
 development build reports it once, after 100 drawings that nothing but an assignment in `render` asked
@@ -509,8 +517,9 @@ didn't this re-render" answerable by one rule.
 Everything ricdom writes to the console starts with `ricdom: ` and is written in English, like
 the documents: the errors, which both builds print, and the warnings, which only the development
 build prints. Two warnings are the exception and print in every build: `ricdom-ui.css does not seem
-to be loaded` (§9) and the highlight.js hint of `uiMdPre` / `uiCodePre` (§10.4). One error is
-printed by the development build only: `render returned undefined`. A test or a log filter can pick
+to be loaded` (§9) and the highlight.js hint of `uiMdPre` / `uiCodePre` (§10.4). Two errors are
+printed by the development build only: `render returned undefined`, and the one for a reserved name in
+the state (§5). A test or a log filter can pick
 ricdom's messages by that prefix. The wording of a message is not part of the API: it can change
 between versions, and for a child that is not a node the production build prints a shorter one.
 
@@ -521,8 +530,8 @@ The command line tool `ricdom-icon` and the errors thrown by `svgToDescriptor` (
 
 Two rules, the same in the development and the production build:
 
-1. **`s.x` is ricdom's Proxy when `x` is an object, an array or a part placed directly in the
-   state**: it is how `s.x.y = …` is noticed. Two reads give the same Proxy (`s.x === s.x`), and it
+1. **`s.x` is ricdom's Proxy when `x` is an object, an array, a function or a part placed directly in
+   the state**: it is how `s.x.y = …` is noticed. Two reads give the same Proxy (`s.x === s.x`), and it
    is not the object you put there (`s.x !== state.x`). Everything below the first level is the
    object you put there.
 2. **What you assign is stored as it is.** ricdom does not replace a value you assign. A value read
@@ -768,7 +777,8 @@ not an object, `render` not a function) or unresolvable target, it logs a descri
 `console.error` and returns an object that structurally satisfies `App<S>` — every
 property read returns itself, every method call is a no-op that returns itself, every
 property write succeeds silently. `await` ends: `nextRender()` returns a promise that resolves in the
-next timer, and the NOOP app has no `then`. Calling code can chain `app.count`, `app.renderNow()`,
+next timer, and the NOOP app has no `then`. Used as a number or in a string, a value read from it is
+the empty string (`app.count += 1` and `` `${app.count}` `` do not throw). Calling code can chain `app.count`, `app.renderNow()`,
 `app.dlg.open = true` etc. against a NOOP app without adding a branch to check "did this actually
 work," matching the project's "never let a wiring mistake cascade into a crash of unrelated
 code" stance. The trade-off is explicit: prefer catching setup mistakes via `console.error`
@@ -963,7 +973,8 @@ of failing silently.
   `render` (`s.dlg({ open: true })` in a handler, logged at every call), and in `render` for a part
   that has no place on the page (logged once per part). Both builds log
   `a createDialog() component was called with props or children outside render. Nothing changes. To
-  change it, assign: s.key.prop = …`. A call without arguments outside `render` does nothing.
+  change it, assign: s.key.prop = …` (in `render`: `… in render, but it has no place on the page.
+  Nothing changes. …`). A call without arguments outside `render` does nothing.
 - **The name says whether `render` calls a part.** A `createUi…` part
   (tabs, accordion, collapse box, splitter, scroll pane, tweak panel, tooltip, Markdown editor)
   shows in a place on the page, so `render` calls it there, as it writes `uiButton(…)` where the
@@ -1337,10 +1348,13 @@ the state, and the app they belong to:
 
 - **Order**: they stack in the order they were opened. Two opened by the same render stack in the
   order of the state. One that is closed and opened again comes to the front.
-- **Keys**: only the front one receives them, so one `Escape` closes one component. Keys pressed
+- **Keys**: only the front one receives them, so one `Escape` closes one component. The `Escape` that
+  closes the open list of a `<select>` closes only the list. Keys pressed
   while an input method is composing (`isComposing`) belong to the input method: `Escape` cancels
   the composition and closes nothing.
-- **`Tab`** cycles inside the front dialog together with a menu or popover opened above it.
+- **`Tab`** cycles inside the front dialog together with a menu or popover opened above it. It stops
+  where the browser's `Tab` stops: links, fields, buttons, `summary`, `iframe`, `contenteditable`,
+  `tabindex`; not at what is disabled (also by a `<fieldset disabled>`), `inert` or hidden.
   The page behind stays `inert` until the last dialog closes.
 - **Focus**: each one returns the focus to where it was when it opened. If a component closes before
   something that was opened from inside it, the latter returns the focus to where the closed one
@@ -1588,6 +1602,12 @@ replace it. ricdom's own `style` writes in a render (`style: { '--x': s.v }`) us
 without a priority: they do not remove an `!important` that other code set on the same property
 of the same element. In WebKit that value stays; in Chromium and Firefox the render's value
 replaces it. ricdom itself never writes `!important`.
+
+### FACT: high contrast mode (`forced-colors`)
+
+In the high contrast mode of the system the browser replaces every background color. What the
+components show by a background only gets a border or a system color there: the primary button and
+the selected tab (`Highlight`), the bar of `uiProgress`, and the divider of a splitter.
 
 ### `color-scheme` and native controls
 
@@ -1868,7 +1888,7 @@ two types, and a `string` key with one of them.
 
 ### FACT: `uiTextarea` `autoResize` sizes the field with CSS
 
-A textarea with `autoResize` gets the class `ric-textarea--auto`, which sets
+`ricdom-ui.css` gives a textarea with `autoResize`
 `field-sizing: content`: the browser makes the field as tall as its content, so the height is
 right in the same render whenever the value changes — typing, a value assigned from state
 (a chat input emptied after sending shrinks back), or a long initial value.
@@ -1910,7 +1930,7 @@ colors, radii, shadows and spacing — no font family and no font size, on purpo
   `text-shadow`, `word-spacing` (the user-agent reset keeps paragraph styling out of inputs and
   buttons, which is what you want).
 - **Code blocks.** The `<code>` inside `uiCodePre` and inside a Markdown fence inherits the font
-  of its `<pre>` (`.ric-code-pre`, `.ric-md-pre__fence`), so an app override such as
+  of its `<pre>` (`.ric-code-pre`, `.ric-md-pre pre`), so an app override such as
   `.ric-code-pre { font-family: "JetBrains Mono" }` reaches the text.
 - **Opting out** is one line of app CSS after `ricdom-ui.css`: `.ric-button { font-family:
   ...; }` — same single-class specificity, later wins (see the base-layer FACT in §8).
@@ -2118,7 +2138,7 @@ popover, so they take no focus, no click and no key and are not read out. The CS
 with `display … allow-discrete`, and `@starting-style`) animates the change and hides the element
 when the animation ends. The state is settled in that render, so opening and closing work the same
 without `ricdom-ui.css` or with `--ric-duration: 0s`; only the animation is missing. A toast is the
-one part that waits: a closed toast (`ric-toast__item--out`, `inert`) is taken out of the page when
+one part that waits: a closed toast (`inert`) is taken out of the page when
 the element's own finite running animations (`getAnimations()`) finish — at once when it has none.
 No part uses a timer for this. A test looks for an open dialog with
 `[role="dialog"]:not([inert])` or `.ric-dialog--open`, not for the presence of the element.
@@ -2261,6 +2281,8 @@ uiRow(
   closes on the same `Escape`.
 - **`aria-describedby` goes on the element that takes focus** (see the table). Screen readers
   announce the description of the focused element only.
+- **A tooltip belongs to the element that showed it.** When a render removes that element, the tooltip
+  hides; when rows above it are added or removed, it moves with the element.
 - **Arrow keys in a `createMenu` menu skip natively `disabled` items**, since a `disabled`
   `<button>` cannot take focus. `Home`/`End` go to the first/last focusable item. An
   `aria-disabled="true"` item takes focus and is visited (and does not close the menu, §10.3.1d).
@@ -2375,7 +2397,7 @@ When a dialog opens, it decides where to send focus in this order:
 3. **Body, then footer, then the close button, then the dialog root.** Falls back, in
    order, to: the first visible focusable descendant *inside* the dialog's children
    (`.ric-dialog__body`); if there is none and the content is too tall and scrolls, the content box
-   itself, so that the arrow keys and `PageDown` scroll it (it is then also a stop of `Tab`); if it
+   itself, so that the arrow keys and `PageDown` scroll it; if it
    fits, the first one *inside*
    `actions` (`.ric-dialog__footer`); if none, the header's close button
    (`.ric-dialog__close`); and if that isn't present either, the dialog root itself.
@@ -2383,6 +2405,10 @@ When a dialog opens, it decides where to send focus in this order:
    because it is rarely what a dialog's opener actually wants focused first. This order is only
    for *the moment the dialog opens*: the `Tab`/`Shift+Tab` trap cycles in plain DOM order
    (`[close, ...body, ...footer]`).
+
+As long as the content is too tall and has nothing to focus inside, the content box is a stop of
+`Tab`, whatever got the focus first and also when the content grows after the opening. Each opening
+shows the content from its beginning (unless step 1 applies).
 
 This runs once per opening, right after the render that opens the dialog (in a microtask after that
 render's DOM update), so code that runs in the same task as that render — for example
@@ -2608,9 +2634,9 @@ All are parts, placed in the state like the rest of §10.3.
 | Component | ARIA / a11y contract |
 |---|---|
 | `createUiTabs(props)` | `role="tablist"`/`"tab"`/`"tabpanel"`, `aria-selected`, roving `tabindex` (active tab `0`, others `-1`). **Automatic activation**: `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown` move focus *and* switch the active tab in the same step (not focus-only); `Home`/`End` jump to the first/last tab. Props: `items` (required), `value`, `onValueChange(next)`, `variant`; no children. `value` is the key of the selected tab (§6), by default the first one. A `value` that is not in `items` shows the first tab, and `s.tabs.value` stays as given. `variant: 'line' \| 'pill'`. See §10.3.1b for the panel-less (no `TabItem.children`) mode |
-| `createUiSplitter(props?, ...children)` | Two-pane resizable layout: `side` is the content of the panel that has a size, the children are the rest, `placement: 'left' \| 'right' \| 'top' \| 'bottom'` is where the side panel goes. The divider is `role="separator"` + `aria-orientation` + `aria-valuenow`/`aria-valuemin`/`aria-valuemax` (the last omitted without `maxSize`) + `tabIndex: 0`; resizes by dragging with a mouse, a finger or a pen (pointer events; the divider has `touch-action: none`) or with the arrow keys (10px per keypress, in the direction that grows the side panel). Values: `size` in px (default 240) and `open`, whether the side panel is shown (default `true`) (§6). `onSizeChange(next)` fires once per drag (on `pointerup` or `pointercancel`) or once per keypress, never during a drag, and only when the size really changed; if `size` is a function of your state and the handler does not take the new size, the panel goes back. The size shown is always between `minSize` (60) and `maxSize`; when `maxSize` is smaller than `minSize`, `minSize` wins; `s.split.size` is the value as given (FACT below). The collapse button (`collapsible: false` removes it) gets `aria-label: 'Expand' \| 'Collapse'` and reports through `onOpenChange(next)` |
-| `createUiScrollPane(props?, ...children)` | A scrollable container that auto-follows new content at the `follow: 'bottom' \| 'top' \| 'none'` edge (within `threshold` px) unless the user has scrolled away from it — no ARIA role of its own (it's a plain `overflow: auto` region, not a live-region announcer). All other props go to its `<div>`. The children are the content; content that grows with the state is given as a function (`createUiScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…))`, §6 rule 3). `s.pane.scrollToBottom()`/`scrollToTop()` force a scroll regardless of the current follow state |
-| `createUiCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`) with **no trigger of its own** — unlike `createUiAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with; a box given an `id` prop has that one instead, which `idFor` does not return), and your handler opens it: `s.box.open = true`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (§10.3 FACT). That `key` is also the element key of the box drawn there (it is compared with the keys of its siblings like any key, §2.2): in a list, a new row's box is a new element and does not take the element of a sibling without a key. It grows and shrinks like the accordion: a CSS grid row (column for `'horizontal'`) from `0fr` to `1fr` around an inner `.ric-collapse-box__inner`, with nothing measured. The time and easing are the theme's `--ric-duration` / `--ric-easing`; for another time, set `--ric-duration` on an outer element. A closed box stays in the page with its content (built the first time it opens and not drawn while closed, §10.3 closed content): it has `inert`, height (width) 0 and, after the closing animation, `visibility: hidden`; `.ric-collapse-box--open` marks an open one. A box drawn open as a new element opens with the animation (CSS `@starting-style`): a new row's box, and every open box at the app's first render, so at page load an open box grows from 0. An app that does not want that motion at page load sets the time to 0 inside its own mount element for the first render and lets the browser compute the styles before it sets the time back: with the CSS `.starting * { --ric-duration: 0s !important; }`, `el.classList.add('starting')` on the mount element `el`, then `createApp(el, …)`, then `el.offsetHeight` (the browser computes the styles there, so the transitions start with the time 0), then `el.classList.remove('starting')`. `createApp` and the theme do not touch the `class` of the mount element. Boxes opened or added later still move, and other apps on the page keep their motion. Removing the class without the forced style, or in the next animation frame, does not work in Chromium (the transitions start after the time is back); `!important` is for the case that your own CSS sets `--ric-duration` on an element inside the app. Nothing waits for the animation to end. |
+| `createUiSplitter(props?, ...children)` | Two-pane resizable layout: `side` is the content of the panel that has a size, the children are the rest, `placement: 'left' \| 'right' \| 'top' \| 'bottom'` is where the side panel goes. The divider is `role="separator"` + `aria-orientation` + `aria-valuenow`/`aria-valuemin`/`aria-valuemax` (the last omitted without `maxSize`) + `tabIndex: 0`; resizes by dragging with a mouse, a finger or a pen (pointer events; the divider has `touch-action: none`, and a drag goes on over an `<iframe>`) or with the arrow keys (10px per keypress, in the direction that grows the side panel). Values: `size` in px (default 240) and `open`, whether the side panel is shown (default `true`) (§6). `onSizeChange(next)` fires once per drag (on `pointerup` or `pointercancel`) or once per keypress, never during a drag, and only when the size really changed; if `size` is a function of your state and the handler does not take the new size, the panel goes back. The size shown is always between `minSize` (60) and `maxSize`; when `maxSize` is smaller than `minSize`, `minSize` wins; `s.split.size` is the value as given (FACT below). The collapse button (`collapsible: false` removes it) gets `aria-label: 'Expand' \| 'Collapse'` and reports through `onOpenChange(next)` |
+| `createUiScrollPane(props?, ...children)` | A scrollable container that auto-follows new content at the `follow: 'bottom' \| 'top' \| 'none'` edge (within `threshold` px) unless the user has scrolled away from it — no ARIA role of its own (it's a plain `overflow: auto` region, not a live-region announcer). All other props go to its `<div>`. When the content is already taller than the pane at the first draw, the pane starts at the top and does not follow: call `s.pane.scrollToBottom()` after `createApp`. The children are the content; content that grows with the state is given as a function (`createUiScrollPane({ follow: 'bottom' }, (s) => s.messages.map(…))`, §6 rule 3). `s.pane.scrollToBottom()`/`scrollToTop()` force a scroll regardless of the current follow state |
+| `createUiCollapseBox(props?, ...children)` | Headless animated show/hide container (`open`, default `false`; `direction: 'vertical' \| 'horizontal' \| 'both'`) with **no trigger of its own** — unlike `createUiAccordion`, it has no button to hang `aria-expanded` on, so *you* put `aria-expanded` + `aria-controls: s.box.idFor(key)` on your own trigger to satisfy the APG disclosure pattern (`idFor(key)`, key optional, gives the stable `id` the box renders with; a box given an `id` prop has that one instead, which `idFor` does not return), and your handler opens it: `s.box.open = true`. Having no button, it has no `onOpenChange`. One part can be drawn at several places, told apart by a `key` prop given at each place together with `open` and the children (§10.3 FACT). That `key` is also the element key of the box drawn there (it is compared with the keys of its siblings like any key, §2.2): in a list, a new row's box is a new element and does not take the element of a sibling without a key. It grows and shrinks like the accordion: a CSS grid row (column for `'horizontal'`) from `0fr` to `1fr` around an inner element, with nothing measured. The time and easing are the theme's `--ric-duration` / `--ric-easing`; for another time, set `--ric-duration` on an outer element. A closed box stays in the page with its content (built the first time it opens and not drawn while closed, §10.3 closed content): it has `inert`, height (width) 0 and, after the closing animation, `visibility: hidden`; `.ric-collapse-box--open` marks an open one. A box drawn open as a new element opens with the animation (CSS `@starting-style`): a new row's box, and every open box at the app's first render, so at page load an open box grows from 0. An app that does not want that motion at page load sets the time to 0 inside its own mount element for the first render and lets the browser compute the styles before it sets the time back: with the CSS `.starting * { --ric-duration: 0s !important; }`, `el.classList.add('starting')` on the mount element `el`, then `createApp(el, …)`, then `el.offsetHeight` (the browser computes the styles there, so the transitions start with the time 0), then `el.classList.remove('starting')`. `createApp` and the theme do not touch the `class` of the mount element. Boxes opened or added later still move, and other apps on the page keep their motion. Removing the class without the forced style, or in the next animation frame, does not work in Chromium (the transitions start after the time is back); `!important` is for the case that your own CSS sets `--ric-duration` on an element inside the app. Nothing waits for the animation to end. |
 | `createUiAccordion(props)` | Each item's header is a real `<button aria-expanded aria-controls>` (so `Enter`/`Space` activation is native, no extra keydown handling needed); its panel is `role="region"` + `aria-labelledby`, and gets the `inert` attribute while closed (excluding it from keyboard focus and the accessibility tree — the CSS `grid-template-rows` close animation still runs visually, since `inert` does not affect rendering; see §10.3.3b). It does **not** get `hidden`. Props: `items` (required), `value`, `onValueChange(next, detail)`, `multi`; no children. `value` is the array of the keys of the open items, by default `[]` (§6, §10.3.3a). `multi: false` makes it single-open (exclusive, closes any other open panel) instead of the default multi-open |
 
 ### FACT: `size` of a splitter is the value as given
@@ -2664,7 +2690,7 @@ closed; the order in the array means nothing. `open` is not used here: it always
   changed the value (`detail.reason` is `'api'` then; §6, rule 4).
   With `multi: false`, `next` is `[key]`, or `[]` when the open item was pressed.
 - **Change it from outside by assigning the prop**: `s.acc.value = ['general']`,
-  `s.tweak.openFolders = []` (or by calling the part with it). Read it with `s.acc.value`. Give a new array; a changed
+  `s.tweak.openFolders = []`. Read it with `s.acc.value`. Give a new array; a changed
   array that is the same object is not noticed as a change.
 - **`next` is computed from the value at the moment of the press.** With `value: (s) => s.sections` that is
   your state as it is then, not the value of the last render, so two presses that land before the next
@@ -2701,7 +2727,7 @@ bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body
 
 | Component | Notes |
 |---|---|
-| `uiMdPre(props?, ...children)` | Renders a practical Markdown subset (headings, bold/italic, inline code, fenced code blocks with `` ``` ``/`~~~`, bullet and ordered lists with a `start` attribute, blockquotes, tables with alignment, horizontal rules, links, images) to a `RicNode` tree — no external parser dependency. `href` values with a `javascript:`/`data:`/`vbscript:` scheme (case-insensitively, after stripping control characters) are rendered without an `href` attribute at all; every other scheme (including custom ones like `app://`) passes through unmodified — this is a blocklist, not a whitelist, by design. `transformText(str)` post-processes plain-prose text nodes only (never code); `transformImageSrc(src, alt)` rewrites image sources before they're used. Both hooks fall back to the untransformed input if they throw or return the wrong type — a broken hook degrades the rendered output, it does not break the page. Each of these cases logs `console.error` |
+| `uiMdPre(props?, ...children)` | Renders a practical Markdown subset (headings, bold/italic, inline code, fenced code blocks with `` ``` ``/`~~~`, bullet and ordered lists with a `start` attribute, blockquotes, tables with alignment, horizontal rules, links, images) to a `RicNode` tree — no external parser dependency. `href` values with a `javascript:`/`data:`/`vbscript:` scheme (case-insensitively, after stripping control characters) are rendered without an `href` attribute at all; every other scheme (including custom ones like `app://`) passes through unmodified — this is a blocklist, not a whitelist, by design. Not supported: emphasis with `_`, `+` as a bullet, nested lists (they become one level), a title after an image address; the separator line of a table needs two `-` or more in each column. A fence closes with at least as many `` ` `` or `~` as it began with. `transformText(str)` post-processes plain-prose text nodes only (never code); `transformImageSrc(src, alt)` rewrites image sources before they're used. Both hooks fall back to the untransformed input if they throw or return the wrong type — a broken hook degrades the rendered output, it does not break the page. Each of these cases logs `console.error` |
 | `uiCodePre(props?, ...children)` | `<pre><code>` for a code string or (`obj` prop) a `JSON.stringify`'d object. Its background is the text color at 8% over the page, and its text is the page's text, so it follows every palette. If `window.hljs` (highlight.js) is present, output is syntax-highlighted; if not, one `console.warn` per session explains how to enable it, and plain text is shown |
 
 **Unknown fence languages.** `uiMdPre` (the language after `` ``` ``), `uiCodePre` (`lang`) and
@@ -2827,8 +2853,8 @@ closed (the rows are not, §10.3 closed content).
 #### FACT: which folders are open
 
 Folders follow §6 and §10.3.3a: `openFolders` is the array of the paths of the open folders (by
-default `[]`, every folder closed), and `onOpenFoldersChange(next, { path })` reports a press on a
-folder header. A path is the dot-joined key chain, the same as in `data-ricdom-tweak-key` below:
+default `[]`, every folder closed), and `onOpenFoldersChange(next, { reason: 'user', path })` reports a press
+on a folder header. A path is the dot-joined key chain, the same as in `data-ricdom-tweak-key` below:
 
 ```js
 // the panel keeps it
@@ -2901,7 +2927,8 @@ the changelog as breaking.
 | Component | Classes |
 |---|---|
 | `uiButton` | `ric-button` (`--primary` `--ghost` `--link`) |
-| `uiInput`, `uiTextarea`, `uiSelect`, `uiColor`, `uiSeparator`, `uiProgress` | `ric-input`, `ric-textarea`, `ric-select`, `ric-color`, `ric-separator`, `ric-progress` |
+| `uiInput`, `uiTextarea`, `uiSelect`, `uiColor`, `uiSeparator` | `ric-input`, `ric-textarea`, `ric-select`, `ric-color`, `ric-separator` |
+| `uiProgress` | `ric-progress`, `__track` (the bar), `__fill` |
 | `uiCheckbox` | `ric-checkbox` (`--disabled`: when the prop `disabled` is set) |
 | `uiRadiobutton` | `ric-radiogroup`; each option `ric-radio` (`--disabled`), `ric-radio__label` |
 | `uiRange` | `ric-range`, `ric-range__value` |

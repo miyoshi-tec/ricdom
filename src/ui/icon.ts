@@ -35,8 +35,6 @@
 import { styleToObject } from '../normalize.js';
 import type { AttrsOf, RicNode } from '../types.js';
 import { mergeClass } from './internal/pureHelpers.js';
-// descriptor の型は `ricdom/icons` の `IconDescriptor` を type-only import してそのまま使う
-// (旧 `UiIconDescriptor` は構造的に同一の重複定義だったため一本化、docs/API_AUDIT.ja.md 参照)。
 // `ricdom/icons` から使うのは型だけなので (import type)、アイコンのデータは ui の束に入らない。
 import type { IconDescriptor } from '../icons/types.js';
 import { path, svg } from './internal/tags.js';

@@ -2,9 +2,7 @@
 //
 // v1 (ric_ui/popup/create_ui_toast.js) の移植。v1 との相違点は portal の描画先が
 // host.portal になったこと (§3.5)、state の 1 段目に置いて登録すること (§70) に加えて、
-// a11y (role="status"/"alert" + aria-live) — v1 には無く、v2 で新設した
-// (v1_parity_audit #8。v1 は data-ric-role のみで aria 属性を持たず、スクリーンリーダーは
-// トースト表示に気づけなかった)。
+// a11y (role="status"/"alert" + aria-live。v1 には無く、スクリーンリーダーはトーストに気づけなかった)。
 //
 // 使い方:
 //   置く: createApp('#app', { toast: createToast() }, …)   (画面に場所が無いので、render では呼ばない)
@@ -124,7 +122,7 @@ export const createToast: (...args: CreateArgs<ToastProps>) => ToastInstance = (
           'data-ricdom-toast-id': marker(item),
         },
         span({ class: 'ric-toast__msg' }, item.msg),
-        button({ class: 'ric-toast__close', 'aria-label': closeLabel, onclick: () => beginClose(item) }, '✕'),
+        button({ type: 'button', class: 'ric-toast__close', 'aria-label': closeLabel, onclick: () => beginClose(item) }, '✕'),
       )),
     );
   };

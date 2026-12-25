@@ -77,17 +77,17 @@ export const applyTheme = (el: Element, opts: ThemeProps = {}): void => {
     name = 'light';
   }
   const style = (el as HTMLElement).style;
-  const keys = Object.keys(own).map(cssName);
-  for (const key of written.get(el) ?? []) if (!keys.includes(key)) style.removeProperty(key);
+  // undefined・null・false の値は、書いていないのと同じ (要素の style と同じ規則)
+  const vals = new Map(Object.entries(own).filter(([, val]) => val != null && val !== false).map(([key, val]) => [cssName(key), String(val)]));
+  for (const key of written.get(el) ?? []) if (!vals.has(key)) style.removeProperty(key);
   // !important の付いた値は、先に消してから書く。WebKit は、!important のカスタムプロパティを priority なしの
   // setProperty で書いても何も変えない (例外も出ない)。Chromium と Firefox は置き換える。3 つのブラウザでテーマの値が入るように
   // そろえる。!important の無い値は消さない (同じ値なら、ブラウザは何もしない)。
-  for (const [key, val] of Object.entries(own)) {
-    const prop = cssName(key);
+  for (const [prop, val] of vals) {
     if (style.getPropertyPriority(prop)) style.removeProperty(prop);
-    if (style.getPropertyValue(prop) !== String(val)) style.setProperty(prop, String(val));
+    if (style.getPropertyValue(prop) !== val) style.setProperty(prop, val);
   }
-  written.set(el, keys);
+  written.set(el, [...vals.keys()]);
   if (el.getAttribute('data-ricdom-theme') !== name) el.setAttribute('data-ricdom-theme', name);
 };
 

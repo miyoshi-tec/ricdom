@@ -9,8 +9,7 @@
 //   - a11y を新規実装 (v1 未対応): `role="tablist"/"tab"/"tabpanel"`、`aria-selected`、
 //     **roving tabindex** (アクティブなタブだけ `tabindex=0`、他は `-1`) +
 //     矢印キー/Home/End でのタブ移動 (付録 E、automatic activation — フォーカス移動が
-//     即アクティブ切り替えを兼ねる。v1 のクリック切り替えと同じ単純さを保つ選択、
-//     最終報告に記載)。
+//     即アクティブ切り替えを兼ねる。v1 のクリック切り替えと同じ単純さを保つ)。
 //
 // 使い方:
 //   置く: createApp('#app', { tabs: createUiTabs({ items: [{ key:'a', label:'A', children:[...] }, ...] }) }, …)
@@ -71,12 +70,6 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
   const tabId = (key: string): string => `ricdom-tabs-${id}-${encodeURIComponent(key)}-tab`;
   const panelId = `ricdom-tabs-${id}-panel`;
 
-  const getTabButtons = (): HTMLElement[] => {
-    if (typeof document === 'undefined') return [];
-    const bar = document.querySelector(`[data-ricdom-tabs-id="${tablistMarker}"]`);
-    return bar ? Array.from(bar.querySelectorAll<HTMLElement>(':scope > .ric-tabs__tab')) : [];
-  };
-
   const inst = guard.part<TabsInstance, TabsProps>((bakedDevMode ?? isDevMode()) && { items: 'items', value: 'string', onValueChange: 'function', variant: { line: true, pill: true } }, (props, _children, host, given) => {
     const { items = [], variant = 'line' } = props;
     // パネル無しモード (v1 parity — セグメントコントロール用途)。
@@ -98,8 +91,9 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
       if (at < 0) return; // 描いたあとに、アプリが items からこのタブを消した
       const next = items[(to + n) % n]!.key;
       select(next);
-      // フォーカスも一緒に移動する (roving tabindex、次の描画後の DOM を探す)
-      if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => getTabButtons().find((el) => el.id === tabId(next))?.focus());
+      // フォーカスも一緒に移動する (roving tabindex)。次の描画のあとの DOM を、押したタブと同じ並びの中で探す (2 か所に描いても、ほかへ移らない)
+      const bar = (ev.currentTarget as HTMLElement).parentElement;
+      if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => (Array.from(bar?.children ?? []) as HTMLElement[]).find((el) => el.id === tabId(next))?.focus());
     };
 
     const tabBar = div(
@@ -112,6 +106,7 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
         const isActive = item.key === activeKey;
         return button(
           {
+            type: 'button', // <form> の中に置いても送信しない
             class: `ric-tabs__tab${isActive ? ' ric-tabs__tab--active' : ''}`,
             id: tabId(item.key),
             role: 'tab',

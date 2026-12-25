@@ -236,7 +236,7 @@ describe('uiSelect の選択肢ごとの指定', () => {
 
   it('placeholder の選択肢は変わらない (先頭、空の値、選べない)', () => {
     const [first] = draw(() => ui.uiSelect({ placeholder: '選ぶ', options: [{ value: 'a', title: 't' }] }));
-    expect(first!.outerHTML).toBe('<option value="" disabled="">選ぶ</option>');
+    expect(first!.outerHTML).toBe('<option disabled="" value="">選ぶ</option>');
     expect(first!.selected).toBe(true);
   });
 

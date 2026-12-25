@@ -98,6 +98,9 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
 
       ev.preventDefault();
       const dividerEl = ev.currentTarget as HTMLElement;
+      // iframe の上に来ても、続きのイベントがここに届くようにする (届かないと、ドラッグが止まり、離しても終わらない)。
+      // スクリプトが作ったイベントのポインタは、つかめない (例外になる)
+      if (ev.isTrusted) dividerEl.setPointerCapture(ev.pointerId);
       const sideEl = (isSideBefore ? dividerEl.previousElementSibling : dividerEl.nextElementSibling) as HTMLElement;
 
       const startCoord = isHorizontal ? ev.clientX : ev.clientY;
@@ -196,6 +199,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
         ? [
             button(
               {
+                type: 'button', // <form> の中に置いても送信しない
                 class: 'ric-splitter__toggle',
                 'aria-label': isCollapsed ? 'Expand' : 'Collapse',
                 onclick: toggle,

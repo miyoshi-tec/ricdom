@@ -147,3 +147,34 @@ describe('実ブラウザ: createUiTooltip はフォーカスでも出る (2.0.0
     expect(popup()).toBeNull();
   });
 });
+
+describe('実ブラウザ: ツールチップを出した要素が、描き直しで変わったとき', () => {
+  const list = async () => {
+    const app = setupApp();
+    app.style.padding = '80px';
+    await parkPointer();
+    const handle = createApp('#app', { tip: createUiTooltip(), rows: ['a', 'b', 'c'] }, (s) =>
+      s.rows.map((r) => ({ tag: 'p', key: r, children: [s.tip({ content: `about ${r}` }, { tag: 'button', id: r, children: [r] })] })));
+    mounted.push(handle);
+    return handle;
+  };
+
+  it('要素が消えたら、ツールチップも消える', () =>
+    focused(async () => {
+      const app = await list();
+      await userEvent.hover(document.getElementById('b')!);
+      expect((await settled(popup)).textContent).toBe('about b');
+      app.rows = ['a']; // 下の行も無くす (詰めて上がってきた行が、ポインタの下に来ないように)
+      await gone();
+    }));
+
+  it('前の行が消えて場所がずれても、同じ行の文のまま。位置も付いていく', () =>
+    focused(async () => {
+      const app = await list();
+      document.getElementById('b')!.focus();
+      const before = (await settled(popup)).getBoundingClientRect().top;
+      app.rows = ['b', 'c'];
+      await until(() => popup() !== null && popup()!.getBoundingClientRect().top < before - 10, 'ツールチップが行に付いていく');
+      expect(popup()!.textContent).toBe('about b');
+    }));
+});

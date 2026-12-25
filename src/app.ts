@@ -13,7 +13,7 @@
 
 import type { App, CreateAppOptions, Host, RenderFn, RicElementNode, RicNode, Part } from './types.js';
 import { buildDomNode, holdFocus, patchChildren, takeInerted } from './dom.js';
-import { notNode, tellNoReturn } from './normalize.js';
+import { type DrawnNode, normalizeChildren, tellNoReturn } from './normalize.js';
 import { createRenderScheduler } from './scheduler.js';
 import { bakedDevMode, isDevMode } from './devMode.js';
 import { createReactiveState, toRaw } from './reactivity.js';
@@ -25,10 +25,11 @@ import { createReactiveState, toRaw } from './reactivity.js';
 // ターゲットを関数にすることで apply トラップが使える (NOOP_APP() のような誤用でも壊れない)。
 // モジュールスコープの単一インスタンスとして保持する (get のたびに新規生成すると
 // メモリリークするため、自分自身を返す設計。v1 踏襲)。
+// 計算や文字列に使われたら (`app.n++`、`${app.n}`) 空文字になる (自分自身を返すと TypeError になる)。
 // await が終わるように、then だけは無いことにする (NOOP を返す async 関数)。nextRender() も本物の Promise を返す。
 const noopFunction = (): unknown => NOOP_INSTANCE;
 const NOOP_INSTANCE: Record<PropertyKey, unknown> = new Proxy(noopFunction as unknown as Record<PropertyKey, unknown>, {
-  get: (_target, prop) => (prop === 'then' ? undefined : prop === 'nextRender' ? nextTimer : NOOP_INSTANCE),
+  get: (_target, prop) => (prop === 'then' ? undefined : prop === 'nextRender' ? nextTimer : prop === Symbol.toPrimitive ? () => '' : NOOP_INSTANCE),
   set: () => true,
   apply: () => NOOP_INSTANCE,
   deleteProperty: () => true,
@@ -241,8 +242,8 @@ const startApp = <S extends object>(
   // [mainTree, PORTAL_SENTINEL] の 2 要素、そうでなければ [mainTree] の 1 要素として扱う。
   // これにより既存の position/key-based reconciliation (dom.ts) をそのまま再利用でき、
   // portal 用の特別なパッチ経路を dom.ts 側に持たせる必要が無い。
-  let prevTargetChildren: RicNode[] = [];
-  let prevPortalChildren: RicNode[] = [];
+  let prevTargetChildren: DrawnNode[] = [];
+  let prevPortalChildren: DrawnNode[] = [];
   let isFirstRender = true;
   let isStarted = false; // 最初の state にある部品を登録したか (最初の描画の始めに登録する)
 
@@ -311,14 +312,11 @@ const startApp = <S extends object>(
     try { nextTree = currentRenderFn(appHandle); } finally { isRendering = false; }
     if (gone) return; // render の中で unmount() が呼ばれた。返した木は描かない
     // 条件を直接書くのは、tellNoReturn の本体を本番用に残さないため (tags.ts の createTag と同じ)
-    if (typeof __RICDOM_DEV__ === 'boolean' ? __RICDOM_DEV__ : isDevMode()) {
-      if (nextTree === undefined) tellNoReturn(currentRenderFn);
-      notNode(nextTree, '');
-    }
-    const nextTargetChildren: RicNode[] = ownPortal ? [nextTree, PORTAL_SENTINEL] : [nextTree];
+    if ((typeof __RICDOM_DEV__ === 'boolean' ? __RICDOM_DEV__ : isDevMode()) && nextTree === undefined) tellNoReturn(currentRenderFn);
+    const nextTargetChildren = normalizeChildren(ownPortal ? [nextTree, PORTAL_SENTINEL] : nextTree, '');
 
     if (isFirstRender) {
-      targetEl.innerHTML = ''; // 初回のみ target 内の既存内容を丸ごと引き取る (v1 踏襲)
+      targetEl.textContent = ''; // 初回のみ target 内の既存内容を丸ごと引き取る (v1 踏襲)
       isFirstRender = false;
     }
     // 描き直しの前後でキーボードのフォーカスを保つ (設計書 §57、App-B の報告)。
@@ -344,9 +342,9 @@ const startApp = <S extends object>(
     }
 
     if (portalEl) {
-      let nextPortalChildren: RicNode[];
+      let nextPortalChildren: DrawnNode[];
       isRendering = true;
-      try { nextPortalChildren = collectPortalChildren(); } finally { isRendering = false; }
+      try { nextPortalChildren = normalizeChildren(collectPortalChildren()); } finally { isRendering = false; }
       patchChildren(prevPortalChildren, nextPortalChildren, portalBox ?? portalEl);
       prevPortalChildren = nextPortalChildren;
     }
@@ -505,7 +503,7 @@ const startApp = <S extends object>(
       // (部品は、もう Escape もクリックも聞いていない)。portalTo の要素からは、このアプリの入れ物だけを外す。
       portalBox?.remove();
       patchChildren(prevTargetChildren, [], targetEl);
-      if (isStarted && isFirstRender) targetEl.innerHTML = ''; // 最初の描画の途中だった。描き終えたときと同じく、もとの中身は残さない
+      if (isStarted && isFirstRender) targetEl.textContent = ''; // 最初の描画の途中だった。描き終えたときと同じく、もとの中身は残さない
     } finally {
       endWaiting();
       const next = leaving.get(targetEl);
@@ -589,15 +587,13 @@ const startApp = <S extends object>(
     const initialParts = Object.values(state).map(toRaw).filter(isPart);
     if (!initialParts.length) return;
     if (ownPortal && portalEl === null) {
-      targetEl.innerHTML = ''; // 初回 doRender() 側の「初回だけクリア」を前倒しする
+      targetEl.textContent = ''; // 初回 doRender() 側の「初回だけクリア」を前倒しする
       isFirstRender = false;
-      portalEl = buildDomNode(PORTAL_SENTINEL, targetEl.namespaceURI) as Element;
+      portalEl = buildDomNode(PORTAL_SENTINEL as DrawnNode, targetEl.namespaceURI) as Element;
       targetEl.appendChild(portalEl);
-      // 前倒しで作った portal を「前回の描画結果」として扱う。normalizeChildren が
-      // 不可視要素を落とすので、prevChildren は正規化後 [PORTAL_SENTINEL] の 1 件になり
-      // 上で appendChild した実 DOM ノードと index が一致する (key-based reconciliation が
-      // 同一ノードとして再利用する)。
-      prevTargetChildren = [PORTAL_SENTINEL];
+      // 前倒しで作った portal を「前回の描画結果」として扱う。上で appendChild した実 DOM ノードと index が一致する
+      // (key-based reconciliation が同一ノードとして再利用する)。
+      prevTargetChildren = [PORTAL_SENTINEL as DrawnNode];
     }
     initialParts.forEach(register);
   };

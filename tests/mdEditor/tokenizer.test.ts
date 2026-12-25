@@ -220,4 +220,9 @@ describe('tokenizeMarkdown: 性能 (目安、生成に時間をかけすぎな�
     const elapsed = performance.now() - start;
     expect(elapsed).toBeLessThan(200);
   });
+
+  it('1 行で閉じた ```コード``` は、フェンスの始まりではない', () => {
+    const tokens = tokenizeMarkdown('```npm i```\n# next');
+    expect(tokens.some((t) => t.cls === 'ric-md-fence-marker' || t.fenceBody)).toBe(false);
+  });
 });

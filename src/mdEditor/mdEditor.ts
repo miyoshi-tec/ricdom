@@ -41,7 +41,7 @@ import { checkProps, type Choices } from '../ui/internal/checkProps.js';
 import { type AttachGuard, type Component, type CreateArgs, createAttachGuard, createPartValue } from '../ui/internal/component.js';
 // `HljsLike`/`declare global { interface Window { hljs?: HljsLike } }` は uiMdPre/uiCodePre と
 // 共有する定義 (src/ui/internal/hljs.ts)。ここでは warnHljsMissing は使わない (hljs が無い
-// 場合にプレーン色になるのが既定の想定挙動であり、md-editor では警告を出さない設計指示)。
+// 場合は 1 色になるだけで、打つのに困らないので知らせない)。
 import type { HljsLike } from '../ui/internal/hljs.js';
 import { hljsKnows } from '../ui/internal/hljs.js';
 import { mergeClass } from '../ui/internal/pureHelpers.js';
@@ -142,14 +142,8 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
 
   // compositionend の安全網 (Chromium の `input` 経由の同期で足りない場合の保険)。
   //
-  // **`oncompositionend` を uiTextarea の props (ricdom の on* 機構、`el.oncompositionend =
-  // fn`) として渡すのは統括の独立検証で発見した実装の穴 (2026-09-17) だった** — ブラウザは
-  // `compositionend`/`compositionstart`/`compositionupdate` に対応する IDL イベントハンドラ
-  // 属性を持たない (`'oncompositionend' in document.createElement('textarea')` は
-  // Chromium で false)。ricdom のコア (src/dom.ts) は on* キーをプロパティ代入
-  // (`el[key] = fn`) で結線するだけなので、これらのイベントでは何もしない expando を
-  // 作るだけで発火しない dead code になっていた (SPEC.md §2.1 の新規 FACT 参照)。
-  // 代わりに `addEventListener` で直接結線する — 対象の textarea 要素が変わったとき
+  // `oncompositionend` を uiTextarea の props で渡しても動かない: ブラウザは composition のイベントに `on…` の
+  // プロパティを持たない (SPEC.md §2.1 の FACT)。`addEventListener` で直接結線する — 対象の textarea 要素が変わったとき
   // (ResizeObserver の張り替えと同じタイミング、syncNow 参照) に張り替える。
   const handleCompositionEnd = (ev: Event): void => {
     rebuildMirror(ev.target as HTMLTextAreaElement);
@@ -158,8 +152,8 @@ export const createUiMdEditor: (...args: CreateArgs<MdEditorProps>) => MdEditorI
   // トークン列 → ミラー <pre> の子ノードを作る (innerHTML を使わず createTextNode/
   // createElement で組み立てる — 唯一の例外は hljs 適用時の 1 span だけ、uiCodePre と同じ
   // ルール)。フェンスコード本文 (fenceBody) は「言語あり + window.hljs あり」の場合だけ
-  // hljs を通す。hljs が無い場合は警告を出さない (プレーン色が既定の想定挙動であり、
-  // uiMdPre/uiCodePre の「hljs 未読込 warn」とは違う扱い — 設計指示どおり)。
+  // hljs を通す。hljs が無い場合は知らせない
+  // (uiMdPre/uiCodePre とは違う)。
   const rebuildMirror = (textarea: HTMLTextAreaElement): void => {
     const mirror = mirrorOf(textarea);
     if (!mirror) return;

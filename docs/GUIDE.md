@@ -259,13 +259,8 @@ app.user = { ...app.user, address: { ...app.user.address, city: 'z' } };
 app.items[0] = { ...app.items[0], done: true };
 ```
 
-In a development build, writing to an untracked nested path like that still writes the
-value — it just won't re-render on its own. If you write the nested value and then, in the
-same synchronous task, trigger a render some other way (e.g. `app.user = { ...app.user }`,
-matching the shallow-copy pattern above), nothing is logged — the render picks up your
-nested write along with everything else. Only if nothing ends up triggering a render does
-`console.warn` fire, once per path, at the end of that task — that's the actual bug this
-warning is for.
+Such a write still changes the value; it only does not draw by itself. If something else causes a
+draw afterwards, the new value shows. Neither build logs anything.
 
 ---
 
@@ -480,8 +475,8 @@ createApp(
 );
 ```
 
-This works for the children, for every prop except the `on…` handlers, and for the `children`
-of an entry of `items` (tabs, accordion). It is plain JavaScript: a value is evaluated where
+This works for the children, for every prop except the `on…` handlers, and for the `label` and
+`children` of an entry of `items` (tabs, accordion). It is plain JavaScript: a value is evaluated where
 you write it, a function when it is called.
 
 ### Rule 4: when the user changes something, the component changes its own prop and tells you
@@ -702,7 +697,7 @@ typed array loses its contents or type, a `BigInt` or a circular reference throw
 ### Frosted glass over the desktop (Electron)
 
 `glass`/`glass-dark` model Windows 11 Acrylic / iOS translucency:
-floating surfaces (dialog, menu, popover, toast, panel, the tweak panel) get a
+surfaces (dialog, menu, popover, toast, panel, accordion, the tweak panel) get a
 `backdrop-filter` blur via the `--ric-blur` variable, and controls (`uiInput` etc.)
 stay translucent without the blur itself — see SPEC.md §8 for which
 surfaces get it and why controls don't.
@@ -850,21 +845,16 @@ not a bug to work around in `--ric-*` tokens. `win.blur()` does **not** reliably
 it for local testing; only a real focus change to another window (e.g. actually clicking a
 different app) does.
 
-### Theming inline SVG: `var()` works in CSS, not in presentation attributes
+### Theming inline SVG
 
-If your app draws its own SVG (a chart, a gear outline, crosshairs), note that SVG
-*presentation attributes* such as `stroke="…"`/`fill="…"` do not accept `var(--ric-color-fg)`
-— the attribute value is parsed as a color, and the `var()` reference is invalid there.
-Give the element a class and set the color in CSS instead, where custom properties resolve
-normally:
-
-```css
-.gear-crosshair { stroke: var(--ric-color-fg-muted); }
-```
+If your app draws its own SVG (a chart, a gear outline, crosshairs), the theme's colors work in the
+attributes that are CSS properties too: `stroke`, `fill`, `stroke-width`, `opacity`.
 
 ```js
-line({ class: 'gear-crosshair', x1: 0, y1: -10, x2: 0, y2: 10 })
+line({ stroke: 'var(--ric-color-fg-muted)', x1: 0, y1: -10, x2: 0, y2: 10 })
 ```
+
+They do not work in a size or a position (`r`, `x1`): write the number there.
 
 Plain browser apps with no native window still get a complete `glass`/`glass-dark` — the
 gradient that the palette paints on the themed element (a `background-image`) is what the frost
@@ -1099,7 +1089,8 @@ createApp(
 `data` is given as a function, so the panel reads the app's state at every draw and writes
 through it: changing a row re-renders the app. This alone produces a number field for `size`, a color picker for `color`, and a checkbox
 for `spin` — the row type is inferred from the value's type (booleans → checkbox, numbers
-→ number input, hex/`rgba()` strings → color picker, everything else → text). Nest a plain
+→ number input, `#rrggbb`/`rgba(r, g, b, a)` strings → color picker, other strings → text, anything
+else, such as `null` or an array → read-only text; write six digits, because `#f00` shows black). Nest a plain
 object to get a collapsible folder. Override individual rows (min/max/step/options/type)
 with the `keys` prop, or append your own hand-built rows with `rows` — see
 [SPEC.md §10](SPEC.md#10-components) or `examples/10-tweak-panel.html` for the full three-tier API.
@@ -1157,9 +1148,9 @@ If you're porting a v1 tree, this is the mirror image of chapter 3's trap and ju
 to miss. In v1, an element that omitted `ctx` (v1's `children`) was implicitly an island —
 ricdom never touched its descendants. In v2, omitting `children` just means **an empty
 element** (`island` must be requested explicitly, above). A v1 element that relied on the
-old implicit behavior renders correctly on the first paint (it happens to already be
-correct DOM) and then goes quietly wrong on the *next* render, when v2 diffs it against an
-empty `children` and clears out whatever was there.
+old implicit behavior looks right, because ricdom does not clear what other code put there as long
+as `children` stays empty. Nothing protects it either: the first render that gives the element a
+child, or builds it anew, mixes with that content or loses it.
 
 Before migrating, grep the v1 codebase for the two shapes most likely to be relying on this
 implicit behavior (this doesn't show up as an error, so it has

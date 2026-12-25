@@ -17,6 +17,16 @@ const ITEMS = [
 ];
 
 describe('実ブラウザ: createUiTabs', () => {
+  it('同じ部品を 2 か所に描いたとき、矢印キーのフォーカスは、押した場所の中で動く', async () => {
+    const app = setupApp();
+    createApp('#app', { tabs: createUiTabs({ items: ITEMS }) }, (s) => [s.tabs(), s.tabs()]);
+    const second = app.querySelectorAll('[role="tablist"]')[1]!;
+    (second.querySelector('[aria-selected="true"]') as HTMLElement).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect.poll(() => document.activeElement?.textContent).toBe('B');
+    expect(second.contains(document.activeElement)).toBe(true);
+  });
+
   it('ArrowRight/ArrowLeft で実フォーカスが隣のタブへ移動する (ループする)', async () => {
     const app = setupApp();
     let tabs: ReturnType<typeof createUiTabs>;

@@ -1,9 +1,11 @@
 // uiCodePre (設計書 §3.4)
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../src/app.js';
 import { uiCodePre } from '../../src/ui/codePre.js';
 import { _resetHljsWarningForTest, warnHljsMissing } from '../../src/ui/internal/hljs.js';
 import { captureConsole } from '../_helpers/console.js';
+import { setupApp } from '../_helpers/dom.js';
 
 interface TestCodeNode {
   tag: string;
@@ -93,9 +95,28 @@ describe('uiCodePre', () => {
     warn.restore();
   });
 
+  it('style は、文字列でも効く', () => {
+    const node = uiCodePre({ style: 'color: red' as never, maxHeight: '9px' }, 'x') as unknown as TestPreNode;
+    expect(node.style).toEqual({ maxHeight: '9px', overflowY: 'auto', color: 'red' });
+  });
+
   it('rest スプレッドで id/class 等を透過する (class は連結)', () => {
     const node = uiCodePre({ id: 'c1', class: 'extra' }, 'x') as unknown as TestPreNode;
     expect(node.id).toBe('c1');
     expect(node.class).toBe('ric-code-pre extra');
+  });
+
+  it('hljs をあとから読み込んでも、中身は消えずに色が付く。言語が変わって hljs の対象から外れても残る', () => {
+    const warn = captureConsole('warn');
+    const root = setupApp();
+    const app = createApp(root, { lang: 'js' }, (s) => uiCodePre({ lang: s.lang }, 'let x'));
+    expect(root.querySelector('code')!.innerHTML).toBe('let x');
+    (window as unknown as { hljs: unknown }).hljs = { highlight: (raw: string) => ({ value: `<b>${raw}</b>` }), highlightAuto: vi.fn(), getLanguage: (l: string) => l === 'js' };
+    app.renderNow();
+    expect(root.querySelector('code')!.innerHTML).toBe('<b>let x</b>');
+    app.lang = 'j';
+    app.renderNow();
+    expect(root.querySelector('code')!.innerHTML).toBe('let x');
+    warn.restore();
   });
 });

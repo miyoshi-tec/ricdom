@@ -77,6 +77,12 @@ describe('buildStylesheet: 状態を持たない部品の規則を含む', () =>
     }
   });
 
+  // ハイコントラスト (強制カラー) では、地の色がどれも同じになる。色だけで示している物は、枠や OS の色で見えるようにする
+  it('強制カラーでは、進み具合の棒・splitter の仕切り・選ばれたタブが OS の色で見える', () => {
+    const block = css.slice(css.indexOf('@media (forced-colors: active)'));
+    for (const cls of ['.ric-progress__track', '.ric-progress__fill', '.ric-splitter__divider', '.ric-tabs--pill .ric-tabs__tab--active']) expect(block).toContain(cls);
+  });
+
   // 2.0.0-alpha.55: 変数の既定値は 1 か所 (:where(:root))。テーマの塗りとパレットは :where() で詳細度 0 (App-I #1、alpha.8)
   it('変数の既定値は :where(:root) に、テーマの塗りとパレットは :where() に書く (詳細度 0)', () => {
     expect(css).toContain(':where(:root) {');

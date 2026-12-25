@@ -6,7 +6,7 @@
 //   - portal は v1 の `_page_portal_queue` (page が drain) ではなく、host.portal
 //     (この app 専用の portal 要素) に `renderPortal()` で描画する (設計書 §3.5)。
 //   - a11y を新規実装: role="dialog" + aria-modal + aria-labelledby/describedby、
-//     開いたら最初の focusable にフォーカス、Tab/Shift+Tab の focus trap、Esc で閉じて
+//     開いたらフォーカスを中へ移す (下の順)、Tab/Shift+Tab の focus trap、Esc で閉じて
 //     起動元へフォーカス復帰、背景を inert (付録 E)。
 //   - 初期フォーカスは「既に dialog 内にフォーカスがある (アプリが開いた直後に focus() した等) なら
 //     何もしない」→「[autofocus] があれば最優先」→「本文 (dialog-body) 内の最初の
@@ -75,9 +75,11 @@ export interface DialogInstance extends Component<DialogProps, RicNode> {
 
 let nextDialogId = 0;
 
-const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+// Tab で止まりうる物。操作できない物 (disabled。<fieldset disabled> の中も :disabled に当たる・inert) は除く
+const FOCUSABLE_SELECTOR =
+  ':is(a[href], button, textarea, input, select, summary, iframe, [contenteditable], [tabindex]):not(:disabled, [inert], [inert] *)';
 
-// 可視要素フィルタ (§14 追補): `disabled` / `tabindex="-1"` は上記セレクタで既に除外済みだが、
+// 可視要素フィルタ (§14 追補): 操作できない物は上のセレクタで除いてあるが、
 // `display:none` の祖先を持つ・`visibility:hidden` 等で「セレクタは通るが実際には
 // フォーカスできない」要素は focus trap がそのまま踏んでしまう (実ブラウザで
 // Tab 循環が見えない要素で止まる/飛ばない不具合になる)。`offsetParent !== null` は
@@ -102,9 +104,10 @@ const sameRadios = (a: Element | null, b: Element): boolean => {
 };
 
 const getFocusables = (root: Element): HTMLElement[] => {
-  // tabindex="-1" の button など (menu の項目・tabs の選ばれていないタブ) は、セレクタの `button:not([disabled])` に当たるので、ここで除く
+  // tabindex="-1" の物 (menu の項目・tabs の選ばれていないタブ) は、ここで除く。contenteditable は、Tab で止まるのに
+  // tabIndex が -1 のブラウザがあるので、属性で見る
   const all = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-    (el, _, every) => el.tabIndex >= 0 && !every.some((o) => o !== el && (o as HTMLInputElement).checked && sameRadios(o, el)),
+    (el, _, every) => (el.tabIndex >= 0 || (el.isContentEditable && !el.hasAttribute('tabindex'))) && !every.some((o) => o !== el && (o as HTMLInputElement).checked && sameRadios(o, el)),
   );
   return hasLayoutEngine(root.ownerDocument) ? all.filter(isVisible) : all;
 };
@@ -167,6 +170,16 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     }
   };
 
+  // 本文が入りきらず (スクロールし)、中に Tab で止まる物が無い間は、本文の箱を Tab で止まるようにする: キーボードで読み進められる
+  // ようにするため (フッターのボタンの上で矢印キーや PageDown を押しても、本文は動かない)。中身はいつでも変わるので、開いたときと
+  // Tab を押したときに決め直す
+  const bodyBox = (): HTMLElement | null => {
+    const el = getDialogRootEl()?.querySelector<HTMLElement>(`#${bodyId}`) ?? null;
+    if (el && el.scrollHeight > el.clientHeight && !getFocusables(el).length) el.tabIndex = 0;
+    else el?.removeAttribute('tabindex');
+    return el;
+  };
+
   const focusFirstElement = (): void => {
     const root = getDialogRootEl();
     if (!root) return;
@@ -176,9 +189,9 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     // 結果) なので「dialog 内にフォーカスがある」とはみなさず、続けて最初の要素へ移す —
     // そうしないと (今回 focusables が非空になっていても) 一生 root に留まってしまう。
     const active = document.activeElement;
-    const bodyEl = root.querySelector<HTMLElement>(`#${bodyId}`);
-    bodyEl?.removeAttribute('tabindex'); // 前に開いたときに付けた物 (下)
+    const bodyEl = bodyBox();
     if (active && active !== root && root.contains(active)) return;
+    if (bodyEl) bodyEl.scrollTop = 0; // 前に開いたときのスクロールの続きからではなく、始まりから見せる
 
     // [autofocus] を持つ可視 focusable を最優先する (HTML 標準の autofocus 属性を
     // dialog が尊重する形。native <dialog> の focusing steps と同じ考え方、#12)。
@@ -191,20 +204,12 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
       return;
     }
 
-    // 初期フォーカス優先順位 (App-E #4): 本文 → フッター → ヘッダの ✕ → root。
+    // 初期フォーカス優先順位 (App-E #4): 本文 (の中の物。無くてスクロールするなら本文の箱) → フッター → ヘッダの ✕ → root。
     // ダイアログの主目的である本文の操作を優先する (理由はファイル先頭)。Tab で回る順は
     // DOM 順 (allFocusables = [close, body..., footer...]) のまま。
-    const bodyFirst = bodyEl ? getFocusables(bodyEl)[0] : undefined;
+    const bodyFirst = bodyEl?.hasAttribute('tabindex') ? bodyEl : bodyEl && getFocusables(bodyEl)[0];
     if (bodyFirst) {
       bodyFirst.focus();
-      return;
-    }
-    // 本文が入りきらず (スクロールし)、中にフォーカスを受ける物が無いときは、本文の箱に置く: キーボードで読み進められる
-    // ようにするため (フッターのボタンの上で矢印キーや PageDown を押しても、本文は動かない)。Tab で戻ってこられるように、
-    // tabindex="0" にする
-    if (bodyEl && bodyEl.scrollHeight > bodyEl.clientHeight) {
-      bodyEl.tabIndex = 0;
-      bodyEl.focus();
       return;
     }
     // 自分の子だけを見る: アプリが本文や見出しの中の要素に、同じクラスを付けていることがある
@@ -266,6 +271,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     // Tab は、この dialog と、その前に開いた menu・popover の中を回る (開いた順につないだ輪)。同じ部品の中に次が
     // あるうちはブラウザに任せ、端まで来たら、次の部品の端へ移す
     onTab: (ev, inside) => {
+      bodyBox();
       const groups = inside.map(getFocusables);
       const active = document.activeElement;
       const here = inside.findIndex((el) => el.contains(active));
@@ -331,7 +337,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
         div(
           { class: 'ric-dialog__header' },
           span({ class: 'ric-dialog__title', id: titleId }, title),
-          button({ class: 'ric-dialog__close', 'aria-label': props.closeLabel ?? 'Close', onclick: () => requestClose('close-button') }, '✕'),
+          button({ type: 'button', class: 'ric-dialog__close', 'aria-label': props.closeLabel ?? 'Close', onclick: () => requestClose('close-button') }, '✕'),
         ),
         div({ class: 'ric-dialog__body', id: bodyId, ...(open ? {} : { island: true as const }) }, open ? guard.kids(h) : []),
         actions.length ? div({ class: 'ric-dialog__footer' }, actions) : null,

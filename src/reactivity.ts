@@ -34,7 +34,7 @@ export const toRaw = <T>(value: T): T => {
 
 // Proxy で包んでよい object: 普通の object とクラスのインスタンス。Map / Set / Date / DOM 要素などは、メソッドが
 // Proxy 越しの this を受け付けず例外になる (`s.picked.has(id)` が TypeError) ので、包まない。
-const isPlainLike = (v: unknown): v is object => ({}).toString.call(v) === '[object Object]';
+export const isPlainLike = (v: unknown): v is object => ({}).toString.call(v) === '[object Object]';
 
 // 1 段目で追跡の Proxy (wrapChild) をかける物: 部品 (関数)、普通のオブジェクト、配列。
 // 配列も同じ set トラップで (設計書 §75)、要素への代入・

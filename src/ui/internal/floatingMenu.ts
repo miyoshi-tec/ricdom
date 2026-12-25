@@ -342,6 +342,8 @@ export const createFloatingPart = <I extends Part & Pick<FloatingMenu, 'openAt'>
     if (guard.host) unregisterExclusive(guard.host.app, menu.exclusiveSelf);
     guard.dispose();
   };
-  inst.openAt = menu.openAt;
+  inst.openAt = (point) => {
+    if (guard.ensure()) menu.openAt(point); // 登録していなければ知らせる (ほかの操作と同じ)
+  };
   return guard.expose(inst);
 };

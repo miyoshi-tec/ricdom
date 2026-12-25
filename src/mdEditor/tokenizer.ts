@@ -106,8 +106,8 @@ const parseInline = (text: string): MdToken[] => {
   return out;
 };
 
-// ── フェンス開始/終了の判定 ──
-const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+// ── フェンス開始/終了の判定 (同じ行のあとに ` があれば、文の中のコード) ──
+const FENCE_OPEN_RE = /^ {0,3}(`{3,}(?!.*`)|~{3,})(.*)$/;
 
 const matchFenceClose = (content: string, fenceChar: string, fenceLen: number): boolean => {
   const escaped = fenceChar === '`' ? '`' : '~';

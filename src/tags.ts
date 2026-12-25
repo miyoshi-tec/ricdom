@@ -15,6 +15,7 @@
 
 import { notNode, styleToObject } from './normalize.js';
 import { bakedDevMode, isDevMode } from './devMode.js';
+import { isPlainLike } from './reactivity.js';
 import type { AttrsOf, KnownTag, RicElementNode, RicNode } from './types.js';
 
 export type Arg<C> = C | C[] | null | undefined | false;
@@ -32,7 +33,7 @@ export type ComponentFn<P, C = RicNode, R = RicNode> = {} extends P
 const warnedMaps = /* @__PURE__ */ new WeakSet<object>();
 
 const isProps = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && typeof (v as { tag?: unknown }).tag !== 'string';
+  isPlainLike(v) && typeof (v as { tag?: unknown }).tag !== 'string';
 
 /**
  * 部品を作る。props と子を分けて受け取る関数を渡すと、タグと同じ `f(props?, ...children)` で呼べる関数になる。
