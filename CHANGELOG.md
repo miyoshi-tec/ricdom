@@ -35,8 +35,8 @@ Most apps: nothing. Check these if they apply:
   string as before.
 - **A dialog that is too tall for the window keeps its title, its ✕ and its buttons in view**; only
   the content scrolls (in a window lower than 320px, all of it). It opened scrolled to the end, with
-  the title out of sight, when the focus went to a button of `actions`. When the content scrolls and has nothing to focus, the focus goes to the
-  content, so that the keyboard scrolls it.
+  the title out of sight, when the focus went to a button of `actions`. When the content scrolls and
+  has nothing to focus, the focus goes to the content, so that the keyboard scrolls it.
 - **In `style`, `undefined`, `null` and `false` are the same as not written**, as in `class` and
   the attributes: `style: { color: s.error && 'red' }`. The old value stayed. The same in the `style` of
   `createTheme` and `applyTheme`.
@@ -124,7 +124,7 @@ right and a later one was not:
 
 ### Size
 
-Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,423, `ricdom-ui.iife.min.js` 25,144 → 24,545,
+Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,423, `ricdom-ui.iife.min.js` 25,144 → 24,548,
 `ricdom-ui.css` 6,187 → 6,036, `ricdom-md-editor.iife.min.js` 5,800 → 5,728. An app that uses
 `createApp`, `uiButton`, `uiInput` and `createDialog`, built with Vite: 11,468 → 8,992.
 

@@ -37,6 +37,15 @@ describe('実ブラウザ: createUiTabs', () => {
     }
   });
 
+  it('onValueChange の中の renderNow() で、押したタブが消えても、フォーカスは次のタブへ移る', async () => {
+    const app = setupApp();
+    const handle = createApp('#app', { tabs: createUiTabs({ value: 'c', onValueChange: () => handle.renderNow(), items: (s: { tabs: { value?: string } }) => ITEMS.filter((it) => it.key !== 'c' || s.tabs.value === 'c') } as never) }, (s) => s.tabs());
+    (app.querySelector('[aria-selected="true"]') as HTMLElement).focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect.poll(() => document.activeElement?.textContent).toBe('B');
+    expect(app.querySelectorAll('[role="tab"]').length).toBe(2);
+  });
+
   it('ArrowRight/ArrowLeft で実フォーカスが隣のタブへ移動する (ループする)', async () => {
     const app = setupApp();
     let tabs: ReturnType<typeof createUiTabs>;

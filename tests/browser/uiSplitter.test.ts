@@ -263,4 +263,18 @@ describe('実ブラウザ: createUiSplitter', () => {
     await commands.mouseUp();
     await expect.poll(() => handle.split.open).toBe(true);
   });
+
+  it('仕切りを押したあとでも、スクリプトの click() で、たたんだ仕切りが開く', async () => {
+    const app = setupApp();
+    app.style.cssText = 'width:600px;height:300px';
+    const handle = createApp('#app', { split: createUiSplitter({ size: 200, side: 'side', collapsible: false }, 'main') }, (s) => s.split());
+    await flush();
+    await commands.mouseDown('.ric-splitter__divider', 1, 20);
+    await commands.mouseUp();
+    await flush();
+    handle.split.open = false;
+    handle.renderNow();
+    (app.querySelector('.ric-splitter__divider') as HTMLElement).click();
+    expect(handle.split.open).toBe(true);
+  });
 });

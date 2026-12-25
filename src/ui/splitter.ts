@@ -65,7 +65,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
   // ドラッグ中だけある: 動かしている側の大きさを書く。ドラッグ中の大きさは部品の値ではなく (終わるまで外には知らせない)、
   // 描き直しは部品の値で描くので、描き終わったら書き直す。書くのは動かしている要素だけ (2 か所に描いても、ほかは動かない)
   let applyDrag: (() => void) | undefined;
-  // 最後に押したのがドラッグの始まりだったか。離したあとの click は、ポインタをつかんでいた仕切りに届く。ドラッグの終わりに
+  // ドラッグの始まりから、離したあとの click までの間か。その click は、ポインタをつかんでいた仕切りに届く。ドラッグの終わりに
   // アプリがたたんだとき、その click を「たたんだ仕切りを押した」と取り違えないため
   let dragged = false;
   // たたみ・開きの動き (設計書 §85): CSS の flex-basis の transition だけ。動きの終わりは待たない。
@@ -93,7 +93,6 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
     // ドラッグは pointer events で受ける (マウス・指・ペンが同じ経路)。指で動かせるよう、仕切りの CSS は
     // touch-action: none (ブラウザがスクロールに使わない)
     const handlePointerDown = (ev: PointerEvent): void => {
-      dragged = false;
       if (ev.button !== 0) return; // マウスの左ボタン (指・ペンも 0) だけ
       // 折り畳みボタンのクリックはドラッグ開始させない (ボタン側の onclick に任せる)。仕切りの中にあるのはそのボタンだけなので、
       // 仕切り自身に来たかで分かる
@@ -143,6 +142,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
         document.removeEventListener('pointercancel', onUp);
         // ドラッグ終了を 1 回だけ通知 (永続化などのため、リスナー解除後に呼ぶ、v1 継承)
         applyDrag = undefined;
+        setTimeout(() => { dragged = false; }); // 離したあとの click は、この処理のすぐあとに、同じタスクで来る
         if (dragSize !== size.get()) size.change(dragSize);
         guard.host?.notify(); // アプリが大きさを持っていて変えなかったときは、元の大きさに戻す
       };
