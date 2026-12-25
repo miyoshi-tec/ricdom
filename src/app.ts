@@ -257,7 +257,7 @@ const startApp = <S extends object>(
   };
 
   // 単一 root ではなく target + (portalTo 指定時のみ) 外部 portal を両方集める —
-  // 呼び出しタイミングを doRender 内で portal パッチの「後」に動かすのと対 (下記)。
+  // 呼び出しタイミングを drawOnce 内で portal パッチの「後」に動かすのと対 (下記)。
   // ownPortal のときは portalEl が targetEl の子孫なので targetEl 側の
   // querySelectorAll だけで portal 内の ref も一緒に拾える (二重登録の心配は無い、
   // Map への set は同じ要素なら同じ結果)。
@@ -580,14 +580,14 @@ const startApp = <S extends object>(
   }) as App<S>;
 
   // state の 1 段目に置かれた部品を、初回 render の前に登録する (最初の drawOnce の始めに 1 回だけ呼ぶ)。
-  // ownPortal は通常 PORTAL_SENTINEL 経由で初回 doRender() の中で初めて portalEl が確定する
+  // ownPortal は通常 PORTAL_SENTINEL 経由で初回 drawOnce() の中で初めて portalEl が確定する
   // (attach() もそれ以降) が、初回 render から部品を描くには、その前に portal が要る。
   // 部品があるときだけ、ここで前倒しして 1 回だけ作る (無ければ、今までどおり初回 render で作る)。
   const registerInitialParts = (): void => {
     const initialParts = Object.values(state).map(toRaw).filter(isPart);
     if (!initialParts.length) return;
     if (ownPortal && portalEl === null) {
-      targetEl.textContent = ''; // 初回 doRender() 側の「初回だけクリア」を前倒しする
+      targetEl.textContent = ''; // 初回 drawOnce() 側の「初回だけクリア」を前倒しする
       isFirstRender = false;
       portalEl = buildDomNode(PORTAL_SENTINEL as DrawnNode, targetEl.namespaceURI) as Element;
       targetEl.appendChild(portalEl);

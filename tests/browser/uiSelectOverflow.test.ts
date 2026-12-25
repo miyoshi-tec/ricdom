@@ -18,7 +18,7 @@
 // (先頭の <button> と <selectedcontent>) を描かず、OS の見た目で、選ばれている option の文字を 1 行で描く。
 // そのブラウザで ricdom が約束するのは: 枠の高さは 1 行分のまま / 値・選択・フォーカスは state と利用者の
 // 操作のとおり / 中のボタンは Tab で止まらない / <selectedcontent> を知らないブラウザでは写し直しの代入を
-// しない (src/dom.ts の reapplySelectValue)。これらは、どのブラウザでも走るテストで確かめる。
+// しない (src/dom.ts の applyValue)。これらは、どのブラウザでも走るテストで確かめる。
 
 import { describe, expect, it } from 'vitest';
 import { userEvent } from '@vitest/browser/context';
@@ -189,7 +189,7 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
     expect(document.activeElement).toBe(sel);
   });
 
-  // ── フォーカス中の写し直し (2.0.0-alpha.35、コア src/dom.ts の reapplySelectValue) ──
+  // ── フォーカス中の写し直し (2.0.0-alpha.35、コア src/dom.ts の applyValue) ──
   // 写し直させる手段は `selectedIndex = selectedIndex` (選択を変えずにブラウザに写し直させる)。
   // 編集中ガードが守っているもの (利用者がいま選んでいる途中の状態) を壊さないよう、
   // 「枠の中が、選ばれている option の中身と違うとき」だけ実行する。
@@ -231,7 +231,7 @@ describe('実ブラウザ: uiSelect は選んだ文字が長くても枠に収�
       handle.renderNow();
       expectShown(sel, '日本語');
       // base-select のブラウザでは、写し直させる代入が 1 回。<selectedcontent> を知らないブラウザでは、写す仕組みが
-      // 無いので代入しない (src/dom.ts の reapplySelectValue。代入すると毎 render 「古い」と判定されてしまう)
+      // 無いので代入しない (src/dom.ts の applyValue。代入すると毎 render 「古い」と判定されてしまう)
       expect(writes(), '文字が変わった render').toBe(HAS_BASE_SELECT ? 1 : 0);
 
       handle.tick = 3;

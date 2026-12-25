@@ -91,9 +91,10 @@ export const createUiTabs: (...args: CreateArgs<TabsProps>) => TabsInstance = (.
       if (at < 0) return; // 描いたあとに、アプリが items からこのタブを消した
       const next = items[(to + n) % n]!.key;
       select(next);
-      // フォーカスも一緒に移動する (roving tabindex)。次の描画のあとの DOM を、押したタブと同じ並びの中で探す (2 か所に描いても、ほかへ移らない)
-      const bar = (ev.currentTarget as HTMLElement).parentElement;
-      if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => (Array.from(bar?.children ?? []) as HTMLElement[]).find((el) => el.id === tabId(next))?.focus());
+      // フォーカスも一緒に移動する (roving tabindex)。次の描画のあとの DOM を、押したタブと同じ並びの中で探す (2 か所に描いても、
+      // ほかへ移らない)。その描画で並びが作り直されていたら (外側の key が値で変わるなど)、文書にある並びから探す
+      const bar = (ev.currentTarget as HTMLElement).parentElement!;
+      if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => (Array.from((bar.isConnected ? bar : document.querySelector(`[data-ricdom-tabs-id="${tablistMarker}"]`))?.children ?? []) as HTMLElement[]).find((el) => el.id === tabId(next))?.focus());
     };
 
     const tabBar = div(

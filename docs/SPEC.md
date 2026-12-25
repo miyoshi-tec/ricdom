@@ -190,8 +190,8 @@ the plain-object tree itself.
   equivalent); `--custom-property` keys are left untouched. A value of `undefined`, `null` or `false`
   is the same as no key: what the last render wrote there is removed.
 - An element with `innerHTML`, `textContent` or `innerText` and an element without them are different
-  elements for the diff, like two tags: switching between the two builds a new element, also when the
-  `key` is the same.
+  elements for the diff: switching between the two builds a new element, also when the `key` is the
+  same. The siblings after it stay as they are.
 
 ### FACT: `on*` only fires for events with a native IDL handler attribute
 
@@ -418,16 +418,9 @@ content (§10.3, closed content).
 
 ### 2.6 `<select>`
 
-Because a browser ignores a `<select>`'s `value` assignment until it has at least one
-`<option>` child, `value` is re-applied a second time immediately after all child
-`<option>` elements exist in the DOM — in **both** the build path (`buildDomNode`, after
-appending children) and the patch path (after `patchChildren` has grown or changed the
-option list, in keyed and in positional reconciliation). This matters specifically for a
-render that both adds new `<option>`s *and* points `value` at one of them: the patch path
-applies attributes before children, so the first `value` assignment is ignored (the option
-doesn't exist yet), and it is the second one that selects the option. Consumers never need
-to work around option/value construction order themselves, in either path. As with any other
-`value` write, this re-apply still honors the editing guard (§2.4): while the `<select>` is
+A browser ignores a `value` that has no `<option>` yet. ricdom writes `value` after the children
+(§2.1), so one render can add an `<option>` and select it, in the first drawing and in a later one.
+As with any other `value` write, the editing guard applies (§2.4): while the `<select>` is
 `document.activeElement`, it is not force-corrected.
 
 **`<selectedcontent>` is kept current.** `<selectedcontent>` is the standard
@@ -2282,7 +2275,9 @@ uiRow(
 - **`aria-describedby` goes on the element that takes focus** (see the table). Screen readers
   announce the description of the focused element only.
 - **A tooltip belongs to the element that showed it.** When a render removes that element, the tooltip
-  hides; when rows above it are added or removed, it moves with the element.
+  hides. In a list whose rows use the same tooltip, it stays with its row, with that row's text, when
+  rows above are added or removed. Its place is computed when it appears: other content that grows
+  above the element moves the element and not the tooltip.
 - **Arrow keys in a `createMenu` menu skip natively `disabled` items**, since a `disabled`
   `<button>` cannot take focus. `Home`/`End` go to the first/last focusable item. An
   `aria-disabled="true"` item takes focus and is visited (and does not close the menu, §10.3.1d).
@@ -2408,7 +2403,8 @@ When a dialog opens, it decides where to send focus in this order:
 
 As long as the content is too tall and has nothing to focus inside, the content box is a stop of
 `Tab`, whatever got the focus first and also when the content grows after the opening. Each opening
-shows the content from its beginning (unless step 1 applies).
+shows the content from its beginning (unless step 1 applies). In a window lower than `20em` (320px)
+the whole dialog scrolls, and the browser scrolls it to the element that gets the focus.
 
 This runs once per opening, right after the render that opens the dialog (in a microtask after that
 render's DOM update), so code that runs in the same task as that render — for example
@@ -2727,7 +2723,7 @@ bodies (`.ric-tweak-folder__body`), both `role="region"`. While closed, the body
 
 | Component | Notes |
 |---|---|
-| `uiMdPre(props?, ...children)` | Renders a practical Markdown subset (headings, bold/italic, inline code, fenced code blocks with `` ``` ``/`~~~`, bullet and ordered lists with a `start` attribute, blockquotes, tables with alignment, horizontal rules, links, images) to a `RicNode` tree — no external parser dependency. `href` values with a `javascript:`/`data:`/`vbscript:` scheme (case-insensitively, after stripping control characters) are rendered without an `href` attribute at all; every other scheme (including custom ones like `app://`) passes through unmodified — this is a blocklist, not a whitelist, by design. Not supported: emphasis with `_`, `+` as a bullet, nested lists (they become one level), a title after an image address; the separator line of a table needs two `-` or more in each column. A fence closes with at least as many `` ` `` or `~` as it began with. `transformText(str)` post-processes plain-prose text nodes only (never code); `transformImageSrc(src, alt)` rewrites image sources before they're used. Both hooks fall back to the untransformed input if they throw or return the wrong type — a broken hook degrades the rendered output, it does not break the page. Each of these cases logs `console.error` |
+| `uiMdPre(props?, ...children)` | Renders a practical Markdown subset (headings, bold/italic, inline code, fenced code blocks with `` ``` ``/`~~~`, bullet and ordered lists with a `start` attribute, blockquotes, tables with alignment, horizontal rules, links, images) to a `RicNode` tree — no external parser dependency. `href` values with a `javascript:`/`data:`/`vbscript:` scheme (case-insensitively, after stripping control characters) are rendered without an `href` attribute at all; every other scheme (including custom ones like `app://`) passes through unmodified — this is a blocklist, not a whitelist, by design. Not supported: emphasis with `_`, `+` as a bullet, nested lists (they become one level), inline code between two or more `` ` ``, a title after an image address; the separator line of a table needs two `-` or more in each column. A fence closes with at least as many `` ` `` or `~` as it began with. `transformText(str)` post-processes plain-prose text nodes only (never code); `transformImageSrc(src, alt)` rewrites image sources before they're used. Both hooks fall back to the untransformed input if they throw or return the wrong type — a broken hook degrades the rendered output, it does not break the page. Each of these cases logs `console.error` |
 | `uiCodePre(props?, ...children)` | `<pre><code>` for a code string or (`obj` prop) a `JSON.stringify`'d object. Its background is the text color at 8% over the page, and its text is the page's text, so it follows every palette. If `window.hljs` (highlight.js) is present, output is syntax-highlighted; if not, one `console.warn` per session explains how to enable it, and plain text is shown |
 
 **Unknown fence languages.** `uiMdPre` (the language after `` ``` ``), `uiCodePre` (`lang`) and

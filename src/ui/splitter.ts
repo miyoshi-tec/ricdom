@@ -65,6 +65,9 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
   // ドラッグ中だけある: 動かしている側の大きさを書く。ドラッグ中の大きさは部品の値ではなく (終わるまで外には知らせない)、
   // 描き直しは部品の値で描くので、描き終わったら書き直す。書くのは動かしている要素だけ (2 か所に描いても、ほかは動かない)
   let applyDrag: (() => void) | undefined;
+  // 最後に押したのがドラッグの始まりだったか。離したあとの click は、ポインタをつかんでいた仕切りに届く。ドラッグの終わりに
+  // アプリがたたんだとき、その click を「たたんだ仕切りを押した」と取り違えないため
+  let dragged = false;
   // たたみ・開きの動き (設計書 §85): CSS の flex-basis の transition だけ。動きの終わりは待たない。
   // たたんだ側は、その描画で inert と overflow: hidden になり、動きのあとは visibility: hidden (CSS)。
 
@@ -90,6 +93,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
     // ドラッグは pointer events で受ける (マウス・指・ペンが同じ経路)。指で動かせるよう、仕切りの CSS は
     // touch-action: none (ブラウザがスクロールに使わない)
     const handlePointerDown = (ev: PointerEvent): void => {
+      dragged = false;
       if (ev.button !== 0) return; // マウスの左ボタン (指・ペンも 0) だけ
       // 折り畳みボタンのクリックはドラッグ開始させない (ボタン側の onclick に任せる)。仕切りの中にあるのはそのボタンだけなので、
       // 仕切り自身に来たかで分かる
@@ -97,6 +101,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
       if (!open.get()) return; // 折り畳み中はドラッグ無効 (展開は onclick で行う)
 
       ev.preventDefault();
+      dragged = true;
       const dividerEl = ev.currentTarget as HTMLElement;
       // iframe の上に来ても、続きのイベントがここに届くようにする (届かないと、ドラッグが止まり、離しても終わらない)。
       // スクリプトが作ったイベントのポインタは、つかめない (例外になる)
@@ -191,7 +196,7 @@ export const createUiSplitter: (...args: CreateArgs<SplitterProps, RicNode>) => 
         onclick: isCollapsed
           ? (ev: MouseEvent) => {
               // 折り畳みボタン由来のバブルはスキップ (二重トグル防止、v1 継承)
-              if (ev.target === ev.currentTarget) toggle();
+              if (ev.target === ev.currentTarget && !dragged) toggle();
             }
           : undefined,
       },

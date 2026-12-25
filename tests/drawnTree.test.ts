@@ -9,7 +9,7 @@ import { createDialog } from '../src/ui/dialog.js';
 import { captureConsole } from './_helpers/console.js';
 import { setupApp } from './_helpers/dom.js';
 
-const { button, canvas, div, input, p, span } = tags;
+const { button, canvas, div, input, p, section, span } = tags;
 let el: HTMLElement;
 beforeEach(() => { el = setupApp(); });
 /** アプリの描いた物 (部品の場所は除く) */
@@ -90,6 +90,27 @@ it('style の値が undefined・null・false なら、前の値を消す', () =>
     app.renderNow();
     expect([div0.style.color, div0.style.getPropertyValue('--x')]).toEqual(['', '']);
   }
+});
+
+// 中身を文字で書く要素は別の物だが、作り直すのは、その 1 つだけ。後ろの兄弟まで作り直すと、島の中身と打ちかけの文字が消える
+it.each<[string, (preview: RicNode) => RicNode]>([
+  ['後ろの兄弟が同じタグ', (preview) => section(preview, div({ class: 'map', island: true }), div(input()))],
+  ['render が配列を返す', (preview) => [preview, p({ class: 'map', island: true }), p(input())]],
+  ['key のある兄弟が混ざる', (preview) => section(preview, p({ class: 'map', island: true }), p(input()), p({ key: 'k' }, 'k'))],
+])('innerHTML が付いても外れても、後ろの兄弟は同じ要素のまま (%s)', (_label, view) => {
+  const app = start({ html: '' }, (s) => view(s.html ? div({ class: 'preview', innerHTML: s.html }) : div({ class: 'preview' }, 'Loading')));
+  const [map, field] = [el.querySelector('.map')!, el.querySelector('input')!];
+  map.append(document.createElement('canvas'));
+  for (const [html, shown] of [['<b>doc</b>', '<b>doc</b>'], ['', 'Loading']] as const) {
+    app.html = html;
+    app.renderNow();
+    expect([el.querySelector('.preview')!.innerHTML, el.querySelector('.map') === map, el.querySelector('canvas') !== null, el.querySelector('input') === field]).toEqual([shown, true, true, true]);
+  }
+});
+
+it('island は true のときだけ島 (ほかの真の値で、描く木の途中で止まらない)', () => {
+  start({}, () => ({ tag: 'div', island: 1, children: [['a'], null, { tag: 'p' }] }) as never);
+  expect(el.querySelector('div')!.innerHTML).toBe('a<p></p>');
 });
 
 it('value・checked に渡した関数は、描き直しても書かない', () => {

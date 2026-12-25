@@ -219,7 +219,7 @@ export const normalizeChildren = (raw: RicNode, parent?: string): DrawnNode[] =>
       const node = { ...(child as RicElementNode) } as Record<string, unknown>;
       if (typeof node.class === 'object') node.class = normalizeClass(node.class as ClassValueLike);
       if (typeof node.style === 'object') node.style = { ...node.style };
-      if (node.children !== undefined && !node.island) node.children = normalizeChildren(node.children as RicNode, node.tag as string);
+      if (node.children !== undefined && node.island !== true) node.children = normalizeChildren(node.children as RicNode, node.tag as string);
       out.push(node as DrawnNode);
     } else if (child != null && child !== false) notNode(child, parent);
   }

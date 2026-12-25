@@ -18,7 +18,7 @@
 // uiButton だけを import したアプリにも全部品の CSS が入っていた (tests/ui/treeShaking.test.ts)。
 //
 // ── 変数 (VARS_CSS) ──
-// 指定する値 10 個 (--ric-space・--ric-radius・--ric-duration・--ric-easing・基本の色 7 個のうち 6 個…)、任意の値 2 個
+// 指定する値 10 個 (--ric-space・--ric-radius・--ric-duration・--ric-easing・基本の色 6 個)、任意の値 2 個
 // (--ric-shadow・--ric-blur)、CSS が作る 3 個 (--ric-color-border・--ric-color-fg-muted・--ric-color-control)。
 // 既定値は :where(:root) に 1 か所だけ (詳細度 0。アプリのどの規則にも負ける)。テーマを当てない部品にも効く。
 // 作る 3 個は currentColor から作る: カスタムプロパティは var() を書いた要素で値が決まって受け継がれるが、currentColor は
@@ -519,7 +519,7 @@ const OPEN_CSS = (): string => `
 // splitter のたたむ・開くは、部品が style に書く幅 (flex-basis) の transition。たたんだ横は visibility: hidden (§85)。
 // 仕切りの向きの規則は、直接の仕切りにだけ効かせる (外側の splitter の中の内側の splitter に漏れないよう >)。
 // たたむボタンの大きさは、文字が 14px のとき 20 × 40px 以上 (指で押すため)。
-// たたむボタンは仕切りの真ん中 (仕切りが flex で中央に置く。absolute の静的な位置)。splitter に乗せたときだけ見える。
+// たたむボタンは仕切りの真ん中 (仕切りが flex で中央に置く。absolute の静的な位置)。splitter に乗せたときと、キーボードのフォーカスがあるときに見える。
 // スクロール枠はスクロールバーの色だけ (動きは inline の overflow と JS)。
 // 調整パネル: 行は「名前 + 部品」。中の部品は小さく詰める: 中の --ric-space は、パネルに届いた --ric-space の半分
 // (固定の値にすると、テーマやまわりに書いた余白が中に届かない)。同じ要素の --ric-space からは半分を作れない

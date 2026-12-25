@@ -242,4 +242,25 @@ describe('実ブラウザ: createUiSplitter', () => {
     expect(sizes[0]).toBeGreaterThan(frame.left + 60);
     expect(app.querySelector('.ric-splitter__divider--dragging')).toBeNull();
   });
+
+  // 離したあとの click は、ポインタをつかんでいた仕切りに届く。「たたんだ仕切りを押した」と取り違えない
+  it('離したときに onSizeChange でたたんで renderNow() しても、すぐ開かない。次に仕切りを押せば開く', async () => {
+    const app = setupApp();
+    app.style.cssText = 'width:600px;height:300px';
+    const handle = createApp('#app', { split: createUiSplitter({ size: 200, minSize: 100, side: 'side', onSizeChange: (n) => {
+      if (n > 100) return;
+      handle.split.open = false;
+      handle.renderNow();
+    } }, 'main') }, (s) => s.split());
+    await flush();
+    await commands.mouseDown('.ric-splitter__divider', 1, 20);
+    await userEvent.hover(app, { position: { x: 20, y: 20 } });
+    await commands.mouseUp();
+    await flush(100);
+    expect(handle.split.open).toBe(false);
+    await motionDone();
+    await commands.mouseDown('.ric-splitter__divider', 1, 20);
+    await commands.mouseUp();
+    await expect.poll(() => handle.split.open).toBe(true);
+  });
 });

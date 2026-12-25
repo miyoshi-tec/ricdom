@@ -34,9 +34,9 @@ Most apps: nothing. Check these if they apply:
   options of the type of the key. `ev.target.value` in `uiSelect` and `uiRadiobutton` is the DOM's, a
   string as before.
 - **A dialog that is too tall for the window keeps its title, its ✕ and its buttons in view**; only
-  the content scrolls (in a window lower than 320px, all of it). It opened scrolled to the end, with the title out of sight, when the focus went
-  to a button of `actions`. When the content scrolls and has nothing to focus, the focus goes to the
-  content, so that the keyboard scrolls it. Each opening shows the content from its beginning.
+  the content scrolls (in a window lower than 320px, all of it). It opened scrolled to the end, with
+  the title out of sight, when the focus went to a button of `actions`. When the content scrolls and has nothing to focus, the focus goes to the
+  content, so that the keyboard scrolls it.
 - **In `style`, `undefined`, `null` and `false` are the same as not written**, as in `class` and
   the attributes: `style: { color: s.error && 'red' }`. The old value stayed. The same in the `style` of
   `createTheme` and `applyTheme`.
@@ -62,7 +62,6 @@ Each is printed once and says what to write. The files for publishing (`.min`) d
 - Assigning to the props of a component while the app waits for its target no longer logs "not
   registered … Nothing is drawn": the value is in the first draw. For a component that is really not in
   the state, the message comes when the page has loaded.
-
 - **An app built for production from the npm package printed the development warnings in its users'
   browsers** (the bundler had set `NODE_ENV` to `production`, but ricdom looked for `process` first).
 - `undefined` for `value`, `innerHTML`, `textContent` or `innerText` leaves the field or the element
@@ -76,14 +75,15 @@ right and a later one was not:
   `innerHTML` (or `textContent`) and children. `uiMdPre` and `uiCodePre` showed an empty code block when
   highlight.js was loaded after the first drawing.
 - **An object or array of the state that is given to an element as it is** (`style: s.box`,
-  `class: s.classes`, `ul(s.rows)`) is drawn again when its content changes.
+  `class: s.classes`, `{ tag: 'ul', children: s.rows }`) is drawn again when its content changes.
 - A child that cannot be shown (`true`, a `Date`) no longer stops the updates of the siblings after it.
   A `Date` or a `Promise` as the first argument is reported; it was ignored silently.
 - `style`: changing from `backgroundColor` to `background` (or any single property to its shorthand)
   kept neither value.
-- `input({ type: 'range', value: 500, max: 1000 })` showed 100 when `value` was written first.
+- `input({ type: 'range', value: 500, max: 1000 })` showed 100, because `value` was written before `max`.
 - An element that stops being an island shows its children; what other code put there is removed.
-- `undefined` for the `value` of `<progress>` and `<meter>` shows the state without a value.
+- `undefined` for the `value` of `<progress>` and `<meter>` shows the state without a value. It stopped
+  the drawing with an exception.
 - ricdom itself no longer assigns to `innerHTML`, which a page with Trusted Types refuses.
 - An app that could not start does not throw when its values are used in a calculation or a text.
 - **The buttons that the components draw do not submit a form around them**: the headers of the
@@ -91,8 +91,8 @@ right and a later one was not:
 - **`Escape` that closes the list of a `uiSelect` no longer closes the dialog or popover around it.**
 - **The focus and `Tab` in a dialog** skip fields that cannot be used (in `<fieldset disabled>` or
   `inert`) and stop at `summary`, `iframe` and `contenteditable`.
-- A tooltip hides when the element that showed it is removed, and keeps its text and place when rows
-  are added or removed above.
+- A tooltip hides when the element that showed it is removed. In a list whose rows use the same
+  tooltip, it stays with its row when rows above are added or removed.
 - Dragging the divider of a splitter goes on over an `<iframe>`, and ends when the button is released.
 - Tabs drawn in two places: the arrow keys keep the focus in the row of tabs where it was.
 - `uiMdPre` and the md editor: `` ```code``` `` in one line no longer turns the rest of the document
@@ -100,7 +100,6 @@ right and a later one was not:
 - `openAt` of a menu or popover that is not in the state is reported, like every other use.
 - High contrast mode: the bar of `uiProgress`, the divider of a splitter and the selected `pill` tab
   can be seen.
-- `uiCodePre` accepts `style` as a string, like the other components.
 
 ### The files of the package
 
@@ -125,9 +124,9 @@ right and a later one was not:
 
 ### Size
 
-Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,404, `ricdom-ui.iife.min.js` 25,144 → 24,519,
+Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,423, `ricdom-ui.iife.min.js` 25,144 → 24,545,
 `ricdom-ui.css` 6,187 → 6,036, `ricdom-md-editor.iife.min.js` 5,800 → 5,728. An app that uses
-`createApp`, `uiButton`, `uiInput` and `createDialog`, built with Vite: 11,468 → 8,850.
+`createApp`, `uiButton`, `uiInput` and `createDialog`, built with Vite: 11,468 → 8,992.
 
 ## [2.0.0-alpha.59] — an app made in `<head>` behaves like any other; small fixes
 

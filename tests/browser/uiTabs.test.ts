@@ -27,6 +27,16 @@ describe('実ブラウザ: createUiTabs', () => {
     expect(second.contains(document.activeElement)).toBe(true);
   });
 
+  it('値が変わる描画でタブの並びが作り直されても、フォーカスは次のタブへ移る', async () => {
+    const app = setupApp();
+    createApp('#app', { tabs: createUiTabs({ items: ITEMS }) }, (s) => ({ tag: 'main', key: s.tabs.value, children: [s.tabs()] }));
+    (app.querySelector('[aria-selected="true"]') as HTMLElement).focus();
+    for (const label of ['B', 'C']) {
+      await userEvent.keyboard('{ArrowRight}');
+      await expect.poll(() => document.activeElement?.textContent).toBe(label);
+    }
+  });
+
   it('ArrowRight/ArrowLeft で実フォーカスが隣のタブへ移動する (ループする)', async () => {
     const app = setupApp();
     let tabs: ReturnType<typeof createUiTabs>;

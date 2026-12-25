@@ -103,7 +103,7 @@ export const uiSelect = ({ value, options = [], placeholder, disabled = false, c
   //   - ブラウザが写し直すのは「選択が変わったとき」「selectedIndex / value が代入されたとき」
   //     「この要素が挿入されたとき」だけで、選ばれている option の文字が後から変わっても
   //     写し直さない (Chromium 140 で実測)。追従させるのはコアの役目 (src/dom.ts の
-  //     reapplySelectValue): 毎 render で子を patch した後に select.value を入れ直し、
+  //     applyValue): 毎 render で子を patch した後に select.value を入れ直し、
   //     入れ直さないフォーカス中は「写した中身が古いときだけ」写し直させる
   //     (設計書 §54)。
   //   - この要素に「選択肢の文字の並び」の key を付けて作り直させる案は効かない。先頭の子なので

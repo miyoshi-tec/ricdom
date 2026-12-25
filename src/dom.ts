@@ -261,13 +261,13 @@ export const buildDomNode = (raw: DrawnNode, inheritedNamespace: string | null =
 // 前の子と取り違え、入れ替えたときに中身が消える・前の中身が残る。
 const writesInside = (props: object): boolean => 'innerHTML' in props || 'textContent' in props || 'innerText' in props;
 
-// 位置で比べるときの、子 1 つずつの名札。要素は「タグと、同じ種類の中の何番目か」。前と後で違えば作り直す。
+// 位置で比べるときの、子 1 つずつの名札。要素は「タグと、同じタグの中の何番目か」と、中身を文字で書くか。前と後で違えば作り直す。
+// 番号はタグだけで数える。種類ごとに数えると、1 つに innerHTML が付いただけで後ろの番号がずれ、同じタグの兄弟まで作り直される。
 const buildSerialKeyList = (children: DrawnNode[]): string[] => {
   const counters: Record<string, number> = {};
   return children.map((child) => {
     if (typeof child !== 'object') return 'text';
-    const kind = child.tag + writesInside(child);
-    return `${kind}@${(counters[kind] = (counters[kind] ?? 0) + 1)}`;
+    return `${child.tag}@${(counters[child.tag] = (counters[child.tag] ?? 0) + 1)}${writesInside(child)}`;
   });
 };
 
@@ -490,12 +490,15 @@ const patchChildrenByKey = (prevChildren: DrawnNode[], nextChildren: DrawnNode[]
     }
 
     // 重複 key の 2 つ目以降を毎 render 新規生成するのではなく、位置ベースで
-    // kind/tag が一致する prev ノードを再利用する (#13)。
+    // kind/tag が一致する prev ノードを再利用する (#13)。タグは同じでも中身の書き方 (innerHTML か子か) が違うときは、
+    // その 1 つだけを捨てて先へ進む (残すと、後ろの兄弟が全部、合わない相手と比べられて作り直される)。
     if (!blockUnkeyedFallback && !entry && prevUnkeyed.length > 0) {
       const candidate = prevUnkeyed[0]!;
-      if ((candidate.n.kind === 'text' && nextNormalized.kind === 'text') || sameElement(candidate.n, nextNormalized)) {
-        entry = candidate;
+      const same = (candidate.n.kind === 'text' && nextNormalized.kind === 'text') || sameElement(candidate.n, nextNormalized);
+      if (same || (candidate.n as NormalizedElement).tag === (nextNormalized as NormalizedElement).tag) {
         prevUnkeyed.shift();
+        if (same) entry = candidate;
+        else drop(candidate);
       }
     }
     return [nextNormalized, entry];
