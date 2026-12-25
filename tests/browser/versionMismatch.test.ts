@@ -34,7 +34,7 @@ const read = async (file: string, as?: string): Promise<string> => {
 
 const OLD = '1.2.3-old';
 let warn: CapturedConsole;
-// `<script>` の一番外側の var は window から delete できないので、undefined を入れて「読んでいない」に戻す
+// undefined を入れて「読んでいない」に戻す
 const unload = (): void => {
   globals.ricdom = undefined;
   globals.ricdomUI = undefined;

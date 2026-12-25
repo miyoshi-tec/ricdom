@@ -36,7 +36,7 @@ const licenseBanner = `/*! ricdom ${pkgVersion} | MIT License | (c) 2026 Miyoshi
 //  - コア: ESM (dist/index.js) + CJS (dist/index.cjs) + 型宣言 (.d.ts / .d.cts)
 //    → package.json の exports 条件分岐に対応 (制作側は TS、利用側はビルド不要)
 //  - コア IIFE (dist/ricdom.iife.min.js、グローバル名 `ricdom`)
-//    → `<script src>` 1 本で動くことの根拠 (G1)
+//    → `<script src>` 1 本で動くことの根拠 (G1)。IIFE の入口は src/iife/ で、グローバルに置くのもそこ
 //  - ui: ESM (dist/ui.js) + CJS (dist/ui.cjs) + 型宣言。`ricdom/ui` サブパスの実体。
 //    コアのうち使う物 (component・createTag・styleToObject と、それらが使う物) は、ビルドのときに
 //    ui の束に取り込む (md-editor も同じ)。だから、配布するファイルどうしの読み込みは無い。
@@ -85,9 +85,8 @@ export default defineConfig([
     // `typeof __RICDOM_DEV__ === 'boolean'` ごと esbuild が定数畳み込みし、
     // NODE_ENV 判定を含む分岐全体を dead-code elimination できるようにする
     // (src/env.d.ts の型宣言、src/devMode.ts のコメント参照)。
-    entry: { ricdom: 'src/index.ts' },
+    entry: { ricdom: 'src/iife/ricdom.ts' },
     format: ['iife'],
-    globalName: 'ricdom',
     dts: false,
     sourcemap: false,
     minify: true,
@@ -100,19 +99,6 @@ export default defineConfig([
       __RICDOM_DEV__: 'false',
       ...versionDefine,
     },
-    // パイロット第 9 号 = App-A からの報告 (2.0.0-alpha.10): esbuild の IIFE 出力は
-    // `var ricdom=(()=>{...})();` というトップレベル bare var で、通常の <script> 実行
-    // (グローバルスコープ) では `var` がそのまま window のプロパティになるため問題ない。
-    // ところが App-A の自己完結 HTML バンドル (v1 の LZ 自己展開ツールで生成) は
-    // 復元コードを `(()=>{ eval(s) })()` という関数スコープの中で eval する形をとる。
-    // 関数スコープの中の `var` はその関数のローカル変数になるだけで window には付かない
-    // ため、eval 完了後に `window.ricdom` が存在しない (v1 の成果物は既にこの対策として
-    // 明示的な global 代入を持っていた — v1 との非対称に気づかず素の esbuild 出力の
-    // ままだったのが今回の穴)。footer で `globalThis.ricdom=ricdom;` を明示注入すること
-    // で、`ricdom` ローカル変数 (トップレベル var なので同じ関数スコープ内では参照できる)
-    // を確実に `globalThis` へ張り直す。`globalThis` が無い環境 (target es2020 は
-    // globalThis 未対応ブラウザを最初から切っているため対象外) は考慮しない。
-    footer: { js: 'globalThis.ricdom=ricdom;' },
   },
   {
     // dev 版 IIFE (`dist/ricdom.iife.js`、2.0.0-alpha.10、統括決定): 上の production
@@ -134,9 +120,8 @@ export default defineConfig([
     // 未定義 → 結局 `process` の有無で分岐するフォールバックに落ちてしまい、
     // production 版 (`.iife.min.js`, `__RICDOM_DEV__: 'false'`) との対比が
     // 「NODE_ENV の baked/非-baked」ではなく「define の有無」でしか効かなくなる。
-    entry: { ricdom: 'src/index.ts' },
+    entry: { ricdom: 'src/iife/ricdom.ts' },
     format: ['iife'],
-    globalName: 'ricdom',
     dts: false,
     sourcemap: false,
     minify: false,
@@ -148,8 +133,7 @@ export default defineConfig([
       __RICDOM_DEV__: 'true',
       ...versionDefine,
     },
-    // production 版と同じ理由 (B) で、関数スコープ eval 耐性のため footer は dev 版にも付ける。
-    footer: { js: `globalThis.ricdom=ricdom;${versionCheck}` },
+    footer: { js: versionCheck },
   },
   {
     // ricdom/ui サブパスの ESM/CJS + 型宣言。コアと同じく consumer 側の bundler が
@@ -170,9 +154,8 @@ export default defineConfig([
   {
     // ricdomUI IIFE。`<script src>` 2 本 (ricdom → ricdom-ui) で部品が動くことの根拠。
     // `__RICDOM_DEV__` は、コアと同じ src/devMode.ts が見る (dev-only warn が、この define で DCE される)。
-    entry: { 'ricdom-ui': 'src/ui/index.ts' },
+    entry: { 'ricdom-ui': 'src/iife/ricdom-ui.ts' },
     format: ['iife'],
-    globalName: 'ricdomUI',
     dts: false,
     sourcemap: false,
     minify: true,
@@ -186,16 +169,13 @@ export default defineConfig([
       __RICDOM_DEV__: 'false',
       ...versionDefine,
     },
-    // 上のコア IIFE と同じ理由・同じ対策 (2.0.0-alpha.10、パイロット第 9 号 = App-A)。
-    footer: { js: 'globalThis.ricdomUI=ricdomUI;' },
   },
   {
     // dev 版 ui IIFE (`dist/ricdom-ui.iife.js`)。上のコア dev IIFE と同じ理由
     // (2.0.0-alpha.10、統括決定): `__RICDOM_DEV__: 'true'` で ui 側の dev-only warn
     // (theme など) が `process` の無いブラウザでも無条件に有効になる。
-    entry: { 'ricdom-ui': 'src/ui/index.ts' },
+    entry: { 'ricdom-ui': 'src/iife/ricdom-ui.ts' },
     format: ['iife'],
-    globalName: 'ricdomUI',
     dts: false,
     sourcemap: false,
     minify: false,
@@ -208,7 +188,7 @@ export default defineConfig([
       __RICDOM_DEV__: 'true',
       ...versionDefine,
     },
-    footer: { js: `globalThis.ricdomUI=ricdomUI;${versionCheck}` },
+    footer: { js: versionCheck },
   },
   {
     // ricdom/md-editor サブパスの ESM/CJS + 型宣言 (opt-in、App-C パイロット第 5 号
@@ -231,9 +211,8 @@ export default defineConfig([
     // ricdomMdEditor IIFE (production)。`<script src>` 1 本 (ricdom-md-editor) だけでも
     // createUiMdEditor が動く自己完結ビルド — ただし見た目 (CSS) は `ricdom-ui.css` 側にしか
     // 無いので、実際に使うには結局それも読み込む (src/mdEditor/index.ts 参照)。
-    entry: { 'ricdom-md-editor': 'src/mdEditor/index.ts' },
+    entry: { 'ricdom-md-editor': 'src/iife/ricdom-md-editor.ts' },
     format: ['iife'],
-    globalName: 'ricdomMdEditor',
     dts: false,
     sourcemap: false,
     minify: true,
@@ -246,17 +225,13 @@ export default defineConfig([
       __RICDOM_DEV__: 'false',
       ...versionDefine,
     },
-    // コア/ui の IIFE と同じ理由・同じ対策 (2.0.0-alpha.10、パイロット第 9 号 = App-A):
-    // 関数スコープ eval (v1 由来の自己展開ツール等) でも globalThis に確実に張る。
-    footer: { js: 'globalThis.ricdomMdEditor=ricdomMdEditor;' },
   },
   {
     // dev 版 ricdomMdEditor IIFE。コア/ui の dev IIFE と同じ理由 (2.0.0-alpha.10 の
     // 統括決定を踏襲) — `process` の無いブラウザでも `__RICDOM_DEV__: 'true'` で
     // dev-only 分岐 (src/devMode.ts の isDevMode) を無条件で有効にする。
-    entry: { 'ricdom-md-editor': 'src/mdEditor/index.ts' },
+    entry: { 'ricdom-md-editor': 'src/iife/ricdom-md-editor.ts' },
     format: ['iife'],
-    globalName: 'ricdomMdEditor',
     dts: false,
     sourcemap: false,
     minify: false,
@@ -268,7 +243,6 @@ export default defineConfig([
       __RICDOM_DEV__: 'true',
       ...versionDefine,
     },
-    footer: { js: 'globalThis.ricdomMdEditor=ricdomMdEditor;' },
   },
   {
     // 製品用の ESM (package.json の exports の "production" 条件が指す)。Vite などは、製品のビルドのときだけこちらを読む。

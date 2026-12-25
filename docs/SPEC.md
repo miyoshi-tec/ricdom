@@ -602,6 +602,10 @@ the FACT above). Which build counts as the development build depends on the dist
   and so is a development file loaded after a `.min` file. Not reported: a `.min` file loaded after
   a development file, and two `.min` files (the code is not in them). The ESM/CJS builds do not
   check: both come from one package. `ricdom-md-editor` has no `version` and is not compared.
+- **The globals** `ricdom`, `ricdomUI` and `ricdomMdEditor` hold every exported name, in both
+  builds, and are frozen: like the names of `import * as ricdom from 'ricdom'`, a name cannot be
+  assigned, deleted or added (a `TypeError` in strict code; ignored elsewhere). The global itself
+  can be replaced, for example by a fake one in a test.
 - **ESM/CJS** (the `import`/`require` entry points) do not inline `__RICDOM_DEV__`; they
   defer to whatever `process.env.NODE_ENV` your bundler (Vite, webpack, etc.) substitutes,
   matching the convention used by React and other major libraries. With `"production"` nothing is
@@ -2993,7 +2997,7 @@ It is a **separate subpath** (`import { createUiMdEditor } from 'ricdom/md-edito
 part of `ricdom/ui` — a consumer who never imports it pays nothing: `ricdom/ui`'s own
 bundle (`dist/ricdom-ui.iife.min.js`) does not contain `createUiMdEditor`/`tokenizeMarkdown`
 (verified by grepping the built bundle). It ships its own IIFE
-(`dist/ricdom-md-editor.iife.min.js`, `globalName: ricdomMdEditor`) that is self-contained
+(`dist/ricdom-md-editor.iife.min.js`, global `ricdomMdEditor`) that is self-contained
 at the JS level (it bundles its own copy of `uiTextarea` and the shared `ricdom/ui`
 internal helpers it needs) — but its component's CSS (`.ric-md-editor*`, `.ric-md-*` token
 classes) lives in the single `ricdom-ui.css` stylesheet (§9), per the "CSS ships as one

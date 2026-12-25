@@ -1,7 +1,6 @@
 // RicDOM 2 — 公開エントリポイント (コア)
 //
-// IIFE ビルド (dist/ricdom.iife.min.js) はここから globalName `ricdom` として
-// まとめてグローバルに公開される (tsup.config.ts 参照)。
+// `<script>` で読むファイル (dist/ricdom.iife.min.js) は、ここの export を全部グローバルの `ricdom` に置く (src/iife/ricdom.ts)。
 
 // `version` export (v1→v2 パリティ一括監査 #3): package.json の version を
 // tsup の define (__RICDOM_VERSION__、tsup.config.ts / src/env.d.ts 参照) で焼き込む。

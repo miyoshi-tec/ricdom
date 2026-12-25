@@ -1,8 +1,8 @@
 // ricdom/ui — 公開エントリポイント
 // 部品契約 + portal + テーマ + CSS 配布、状態を持たない部品 (control/layout/text) + bind* を提供する。
 //
-// IIFE ビルド (dist/ricdom-ui.iife.min.js) はここから globalName `ricdomUI` として
-// まとめてグローバルに公開される (tsup.config.ts 参照)。コアのうち使う物 (component・createTag・styleToObject など) は
+// `<script>` で読むファイル (dist/ricdom-ui.iife.min.js) は、ここの export を全部グローバルの `ricdomUI` に置く
+// (src/iife/ricdom-ui.ts)。コアのうち使う物 (component・createTag・styleToObject など) は
 // ビルドのときに ui の束に取り込むので、ui のファイルがコアのファイルを読み込むことは無い。
 
 // `version` export (v1→v2 パリティ一括監査 #3)。コア src/index.ts の

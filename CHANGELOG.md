@@ -67,6 +67,10 @@ Each is printed once and says what to write. The files for publishing (`.min`) d
   `dist/md-editor.prod.js`, without the code of the warnings. Vite takes them by itself when it builds
   for production (the `production` condition of `exports`); your imports stay as they are. A bundler
   that does not read the condition takes the same files as before.
+- **The globals of the `<script>` files are frozen objects.** As before, a name in `ricdom`,
+  `ricdomUI` or `ricdomMdEditor` cannot be assigned or deleted; now none can be added either, the same
+  as with `import * as ricdom`. Keep your own functions in an object of your own. Replacing the whole
+  global (a fake in a test) works as before.
 - `ricdom-ui.css`, and the same text in `injectStyles`, is one line without spaces. The rules and
   their order are the same; the developer tools of the browser show it formatted.
 
@@ -77,8 +81,8 @@ Each is printed once and says what to write. The files for publishing (`.min`) d
 
 ### Size
 
-Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,506, `ricdom-ui.iife.min.js` 25,144 → 24,458,
-`ricdom-ui.css` 6,187 → 6,008, `ricdom-md-editor.iife.min.js` 5,800 → 5,814. An app that uses
+Gzip, bytes: `ricdom.iife.min.js` 5,718 → 5,384, `ricdom-ui.iife.min.js` 25,144 → 24,314,
+`ricdom-ui.css` 6,187 → 6,008, `ricdom-md-editor.iife.min.js` 5,800 → 5,705. An app that uses
 `createApp`, `uiButton`, `uiInput` and `createDialog`, built with Vite: 11,468 → 8,850.
 
 ## [2.0.0-alpha.59] — an app made in `<head>` behaves like any other; small fixes

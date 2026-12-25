@@ -97,14 +97,10 @@ describe('実ブラウザ smoke: ricdom + ricdom/ui の IIFE 2 本 + CSS <link>'
     expect(document.querySelector('[role="status"]')).not.toBeNull();
   });
 
-  // iifeSmoke.test.ts と同じ理由 (パイロット第 9 号 = App-A、2.0.0-alpha.10):
-  // `ricdom-ui.iife.min.js` 側の globalThis.ricdomUI 代入も同じ footer 対策なので、
-  // ui 側でも同じ関数スコープ eval の耐性を確認する。
-  it('関数スコープで評価 (new Function) しても globalThis.ricdomUI が定義される (footer の global 代入、修正前は赤)', async () => {
+  // iifeSmoke.test.ts と同じ理由
+  it('関数の中で評価 (new Function) しても、グローバルの ricdomUI ができる', async () => {
     const uiCode = await commands.readFile('dist/ricdom-ui.iife.min.js');
-    // iifeSmoke.test.ts と同じ理由: 先行テストの <script> タグ実行で既に立っている
-    // window.ricdomUI (var 由来、非 configurable) を undefined で上書きしてから
-    // 関数スコープ eval の効果だけを見る。
+    // 前のテストが置いた物を消してから、関数の中で動かした効果だけを見る
     (window as unknown as { ricdomUI?: unknown }).ricdomUI = undefined;
     const fn = new Function(uiCode);
     fn();
@@ -115,7 +111,7 @@ describe('実ブラウザ smoke: ricdom + ricdom/ui の IIFE 2 本 + CSS <link>'
   });
 
   // ricdom/md-editor (opt-in サブパス、2.0.0-alpha.16) の IIFE smoke。ricdom/ui とは別の
-  // 独立した IIFE (dist/ricdom-md-editor.iife.min.js, globalName `ricdomMdEditor`) として
+  // 独立した IIFE (dist/ricdom-md-editor.iife.min.js、グローバルは `ricdomMdEditor`) として
   // 配布されるため、`ricdom-ui.iife.min.js` を読んでいなくても単体で読み込める
   // (見た目は結局 ricdom-ui.css が要る — src/mdEditor/index.ts 参照)。
   it('dist/ricdom-md-editor.iife.min.js を読み込むと globalThis.ricdomMdEditor.createUiMdEditor が使える', async () => {

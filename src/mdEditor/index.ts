@@ -6,8 +6,8 @@
 // tsup.config.ts の md-editor 専用エントリ、`dist/ricdom-ui.iife.min.js` には
 // createUiMdEditor/tokenizeMarkdown のコードは含まれない)。
 //
-// IIFE ビルド (dist/ricdom-md-editor.iife.min.js) はここから globalName `ricdomMdEditor`
-// として公開される。tsup は uiTextarea/internal ヘルパーの実装をそのままバンドルするため
+// `<script>` で読むファイル (dist/ricdom-md-editor.iife.min.js) は、ここの export を全部グローバルの `ricdomMdEditor` に
+// 置く (src/iife/ricdom-md-editor.ts)。tsup は uiTextarea/internal ヘルパーの実装をそのままバンドルするため
 // (ricdom/ui を external 化しない)、この IIFE 単体で createUiMdEditor が動く — ただし
 // CSS (`.ric-md-editor`/`.ric-textarea` 等) は `ricdom-ui.css` 側にしか無いので、見た目を
 // 出すには結局 `ricdom-ui.css` の読み込みが要る。examples/09-markdown.html は
