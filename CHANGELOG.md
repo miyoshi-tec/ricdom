@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Who needs to change code
 
-Nobody. If your CSS sets `grid-template-columns` on `.ric-dialog` against the second problem below, you
-can remove it.
+Nobody. If your CSS sets `grid-template-columns` on `.ric-dialog` against the second problem below,
+remove it: with it, a button in `actions` that is wider than the dialog loses the beginning of its label.
 
 ### Fixed
 
@@ -19,19 +19,23 @@ can remove it.
   opens at its title now: the focus goes to the dialog itself, which is what scrolls there, and the
   arrow keys, `PageDown` and `Tab` work from it. Higher windows got this in `2.0.0-alpha.60`.
 - **In such a low window, a line of the content that does not wrap made the row of the title and the
-  row of `actions` as wide as itself**, with the ✕ out of sight. They keep the width of the dialog now,
-  as in higher windows.
-- **A long word in the title, such as a file name, pushed the ✕ out of the dialog**, in a window of any
-  height. The title wraps in the middle of the word now.
+  row of `actions` as wide as itself**: the dialog scrolled sideways, with the ✕ or the beginning of the
+  title out of sight. They keep the width of the dialog now, as in higher windows.
+- **A long word in the title, such as a file name, did the same**, in a window of any height. The title
+  wraps in the middle of the word now. (A button in `actions` that is wider than the dialog still makes
+  it scroll sideways, as before.)
+- **A dialog scrolled sideways and then closed opened again at that place.** Each opening shows it from
+  its beginning now.
 - **`uiMdPre`: inline code between two or more `` ` ``** (``` ``a`b`` ```, or ```` ```x``` ```` in a
   sentence, as AI replies often have it) showed part of the `` ` `` as text. As in CommonMark, it ends
   now with as many `` ` `` as it began with, and one space at each end is dropped when both ends have
   one. `createUiMdEditor` colors it by the same rule. Of the code between single `` ` ``, two things
-  change: those spaces, and `` `` `` inside it, which is part of the code now.
+  change: those spaces, and `` `` ``, which does not end it anymore. It is part of the code now or, when
+  no single `` ` `` follows, all of it is text.
 
 ### Size
 
-Gzip, bytes: `ricdom-ui.iife.min.js` 24,548 → 24,617, `ricdom-ui.css` 6,036 → 6,042,
+Gzip, bytes: `ricdom-ui.iife.min.js` 24,548 → 24,631, `ricdom-ui.css` 6,036 → 6,044,
 `ricdom-md-editor.iife.min.js` 5,728 → 5,742. `ricdom.iife.min.js` is the same but for the version number
 in it.
 

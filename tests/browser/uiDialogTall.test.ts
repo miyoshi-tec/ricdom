@@ -3,12 +3,14 @@
 // スクロールして、題名と本文の始まりが見えなかった (第 4 回の AI の実験の報告。360×640 の画面)。
 
 import { page, userEvent } from '@vitest/browser/context';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { uiButton } from '../../src/ui/button.js';
+import { uiCol } from '../../src/ui/col.js';
 import { createDialog, type DialogProps } from '../../src/ui/dialog.js';
 import { injectStyles } from '../../src/ui/injectStyles.js';
 import { uiInput } from '../../src/ui/input.js';
+import { uiRow } from '../../src/ui/row.js';
 import type { RicNode } from '../../src/types.js';
 import { dialogOpened, flush, setupApp } from '../_helpers/dom.js';
 
@@ -16,6 +18,7 @@ injectStyles(document);
 const { innerWidth, innerHeight } = window;
 beforeAll(() => page.viewport(360, 640));
 afterAll(() => page.viewport(innerWidth, innerHeight));
+afterEach(() => document.documentElement.removeAttribute('dir'));
 
 const lines = (n: number): RicNode[] => Array.from({ length: n }, (_, i) => ({ tag: 'p', children: [`line ${i}`] }));
 const open = async (props: DialogProps, ...children: RicNode[]) => {
@@ -178,6 +181,57 @@ describe('実ブラウザ: 画面に入りきらない dialog', () => {
         expect([b.width > 0, b.left >= left, b.right <= right]).toEqual([true, true, true]);
       }
       expect(root.scrollWidth).toBe(root.clientWidth);
+    }
+    await page.viewport(360, 640);
+  });
+
+  // 2.0.0-alpha.61 の点検: 列の幅を枠に合わせる直し方では、枠より広い物が、スクロールの届かない始まりの側へはみ出した
+  it.each(['ltr', 'rtl'])('actions の物が枠より広くても、横に送れば、始まりから終わりまで読める (%s)', async (dir) => {
+    document.documentElement.dir = dir;
+    const button = uiButton('サーバーのファイルを上書きして、このダイアログを閉じる');
+    for (const node of [button, uiRow(button), uiCol(button), { tag: 'div', children: [button] }] as RicNode[]) {
+      const { root, footer } = await open({ actions: [node] }, 'Short.');
+      const text = document.createRange();
+      text.selectNodeContents(footer.querySelector('button')!);
+      root.scrollLeft = 0;
+      const frame = root.getBoundingClientRect();
+      const start = text.getBoundingClientRect();
+      expect(dir === 'ltr' ? start.left >= frame.left : start.right <= frame.right).toBe(true);
+      root.scrollLeft = dir === 'ltr' ? 1e6 : -1e6;
+      const end = text.getBoundingClientRect();
+      expect(dir === 'ltr' ? end.right <= frame.right : end.left >= frame.left).toBe(true);
+    }
+  });
+
+  it('長い文と並べた短いボタンは、縮まず、1 行のまま', async () => {
+    const text: RicNode = { tag: 'span', children: ['There are changes that are not saved yet. '.repeat(4)] };
+    const size = async (...actions: RicNode[]): Promise<number[]> => {
+      const { footer } = await open({ actions }, 'Short.');
+      const { width, height } = footer.querySelector('button')!.getBoundingClientRect();
+      return [width, height];
+    };
+    const alone = await size(uiButton('Save now'));
+    expect(await size(text, uiButton('Save now'))).toEqual(alone);
+    expect(await size({ tag: 'div', style: { display: 'flex', alignItems: 'center' }, children: [text, uiButton('Save now')] })).toEqual(alone);
+    expect(await size(uiRow({ style: { flexWrap: 'nowrap' } }, text, uiButton('Save now')))).toEqual(alone);
+    // flex: 1 で並べたボタンは、入りきらなければ次の行へ送られる。中では折り返さない
+    const even = ['Close without saving', 'Go back', 'Save'].map((t) => uiButton({ style: { flex: 1 } }, t));
+    expect((await size(...even))[1]).toBe(alone[1]);
+  });
+
+  it('横に送って閉じても、開き直すと始まりから見える (低い窓では全体、ふつうは本文)', async () => {
+    for (const height of [300, 640]) {
+      await page.viewport(360, height);
+      const { app, root, body } = await open({ actions: [uiButton('OK')] }, { tag: 'div', style: { whiteSpace: 'nowrap' }, children: ['long text '.repeat(30)] });
+      const box = height === 300 ? root : body;
+      box.scrollLeft = 200;
+      expect(box.scrollLeft).toBe(200);
+      app.dlg.open = false;
+      await flush();
+      app.dlg.open = true;
+      await flush();
+      await dialogOpened();
+      expect([root.scrollLeft, body.scrollLeft]).toEqual([0, 0]);
     }
     await page.viewport(360, 640);
   });

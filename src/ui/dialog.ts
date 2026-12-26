@@ -192,8 +192,7 @@ export const createDialog: (...args: CreateArgs<DialogProps, RicNode>) => Dialog
     const bodyEl = bodyBox();
     if (active && active !== root && root.contains(active)) return;
     // 前に開いたときのスクロールの続きからではなく、始まりから見せる
-    root.scrollTop = 0;
-    if (bodyEl) bodyEl.scrollTop = 0;
+    for (const box of [root, bodyEl]) if (box) box.scrollTop = box.scrollLeft = 0;
 
     // [autofocus] を持つ可視 focusable を最優先する (HTML 標準の autofocus 属性を
     // dialog が尊重する形。native <dialog> の focusing steps と同じ考え方、#12)。
